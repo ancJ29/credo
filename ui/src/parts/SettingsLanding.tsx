@@ -1,12 +1,12 @@
 import type { SettingsShown, TenantConfig, UserView } from '@credo/shared';
-import { Stack, Text, Title } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Tag } from '../components/atoms/Tag';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { useMoreWay } from '../frame/moreWay';
-import { PHONE_QUERY, TYPE, WEIGHTS } from '../design-system/tokens';
+import { TYPE, WIDTHS } from '../design-system/tokens';
 import {
   type GroupId,
   isSaved,
@@ -15,22 +15,16 @@ import {
   type SettingsGroup,
   settingsAddress,
 } from '../settingsGroups';
-import { useMatches } from '../useMatches';
 
 /** Up to this many open sections are one plain group; more are the four groups. */
 const FEW_OPEN = 4;
 
-/** A group's heading: a level-3 heading, on a phone in small grey capitals as a list's group has it. */
-export function GroupHeading({ children }: { children: string }) {
-  const phone = useMatches(null, PHONE_QUERY);
-  return phone ? (
-    <Text component="h3" {...TYPE.groupLabel}>
+/** A group's heading: a heading of level `order` (3, or 4 under a block's own level-3 head) in small grey capitals, as a list's group has it, at every width. */
+export function GroupHeading({ children, order = 3 }: { children: string; order?: 3 | 4 }) {
+  return (
+    <Text component={order === 3 ? 'h3' : 'h4'} {...TYPE.groupLabel}>
       {children}
     </Text>
-  ) : (
-    <Title order={3} fz="md" fw={WEIGHTS.title}>
-      {children}
-    </Title>
   );
 }
 
@@ -61,7 +55,7 @@ function GroupRow({
   );
 }
 
-/** Settings' landing, by how many sections are open for the person (`openGroups`): none, the title alone; two to four, one plain group of rows with no label; five or more, the four groups under their labels (a group with nothing open left out). The rows are plain at every width, two to a line from 768. (One open section is not drawn here: `SettingsPage` takes the person to it.) */
+/** Settings' landing, by how many sections are open for the person (`openGroups`): none, the title alone; two to four, one plain group of rows with no label; five or more, the four groups under their labels (a group with nothing open left out). The rows are plain at every width, one column at most `WIDTHS.column` wide, a hairline under each. (One open section is not drawn here: `SettingsPage` takes the person to it.) */
 export function SettingsLanding({
   config,
   unsaved,
@@ -80,7 +74,7 @@ export function SettingsLanding({
   const more = useMoreWay();
   const open = openGroups(shown, user);
   const rows = (groups: readonly SettingsGroup[]) => (
-    <MenuGroup framed={false} columns={2}>
+    <MenuGroup framed={false}>
       {groups.map((group) => (
         <GroupRow
           key={group.id}
@@ -94,19 +88,21 @@ export function SettingsLanding({
   return (
     <Stack gap="xl">
       <PageHeader title={t('settings.title')} level="list" phoneBack={more} />
-      {open.length >= FEW_OPEN + 1
-        ? SECTIONS.map(({ section, word }) => {
-            const groups = open.filter((group) => group.section === section);
-            return (
-              groups.length > 0 && (
-                <Stack key={section} gap="sm" component="section">
-                  <GroupHeading>{t(word)}</GroupHeading>
-                  {rows(groups)}
-                </Stack>
-              )
-            );
-          })
-        : open.length > 0 && rows(open)}
+      <Stack gap="xl" maw={WIDTHS.column}>
+        {open.length >= FEW_OPEN + 1
+          ? SECTIONS.map(({ section, word }) => {
+              const groups = open.filter((group) => group.section === section);
+              return (
+                groups.length > 0 && (
+                  <Stack key={section} gap="xs" component="section">
+                    <GroupHeading>{t(word)}</GroupHeading>
+                    {rows(groups)}
+                  </Stack>
+                )
+              );
+            })
+          : open.length > 0 && rows(open)}
+      </Stack>
     </Stack>
   );
 }

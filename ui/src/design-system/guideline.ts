@@ -408,7 +408,7 @@ export const GUIDELINE: {
     widths: {
       card: 'A card that stands alone in the middle of the window: the sign-in card, the loading page, the unknown-company page. `WIDTHS.card` at most, the whole width below it.',
       column:
-        'A page that is one column of text and fields: the own-password page. `WIDTHS.column` at most.',
+        'A page that is one column of text and fields: the own-password page, and a settings list (the company page’s rows, the ticks, Cài đặt’s landing). `WIDTHS.column` at most.',
       field:
         'A field of a form of several, a day field too: the order’s driver and its send day. `WIDTHS.field` at most.',
       amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
@@ -1977,6 +1977,10 @@ export const GUIDELINE: {
         'Drawn by `MorePage`’s rows and by `LanguageRow`, which passes the flag and name before its arrow (`end`), and by a record’s section for its one way to the record it came from or went to (`inset`, with its `line`).',
       ],
       states: [
+        {
+          name: 'A long grey line',
+          line: 'A grey line of more than two lines: the icon and the arrow keep their size, the line wraps at its size and stops at two lines with “…”.',
+        },
         { name: 'A way on', line: 'An icon, its words and an arrow, opening an address.' },
         { name: 'An act', line: 'Its words alone, acting when pressed.' },
         {
@@ -2001,23 +2005,20 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That its rows belong together and read as one block; false where the rows draw their own frames.',
         },
-        {
-          prop: 'columns',
-          is: 'meaning',
-          line: 'That the rows read in two columns, left to right, from 768; none is one column.',
-        },
         { prop: 'children', is: 'content', line: 'The rows it holds.' },
       ],
       decides: [],
       fixes: [
-        'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back.',
+        'Below 768 plain rows to the screen’s edges between two hairlines, the page’s side padding given back; unframed, the same hairlines from 768, with no side margin.',
         'From 768, framed, a panel with the theme’s border and medium radius.',
         'Drawn by `MorePage` and by the settings landing’s sections.',
       ],
       states: [
         { name: 'Framed', line: 'The rows in a bordered panel from 768.' },
-        { name: 'Unframed', line: 'The rows with no panel of their own from 768.' },
-        { name: 'Two columns', line: 'The rows with no panel, two to a line from 768.' },
+        {
+          name: 'Unframed',
+          line: 'The rows with no panel of their own: a hairline above and below the group at every width, the rows one column.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuGroup.test.tsx' },

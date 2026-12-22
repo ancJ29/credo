@@ -570,6 +570,7 @@ describe('Gallery', () => {
     open(`${BASE}/atoms/menu-row`);
 
     expect(stateNames()).toEqual([
+      'A long grey line',
       'A way on',
       'An act',
       'In a section',
@@ -580,6 +581,10 @@ describe('Gallery', () => {
       'Even',
     ]);
     const { vi: words } = DICTIONARIES;
+    const long = within(part().getByRole('figure', { name: 'A long grey line' }));
+    const longRow = long.getByRole('link', { name: new RegExp(words.nav.settings) });
+    expect(longRow.textContent).toContain(words.person.passwordHint);
+    expect(longRow.children[0].getAttribute('class')).toMatch(/(^| )_icon_/);
     const way = within(part().getByRole('figure', { name: 'A way on' }));
     for (const name of [words.nav.settings, words.nav.staff]) {
       const row = way.getByRole('link', { name });

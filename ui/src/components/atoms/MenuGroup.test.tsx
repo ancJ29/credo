@@ -31,21 +31,23 @@ describe('MenuGroup', () => {
     expect(links[0].parentElement).toBe(links[1].parentElement);
   });
 
-  it('sets its rows in two columns where asked, and draws no such class where not', () => {
+  it('draws a panel of its own where framed, the default, and none where not, the rows in one column either way', () => {
     const { unmount } = draw(
-      <MenuGroup columns={2}>
+      <MenuGroup>
         <MenuRow to="/products">Products</MenuRow>
         <MenuRow to="/settings">Settings</MenuRow>
       </MenuGroup>,
     );
-    expect(screen.getAllByRole('link')[0].parentElement?.className).toContain('twice');
+    expect(screen.getAllByRole('link')[0].parentElement?.className).toContain('framed');
     unmount();
 
     draw(
-      <MenuGroup>
+      <MenuGroup framed={false}>
         <MenuRow to="/products">Products</MenuRow>
       </MenuGroup>,
     );
-    expect(screen.getByRole('link').parentElement?.className).not.toContain('twice');
+    const group = screen.getByRole('link').parentElement;
+    expect(group?.className).not.toContain('framed');
+    expect(group?.className).not.toContain('twice');
   });
 });

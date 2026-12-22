@@ -438,7 +438,7 @@ export const vi: Dictionary = {
     companyTitle: '{{name}} · {{code}}',
     sectionSignIn: 'Đăng nhập',
     sectionOperator: 'Quản trị viên',
-    shownCount: '{{on}}/{{all}}',
+    shownCount: '{{on}}/{{all}} mục',
     sectionStorage: 'Lưu trữ',
     sectionDanger: 'Khu vực nguy hiểm',
     switchesNone: 'Chưa bật mục nào',

@@ -15,11 +15,10 @@ import {
   ROOT_ROW,
   storageLine,
 } from '../companyGroups';
-import { shownLine } from '../companySections';
-import { PHONE_QUERY, WEIGHTS } from '../design-system/tokens';
+import { rootTagged, shownLine } from '../companySections';
+import { PHONE_QUERY, WEIGHTS, WIDTHS } from '../design-system/tokens';
 import { isSaved, SECTIONS, type SettingsGroup, GROUPS } from '../settingsGroups';
 import { useMatches } from '../useMatches';
-import classes from './CompanyList.module.css';
 import { GroupHeading } from './SettingsLanding';
 
 /** The records the company's rows read, each null where its read failed. */
@@ -29,7 +28,7 @@ export type Records = {
   shown: SettingsShown | null;
 };
 
-/** One block of the page: its head in a column beside its rows from 1280 and above them at 768; a phone draws one list of groups, no head but where `phoneHead` says (a group label). */
+/** One block of the page: its head on its own line above its rows; a phone draws one list of groups, no head but where `phoneHead` says (a group label). */
 function Block({
   heading,
   phoneHead,
@@ -41,7 +40,7 @@ function Block({
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   return (
-    <section className={classes.block}>
+    <Stack component="section" gap="md">
       {phone ? (
         phoneHead && <GroupHeading>{heading}</GroupHeading>
       ) : (
@@ -50,23 +49,21 @@ function Block({
         </Title>
       )}
       <Stack gap="xl">{children}</Stack>
-    </section>
-  );
-}
-
-/** A group of rows, under its grey label where it has one, two to a line from 768. */
-function Rows({ label, children }: { label?: string; children: ReactNode }) {
-  return (
-    <Stack gap="sm">
-      {label !== undefined && <GroupHeading>{label}</GroupHeading>}
-      <MenuGroup framed={false} columns={2}>
-        {children}
-      </MenuGroup>
     </Stack>
   );
 }
 
-/** One of the ten sections as a row: what is set now (the section's own live line, with its swatch), and "Root" where the root may set it. */
+/** A group of rows, under its grey label where it has one, one column. */
+function Rows({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <Stack gap="xs">
+      {label !== undefined && <GroupHeading order={4}>{label}</GroupHeading>}
+      <MenuGroup framed={false}>{children}</MenuGroup>
+    </Stack>
+  );
+}
+
+/** One of the ten sections as a row: what is set now (the section's own live line, with its swatch), and "Root" where the root may set it while not all ten are set. */
 function SectionRow({
   group,
   code,
@@ -89,7 +86,7 @@ function SectionRow({
       icon={group.icon}
       line={saved ? group.summary(config, t) : undefined}
       swatch={saved && 'swatch' in group ? group.swatch(config) : undefined}
-      tag={shown?.[group.id] ? <Tag>{t('settings.rootTag')}</Tag> : undefined}
+      tag={shown && rootTagged(shown, group.id) ? <Tag>{t('settings.rootTag')}</Tag> : undefined}
     >
       {t(`settings.group.${group.id}.name`)}
     </MenuRow>
@@ -113,7 +110,7 @@ function lineOf(
   }
 }
 
-/** A company's settings as one list in three blocks: what its root may set (the count, then the ten sections in their four groups, "Root" on the ones ticked, each with what is set now), the operator's own rows (sign-in, the root's password, the settings file, the storage), and the delete, last, in red. A record that is null leaves its rows' lines out; every row still opens its page. */
+/** A company's settings as one list in three blocks: what its root may set (the count, then the ten sections in their four groups, "Root" on the ones ticked while not all ten are, each with what is set now), the operator's own rows (sign-in, the root's password, the settings file, the storage), and the delete, last, in red. A record that is null leaves its rows' lines out; every row still opens its page. */
 export function CompanyList({
   client,
   methods,
@@ -123,7 +120,7 @@ export function CompanyList({
   const { t } = useTranslation();
   const { code } = client;
   return (
-    <Stack gap="xl">
+    <Stack gap="xl" maw={WIDTHS.column}>
       <Block heading={t('operator.sectionBrand')}>
         <Rows>
           <MenuRow

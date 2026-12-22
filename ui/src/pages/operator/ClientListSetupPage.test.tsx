@@ -30,7 +30,13 @@ async function typed(code: string, vi: string, en: string) {
 
 describe('a client’s customers’ own fields, set by the operator in its root’s place', () => {
   it('names the group, says it is saved in the root’s place, leads back to the company and draws the fields the root saved', async () => {
-    open();
+    open(PATH, {
+      override: (spied) =>
+        spied.getSettingsShown.mockResolvedValue({
+          shown: { ...ALL_SHOWN, flow: false },
+          version: null,
+        }),
+    });
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.settings.group.customers.name }),
