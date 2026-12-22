@@ -1,0 +1,21 @@
+/* Below 768 the presets stand in a wrapping row above the calendar, so the drop-down never passes the screen (rule 41). */
+.root {
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+.list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.preset {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--credo-press);
+  border: 1px solid var(--credo-border-strong);
+}

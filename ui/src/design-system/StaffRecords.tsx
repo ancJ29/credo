@@ -21,6 +21,7 @@ import { RecordList, type RecordItem } from '../components/organisms/RecordList'
 import { ColumnChoice } from '../components/molecules/ColumnChoice';
 import { ColumnMenu } from '../components/molecules/ColumnMenu';
 import { FilterBar, type BarFilter } from '../components/molecules/FilterBar';
+import { FilterBarMoreSample } from './FilterStates';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { Sheet } from '../components/organisms/Sheet';
 import { staffColumns, staffRow } from '../parts/staffRow';
@@ -616,8 +617,15 @@ function FilterBarSample({ name }: { name: string }) {
   );
 }
 
+/** The states drawn by the sample of the bar's newer looks. */
+const FILTER_BAR_NEWER = new Set(['Statuses counted', 'More with ranges', 'The link']);
+
 export const FilterBarStates = contractOf('FilterBar')!.states.map(({ name }) => ({
   name,
-  node: <FilterBarSample name={name} />,
+  node: FILTER_BAR_NEWER.has(name) ? (
+    <FilterBarMoreSample name={name} />
+  ) : (
+    <FilterBarSample name={name} />
+  ),
   ...(name === 'With columns' ? { pc: true as const } : { tablet: true as const }),
 }));

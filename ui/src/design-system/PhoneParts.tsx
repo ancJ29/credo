@@ -34,6 +34,10 @@ import { asTextSize, textSizeChoices, type TextSize } from '../textSize';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageShell } from '../parts/PageShell';
 import { contractOf } from './Contract';
+import { MOST_DAYS } from '../copies';
+import { PRESET_WORDS, presetRange } from '../dayPresets';
+import { RangeBox } from '../parts/RangeFilter';
+import { SAMPLE_TODAY } from './FilterStates';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { ICON_SIZES } from './tokens';
 
@@ -321,11 +325,55 @@ function useFilterGroups(): FilterGroup[] {
 function FilterDrawerSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const start = useFilterGroups();
-  const [groups, setGroups] = useState(
-    start.map((group) =>
+  const words = SAMPLES[useLanguage()];
+  const more: FilterGroup[] =
+    name === 'A select section'
+      ? [
+          {
+            key: 'customer',
+            label: t('orders.customer'),
+            kind: 'select',
+            choices: [
+              { value: '', label: t('staff.pickAll') },
+              ...words.people.map(({ name: person }) => ({ value: person, label: person })),
+            ],
+            chosen: '',
+            reset: '',
+          },
+        ]
+      : name === 'A range section'
+        ? [
+            {
+              key: 'ordered',
+              label: t('orders.day'),
+              kind: 'range',
+              box: (draft, change) => (
+                <RangeBox
+                  label={t('orders.day')}
+                  placeholder={t('staff.pickAll')}
+                  draft={draft}
+                  most={MOST_DAYS}
+                  onChange={change}
+                />
+              ),
+              choices: [
+                { value: '', label: t('staff.pickAll') },
+                ...(['today', 'thisWeek', 'lastWeek'] as const).map((preset) => {
+                  const { day, to } = presetRange(preset, SAMPLE_TODAY);
+                  return { value: `${day}..${to}`, label: t(PRESET_WORDS[preset]) };
+                }),
+              ],
+              chosen: '',
+              reset: '',
+            },
+          ]
+        : [];
+  const [groups, setGroups] = useState([
+    ...more,
+    ...start.map((group) =>
       name === 'Set' && group.key === 'department' ? { ...group, chosen: 'department' } : group,
     ),
-  );
+  ]);
   const [typed, setTyped] = useState('');
   const set = groups.filter(
     (group) => group.chosen !== (group.key === 'status' ? 'active' : ''),

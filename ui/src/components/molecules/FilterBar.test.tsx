@@ -1,11 +1,11 @@
 import { Select } from '@mantine/core';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose } from '../../../tests/choose';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { draw } from '../../../tests/render';
-import { SIZES } from '../../design-system/tokens';
+import { SIZES, WIDTHS } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 import { FilterBar, type BarFilter } from './FilterBar';
 
@@ -223,5 +223,111 @@ describe('FilterBar', () => {
     await user.click(screen.getByRole('button', { name: 'More' }));
     popover = await screen.findByRole('dialog');
     expect(within(popover).getByRole('combobox', { name: 'Department' })).toBeDefined();
+  });
+
+  it('draws a bar with no look and no link as it was: a name above each filter in one stack, no link, no columns', async () => {
+    atWidth('rows');
+    bar(filters());
+    expect(screen.queryByRole('button', { name: words.filterLink })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const popover = await screen.findByRole('dialog');
+    expect(popover.getAttribute('style')).toContain(`${WIDTHS.popover / 16}rem`);
+    expect(popover.querySelector('[data-look]')).toBeNull();
+    const stack = popover.firstElementChild!;
+    expect(popover.children).toHaveLength(1);
+    const fields = [...stack.children];
+    expect(fields.map((field) => field.tagName)).toEqual(['DIV', 'DIV']);
+    for (const field of fields) {
+      expect(field.children).toHaveLength(2);
+      expect(field.children[0].tagName).toBe('P');
+      expect(field.children[0].getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(fields.map((field) => field.children[0].textContent)).toEqual(['Position', 'Contract']);
+  });
+
+  const SWITCH: BarFilter = {
+    key: 'late',
+    label: 'Late',
+    set: true,
+    row: 'never',
+    look: 'switch',
+    control: <input type="checkbox" role="switch" aria-label="Late ones" />,
+  };
+  const RANGE: BarFilter = {
+    key: 'ordered',
+    label: 'Ordered',
+    set: false,
+    row: 'never',
+    look: 'range',
+    control: <div aria-label="Ordered days">range</div>,
+  };
+
+  it('stands a switch with its sentence and no name above it, and a range in a right column, the popover two columns as wide as the page allows', async () => {
+    bar([...filters().slice(0, 1), SWITCH, RANGE]);
+    await user.click(screen.getByRole('button', { name: 'More (Filters set: 1)' }));
+    const popover = await screen.findByRole('dialog');
+    expect(popover.getAttribute('style')).toContain(`min(${WIDTHS.popoverTwo}px, calc(100vw - `);
+    const [left, right] = popover.firstElementChild!.children;
+    expect(left.textContent).toBe('');
+    expect(within(left as HTMLElement).getByRole('switch', { name: 'Late ones' })).toBeDefined();
+    expect(within(right as HTMLElement).getByLabelText('Ordered days')).toBeDefined();
+    // neither says its name above its control: a switch has its sentence, a range names itself
+    expect(popover.textContent).not.toContain('Late');
+    expect(popover.textContent).not.toContain('Ordered');
+    expect(popover.querySelectorAll('[data-look="switch"]')).toHaveLength(1);
+    expect(popover.querySelectorAll('[data-look="range"]')).toHaveLength(1);
+  });
+
+  it('keeps one stack where “More” holds a switch and no range', async () => {
+    atWidth('rows');
+    bar([...filters().slice(0, 3), SWITCH]);
+    await user.click(screen.getByRole('button', { name: /More/ }));
+    const popover = await screen.findByRole('dialog');
+    expect(popover.getAttribute('style')).toContain(`${WIDTHS.popover / 16}rem`);
+    expect(popover.firstElementChild!.children).toHaveLength(2);
+  });
+
+  it('draws the link icon after “More” and the columns and before the clear button, from 768, and copies the address with “Copied” said for two seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const copy = vi.spyOn(navigator.clipboard, 'writeText');
+      const address = vi.fn(() => 'https://app.example/orders?f=abc');
+      const columns = <button type="button">Columns</button>;
+      draw(
+        <FilterBar
+          search={search}
+          filters={filters()}
+          columns={columns}
+          link={address}
+          clear={vi.fn()}
+        />,
+      );
+      const order = [...document.querySelectorAll('button')].map(
+        (button) => button.getAttribute('aria-label') ?? button.textContent,
+      );
+      expect(order.indexOf(words.filterLink)).toBeGreaterThan(order.indexOf('Columns'));
+      expect(order.indexOf(words.filterLink)).toBeLessThan(order.indexOf(words.filtersClear));
+      expect(address).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: words.filterLink }));
+      expect(copy).toHaveBeenCalledExactlyOnceWith('https://app.example/orders?f=abc');
+      expect(await screen.findByRole('button', { name: words.filterLinkCopied })).toBeDefined();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100);
+      });
+      expect(screen.getByRole('button', { name: words.filterLink })).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws no link icon on a phone, and none where the screen gives no link', () => {
+    atWidth('phone');
+    draw(<FilterBar search={search} filters={filters()} link={() => 'x'} />);
+    expect(screen.queryByRole('button', { name: words.filterLink })).toBeNull();
+    cleanup();
+    atWidth('wide');
+    draw(<FilterBar search={search} filters={filters()} />);
+    expect(screen.queryByRole('button', { name: words.filterLink })).toBeNull();
   });
 });

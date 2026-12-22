@@ -1,6 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { plain } from '../../tests/markup';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { boxDays, pickDays } from '../../tests/typeDay';
 import { DICTIONARIES } from '../i18n';
 import { DaysBox } from './DaysBox';
@@ -87,5 +89,50 @@ describe('the range box', () => {
     await pickDays(field, '2026-12-01', '2026-12-05');
     expect(screen.getByText('Từ nơi khác')).toBeTruthy();
     expect(screen.queryByText(/Chọn tối đa/)).toBeNull();
+  });
+
+  it('draws exactly the markup it drew before it took presets, with none given', () => {
+    const { container } = box();
+    expect(plain(container.innerHTML)).toBe(
+      '<div class="m_46b77525 mantine-InputWrapper-root mantine-DatePickerInput-root" data-size="sm"><label style="font-weight: 600; --input-label-size: var(--mantine-font-size-sm);" class="m_8fdc1311 mantine-InputWrapper-label mantine-DatePickerInput-label" data-size="sm" for="mantine-ID" id="mantine-ID-label">Ngày</label><div style="--input-height: var(--input-height-sm); --input-fz: var(--mantine-font-size-sm);" class="m_6c018570 mantine-Input-wrapper mantine-DatePickerInput-wrapper" data-variant="default" data-size="sm" data-multiline="true"><button class="_pressInput m_6fa5e2aa m_8fb7ebe7 mantine-Input-input mantine-DatePickerInput-input" data-variant="default" data-dates-input="true" type="button" aria-haspopup="dialog" aria-expanded="false" id="mantine-ID">18/12/2026</button></div></div><input type="hidden" value="2026-12-18 – 2026-12-18">',
+    );
+  });
+
+  const PRESETS = [
+    { value: ['2026-12-21', '2026-12-27'] as [string, string], label: 'Tuần này' },
+    { value: ['2026-12-22', '2026-12-22'] as [string, string], label: 'Hôm nay' },
+  ];
+
+  it('offers the presets it is given beside the calendar and takes a press on one as the range', async () => {
+    const { field, onChange } = box({ presets: PRESETS });
+    fireEvent.click(field);
+    const preset = await screen.findByRole('button', { name: 'Tuần này' });
+    expect(preset.parentElement!.className).not.toMatch(/_list/);
+    fireEvent.click(preset);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ day: '2026-12-21', to: '2026-12-27' });
+    expect(field.textContent).toBe(boxDays('2026-12-21', '2026-12-27'));
+  });
+
+  it('stands the presets in a wrapping row above the calendar below 768', async () => {
+    atWidth('phone');
+    const { field } = box({ presets: PRESETS });
+    fireEvent.click(field);
+    const preset = await screen.findByRole('button', { name: 'Hôm nay' });
+    expect(preset.className).toMatch(/_preset/);
+    expect(preset.parentElement!.className).toMatch(/_list/);
+    expect(preset.parentElement!.parentElement!.className).toMatch(/_root/);
+  });
+
+  it('holds no range at all while it is given none: its placeholder, a pick makes the range, and closing it unpicked changes nothing', async () => {
+    const { field, onChange } = box({ day: null, to: null, placeholder: 'Chọn ngày' });
+    expect(field.textContent).toBe('Chọn ngày');
+    fireEvent.click(field);
+    await screen.findByRole('button', { name: '10 tháng 12 2026' });
+    fireEvent.keyDown(document.querySelector('[data-dates-dropdown]')!, { key: 'Escape' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field.textContent).toBe('Chọn ngày');
+
+    await pickDays(field, '2026-12-02', '2026-12-04');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ day: '2026-12-02', to: '2026-12-04' });
   });
 });

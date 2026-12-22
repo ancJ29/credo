@@ -2,6 +2,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { pointer } from '../../../tests/pointer';
 import { draw } from '../../../tests/render';
+import { boxDays, pickDays } from '../../../tests/typeDay';
+import { DaysBox } from '../../parts/DaysBox';
 import { FilterDrawer, type FilterGroup } from './FilterDrawer';
 
 const words = {
@@ -240,5 +242,124 @@ describe('FilterDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'All' }));
     expect([on('All'), on('New'), on('Done')]).toEqual(['true', 'false', 'false']);
+  });
+
+  it('draws a section with no kind as it did: a name over its chips in one group, no select and no range box', () => {
+    draw(
+      <FilterDrawer words={words} groups={groups} set={0} countOf={() => 1} onApply={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    const sections = [...document.querySelectorAll('section[class*="_section"]')];
+    expect(sections).toHaveLength(2);
+    for (const section of sections) {
+      expect([...section.children].map((child) => child.tagName)).toEqual(['H3', 'DIV']);
+      expect(section.children[1].getAttribute('role')).toBe('radiogroup');
+      expect([...section.children[1].children].every((chip) => chip.tagName === 'BUTTON')).toBe(
+        true,
+      );
+    }
+    expect(
+      document.querySelector('.mantine-Select-root, .mantine-DatePickerInput-root'),
+    ).toBeNull();
+  });
+
+  const customers: FilterGroup = {
+    key: 'customer',
+    label: 'Customer',
+    kind: 'select',
+    choices: [
+      { value: '', label: 'All' },
+      { value: 'c1', label: 'An Binh' },
+      { value: 'c2', label: 'Bao Chau' },
+    ],
+    chosen: 'c1',
+    reset: '',
+  };
+
+  it('draws a select section as a searchable select, “All” first, its pick a draft the main act applies and the clear puts back', async () => {
+    const onApply = vi.fn();
+    draw(
+      <FilterDrawer
+        words={words}
+        groups={[customers]}
+        set={1}
+        countOf={(draft) => (draft.customer === '' ? 9 : 1)}
+        onApply={onApply}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    expect(document.querySelectorAll('[role="radio"]')).toHaveLength(0);
+    const box = screen.getByRole('combobox', { name: 'Customer' });
+    expect((box as HTMLInputElement).value).toBe('An Binh');
+
+    fireEvent.click(box);
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'All',
+      'An Binh',
+      'Bao Chau',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: 'Bao Chau' }));
+    expect((box as HTMLInputElement).value).toBe('Bao Chau');
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 staff' }));
+    expect(onApply).toHaveBeenLastCalledWith({ customer: 'c2' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Customer' }).value).toBe('All');
+  });
+
+  const ordered: FilterGroup = {
+    key: 'ordered',
+    label: 'Ordered',
+    kind: 'range',
+    box: (draft, change) => (
+      <DaysBox
+        label="Ordered days"
+        placeholder="Any day"
+        day={draft === '' ? null : draft.split('..')[0]}
+        to={draft === '' ? null : draft.split('..')[1]}
+        most={31}
+        onChange={({ day, to }) => change(`${day}..${to}`)}
+      />
+    ),
+    choices: [
+      { value: '', label: 'All' },
+      { value: '2026-12-22..2026-12-22', label: 'Today' },
+      { value: '2026-12-21..2026-12-27', label: 'This week' },
+    ],
+    chosen: '',
+    reset: '',
+  };
+
+  it('draws a range section as its chips, “All” first, and the range box under them: a chip sets the box, the box lights its chip, “All” empties it', async () => {
+    const onApply = vi.fn();
+    draw(
+      <FilterDrawer words={words} groups={[ordered]} set={0} countOf={() => 4} onApply={onApply} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    const box = screen.getByLabelText('Ordered days');
+    expect(box.textContent).toBe('Any day');
+    expect(screen.getAllByRole('radio').map((chip) => chip.textContent)).toEqual([
+      'All',
+      'Today',
+      'This week',
+    ]);
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'This week' }));
+    expect(box.textContent).toBe(boxDays('2026-12-21', '2026-12-27'));
+
+    await pickDays(box, '2026-12-22', '2026-12-22', 'en');
+    expect(screen.getByRole('radio', { name: 'Today' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'This week' }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show 4 staff' }));
+    expect(onApply).toHaveBeenLastCalledWith({ ordered: '2026-12-22..2026-12-22' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'All' }));
+    expect(screen.getByLabelText('Ordered days').textContent).toBe('Any day');
   });
 });
