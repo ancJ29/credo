@@ -89,7 +89,7 @@ function SegmentedPick() {
 }
 
 /** The question's two cards, in the order form's place choice and the prices question: one is chosen, a press moves the choice. */
-function ChoiceCards({ long }: { long?: boolean }) {
+function ChoiceCards({ long, off }: { long?: boolean; off?: boolean }) {
   const { t } = useTranslation();
   const [value, setValue] = useState<string | null>('yes');
   const words = long ? t('orders.placeNew').repeat(6) : t('orders.placeNew');
@@ -99,7 +99,7 @@ function ChoiceCards({ long }: { long?: boolean }) {
         <ChoiceCard value="yes" on={value === 'yes'}>
           {t('orders.placeNew')}
         </ChoiceCard>
-        <ChoiceCard value="no" on={value === 'no'}>
+        <ChoiceCard value="no" on={value === 'no'} disabled={off}>
           {words}
         </ChoiceCard>
       </Stack>
@@ -111,4 +111,5 @@ function ChoiceCards({ long }: { long?: boolean }) {
 export const ChoiceCardStates: { name: string; node: ReactNode }[] = [
   { name: 'One chosen', node: <ChoiceCards /> },
   { name: 'Long words', node: <ChoiceCards long /> },
+  { name: 'One not offered', node: <ChoiceCards off /> },
 ];

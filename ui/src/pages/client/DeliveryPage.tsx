@@ -56,6 +56,7 @@ import { useCodesNow } from '../../codeNow';
 import { useMatches } from '../../useMatches';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
+import classes from './DeliveryPage.module.css';
 
 /** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks and the day, the driver and the order it came from, the customer's card with the round call, a box that says where it stands, and tabs (a delivered note's proof first). A waiting one changes its day inside the information tab and ends with the cancel, which asks for a reason. From 1200 the head, the card, the box and the cancel stand in a column of 360 and the tabs beside it. */
 export function DeliveryPage(page: PageProps) {
@@ -302,14 +303,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     );
     const tabbed = <PageTabs tabs={tabs} value={value} onChange={setOpened} />;
     return wide ? (
-      <Box
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '360px minmax(0, 1fr)',
-          gap: 24,
-          alignItems: 'start',
-        }}
-      >
+      <Box className={classes.wide}>
         <Stack gap="md">
           {head}
           {aside}

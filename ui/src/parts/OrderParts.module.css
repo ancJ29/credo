@@ -1,0 +1,30 @@
+/* The send window's own lines: the address card, the quantities' block and its rows. */
+.address {
+  background: var(--credo-order-card);
+  border-radius: 12px;
+}
+
+.pin {
+  margin-top: 3px;
+}
+
+.words {
+  min-width: 0;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.give {
+  border-top: 1px solid var(--credo-border);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.fixed {
+  flex: none;
+}

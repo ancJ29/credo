@@ -1,0 +1,39 @@
+/* The driver's two filters side by side: the day's sheet taking the room left, the urgent toggle after it. */
+.filters {
+  display: flex;
+  gap: 12px;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: var(--credo-press);
+  padding: 0 14px;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: 10px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-600);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.day {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.on {
+  background: var(--warn-bg);
+  border-color: var(--warn-edge);
+}
+
+.bolt {
+  color: var(--warn-edge);
+}

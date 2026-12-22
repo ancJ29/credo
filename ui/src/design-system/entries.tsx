@@ -22,6 +22,7 @@ import {
   IconDeviceDesktop,
   IconHistory,
   IconInfoCircle,
+  IconFingerprint,
   IconKey,
   IconKeyboard,
   IconLock,
@@ -31,8 +32,12 @@ import {
 } from '@tabler/icons-react';
 import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
+import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { Caption } from '../components/atoms/Caption';
+import { CardFrame } from '../components/atoms/CardFrame';
+import { StepPress } from '../components/atoms/StepPress';
+import { ToneFrame } from '../components/atoms/ToneFrame';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
@@ -323,9 +328,7 @@ function SignInState() {
           leftSection={<IconLock size={18} />}
         />
         <Checkbox defaultChecked label={t('auth.remember')} />
-        <Button variant="gradient" size="md" fullWidth>
-          {t('auth.submit')}
-        </Button>
+        <DoorButton>{t('auth.submit')}</DoorButton>
         <Divider label={t('auth.or')} />
         <Button variant="default" fullWidth leftSection={<IconKey size={18} />}>
           {t('auth.passkey')}
@@ -365,9 +368,7 @@ function DoorPageSample({
               placeholder={t('auth.usernamePlaceholder')}
               leftSection={<IconUser size={18} />}
             />
-            <Button variant="gradient" size="md" fullWidth>
-              {t('auth.submit')}
-            </Button>
+            <DoorButton>{t('auth.submit')}</DoorButton>
           </Stack>
         </DoorCard>
       </DoorPage>
@@ -419,6 +420,26 @@ function DoorHeadingSample({ withSubtitle }: { withSubtitle: boolean }) {
   );
 }
 
+/** A door's main button over a card's width: its words alone, with an icon before them, and with long words that wrap. */
+function DoorButtonSample({ state }: { state: 'plain' | 'icon' | 'wrap' }) {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} gap={0}>
+      {state === 'plain' && <DoorButton>{t('auth.submit')}</DoorButton>}
+      {state === 'icon' && (
+        <DoorButton icon={<IconFingerprint size={ICON_SIZES.button} />}>
+          {t('passkey.signInButton')}
+        </DoorButton>
+      )}
+      {state === 'wrap' && (
+        <DoorButton wrap icon={<IconFingerprint size={ICON_SIZES.button} />}>
+          {t('passkey.signInButton')}
+        </DoorButton>
+      )}
+    </Stack>
+  );
+}
+
 /** The language row, over the picked language, with the sheet of the languages it opens, which a choice changes. */
 function LanguageRowSample() {
   const { t, i18n } = useTranslation();
@@ -464,6 +485,28 @@ function FieldLabelSample() {
 function CaptionSample({ italic }: { italic?: boolean }) {
   const { t } = useTranslation();
   return <Caption italic={italic}>{t('staff.colPhone')}</Caption>;
+}
+
+/** The tone box in a colour, with no colour, and the card frame and step press around the dictionary's words. */
+function ToneFrameSample({ colour }: { colour?: 'success' | 'danger' }) {
+  const { t } = useTranslation();
+  return (
+    <ToneFrame {...(colour === undefined ? {} : { tone: colour })}>{t('staff.colPhone')}</ToneFrame>
+  );
+}
+
+function CardFrameSample() {
+  const { t } = useTranslation();
+  return <CardFrame label={t('staff.colPhone')}>{t('staff.colPhone')}</CardFrame>;
+}
+
+function StepPressSample() {
+  const { t } = useTranslation();
+  return (
+    <StepPress label={t('orders.dayBefore')} onClick={() => undefined}>
+      {'‹'}
+    </StepPress>
+  );
 }
 
 /** The detail field with a value, and with none. */
@@ -1605,6 +1648,47 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'ToneFrame',
+    kind: 'Layout',
+    description:
+      "A box in a status colour's three values (`--tone-bg`, `--tone-edge`, `--tone-ink`), which the stylesheet of the `className` given reads; given none, or a name that is not a colour, it sets none and the stylesheet's own fallback shows; its `data` marks are kept on the box for a reader of the page.",
+    props:
+      "tone?: FlowColour · className?: string · role?: 'status' | 'note' · data?: Record<`data-${string}`, string> · children: ReactNode",
+    useWhen: ['A line or a note is drawn in one status colour (a gap, a closed day, a warning).'],
+    dontUseWhen: ['A badge or a button of a status: that is StatusBadge or ActionButton.'],
+    instead: 'StatusBadge',
+    states: [
+      { name: 'Success', node: <ToneFrameSample colour="success" /> },
+      { name: 'Danger', node: <ToneFrameSample colour="danger" /> },
+      { name: 'No colour', node: <ToneFrameSample /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'CardFrame',
+    kind: 'Layout',
+    description:
+      'The frame of a card of rows: a white section with a thin line and rounded corners, named for a reader of the page by its `label`.',
+    props: 'label: string · children: ReactNode',
+    useWhen: ['A card of rows or links needs its frame.'],
+    dontUseWhen: ["A record's section: that is SectionCard."],
+    instead: 'SectionCard',
+    states: [{ name: 'A card', node: <CardFrameSample /> }],
+  },
+  {
+    group: 'Atoms',
+    name: 'StepPress',
+    kind: 'Button',
+    description:
+      "A square press with an icon alone (the day control's back and forward), named for a screen reader by its `label`; its size is the `--day-h` its parent sets.",
+    props: 'label: string · onClick: () => void · children: ReactNode',
+    useWhen: ['The day control moves a day back or forward.'],
+    dontUseWhen: ['Any act with words: that is ActionButton.'],
+    instead: 'ActionButton',
+    states: [{ name: 'A press', node: <StepPressSample /> }],
+  },
+  {
+    group: 'Atoms',
     name: 'BrandName',
     kind: 'Text',
     description:
@@ -1642,6 +1726,23 @@ export const ENTRIES: Entry[] = [
     states: [
       { name: 'With subtitle', node: <DoorHeadingSample withSubtitle /> },
       { name: 'Title only', node: <DoorHeadingSample withSubtitle={false} /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'DoorButton',
+    kind: 'Buttons',
+    description:
+      "A door's one main button: the full width of its card, in the brand's gradient with the header's words on it; given `icon`, drawn before the words at the phone's size on a phone; given `wrap`, its words break onto more lines on a narrow phone and the button grows taller, never cut; busy shows the loader and takes no second press.",
+    props:
+      'children: string · onClick?: () => void · submit?: boolean · busy?: boolean · icon?: ReactNode · wrap?: boolean',
+    useWhen: ['The main act of a door before sign-in: sign in, join, sign up.'],
+    dontUseWhen: ['An act inside the app: that is an ActionButton.'],
+    instead: 'ActionButton',
+    states: [
+      { name: 'Words only', node: <DoorButtonSample state="plain" /> },
+      { name: 'With an icon', node: <DoorButtonSample state="icon" /> },
+      { name: 'Words wrapping', node: <DoorButtonSample state="wrap" /> },
     ],
   },
   {
@@ -1846,7 +1947,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status\'s pale badge. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
     props: "kind: 'late' | 'urgent'",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
@@ -2090,7 +2191,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Marks',
     description:
       "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of `PRESS`, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour.",
-    props: 'code: string · to?: string',
+    props: 'code: string · to?: string · onClick?: MouseEventHandler<HTMLAnchorElement>',
     useWhen: [
       'A record’s code is shown in a line, and a person may open the record’s page from it.',
     ],
@@ -2351,7 +2452,7 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
+      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). On a phone, open draws what it holds as a full-screen step instead (the row's name its title, `Done` at its foot closing it), nothing saved by it; from 768 it stays under the row. The row says only whether it is open; the screen holds that.",
     props:
       "name: string · /** A department's colour slot (1 to 9): its name is drawn in the colour the department has on every other screen. */ · slot?: number · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode",
     useWhen: [
@@ -2383,7 +2484,7 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props.',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, an optional band across the table above a row (a group’s head, in sentence case), every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props.',
     props:
       'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The first column stays in sight while the table scrolls sideways: its ground is opaque, so what scrolls under it is hidden, and the row’s lit ground is kept. */ · stickyFirst?: boolean · label?: string · least?: number',
     useWhen: [
@@ -2580,8 +2681,8 @@ export const ENTRIES: Entry[] = [
     name: 'ChoiceCard',
     kind: 'Fields',
     description:
-      "One choice of a group of radio cards: a card of at least 56 px holding the radio's circle and the choice's words, which wrap at any letter. The chosen one is framed in the brand's colour, its words weightier, on a pale ground. It stands inside a `Radio.Group`, which holds the value and the change.",
-    props: 'value: string · on: boolean · children: string',
+      "One choice of a group of radio cards: a card of at least 56 px holding the radio's circle and the choice's words, which wrap at any letter. The chosen one is framed in the brand's colour, its words weightier, on a pale ground. It stands inside a `Radio.Group`, which holds the value and the change. Given `disabled` the card is dimmed and cannot be picked.",
+    props: 'value: string · on: boolean · children: string · disabled?: boolean',
     useWhen: [
       'A question with a few long answers, each a sentence or an address, where one is picked.',
     ],
@@ -3370,7 +3471,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageTabs',
     kind: 'Navigation',
     description:
-      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. It holds nothing: the screen says which tab is open.',
+      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. A tab may carry a count, drawn as a small pill after its name (the open tab’s on the brand’s colour); without one a tab is its name alone. It holds nothing: the screen says which tab is open.',
     props: 'tabs: readonly PageTab[] · value: string · onChange: (value: string) => void',
     useWhen: ['A record’s page holds more than its profile: sign-in, permissions, history.'],
     dontUseWhen: [

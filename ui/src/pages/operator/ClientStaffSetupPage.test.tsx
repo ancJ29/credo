@@ -75,7 +75,30 @@ describe('a client’s departments and positions, set by the operator in its roo
     }
     expect(screen.queryByRole('button', { name: words.setup.extraTitle })).toBeNull();
     await user.click(departments);
-    expect(await opened('Kho')).toBeTruthy();
+    const row = await opened('Kho');
+    expect(row).toBeTruthy();
+    // a department opens as a full-screen step titled by its name: its rights are closed folds, and "Done" shuts it
+    const step = within(screen.getByRole('dialog', { name: 'Kho' }));
+    expect(
+      step
+        .getByRole('button', { name: new RegExp(`^${words.permissions.area.orders}`) })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+    await user.click(step.getByRole('button', { name: words.parts.done }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('on a phone a field added opens as a step at its add, its Done leaving the field in the list', async () => {
+    atWidth('phone');
+    open();
+    await user.click(await screen.findByRole('button', { name: words.setup.ownTitle }));
+    await user.click(await screen.findByRole('button', { name: words.setup.ownAdd }));
+
+    const step = within(await screen.findByRole('dialog', { name: words.setup.newField }));
+    expect(step.getByRole('textbox', { name: new RegExp(`^${words.setup.ownKey}`) })).toBeTruthy();
+    await user.click(step.getByRole('button', { name: words.parts.done }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: edit(words.setup.newField) })).toBeTruthy();
   });
 
   it('draws no Root tag where the root may not set staff, and its row says nothing of the items where their read fails', async () => {

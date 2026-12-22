@@ -404,4 +404,34 @@ describe('DataTable', () => {
       refuse.mockRestore();
     });
   });
+
+  it('draws a band across the table above a row that carries one, and a row its own ground; with neither it draws as before', () => {
+    const plain = draw(<DataTable columns={columns} rows={rows} />);
+    const before = plain.container.innerHTML;
+    expect(screen.queryByRole('heading')).toBeNull();
+    plain.unmount();
+    const banded = draw(
+      <DataTable
+        columns={columns}
+        rows={[
+          { key: 'rice', band: 'Hôm nay · 2 đơn', ground: 'rgb(255, 0, 0)', cells: rows[0].cells },
+          { key: 'tea', cells: rows[1].cells },
+        ]}
+      />,
+    );
+    const band = screen.getByRole('heading', { name: 'Hôm nay · 2 đơn' });
+    expect(band.closest('td')!.getAttribute('colspan')).toBe('2');
+    expect(
+      band
+        .closest('tr')!
+        .nextElementSibling!.contains(screen.getByRole('cell', { name: 'Sticky rice' })),
+    ).toBe(true);
+    expect(
+      screen.getByRole('cell', { name: 'Sticky rice' }).closest('tr')!.style.backgroundColor,
+    ).toBe('rgb(255, 0, 0)');
+    expect(
+      screen.getByRole('cell', { name: 'Jasmine tea' }).closest('tr')!.style.backgroundColor,
+    ).toBe('');
+    expect(banded.container.innerHTML).not.toBe(before);
+  });
 });

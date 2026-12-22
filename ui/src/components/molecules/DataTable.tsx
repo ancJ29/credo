@@ -1,4 +1,4 @@
-import { Table, VisuallyHidden } from '@mantine/core';
+import { Table, Text, VisuallyHidden } from '@mantine/core';
 import {
   Fragment,
   useRef,
@@ -8,14 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { WEIGHTS } from '../../design-system/tokens';
+import { ORDER_ROWS, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { ONE_LINE, TableScroll } from '../atoms/TableScroll';
 import classes from './DataTable.module.css';
 
 // What an arrow key moves a column's edge by.
 const STEP = 16;
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props. */
+/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, an optional band across the table above a row (a group’s head, in sentence case), every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props. */
 export function DataTable({
   columns,
   rows,
@@ -141,20 +141,31 @@ export function DataTable({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {rows.map(({ key, cells }) => (
-            <Table.Tr key={key}>
-              {cells.map((cell, index) => (
-                <Table.Td
-                  key={ids[index]}
-                  ta={side(index)}
-                  className={stickyFirst && index === 0 ? classes.first : undefined}
-                  style={columns[index].give ? GIVING : line(index)}
-                  title={columns[index].give && typeof cell === 'string' ? cell : undefined}
-                >
-                  {cell}
-                </Table.Td>
-              ))}
-            </Table.Tr>
+          {rows.map(({ key, cells, band, ground }) => (
+            <Fragment key={key}>
+              {band !== undefined && (
+                <Table.Tr bg={ORDER_ROWS.head} data-band="">
+                  <Table.Td colSpan={columns.length}>
+                    <Text component="h3" size="sm" m={0} {...TYPE.bodyStrong} c="dimmed">
+                      {band}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              )}
+              <Table.Tr {...(ground !== undefined ? { bg: ground } : {})}>
+                {cells.map((cell, index) => (
+                  <Table.Td
+                    key={ids[index]}
+                    ta={side(index)}
+                    className={stickyFirst && index === 0 ? classes.first : undefined}
+                    style={columns[index].give ? GIVING : line(index)}
+                    title={columns[index].give && typeof cell === 'string' ? cell : undefined}
+                  >
+                    {cell}
+                  </Table.Td>
+                ))}
+              </Table.Tr>
+            </Fragment>
           ))}
         </Table.Tbody>
         {total && (
@@ -234,8 +245,15 @@ const GIVING = {
   textOverflow: 'ellipsis' as const,
 };
 
-/** A row: its key, and one cell for each column, a name that opens a page being a link. */
-type Row = { key: string; cells: ReactNode[] };
+/** A row: its key, and one cell for each column, a name that opens a page being a link; given `band`, a band across the table above it; given `ground`, its own ground. */
+type Row = {
+  key: string;
+  cells: ReactNode[];
+  /** A band drawn across the table above this row: a group's head (a day, in sentence case); the rows after it, to the next band, are its group. */
+  band?: ReactNode;
+  /** The row's own ground (an order marked urgent), a colour value. */
+  ground?: string;
+};
 
 /** The least width of a column: no part of its heading is cut (the longest word, or part between “ · ” where the heading has a control, and room for the control and the padding), and never under 72. */
 export function leastWidth(heading: string, hasControl: boolean) {

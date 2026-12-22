@@ -1,12 +1,14 @@
 import type { FlowColour, FlowIcon } from '@credo/shared';
-import { Anchor, Title } from '@mantine/core';
+import { Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { BackLink } from '../components/atoms/BackLink';
+import { ToneFrame } from '../components/atoms/ToneFrame';
+import { PersonName } from '../components/atoms/PersonName';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { TitleRow } from '../components/molecules/TitleRow';
-import { flowIconNode, flowTone, WIDE_QUERY } from '../design-system/tokens';
+import { flowIconNode, WIDE_QUERY } from '../design-system/tokens';
+import { useIconSizes } from '../iconSizes';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import classes from './OrderHead.module.css';
@@ -30,16 +32,14 @@ export function StatusNote({
   icon?: FlowIcon | undefined;
   children: string;
 }) {
-  const tone = flowTone(colour)!;
+  const icons = useIconSizes();
   return (
-    <div
-      className={classes.note}
-      role="note"
-      style={{ background: tone.tint, color: tone.text, border: `1px solid ${tone.border}` }}
-    >
-      {icon !== undefined && <span className={classes.noteIcon}>{flowIconNode(icon, 18)}</span>}
+    <ToneFrame tone={colour} className={classes.note} role="note">
+      {icon !== undefined && (
+        <span className={classes.noteIcon}>{flowIconNode(icon, icons.button)}</span>
+      )}
       <span>{children}</span>
-    </div>
+    </ToneFrame>
   );
 }
 
@@ -81,9 +81,10 @@ export function OrderHead({
   buttons: ReactNode;
 }) {
   const phone = usePhone();
+  const icons = useIconSizes();
   const wide = useMatches(null, WIDE_QUERY);
   const left = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+    <div className={classes.left}>
       <div className={classes.title}>
         <Title order={2} className={classes.number}>
           {number}
@@ -109,18 +110,12 @@ export function OrderHead({
       </span>
       <div className={classes.who}>
         <span className={classes.name}>
-          {customer.to === undefined ? (
-            customer.name
-          ) : (
-            <Anchor component={Link} to={customer.to} inherit>
-              {customer.name}
-            </Anchor>
-          )}
+          <PersonName name={customer.name} to={customer.to} />
         </span>
         {customer.reach !== '' && <span className={classes.reach}>{customer.reach}</span>}
       </div>
       {customer.to !== undefined && (
-        <IconChevronRight className={classes.chevron} size={20} aria-hidden />
+        <IconChevronRight className={classes.chevron} size={icons.button} aria-hidden />
       )}
     </div>
   );
@@ -140,10 +135,7 @@ export function OrderHead({
         <>
           <div className={classes.line}>
             {left}
-            <div
-              className={classes.buttons}
-              style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}
-            >
+            <div className={`${classes.buttons} ${classes.buttonsRow}`}>
               {buttons}
               {menu}
             </div>
