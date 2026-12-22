@@ -6,6 +6,7 @@ import {
   productRoutes,
   RECORD_DELETED,
   ROUTES,
+  startingConfig,
   STOCK_NOT_KEPT,
   type StockReply,
   stockReplySchema,
@@ -16,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn } from '../../tests/lists';
 import { DAY, logTo, ordersTenant } from '../../tests/orders';
+import { putPart } from '../../tests/settings';
 import { tenantStorage } from '../records/records';
 import { STOCK_LIST, stockMovesOf } from '../records/stock';
 import { change } from '../records/whole';
@@ -494,5 +496,42 @@ describe('Goods received on a product', () => {
     expect(await s.stored()).toEqual([]);
     expect(await s.storedMoves()).toEqual([]);
     expect(s.receipts()).toEqual([]);
+  });
+});
+
+describe('A company that keeps no stock', () => {
+  /** The company's switch as its root saved it. */
+  const switchTo = (s: Awaited<ReturnType<typeof stockTenant>>, stock: boolean) =>
+    putPart(s.w.t.client, s.w.t.id, 'config', { ...startingConfig('Acme'), stock });
+
+  it('stock-switch#1: refuses a count and goods taken in, 400 stock-not-kept, writes nothing, answers not kept, and gives the figures back as left when it is on again', async () => {
+    const s = await stockTenant();
+    const { cement } = s.w.ids;
+    const first = await s.counted(cement, 10_000, '');
+
+    await switchTo(s, false);
+
+    const count = await s.count(cement, 1_000, first.version);
+    expect(count.statusCode).toBe(400);
+    expect(count.json<{ details: string }>().details).toBe(STOCK_NOT_KEPT);
+    const received = await s.receive(cement, 1_000, first.version);
+    expect(received.statusCode).toBe(400);
+    expect(received.json<{ details: string }>().details).toBe(STOCK_NOT_KEPT);
+    expect(await s.reply(cement)).toMatchObject({ kept: false, hand: 10_000, held: 0 });
+    expect(await s.storedMoves()).toHaveLength(1);
+    expect(s.counts()).toHaveLength(1);
+    expect(s.receipts()).toEqual([]);
+
+    await switchTo(s, true);
+
+    expect(await s.reply(cement)).toEqual(first);
+    const again = await s.counted(cement, 12_000, first.version);
+    expect(again).toMatchObject({ kept: true, hand: 12_000 });
+  });
+
+  it('stock-switch#1: a company that chose nothing keeps stock as before', async () => {
+    const s = await stockTenant();
+    await putPart(s.w.t.client, s.w.t.id, 'config', startingConfig('Acme'));
+    expect(await s.reply(s.w.ids.cement)).toMatchObject({ kept: true });
   });
 });

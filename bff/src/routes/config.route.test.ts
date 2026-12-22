@@ -501,6 +501,23 @@ describe('A change to a group the company is not shown is refused, whoever sends
     ).toBe(200);
   });
 
+  it('refuses a changed stock switch while Tồn kho is hidden, passes the switch as stored, and saves it where the section is shown', async () => {
+    const t = await hidden({ stock: false });
+
+    const refused = await t.save({ ...company, stock: false }, t.first.version);
+
+    expect(refused.statusCode).toBe(403);
+    const asStored = await t.save({ ...company, name: 'Renamed' }, t.first.version);
+    expect(asStored.statusCode).toBe(200);
+    expect(configDocSchema.parse(asStored.json()).config.stock).toBeUndefined();
+    const opened = await hidden({ stock: true });
+    const saved = await opened.save({ ...company, stock: false }, opened.first.version);
+    expect(saved.statusCode).toBe(200);
+    expect(configDocSchema.parse(saved.json()).config.stock).toBe(false);
+    const read = await opened.app.inject({ method: 'GET', url: '/api/config' });
+    expect(configDocSchema.parse(read.json()).shown?.stock).toBe(true);
+  });
+
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {
     const t = await hidden({ languages: false });
 

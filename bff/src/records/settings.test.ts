@@ -14,6 +14,7 @@ const SHOWN = {
   deliveries: true,
   products: true,
   prices: false,
+  stock: false,
   flow: true,
 };
 const METHODS = { code: true, email: false, qr: true, passkey: false };

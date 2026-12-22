@@ -69,6 +69,7 @@ const ALL = {
   deliveries: true,
   products: true,
   prices: true,
+  stock: true,
   flow: true,
 };
 const NO_STAFF = { ...ALL, staff: false };
