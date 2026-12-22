@@ -862,22 +862,21 @@ describe('Gallery', () => {
         })),
       };
     };
-    // 1. The company's More: the pages first, then the link and sign-out last, in two groups.
+    // 1. The company's More: the pages first, then the link and sign-out last, in three groups: the pages, the own profile, sign-out.
     const more = rowsOf('The company’s More');
     expect(within(more.body).getByRole('heading', { level: 2, name: 'More' })).toBeDefined();
-    expect(more.panels).toHaveLength(2);
+    expect(more.panels).toHaveLength(3);
     expect(more.rows).toEqual([
       { words: 'Customers', href: '/customers', arrow: true },
       { words: 'Products', href: '/products', arrow: true },
-      { words: 'Change password', href: '/password', arrow: true },
-      { words: 'Passkeys', href: '/passkeys', arrow: true },
+      { words: 'My profile', href: '/me', arrow: true },
       { words: 'Sign out', href: null, arrow: false },
     ]);
-    expect(more.panels[1].lastElementChild!.textContent).toContain('Sign out');
-    // 2. No other pages: the one group of the person's link and sign-out.
+    expect(more.panels[2].lastElementChild!.textContent).toContain('Sign out');
+    // 2. No other pages: the own profile, then sign-out.
     const bare = rowsOf('No other pages');
-    expect(bare.panels).toHaveLength(1);
-    expect(bare.rows.map((row) => row.words)).toEqual(['Change password', 'Passkeys', 'Sign out']);
+    expect(bare.panels).toHaveLength(2);
+    expect(bare.rows.map((row) => row.words)).toEqual(['My profile', 'Sign out']);
   });
 
   it('the confirm page draws the warning first, red only on a delete, the made value with its copy button', () => {
