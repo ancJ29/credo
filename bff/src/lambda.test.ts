@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { DEVICE_HEADER, openAnswer, scrambleJson, TUNNEL_TYPE } from '@credo/shared';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { freePort, freshTenant, startCStorage, type RunningCStorage } from '../tests/c-storage';
 import { CODE, ORIGIN, ROOT, seedTenant } from '../tests/tenant';
 import { plainKeyFrom } from './calling/plain-key';
@@ -259,6 +259,103 @@ describe('the Lambda entry', () => {
           'invalid environment: C_STORAGE_URL, SERVICE_CODE, SERVICE_ACCESS_KEY, APP_ORIGIN, FRONT_DOOR_KEYS, BODY_ENCODING, ENV_NAME',
       }) as Error,
     );
+  });
+
+  it('hands an event carrying watch to the watch, reads the real store’s status and the copy’s listing, and writes its line', async () => {
+    const { env, close } = await setUp();
+    try {
+      const lines: Record<string, unknown>[] = [];
+      const urls: string[] = [];
+      const now = Date.parse('2026-12-22T10:00:00Z');
+      const handler = createLambdaHandler(
+        {
+          ...env,
+          AWS_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
+          AWS_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+          AWS_REGION: 'ap-southeast-5',
+        },
+        {
+          logger: false,
+          watch: {
+            now: () => now,
+            log: (line) => lines.push(line),
+            fetch: (url) => {
+              urls.push(String(url));
+              return Promise.resolve(
+                new Response(
+                  '<ListBucketResult><Contents><LastModified>2026-12-22T09:00:00.000Z</LastModified></Contents></ListBucketResult>',
+                ),
+              );
+            },
+          },
+        },
+      );
+      const result = await handler(
+        { watch: { bucket: 'the-copy', prefixes: ['Box/records/0009/', 'Box/activity/0009/'] } },
+        context,
+      );
+      expect(urls).toHaveLength(2);
+      expect(lines[0]).toMatchObject({
+        msg: 'watch',
+        copies: [
+          { copy: 'records', ageSeconds: 3600, count: 1 },
+          { copy: 'activity', ageSeconds: 3600, count: 1 },
+        ],
+      });
+      expect(lines[0]?.['recordsFreeMiB']).toBeGreaterThan(0);
+      expect(lines[0]?.['systemFreeMiB']).toBeGreaterThan(0);
+      expect(result.faults.filter((fault) => fault.includes('copy'))).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('watches with the function’s role keys absent, as a fault and never a throw, and writes its line to the log by default', async () => {
+    const { env, close } = await setUp();
+    const written: string[] = [];
+    const out = process.stdout.write.bind(process.stdout);
+    process.stdout.write = (chunk: string) => {
+      written.push(chunk);
+      return true;
+    };
+    try {
+      const handler = createLambdaHandler(env, { logger: false });
+      const result = await handler(
+        { watch: { bucket: 'the-copy', prefixes: ['Box/records/0009/'] } },
+        context,
+      );
+      expect(result.faults).toContain(
+        "the bucket's records copy was not read: the function holds no role keys",
+      );
+      expect(JSON.parse(written[0])).toMatchObject({ msg: 'watch' });
+      const real = globalThis.fetch;
+      const seen: string[] = [];
+      const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+        const address = url instanceof Request ? url.url : url.toString();
+        seen.push(address);
+        return address.includes('amazonaws.com')
+          ? Promise.resolve(new Response('', { status: 403 }))
+          : real(url, init);
+      });
+      try {
+        const keyed = createLambdaHandler(
+          {
+            ...env,
+            AWS_ACCESS_KEY_ID: 'a',
+            AWS_SECRET_ACCESS_KEY: 'b',
+            AWS_REGION: 'ap-southeast-5',
+          },
+          { logger: false },
+        );
+        await keyed({ watch: { bucket: 'the-copy', prefixes: ['Box/records/0009/'] } }, context);
+        expect(seen.filter((url) => url.includes('amazonaws.com'))).toHaveLength(1);
+      } finally {
+        fetched.mockRestore();
+      }
+    } finally {
+      process.stdout.write = out;
+      await close();
+    }
   });
 
   // Case 4: the Lambda refuses a call without the key, as the listener does.

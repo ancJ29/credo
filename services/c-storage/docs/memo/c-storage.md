@@ -16,7 +16,7 @@ box may hold every tenant of an environment
 ([what is built](../../../../docs/architecture-detail.md#pooled-on-boxes-in-the-same-one-stack-what-is-built-and-what-is-not)). The routing needs
 no change here, since the service reads nothing per tenant
 (`services/c-storage/internal/config/config.go`'s `Load`); the pooled shape's one need of it, the
-free disk for the operator's choice of box, is read through its status answer (`freeBytes`, in
+free disk for the operator's choice of box, is read through its status answer (`freeBytes`, beside the system disk's `systemFreeBytes`, in
 `services/c-storage/internal/server/handlers.go`'s `func (s *Server) status(`), which its health answer cannot
 carry (`services/c-storage/internal/server/server.go`'s `healthBody`, two fields and no more);
 its disk used is not read. Every request passes these checks:

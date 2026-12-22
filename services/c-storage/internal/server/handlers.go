@@ -318,19 +318,21 @@ func (s *Server) rekeyService(w http.ResponseWriter, r *http.Request) {
 
 type statusBody struct {
 	FreeBytes uint64 `json:"freeBytes"`
+	// SystemFreeBytes is the system disk's, which the box's programs and logs fill.
+	SystemFreeBytes uint64 `json:"systemFreeBytes"`
 	// LastWriteAt is the last commit this process made, null before its first since it started.
 	LastWriteAt *time.Time `json:"lastWriteAt"`
 }
 
-// status answers what the copy's check reads from outside the box: the free bytes of the disk
-// under the file, and when the last write committed.
+// status answers what the copy's check and the watch read from outside the box: the free bytes of
+// the disk under the file and of the system disk, and when the last write committed.
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
-	free, err := s.store.FreeBytes(r.Context())
+	free, system, err := s.store.Disks(r.Context())
 	if err != nil {
 		httpx.Internal(w, err)
 		return
 	}
-	body := statusBody{FreeBytes: free}
+	body := statusBody{FreeBytes: free, SystemFreeBytes: system}
 	if at, ok := s.store.LastWrite(); ok {
 		at = at.UTC()
 		body.LastWriteAt = &at

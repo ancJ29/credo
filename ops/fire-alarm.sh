@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# ops/fire-alarm.sh <env> calls|gate|lost-entry
+# ops/fire-alarm.sh <env> calls|gate|lost-entry|watch
 # Writes one test line, shaped as the back end's or the front gate's own line, into the matching log group of <env>, then waits for
 # the alarm to change to ALARM after that line. It proves, on a real log group, the metric filter's pattern, the metric, the alarm and
 # (by the human's eye) the message reaching the watch's Slack channel:
 #   calls       a "request completed" line answered 503, in the function's group (BffCallErrorsFilter, AlarmCalls);
 #   gate        an access-log line whose status is "429", in the API's group (ApiGateFilter, AlarmGate);
-#   lost-entry  an "audit entry lost" line, in the function's group (BffLostEntryFilter, AlarmLostEntry).
+#   lost-entry  an "audit entry lost" line, in the function's group (BffLostEntryFilter, AlarmLostEntry);
+#   watch       a "watch fault" line, in the function's group (WatchFaultFilter, AlarmWatch), whose alarm reads ten-minute periods.
 # The line holds no company, no name and no person: a test word alone. A copy of one-off/20261209-1759-fire-lost-entry-alarm.sh
 # (the lost-entry alarm's proof on ridge, 2026-12-09) with its changes: <env> and the alarm are arguments, the scripts' own log and
 # steps (lib.sh) replace its own, and an alarm already in ALARM is refused before any line is written, as there.
@@ -14,11 +15,11 @@
 #   A refused run writes nothing in AWS. Locally: its log under the credo root's logs/. Nothing else. Safe on an environment that may
 #   hold real data: it reads and writes no company's records.
 # NEEDS: a terminal holding an AWS session for the environment's account; aws and jq.
-# EXIT: 0 the alarm changed to ALARM after the test line; 1 it did not within 8 minutes, or a call failed (the line says which);
+# EXIT: 0 the alarm changed to ALARM after the test line; 1 it did not within 8 minutes (16 for watch), or a call failed (the line says which);
 #   2 usage; a refusal before any line was written (no tool, no session, no alarm, or the alarm already in ALARM: run again once it
 #   reads OK) is exit 1 with "error:" and writes nothing.
 # LOOK FOR: "== verdict:" and the last line "== exit <code>".
-# EXPECTED LENGTH: about 2 minutes, at most 9. Before the wait it prints how long it may wait and until what clock time, then a
+# EXPECTED LENGTH: about 2 minutes, at most 9 (watch: about 8, at most 17). Before the wait it prints how long it may wait and until what clock time, then a
 #   line every 30 seconds.
 set -uo pipefail
 
@@ -26,13 +27,13 @@ set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 
 usage() {
-  echo "usage: ops/fire-alarm.sh <env> calls|gate|lost-entry" >&2
+  echo "usage: ops/fire-alarm.sh <env> calls|gate|lost-entry|watch" >&2
   exit 2
 }
 [ $# -eq 2 ] || usage
 ENVNAME=$1
 WHICH=$2
-LIMIT=${FIRE_ALARM_LIMIT:-480}
+LIMIT=${FIRE_ALARM_LIMIT:-}
 TICK=${FIRE_ALARM_TICK:-30}
 case $WHICH in
   calls)
@@ -50,8 +51,16 @@ case $WHICH in
     ALARM_PREFIX=$ENVNAME-AlarmLostEntry
     TEST_LINE='{"msg":"audit entry lost","test":"fired by hand to prove the alarm"}'
     ;;
+  watch)
+    GROUP=/aws/lambda/credo-$ENVNAME-bff
+    ALARM_PREFIX=$ENVNAME-AlarmWatch-
+    TEST_LINE='{"msg":"watch fault","test":"fired by hand to prove the alarm"}'
+    # AlarmWatch reads ten-minute periods, and the one holding the line closes up to ten minutes after it
+    LIMIT=${LIMIT:-960}
+    ;;
   *) usage ;;
 esac
+LIMIT=${LIMIT:-480}
 STEPS=3
 
 log_start fire-alarm "$ENVNAME-$WHICH"
