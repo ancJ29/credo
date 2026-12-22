@@ -91,6 +91,7 @@ import {
   ToneBoxStates,
 } from './DeliveryStates';
 import { MenuStates } from './Menus';
+import { SwatchStates } from './SwatchStates';
 import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
 import { CameraViewStates } from './CameraStates';
 import { LinkStates } from './Links';
@@ -1523,6 +1524,9 @@ export const ENTRIES: Entry[] = [
       'FieldPair',
       'IdentityFields',
       'PictureField',
+      'FieldLabel',
+      'SectionTitle',
+      'Swatch',
       'BrandPreview',
       'IconPreview',
       'Fields',
@@ -2802,6 +2806,22 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'RecordLines',
     states: LineRowsStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'Swatch',
+    kind: 'Marks',
+    description:
+      'A sample of a colour: a palette’s button, the colour picker’s trigger and choices, a step’s number in its tint, a picture’s mark drawn on the company’s colour. Its size is the place it stands in; what stands in it (a tick, a number, a letter) is centred.',
+    props:
+      "hue: string | undefined · place: 'palette' | 'trigger' | 'choice' | 'step' | 'tile' · ink?: string · label?: string · className?: string · children?: ReactNode",
+    useWhen: ['A screen shows a colour as a sample: a swatch before its name, a tick on a choice.'],
+    dontUseWhen: [
+      'A status in words: that is StatusBadge’s.',
+      'A box tinted for a record’s state: that is ToneBox’s.',
+    ],
+    instead: 'StatusBadge',
+    states: SwatchStates,
   },
   {
     group: 'Atoms',

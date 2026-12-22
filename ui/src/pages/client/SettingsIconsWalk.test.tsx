@@ -23,7 +23,7 @@ describe('the walk’s 18th scene, replayed on the real router and the fake', ()
     openApp('/settings/branding', { language: 'en' });
     // the walk's finders: each field by its label, its status, the preview's two pictures, the head's links
     const fieldOf = async (label: string) =>
-      (await screen.findByText(label, { selector: 'p' })).parentElement!;
+      (await screen.findByText(label)).parentElement!.parentElement!;
     const file = (name: string) => new File(['x'], name, { type: 'image/png' });
 
     const tab = await fieldOf(words.tabIcon);

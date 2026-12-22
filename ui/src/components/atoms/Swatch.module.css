@@ -1,0 +1,22 @@
+/* A colour sample: a square with soft corners, or a circle for the palette's button and the step's number; what stands in it (a tick, a letter, a number) is centred and in `--credo-on-chip` unless given an ink. */
+.swatch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--credo-on-chip);
+}
+
+.swatch[data-size='palette'],
+.swatch[data-size='step'] {
+  border-radius: 50%;
+}
+
+.swatch[data-size='choice'] {
+  border-radius: 8px;
+}
+
+.swatch[data-size='tile'] {
+  border-radius: var(--mantine-radius-md);
+}

@@ -388,6 +388,13 @@ export const GUIDELINE: {
         'The least a list’s search box is drawn wide, so its hint reads and a row of many filters never squeezes it. `SIZES.searchLeast`.',
       field:
         'A field’s height, and a full-width button’s, on a phone (below 768 px), grown by the text size (a list’s search box keeps the press’s size, as the filter button beside it); from 768 px the press (`PRESS`) stands, and from 1200 px Mantine’s own. `SIZES.field`.',
+      swatchPalette: 'A colour sample in a palette’s button, with its tick. `SIZES.swatchPalette`.',
+      swatchTrigger: 'A colour sample in the colour picker’s trigger. `SIZES.swatchTrigger`.',
+      swatchChoice:
+        'A colour sample among the picker’s choices, with its tick. `SIZES.swatchChoice`.',
+      swatchStep: 'A step’s number in its tint, grown by the text size. `SIZES.swatchStep`.',
+      swatchTile: 'A picture’s mark drawn on the company’s colour. `SIZES.swatchTile`.',
+      fileMark: 'The thumbnail of a picture in the settings file’s table. `SIZES.fileMark`.',
     },
     tones: {
       danger:
@@ -413,6 +420,8 @@ export const GUIDELINE: {
         'A field of a form of several, a day field too: the order’s driver and its send day; a lone box (the default language) and the settings file’s acts. `WIDTHS.field` at most.',
       amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. `WIDTHS.date` at most.',
+      quantity:
+        'The box of a quantity on an order’s line, beside its own label. `WIDTHS.quantity`.',
       digits:
         'A box for a few digits, beside another: the first setup’s staff-code number of digits. `WIDTHS.digits`.',
       colour:
@@ -472,7 +481,7 @@ export const GUIDELINE: {
       },
       {
         about: 'widths',
-        text: 'A width is named by its use, never a number. Not yet: the screens write the numbers: 440 px is written 3 times, 420 and 240 twice, 560 and 320 once, and three more are in no list: 140 (a quantity field), 155 (a filter) and 200 (the search field’s least). The most common width of all, a table’s least, is in a list now: `TableScroll` writes the `table` width of 640, the design-system coder’s choice, and no screen writes one; open item 651 moves the rest.',
+        text: 'A width is named by its use, never a number. Not yet: the screens write the numbers: 440 px is written 3 times, 420 and 240 twice, 560 and 320 once, and two more are in no list: 155 (a filter) and 200 (the search field’s least). The most common width of all, a table’s least, is in a list now: `TableScroll` writes the `table` width of 640, the design-system coder’s choice, and no screen writes one; open item 651 moves the rest.',
       },
       {
         about: 'icons',
@@ -4824,6 +4833,58 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/LineRows.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'Swatch',
+      takes: [
+        {
+          prop: 'hue',
+          is: 'content',
+          line: 'The colour drawn: a status’s, a palette’s shade or the company’s own.',
+        },
+        {
+          prop: 'place',
+          is: 'meaning',
+          line: 'The place the sample stands in: a palette’s button, the picker’s trigger or choice, a step’s number, a picture’s mark.',
+        },
+        {
+          prop: 'ink',
+          is: 'content',
+          line: 'The colour of what stands in it, where the white of a tick is not the one.',
+        },
+        {
+          prop: 'label',
+          is: 'content',
+          line: 'What a reader of the screen calls the sample (a picture’s mark); none hides it from them.',
+        },
+        {
+          prop: 'className',
+          is: 'content',
+          line: 'The place the sample takes in its caller’s layout.',
+        },
+        { prop: 'children', is: 'content', line: 'A tick, a number or a letter, centred in it.' },
+      ],
+      decides: [
+        {
+          what: 'Its size, by place.',
+          from: [
+            { table: 'SIZES', key: 'swatchPalette' },
+            { table: 'SIZES', key: 'swatchTrigger' },
+            { table: 'SIZES', key: 'swatchChoice' },
+            { table: 'SIZES', key: 'swatchStep' },
+            { table: 'SIZES', key: 'swatchTile' },
+          ],
+        },
+      ],
+      fixes: ['A palette’s button and a step’s number are circles; the others have soft corners.'],
+      states: [
+        { name: 'Each size', line: 'The four plain samples in a row.' },
+        { name: 'A tick, a number and a named letter', line: 'What stands in a sample, centred.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/Swatch.test.tsx' },
       followed: 'yes',
       used: true,
     },

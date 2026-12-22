@@ -41,6 +41,8 @@ export const WIDTHS = {
   field: 420,
   amount: 320,
   date: 240,
+  /** The box of a quantity (the order's lines). */
+  quantity: 140,
   /** A box for a few digits (the staff code's number of digits). */
   digits: 120,
   /** The colour box of the logo maker: a hex code and its swatch. */
@@ -145,6 +147,14 @@ export const SIZES = {
   searchLeast: 240,
   /** A field's and a full-width button's height on a phone (below 768), grown by the text size. */
   field: 48,
+  /** A colour sample by what it is: the palette's button, the colour picker's trigger, its choices, the step's number (grown by the text size), a picture's mark. */
+  swatchPalette: 22,
+  swatchTrigger: 26,
+  swatchChoice: 30,
+  swatchStep: 28,
+  swatchTile: 48,
+  /** The thumbnail of a picture a settings file holds. */
+  fileMark: 40,
 } as const;
 
 /**

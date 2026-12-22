@@ -182,8 +182,7 @@ describe('a picture saved at its choice on the settings page', () => {
       'en',
       '/settings/branding',
     );
-  const light = () =>
-    screen.getByText(words.settings.logoOnColour, { selector: 'p' }).parentElement!;
+  const light = () => screen.getByText(words.settings.logoOnColour).parentElement!.parentElement!;
   const choose = () =>
     userEvent.upload(document.querySelectorAll<HTMLInputElement>('input[type=file]')[1], png());
 

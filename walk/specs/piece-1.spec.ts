@@ -152,9 +152,9 @@ const refuseSignUp = (request: APIRequestContext) =>
 const linked = async (page: Page, rel: string) =>
   (await page.locator(`head link[rel="${rel}"]`).getAttribute('href'))!;
 
-/** A picture field of the settings page by its label, the label's own box. */
+/** A picture field of the settings page by its label: the label's box (`FieldLabel` in the tile's name) and the tile above it. */
 const fieldOf = (page: Page, label: string) =>
-  page.getByText(label, { exact: true }).locator('xpath=..');
+  page.getByText(label, { exact: true }).locator('xpath=../..');
 
 /** Settings opened the way a person does at this width: the side menu on a PC and a tablet, "more" in the bar of a phone, whose menu is the bar. `menuOpened` says the walk has already opened the side menu on this page (nothing closes it: the app keeps it open across pages, and the walk never reloads), so the header's button must offer to hide it; the first press of Settings says it has not (a tablet starts closed, a PC open). */
 async function openSettings(
@@ -460,7 +460,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 21. The logo for the coloured header chosen: saved at once, and the header and the preview's
   // header wear it. Its screen follows 15 here and is numbered last.
   await unfold(page, words.settings.pictures);
-  const light = page.getByText(words.settings.logoOnColour, { exact: true }).locator('xpath=..');
+  const light = fieldOf(page, words.settings.logoOnColour);
   await light.locator('input[type="file"]').setInputFiles({
     name: 'light.svg',
     mimeType: 'image/svg+xml',

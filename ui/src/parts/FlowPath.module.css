@@ -79,16 +79,6 @@
   pointer-events: none;
 }
 
-/* The step's number: a 28 px circle in the status's tint, its number in the status's text colour (both set where it is drawn). */
-.number {
-  width: var(--flow-dot);
-  height: var(--flow-dot);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* The kinds' cards in a row: the first (the main kind) takes the room, the others a narrower share; they wrap on a narrow screen. */
 .cards {
   display: flex;

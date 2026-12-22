@@ -1,6 +1,7 @@
 import { TextInput } from '@mantine/core';
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
+import { WIDTHS } from '../design-system/tokens';
 
 /** The order form's quantity box: text, since a quantity may hold a part (2,5), with the phone's
  * number keys and the mark. The text is the person's own; the form writes it anew only as the box
@@ -27,7 +28,7 @@ export function QuantityBox({
       label={t('orders.quantity')}
       inputMode="decimal"
       autoComplete="off"
-      w={140}
+      w={WIDTHS.quantity}
       placeholder="1"
       value={text}
       error={bad ? t('orders.quantityBad') : undefined}

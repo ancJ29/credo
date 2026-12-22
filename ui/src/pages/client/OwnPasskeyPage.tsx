@@ -6,6 +6,7 @@ import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { SettingsSection } from '../../components/molecules/SettingsSection';
+import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
@@ -58,7 +59,7 @@ export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
         {loaded.data ? (
           <Adder api={api} passkeys={passkeys} onSignedOut={onSignedOut} first={loaded.data} />
         ) : (
-          <Box maw={560}>
+          <Box maw={WIDTHS.column}>
             <FormMessage kind="warning">{t('ownPasskey.off')}</FormMessage>
           </Box>
         )}
@@ -103,7 +104,7 @@ function Adder({
   }
 
   return outcome === 'added' ? (
-    <Stack gap="md" maw={560}>
+    <Stack gap="md" maw={WIDTHS.column}>
       <FormMessage kind="success">{t('ownPasskey.added')}</FormMessage>
       <Text>{t('ownPasskey.addedText')}</Text>
       <ActionRow>
@@ -114,7 +115,7 @@ function Adder({
     </Stack>
   ) : (
     <SettingsSection split wide>
-      <Stack gap="md" maw={560}>
+      <Stack gap="md" maw={WIDTHS.column}>
         {outcome !== null && <FormMessage kind="error">{t(FAILURE_WORDS[outcome])}</FormMessage>}
         <ActionRow>
           <ActionButton meaning="main" busy={busy} onClick={() => void add()}>

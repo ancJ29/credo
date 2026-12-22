@@ -35,7 +35,7 @@ import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { NoteBlock } from '../components/molecules/NoteBlock';
 import { paletteOfColour } from '../design-system/palettes';
-import { ICON_SIZES, TYPE, WIDTHS } from '../design-system/tokens';
+import { ICON_SIZES, SIZES, TYPE, WIDTHS } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
 import { KIND_WORDS } from './OwnFieldsEditor';
@@ -402,7 +402,7 @@ function rowName(t: TFunction, part: Exclude<FilePart, 'pictures'>, item: string
 function PictureCell({ view, name }: { view: PictureView | null; name: string }) {
   const { t } = useTranslation();
   return view ? (
-    <Image src={view.address} alt={name} w={40} h={40} fit="contain" />
+    <Image src={view.address} alt={name} w={SIZES.fileMark} h={SIZES.fileMark} fit="contain" />
   ) : (
     <Placeholder inline>{t('settings.file.absent')}</Placeholder>
   );

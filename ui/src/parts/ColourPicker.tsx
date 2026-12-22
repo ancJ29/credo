@@ -3,6 +3,7 @@ import { UnstyledButton } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { ButtonPopover } from '../components/atoms/ButtonPopover';
+import { Swatch } from '../components/atoms/Swatch';
 import { flowTone } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import classes from './ColourPicker.module.css';
@@ -35,11 +36,7 @@ export function ColourPicker({
           className={classes.trigger}
           aria-label={t('flow.edit.colourOf', { name })}
         >
-          <span
-            className={classes.swatch}
-            style={{ background: flowTone(value)?.solid }}
-            aria-hidden
-          />
+          <Swatch hue={flowTone(value)?.solid} place="trigger" />
           <span className={classes.words}>
             <span className={classes.label}>{nameOf(value, i18n.language)}</span>
             <span className={classes.code}>{value}</span>
@@ -65,9 +62,9 @@ export function ColourPicker({
                   close();
                 }}
               >
-                <span className={classes.chip} style={{ background: flowTone(colour)?.solid }}>
+                <Swatch hue={flowTone(colour)?.solid} place="choice" className={classes.chip}>
                   {chosen && <IconCheck size={icons.button} stroke={3} aria-hidden />}
-                </span>
+                </Swatch>
               </UnstyledButton>
             );
           })}
