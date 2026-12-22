@@ -300,6 +300,7 @@ export const en = {
     formattedNameAdvanced: 'Formatted name (advanced)',
     pictureChoose: 'Choose image',
     pictureChooseShort: 'Choose',
+    pictureRemoveShort: 'Remove',
     logoMaker: {
       open: 'Make a logo set',
       title: 'Make a logo set',

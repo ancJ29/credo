@@ -193,6 +193,13 @@ describe('Gallery', () => {
     ]);
     expect(looks[3].getAttribute('style')).toContain(`--mantine-color-${TONES.danger}-`);
     expect(looks[0].getAttribute('style') ?? '').not.toContain(`--mantine-color-${TONES.danger}-`);
+    // the quiet danger comes after the first four: red words, no fill
+    const quietDanger = within(part().getByRole('figure', { name: 'Quiet danger' })).getByRole(
+      'button',
+    );
+    expect(quietDanger.getAttribute('data-meaning')).toBe('quietDanger');
+    expect(quietDanger.getAttribute('data-variant')).toBe('subtle');
+    expect(quietDanger.getAttribute('style')).toContain(`--mantine-color-${TONES.danger}-`);
     expect(about().getByText(/The app follows it\./)).toBeDefined();
   });
 

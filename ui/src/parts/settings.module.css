@@ -19,9 +19,10 @@
   align-items: start;
 }
 
+/* The form's column is at most a section's head (9 rem), the gap and `WIDTHS.column` (35 rem, 560 px), the preview right after it (the same sum as `SettingsSection`'s columns). */
 @container (min-width: 45rem) {
   .group {
-    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) 280px;
     grid-template-areas: 'cards preview';
   }
 
@@ -33,7 +34,7 @@
 
 @container (min-width: 60rem) {
   .group {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) 300px;
   }
 }
 
@@ -87,7 +88,8 @@
 .tileActions {
   grid-area: actions;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--mantine-spacing-xs);
 }
@@ -97,20 +99,18 @@
   margin-top: var(--mantine-spacing-xs);
 }
 
-@media (--phone) {
-  .tileActions {
-    flex-direction: column;
-  }
+/* The palette: six buttons of a swatch and a name, two to a row, three where its own column is 35 rem (`WIDTHS.column`) or more: the column's width is asked, never the window's, so a name never breaks. */
+.paletteBox {
+  container-type: inline-size;
 }
 
-/* The palette: six buttons of a swatch and a name, two to a row, three from 1280. */
 .palette {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mantine-spacing-xs);
 }
 
-@media (--from-pc) {
+@container (min-width: 35rem) {
   .palette {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

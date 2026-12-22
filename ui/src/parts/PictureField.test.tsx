@@ -23,9 +23,9 @@ describe('PictureField', () => {
     expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(screen.queryByText('No logo')).toBeNull();
     expect(screen.getByRole('button', { name: 'Upload' })).toBeDefined();
-    // the picture is saved, so its removal is a delete: red
+    // the picture is saved, so its removal is a delete: red words, no fill
     expect(screen.getByRole('button', { name: 'Remove' }).getAttribute('data-meaning')).toBe(
-      'danger',
+      'quietDanger',
     );
   });
 
@@ -55,6 +55,32 @@ describe('PictureField', () => {
 
     const button = screen.getByRole('button', { name: 'Upload' });
     expect(button.textContent).toBe('Pick');
+  });
+
+  it('shows the remove words it is given and names the act by the longer words, beside the choose act in one row', () => {
+    const { container } = draw(
+      <PictureField
+        {...WORDS}
+        picture="/logo.png"
+        removeText="Del"
+        onChoose={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Remove' });
+    expect(button.textContent).toBe('Del');
+    const acts = [...container.querySelectorAll('button')];
+    expect(acts.map((one) => one.parentElement)).toEqual([
+      acts[0].parentElement,
+      acts[0].parentElement,
+    ]);
+  });
+
+  it('shows the whole remove words where no shorter ones are given', () => {
+    draw(<PictureField {...WORDS} picture="/logo.png" onChoose={vi.fn()} onRemove={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Remove' }).textContent).toBe('Remove');
   });
 
   it('tells its screen the file chosen and the remove pressed', () => {

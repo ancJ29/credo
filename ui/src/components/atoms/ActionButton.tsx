@@ -15,12 +15,13 @@ import { InRowOnPhone } from '../../inRowOnPhone';
 import { useMatches } from '../../useMatches';
 import classes from './ActionButton.module.css';
 
-// The looks of the four meanings: the main action filled, another the default look, a quiet one subtle, a danger red filled.
+// The looks of the meanings: the main action filled, another the default look, a quiet one subtle, a danger red filled, a quiet danger red words with no fill.
 const LOOKS = {
   main: { variant: 'filled' },
   other: { variant: 'default' },
   quiet: { variant: 'subtle' },
   danger: { variant: 'filled', color: TONES.danger },
+  quietDanger: { variant: 'subtle', color: TONES.danger },
 } as const;
 
 /**
@@ -144,7 +145,7 @@ export function StatusButton({
   );
 }
 
-/** The button a page offers an act with: its meaning (the main action, another, a quiet one, a danger, or a plain one that moves no status) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (the colour name of the status the act moves a record to, one of the thirteen), a main is a `StatusButton` filled in it and another is outlined in it, with the status's own `actIcon` before its words; a `plain` one ("Giao đơn này", an act that moves no status) is a `StatusButton` plain; a quiet one and a danger never take a colour, and with none the button is drawn as it always was. */
+/** The button a page offers an act with: its meaning (the main action, another, a quiet one, a danger, a quiet danger, or a plain one that moves no status) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (the colour name of the status the act moves a record to, one of the thirteen), a main is a `StatusButton` filled in it and another is outlined in it, with the status's own `actIcon` before its words; a `plain` one ("Giao đơn này", an act that moves no status) is a `StatusButton` plain; a quiet one, a danger and a quiet danger (red words with no fill, an act that removes what is saved and sits in a row of quiet acts) never take a colour, and with none the button is drawn as it always was. */
 export function ActionButton({
   meaning,
   children,
@@ -162,7 +163,7 @@ export function ActionButton({
   actIcon,
   opens,
 }: {
-  meaning: 'main' | 'other' | 'quiet' | 'danger' | 'plain';
+  meaning: 'main' | 'other' | 'quiet' | 'danger' | 'quietDanger' | 'plain';
   children: string;
   onClick?: () => void;
   to?: string;
