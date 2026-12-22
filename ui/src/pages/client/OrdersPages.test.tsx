@@ -388,10 +388,19 @@ describe('the orders list on a phone', () => {
 
     atWidth('phone');
     openApp('/orders', { as: LAN, override: noPrices });
-    const part = DEMO_ORDERS.find((one) => paymentShown(one) && paymentStateOf(one) === 'partial')!;
-    const row = await phoneRow(part.number);
-    expect(row.textContent).toContain(words.payments.state.partial);
-    expect(row.textContent).not.toContain(money(part.total!));
+    // the state's words only on an order delivered and not fully paid: the one that asks for an act
+    const asks = (one: (typeof DEMO_ORDERS)[number]) =>
+      one.state === 'fulfilled' && paymentShown(one) && paymentStateOf(one) !== 'paid';
+    const owing = DEMO_ORDERS.find(asks)!;
+    const row = await phoneRow(owing.number);
+    expect(row.textContent).toContain(words.payments.state[paymentStateOf(owing)]);
+    expect(row.textContent).not.toContain(money(owing.total!));
+    const quiet = DEMO_ORDERS.find(
+      (one) => one.state === 'confirmed' && paymentShown(one) && paymentStateOf(one) !== 'paid',
+    )!;
+    const quietRow = await phoneRow(quiet.number);
+    for (const word of Object.values(words.payments.state))
+      expect(quietRow.textContent).not.toContain(word);
   });
 
   it('an order’s row says its total and, once sent, its driver; never its day', async () => {
