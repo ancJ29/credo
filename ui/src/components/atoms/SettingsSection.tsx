@@ -3,19 +3,19 @@ import type { ReactNode } from 'react';
 import { WEIGHTS } from '../../design-system/tokens';
 import classes from './SettingsSection.module.css';
 
-/** One section of a group's page: its title (16 px, at the title weight), an optional line under it, and what it holds. Where `split` says so, from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; where `narrow` says so too (a form with its preview beside it), the head's column is 9 rem; below 1280 it is stacked as always. An `id` makes it the target of an address's `#`, and it comes to rest below the fixed header. The page puts a hairline between sections, never a card around one. */
+/** One section of a group's page: its title (16 px, at the title weight), an optional line under it, and what it holds. Where `split` says so, from 1280 the section is two columns: the title with its line under it in a fixed column of 9 rem at the left, what it holds beside it at the right, at most `WIDTHS.column` wide, the same on every page of a settings group; where `wide` says so too (a head that is a sentence), the head's column is 18 rem and what it holds is not held to a width; below 1280 it is stacked as always. An `id` makes it the target of an address's `#`, and it comes to rest below the fixed header. The page puts a hairline between sections, never a card around one. */
 export function SettingsSection({
   title,
   line,
   split,
-  narrow,
+  wide,
   id,
   children,
 }: {
   title?: string;
   line?: string;
   split?: boolean;
-  narrow?: boolean;
+  wide?: boolean;
   id?: string;
   children: ReactNode;
 }) {
@@ -25,7 +25,7 @@ export function SettingsSection({
       id={id}
       className={classes.section}
       data-split={split ? 'true' : undefined}
-      data-narrow={split && narrow ? 'true' : undefined}
+      data-wide={split && wide ? 'true' : undefined}
     >
       <div className={classes.sectionHead}>
         {title !== undefined && (

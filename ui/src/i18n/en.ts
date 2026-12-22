@@ -204,7 +204,7 @@ export const en = {
       copyAbout: 'the settings as JSON',
       importTitle: 'Import a file',
       importLine:
-        'Each part in the file replaces the current one, once you have seen what changes. Departments, positions and custom fields are only added or changed by name, never removed. A part the file lacks stays as it is. The pictures the file names are copied from the company that holds them and replace the current ones; a replaced picture is not kept. After a table of goods is saved, and once the orders now on the road are delivered, count the stock again.',
+        'Each part in the file replaces the current one, once you have seen what changes. A part the file lacks stays as it is.',
       field: 'Settings file (.json)',
       pcOnly: 'Importing a settings file works on a computer only.',
       savedParts: 'Saved: {{saved}}.',
@@ -384,6 +384,7 @@ export const en = {
     switchesConflict:
       'These settings were saved by someone else first. Your changes are kept; you can show their version instead.',
     methodsButton: 'Sign-in methods',
+    methodsSection: 'Ways to sign in',
     methodCode: 'Staff code and password',
     methodEmail: 'Email and password',
     methodQr: 'QR code',
@@ -413,7 +414,7 @@ export const en = {
     moveIntro:
       'The client workspace will be temporarily unavailable during migration. All records will be preserved once migration completes.',
     moveBox: 'Target server',
-    moveNoBox: 'There is no other server to move to.',
+    moveNoBox: 'There is no other server to move to',
     moveMake: 'Start migration',
     moveWait: 'Workspace paused for migration. Next phase in {{count}}s. Keep this page open.',
     moveSwitched:

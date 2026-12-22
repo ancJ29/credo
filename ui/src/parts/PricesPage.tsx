@@ -8,7 +8,7 @@ import classes from './settings.module.css';
 
 type SwitchProps = Pick<GroupPageProps, 'draft' | 'changed' | 'change'>;
 
-/** The one page of one switch: the setting it saves, its word, and how the draft reads it. Prices and stock draw it alike. */
+/** The one page of one switch: the setting it saves, its word (the row's label, the switch at its end), and how the draft reads it. Prices and stock draw it alike. */
 function SwitchPage({
   field,
   word,
@@ -24,10 +24,10 @@ function SwitchPage({
   const { t } = useTranslation();
   return (
     <Stack gap="lg" className={classes.sections}>
-      <SettingsSection split title={t(word)}>
+      <SettingsSection split>
         <ChangedField changed={changed.includes(field)} row>
           <Switch
-            aria-label={t(word)}
+            label={t(word)}
             labelPosition="left"
             classNames={{ body: classes.switchBody }}
             checked={on(draft)}
