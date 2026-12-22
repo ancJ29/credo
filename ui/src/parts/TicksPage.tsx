@@ -1,11 +1,11 @@
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import type { ParseKeys } from 'i18next';
 import { type ReactNode, type SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
-import { TONES, WEIGHTS } from '../design-system/tokens';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { SAVED_SHOWN_MS } from '../settingsGroups';
 import { useSave } from '../useSave';
 
@@ -138,13 +138,7 @@ export function TicksPage({
       <PageHeader
         title={title}
         back={back}
-        actions={
-          saved && (
-            <Text role="status" fw={WEIGHTS.label} c={TONES.success}>
-              {t('settings.savedMark')}
-            </Text>
-          )
-        }
+        actions={saved && <FormMessage kind="saved">{t('settings.savedMark')}</FormMessage>}
       />
       {message}
       <form onSubmit={onSubmit}>

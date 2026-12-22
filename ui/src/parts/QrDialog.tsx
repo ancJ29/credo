@@ -1,14 +1,16 @@
 import { type Employee, QR_MINUTES } from '@credo/shared';
-import { Box, CopyButton, Group, Stack, Text } from '@mantine/core';
-import { IconCopy, IconInfoCircle, IconPhoto, IconQrcode } from '@tabler/icons-react';
+import { Box, Stack, Text } from '@mantine/core';
+import { IconInfoCircle, IconPhoto, IconQrcode } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { QrCode } from '../components/atoms/QrCode';
+import { CopyText } from '../components/molecules/CopyText';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { NoteBlock } from '../components/molecules/NoteBlock';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageState } from '../components/organisms/PageState';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { ICON_SIZES } from '../design-system/tokens';
 import { personLine } from '../staffNames';
 import { type PageProps, useLoad } from '../page';
 
@@ -136,28 +138,14 @@ export function QrDialog({
             {picture === 'refused' && (
               <FormMessage kind="error">{t('person.qrCopyRefused')}</FormMessage>
             )}
-            <Group gap="xs" wrap="nowrap" align="flex-start" w="100%">
-              <IconInfoCircle size={ICON_SIZES.button} style={{ flexShrink: 0, marginTop: 2 }} />
-              <Text {...TYPE.caption} flex={1} miw={0}>
-                {expired ? t('person.qrExpired') : t('person.qrOnce', { minutes: QR_MINUTES })}
-              </Text>
-            </Group>
-            <CopyButton value={issued.link}>
-              {({ copied, copy }) => {
-                const shown = copied ? t('operator.copied') : t('operator.copyLink');
-                return (
-                  <ActionButton
-                    meaning="other"
-                    wide
-                    icon={<IconCopy size={ICON_SIZES.button} />}
-                    label={`${shown}: ${t('person.qrTitle')}`}
-                    onClick={copy}
-                  >
-                    {shown}
-                  </ActionButton>
-                );
-              }}
-            </CopyButton>
+            <NoteBlock icon={<IconInfoCircle size={ICON_SIZES.button} />}>
+              {expired ? t('person.qrExpired') : t('person.qrOnce', { minutes: QR_MINUTES })}
+            </NoteBlock>
+            <CopyText
+              value={issued.link}
+              label={t('operator.copyLink')}
+              about={t('person.qrTitle')}
+            />
           </>
         )}
         {asking ? (

@@ -69,6 +69,11 @@ describe('TicksPage', () => {
     expect(screen.getByRole('status').textContent).toBe(words.settings.savedMark);
   });
 
+  it('draws the “Saved” mark as a message of the saved kind', () => {
+    page({ saved: true });
+    expect(screen.getByRole('status').className).toContain('mantine-Alert-root');
+  });
+
   it('draws what the last save said above the ticks', () => {
     page({ message: <p>Not saved.</p> });
     expect(screen.getByText('Not saved.')).toBeTruthy();

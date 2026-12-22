@@ -388,12 +388,10 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/FlowEditor.tsx': { 'an ActionIcon': 3 }, // the step's up and down arrows are ActionIcons with a tip (IconAction has no disabled), the step's pencil says whether it is open (aria-expanded) and the plus is a ring inside its press, which IconAction does not yet
-  'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a Tabs': 1 }, // the driver's list (memo 4a): the office's tabs, each with a count pill, which `PageTabs`'s plain names cannot draw, open item 704: no piece cut yet
   'parts/DayClose.tsx': { 'a Button': 4, 'a Modal': 1 }, // the day's close by the memo (section 5): the bar's press, the sheet's two presses and the confirm in a bottom sheet or a centred window, each in the memo's own look, open item 704: no piece cut yet
-  'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };
 

@@ -1,6 +1,6 @@
 import type { UserView } from '@credo/shared';
 import { QR_MINUTES } from '@credo/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -104,6 +104,16 @@ describe('QrDialog', () => {
     expect(screen.queryByRole('button', { name: en.parts.done })).toBeNull();
     await user.click(screen.getByRole('button', { name: en.parts.close }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('says how long the code holds in the note block, as every note is drawn', async () => {
+    setup(vi.fn().mockResolvedValue(reply('/qr/one')));
+    await screen.findByRole('img', { name: words.qrImage });
+    expect(
+      within(screen.getByTestId('note-block')).getByText(
+        words.qrOnce.replace('{{minutes}}', String(QR_MINUTES)),
+      ),
+    ).toBeTruthy();
   });
 
   it('copies the address and says it is copied', async () => {

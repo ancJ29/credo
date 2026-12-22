@@ -429,6 +429,10 @@ export const GUIDELINE: {
         'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. `WIDTHS.popover`.',
       popoverTwo:
         'The filter bar’s “More” where it holds ranges of days: two columns, `WIDTHS.popoverTwo` at most and never wider than the page less its margins.',
+      iconTab:
+        'The browser-tab sample of the icon preview in the branding settings: the tab’s chip, the whole width below it. `WIDTHS.iconTab`.',
+      iconHome:
+        'The home-screen sample of the icon preview in the branding settings: the tile under which the company’s name is cut at one line. `WIDTHS.iconHome`.',
     },
     icons: {
       inline:

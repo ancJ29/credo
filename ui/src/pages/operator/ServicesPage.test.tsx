@@ -6,6 +6,7 @@ import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { timeOf } from '../../day';
+import { SIZES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const wordsVi = DICTIONARIES.vi;
@@ -250,7 +251,11 @@ describe('the services status', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.services.storageDown);
     expect(noState(await card(words.services.app))).toBe(true);
     expect(noState(await card(words.services.bff))).toBe(true);
-    expect((await card(words.services.storage)).getByText(words.services.silent)).toBeTruthy();
+    const silent = (await card(words.services.storage)).getByText(words.services.silent);
+    // drawn as the tag part draws a word: at the chip's size
+    expect(silent.closest('.mantine-Badge-root')?.getAttribute('style')).toContain(
+      `calc(${SIZES.chip / 16}rem`,
+    );
     expect(screen.queryByText(checked(timeOf(DEMO_SERVICES.checkedAt, 'en')))).toBeNull();
   });
 
