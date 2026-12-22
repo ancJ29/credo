@@ -28,7 +28,7 @@ import { DriverDayPage } from './pages/client/DriverDayPage';
 import { DeliveryPage } from './pages/client/DeliveryPage';
 import { MyDeliveriesPage } from './pages/client/MyDeliveriesPage';
 import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
-import { PCViewOnly } from './frame/PCViewOnly';
+import { ImportPcOnly } from './frame/ImportPcOnly';
 import { ImportPage } from './pages/client/ImportPage';
 import { ListImportPage } from './pages/client/ListImportPage';
 import { SIGNED_OUT } from './boot';
@@ -43,6 +43,7 @@ import { openCamera, readPlace, shrinkToProof } from './photo';
 import { lookUpPlace } from './placeWords';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 import { PersonPage } from './pages/client/PersonPage';
+import { ProfilePage } from './pages/client/ProfilePage';
 import { RecordPage } from './pages/client/RecordPage';
 import { type Look, Providers } from './frame/Providers';
 import type { ListKind } from './listSheet';
@@ -111,21 +112,6 @@ type Props = {
 function Refusal() {
   const dialog = useDialogOpen();
   return dialog ? null : <NewVersion state="refused" onReload={() => window.location.reload()} />;
-}
-
-/** An import's place in the PC-only layout (the staff's, and a list kind's): below a PC's width its title, its note and the way back to its list. */
-function ImportPcOnly({ kind }: { kind: ListKind | null }) {
-  const { t } = useTranslation();
-  return (
-    <PCViewOnly
-      title={kind ? t(`lists.${kind}.importTitle`) : t('import.title')}
-      note={t('import.pcOnly')}
-      back={{
-        href: kind ? `/${kind}` : '/staff',
-        children: kind ? t(`lists.${kind}.toList`) : t('staff.back'),
-      }}
-    />
-  );
 }
 
 /** The page of each of a kind's routes (`verb:kind`), made by `page`. */
@@ -458,6 +444,7 @@ function ClientAppBody({
   const elementsOf = (who: UserView): Record<RouteId, ReactElement> => {
     const props = pageFor(who);
     return {
+      profile: <ProfilePage {...props} passkeysOn={methods?.passkey !== false} />,
       password: <OwnPasswordPage {...props} onSession={replaced} />,
       passkey: <OwnPasskeyPage {...props} passkeys={passkeys} />,
       passkeys: <OwnPasskeysPage {...props} onSession={replaced} />,
@@ -553,6 +540,7 @@ function ClientAppBody({
             look={config}
             user={user.name}
             pages={pagesOf(user)}
+            profilePath="/me"
             passwordPath="/password"
             passkeyPath={methods?.passkey === false ? undefined : '/passkeys'}
             shown={device.menuShown()}

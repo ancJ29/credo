@@ -622,6 +622,7 @@ describe('the walks', () => {
       'office-8-passkeys',
       'office-9-passkey-remove-asked',
       'office-10-passkey-removed',
+      'office-12-profile',
     ]);
     expect(phone).toEqual([
       'phone-1-signed-in',

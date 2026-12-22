@@ -647,6 +647,44 @@ describe('Shell', () => {
     );
   });
 
+  it('With a profile page the user’s menu lists it first and the phone’s sheet too; without one the menu is as it was', async () => {
+    const props = { brand, user: 'root', languages: ['en' as const], onLanguage: vi.fn() };
+    draw(
+      <Shell
+        {...props}
+        onSignOut={vi.fn()}
+        profilePath="/me"
+        passwordPath="/password"
+        passkeyPath="/passkeys"
+      >
+        <p>the page</p>
+      </Shell>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.user.profile,
+      words.user.password,
+      words.user.passkey,
+      words.user.signOut,
+    ]);
+    expect(screen.getByRole('menuitem', { name: words.user.profile }).getAttribute('href')).toBe(
+      '/me',
+    );
+    cleanup();
+
+    draw(
+      <Shell {...props} onSignOut={vi.fn()} passwordPath="/password" passkeyPath="/passkeys">
+        <p>the page</p>
+      </Shell>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'root' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.user.password,
+      words.user.passkey,
+      words.user.signOut,
+    ]);
+  });
+
   const looked = (look: Look, shown = true) =>
     draw(
       <Shell

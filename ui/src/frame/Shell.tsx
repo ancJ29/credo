@@ -15,6 +15,7 @@ import {
   IconLayoutGridAdd,
   IconKey,
   IconMenu2,
+  IconUserCircle,
   IconX,
 } from '@tabler/icons-react';
 import { createContext, Fragment, type ReactNode, useCallback, useState } from 'react';
@@ -38,6 +39,7 @@ import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useMatches } from '../useMatches';
 import { useIconSizes } from '../iconSizes';
 import { useTextScale } from '../textScale';
+import { SHORT } from './shortWords';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
 import { HEADER_GROUND, MENU_GRADIENT } from '../design-system/appTheme';
@@ -93,6 +95,8 @@ type Props = {
   userMenuOpen?: boolean;
   /** Starts with the language menu open, for a mock of it. */
   languageMenuOpen?: boolean;
+  /** Where a person's own profile page is; the user's menu lists it first, and More lists it in place of the password and the passkeys, which the page holds. */
+  profilePath?: string;
   /** Where a person changes their own password; the user's menu lists it only when this is set. */
   passwordPath?: string;
   /** Where a person adds their own passkey; the user's menu lists it, after the password, only when this is set. */
@@ -157,25 +161,8 @@ export function HeaderBrand({
   );
 }
 
-// The word under a page's icon in the phone's bar: a short one, since the page's own name may not fit under it.
 /** The phone's bottom bar: its own 32 px (the words and the gaps, which keep their size) plus the icon box, 32 px at the normal text size and grown by `--credo-scale`, and the safe area under it, added here once: the footer's own height and the page's foot reserve are this one length. */
 const BAR_HEIGHT = 'calc(32px + 32px * var(--credo-scale, 1) + env(safe-area-inset-bottom))';
-
-const SHORT = {
-  'nav.home': 'nav.short.home',
-  'nav.myDeliveries': 'nav.short.myDeliveries',
-  'nav.orders': 'nav.short.orders',
-  'nav.deliveries': 'nav.short.deliveries',
-  'nav.staff': 'nav.short.staff',
-  'nav.customers': 'nav.short.customers',
-  'nav.products': 'nav.short.products',
-  'nav.settings': 'nav.short.settings',
-  'nav.clients': 'nav.short.clients',
-  'nav.operators': 'nav.short.operators',
-  'nav.services': 'nav.short.services',
-  'nav.usage': 'nav.short.usage',
-  'nav.activity': 'nav.short.activity',
-} as const;
 
 /** The signed-in frame, in the old app's layout: the coloured header (the company's name beside its
  * logo, the drawn one where none is uploaded, the language, the user) over a coloured side menu on a PC that a button hides, and
@@ -189,6 +176,7 @@ export function Shell({
   onSignOut,
   userMenuOpen,
   languageMenuOpen,
+  profilePath,
   passwordPath,
   passkeyPath,
   pages = PAGES,
@@ -209,15 +197,20 @@ export function Shell({
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const barPages = barOf(pages);
-  const links: FrameLink[] = [
+  const own: FrameLink[] = [
+    ...(profilePath === undefined
+      ? []
+      : [{ to: profilePath, label: t('user.profile'), icon: IconUserCircle }]),
     ...(passwordPath === undefined
       ? []
       : [{ to: passwordPath, label: t('user.password'), icon: IconKey }]),
     ...(passkeyPath === undefined
       ? []
       : [{ to: passkeyPath, label: t('user.passkey'), icon: IconFingerprint }]),
-    ...menuLinks,
   ];
+  // The user's menu lists every own act; More lists the profile alone where there is one, whose page holds the others.
+  const links: FrameLink[] = [...own, ...menuLinks];
+  const moreLinks = profilePath === undefined ? links : [own[0], ...menuLinks];
   /** Set only when on, so the markup of a frame with all three off is the one it always was. */
   const whiteHeader = look?.whiteHeader ? 'true' : undefined;
   const whiteMenu = look?.whiteMenu ? 'true' : undefined;
@@ -459,7 +452,7 @@ export function Shell({
       )}
       <AppShell.Main>
         <FrameContext
-          value={{ pages, links, languages, onLanguage, onSignOut, morePath, pathname, build }}
+          value={{ pages, links: moreLinks, languages, onLanguage, onSignOut, morePath, pathname, build }}
         >
           <FootingContext.Provider value={lend}>
             <RecordPageContext.Provider value={lendRecord}>{children}</RecordPageContext.Provider>
