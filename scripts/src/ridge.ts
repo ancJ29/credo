@@ -37,6 +37,9 @@ export type RidgeIo = {
   stdin?: () => Promise<string>;
 };
 
+/** The box a restore's hold names in the line's `copying` mark: no box is made by that name. */
+const HOLD_BOX = 'restore';
+
 /** The codes ops/check.sh gives its client: check-20261107t085500z. */
 const CHECK_CODE = /^check-(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})(\d{2})z$/;
 
@@ -149,7 +152,7 @@ async function homeCompany(store: CStorageClient, code: string) {
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | company-hash [--neighbour] <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out>' +
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | company-hash [--neighbour] <code> | hold-company <code> <on|off> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out>' +
   ` | ${SEAL_CLAUSE}`;
 
 /**
@@ -361,6 +364,38 @@ export async function runRidge(
       if (there && storedClientSchema.parse(there.data).id !== id)
         throw new Refused(`the target names ${code} under another company id: nothing was written`);
       await carryCompany(source, target, id, code, io.out);
+      return 0;
+    }
+
+    if (command === 'hold-company') {
+      // Holds a company for a restore: its line carries a `copying` mark to the box `restore`, so every call of the company
+      // is told to try again while the copy writes (the mark a move uses, which `storeOfLine` answers 503 to). `off` removes
+      // that mark alone, and only that one.
+      const [code, mode, ...extra] = rest;
+      if (
+        !clientCodeSchema.safeParse(code).success ||
+        (mode !== 'on' && mode !== 'off') ||
+        extra.length > 0
+      )
+        throw new Refused(USAGE);
+      const key = recordKeys.client(code);
+      const held = await client().getRecord(key);
+      if (!held) throw new Refused(`${code} is not on this service`);
+      const { move, ...plain } = storedClientSchema.parse(held.data);
+      const mine = move?.form === 'copying' && move.to === HOLD_BOX;
+      if (mode === 'on' && move !== undefined)
+        throw new Refused(`${code}'s line is moving to another box: nothing was written`);
+      if (mode === 'off' && !mine) {
+        io.out(`${code} holds no restore mark`);
+        return 0;
+      }
+      const next =
+        mode === 'on'
+          ? { ...plain, move: { form: 'copying', to: HOLD_BOX, markedAt: (io.now ?? Date.now)() } }
+          : plain;
+      if ((await client().putRecord(key, next, held.tag)) === 'moved')
+        throw new Error(`${code}'s line changed while it was being marked: nothing was written`);
+      io.out(`${code} ${mode === 'on' ? 'held' : 'released'}`);
       return 0;
     }
 

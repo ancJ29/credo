@@ -1185,7 +1185,7 @@ REMOTE
 }
 
 # store_holdings → what the box's records hold of companies, read on the box through the BFF's own service (its code and key
-# from /etc/c-storage/bff.env, which go into curl's config on stdin and never leave the box; no key or record is printed).
+# from /etc/c-storage/bff.env and the internal key from keys.env, which go into curl's config on stdin and never leave the box; no key or record is printed).
 # Prints `none` (no company, none being deleted and no waiting sign-up; also a box whose BFF service was never made) or
 # `holds: <what>`; a read that fails exits non-zero, which a caller counts as holding. The index keys are shared/src/records.ts's:
 # `client.`, `client-deletion.` and `sign-up.`.
@@ -1198,9 +1198,10 @@ if [ ! -e "$f" ]; then
   exit 0
 fi
 . "$f"
+. /etc/c-storage/keys.env
 held=''
 for pair in "client.:a company" "client-deletion.:a company being deleted" "sign-up.:a waiting sign-up"; do
-  body=$(printf 'header = "x-access-key: %s"\n' "$SERVICE_ACCESS_KEY" |
+  body=$(printf 'header = "X-Internal-Access-Key: %s"\nheader = "x-access-key: %s"\n' "$INTERNAL_ACCESS_KEY" "$SERVICE_ACCESS_KEY" |
     curl -fsS -m 10 -K - --get --data-urlencode "prefix=${pair%%:*}" "http://$2:$1/api/records/$SERVICE_CODE")
   case $body in
     *'"key"'*) held="${held:+$held, }${pair#*:}" ;;
