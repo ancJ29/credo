@@ -5470,7 +5470,7 @@ refuses "  a release that writes it after the restart is refused (later 5)" "aft
 refuses "  a release that leaves the marker standing at its end is refused (later 5)" "does not remove /run/credo-release" \
   release_marker_guard "$(mutated release-keepmark.sh 's#sudo rm -f /run/credo-release#true#' "$OPS_DIR/release.sh")"
 
-echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: ridge alone, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
+echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: a real environment's stop refused while it holds a company, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
 # The stand-ins on top of the base ones: aws answers a box's state from a file and counts the starts and the waits; ssh answers the
 # script the stop sends (`sudo bash -s`) with a canned proof line, powering the stand-in box off (its state file) when it is proved,
 # and answers /health only from its third try, which the start must wait for.
@@ -5479,6 +5479,7 @@ mkdir -p "$NT/bin"
 cat >"$NT/bin/aws" <<'STANDIN'
 #!/bin/bash
 S=${FAKE_STATE:?}
+echo "${AWS_REGION:-none}" >>"$S/regions"
 case "$*" in
   *"ec2 describe-instances"*) echo "aws $*" >>"$S/aws.calls"; cat "$S/box.state" ;;
   *"ec2 start-instances"*) echo "aws $*" >>"$S/aws.calls"; echo start >>"$S/events"; echo pending >"$S/box.state"; echo pending ;;
@@ -5493,6 +5494,11 @@ cat >"$NT/bin/ssh" <<'STANDIN'
 #!/bin/bash
 S=${FAKE_STATE:?}
 case "$*" in
+  *"sudo bash -s -- "*)
+    echo "$*" >>"$S/holdings.calls"
+    cat >/dev/null
+    cat "$S/holdings.out" 2>/dev/null || echo none
+    exit "$(cat "$S/holdings.rc" 2>/dev/null || echo 0)" ;;
   *"sudo bash -s")
     echo "$*" >>"$S/ssh.calls"
     cksum >"$S/proof.stdin"
@@ -5517,10 +5523,37 @@ night_run() { # <state of the box> <script args...>: night.sh whole, the stand-i
 night_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
 night_calls() { grep -c -- "$1" "$S/aws.calls" 2>/dev/null || true; }
 
-e2e_fresh night-other
-OPS_LOG_DIR=$E2E/logs-night-other night_run running other stop
-check "7: an environment not in INVENTED_ENVS is refused before any act, naming why" "1 1 gone" \
-  "$RC $(night_lines "^error: night.sh stops and starts ridge's boxes alone") $(file_state "$S/aws.calls")"
+# A real environment's box (any name not in INVENTED_ENVS: production) is stopped only while its records hold no company, none being
+# deleted and no waiting sign-up; the records are read on the box (lib.sh's store_holdings), and a read that fails counts as holding.
+for held in 'holds: a company' 'holds: a waiting sign-up' 'holds: a company, a waiting sign-up'; do
+  e2e_fresh night-other
+  printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+  echo 0 >"$S/proof.rc"
+  printf '%s\n' "$held" >"$S/holdings.out"
+  night_run running crest stop
+  check "7: stop on a real environment whose box '$held' is refused red, the box still running, no proof sent, no wait for stopped" "1 1 gone 0 running" \
+    "$RC $(night_lines "^RED  box home was not stopped: its records hold ${held#holds: }, and a box with a company's records is never put to sleep") $(file_state "$S/proof.stdin") $(night_calls 'wait instance-stopped') $(cat "$S/box.state")"
+done
+e2e_fresh night-other-unread
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+echo 1 >"$S/holdings.rc"
+night_run running crest stop
+check "  a read of the records that fails counts as holding: red, nothing sent, the box running" "1 1 gone running" \
+  "$RC $(night_lines '^RED  box home was not stopped: its records could not be read') $(file_state "$S/proof.stdin") $(cat "$S/box.state")"
+e2e_fresh night-other-empty
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+printf 'none\n' >"$S/holdings.out"
+night_run running crest stop
+check "  a real environment whose records hold nothing is stopped as ridge is: proved, read stopped, green, and the alarm's one message said" "0 1 1 1 1" \
+  "$RC $(night_lines "^ok   box home's records hold no company and no waiting sign-up") $(night_lines '^ok   box home: proved') $(night_lines '^== green') $(night_lines "^the stack's box alarm reads a stopped box as down")"
+check "  the records were read with the port and the box's address as arguments, never a key" "1 0" \
+  "$(grep -c 'sudo bash -s -- ' "$S/holdings.calls") $(grep -c "$FAKE_SKEY" "$S/holdings.calls" || true)"
+e2e_fresh night-other-start
+FAKE_RUNNING=$e2e_sha night_run stopped crest start
+check "  start on a real environment is done as on ridge, and reads no records" "0 1 gone" \
+  "$RC $(night_calls 'start-instances') $(file_state "$S/holdings.calls")"
 e2e_fresh night-usage
 rc=0
 (cd "$E2E/repo" && bash ops/night.sh ridge sleep) >/dev/null 2>&1 || rc=$?
@@ -5533,6 +5566,7 @@ night_run running ridge stop
 check "8: stop on a running box sends the box's script over the tunnel, waits for the box to read stopped, ends green with the proof's line" "0 1 1 1 1" \
   "$RC $(night_lines "^ok   box home: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z") $(night_lines '^== green') $(night_calls 'wait instance-stopped') $(night_lines "^ok   box home's state: stopped")"
 check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DIR/night-stop.sh")" "$(cat "$S/proof.stdin")"
+check "  ridge's records are not read, and no word of the box alarm is said (ridge holds no real data)" "gone 0" "$(file_state "$S/holdings.calls") $(night_lines "^the stack's box alarm reads a stopped box as down")"
 # later 3 of the 2026-12-05 evening review: the last line says what starts the box again, read from the stack's NightStop output
 check "  with the night off (no NightStop output) the last line says nothing starts the box, and gives the command" "1 0" \
   "$(night_lines '^the way back: nothing starts it (the stack.s night is off, so no schedule at 9:00): ops/night.sh ridge start') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
@@ -5588,6 +5622,32 @@ export FAKE_HEALTH_FAILS=99
 night_run stopped ridge start
 check "  a box that runs and never answers /health ends red, naming it" "1 1" "$RC $(night_lines '^error: box home is running, c-storage did not answer /health in time')"
 unset FAKE_RUNNING FAKE_HEALTH_FAILS
+
+# Each environment's Region (ENV_REGIONS): a script run on a listed environment calls aws in its Region, whatever the shell holds.
+region_calls() { sort -u "$S/regions" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
+e2e_fresh night-region-prod
+night_run running production start
+check "production's run calls aws in ap-southeast-1 alone" "0 ap-southeast-1" "$RC $(region_calls)"
+e2e_fresh night-region-prod-set
+CREDO_REGION=ap-southeast-1 night_run running production start
+check "  and with the shell naming that same Region, the same" "0 ap-southeast-1" "$RC $(region_calls)"
+e2e_fresh night-region-prod-wrong
+CREDO_REGION=ap-southeast-5 night_run running production start
+check "  a CREDO_REGION that differs is refused before any aws call, naming both" "1 1 gone" \
+  "$RC $(night_lines '^error: CREDO_REGION is ap-southeast-5, and production lives in ap-southeast-1') $(file_state "$S/regions")"
+e2e_fresh night-region-ridge
+night_run running ridge start
+check "ridge's run calls aws in ap-southeast-5 alone, as before" "0 ap-southeast-5" "$RC $(region_calls)"
+e2e_fresh night-region-ridge-wrong
+CREDO_REGION=ap-southeast-1 night_run running ridge start
+check "  and a CREDO_REGION that differs is refused for ridge too" "1 1 gone" \
+  "$RC $(night_lines '^error: CREDO_REGION is ap-southeast-1, and ridge lives in ap-southeast-5') $(file_state "$S/regions")"
+e2e_fresh night-region-unlisted
+night_run running crest start
+check "a name not listed takes ridge's Region by default, as today" "0 ap-southeast-5" "$RC $(region_calls)"
+e2e_fresh night-region-unlisted-set
+CREDO_REGION=ap-southeast-1 night_run running crest start
+check "  and the shell's CREDO_REGION when it names one (the network stack's way)" "0 ap-southeast-1" "$RC $(region_calls)"
 
 echo "== ops/operator.sh (the operator's join link is shown on the terminal and in no log)"
 # A pseudo-terminal where the machine can open one (GitHub's runner can); where it cannot, fd 3 is a
@@ -7748,6 +7808,105 @@ stack_other stack-crest crest --plan
 check "5: a script that works prints its reason on an unlisted environment" 1 "$(grep -c '^ok   crest may hold real data; this script is safe there: a change set is shown first' "$S/out" || true)"
 stack_other stack-ridge-stance ridge --plan
 check "  and nothing new on ridge" 0 "$(grep -c 'may hold real data' "$S/out" || true)"
+
+echo "== each environment's Region (ENV_REGIONS), and what a real environment takes to a release (real_release_guard, store_holdings)"
+check "the Regions have one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^ENV_REGIONS=' || true)"
+check "  and name ridge's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
+# shellcheck disable=SC2016 # lib.sh's text, not an expansion
+check "  ridge's entry is the Region lib.sh defaults to, which the deploy job's aws-region is held to above" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")" "$(env_region_of ridge)"
+check "  production is not an invented environment" 1 "$(is_invented production && echo 0 || echo 1)"
+region_probe() { # <the shell's CREDO_REGION, or empty> <env> <function: settle_region, refuse_real or real_ok>: what the function leaves in the three Region variables, or its refusal
+  # shellcheck disable=SC2016 # the script is bash -c's, and expands there
+  env -u CREDO_REGION ${1:+CREDO_REGION=$1} bash -c '. "$1"; "$3" "$2" why >/dev/null; echo "$CREDO_REGION $AWS_REGION $AWS_DEFAULT_REGION"' _ "$OPS_DIR/lib.sh" "$2" "$3" 2>&1 || true
+}
+P1=ap-southeast-1
+P5=ap-southeast-5
+check "settle_region: production takes ap-southeast-1 with nothing in the shell" "$P1 $P1 $P1" "$(region_probe '' production settle_region)"
+check "  and with the shell naming it" "$P1 $P1 $P1" "$(region_probe $P1 production settle_region)"
+check "  a differing CREDO_REGION is refused, naming both" "error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" "$(region_probe $P5 production settle_region)"
+check "  ridge takes its own, and refuses another" "$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
+  "$(region_probe '' ridge settle_region)|$(region_probe $P1 ridge settle_region)"
+check "  a name not listed changes nothing: ridge's default, or the shell's" "$P5 $P5 $P5|$P1 $P1 $P1" "$(region_probe '' crest settle_region)|$(region_probe $P1 crest settle_region)"
+check "real_ok settles the Region first, and so does refuse_real" "$P1 $P1 $P1|error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION|$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
+  "$(region_probe '' production real_ok)|$(region_probe $P5 production real_ok)|$(region_probe '' ridge refuse_real)|$(region_probe $P1 ridge refuse_real)"
+
+# real_release_guard: in a subshell with lib.sh sourced, the tests' marker cleared, aws a stand-in function that says what ridge's function runs
+rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its output, or its refusal
+  local real=$1 ridge=$2 sha=$3
+  shift 3
+  : >"$WORK/rg.calls"
+  # shellcheck disable=SC2016 # the script is bash -c's, and expands there
+  env -u OPS_TESTS_RUNNING -u RELEASE_BINARY -u RELEASE_AUDIT_BINARY -u APP_BUNDLE -u APP_UI_DIR -u GITHUB_ACTIONS "$@" bash -c '
+    . "$1"
+    REAL=$2
+    ENVNAME=production
+    held=$3
+    calls=$5
+    aws() {
+      echo "$*" >>"$calls"
+      [ "$held" != fail ] || return 255
+      case "$*" in
+        *"cloudformation describe-stacks"*) echo credo-ridge-bff ;;
+        *"lambda get-function-configuration"*) echo "$held" ;;
+      esac
+    }
+    real_release_guard "$4"
+    echo "calls: $(wc -l <"$5" | tr -d " ")"' _ "$OPS_DIR/lib.sh" "$real" "$ridge" "$sha" "$WORK/rg.calls" 2>&1 || true
+}
+SHA1=1111111111111111111111111111111111111111
+SHA2=2222222222222222222222222222222222222222
+check "real_release_guard: a commit ridge runs passes, said in one line" "ok   ridge runs $SHA1, so production may take it
+calls: 2" "$(rg_probe 1 $SHA1 $SHA1)"
+check "  ridge's function and stack are read in ridge's Region, not production's" "2" "$(rg_probe 1 $SHA1 $SHA1 >/dev/null; grep -c -- "--region $P5" "$WORK/rg.calls")"
+check "  a commit ridge does not run is refused, naming it" "error: ridge does not run $SHA2: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" "$(rg_probe 1 $SHA1 $SHA2)"
+check "  ridge running nothing, or unreadable, refuses" "error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)|error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" \
+  "$(rg_probe 1 None $SHA1)|$(rg_probe 1 fail $SHA1)"
+for v in RELEASE_BINARY RELEASE_AUDIT_BINARY APP_BUNDLE APP_UI_DIR; do
+  check "  $v by hand is refused, before ridge is read" "error: $v is set, and production may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit" "$(rg_probe 1 $SHA1 $SHA1 $v=/x)"
+  check "    and inside the GitHub job it is not" "ok   ridge runs $SHA1, so production may take it
+calls: 2" "$(rg_probe 1 $SHA1 $SHA1 $v=/x GITHUB_ACTIONS=true)"
+done
+check "  ridge itself (REAL is 0) is not asked: no call, no line, whatever is set" "calls: 0" "$(rg_probe 0 $SHA2 $SHA1 RELEASE_BINARY=/x APP_BUNDLE=/y)"
+check "  the tests' marker skips it, as it does real_ok's switches" "calls: 0" "$(rg_probe 1 $SHA2 $SHA1 OPS_TESTS_RUNNING=1 RELEASE_BINARY=/x)"
+guard_after_ancestor() { # <script>: exactly one real_release_guard "$sha", after the line that holds the commit to main's
+  awk '/merge-base --is-ancestor "\$sha" origin\/main/ { m = NR } /^real_release_guard "\$sha"$/ { c++; g = NR } END { if (c == 1 && m && g > m) print "ok"; else print "calls " c + 0 ", ancestor line " m + 0 ", guard " g + 0 }' "$1"
+}
+check "release.sh and app.sh call real_release_guard once, after the commit is known to be main's" "ok ok" "$(guard_after_ancestor "$OPS_DIR/release.sh") $(guard_after_ancestor "$OPS_DIR/app.sh")"
+# shellcheck disable=SC2016 # the line written is a script's text
+check "  and a script without the call is read as missing" "calls 0, ancestor line 2, guard 0" "$(printf '%s\n' x 'git merge-base --is-ancestor "$sha" origin/main || die y' >"$WORK/no-guard.sh"; guard_after_ancestor "$WORK/no-guard.sh")"
+
+# store_holdings runs on the box; its remote script is run here with the box's file and curl stood in for, to read what it asks and says
+sh_run() { # <held prefixes, space-separated, or -> <present|absent|curlfail>: the remote script's output and exit code, then curl's arguments' line count
+  local d=$WORK/holdings held=$1 mode=$2 rc=0 out
+  rm -rf "$d"
+  mkdir -p "$d/bin" "$d/etc"
+  [ "$mode" = absent ] || printf 'SERVICE_CODE=bff\nSERVICE_ACCESS_KEY=thekeyofthebff\n' >"$d/etc/bff.env"
+  cat >"$d/bin/curl" <<'STANDIN'
+#!/bin/bash
+echo "$*" >>"$SH_DIR/curl.args"
+cat >>"$SH_DIR/curl.config"
+[ "${SH_MODE:-}" != curlfail ] || exit 22
+for a in "$@"; do case "$a" in prefix=*) p=${a#prefix=} ;; esac; done
+case " $SH_HELD " in
+  *" $p "*) printf '{"records":[{"key":"%sabc","data":{},"tag":"t"}],"more":false}' "$p" ;;
+  *) printf '{"records":[],"more":false}' ;;
+esac
+STANDIN
+  chmod +x "$d/bin/curl"
+  sed -n "/^store_holdings() {/,/^}/p" "$OPS_DIR/lib.sh" | sed -e '1,/<<.REMOTE.$/d' -e '/^REMOTE$/,$d' -e "s#/etc/c-storage/bff.env#$d/etc/bff.env#" >"$d/remote.sh"
+  out=$(SH_DIR=$d SH_HELD=$held SH_MODE=$mode PATH="$d/bin:$PATH" bash -s -- 3180 10.0.0.1 <"$d/remote.sh" 2>&1) || rc=$?
+  echo "$rc $out"
+}
+check "store_holdings' remote script: nothing held reads none" "0 none" "$(sh_run - present)"
+check "  a company reads as one" "0 holds: a company" "$(sh_run 'client.' present)"
+check "  a company being deleted reads as one" "0 holds: a company being deleted" "$(sh_run 'client-deletion.' present)"
+check "  a waiting sign-up reads as one" "0 holds: a waiting sign-up" "$(sh_run 'sign-up.' present)"
+check "  all three are named, in order" "0 holds: a company, a company being deleted, a waiting sign-up" "$(sh_run 'sign-up. client. client-deletion.' present)"
+check "  a box whose BFF service was never made holds none, and curl is never called" "0 none gone" "$(sh_run - absent | head -n 1) $(file_state "$WORK/holdings/curl.args")"
+check "  a curl that fails ends non-zero (the caller counts it as holding)" 22 "$(sh_run 'client.' curlfail | cut -d' ' -f1)"
+sh_run 'client.' present >/dev/null
+check "  the service's key goes in curl's config on stdin, never in an argument; the listing is the BFF's, by prefix, on the box's own address" "3 0 3" \
+  "$(grep -c 'x-access-key: thekeyofthebff' "$WORK/holdings/curl.config") $(grep -c thekeyofthebff "$WORK/holdings/curl.args" || true) $(grep -c 'http://10.0.0.1:3180/api/records/bff' "$WORK/holdings/curl.args")"
 
 echo "== workflows_of names the workflows that reach an environment (the destroy and the remake switch those, never walks.yml)"
 check "15: workflows_of ridge names ci.yml alone" "ci.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"

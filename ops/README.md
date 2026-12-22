@@ -114,7 +114,7 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys ridge alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns workflows on for ridge alone |
-| `ops/night.sh` | refuses | it stops and starts ridge's boxes alone: a client's own stack is never put to sleep by it |
+| `ops/night.sh` | works | `start` anywhere; `stop` is refused, box by box, while the box's records hold a company, one being deleted or a waiting sign-up (read on the box, no key leaving it), so only a real environment's empty box (production before its first client) is parked by it |
 
 `ops/walks-preview.sh` and `ops/pages-preview.sh` are not credo's environment: they send a folder to
 Cloudflare Pages and refuse that service's own production branch. `ops/legacy-capture.sh` writes

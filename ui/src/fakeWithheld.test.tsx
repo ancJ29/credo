@@ -114,4 +114,39 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     expect(after.record).toEqual({ ...DEMO_PRODUCTS[0], name: 'Đổi tên', stocked: false });
     expect(after.record.price).toBe(DEMO_PRODUCTS[0].price);
   });
+
+  it('sends the stock’s copy to who may see products and the list read as empty, under a version that says so, to a driver, by the copy and by the minute’s check', async () => {
+    const { api, as } = shop();
+    await api.countStock(DEMO_PRODUCTS[1].id, { counted: 1_000, version: '' });
+    const whole = await api.stockCopy('');
+    if (!whole.changed) throw new Error('whole');
+    expect(whole.version).not.toContain('.');
+    expect(whole.data.records.length).toBeGreaterThan(0);
+
+    as(driver);
+    const bare = await api.stockCopy('');
+    if (!bare.changed) throw new Error('whole');
+    expect(bare.version).toBe(`${whole.version}.w`);
+    expect(bare.data.records).toEqual([]);
+    expect(await api.stockCopy(bare.version)).toEqual({ changed: false, version: bare.version });
+    expect(await api.stockCopy(whole.version)).toMatchObject({
+      changed: true,
+      version: bare.version,
+    });
+    const asked = (await api.checkCopies({ stock: '', customers: '' })).moved;
+    expect(asked['stock']).toEqual({ version: bare.version, data: { records: [] } });
+    expect(asked['customers']).toBeDefined();
+    expect((await api.checkCopies({ stock: bare.version })).moved).toEqual({});
+    expect(Object.keys((await api.checkCopies({ stock: whole.version })).moved)).toEqual(['stock']);
+
+    // a person who holds the right, holding what the driver held, is sent the list whole
+    as(office);
+    expect(await api.stockCopy(bare.version)).toMatchObject({
+      changed: true,
+      version: whole.version,
+    });
+    expect((await api.checkCopies({ stock: bare.version })).moved['stock']?.version).toBe(
+      whole.version,
+    );
+  });
 });
