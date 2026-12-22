@@ -139,7 +139,7 @@ describe('Who may not see prices is sent none, by every copy and every answer', 
     expect(hasMoney(await w.ordersOn(DAY, driver.call))).toBe(false);
   });
 
-  it('keeps the stored price in a save by who is sent none, and refuses a body that names one, add or save, 403', async () => {
+  it('keeps the stored price in a save by who is sent none, and refuses a body of a save that names one, 403, and takes a price on an add', async () => {
     const { w, clerk } = await pricedTenant();
     const [held] = await productsOf(w.office.call);
     const route = `${ROUTES.products}/${held.record.id}`;
@@ -147,12 +147,6 @@ describe('Who may not see prices is sent none, by every copy and every answer', 
 
     const named = await clerk.call.send('PUT', route, { ...values, version: held.v, price: 1 });
     expect(named.statusCode).toBe(403);
-    const added = await clerk.call.send('POST', ROUTES.products, {
-      ...values,
-      code: 'NEW-1',
-      price: 5000,
-    });
-    expect(added.statusCode).toBe(403);
     expect(
       (await productsOf(w.office.call)).find(({ record }) => record.id === held.record.id)!.record
         .price,
@@ -169,6 +163,17 @@ describe('Who may not see prices is sent none, by every copy and every answer', 
     // the add with no price is the company's own rule: prices are required, so it is refused as it was
     const bare = await clerk.call.send('POST', ROUTES.products, { ...values, code: 'NEW-2' });
     expect(bare.statusCode).toBe(400);
+    // an add takes the price the person names: it is stored, and the answer withholds it from them
+    const added = await clerk.call.send('POST', ROUTES.products, {
+      ...values,
+      code: 'NEW-1',
+      price: 5000,
+    });
+    expect(added.statusCode).toBe(200);
+    expect(added.json<{ record: object }>().record).not.toHaveProperty('price');
+    expect(
+      (await productsOf(w.office.call)).find(({ record }) => record.code === 'NEW-1')!.record.price,
+    ).toBe(5000);
     // a person who sees prices names one as ever
     const priced = await w.office.call.send('PUT', route, {
       ...values,

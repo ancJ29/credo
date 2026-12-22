@@ -3222,8 +3222,6 @@ export function createFakeApi({
         'addProduct',
         () => {
           mayOnly('products.canCreate');
-          // A price is named by who is sent prices alone, as the BFF refuses.
-          if (sightOf() !== 'prices' && request.price !== undefined) throw new ApiError(403);
           return addInto(
             'product.create',
             products,

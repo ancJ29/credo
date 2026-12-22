@@ -171,7 +171,8 @@ export function registerListRoutes(app: FastifyInstance) {
   >(kind: ListKind<Record, Save, Row>) {
     registerListCopy(app, kind.copy, () => kind.list, { priced: kind.priced !== undefined });
 
-    /** Whether the caller is sent the list's prices, and so may name one; a body that names a price from who is not is a 403. */
+    /** Whether the caller is sent the list's prices, and so may name one; a save's body that names a price from who is not is a 403. An add is never refused for it: a person names a
+     * new product's price and nothing stored is overwritten, and the answer to the add withholds it from them. */
     function mustMayNamePrice(request: FastifyRequest, body: unknown) {
       if (!kind.priced || can(whoOf(request), 'prices.canView')) return false;
       if (kind.priced.named(body)) throw forbidden();
@@ -238,7 +239,7 @@ export function registerListRoutes(app: FastifyInstance) {
       },
     );
 
-    /** A clerk's add: whoever may add to the list adds one record as the import adds a row. The right is
+    /** A clerk's add: whoever may add to the list adds one record as the import adds a row, a price named included. The right is
      * checked before the body is read. A code the list holds is a 409, a body the row rule refuses a
      * 400. */
     app.post(
@@ -246,7 +247,6 @@ export function registerListRoutes(app: FastifyInstance) {
       guarded(right(kind.rights.create), { audit: kind.audits.create }),
       async (request) => {
         const entry = entryOf(request);
-        mustMayNamePrice(request, request.body);
         const pricesRequired = kind.holds ? await readPricesRequired(request.storage) : true;
         const done = await change(request, kind.list, (list) =>
           added(list, [request.body], kind.row, pricesRequired),
