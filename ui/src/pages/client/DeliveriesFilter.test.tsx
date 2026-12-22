@@ -100,6 +100,23 @@ describe('the delivery notes’ filter bar', () => {
     open(`/deliveries?day=${empty}&f=${encodeState({ s: 'delivered' })}`);
     expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
     expect(screen.getByRole('button', { name: words.staff.filtersClear })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: words.notesBar.driver })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: words.notesBar.customer })).toBeNull();
+  });
+
+  it('on a phone the drawer of a narrowed day with no note holds the statuses alone, and shows no note to apply', async () => {
+    atWidth('phone');
+    open(`/deliveries?day=${addDays(DEMO_TODAY, 40)}&f=${encodeState({ s: 'delivered' })}`);
+    expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText(words.notesBar.status)).toBeTruthy();
+    expect(within(sheet).queryByText(words.notesBar.driver)).toBeNull();
+    expect(within(sheet).queryByText(words.notesBar.customer)).toBeNull();
+    expect(
+      (within(sheet).getByRole('button', { name: words.notesBar.filterNone }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 
   it('draws a driver’s card only where a note of theirs is kept, the statuses counted as “2 statuses” and a search by customer name', async () => {

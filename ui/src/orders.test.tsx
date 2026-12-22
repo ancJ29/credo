@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './api';
 import { DAYS_KEPT, putDelivery, putOrder, useCopiesAsk, useCopy } from './copies';
-import { keptWeeks, useOrder, useOrders } from './orders';
+import { firstDayReached, keptWeeks, MOST_WEEKS, useOrder, useOrders, weeksReaching } from './orders';
 import type { PageProps } from './page';
 import { makeQueryClient } from './queries';
 
@@ -426,5 +426,17 @@ describe('keptWeeks', () => {
     expect(keptWeeks(lists(1.5))).toBe(1);
     expect(keptWeeks(lists(2))).toBe(2);
     expect(keptWeeks(lists(1000))).toBe(DAYS_KEPT.orders / ORDER_LIST_DAYS);
+  });
+});
+
+describe('firstDayReached', () => {
+  it('is the oldest day the list reads: the weeks reaching it are the most, and the day before it asks for no more', () => {
+    for (const today of [DEMO_TODAY, '2026-12-22', '2027-03-01']) {
+      const first = firstDayReached(today);
+      expect(weeksReaching(first, today)).toBe(MOST_WEEKS);
+      expect(weeksReaching(addDays(first, 1), today)).toBe(MOST_WEEKS);
+      // The weeks are whole: a day later is still the most, a week later one fewer.
+      expect(weeksReaching(addDays(first, 7), today)).toBe(MOST_WEEKS - 1);
+    }
   });
 });

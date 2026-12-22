@@ -142,11 +142,11 @@ export function noteBarFilters(
   ];
 }
 
-/** The criteria a drawer's draft gives: a section the drawer does not draw (no driver or no customer to choose) is left as it is. */
+/** The criteria a drawer's draft gives. A driver or customer section not drawn (no note to choose from) has no draft, and then no note is kept, so nothing is applied. */
 const drafted = (draft: Record<string, string>): Partial<DeliveryCriteria> => ({
   status: draft['status'].split(',').filter((one) => one !== ''),
-  ...(draft['driver'] === undefined ? {} : { driver: draft['driver'] }),
-  ...(draft['customer'] === undefined ? {} : { customer: draft['customer'] }),
+  driver: draft['driver'],
+  customer: draft['customer'],
 });
 
 /** A phone's filters: the button beside the search (`lead`) and its drawer, "Trạng thái", "Tài xế" and "Khách hàng". `countOf` says how many notes a draft would keep. */

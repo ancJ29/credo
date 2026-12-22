@@ -35,3 +35,25 @@ describe('the delivery notes’ choices', () => {
     expect(DICTIONARIES.vi.notesBar.driver).toBe('Tài xế');
   });
 });
+
+describe('the delivery notes’ choices for a chosen record no note names', () => {
+  it('keep a chosen driver and customer among the choices, named from the copies where held, “Khách lẻ” for the walk-in', () => {
+    const names = {
+      driver: (id: string) => (id === 'EMP-9' ? 'Chín' : undefined),
+      customer: (id: string) => (id === 'c-9' ? 'Khách chín' : undefined),
+    };
+    const choices = noteChoices(
+      [one],
+      DEFAULT_FLOW,
+      String,
+      t,
+      { driver: 'EMP-9', customer: 'c-9' },
+      names,
+    );
+    expect(choices.driver).toContainEqual({ value: 'EMP-9', label: 'Chín' });
+    expect(choices.customer).toContainEqual({ value: 'c-9', label: 'Khách chín' });
+    const bare = noteChoices([], DEFAULT_FLOW, String, t, { driver: 'EMP-8', customer: WALK_IN });
+    expect(bare.driver).toEqual([{ value: 'EMP-8', label: 'EMP-8' }]);
+    expect(bare.customer).toEqual([{ value: WALK_IN, label: 'orders.walkIn' }]);
+  });
+});
