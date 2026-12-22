@@ -8,6 +8,7 @@ import {
   stockReplySchema,
   thousandthsOf,
 } from '@credo/shared';
+import { holdsOwn, ownLine } from './seed-own';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /**
@@ -41,10 +42,20 @@ export async function seedStock(ctx: SeedCtx): Promise<void> {
       }
     ).data.records.map(({ record }) => record.id),
   );
+  // a company with figures of a product the kind does not name keeps its own stock: none of the kind's are recorded
+  const codeOf = new Map(products.map((one) => [one.id, one.code]));
+  const own = holdsOwn(
+    [...figures].map((id) => codeOf.get(id) ?? id),
+    [...kind.products.records.map((one) => one.code), ...start.map(([code]) => code)],
+  );
   let added = 0;
   let held = 0;
   let skipped = 0;
   if (!check) tally.stock = 0;
+  if (own) {
+    out(ownLine('stock'));
+    return;
+  }
   for (const [code, units] of start) {
     const product = products.find(
       (one) => normaliseEmployeeCode(one.code) === normaliseEmployeeCode(code),

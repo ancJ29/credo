@@ -14,6 +14,7 @@ import {
   addEmployeeReplySchema,
 } from '@credo/shared';
 import type { DemoPerson, DemoUnit } from '@credo/shared/demo-kinds';
+import { holdsOwn, ownLine } from './seed-own';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /** Whether two layers say the same, a right left out being the same as off. */
@@ -50,8 +51,9 @@ const ticksEverything = (base: Record<string, boolean | undefined>) =>
  * the run is signed in to, and only what the company does not hold: the company's common rights (Quyền chung), set to
  * the kind's where every right is still ticked (a person given no department would hold them all), left as they are
  * where somebody changed them (said in one line); a department or position
- * missing by name, a person missing by code (by name too, where the company numbers its codes in
- * its own way; a code the app says is taken, by a person who left, counts as held). A person is sent
+ * missing by name, a person missing by code (a code the app says is taken, by a person who left, counts as held), and only where
+ * the company's people are the kind's own: a company holding a person the kind does not name keeps its own, and none of the
+ * kind's are added (one line says so). A person is sent
  * with the fields the company has; what is left out is said in one line a kind. Nothing is changed
  * or removed and a second run adds nothing. With `check` it reads and says what it would add
  * (`would add ...`) and makes no call that writes; a code the app holds for a person who left it
@@ -115,24 +117,25 @@ export async function seedStaff({
     for (const unit of newPositions) out(`setup: added the position ${unit.name}`);
   }
 
-  // The people: a person is held when the code is, or the name where the company has its own numbering.
+  // The people: a person is held when the code is; a company with a person the kind does not name keeps its own.
   const copy = read(staffCopySchema, await call('GET', copyRoute('staff'), auth), 'the staff copy');
   // Asked with no version, the copy is always answered whole.
   const listed = (copy as Extract<StaffCopy, { changed: true }>).data.people.map(
     ({ employee }) => employee,
   );
-  const ownNumbering = staffConfig(setup).numbering.prefix !== staffConfig({}).numbering.prefix;
   const codes = new Set(listed.map((person) => normaliseEmployeeCode(person.code)));
-  const names = new Set(listed.map((person) => person.name.trim().toLowerCase()));
   const left = new Set<Left>();
   let added = 0;
   let held = 0;
   if (!check) tally.staff = 0;
-  for (const person of kind.staff.people) {
-    if (
-      codes.has(normaliseEmployeeCode(person.code)) ||
-      (ownNumbering && names.has(person.name.trim().toLowerCase()))
-    ) {
+  // a company with a person the kind does not name keeps its own people: none of the kind's are added
+  const own = holdsOwn(
+    listed.map((person) => person.code),
+    kind.staff.people.map((person) => person.code),
+  );
+  if (own) out(ownLine('people'));
+  for (const person of own ? [] : kind.staff.people) {
+    if (codes.has(normaliseEmployeeCode(person.code))) {
       held += 1;
       continue;
     }
@@ -173,6 +176,7 @@ export async function seedStaff({
     }
   }
   for (const what of left) out(LEFT_OUT[what]);
+  if (own) return;
   out(
     added === 0 && setupAdds === 0
       ? `nothing to add: all ${held} people are there`
