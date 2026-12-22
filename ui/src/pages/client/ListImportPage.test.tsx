@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { warmFirstDraw } from '../../../tests/warm';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { demoImportFile } from '../../importDemo';
@@ -60,14 +61,7 @@ async function chooseAndRead(file: File) {
 
 const saved: { blob: Blob; name: string }[] = [];
 
-// The app's first draw in a file is cold (its code run for the first time, about 150 ms here and five times that on a
-// loaded machine), which the first test's one-second wait met: the app is drawn once, to the page a person sees, before the
-// tests, off their clock (the hook's own limit, 10 s, bounds it).
-beforeAll(async () => {
-  const drawn = openApp('/customers/import', { language: 'en' });
-  await screen.findByRole('button', { name: words.import.template }, { timeout: 10_000 });
-  drawn.unmount();
-});
+beforeAll(() => warmFirstDraw('/customers/import', words.import.template));
 
 beforeEach(() => {
   saved.length = 0;
