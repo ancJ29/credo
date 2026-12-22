@@ -1,0 +1,19 @@
+/* The page's own width is asked, never the window's, so the groups pair only where two columns fit. */
+.box {
+  container-type: inline-size;
+}
+
+/* One column, at most 35 rem (`WIDTHS.column`), starting at the left; the gap between groups is `SPACING.xl`, each under its own label. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 35rem);
+  gap: var(--mantine-spacing-xl);
+  align-items: start;
+}
+
+/* Two columns where the box holds two fields and a gap: 420 + 32 + 420 = 872 px, 54.5 rem (`WIDTHS.field` twice and `SPACING.xl`); each at most 35 rem (`WIDTHS.column`). */
+@container (min-width: 54.5rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 35rem));
+  }
+}

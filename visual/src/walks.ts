@@ -657,8 +657,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings' },
         sentence: {
-          en: 'Settings: the sections as plain rows in four groups, one column, each opening its own page',
-          vi: 'Cài đặt: các mục là những dòng đơn giản trong bốn nhóm, một cột, mỗi dòng mở trang riêng của nó',
+          en: 'Settings: the sections as plain rows in four groups, two columns on a computer and one on a phone, each opening its own page',
+          vi: 'Cài đặt: các mục là những dòng đơn giản trong bốn nhóm, hai cột trên máy tính và một cột trên điện thoại, mỗi dòng mở trang riêng của nó',
         },
         question:
           'Does Settings now open on four groups of plain rows, each row opening its own page?',
@@ -1117,8 +1117,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page as one column in three blocks: what its root may set (the count, then the ten sections in four groups, “Root” on the ones ticked while not all ten are), the operator’s own rows, and the delete last in red',
-          vi: 'Trang của một công ty là một cột ba khối: những gì tài khoản root được phép cài đặt (số lượng, rồi mười mục trong bốn nhóm, mục nào được phép thì có nhãn “Root” khi chưa đủ cả mười), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
+          en: 'A company’s page in three blocks, its groups two columns on a computer and one on a phone: what its root may set (the count, then the ten sections in four groups, “Root” on the ones ticked while not all ten are), the operator’s own rows, and the delete last in red',
+          vi: 'Trang của một công ty có ba khối, các nhóm xếp hai cột trên máy tính và một cột trên điện thoại: những gì tài khoản root được phép cài đặt (số lượng, rồi mười mục trong bốn nhóm, mục nào được phép thì có nhãn “Root” khi chưa đủ cả mười), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
         },
         question:
           'Does it read as one list, what the root may set first, then the operator’s own rows, with the delete last and in red?',
@@ -1230,8 +1230,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.shown' }],
         },
         sentence: {
-          en: 'Which of its ten Settings sections a company’s root may set, in the same four groups as the company’s page, each ticked or not; credo sees them all',
-          vi: 'Mười mục trong Cài đặt mà tài khoản root của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty, mỗi mục có chọn hoặc không; Credo thấy tất cả',
+          en: 'Which of its ten Settings sections a company’s root may set, in the same four groups as the company’s page (two columns on a computer, one on a phone), each ticked or not; credo sees them all',
+          vi: 'Mười mục trong Cài đặt mà tài khoản root của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty (hai cột trên máy tính, một cột trên điện thoại), mỗi mục có chọn hoặc không; Credo thấy tất cả',
         },
         question: 'Would you know unticking a group hides it from the company and not from credo?',
       },

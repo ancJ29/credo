@@ -3,6 +3,7 @@ import { Stack, Title } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { GroupColumns } from '../components/atoms/GroupColumns';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Tag } from '../components/atoms/Tag';
@@ -53,10 +54,10 @@ function Block({
   );
 }
 
-/** A group of rows, under its grey label where it has one, one column. */
+/** A group of rows, under its grey label where it has one, one column at most `WIDTHS.column` wide. */
 function Rows({ label, children }: { label?: string; children: ReactNode }) {
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" maw={WIDTHS.column}>
       {label !== undefined && <GroupHeading order={4}>{label}</GroupHeading>}
       <MenuGroup framed={false}>{children}</MenuGroup>
     </Stack>
@@ -120,7 +121,7 @@ export function CompanyList({
   const { t } = useTranslation();
   const { code } = client;
   return (
-    <Stack gap="xl" maw={WIDTHS.column}>
+    <Stack gap="xl">
       <Block heading={t('operator.sectionBrand')}>
         <Rows>
           <MenuRow
@@ -132,37 +133,41 @@ export function CompanyList({
             {t(ROOT_ROW.name)}
           </MenuRow>
         </Rows>
-        {SECTIONS.map(({ section, word }) => (
-          <Rows key={section} label={t(word)}>
-            {GROUPS.filter((group) => group.section === section).map((group) => (
-              <SectionRow
-                key={group.id}
-                group={group}
-                code={code}
-                settings={settings}
-                shown={shown}
-                t={t}
-              />
-            ))}
-          </Rows>
-        ))}
+        <GroupColumns>
+          {SECTIONS.map(({ section, word }) => (
+            <Rows key={section} label={t(word)}>
+              {GROUPS.filter((group) => group.section === section).map((group) => (
+                <SectionRow
+                  key={group.id}
+                  group={group}
+                  code={code}
+                  settings={settings}
+                  shown={shown}
+                  t={t}
+                />
+              ))}
+            </Rows>
+          ))}
+        </GroupColumns>
       </Block>
       <Block heading={t('operator.sectionOperator')}>
-        {OPERATOR_GROUPS.map(({ group, word }) => (
-          <Rows key={group} label={t(word)}>
-            {OPERATOR_ROWS.filter((row) => row.group === group).map((row) => (
-              <MenuRow
-                key={row.id}
-                even
-                to={companyAddress(code, row.id)}
-                icon={row.icon}
-                line={lineOf(row.id, client, methods, t)}
-              >
-                {t(row.name)}
-              </MenuRow>
-            ))}
-          </Rows>
-        ))}
+        <GroupColumns>
+          {OPERATOR_GROUPS.map(({ group, word }) => (
+            <Rows key={group} label={t(word)}>
+              {OPERATOR_ROWS.filter((row) => row.group === group).map((row) => (
+                <MenuRow
+                  key={row.id}
+                  even
+                  to={companyAddress(code, row.id)}
+                  icon={row.icon}
+                  line={lineOf(row.id, client, methods, t)}
+                >
+                  {t(row.name)}
+                </MenuRow>
+              ))}
+            </Rows>
+          ))}
+        </GroupColumns>
       </Block>
       <Block heading={t('operator.sectionDanger')} phoneHead>
         <Rows>

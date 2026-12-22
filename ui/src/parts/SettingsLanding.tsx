@@ -1,6 +1,7 @@
 import type { SettingsShown, TenantConfig, UserView } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Box, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { GroupColumns } from '../components/atoms/GroupColumns';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Tag } from '../components/atoms/Tag';
@@ -55,7 +56,7 @@ function GroupRow({
   );
 }
 
-/** Settings' landing, by how many sections are open for the person (`openGroups`): none, the title alone; two to four, one plain group of rows with no label; five or more, the four groups under their labels (a group with nothing open left out). The rows are plain at every width, one column at most `WIDTHS.column` wide, a hairline under each. (One open section is not drawn here: `SettingsPage` takes the person to it.) */
+/** Settings' landing, by how many sections are open for the person (`openGroups`): none, the title alone; two to four, one plain group of rows with no label; five or more, the four groups under their labels (a group with nothing open left out). The rows are plain at every width, one column at most `WIDTHS.column` wide, a hairline under each; the four groups two to a line where the page is wide. (One open section is not drawn here: `SettingsPage` takes the person to it.) */
 export function SettingsLanding({
   config,
   unsaved,
@@ -88,21 +89,23 @@ export function SettingsLanding({
   return (
     <Stack gap="xl">
       <PageHeader title={t('settings.title')} level="list" phoneBack={more} />
-      <Stack gap="xl" maw={WIDTHS.column}>
-        {open.length >= FEW_OPEN + 1
-          ? SECTIONS.map(({ section, word }) => {
-              const groups = open.filter((group) => group.section === section);
-              return (
-                groups.length > 0 && (
-                  <Stack key={section} gap="xs" component="section">
-                    <GroupHeading>{t(word)}</GroupHeading>
-                    {rows(groups)}
-                  </Stack>
-                )
-              );
-            })
-          : open.length > 0 && rows(open)}
-      </Stack>
+      {open.length >= FEW_OPEN + 1 ? (
+        <GroupColumns>
+          {SECTIONS.map(({ section, word }) => {
+            const groups = open.filter((group) => group.section === section);
+            return (
+              groups.length > 0 && (
+                <Stack key={section} gap="xs" component="section">
+                  <GroupHeading>{t(word)}</GroupHeading>
+                  {rows(groups)}
+                </Stack>
+              )
+            );
+          })}
+        </GroupColumns>
+      ) : (
+        open.length > 0 && <Box maw={WIDTHS.column}>{rows(open)}</Box>
+      )}
     </Stack>
   );
 }

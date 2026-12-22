@@ -127,6 +127,7 @@ import {
   CopyTextStates,
   DataTableStates,
   FormMessageStates,
+  GroupColumnsStates,
   MenuGroupStates,
   MenuRowStates,
   TagStates,
@@ -1738,6 +1739,21 @@ export const ENTRIES: Entry[] = [
     dontUseWhen: ['A list of records: that is the list page’s.', 'One row: that is MenuRow’s.'],
     instead: 'MenuRow',
     states: MenuGroupStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'GroupColumns',
+    kind: 'Lists',
+    description:
+      "The groups of a settings list (the company page's, the root's ticks, the settings landing's), each whole in its own column: one column at most `WIDTHS.column` wide, two side by side where the page's own width holds two fields and a gap, in the order given. A shorter group leaves space under it, never a row out of its group. The groups are the page's own parts; this one holds no state.",
+    props: 'children: ReactNode',
+    useWhen: ['A settings list has several groups, each under its own label.'],
+    dontUseWhen: [
+      'The rows of one group: that is MenuGroup’s.',
+      'A list of records: that is the list page’s.',
+    ],
+    instead: 'MenuGroup',
+    states: GroupColumnsStates,
   },
   {
     group: 'Atoms',
