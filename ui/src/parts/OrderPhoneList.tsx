@@ -1,7 +1,7 @@
 import { Text } from '@mantine/core';
-import type { CSSProperties, ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ORDER_ROWS, WEIGHTS } from '../design-system/tokens';
+import { ORDER_ROWS, TYPE, WEIGHTS } from '../design-system/tokens';
 import classes from './OrderPhoneList.module.css';
 
 /** One status chip: its key, its word, the orders it would keep and the `solid` of its colour. */
@@ -39,7 +39,7 @@ export function OrderChips({
         }
       >
         <span className={classes.dot} aria-hidden />
-        <Text component="span" fz="0.875rem" fw={WEIGHTS.emphasis} inherit>
+        <Text component="span" size="sm" fw={WEIGHTS.emphasis} inherit>
           {word}
         </Text>
         <span className={classes.count}>{count}</span>
@@ -54,12 +54,12 @@ export function OrderChips({
   );
 }
 
-/** One order's row: where it opens, the customer, the line under it, the total (none where the person sees no prices) and the status badge with its marks. */
+/** One order's row: where it opens, the customer (whole, wrapping), the grey line under it as its parts (it breaks between them, never inside one), the total (none where the person sees no prices) and the status badge with its marks. */
 export type OrderRow = {
   key: string;
   to: string;
   name: string;
-  line: string;
+  line: string[];
   total?: string | undefined;
   badge: ReactNode;
   /** An order marked urgent and not finished: its row on the red ground. */
@@ -85,7 +85,7 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
     <div className={classes.list} style={style}>
       {groups.map(({ key, title, rows, more }) => (
         <section key={key} aria-label={title}>
-          <Text component="h3" className={classes.head} fz="0.8125rem" fw={WEIGHTS.emphasis}>
+          <Text component="h3" className={classes.head} size="xs" fw={WEIGHTS.emphasis}>
             {title}
           </Text>
           {rows.map(({ key: row, to, name, line, total, badge, urgent }) => (
@@ -95,21 +95,23 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
               className={urgent === true ? `${classes.row} ${classes.urgent}` : classes.row}
             >
               <span className={classes.left}>
-                <Text component="span" className={classes.name} fz="1rem" fw={WEIGHTS.emphasis}>
+                <Text component="span" className={classes.name} {...TYPE.rowTitle}>
                   {name}
                 </Text>
-                <Text component="span" className={classes.line} fz="0.8125rem">
-                  {line}
+                <Text component="span" className={classes.line} size="sm">
+                  {line.map((part, at) => (
+                    <Fragment key={part}>
+                      {at > 0 && ' '}
+                      <span className={classes.part}>
+                        {at < line.length - 1 ? `${part} ·` : part}
+                      </span>
+                    </Fragment>
+                  ))}
                 </Text>
               </span>
               <span className={classes.right}>
                 {total !== undefined && (
-                  <Text
-                    component="span"
-                    className={classes.total}
-                    fz="0.9375rem"
-                    fw={WEIGHTS.emphasis}
-                  >
+                  <Text component="span" className={classes.total} size="sm" {...TYPE.bodyStrong}>
                     {total}
                   </Text>
                 )}

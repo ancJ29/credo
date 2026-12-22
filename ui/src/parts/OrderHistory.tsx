@@ -1,8 +1,9 @@
 import { type Language, type OrderAct, type OrderAction } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
+import { Placeholder } from '../components/atoms/Placeholder';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { shownDay } from '../day';
 import { type PageProps, useLoad } from '../page';
@@ -154,7 +155,7 @@ function Body({ page, id, version }: { page: PageProps; id: string; version: str
     );
   }
   return loaded.data.lines.length === 0 ? (
-    <Text c="dimmed">{t('history.order.none')}</Text>
+    <Placeholder>{t('history.order.none')}</Placeholder>
   ) : (
     <ActList acts={linesOf(loaded.data.lines)} />
   );

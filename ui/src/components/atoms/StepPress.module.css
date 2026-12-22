@@ -1,0 +1,15 @@
+/* A square press of the day control: as tall as the bar's `--day-h`, which the parent sets. */
+.press {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--day-h);
+  height: var(--day-h);
+  padding: 0;
+  border: 1px solid var(--credo-border-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  cursor: pointer;
+}

@@ -241,11 +241,13 @@ export function OrdersPage(page: PageProps) {
           : shownDay(day, language);
     return t('orders.dayHead', { day: named, count });
   };
-  /** A phone row's total with the order's payment state after it ("1.500.000 · Đã thu 1 phần"): the state alone where the person sees no prices; none where nothing is drawn. */
+  /** A phone row's total with the order's payment state after it ("1.500.000 · Đã thu 1 phần"), the state only on an order delivered and not fully paid (the one that asks for an act); the state alone where the person sees no prices; none where nothing is drawn. */
   const totalWords = (order: Order) =>
     [
       prices && order.total !== undefined ? money(order.total) : undefined,
-      paymentStateShown(order) ? t(`payments.state.${paymentStateOf(order)}`) : undefined,
+      order.state === 'fulfilled' && paymentStateShown(order) && paymentStateOf(order) !== 'paid'
+        ? t(`payments.state.${paymentStateOf(order)}`)
+        : undefined,
     ]
       .filter((part) => part !== undefined)
       .join(' · ') || undefined;
@@ -272,9 +274,7 @@ export function OrdersPage(page: PageProps) {
         withDriver && orderDayOf(order) !== order.day
           ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
           : undefined,
-      ]
-        .filter((part) => part)
-        .join(' · '),
+      ].filter((part): part is string => part !== undefined && part !== ''),
       total: totalWords(order),
       badge: marked(order),
       urgent: orderIsUrgent(order),

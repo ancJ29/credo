@@ -173,6 +173,7 @@ export function ProductForm({
   const basic = (
     <SectionCard
       fold="basic"
+      failed={(tried && !nameValue.success) || codeBox.error !== undefined}
       icon={<IconPackage size={ICON_SIZES.inline} />}
       title={t('lists.products.basic')}
     >
@@ -208,6 +209,7 @@ export function ProductForm({
   const unitPrice = (
     <SectionCard
       fold="unitPrice"
+      failed={tried && (!unitValue.success || (prices && !priceValue.success))}
       once
       icon={<IconAdjustmentsHorizontal size={ICON_SIZES.inline} />}
       title={t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit')}
