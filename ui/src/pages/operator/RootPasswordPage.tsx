@@ -9,7 +9,7 @@ import { type ClientFormProps, type OperatorPageProps } from '../../page';
 import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE } from '../../design-system/tokens';
+import { TYPE, WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -77,19 +77,21 @@ function RootPasswordForm({
       back={backLink}
       status="ready"
     >
-      <FormMessage kind="success">
-        {t(done.made === null ? 'operator.rootDoneIntro' : 'operator.rootMadeIntro')}
-      </FormMessage>
-      {done.made !== null && (
-        <Box data-open-form>
-          <CopyText
-            value={done.made}
-            label={t('operator.copy')}
-            about={t('operator.rootMadePassword')}
-            field={t('operator.rootMadePassword')}
-          />
-        </Box>
-      )}
+      <Stack gap="lg" maw={WIDTHS.column}>
+        <FormMessage kind="success">
+          {t(done.made === null ? 'operator.rootDoneIntro' : 'operator.rootMadeIntro')}
+        </FormMessage>
+        {done.made !== null && (
+          <Box data-open-form>
+            <CopyText
+              value={done.made}
+              label={t('operator.copy')}
+              about={t('operator.rootMadePassword')}
+              field={t('operator.rootMadePassword')}
+            />
+          </Box>
+        )}
+      </Stack>
     </PageShell>
   ) : (
     <PageShell
@@ -98,44 +100,46 @@ function RootPasswordForm({
       back={backLink}
       status="ready"
     >
-      {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-      <form onSubmit={submit}>
-        <Panel>
-          <Stack gap="lg">
-            <TextInput
-              label={t('operator.rootCodeLabel')}
-              description={t('operator.rootCodeHint', { code: client.code })}
-              autoCapitalize="none"
-              autoComplete="off"
-              required
-              value={typed.code}
-              onChange={(event) => setTyped({ ...typed, code: event.currentTarget.value })}
-            />
-            <PasswordInput
-              label={t('person.passwordNew')}
-              description={t('person.passwordHint')}
-              autoComplete="new-password"
-              value={typed.first}
-              onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
-            />
-            <PasswordInput
-              label={t('person.passwordAgain')}
-              autoComplete="new-password"
-              value={typed.again}
-              onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
-            />
-            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
-            <ActionRow>
-              <ActionButton meaning="other" to={companyAddress(code)}>
-                {t('parts.cancel')}
-              </ActionButton>
-              <ActionButton meaning="main" submit busy={busy}>
-                {t('operator.rootSet')}
-              </ActionButton>
-            </ActionRow>
-          </Stack>
-        </Panel>
-      </form>
+      <Stack gap="lg" maw={WIDTHS.column}>
+        {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
+        <form onSubmit={submit}>
+          <Panel>
+            <Stack gap="lg">
+              <TextInput
+                label={t('operator.rootCodeLabel')}
+                description={t('operator.rootCodeHint', { code: client.code })}
+                autoCapitalize="none"
+                autoComplete="off"
+                required
+                value={typed.code}
+                onChange={(event) => setTyped({ ...typed, code: event.currentTarget.value })}
+              />
+              <PasswordInput
+                label={t('person.passwordNew')}
+                description={t('person.passwordHint')}
+                autoComplete="new-password"
+                value={typed.first}
+                onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
+              />
+              <PasswordInput
+                label={t('person.passwordAgain')}
+                autoComplete="new-password"
+                value={typed.again}
+                onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
+              />
+              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
+              <ActionRow>
+                <ActionButton meaning="other" to={companyAddress(code)}>
+                  {t('parts.cancel')}
+                </ActionButton>
+                <ActionButton meaning="main" submit busy={busy}>
+                  {t('operator.rootSet')}
+                </ActionButton>
+              </ActionRow>
+            </Stack>
+          </Panel>
+        </form>
+      </Stack>
     </PageShell>
   );
 }

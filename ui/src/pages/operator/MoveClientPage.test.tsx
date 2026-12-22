@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
 import { ApiError } from '../../api';
+import { WIDTHS } from '../../design-system/tokens';
 import { Providers } from '../../frame/Providers';
 import { DICTIONARIES } from '../../i18n';
 import { makeQueryClient } from '../../queries';
@@ -270,6 +271,15 @@ describe('the page that moves a company to another box', () => {
     ).toBeTruthy();
   });
 
+  it('holds its warning and its form in a column of the settings’ width, not the page’s', async () => {
+    page();
+    const make = await screen.findByRole('button', { name: words.moveMake });
+
+    expect(make.closest<HTMLElement>('[style*="max-width"]')?.style.maxWidth).toContain(
+      `${WIDTHS.column / 16}rem `,
+    );
+  });
+
   it('A form sent with no box picked moves nothing', async () => {
     const { api } = page();
     const make = await screen.findByRole('button', { name: words.moveMake });
@@ -304,7 +314,12 @@ describe('the page that moves a company to another box', () => {
         api.operatorBoxes.mockResolvedValue([{ name: 'home', companies: 3, freeBytes: 1 }]),
     });
 
-    expect(await screen.findByText(words.moveNoBox)).toBeTruthy();
+    // the calm state: the title in bold with the one grey line, and the line said once, never also as the page's subtitle
+    const state = (await screen.findByText(words.moveNoBox)).closest('[role="status"]');
+    expect(state?.textContent).toBe(
+      `${words.moveNoBox}${words.moveHere.replace('{{name}}', 'Hoa Sen').replace('{{box}}', 'home')}`,
+    );
+    expect(screen.getAllByText(/Hoa Sen is hosted on home/)).toHaveLength(1);
     expect(screen.queryByRole('radio')).toBeNull();
     // nothing can be moved, so no warning and no second way back: the one above the title leads
     expect(screen.queryByText(words.moveIntro)).toBeNull();

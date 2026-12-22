@@ -10,7 +10,7 @@ import { type ClientFormProps, type OperatorPageProps } from '../../page';
 import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE } from '../../design-system/tokens';
+import { TYPE, WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -83,41 +83,43 @@ function DeleteForm({
       back={{ href: companyAddress(code), children: client.name }}
       status="ready"
     >
-      <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
-        {t('operator.deleteClientIntro', { name: client.name })}
-      </FormMessage>
-      {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-      {left !== null && (
-        <FormMessage kind="info">{t('operator.deleteClientLeft', { count: left })}</FormMessage>
-      )}
-      <form onSubmit={submit}>
-        <Panel>
-          <Stack gap="lg">
-            <TextInput
-              label={t('operator.deleteClientCodeLabel')}
-              description={t('operator.deleteClientCodeHint', { code: client.code })}
-              autoCapitalize="none"
-              autoComplete="off"
-              required
-              value={typed}
-              onChange={(event) => setTyped(event.currentTarget.value)}
-            />
-            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
-            <ActionRow>
-              <ActionButton meaning="other" to={companyAddress(code)}>
-                {t('parts.cancel')}
-              </ActionButton>
-              <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
-                {t(
-                  problem === 'failed'
-                    ? 'operator.deleteClientResume'
-                    : 'operator.deleteClientMake',
-                )}
-              </ActionButton>
-            </ActionRow>
-          </Stack>
-        </Panel>
-      </form>
+      <Stack gap="lg" maw={WIDTHS.column}>
+        <FormMessage kind="error" standing title={t('operator.undoneTitle')}>
+          {t('operator.deleteClientIntro', { name: client.name })}
+        </FormMessage>
+        {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
+        {left !== null && (
+          <FormMessage kind="info">{t('operator.deleteClientLeft', { count: left })}</FormMessage>
+        )}
+        <form onSubmit={submit}>
+          <Panel>
+            <Stack gap="lg">
+              <TextInput
+                label={t('operator.deleteClientCodeLabel')}
+                description={t('operator.deleteClientCodeHint', { code: client.code })}
+                autoCapitalize="none"
+                autoComplete="off"
+                required
+                value={typed}
+                onChange={(event) => setTyped(event.currentTarget.value)}
+              />
+              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
+              <ActionRow>
+                <ActionButton meaning="other" to={companyAddress(code)}>
+                  {t('parts.cancel')}
+                </ActionButton>
+                <ActionButton meaning="danger" submit busy={busy} disabled={!codeTyped}>
+                  {t(
+                    problem === 'failed'
+                      ? 'operator.deleteClientResume'
+                      : 'operator.deleteClientMake',
+                  )}
+                </ActionButton>
+              </ActionRow>
+            </Stack>
+          </Panel>
+        </form>
+      </Stack>
     </PageShell>
   );
 }

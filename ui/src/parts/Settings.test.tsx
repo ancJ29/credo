@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { themeOf } from '../design-system/appTheme';
+import { WIDTHS } from '../design-system/tokens';
 import { PALETTES } from '../design-system/palettes';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { OnlySection } from './sectionBack';
@@ -296,6 +297,16 @@ describe('Settings', () => {
     ).toEqual([LANGUAGE_NAMES.vi]);
     await userEvent.click(save());
     expect(onSave).toHaveBeenCalledWith({ ...config, languages: ['vi'] });
+  });
+
+  it('holds the default language’s box to the width of a field, not the page’s', () => {
+    draw(<Settings {...props({ group: 'languages' })} />);
+
+    expect(
+      screen
+        .getByRole('combobox', { name: words.defaultLanguage })
+        .closest<HTMLElement>('[style*="max-width"]')?.style.maxWidth,
+    ).toContain(`${WIDTHS.field / 16}rem `);
   });
 
   it('a new default frees the old one to be turned off, and holds itself', async () => {

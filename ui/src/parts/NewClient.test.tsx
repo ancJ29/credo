@@ -2,10 +2,15 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { WIDTHS } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
 import { NewClient } from './NewClient';
 
 const user = userEvent.setup({ delay: null });
+
+/** The most width the nearest box around it allows, as the app writes it (`WIDTHS` in rem). */
+const widest = (from: HTMLElement) =>
+  from.closest<HTMLElement>('[style*="max-width"]')?.style.maxWidth;
 
 const words = DICTIONARIES.en.operator;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
@@ -18,6 +23,14 @@ describe('NewClient', () => {
     expect(
       screen.getByRole('link', { name: DICTIONARIES.en.nav.clients }).getAttribute('href'),
     ).toBe('/operator/clients');
+  });
+
+  it('holds its form in a column of the settings’ width, not the page’s', () => {
+    draw(<NewClient status="idle" onSubmit={vi.fn()} />);
+
+    expect(widest(screen.getByRole('button', { name: words.make }))).toContain(
+      `${WIDTHS.column / 16}rem `,
+    );
   });
 
   it('ends the form with “Cancel” back to the list and then the main act', () => {

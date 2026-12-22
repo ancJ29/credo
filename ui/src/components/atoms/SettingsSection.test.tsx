@@ -50,14 +50,14 @@ describe('SettingsSection', () => {
     expect(section?.children[1]?.textContent).toBe('Inside');
   });
 
-  it('marks the section `narrow` only with `split`, and a section drawn without it carries no such mark', () => {
+  it('marks the section `wide` only with `split`, and a section drawn without it carries no such mark', () => {
     const alone = draw(
-      <SettingsSection title="Numbering" narrow>
+      <SettingsSection title="Numbering" wide>
         <p>Inside</p>
       </SettingsSection>,
     );
     expect(
-      screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.narrow,
+      screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.wide,
     ).toBeUndefined();
     alone.unmount();
 
@@ -67,18 +67,26 @@ describe('SettingsSection', () => {
       </SettingsSection>,
     );
     expect(
-      screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.narrow,
+      screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.wide,
     ).toBeUndefined();
     plain.unmount();
 
     draw(
-      <SettingsSection title="Numbering" split narrow>
+      <SettingsSection title="Numbering" split wide>
         <p>Inside</p>
       </SettingsSection>,
     );
-    expect(screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.narrow).toBe(
-      'true',
+    expect(screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.wide).toBe('true');
+  });
+
+  it('draws a `split` section with the same marks as before `wide` came, apart from the mark it adds', () => {
+    draw(
+      <SettingsSection title="Numbering" line="How" split>
+        <p>Inside</p>
+      </SettingsSection>,
     );
+    const section = screen.getByRole('heading', { level: 3 }).closest('section');
+    expect(section?.getAttributeNames().sort()).toEqual(['class', 'data-split']);
   });
 
   it('draws no title where the page’s own says it, only its line and what it holds', () => {

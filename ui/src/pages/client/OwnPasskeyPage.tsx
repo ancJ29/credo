@@ -113,7 +113,7 @@ function Adder({
       </ActionRow>
     </Stack>
   ) : (
-    <SettingsSection split>
+    <SettingsSection split wide>
       <Stack gap="md" maw={560}>
         {outcome !== null && <FormMessage kind="error">{t(FAILURE_WORDS[outcome])}</FormMessage>}
         <ActionRow>
