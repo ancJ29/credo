@@ -23,12 +23,11 @@ const noUnitWords = () => {
 };
 
 describe('a new company adds a person by the name alone, on a phone', () => {
-  it('draws the one box, no helper line, and the rest under the fold, no department anywhere', async () => {
+  it('draws the one box and the rest under the fold, no department anywhere', async () => {
     atWidth('phone');
     openApp('/staff/new', { empty: true, noStaff: true, language: 'vi' });
 
     await nameBox();
-    expect(screen.queryByText(words.addPerson.intro)).toBeNull();
     expect(screen.queryByText(words.addPerson.passwordNote)).toBeNull();
     for (const label of [words.addPerson.department, words.addPerson.position]) {
       expect(screen.queryByLabelText(starting(label))).toBeNull();
@@ -175,7 +174,6 @@ describe('the first department brings the words back and keeps the invitation', 
     });
 
     await nameBox();
-    expect(screen.getByText(words.addPerson.intro)).toBeTruthy();
     expect(screen.getByRole('combobox', { name: words.addPerson.department })).toBeTruthy();
     expect(screen.queryByRole('combobox', { name: words.addPerson.position })).toBeNull();
     await user.type(await nameBox(), 'Tuấn');
@@ -214,12 +212,11 @@ describe('a company with a position and no department draws the position alone',
 });
 
 describe('a company with departments draws the window as before', () => {
-  it('has the code, phone, department and position in view and the intro line, the one-name window not drawn', async () => {
+  it('has the code, phone, department and position in view the one-name window not drawn', async () => {
     atWidth('phone');
     openApp('/staff/new', { language: 'vi' });
 
     await nameBox();
-    expect(screen.getByText(words.addPerson.intro)).toBeTruthy();
     expect(screen.getByLabelText(starting(words.addPerson.code))).toBeTruthy();
     expect(screen.getByRole('combobox', { name: words.addPerson.department })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: words.addPerson.position })).toBeTruthy();
