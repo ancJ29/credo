@@ -767,7 +767,7 @@ echo "== the watch (plan 2026-11-11-slack-alarm, step 2, and the lost-entry watc
 watch_guard() {
   local alarm
   # row 1: each alarm sends its alarm and its return to normal to Alerts, and nowhere else
-  for alarm in AlarmCalls AlarmErrors AlarmRefusals AlarmBox AlarmLostEntry AlarmGate; do
+  for alarm in AlarmCalls AlarmErrors AlarmRefusals AlarmBox AlarmLostEntry AlarmGate AlarmWatch AlarmWatchSilent; do
     must "$1" "$alarm does not send its alarm to Alerts alone" \
       ".Resources.$alarm.Properties.AlarmActions == [{\"Ref\":\"Alerts\"}]"
     must "$1" "$alarm does not send its return to normal to Alerts alone" \
@@ -782,8 +782,8 @@ watch_guard() {
     '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals, .Resources.AlarmLostEntry, .Resources.AlarmGate] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
   must "$1" "AlarmBox is not Maximum, 60 s, three periods, threshold 1, at or above, switched on, every datapoint counted" \
     '.Resources.AlarmBox.Properties | .Statistic == "Maximum" and .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods'
-  must "$1" "a resource other than the five alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
-    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmGate","AlarmLostEntry","AlarmRefusals","AlarmSignUp","AlarmStart","AlertsChannel"]'
+  must "$1" "a resource other than the seven alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
+    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmGate","AlarmLostEntry","AlarmRefusals","AlarmSignUp","AlarmStart","AlarmWatch","AlarmWatchSilent","AlertsChannel"]'
   # row 2: the calls alarm reads the count of the back end's own "request completed" lines at 500 or above, in this stack's namespace;
   # the gate alarm reads the count of the access log's 429s; a stack with no calls is no failure (the words the filters hold
   # against what is written: call_words_guard)
@@ -844,16 +844,35 @@ watch_guard() {
     '.Resources.AlarmSignUp.Properties | .AlarmActions == [{"Ref":"Alerts"}] and .OKActions == null and .InsufficientDataActions == null'
   must "$1" "AlarmSignUp's text holds more than the fixed words (a name, a code or a phone cannot reach it: it is a template string with the environment's name alone)" \
     '.Resources.AlarmSignUp.Properties.AlarmDescription["Fn::Sub"] | test("\\$\\{[^E]") | not'
+  # the watch of the copy and the two disks (piece watch-copy; bff/src/watch.ts): the back end's own function is handed a `watch` event
+  # every 10 minutes by the scheduler, writes `watch` once a run and `watch fault` once a fault; the first is read for a silence, the
+  # second for a fault (the words the filters hold against the back end's: watch_words_guard)
+  must "$1" "WatchFaultFilter is not a filter on BffLogs that counts one for each line whose msg is watch fault, in this stack's own namespace" \
+    '.Resources.WatchFaultFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"watch fault\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"WatchFaults","MetricValue":"1"}]'
+  must "$1" "AlarmWatch does not read the count WatchFaultFilter makes (Sum, 600 s, one period, threshold 1, at or above, no fault counting as no failure)" \
+    '.Resources | .AlarmWatch.Properties as $a | .WatchFaultFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 600 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching" and (.AlarmWatch.Properties.DatapointsToAlarm // 1) == 1'
+  must "$1" "WatchRanFilter is not a filter on BffLogs that counts one for each line whose msg is watch, in this stack's own namespace" \
+    '.Resources.WatchRanFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"watch\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"WatchRan","MetricValue":"1"}]'
+  must "$1" "AlarmWatchSilent does not read the count WatchRanFilter makes (Sum over 30 minutes, below 1, a silence breaching, and ignored with the night on)" \
+    '.Resources | .AlarmWatchSilent.Properties as $a | .WatchRanFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 1800 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "LessThanThreshold" and $a.TreatMissingData == {"Fn::If":["HasNight","ignore","breaching"]}'
+  must "$1" "AlarmWatch's text does not send the human to ops/check.sh, or AlarmWatchSilent's does not say the watch is silent" \
+    '.Resources | (.AlarmWatch.Properties.AlarmDescription["Fn::Sub"] | contains("the watch found a fault: run ops/check.sh ${Env}")) and (.AlarmWatchSilent.Properties.AlarmDescription["Fn::Sub"] | contains("the watch has gone silent"))'
+  must "$1" "the watch's schedule is not every 10 minutes (9:00 to 21:50 +07 with the night on), in UTC, at the minute, once, with no retry, calling this stack's function with the copy's bucket and the two full-copy folders" \
+    '.Resources.WatchSchedule | .Type == "AWS::Scheduler::Schedule" and .Condition == null and .Properties.ScheduleExpression == {"Fn::If":["HasNight","cron(*/10 2-14 * * ? *)","rate(10 minutes)"]} and .Properties.ScheduleExpressionTimezone == "UTC" and .Properties.FlexibleTimeWindow == {"Mode":"OFF"} and .Properties.State == "ENABLED" and .Properties.Target == {"Arn":{"Fn::GetAtt":["Bff","Arn"]},"RoleArn":{"Fn::GetAtt":["WatchRole","Arn"]},"RetryPolicy":{"MaximumRetryAttempts":0},"Input":{"Fn::Sub":"{\"watch\":{\"bucket\":\"${CopyBucket}\",\"prefixes\":[\"Box/records/0009/\",\"Box/activity/0009/\"]}}"}}'
+  must "$1" "the watch's role does not hold the one action, lambda:InvokeFunction, on this stack's function alone, for the scheduler of this account alone" \
+    '.Resources.WatchRole.Properties | (.Policies | length) == 1 and .Policies[0].PolicyDocument.Statement == [{"Sid":"InvokeTheBackEndAlone","Effect":"Allow","Action":"lambda:InvokeFunction","Resource":{"Fn::GetAtt":["Bff","Arn"]}}] and .AssumeRolePolicyDocument.Statement[0].Principal == {"Service":"scheduler.amazonaws.com"} and .AssumeRolePolicyDocument.Statement[0].Condition == {"StringEquals":{"aws:SourceAccount":{"Ref":"AWS::AccountId"}}}'
+  must "$1" "the back end's role does not hold s3:ListBucket on the copy's bucket alone, limited to the two folders of full copies (no read of an object)" \
+    '[.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "ListFullCopies")] == [{"Sid":"ListFullCopies","Effect":"Allow","Action":"s3:ListBucket","Resource":{"Fn::GetAtt":["CopyBucket","Arn"]},"Condition":{"StringEquals":{"s3:prefix":["Box/records/0009/","Box/activity/0009/"]}}}] and ([.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | .Action | tostring | select(test("s3:"))] | length) == 1'
   # row 10: each alarm's description says in plain words which environment and what failed
   must "$1" "an alarm's description does not name the environment and what failed" \
     '[.Resources | to_entries[] | select(.key | startswith("Alarm")) | {k: .key, d: (.value.Properties.AlarmDescription["Fn::Sub"] // "")}] | map(select(.d | contains("${Env}"))) | map({(.k): .d}) | add | (.AlarmCalls | contains("calls are failing inside")) and (.AlarmGate | contains("front gate refused calls")) and (.AlarmErrors | contains("back end is failing")) and (.AlarmRefusals | contains("refusing work")) and (.AlarmBox | contains("box is down")) and (.AlarmLostEntry | contains("an entry was lost")) and (.AlarmSignUp | contains("a company asks to start"))'
 }
-passes "the watch: five alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
+passes "the watch: the alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
 refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmErrors does not send its alarm to Alerts alone" \
   watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
   watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a resource beyond the five alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the five alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
+refuses "  a resource beyond the seven alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the seven alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a calls alarm on another metric than the filter's is refused (row 2)" "AlarmCalls does not read the count" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.MetricName = "5xx"')"
@@ -958,6 +977,30 @@ refuses "  a calls alarm that wants five datapoints is refused" "is not Sum, 300
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.DatapointsToAlarm = 5')"
 refuses "  a box alarm with its actions switched off is refused" "AlarmBox is not Maximum, 60 s" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.ActionsEnabled = false')"
+refuses "  a watch fault filter that counts a loose word is refused" "WatchFaultFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.WatchFaultFilter.Properties.FilterPattern = "fault"')"
+refuses "  a watch alarm that counts no fault as a failure is refused" "AlarmWatch does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatch.Properties.TreatMissingData = "breaching"')"
+refuses "  a watch alarm over an hour, which would wait longer to tell, is refused" "AlarmWatch does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatch.Properties.Period = 3600')"
+refuses "  a silence alarm that does not breach on a silence is refused" "AlarmWatchSilent does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.TreatMissingData = "notBreaching"')"
+refuses "  a silence alarm that fires above its threshold is refused" "AlarmWatchSilent does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.ComparisonOperator = "GreaterThanOrEqualToThreshold"')"
+refuses "  a silence filter that counts the fault lines too is refused" "WatchRanFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.WatchRanFilter.Properties.FilterPattern = "{ $.msg = \"watch*\" }"')"
+refuses "  a watch alarm that sends to a second topic is refused" "AlarmWatchSilent does not send its alarm to Alerts alone" \
+  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.AlarmActions += [{"Ref":"Other"}]')"
+refuses "  a schedule every minute, which would read the copy's listing 10 times as often, is refused" "the watch's schedule is not every 10 minutes" \
+  watch_guard "$(mut '.Resources.WatchSchedule.Properties.ScheduleExpression = "rate(1 minute)"')"
+refuses "  a schedule that retries a watch that failed is refused" "the watch's schedule is not every 10 minutes" \
+  watch_guard "$(mut 'del(.Resources.WatchSchedule.Properties.Target.RetryPolicy)')"
+refuses "  a watch role that may invoke any function is refused" "the watch's role does not hold the one action" \
+  watch_guard "$(mut '.Resources.WatchRole.Properties.Policies[0].PolicyDocument.Statement[0].Resource = "*"')"
+refuses "  a back end's role that may list the whole bucket is refused" "the back end's role does not hold s3:ListBucket" \
+  watch_guard "$(mut 'del(.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "ListFullCopies") | .Condition)')"
+refuses "  a back end's role that may also read the copy's objects is refused" "the back end's role does not hold s3:ListBucket" \
+  watch_guard "$(mut '.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement += [{"Sid":"Read","Effect":"Allow","Action":"s3:GetObject","Resource":"*"}]')"
 # the words the filter counts are the words the back end logs: the product is asked for its lost-entry messages (node, as
 # the demo's mapping is), each one a message the filter's pattern holds, and each message the pattern holds one the
 # product logs. lost_entry_words_guard <template json> <the product's messages, one a line>
@@ -1026,6 +1069,29 @@ refuses "  a calls filter that reads another field than the back end's is refuse
 # shellcheck disable=SC2016 # the template's $context, in single quotes
 refuses "  an access log that writes no status of its own is refused" "does not write status" \
   call_words_guard "$(mut '.Resources.ApiStage.Properties.AccessLogSettings.Format = "{\"code\":\"$context.status\"}"')" "$call_line"
+
+# the watch's two lines have two homes as the lost entry's have: the back end's `msg` of each line a run writes (bff/src/watch.ts) and
+# the stack's two filters. watch_words_guard <template json> <the messages the product wrote for one run with a fault, one a line>
+watch_words_guard() {
+  local logged held
+  logged=$(printf '%s\n' "$2" | sort -u | tr '\n' '|')
+  held=$(jq -r '.Resources.WatchRanFilter.Properties.FilterPattern, .Resources.WatchFaultFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | sort | tr '\n' '|')
+  [ "$logged" != "|" ] || die "the back end's watch logs nothing (the filters' words have nothing to be held to)"
+  [ "$logged" = "$held" ] || die "the watch filters' words ($held) are not the words the back end logs ($logged)"
+}
+watch_words=$(cd "$REPO_DIR/bff" && node --import tsx -e "
+import('./src/watch.ts').then(async (m) => {
+  const msgs = [];
+  await m.runWatch({ watch: { bucket: 'b', prefixes: ['x/y/'] } }, { status: async () => { throw new Error('down'); }, keys: null, fetch, now: () => 0, log: (l) => msgs.push(l.msg) });
+  console.log(msgs.join('\n'));
+})")
+passes "the watch filters count the words the back end logs, and no others" watch_words_guard "$WORK/env.json" "$watch_words"
+refuses "  a back end that logs another word for a watch fault is refused" "are not the words the back end logs" \
+  watch_words_guard "$WORK/env.json" "watch"$'\n'"watch trouble"
+refuses "  a back end that logs nothing is refused" "logs nothing" \
+  watch_words_guard "$WORK/env.json" ""
+refuses "  a fault filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
+  watch_words_guard "$(mut '.Resources.WatchFaultFilter.Properties.FilterPattern = "{ $.msg = \"watch fault\" || $.msg = \"watch bad\" }"')" "$watch_words"
 
 # the function's limit has two homes, shared's FUNCTION_LIMIT_MS (the back end's budget and the app's wait are cut from it)
 # and the stack's Timeout in seconds: the product is asked for the first, the template read for the second.
@@ -5404,7 +5470,7 @@ refuses "  a release that writes it after the restart is refused (later 5)" "aft
 refuses "  a release that leaves the marker standing at its end is refused (later 5)" "does not remove /run/credo-release" \
   release_marker_guard "$(mutated release-keepmark.sh 's#sudo rm -f /run/credo-release#true#' "$OPS_DIR/release.sh")"
 
-echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: ridge alone, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
+echo "== ops/night.sh run whole, on stand-ins for aws and ssh (cases 7 to 11 of docs/plans/2026-11-18-ridge-night-stop.md: a real environment's stop refused while it holds a company, the proof over the tunnel, the box read stopped, a start only for a stopped box and /health before green)"
 # The stand-ins on top of the base ones: aws answers a box's state from a file and counts the starts and the waits; ssh answers the
 # script the stop sends (`sudo bash -s`) with a canned proof line, powering the stand-in box off (its state file) when it is proved,
 # and answers /health only from its third try, which the start must wait for.
@@ -5413,6 +5479,7 @@ mkdir -p "$NT/bin"
 cat >"$NT/bin/aws" <<'STANDIN'
 #!/bin/bash
 S=${FAKE_STATE:?}
+echo "${AWS_REGION:-none}" >>"$S/regions"
 case "$*" in
   *"ec2 describe-instances"*) echo "aws $*" >>"$S/aws.calls"; cat "$S/box.state" ;;
   *"ec2 start-instances"*) echo "aws $*" >>"$S/aws.calls"; echo start >>"$S/events"; echo pending >"$S/box.state"; echo pending ;;
@@ -5427,6 +5494,11 @@ cat >"$NT/bin/ssh" <<'STANDIN'
 #!/bin/bash
 S=${FAKE_STATE:?}
 case "$*" in
+  *"sudo bash -s -- "*)
+    echo "$*" >>"$S/holdings.calls"
+    cat >/dev/null
+    cat "$S/holdings.out" 2>/dev/null || echo none
+    exit "$(cat "$S/holdings.rc" 2>/dev/null || echo 0)" ;;
   *"sudo bash -s")
     echo "$*" >>"$S/ssh.calls"
     cksum >"$S/proof.stdin"
@@ -5451,10 +5523,37 @@ night_run() { # <state of the box> <script args...>: night.sh whole, the stand-i
 night_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
 night_calls() { grep -c -- "$1" "$S/aws.calls" 2>/dev/null || true; }
 
-e2e_fresh night-other
-OPS_LOG_DIR=$E2E/logs-night-other night_run running other stop
-check "7: an environment not in INVENTED_ENVS is refused before any act, naming why" "1 1 gone" \
-  "$RC $(night_lines "^error: night.sh stops and starts ridge's boxes alone") $(file_state "$S/aws.calls")"
+# A real environment's box (any name not in INVENTED_ENVS: production) is stopped only while its records hold no company, none being
+# deleted and no waiting sign-up; the records are read on the box (lib.sh's store_holdings), and a read that fails counts as holding.
+for held in 'holds: a company' 'holds: a waiting sign-up' 'holds: a company, a waiting sign-up'; do
+  e2e_fresh night-other
+  printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+  echo 0 >"$S/proof.rc"
+  printf '%s\n' "$held" >"$S/holdings.out"
+  night_run running crest stop
+  check "7: stop on a real environment whose box '$held' is refused red, the box still running, no proof sent, no wait for stopped" "1 1 gone 0 running" \
+    "$RC $(night_lines "^RED  box home was not stopped: its records hold ${held#holds: }, and a box with a company's records is never put to sleep") $(file_state "$S/proof.stdin") $(night_calls 'wait instance-stopped') $(cat "$S/box.state")"
+done
+e2e_fresh night-other-unread
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+echo 1 >"$S/holdings.rc"
+night_run running crest stop
+check "  a read of the records that fails counts as holding: red, nothing sent, the box running" "1 1 gone running" \
+  "$RC $(night_lines '^RED  box home was not stopped: its records could not be read') $(file_state "$S/proof.stdin") $(cat "$S/box.state")"
+e2e_fresh night-other-empty
+printf 'night-stop: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z\n' >"$S/proof.out"
+echo 0 >"$S/proof.rc"
+printf 'none\n' >"$S/holdings.out"
+night_run running crest stop
+check "  a real environment whose records hold nothing is stopped as ridge is: proved, read stopped, green, and the alarm's one message said" "0 1 1 1 1" \
+  "$RC $(night_lines "^ok   box home's records hold no company and no waiting sign-up") $(night_lines '^ok   box home: proved') $(night_lines '^== green') $(night_lines "^the stack's box alarm reads a stopped box as down")"
+check "  the records were read with the port and the box's address as arguments, never a key" "1 0" \
+  "$(grep -c 'sudo bash -s -- ' "$S/holdings.calls") $(grep -c "$FAKE_SKEY" "$S/holdings.calls" || true)"
+e2e_fresh night-other-start
+FAKE_RUNNING=$e2e_sha night_run stopped crest start
+check "  start on a real environment is done as on ridge, and reads no records" "0 1 gone" \
+  "$RC $(night_calls 'start-instances') $(file_state "$S/holdings.calls")"
 e2e_fresh night-usage
 rc=0
 (cd "$E2E/repo" && bash ops/night.sh ridge sleep) >/dev/null 2>&1 || rc=$?
@@ -5467,6 +5566,7 @@ night_run running ridge stop
 check "8: stop on a running box sends the box's script over the tunnel, waits for the box to read stopped, ends green with the proof's line" "0 1 1 1 1" \
   "$RC $(night_lines "^ok   box home: proved: the copy holds the last write of 2026-12-04T10:00:00.123Z") $(night_lines '^== green') $(night_calls 'wait instance-stopped') $(night_lines "^ok   box home's state: stopped")"
 check "  the script that arrived is ops/night-stop.sh, whole" "$(cksum <"$OPS_DIR/night-stop.sh")" "$(cat "$S/proof.stdin")"
+check "  ridge's records are not read, and no word of the box alarm is said (ridge holds no real data)" "gone 0" "$(file_state "$S/holdings.calls") $(night_lines "^the stack's box alarm reads a stopped box as down")"
 # later 3 of the 2026-12-05 evening review: the last line says what starts the box again, read from the stack's NightStop output
 check "  with the night off (no NightStop output) the last line says nothing starts the box, and gives the command" "1 0" \
   "$(night_lines '^the way back: nothing starts it (the stack.s night is off, so no schedule at 9:00): ops/night.sh ridge start') $(night_lines "the stack's schedule at 9:00 (+07), starts it")"
@@ -5522,6 +5622,32 @@ export FAKE_HEALTH_FAILS=99
 night_run stopped ridge start
 check "  a box that runs and never answers /health ends red, naming it" "1 1" "$RC $(night_lines '^error: box home is running, c-storage did not answer /health in time')"
 unset FAKE_RUNNING FAKE_HEALTH_FAILS
+
+# Each environment's Region (ENV_REGIONS): a script run on a listed environment calls aws in its Region, whatever the shell holds.
+region_calls() { sort -u "$S/regions" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
+e2e_fresh night-region-prod
+night_run running production start
+check "production's run calls aws in ap-southeast-1 alone" "0 ap-southeast-1" "$RC $(region_calls)"
+e2e_fresh night-region-prod-set
+CREDO_REGION=ap-southeast-1 night_run running production start
+check "  and with the shell naming that same Region, the same" "0 ap-southeast-1" "$RC $(region_calls)"
+e2e_fresh night-region-prod-wrong
+CREDO_REGION=ap-southeast-5 night_run running production start
+check "  a CREDO_REGION that differs is refused before any aws call, naming both" "1 1 gone" \
+  "$RC $(night_lines '^error: CREDO_REGION is ap-southeast-5, and production lives in ap-southeast-1') $(file_state "$S/regions")"
+e2e_fresh night-region-ridge
+night_run running ridge start
+check "ridge's run calls aws in ap-southeast-5 alone, as before" "0 ap-southeast-5" "$RC $(region_calls)"
+e2e_fresh night-region-ridge-wrong
+CREDO_REGION=ap-southeast-1 night_run running ridge start
+check "  and a CREDO_REGION that differs is refused for ridge too" "1 1 gone" \
+  "$RC $(night_lines '^error: CREDO_REGION is ap-southeast-1, and ridge lives in ap-southeast-5') $(file_state "$S/regions")"
+e2e_fresh night-region-unlisted
+night_run running crest start
+check "a name not listed takes ridge's Region by default, as today" "0 ap-southeast-5" "$RC $(region_calls)"
+e2e_fresh night-region-unlisted-set
+CREDO_REGION=ap-southeast-1 night_run running crest start
+check "  and the shell's CREDO_REGION when it names one (the network stack's way)" "0 ap-southeast-1" "$RC $(region_calls)"
 
 echo "== ops/operator.sh (the operator's join link is shown on the terminal and in no log)"
 # A pseudo-terminal where the machine can open one (GitHub's runner can); where it cannot, fd 3 is a
@@ -5910,7 +6036,7 @@ check "a password that reached the log makes the run red, naming it, and the exi
   "$RC $(rp_lines '^RED  the new password is in this log: redact it in this log, and run again with another password')"
 unset ROOT_PASSWORD_LOCAL_PORT
 
-echo "== ops/company-restore.sh (row 16: ridge's demo copies alone, every refusal before the box is touched; the second c-storage ends by itself and at the run's end; nothing live is written by the restore) (docs/plans/2026-11-11-store-pages-copy.md)"
+echo "== ops/company-restore.sh (row 16: any company of any environment, every refusal before the box is touched; the second c-storage ends by itself and at the run's end; nothing live is written by the restore, and the proof writes nothing) (docs/plans/2026-11-11-store-pages-copy.md, real-client-ready piece 13)"
 # The box's helpers and the script that calls them, read as text, as the restore's are.
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 serve_guard() { # <lib.sh> <company-restore.sh>
@@ -5941,19 +6067,29 @@ refuses "  a run that does not end the second c-storage at its end is refused" "
   serve_guard "$OPS_DIR/lib.sh" "$(mutated cr-nocleanup.sh 's#! box_stop_restored "$RESTORED_FILE"#! true#' "$OPS_DIR/company-restore.sh")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 restore_call_guard() { # <company-restore.sh>
-  need "$1" '^got=\$\(box_restore - 0 "c\$stamp"\)' "the run restores anything but the newest copy to a new file"
-  first_before "$1" '^refuse_real ' '^box_open ' "the box is opened before the environment is refused"
+  need "$1" '^got=\$\(box_restore "\$AT" 0 "c\$stamp"\)' "the run restores anything but the asked moment in a new file"
+  first_before "$1" '^real_ok ' '^box_open ' "the box is opened before the environment says what the run does on production"
   first_before "$1" '^checked=\$\(ridge_cli copy-company --check' '^box_open ' "the box is opened before the code is checked"
-  first_before "$1" '^box_restore|^got=\$\(box_restore' '^WRITTEN=1$' "a record is written before the restore"
+  first_before "$1" '^TYPED=\$\(printf' '^got=\$\(box_restore' "the restore is made before the company's code is typed"
+  first_before "$1" '^\[ "\$TYPED" = "\$CODE" \]' '^WRITTEN=1$' "a write is made before the typed code is read as the company's"
+  first_before "$1" '^\[ "\$\{GITHUB_ACTIONS:-\}" != true \]' '^box_open ' "the box is opened in GitHub's job"
 }
-passes "the run restores the newest copy to a new file, and refuses the environment and the code before it opens the box (row 16)" \
+passes "the run restores to the asked moment in a new file, and refuses the job, the code and an untyped code before it opens the box or writes (row 16)" \
   restore_call_guard "$OPS_DIR/company-restore.sh"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
-refuses "  a run that restores onto the live file is refused" "anything but the newest copy to a new file" \
-  restore_call_guard "$(mutated cr-live.sh 's#box_restore - 0 "c$stamp"#box_restore - 1 "c$stamp"#' "$OPS_DIR/company-restore.sh")"
+refuses "  a run that restores onto the live file is refused" "anything but the asked moment in a new file" \
+  restore_call_guard "$(mutated cr-live.sh 's#box_restore "$AT" 0 "c$stamp"#box_restore "$AT" 1 "c$stamp"#' "$OPS_DIR/company-restore.sh")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
-refuses "  a run that opens the box before refusing the environment is refused" "box is opened before the environment" \
-  restore_call_guard "$(mutated cr-order.sh '/^refuse_real /d' "$OPS_DIR/company-restore.sh")"
+refuses "  a run that opens the box before the environment says what it does is refused" "box is opened before the environment" \
+  restore_call_guard "$(mutated cr-order.sh '/^real_ok /d' "$OPS_DIR/company-restore.sh")"
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+refuses "  a run that does not read the typed code as the company's before its first write is refused" "a write is made before the typed code" \
+  restore_call_guard "$(mutated cr-untyped.sh '/^\[ "\$TYPED" = "\$CODE" \]/d' "$OPS_DIR/company-restore.sh")"
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+refuses "  a run that restores before the code is typed is refused" "restore is made before the company's code is typed" \
+  restore_call_guard "$(mutated cr-early.sh '/^TYPED=\$(printf/d' "$OPS_DIR/company-restore.sh")"
+# the proof writes no drill record anywhere: the script names none
+check "the run writes no drill record anywhere" 0 "$(grep -c 'drill' "$OPS_DIR/company-restore.sh" || true)"
 
 cr_calls() { { cat "$S/aws.calls" "$S/ssh.calls" 2>/dev/null || true; } | wc -l | tr -d ' '; }
 cr_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
@@ -5965,24 +6101,29 @@ cr_refused() { # <name> <text the refusal names>: RC 2, the line, and no aws or 
 }
 e2e_fresh crestore
 cr_before=$(cr_calls)
-export OPS_LOG_DIR=$E2E/logs-cr-other-env
-crun other "$c1"
-cr_refused "another environment than ridge is refused before any aws call, naming why" "company-restore.sh holds ridge's demo copies alone"
+export OPS_LOG_DIR=$E2E/logs-cr-job
+GITHUB_ACTIONS=true OPS_TEST_NO_TTY=1 crun ridge "$c1"
+cr_refused "GitHub's job is refused before any aws call, naming why" "GitHub's job never runs this"
+export OPS_LOG_DIR=$E2E/logs-cr-notty
+crun ridge "$c1"
+cr_refused "a run with no terminal on the input is refused before any aws call" "no terminal on the input"
 export OPS_LOG_DIR=$E2E/logs-cr-foreign
-crun ridge some-real-client
-cr_refused "a code outside the six demo copies is refused before the box is opened" "some-real-client is refused"
-check "  and the log names it" 1 "$(cr_lines 'some-real-client is not one of the demo copies')"
+OPS_TEST_NO_TTY=1 crun ridge 'Bad Code'
+cr_refused "a text that is no company code is refused before the box is opened" "Bad Code is refused"
 export OPS_LOG_DIR=$E2E/logs-cr-ops
 printf '# touched\n' >>"$E2E/repo/ops/README.md"
-crun ridge "$c1"
+OPS_TEST_NO_TTY=1 crun ridge "$c1"
 git -C "$E2E/repo" checkout -q -- ops/README.md
 cr_refused "an ops/ that is not origin/main's is refused before the box is opened" "differs from origin/main's"
 rc=0
 out=$(bash "$E2E/repo/ops/company-restore.sh" ridge 2>&1) || rc=$?
-check "a missing code prints the usage and exits 2" "2 usage: ops/company-restore.sh ridge <code>" "$rc $out"
+check "a missing code prints the usage and exits 2" "2 usage: ops/company-restore.sh <env> <code> [--at <time>]" "$rc $out"
+rc=0
+out=$(bash "$E2E/repo/ops/company-restore.sh" ridge "$c1" --at yesterday 2>&1) || rc=$?
+check "a moment that is no RFC 3339 time prints the usage and exits 2" "2 usage: ops/company-restore.sh <env> <code> [--at <time>]" "$rc $out"
 check "no refusal above touched the box" 0 "$(($(cr_calls) - cr_before))"
 
-echo "== ops/company-restore.sh run whole, on a stand-in box (row 16: the happy path offline, and what the cleanup says when the run is stopped)"
+echo "== ops/company-restore.sh run whole, on a stand-in box (row 16: the happy path offline, the company's code typed, a mistake put back, and what the cleanup says when the run is stopped)"
 # The stand-in ssh runs the three scripts the run sends with `sudo bash -s -- <records folder> ...` here, on scratch
 # folders for the box's paths: litestream restore is a sqlite3 backup of the live stand-in's file, setsid and timeout
 # (which macOS lacks) are shims, and the second c-storage is the real binary on the local forward's own port (the
@@ -6017,60 +6158,91 @@ chmod +x "$E2E/slowbin/node"
 crl=$(free_port)
 crr=$(free_port)
 export COMPANY_RESTORE_LIVE_PORT=$crl COMPANY_RESTORE_RESTORED_PORT=$crr COMPANY_RESTORE_BOX_PORT=$crr
-cr_has() { # <code> → yes or no: whether that copy holds the drill's record, read on this state's database once the run is over
-  local port pid out
-  port=$(free_port)
-  env -i PATH="$PATH" PORT="$port" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$FAKE_IKEY" X_SUPER_ADMIN_KEY="$FAKE_AKEY" \
-    python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" "$FAKE_CS" >>"$S/server.log" 2>&1 &
-  pid=$!; live "$pid"
-  for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break; sleep 0.1; done
-  out=$(INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_CODE=bff SERVICE_ACCESS_KEY=$FAKE_SKEY C_STORAGE_URL=http://127.0.0.1:$port ridge_cli drill-record has "$1" 2>&1) || true
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-  echo "$out"
+# cr_launch <typed text> <script args...>: the run launched as e2e_launch does, its input a file holding what a person types
+# (OPS_TEST_NO_TTY: the code is read from the input, where a terminal is not to be had)
+cr_launch() {
+  printf '%s\n' "$1" >"$S/typed"
+  # shellcheck disable=SC2016 # the launcher's literal text
+  (cd "$E2E/repo" && OPS_TEST_NO_TTY=1 exec python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); signal.alarm(int(os.environ["FAKE_LIFE"])); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' bash "ops/$2" "${@:3}") <"$S/typed" >"$S/out" 2>&1 &
+  LPID=$!; live "$LPID" g
+}
+# cr_poke <code>: a mistake in that company on the live stand-in, written through the run's own forward (a record the restored file lacks)
+cr_poke() {
+  (cd "$RIDGE_SCRIPTS_DIR" && INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_ACCESS_KEY=$FAKE_SKEY C_STORAGE_URL=http://127.0.0.1:$(cat "$S/lport") CODE=$1 \
+    "$REAL_NODE" --import tsx --input-type=module -e "
+import { createCStorageClient, recordKeys, storedClientSchema } from '@credo/shared';
+const store = createCStorageClient({ baseUrl: process.env.C_STORAGE_URL, internalAccessKey: process.env.INTERNAL_ACCESS_KEY, serviceCode: 'bff', accessKey: process.env.SERVICE_ACCESS_KEY });
+const line = await store.getRecord(recordKeys.client(process.env.CODE));
+const id = storedClientSchema.parse(line.data).id;
+await store.putRecord(recordKeys.tenant(id).session('c9999'), { id: 'c9999', name: 'A mistake' });
+")
 }
 cr_log() { cat "$OPS_LOG_DIR"/*.log; }
 cr_n() { cr_log | grep -c "$@" || true; }
 cr_second() { if curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$crr/health" 2>/dev/null; then echo there; else echo gone; fi; }
 cr_left() { { find "$BOX/records" -name 'restored-*' 2>/dev/null || true; } | wc -l | tr -d ' '; }
 
-# the run whole, the code typed in capitals as a person may (the copy takes it as the checks do)
+# the run whole, the code typed in capitals as a person may (the run reads it as the checks do)
 export OPS_LOG_DIR=$E2E/logs-crr-happy
 crr_upper=$(printf '%s' "$c1" | tr '[:lower:]' '[:upper:]')
-e2e_launch company-restore.sh ridge "$crr_upper"
+cr_launch "$crr_upper" company-restore.sh ridge "$crr_upper"
 e2e_reap 170
 check "the whole run on a stand-in box ends 0, and the log ends on its exit" "0 == exit 0" "$RC $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
 check "  eight steps, each with the time" 8 "$(cr_n -E '^\[[1-8]/8\] .* \([0-9]+m[0-9]{2}s\)$')"
-check "  the compare before shows the drill's record differing, and after shows none" "1 1" \
-  "$(cr_n "^$c1 before: the source holds [0-9]* records, 1 differ on the target$") $(cr_n "^$c1 after: the source holds [0-9]* records, 0 differ on the target$")"
-check "  the verdict is green: the named copy's record gone, the neighbour's kept and then removed" "1 1 1 1" \
-  "$(cr_n "^ok   the named copy's drill record is gone: no$") $(cr_n "^ok   the neighbour's drill record is kept: yes$") $(cr_n "^ok   the neighbour's drill record is removed: no$") $(cr_n '^== green$')"
+check "  the run says what goes before it asks for the code, and the code was read" "1 1" \
+  "$(cr_n "^On ridge, $c1's records are put back to the newest copy of the continuous copy:$") $(cr_n "^typed: $crr_upper$")"
+check "  the named company and its neighbour are fingerprinted before (the neighbour again after), the compare reads 0 differ before and after" "1 2 1 1" \
+  "$(cr_n -E "^company $c1: [0-9]+ records, [0-9a-f]{16}$") $(cr_n -E "^neighbour [^ :]+: [0-9]+ records, [0-9a-f]{16}$") $(cr_n "^$c1 before: the source holds [0-9]* records, 0 differ on the target$") $(cr_n "^$c1 after: the source holds [0-9]* records, 0 differ on the target$")"
+check "  the verdict is green: the company equal to the restored file, the neighbour as it was" "1 1 1" \
+  "$(cr_n "^ok   the named company reads equal to the restored file: yes$") $(cr_n "^ok   the neighbour's records read as they were before: yes$") $(cr_n '^== green$')"
+check "  nothing was written to prove it: no drill record, and the copy wrote and removed nothing" "0 1" "$(cr_n 'drill') $(cr_n "^$c1: 0 written, 0 removed$")"
 check "  the restored file, the pid file and the second c-storage are all gone" "0 gone gone" "$(cr_left) $(file_state "$BOX/run/c-storage-restored.pid") $(cr_second)"
 check "  no WARN line, and the live file was not moved or replaced" "0 there" "$(cr_n '^WARN') $(file_state "$S/db/c-storage.db")"
 check "  the log says how long the walks may take and until what clock time" 1 \
   "$(cr_n -E "^the copy's three whole-company walks over the tunnel may take up to 15 minutes .*, until [0-9]{2}:[0-9]{2};")"
-check "  neither copy holds a drill record after it" "no no" "$(cr_has "$c1") $(cr_has "$c2")"
+
+# a code that is not the company's, typed: refused before the box's file is restored, nothing written
+export OPS_LOG_DIR=$E2E/logs-crr-wrong
+cr_launch "$c2" company-restore.sh ridge "$c1"
+e2e_reap 120
+check "a typed code that is not the company's: refused, exit 2, before the restore" "2 1 0 0" \
+  "$RC $(cr_n "^== refused: the typed code was not $c1: nothing was changed$") $(cr_left) $(cr_n 'whole-company walks')"
+export OPS_LOG_DIR=$E2E/logs-crr-empty
+cr_launch '' company-restore.sh ridge "$c1"
+e2e_reap 120
+check "  and an Enter alone is refused the same" "2 1 0" \
+  "$RC $(cr_n "^== refused: the typed code was not $c1: nothing was changed$") $(cr_left)"
+
+# a mistake written into the company after the restore is put right, and the neighbour is left as it was
+export OPS_LOG_DIR=$E2E/logs-crr-mistake
+PATH="$E2E/slowbin:$PATH" cr_launch "$c1" company-restore.sh ridge "$c1"
+e2e_wait "whole-company walks" 90 || true
+cr_poke "$c1"
+e2e_reap 170
+check "a record the restored file lacks is removed by the copy: 1 differ before, 1 removed, 0 after" "0 1 1 1" \
+  "$RC $(cr_n "^$c1 before: the source holds [0-9]* records, 1 differ on the target$") $(cr_n "^$c1: 0 written, 1 removed$") $(cr_n "^$c1 after: the source holds [0-9]* records, 0 differ on the target$")"
+check "  and the verdict is green, the neighbour as it was" "1 1" "$(cr_n "^ok   the neighbour's records read as they were before: yes$") $(cr_n '^== green$')"
 
 # Ctrl-C during the copy, the connection alive: the cleanup takes everything out and says nothing is left
 export OPS_LOG_DIR=$E2E/logs-crr-int
-PATH="$E2E/slowbin:$PATH" e2e_launch company-restore.sh ridge "$c1"
+PATH="$E2E/slowbin:$PATH" cr_launch "$c1" company-restore.sh ridge "$c1"
 e2e_wait "a line follows every 30 seconds" 90 || true
 kill -s INT -- "-$LPID"
 e2e_reap 60
 check "INT during the copy: the run exits 130, the log ends on it, and the box is clean" "130 == exit 130 0 gone gone" \
   "$RC $(tail -n 1 "$OPS_LOG_DIR"/*.log) $(cr_left) $(file_state "$BOX/run/c-storage-restored.pid") $(cr_second)"
-check "  both copies are free of the drill's record, with no WARN line" "no no 0" "$(cr_has "$c1") $(cr_has "$c2") $(cr_n '^WARN')"
+check "  with no WARN line" 0 "$(cr_n '^WARN')"
 
 # the connection gone when the cleanup runs (the endpoint's hour, a drop): the cleanup says what it could not remove
 export OPS_LOG_DIR=$E2E/logs-crr-drop
-PATH="$E2E/slowbin:$PATH" e2e_launch company-restore.sh ridge "$c1"
+PATH="$E2E/slowbin:$PATH" cr_launch "$c1" company-restore.sh ridge "$c1"
 e2e_wait "a line follows every 30 seconds" 90 || true
 kill "$(cat "$S/master.pid")"
 rm -f "$S/master.pid"
 kill -s INT -- "-$LPID"
 e2e_reap 60
-check "a dropped connection and INT: the run exits 130 and names what was left" "130 1 1" \
-  "$RC $(cr_n -E "^WARN the restored file /var/lib/private/c-storage/restored-c[0-9]{8}T[0-9]{6}Z[.]db .* by itself by [0-9]{2}:[0-9]{2}\\)") $(cr_n "^WARN a drill record may be left in: $c1 $c2 ")"
+check "a dropped connection and INT: the run exits 130 and names what was left" "130 1" \
+  "$RC $(cr_n -E "^WARN the restored file /var/lib/private/c-storage/restored-c[0-9]{8}T[0-9]{6}Z[.]db .* by itself by [0-9]{2}:[0-9]{2}\\)")"
 check "  and the restored file is indeed still on the box, as the line says" 1 "$(cr_left)"
 if [ -s "$BOX/run/c-storage-restored.pid" ]; then kill "$(cat "$BOX/run/c-storage-restored.pid")" 2>/dev/null || true; fi
 for _ in $(seq 1 50); do if [ "$(cr_second)" = gone ]; then break; fi; sleep 0.2; done
@@ -7546,6 +7718,10 @@ e2e_fresh fire-lost
 fire_run ridge-AlarmLostEntry-ABC INSUFFICIENT_DATA ridge lost-entry
 check "lost-entry: the line's msg is the lost entry's, in the function's group, green" "0 1 audit entry lost" \
   "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/lambda/credo-ridge-bff ') $(jq -r '.[0].message | fromjson | .msg' "$S/events.json")"
+e2e_fresh fire-watch
+fire_run ridge-AlarmWatch-ABC OK ridge watch
+check "watch: the line is the watch's fault line, in the function's group, green" "0 1 watch fault" \
+  "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/lambda/credo-ridge-bff ') $(jq -r '.[0].message | fromjson | .msg' "$S/events.json")"
 e2e_fresh fire-already
 fire_run ridge-AlarmCalls-ABC ALARM ridge calls
 check "an alarm already in ALARM is refused before any line is written (exit 1, no stream, no put)" "1 0 0 1" \
@@ -7579,7 +7755,7 @@ check "an alarm that never reaches ALARM within the limit ends red (exit 1) nami
 e2e_fresh fire-usage
 rc=0
 (cd "$E2E/repo" && bash ops/fire-alarm.sh ridge mouse) >/dev/null 2>&1 || rc=$?
-check "a word other than calls, gate or lost-entry is a usage error, exit 2, before any aws call" "2 gone" "$rc $(file_state "$S/aws.calls")"
+check "a word other than calls, gate, lost-entry or watch is a usage error, exit 2, before any aws call" "2 gone" "$rc $(file_state "$S/aws.calls")"
 
 echo "== every script that reaches an environment says what it does on production (INVENTED_ENVS, refuse_real, real_ok)"
 # stance_of <script> → "ok", or what is wrong: exactly one call of refuse_real or real_ok, after log_start and before main_synced
@@ -7632,6 +7808,105 @@ stack_other stack-crest crest --plan
 check "5: a script that works prints its reason on an unlisted environment" 1 "$(grep -c '^ok   crest may hold real data; this script is safe there: a change set is shown first' "$S/out" || true)"
 stack_other stack-ridge-stance ridge --plan
 check "  and nothing new on ridge" 0 "$(grep -c 'may hold real data' "$S/out" || true)"
+
+echo "== each environment's Region (ENV_REGIONS), and what a real environment takes to a release (real_release_guard, store_holdings)"
+check "the Regions have one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^ENV_REGIONS=' || true)"
+check "  and name ridge's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
+# shellcheck disable=SC2016 # lib.sh's text, not an expansion
+check "  ridge's entry is the Region lib.sh defaults to, which the deploy job's aws-region is held to above" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")" "$(env_region_of ridge)"
+check "  production is not an invented environment" 1 "$(is_invented production && echo 0 || echo 1)"
+region_probe() { # <the shell's CREDO_REGION, or empty> <env> <function: settle_region, refuse_real or real_ok>: what the function leaves in the three Region variables, or its refusal
+  # shellcheck disable=SC2016 # the script is bash -c's, and expands there
+  env -u CREDO_REGION ${1:+CREDO_REGION=$1} bash -c '. "$1"; "$3" "$2" why >/dev/null; echo "$CREDO_REGION $AWS_REGION $AWS_DEFAULT_REGION"' _ "$OPS_DIR/lib.sh" "$2" "$3" 2>&1 || true
+}
+P1=ap-southeast-1
+P5=ap-southeast-5
+check "settle_region: production takes ap-southeast-1 with nothing in the shell" "$P1 $P1 $P1" "$(region_probe '' production settle_region)"
+check "  and with the shell naming it" "$P1 $P1 $P1" "$(region_probe $P1 production settle_region)"
+check "  a differing CREDO_REGION is refused, naming both" "error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" "$(region_probe $P5 production settle_region)"
+check "  ridge takes its own, and refuses another" "$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
+  "$(region_probe '' ridge settle_region)|$(region_probe $P1 ridge settle_region)"
+check "  a name not listed changes nothing: ridge's default, or the shell's" "$P5 $P5 $P5|$P1 $P1 $P1" "$(region_probe '' crest settle_region)|$(region_probe $P1 crest settle_region)"
+check "real_ok settles the Region first, and so does refuse_real" "$P1 $P1 $P1|error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION|$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
+  "$(region_probe '' production real_ok)|$(region_probe $P5 production real_ok)|$(region_probe '' ridge refuse_real)|$(region_probe $P1 ridge refuse_real)"
+
+# real_release_guard: in a subshell with lib.sh sourced, the tests' marker cleared, aws a stand-in function that says what ridge's function runs
+rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its output, or its refusal
+  local real=$1 ridge=$2 sha=$3
+  shift 3
+  : >"$WORK/rg.calls"
+  # shellcheck disable=SC2016 # the script is bash -c's, and expands there
+  env -u OPS_TESTS_RUNNING -u RELEASE_BINARY -u RELEASE_AUDIT_BINARY -u APP_BUNDLE -u APP_UI_DIR -u GITHUB_ACTIONS "$@" bash -c '
+    . "$1"
+    REAL=$2
+    ENVNAME=production
+    held=$3
+    calls=$5
+    aws() {
+      echo "$*" >>"$calls"
+      [ "$held" != fail ] || return 255
+      case "$*" in
+        *"cloudformation describe-stacks"*) echo credo-ridge-bff ;;
+        *"lambda get-function-configuration"*) echo "$held" ;;
+      esac
+    }
+    real_release_guard "$4"
+    echo "calls: $(wc -l <"$5" | tr -d " ")"' _ "$OPS_DIR/lib.sh" "$real" "$ridge" "$sha" "$WORK/rg.calls" 2>&1 || true
+}
+SHA1=1111111111111111111111111111111111111111
+SHA2=2222222222222222222222222222222222222222
+check "real_release_guard: a commit ridge runs passes, said in one line" "ok   ridge runs $SHA1, so production may take it
+calls: 2" "$(rg_probe 1 $SHA1 $SHA1)"
+check "  ridge's function and stack are read in ridge's Region, not production's" "2" "$(rg_probe 1 $SHA1 $SHA1 >/dev/null; grep -c -- "--region $P5" "$WORK/rg.calls")"
+check "  a commit ridge does not run is refused, naming it" "error: ridge does not run $SHA2: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" "$(rg_probe 1 $SHA1 $SHA2)"
+check "  ridge running nothing, or unreadable, refuses" "error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)|error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" \
+  "$(rg_probe 1 None $SHA1)|$(rg_probe 1 fail $SHA1)"
+for v in RELEASE_BINARY RELEASE_AUDIT_BINARY APP_BUNDLE APP_UI_DIR; do
+  check "  $v by hand is refused, before ridge is read" "error: $v is set, and production may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit" "$(rg_probe 1 $SHA1 $SHA1 $v=/x)"
+  check "    and inside the GitHub job it is not" "ok   ridge runs $SHA1, so production may take it
+calls: 2" "$(rg_probe 1 $SHA1 $SHA1 $v=/x GITHUB_ACTIONS=true)"
+done
+check "  ridge itself (REAL is 0) is not asked: no call, no line, whatever is set" "calls: 0" "$(rg_probe 0 $SHA2 $SHA1 RELEASE_BINARY=/x APP_BUNDLE=/y)"
+check "  the tests' marker skips it, as it does real_ok's switches" "calls: 0" "$(rg_probe 1 $SHA2 $SHA1 OPS_TESTS_RUNNING=1 RELEASE_BINARY=/x)"
+guard_after_ancestor() { # <script>: exactly one real_release_guard "$sha", after the line that holds the commit to main's
+  awk '/merge-base --is-ancestor "\$sha" origin\/main/ { m = NR } /^real_release_guard "\$sha"$/ { c++; g = NR } END { if (c == 1 && m && g > m) print "ok"; else print "calls " c + 0 ", ancestor line " m + 0 ", guard " g + 0 }' "$1"
+}
+check "release.sh and app.sh call real_release_guard once, after the commit is known to be main's" "ok ok" "$(guard_after_ancestor "$OPS_DIR/release.sh") $(guard_after_ancestor "$OPS_DIR/app.sh")"
+# shellcheck disable=SC2016 # the line written is a script's text
+check "  and a script without the call is read as missing" "calls 0, ancestor line 2, guard 0" "$(printf '%s\n' x 'git merge-base --is-ancestor "$sha" origin/main || die y' >"$WORK/no-guard.sh"; guard_after_ancestor "$WORK/no-guard.sh")"
+
+# store_holdings runs on the box; its remote script is run here with the box's file and curl stood in for, to read what it asks and says
+sh_run() { # <held prefixes, space-separated, or -> <present|absent|curlfail>: the remote script's output and exit code, then curl's arguments' line count
+  local d=$WORK/holdings held=$1 mode=$2 rc=0 out
+  rm -rf "$d"
+  mkdir -p "$d/bin" "$d/etc"
+  [ "$mode" = absent ] || printf 'SERVICE_CODE=bff\nSERVICE_ACCESS_KEY=thekeyofthebff\n' >"$d/etc/bff.env"
+  cat >"$d/bin/curl" <<'STANDIN'
+#!/bin/bash
+echo "$*" >>"$SH_DIR/curl.args"
+cat >>"$SH_DIR/curl.config"
+[ "${SH_MODE:-}" != curlfail ] || exit 22
+for a in "$@"; do case "$a" in prefix=*) p=${a#prefix=} ;; esac; done
+case " $SH_HELD " in
+  *" $p "*) printf '{"records":[{"key":"%sabc","data":{},"tag":"t"}],"more":false}' "$p" ;;
+  *) printf '{"records":[],"more":false}' ;;
+esac
+STANDIN
+  chmod +x "$d/bin/curl"
+  sed -n "/^store_holdings() {/,/^}/p" "$OPS_DIR/lib.sh" | sed -e '1,/<<.REMOTE.$/d' -e '/^REMOTE$/,$d' -e "s#/etc/c-storage/bff.env#$d/etc/bff.env#" >"$d/remote.sh"
+  out=$(SH_DIR=$d SH_HELD=$held SH_MODE=$mode PATH="$d/bin:$PATH" bash -s -- 3180 10.0.0.1 <"$d/remote.sh" 2>&1) || rc=$?
+  echo "$rc $out"
+}
+check "store_holdings' remote script: nothing held reads none" "0 none" "$(sh_run - present)"
+check "  a company reads as one" "0 holds: a company" "$(sh_run 'client.' present)"
+check "  a company being deleted reads as one" "0 holds: a company being deleted" "$(sh_run 'client-deletion.' present)"
+check "  a waiting sign-up reads as one" "0 holds: a waiting sign-up" "$(sh_run 'sign-up.' present)"
+check "  all three are named, in order" "0 holds: a company, a company being deleted, a waiting sign-up" "$(sh_run 'sign-up. client. client-deletion.' present)"
+check "  a box whose BFF service was never made holds none, and curl is never called" "0 none gone" "$(sh_run - absent | head -n 1) $(file_state "$WORK/holdings/curl.args")"
+check "  a curl that fails ends non-zero (the caller counts it as holding)" 22 "$(sh_run 'client.' curlfail | cut -d' ' -f1)"
+sh_run 'client.' present >/dev/null
+check "  the service's key goes in curl's config on stdin, never in an argument; the listing is the BFF's, by prefix, on the box's own address" "3 0 3" \
+  "$(grep -c 'x-access-key: thekeyofthebff' "$WORK/holdings/curl.config") $(grep -c thekeyofthebff "$WORK/holdings/curl.args" || true) $(grep -c 'http://10.0.0.1:3180/api/records/bff' "$WORK/holdings/curl.args")"
 
 echo "== workflows_of names the workflows that reach an environment (the destroy and the remake switch those, never walks.yml)"
 check "15: workflows_of ridge names ci.yml alone" "ci.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"

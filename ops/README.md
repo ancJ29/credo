@@ -52,7 +52,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | pictures of a legacy app's screens, for setting beside the walks' | `ops/legacy-capture.sh --url <address> --screens <file> --tunnel-seed-from <file>`, in your terminal ([the legacy capture](#the-legacy-capture)) | about 1 to 3 minutes |
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
-| one demo copy back to the copy's newest moment, alone | `ops/company-restore.sh ridge <code>` ([restoring the records](#restoring-the-records)) | about two minutes |
+| one company back to a moment (the newest copy, or `--at <time>`), alone, on any environment | `ops/company-restore.sh <env> <code> [--at <time>]` ([restoring the records](#restoring-the-records)) | about two minutes |
 | the alarms (five, a sixth with the night on) and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
@@ -108,13 +108,13 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/check.sh` | works, reads only | no key off the box, none of the function's keys read (only its variables' names and two non-secret values), no Bruno file, no collection, no client made or swept; every AWS read, the box's facts, `/health`, the copy's status (read on the box; its key stays there) and the bucket's listing, layer four's reads and the six reads that need no client stay |
 | `ops/restore.sh` | works, to a new file | by default it writes a new file beside the live one and touches nothing live; `--onto-live` is refused there |
 | `ops/fire-alarm.sh` | works | it writes one test line to a log stream of its own in the matching group and reads the alarm's own history; it changes nothing else (the alarm rings and its message reaches the channel) |
-| `ops/company-restore.sh` | refuses | it holds ridge's demo copies alone, and a client's own stack is never reached by it |
+| `ops/company-restore.sh` | works | it writes only the named company's records, after its code is typed; it refuses GitHub's job and a run with no terminal; its proof reads and writes nothing |
 | `ops/drill.sh` | refuses | it kills the store and reboots the box; ridge's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
 | `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
 | `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys ridge alone |
 | `ops/remake.sh` | refuses | it makes the stack, ships and turns workflows on for ridge alone |
-| `ops/night.sh` | refuses | it stops and starts ridge's boxes alone: a client's own stack is never put to sleep by it |
+| `ops/night.sh` | works | `start` anywhere; `stop` is refused, box by box, while the box's records hold a company, one being deleted or a waiting sign-up (read on the box, no key leaving it), so only a real environment's empty box (production before its first client) is parked by it |
 
 `ops/walks-preview.sh` and `ops/pages-preview.sh` are not credo's environment: they send a folder to
 Cloudflare Pages and refuse that service's own production branch. `ops/legacy-capture.sh` writes
@@ -547,7 +547,7 @@ The six demo copies on ridge (two invented companies, three copies each, the cod
 `scripts/src/demo/mapping.ts`) were made once, under their partners' passwords, and keep their records as last
 written; no script or job fills or remakes them, and no day is added. Partners still sign in to them, and
 `ops/root-password.sh` ([the root password](#the-demo-copies-root-password)) and `ops/company-restore.sh`
-([restoring the records](#restoring-the-records)) still act on them. After a destroy they are gone with the records,
+([restoring the records](#restoring-the-records)) still act on them (the second acts on any company). After a destroy they are gone with the records,
 and nothing makes them again: the operator makes empty clients at `/operator`. The demo's dated data (stock, orders,
 deliveries, day closes) is made on a local stack alone (`pnpm local up`, `pnpm stack`, `pnpm demo`), never on ridge: `pnpm demo`
 builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach ridge. What reaches a ridge
@@ -1106,11 +1106,14 @@ The drill reads the copy for real.
      after looking at it (`--onto-live` is the records' alone). After a lost box, a log folder with no `audit-backbone.db` while the
      bucket holds its copy is refused by a release (nothing started): `ops/restore.sh <env> --log --onto-blank [--box <name>]`
      restores onto the empty folder before the log ever starts, then release again.
-3. To put **one demo copy** back and leave its neighbours as they are now, `ops/company-restore.sh ridge <code>`
-   (ridge's demo copies alone): it restores the newest copy to a new file, serves it with a second c-storage on
-   the box's loopback for the run alone (ended by a `timeout` of 15 minutes and at the run's end), writes a drill
-   record into the named copy and a neighbour, copies the named copy back (`copy-company`), and reads the named
-   copy's record gone, the neighbour's kept and the compare at 0. The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file, the time the second c-storage ends by itself and the copies that may still hold a drill record.
+3. To put **one company** of any environment back to a moment and leave its neighbours as they are now,
+   `ops/company-restore.sh <env> <code> [--at <time>]` (`--at` an RFC 3339 time within the last 30 days; without it, the newest
+   copy): it reads the named company's and its first neighbour's records and fingerprints them, prints what goes (the named
+   company's records since that moment are replaced, its activity log keeps every entry, its photos are untouched) and asks for the
+   company's code typed, then restores the box's file to a new file, serves it with a second c-storage on
+   the box's loopback for the run alone (ended by a `timeout` of 15 minutes and at the run's end), copies the named company
+   back (`copy-company`), and reads the compare at 0 and the neighbour's fingerprint as it was. Nothing is written to prove it.
+   The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file and the time the second c-storage ends by itself. A neighbour whose own people write during the run reads as changed: read its count.
 ## The watch
 
 Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, seven and an eighth with the night on, and what each means.
@@ -1128,7 +1131,9 @@ app's channel configuration, which carries the topic into your channel; with nei
 alarms exist and tell no one, and the output `Watch` says `alarms reach no one: no Slack channel`.
 Neither ID is a credential, and neither is written into any committed file.
 
-**Proving an alarm on an environment.** `ops/fire-alarm.sh <env> calls|gate|lost-entry` writes one test line shaped as the back end's finished call answered 503, the access log's 429 or the lost entry, into a log stream of its own in the matching group, then reads the alarm's own history every 30 seconds until it changes to ALARM (at most 8 minutes, a line each 30 seconds). An alarm already in ALARM is refused before any line is written; it turns OK by itself some 15 to 20 minutes after its last line. Its message should reach the Slack channel.
+**The watch of the copy and the two disks** (`AlarmWatch`, `AlarmWatchSilent`). The back end's own function is the watch: AWS's scheduler (`WatchSchedule`) hands it a `watch` event every 10 minutes (9:00 to 21:50 +07 with the night on, so a sleeping box raises nothing), and `bff/src/watch.ts` reads c-storage's `/api/status` (the records disk and the system disk, each warned under twice the release's floors, `FLOOR_RECORDS_MB` and `FLOOR_DISK_MB`, held equal by a test) and lists the two folders of the daily full copies in the copy's bucket (`Box/records/0009/`, `Box/activity/0009/`, signed with the function's own role, which may list those two folders and read nothing). It writes one `watch` line a run with the numbers and one `watch fault` line a fault, in `ops/check.sh`'s words; a store that does not answer, a listing refused or a watch past 6 seconds is a fault. `AlarmWatch` rings on a fault in ten minutes (run `ops/check.sh <env>`); `AlarmWatchSilent` rings when no `watch` line came in 30 minutes (with the night on a silence is ignored, since the schedule sleeps with the box). A full copy not made for 26 hours is a copy that stopped (the daily heartbeat gives each file one a day), so this alarm sees a stopped copy within a day; the five-minute lag stays `ops/check.sh`'s, read at every deploy. The box reaches neither CloudWatch nor Slack, and AWS's own agent would need two paid endpoints: this function reaches the box and S3's free door instead. Cost: under a dollar a month an environment. Not covered: the log's own lag, the box's processor credits, an added box's disks.
+
+**Proving an alarm on an environment.** `ops/fire-alarm.sh <env> calls|gate|lost-entry|watch` writes one test line shaped as the back end's finished call answered 503, the access log's 429, the lost entry or the watch's fault, into a log stream of its own in the matching group, then reads the alarm's own history every 30 seconds until it changes to ALARM (at most 8 minutes, 16 for `watch`, whose alarm reads ten-minute periods, a line each 30 seconds). An alarm already in ALARM is refused before any line is written; it turns OK by itself some 15 to 20 minutes after its last line. Its message should reach the Slack channel.
 
 1. Your Slack steps, once (from AWS's page "Tutorial: Get started with Slack"):
    1. In Slack, make a **private** channel: the alarms are yours, and the workspace may hold the

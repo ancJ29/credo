@@ -513,14 +513,16 @@ About a minute, for a replacement box or a disk the release refused as blank. It
 records or a store that is running. Then [release again](#deploy-a-change). Add `--box <name>` for a box
 added to the stack.
 
-### Put one demo copy back, alone
+### Put one company back, alone
 
 ```sh
-cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/company-restore.sh ridge <code>
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/company-restore.sh <env> <code> [--at <time>]
 ```
 
-About two minutes, plus the tunnel. The other copies keep their later changes. A stop before its first write
-reads `== refused:` and exits 2; after it, `error:` and exit 1.
+About two minutes, plus the tunnel, on any environment. `--at` is a time in the last 30 days (such as `2026-12-20T10:00:00Z`);
+without it, the newest copy. It prints what goes and asks for the company's code typed before anything is written; the other
+companies keep their later changes, and nothing is written to prove it. A stop before its first write
+reads `== refused:` and exits 2; after it, `error:` and exit 1. GitHub's job and a run with no terminal are refused.
 
 ### The records after a take-down (the kept snapshot)
 

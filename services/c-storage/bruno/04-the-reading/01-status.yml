@@ -17,8 +17,9 @@ runtime:
         test("200, the free bytes and the last write's time, and no more", function() {
           expect(res.getStatus()).to.equal(200);
           const body = res.getBody();
-          expect(Object.keys(body)).to.have.members(["freeBytes", "lastWriteAt"]);
+          expect(Object.keys(body)).to.have.members(["freeBytes", "systemFreeBytes", "lastWriteAt"]);
           expect(body.freeBytes).to.be.a("number").and.above(0);
+          expect(body.systemFreeBytes).to.be.a("number").and.above(0);
         });
 
         test("the collection has written by now, so the time is an ISO time not in the future", function() {
@@ -35,6 +36,6 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  **Returns** 200 `{ freeBytes, lastWriteAt }`: the bytes a non-root writer can still use on the
-  disk under the database file, and the time of the last write this process committed, `null`
+  **Returns** 200 `{ freeBytes, systemFreeBytes, lastWriteAt }`: the bytes a non-root writer can still use on the
+  disk under the database file and on the system disk (under `/`), and the time of the last write this process committed, `null`
   before its first since the process started. A write a precondition refused is not one.

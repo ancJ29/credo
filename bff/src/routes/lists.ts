@@ -4,6 +4,7 @@ import {
   addCustomerRequestSchema,
   type AddProductRequest,
   addProductRequestSchema,
+  can,
   type Customer,
   customerAddedAs,
   CUSTOMER_NUMBERING,
@@ -30,11 +31,11 @@ import {
   type SaveProductRequest,
   saveProductRequestSchema,
 } from '@credo/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { entered, pressedAgain } from '../audit';
-import { HttpError, parse } from '../errors';
-import { entryOf, guarded, right, rootOnly } from '../guard';
+import { forbidden, HttpError, parse } from '../errors';
+import { entryOf, guarded, right, rootOnly, whoOf } from '../guard';
 import { newId } from '../ids';
 import { counting, mustHoldCode } from '../records/codes';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
@@ -69,6 +70,11 @@ type ListKind<
   /** Whether a row or a save holds what the company's settings ask of it: a product's price while prices are required.
    * None where the kind asks nothing of the settings, and then they are never read. */
   holds?: (value: Row | Save, pricesRequired: boolean) => boolean;
+  /** Set where the list holds a price: a product's price is sent to, and may be set by, who holds `prices.canView` alone. */
+  priced?: {
+    /** Whether a row or a save names a price. */
+    named: (value: unknown) => boolean;
+  };
   /** A row of an import call: the code is required. */
   importRow: z.ZodType<{ code: string }>;
   /** How a code is made when an add leaves it out. */
@@ -77,7 +83,7 @@ type ListKind<
    * code that is not typed. The route parses with this, so the rule on a value lives in the schema and nowhere else. */
   save: z.ZodType<Save>;
   /** The record a save asks for, built on the one read: the body's values over it. */
-  apply: (found: Record, body: Save) => Record;
+  apply: (found: Record, body: Save, keepsPrice: boolean) => Record;
 };
 
 const CUSTOMERS: ListKind<Customer, SaveCustomerRequest, AddCustomerRequest> = {
@@ -132,15 +138,17 @@ const PRODUCTS: ListKind<Product, SaveProductRequest, AddProductRequest> = {
   row: addProductRequestSchema,
   addedAs: productAddedAs,
   holds: (value, pricesRequired) => !pricesRequired || value.price !== undefined,
+  priced: { named: (value) => (value as { price?: unknown } | null)?.price !== undefined },
   importRow: importProductRowSchema,
   numbering: PRODUCT_NUMBERING,
   save: saveProductRequestSchema,
-  apply: (found, body) => ({
+  apply: (found, body, keepsPrice) => ({
     ...found,
     code: body.code === undefined ? found.code : normaliseEmployeeCode(body.code),
     name: body.name,
     unit: body.unit,
-    price: body.price,
+    // Who is sent no price keeps the one stored: it is no part of what they could correct.
+    price: keepsPrice ? found.price : body.price,
     stocked: body.stocked,
     extra: body.extra,
   }),
@@ -161,7 +169,14 @@ export function registerListRoutes(app: FastifyInstance) {
     Save extends { version: string },
     Row extends { id?: string | undefined; code?: string | undefined },
   >(kind: ListKind<Record, Save, Row>) {
-    registerListCopy(app, kind.copy, () => kind.list);
+    registerListCopy(app, kind.copy, () => kind.list, { priced: kind.priced !== undefined });
+
+    /** Whether the caller is sent the list's prices, and so may name one; a body that names a price from who is not is a 403. */
+    function mustMayNamePrice(request: FastifyRequest, body: unknown) {
+      if (!kind.priced || can(whoOf(request), 'prices.canView')) return false;
+      if (kind.priced.named(body)) throw forbidden();
+      return true;
+    }
 
     /** Rows read as so many adds, one after another, by the import and by a clerk's add alike, against
      * the list in hand: each parsed by `schema` (the import's, whose code is required, or the add's,
@@ -231,6 +246,7 @@ export function registerListRoutes(app: FastifyInstance) {
       guarded(right(kind.rights.create), { audit: kind.audits.create }),
       async (request) => {
         const entry = entryOf(request);
+        mustMayNamePrice(request, request.body);
         const pricesRequired = kind.holds ? await readPricesRequired(request.storage) : true;
         const done = await change(request, kind.list, (list) =>
           added(list, [request.body], kind.row, pricesRequired),
@@ -264,11 +280,18 @@ export function registerListRoutes(app: FastifyInstance) {
         const entry = entryOf(request);
         const id = idOf(request);
         const body = parse(kind.save, request.body);
-        if (kind.holds && !kind.holds(body, await readPricesRequired(request.storage))) {
+        const keepsPrice = mustMayNamePrice(request, body);
+        if (
+          !keepsPrice &&
+          kind.holds &&
+          !kind.holds(body, await readPricesRequired(request.storage))
+        ) {
           throw new HttpError(400, 'Bad request');
         }
         const saved = await change(request, kind.list, (list) => {
-          const step = saveOver(list, id, body.version, (found) => kind.apply(found, body));
+          const step = saveOver(list, id, body.version, (found) =>
+            kind.apply(found, body, keepsPrice),
+          );
           if (!step.put) return step;
           // The version has held: the code is judged over the whole list, and the number it frees is counted.
           const was = step.answer.record;

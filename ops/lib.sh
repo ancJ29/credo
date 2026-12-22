@@ -7,7 +7,10 @@ OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_DIR=$(dirname "$OPS_DIR")
 START=$(date +%s)
 
-# The one Region of the account's stacks (the plan's step 1). Every aws call below uses it.
+# The Region of the account's stacks (the plan's step 1): CREDO_REGION when the shell names one, else ridge's. Every aws call
+# below uses it. An environment listed in ENV_REGIONS (below) takes its own Region instead, settled by the stance call
+# (refuse_real, real_ok); CREDO_REGION_ASKED is what the shell named, so a listed environment can refuse a different one.
+CREDO_REGION_ASKED=${CREDO_REGION:-}
 CREDO_REGION=${CREDO_REGION:-ap-southeast-5}
 export AWS_REGION=$CREDO_REGION AWS_DEFAULT_REGION=$CREDO_REGION
 
@@ -227,6 +230,10 @@ main_synced() {
 # (docs/plans/2026-11-12-safe-scripts.md, "What production means to a script"). A production stack must
 # never be named like one of these.
 INVENTED_ENVS="ridge"
+# ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (ridge's is ci.yml's
+# aws-region; ops/test.sh holds the two together). A name not listed (the network and GitHub stacks, the tests' names)
+# takes CREDO_REGION.
+ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"
 # DESTROY_BY_HAND: the logical ids in env.yml that a stack delete keeps (a Retain or Snapshot policy) or
 # cannot empty (a bucket), this list's one home. ops/destroy.sh deletes each by hand, and stops before its
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.
@@ -261,10 +268,37 @@ body_encoding_of() {
   esac
 }
 
+# env_region_of <env>: the Region ENV_REGIONS gives the environment; fails, printing nothing, when it is not listed.
+env_region_of() {
+  local pair
+  for pair in $ENV_REGIONS; do
+    if [ "${pair%%=*}" = "$1" ]; then
+      printf '%s\n' "${pair#*=}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# settle_region <env>: a listed environment takes its Region (CREDO_REGION and the two AWS variables), so no later run of a
+# script on it can land elsewhere by a forgotten variable; a CREDO_REGION in the shell that differs is refused. An unlisted
+# name changes nothing. The stance call (refuse_real, real_ok) makes it, before any AWS call.
+settle_region() {
+  local want
+  want=$(env_region_of "$1") || return 0
+  if [ -n "$CREDO_REGION_ASKED" ] && [ "$CREDO_REGION_ASKED" != "$want" ]; then
+    die "CREDO_REGION is $CREDO_REGION_ASKED, and $1 lives in $want (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION"
+  fi
+  # printf -v, so the variable keeps its one declaration (above), which the runbook cites
+  printf -v CREDO_REGION '%s' "$want"
+  export AWS_REGION=$want AWS_DEFAULT_REGION=$want
+}
+
 # refuse_real <env> <why>: dies with <why> (the script's own words) unless the environment is listed as
 # invented. A script that must never act on a real company's records calls it after log_start, so the
 # refusal lands in the log, and before main_synced, so it comes before any AWS call.
 refuse_real() {
+  settle_region "$1"
   is_invented "$1" || die "$2"
 }
 
@@ -274,6 +308,7 @@ refuse_real() {
 # own marker OPS_TESTS_RUNNING is set beside them, so the code that runs there is the reviewed tree's.
 # On a listed environment it prints and refuses nothing. Called after log_start and before main_synced.
 real_ok() {
+  settle_region "$1"
   is_invented "$1" && return 0
   if [ -z "${OPS_TESTS_RUNNING:-}" ]; then
     [ -z "${RIDGE_SCRIPTS_DIR:-}" ] || die "RIDGE_SCRIPTS_DIR is set, and $1 may hold real data: that switch is the tests' alone, so the code run there is the reviewed tree's"
@@ -282,6 +317,35 @@ real_ok() {
   # shellcheck disable=SC2034 # read by the script that sources this file
   REAL=1
   echo "ok   $1 may hold real data; this script is safe there: $2"
+}
+
+# ridge_runs_commit <sha>: succeeds when ridge's function runs this commit (its description, which app.sh writes and
+# ops/check.sh reads), read in ridge's own Region. An unreadable stack or function fails.
+ridge_runs_commit() {
+  local region name desc
+  region=$(env_region_of ridge) || return 1
+  name=$(aws cloudformation describe-stacks --stack-name ridge --region "$region" --query "Stacks[0].Outputs[?OutputKey=='BffName'].OutputValue" --output text) || return 1
+  [ -n "$name" ] && [ "$name" != None ] || return 1
+  desc=$(aws lambda get-function-configuration --function-name "$name" --region "$region" --query Description --output text) || return 1
+  [ -n "$desc" ] && [ "$desc" = "$1" ]
+}
+
+# real_release_guard <sha>: on an environment that may hold real data (REAL=1 from real_ok), a release or a deploy takes a
+# commit ridge already runs, and no hand-made binary, bundle or UI folder unless it is the GitHub job's own
+# (RELEASE_BINARY, RELEASE_AUDIT_BINARY, APP_BUNDLE and APP_UI_DIR are the job's hand-offs between its steps). Ridge is not asked. The tests' marker
+# (OPS_TESTS_RUNNING) skips it: their stand-ins for aws cannot say what ridge runs, and the rows that hold the guard call it
+# with the marker cleared.
+real_release_guard() {
+  local v
+  [ "${REAL:-0}" = 1 ] || return 0
+  [ -z "${OPS_TESTS_RUNNING:-}" ] || return 0
+  for v in RELEASE_BINARY RELEASE_AUDIT_BINARY APP_BUNDLE APP_UI_DIR; do
+    if [ -n "${!v:-}" ] && [ "${GITHUB_ACTIONS:-}" != true ]; then
+      die "$v is set, and ${ENVNAME:-this environment} may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit"
+    fi
+  done
+  ridge_runs_commit "$1" || die "ridge does not run $1: a commit reaches ${ENVNAME:-this environment} only after ridge runs it (the deploy to ridge first, then this)"
+  ok "ridge runs $1, so ${ENVNAME:-this environment} may take it"
 }
 
 # ops_match_main: dies unless the tracked and untracked files git does not ignore, under every path
@@ -1117,6 +1181,32 @@ set -euo pipefail
 . /etc/c-storage/keys.env
 printf 'header = "X-Internal-Access-Key: %s"\n' "$INTERNAL_ACCESS_KEY" |
   curl -fsS -m 5 -K - "http://$3:$2/api/status"
+REMOTE
+}
+
+# store_holdings → what the box's records hold of companies, read on the box through the BFF's own service (its code and key
+# from /etc/c-storage/bff.env, which go into curl's config on stdin and never leave the box; no key or record is printed).
+# Prints `none` (no company, none being deleted and no waiting sign-up; also a box whose BFF service was never made) or
+# `holds: <what>`; a read that fails exits non-zero, which a caller counts as holding. The index keys are shared/src/records.ts's:
+# `client.`, `client-deletion.` and `sign-up.`.
+store_holdings() {
+  box sudo bash -s -- "$BOX_PORT" "$BOX_LISTEN_ADDR" <<'REMOTE'
+set -euo pipefail
+f=/etc/c-storage/bff.env
+if [ ! -e "$f" ]; then
+  echo "none"
+  exit 0
+fi
+. "$f"
+held=''
+for pair in "client.:a company" "client-deletion.:a company being deleted" "sign-up.:a waiting sign-up"; do
+  body=$(printf 'header = "x-access-key: %s"\n' "$SERVICE_ACCESS_KEY" |
+    curl -fsS -m 10 -K - --get --data-urlencode "prefix=${pair%%:*}" "http://$2:$1/api/records/$SERVICE_CODE")
+  case $body in
+    *'"key"'*) held="${held:+$held, }${pair#*:}" ;;
+  esac
+done
+if [ -n "$held" ]; then echo "holds: $held"; else echo "none"; fi
 REMOTE
 }
 

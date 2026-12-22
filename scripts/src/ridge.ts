@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createClient, deleteClient, listClients } from '@credo/bff/clients';
-import { compareCompany, copyCompany, tenantStorage } from '@credo/bff/company-copy';
+import { compareCompany, copyCompany, hashCompany, tenantStorage } from '@credo/bff/company-copy';
 import { readAppOrigin, readPlainKey, readStorageEnv } from '@credo/bff/env';
 import { createOperator, makeLink, readRoster } from '@credo/bff/operators';
 import {
@@ -21,7 +21,6 @@ import {
 import { OPERATOR_NAME } from '@credo/shared/demo';
 import { SEAL_CLAUSE, sealedCall } from './ridge-seal';
 import { pageWithEncoding } from './running/page';
-import { allCopies, copyOfCode } from './demo/mapping';
 import { ensureService, rekeyService } from './register';
 import { checkRootPassword, passwordFrom, Refused, setRootPasswords } from './root-password';
 
@@ -136,19 +135,21 @@ const storageNames = {
   SERVICE_ACCESS_KEY: 'SERVICE_ACCESS_KEY',
 };
 
-/** The record ops/company-restore.sh writes into a demo copy to tell it restored from its neighbour,
- * under the copy's own prefix, so the copy removes it. */
-const DRILL_RECORD = 'drill-restore';
-
-/** The code as the product takes it, when it is one of the demo copies; else a refusal. */
-function demoCopy(code: string) {
-  const normalised = normaliseClientCode(code);
-  if (!copyOfCode(normalised)) throw new Refused(`${code} is not one of the demo copies`);
-  return normalised;
+/** The id of the company `code` names on this store, which a hash reads; a company that is not here,
+ * is moving to another box or lives on one is refused by name, before anything is read. */
+async function homeCompany(store: CStorageClient, code: string) {
+  const held = await store.getRecord(recordKeys.client(code));
+  if (!held) throw new Refused(`${code} is not on this service`);
+  const line = storedClientSchema.parse(held.data);
+  if (isMoving(line))
+    throw new Refused(`${code}'s line is moving to another box: nothing was read`);
+  if ((line.box ?? HOME_BOX) !== HOME_BOX)
+    throw new Refused(`${code}'s line names box ${line.box}: nothing was read`);
+  return line.id;
 }
 
 const USAGE =
-  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | drill-record put|has|remove <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out>' +
+  'usage: register | rekey (the new key on stdin) | operator [--replace] [<name>] | tenant <code> <name> | tenant-id <code> | untenant <code> | clear-checks | root-password [--check] <code>… | company-hash [--neighbour] <code> | copy-company [--check] <code> (the source in FROM_C_STORAGE_URL, FROM_INTERNAL_ACCESS_KEY, FROM_SERVICE_CODE and FROM_SERVICE_ACCESS_KEY) | plain-key (INTERNAL_ACCESS_KEY in the environment) | page <on|off> <index.html in> <index.html out>' +
   ` | ${SEAL_CLAUSE}`;
 
 /**
@@ -183,10 +184,9 @@ export async function runRidge(
     }
     if (command === 'copy-company' && rest[0] === '--check') {
       const [code, ...extra] = rest.slice(1);
-      if (!code || extra.length > 0) throw new Refused(USAGE);
-      const demo = demoCopy(code);
-      const neighbour = allCopies().find((copy) => copy.code !== demo)!;
-      io.out(`checked: ${demo} is a demo copy, ${neighbour.code} is its neighbour for the drill`);
+      const typed = normaliseClientCode(code ?? '');
+      if (!clientCodeSchema.safeParse(typed).success || extra.length > 0) throw new Refused(USAGE);
+      io.out(`checked: ${typed} is a company code`);
       return 0;
     }
     if (command === 'seal') return await sealedCall(rest, io);
@@ -364,24 +364,30 @@ export async function runRidge(
       return 0;
     }
 
-    if (command === 'drill-record') {
-      const [what, code, ...extra] = rest;
-      if (!['put', 'has', 'remove'].includes(what ?? '') || !code || extra.length > 0)
-        throw new Refused(USAGE);
+    if (command === 'company-hash') {
+      // What a company holds, read and never written: its count and a fingerprint of its records. With
+      // --neighbour, the first other company on this store (home box, not moving) as well, which the
+      // restore proves it left alone.
+      const [first, ...others] = rest;
+      const neighbour = first === '--neighbour';
+      const [named, ...extra] = neighbour ? others : rest;
+      const code = normaliseClientCode(named ?? '');
+      if (!clientCodeSchema.safeParse(code).success || extra.length > 0) throw new Refused(USAGE);
       const store = client();
-      const held = await store.getRecord(recordKeys.client(demoCopy(code)));
-      if (!held) throw new Refused(`${code} is not on this service`);
-      const line = storedClientSchema.parse(held.data);
-      const { id, box = HOME_BOX } = line;
-      if (isMoving(line))
-        throw new Refused(`${code}'s line is moving to another box: nothing was written`);
-      if (box !== HOME_BOX)
-        throw new Refused(`${code}'s line names box ${box}, and the drill serves the home box`);
-      const company = tenantStorage(store, id);
-      const key = `${recordKeys.tenant(id).all}${DRILL_RECORD}`;
-      if (what === 'put') await company.putRecord(key, { drill: true });
-      if (what === 'remove') await company.removeRecord(key);
-      io.out(what === 'has' ? ((await company.getRecord(key)) ? 'yes' : 'no') : `${what} ${code}`);
+      const line = async (label: string, of: string) => {
+        const { records, hash } = await hashCompany(
+          tenantStorage(store, await homeCompany(store, of)),
+        );
+        io.out(`${label} ${of}: ${records} records, ${hash}`);
+      };
+      await line('company', code);
+      if (neighbour) {
+        const next = (await listClients(store))
+          .filter((one) => one.code !== code && one.box === HOME_BOX && !one.move)
+          .sort((a, b) => a.code.localeCompare(b.code))[0];
+        if (next) await line('neighbour', next.code);
+        else io.out('neighbour: none');
+      }
       return 0;
     }
 

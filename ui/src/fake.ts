@@ -1,4 +1,12 @@
 import {
+  heldTagFor,
+  copySentTo,
+  markedVersion,
+  type PriceSight,
+  priceSightOf,
+  WITHHELD_DATA,
+  withheldFrom,
+  withheldVersion,
   confirmOptionsRequestSchema,
   foldGoods,
   holdsOfProduct,
@@ -320,6 +328,15 @@ const STATUSES = [401, 403, 404, 409, 503] as const;
 type Status = (typeof STATUSES)[number];
 
 /** What the authenticator may be asked to answer instead of a passkey: it was not given. */
+/** The tag no list holds, asked of a list by a device whose copy was made for another sight: it is sent the list whole. */
+const NO_TAG = '-';
+/** The kinds of copy that hold money, told by a version that names the sight they were made for. */
+const PRICED_COPIES: ReadonlySet<string> = new Set([
+  'products',
+  'orders',
+  'deliveries',
+  'closed-days',
+]);
 const NOT_GIVEN = 'notGiven';
 
 /** What a call may be asked to do instead of an answer: nothing at all, as when the BFF is down. */
@@ -1008,26 +1025,45 @@ export function createFakeApi({
     if (handle.startsWith(STAFF_HANDLE)) closeInvite(handle.slice(STAFF_HANDLE.length));
   };
 
+  /** What the signed-in person is sent of the money in the records, as the BFF decides it; the whole where nobody is signed in. */
+  const sightOf = (): PriceSight => {
+    const handle = device.authId();
+    return handle ? priceSightOf(signedInUser(handle)) : 'prices';
+  };
+
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
-   * the real call's own answer for it, or as the error every other call raises. */
+   * the real call's own answer for it, or as the error every other call raises. What it answers
+   * is what the BFF sends the person: the money their sight does not hold is taken off, in a
+   * copy, a write's answer and a conflict's current record alike. */
   async function call<T>(
     name: string,
     answer: () => T | Promise<T>,
     onConflict?: () => T,
     onForbidden?: () => T,
-  ) {
+  ): Promise<Awaited<T>> {
     if (pending?.call === name && pending.status !== NOT_GIVEN) {
       const { status } = pending;
       pending = null;
       // Nothing answers: the request failed, or the edge's own error came back.
       if (status === SILENT) throw new ApiError(null);
-      if (status === 409 && onConflict) return onConflict();
-      if (status === 403 && onForbidden) return onForbidden();
+      if (status === 409 && onConflict) return withheldFrom(await onConflict(), sightOf());
+      if (status === 403 && onForbidden) return withheldFrom(await onForbidden(), sightOf());
       // The fake's BFF answered, in its own error shape.
       throw new ApiError(status, true);
     }
-    return await answer();
+    return withheldFrom(await answer(), sightOf());
   }
+
+  /** A copy of a list that holds money, as the BFF sends it: asked for by the tag the device's version names where
+   * that was made for this person's sight, and told by a version that names it. */
+  const sentFor = <Reply extends { version: string }>(
+    held: string,
+    ask: (tag: string) => Reply,
+  ): Reply => {
+    const sight = sightOf();
+    const reply = ask(heldTagFor(held, sight) ?? NO_TAG);
+    return { ...reply, version: markedVersion(reply.version, sight) };
+  };
 
   /** The box each company made since the page loaded was put on; the data set's are on the home box. */
   const boxOf = new Map<string, string>();
@@ -2894,9 +2930,18 @@ export function createFakeApi({
           return lists[kind](day).copy('');
         };
         const moved: CopiesReply['moved'] = {};
+        const sight = sightOf();
         for (const name of Object.keys(held) as CopyName[]) {
-          const { version, data } = now(name) as { version: string; data: object };
-          if (held[name] !== version) moved[name] = { version, data };
+          const read = now(name) as { version: string; data: object };
+          // The lists that hold money are told by a version that names the person's sight.
+          const marked = PRICED_COPIES.has(copyPartsOf(name).kind)
+            ? markedVersion(read.version, sight)
+            : read.version;
+          // A copy kept from the person is read as empty, under a version that says so.
+          const kept = !copySentTo(name, signedInUser(handle));
+          const version = kept ? withheldVersion(marked) : marked;
+          if (held[name] !== version)
+            moved[name] = { version, data: kept ? WITHHELD_DATA : read.data };
         }
         return { moved, user: signedInUser(handle) };
       }),
@@ -3081,9 +3126,18 @@ export function createFakeApi({
 
     customersCopy: (held) => call('customersCopy', () => customers.copy(held)),
 
-    productsCopy: (held) => call('productsCopy', () => products.copy(held)),
+    productsCopy: (held) => call('productsCopy', () => sentFor(held, (tag) => products.copy(tag))),
 
-    stockCopy: (held) => call('stockCopy', () => stock.copy(held)),
+    stockCopy: (held) =>
+      call('stockCopy', () => {
+        const handle = device.authId();
+        // Kept from a person who may not see products: the list read as empty, under a version that says so.
+        if (!handle || copySentTo('stock', signedInUser(handle))) return stock.copy(held);
+        const version = withheldVersion(stock.version());
+        return held !== '' && held === version
+          ? { changed: false as const, version }
+          : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
+      }),
 
     listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 
@@ -3091,19 +3145,19 @@ export function createFakeApi({
     ordersCopy: (day, held) =>
       call('ordersCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return ordersAt(day).copy(held);
+        return sentFor(held, (tag) => ordersAt(day).copy(tag));
       }),
 
     deliveriesCopy: (day, held) =>
       call('deliveriesCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return dayAt(day).copy(held);
+        return sentFor(held, (tag) => dayAt(day).copy(tag));
       }),
 
     closedDaysCopy: (day, held) =>
       call('closedDaysCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return closedAt(day).copy(held);
+        return sentFor(held, (tag) => closedAt(day).copy(tag));
       }),
 
     addCustomer: (request) =>
@@ -3168,6 +3222,8 @@ export function createFakeApi({
         'addProduct',
         () => {
           mayOnly('products.canCreate');
+          // A price is named by who is sent prices alone, as the BFF refuses.
+          if (sightOf() !== 'prices' && request.price !== undefined) throw new ApiError(403);
           return addInto(
             'product.create',
             products,
@@ -3195,8 +3251,11 @@ export function createFakeApi({
         'saveProduct',
         () => {
           mayOnly('products.canEdit');
+          // Who is sent no price names none and keeps the one stored, as the BFF has it.
+          const keeps = sightOf() !== 'prices';
+          if (keeps && price !== undefined) throw new ApiError(403);
           // A price is required while the company requires one, as the back end asks it.
-          if (pricesOn(config) && price === undefined) throw new ApiError(400);
+          if (!keeps && pricesOn(config) && price === undefined) throw new ApiError(400);
           return saveIn(
             'product.save',
             products,
@@ -3204,9 +3263,8 @@ export function createFakeApi({
             version,
             (found) =>
               structuredClone({
-                ...withoutPrice(found),
+                ...(keeps ? found : { ...withoutPrice(found), ...priceOf(price) }),
                 ...values,
-                ...priceOf(price),
                 code: code === undefined ? found.code : normaliseEmployeeCode(code),
               }),
             PRODUCT_NUMBERING,

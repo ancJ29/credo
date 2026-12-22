@@ -128,8 +128,23 @@ describe.each(LISTS)(
       const t = await staffTenant(cs);
       await hold(t, list);
       const plain = await t.staff('PLAIN');
+      const priced = await t.staff('PRICED', { own: { 'prices.canView': true } });
 
-      expect(await copy(list, plain.call)).toEqual(await copy(list, t.rootCall));
+      const stored = await copy(list, t.rootCall);
+      expect(await copy(list, priced.call)).toEqual(stored);
+      // The money in a list is sent to who may see it: the products lose their prices, the customers hold none.
+      const sent = await copy(list, plain.call);
+      if (list.name === 'customers') expect(sent).toEqual(stored);
+      else {
+        if (!stored.changed || !sent.changed) throw new Error('the list');
+        expect(sent.version).toBe(`${stored.version}.n`);
+        expect(sent.data.records.map(({ record }) => (record as { price?: number }).price)).toEqual(
+          [undefined],
+        );
+        expect(
+          stored.data.records.map(({ record }) => (record as { price?: number }).price),
+        ).toEqual([95000]);
+      }
       expect((await t.as('nobody').get(copyRoute(list.name))).statusCode).toBe(401);
     });
 

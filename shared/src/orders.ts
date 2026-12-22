@@ -239,10 +239,6 @@ export function totalOf(lines: readonly OrderLine[]): number | undefined {
 const totalMatchesLines = (one: { lines: readonly OrderLine[]; total?: number | undefined }) =>
   (one.total === undefined) === (totalOf(one.lines) === undefined);
 const TOTAL_RULE = { path: ['total'], error: 'a total exactly when every line is priced' };
-/** A note's total is the order's, so a part of a mixed order holds none; it holds one only where every line is priced. */
-const totalOnlyWherePriced = (one: { lines: readonly OrderLine[]; total?: number | undefined }) =>
-  one.total === undefined || totalOf(one.lines) !== undefined;
-const NOTE_TOTAL_RULE = { path: ['total'], error: 'a total only where every line is priced' };
 
 /** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. */
 const requantified = (line: OrderLine, quantity: number, amount: number | undefined): OrderLine => {
@@ -584,7 +580,7 @@ export const deliveryRequestSchema = z
     }),
     customer: orderCustomerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
-    /** The order's total as it was given: held exactly when every line is priced. */
+    /** The order's total as it was given: held where every line is priced, and sent without them to a person who collects but sees no price (`withheldFrom`). */
     total: z.number().int().min(1).max(TOTAL_MAX).optional(),
     madeAt: z.number(),
     deliveredAt: z.number().optional(),
@@ -602,8 +598,7 @@ export const deliveryRequestSchema = z
   .refine(
     (one) => one.state !== 'delivered' || one.deliveredAt !== undefined,
     'when it was delivered',
-  )
-  .refine(totalOnlyWherePriced, NOTE_TOTAL_RULE);
+  );
 export type DeliveryRequest = z.infer<typeof deliveryRequestSchema>;
 
 /** A customer as an order or a request kept them, with an empty phone or address filled from the
