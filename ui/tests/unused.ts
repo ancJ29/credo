@@ -14,6 +14,7 @@ export const staffCalls = {
   saveDocumentSetup: down,
   personHistory: down,
   personHistoryBy: down,
+  ownActs: down,
   checkCopies: down,
   staffCopy: down,
   customersCopy: down,

@@ -156,6 +156,8 @@ import {
   type OwnPasskeyRemovedReply,
   type OrderHistoryReply,
   orderHistoryReplySchema,
+  type OwnActsReply,
+  ownActsReplySchema,
   type OwnHistoryReply,
   ownHistoryReplySchema,
   type PersonHistoryReply,
@@ -803,6 +805,13 @@ export function createApi({
       const response = await send('GET', `${employeeRoutes.historyBy(id)}${query}`);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, ownHistoryReplySchema);
+    },
+
+    /** The last acts the signed-in person did themselves, newest first, at most ten. */
+    async ownActs(): Promise<OwnActsReply> {
+      const response = await send('GET', ROUTES.ownActs);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, ownActsReplySchema);
     },
 
     /** Removes every passkey of a person, for the root alone, and ends their sessions; the answer is

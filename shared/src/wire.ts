@@ -30,6 +30,8 @@ export const ROUTES = {
   signIn: '/api/auth/sign-in',
   signOut: '/api/auth/sign-out',
   me: '/api/auth/me',
+  /** The last acts the signed-in person did themselves: `GET`, the session's own person, no id in the address. */
+  ownActs: '/api/auth/me/acts',
   /** The first setup of a new company: `POST`, and `POST /quiet` under it (`firstSetupQuietRoute`). */
   firstSetup: '/api/first-setup',
   operatorSignOut: '/api/operator/sign-out',

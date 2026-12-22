@@ -2041,6 +2041,24 @@ describe('the API client', () => {
       ]);
     });
 
+    it('C: reads one’s own last acts from the route with no id, whole with a field more, and refuses an answer in no known shape and any other refusal', async () => {
+      const line = { id: 'a', action: 'customer.save', at: '2026-11-28T10:00:00.000Z' };
+      const { calls, api } = fake(
+        json({ lines: [line] }),
+        json({ lines: [line], next: null }),
+        json({ lines: 'none' }),
+        json({}, 401),
+      );
+
+      expect(await api.ownActs()).toEqual({ lines: [line] });
+      expect((await api.ownActs()).lines).toEqual([line]);
+      await expect(api.ownActs()).rejects.toMatchObject({ status: null });
+      await expect(api.ownActs()).rejects.toMatchObject({ status: 401 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+        Array.from({ length: 4 }, () => ['GET', '/api/auth/me/acts']),
+      );
+    });
+
     it('C: sends a company’s sign-up, a 409 being every address its name makes taken, and any other refusal an error, the 503 of a full queue among them', async () => {
       const request = { name: 'Phú Quý', contactName: 'An', contactPhone: '0901234567' };
       const { calls, api } = fake(

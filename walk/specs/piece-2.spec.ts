@@ -1152,10 +1152,21 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   }
   await at('office-10-passkey-removed');
 
-  // 12. One's own profile: the card the company keeps of her, her acts and her contact details.
-  await open(page, language, { path: '/me', as: 'EMP-0001' });
+  // 12. One's own profile: the card the company keeps of her, her contact details and her last acts. She adds a
+  // person first, in the same page (a new opening forgets what the fake logged), so the card holds that act.
+  await open(page, language, { path: '/staff/new', as: 'EMP-0001' });
+  await typed(words.addPerson.name, 'Mai Linh');
+  await typed(words.addPerson.code, 'EMP-0100');
+  await typed(words.addPerson.phone, '0909 123 456');
+  await openMore();
+  await typed(words.addPerson.note, 'Mới vào làm.');
+  await press(words.addPerson.submit);
+  await tab(words.person.tab.signIn);
+  await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
+  await userMenuRow(page, words.user.profile, true).click();
   await expect(title('Nguyễn Thị Lan')).toBeVisible();
-  await at('office-12-profile');
+  await expect(page.getByRole('heading', { name: words.history.did.create })).toBeVisible();
+  await at('office-12-profile', await historyWhen(page));
 
   // The phone's walk: a QR code opened on a phone that is signed out.
   // The person lands on the home page, blank for now; the clock is the data set's today as the other walks have it.

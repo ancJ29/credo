@@ -5,7 +5,10 @@ import {
   employeeRoutes,
   customerRoutes,
   HISTORY_PAGE,
+  OWN_ACTS,
+  ownActsReplySchema,
   ownHistoryReplySchema,
+  ROUTES,
   personActorId,
   personHistoryReplySchema,
 } from '@credo/shared';
@@ -559,5 +562,96 @@ describe('A deleted person’s history is still read, with the delete as its new
     expect(await personCalls.found(t.rootCall, person.id)).toBeUndefined();
     const page = await lines(t.rootCall, person.id);
     expect(page.lines.map((line) => line.action)).toEqual(['employee.delete', 'employee.create']);
+  });
+});
+
+describe('A person’s own last acts are the session’s own, whoever they are', () => {
+  const acts = (call: Call) => call.get(ROUTES.ownActs);
+  const read = async (call: Call) => {
+    const reply = await acts(call);
+    expect(reply.statusCode).toBe(200);
+    return ownActsReplySchema.parse(reply.json());
+  };
+
+  it('gives a person with no right at all their own acts and never another’s, the code of a record of a kind they may not open included', async () => {
+    const { t, person } = await setup();
+    const clerk = await t.staff('CLERK', {
+      own: { 'staff.canCreate': true, 'customers.canEdit': true },
+    });
+    const customer = { id: newId(), code: 'KH-1', name: 'Acme', extra: {} };
+    const { v } = await putInList(t.client, t.id, 'customers', customer);
+    expect(
+      (
+        await clerk.call.send('PUT', customerRoutes.one(customer.id), {
+          name: 'Acme 2',
+          extra: {},
+          version: v,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const added = await personCalls.added(clerk.call, { name: 'Else', code: 'EMP-7' });
+    const other = await t.staff('OTHER', { own: { 'staff.canView': true } });
+
+    const page = await read(clerk.call);
+
+    expect(page.lines.map((line) => line.action)).toEqual(['employee.create', 'customer.save']);
+    expect(page.lines[0]?.target).toBe(added.employee.employee.id);
+    expect(page.lines[1]?.ref).toMatchObject({ kind: 'customer', code: 'KH-1' });
+    expect(JSON.stringify(page)).not.toMatch(/Acme|Else|EMP-7/);
+    expect((await read(other.call)).lines).toEqual([]);
+    expect((await read(t.rootCall)).lines.map((line) => line.id)).not.toContain(page.lines[0]?.id);
+    expect(person.id).not.toBe(clerk.employee.id);
+  });
+
+  it('gives the root with no person the acts of root', async () => {
+    const { t } = await setup();
+
+    const page = await read(t.rootCall);
+
+    expect(page.lines.map((line) => line.action)).toEqual(['employee.create']);
+    expect(page.lines[0]).toHaveProperty('target');
+  });
+
+  it('answers the last ten, newest first, and reads past pages that give no line', async () => {
+    const { t } = await setup();
+    const log = (count: number, outcome: 'saved' | 'refused', from: number) =>
+      clientOf(audit).log(
+        Array.from({ length: count }, (_, index) => ({
+          clientId: t.id,
+          actorId: 'root',
+          action: 'customer.save' as const,
+          targetId: `rec-${from + index}`,
+          memo: { by: 'root', before: null, after: null, outcome },
+          timestamp: new Date(NOW + from + index).toISOString(),
+        })),
+      );
+    await log(25, 'saved', 1000);
+    await log(30, 'refused', 5000);
+
+    const page = await read(t.rootCall);
+
+    expect(page.lines).toHaveLength(OWN_ACTS);
+    expect(page.lines.every((line) => line.action === 'customer.save')).toBe(true);
+    const times = page.lines.map((line) => Date.parse(line.at));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
+  it('is refused to no one signed in, and a 503 with no log or one that fails', async () => {
+    const { t } = await setup();
+    expect((await acts(t.as(''))).statusCode).toBe(401);
+    const failing = (error: Error): ActivityClient => ({
+      ...clientOf(audit),
+      readActor: () => Promise.reject(error),
+    });
+    for (const activity of [
+      null,
+      failing(new ActivityError(500, 'broke')),
+      failing(new Error('x')),
+    ]) {
+      const again = await setup(activity);
+      const reply = await acts(again.t.rootCall);
+      expect(reply.statusCode).toBe(503);
+      expect(reply.body).not.toContain(audit.key);
+    }
   });
 });

@@ -349,6 +349,9 @@ export const personActorId = (id: string) => `employee.${id}`;
 /** The most lines a person's history shows at once; "more" asks for as many again. */
 export const HISTORY_PAGE = 20;
 
+/** The acts a person's own page lists: the last ten they did, no more and no cursor. */
+export const OWN_ACTS = 10;
+
 /** The acts a person's page names, from the log's list: what was done to the person. */
 export const PERSON_ACTIONS = [
   'employee.create',
@@ -611,6 +614,12 @@ export const ownHistoryReplySchema = z.strictObject({
   reached: z.string().optional(),
 });
 export type OwnHistoryReply = z.infer<typeof ownHistoryReplySchema>;
+
+/** The last acts the signed-in person did themselves, newest first, at most `OWN_ACTS`. */
+export const ownActsReplySchema = z.strictObject({
+  lines: z.array(ownLineSchema).max(OWN_ACTS),
+});
+export type OwnActsReply = z.infer<typeof ownActsReplySchema>;
 
 const codedSchema = z.looseObject({ code: z.string().min(1) });
 const numberedSchema = z.looseObject({

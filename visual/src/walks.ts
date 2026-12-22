@@ -2472,13 +2472,24 @@ export const WALKS: Walk[] = [
         id: 'office-12-profile',
         number: 12,
         path: 'main',
-        scene: { path: '/me', as: 'EMP-0001' },
+        scene: {
+          path: '/staff/new',
+          as: 'EMP-0001',
+          steps: [
+            ...FILLED_ADD_BY_OFFICE,
+            { press: 'addPerson.submit' },
+            { press: 'person.tab.signIn' },
+            { press: 'Nguyễn Thị Lan', text: true },
+            { press: 'user.profile' },
+            { see: 'history.did.create' },
+          ],
+        },
         sentence: {
-          en: 'My profile: the person’s own card, the acts that are theirs and their contact details',
-          vi: 'Hồ sơ của tôi: thẻ của chính người đó, các thao tác của họ và thông tin liên hệ',
+          en: 'My profile: the person’s own card, the acts that are theirs, their contact details and their ten last acts',
+          vi: 'Hồ sơ của tôi: thẻ của chính người đó, các thao tác của họ, thông tin liên hệ và mười việc làm gần nhất',
         },
         question:
-          'Is this what “My profile” should open: your card at the top, your acts, your contact details, nothing to fill in?',
+          'Is this what “My profile” should open: your card at the top, your acts, your contact details and what you did lately, nothing to fill in?',
       },
     ],
   },

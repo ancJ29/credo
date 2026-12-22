@@ -4,21 +4,27 @@ import {
   type Language,
   notNamed,
   phoneShown,
+  type Ref,
   staffConfig,
 } from '@credo/shared';
-import { Stack } from '@mantine/core';
-import { IconFingerprint, IconId, IconKey, IconPhone } from '@tabler/icons-react';
+import { Stack, Text } from '@mantine/core';
+import { IconFingerprint, IconHistory, IconId, IconKey, IconPhone } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { ActList } from '../../components/atoms/ActList';
+import { ActionButton } from '../../components/atoms/ActionButton';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { type QuickAct, QuickActs } from '../../components/atoms/QuickActs';
 import { UnitWords } from '../../components/atoms/UnitWords';
+import { FormMessage } from '../../components/molecules/FormMessage';
 import { DetailField } from '../../components/molecules/DetailField';
 import { RecordActs } from '../../components/molecules/RecordActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { mayOpen } from '../../nav';
+import { useRows } from '../../parts/PersonHistory';
 import { type PageProps, useLoad } from '../../page';
 import { DetailColumns, FieldPair } from '../../parts/DetailCards';
 import { PageShell } from '../../parts/PageShell';
@@ -48,8 +54,8 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
   const { user, api } = page;
   const phone = usePhone();
   const navigate = useNavigate();
-  // A root with no person record has no row in the copy: it is not asked for.
-  const copy = useStaff(page, { enabled: hasRecord(user) });
+  // The copy is asked for everyone: the acts name the people they were done to from it.
+  const copy = useStaff(page);
   const doc = mineOf(copy.data?.people ?? [], user) ?? null;
   const setup = copy.data?.setup ?? null;
   const employee = doc?.employee ?? null;
@@ -62,7 +68,12 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
     async () => (photoWanted ? await api.getPhoto(employee.id) : null),
     page,
   );
+  // A root with no person record has no row in the copy: her head draws at once.
   const status = hasRecord(user) ? copy.status : 'ready';
+  const recent = useLoad(['own-acts'], () => api.ownActs(), page);
+  const rowsOf = useRows(page.today());
+  const people = copy.data?.people ?? [];
+  const nameOf = (id: string) => people.find((doc) => doc.employee.id === id)?.employee ?? null;
 
   const code = employee ? codeOrNotNamed(employee, t('staffNames.notNamed')) : '';
   const short = employee && fields?.shortName ? shortNameShown(employee) : '';
@@ -144,6 +155,51 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
           .filter((pair) => pair.length > 0)
       : [];
 
+  // A record's page is a link only where this person may open that kind of record (the server names a
+  // record's code wherever they made the act); a delivery they cannot open as the office leads to their own.
+  const refTo = ({ kind, id, day }: Ref) => {
+    switch (kind) {
+      case 'order':
+        return mayOpen(user, 'orders') ? `/orders/${id}` : undefined;
+      case 'delivery':
+        if (mayOpen(user, 'deliveries')) return `/deliveries/${id}`;
+        return mayOpen(user, 'my-deliveries') ? `/my-deliveries/${id}` : undefined;
+      case 'driverDay':
+        return mayOpen(user, 'deliveries') ? `/deliveries/${day}/drivers/${id}` : undefined;
+      case 'customer':
+        return mayOpen(user, 'customers') ? `/customers/${id}` : undefined;
+      case 'product':
+        return mayOpen(user, 'products') ? `/products/${id}` : undefined;
+      default:
+        return undefined;
+    }
+  };
+  const lines = recent.data?.lines ?? [];
+  let recentBody: ReactNode;
+  if (recent.status === 'failed') {
+    recentBody = (
+      <Stack gap="sm" align="flex-start">
+        <FormMessage kind="error">{t('history.failed')}</FormMessage>
+        <ActionButton meaning="other" onClick={recent.reload}>
+          {t('common.retry')}
+        </ActionButton>
+      </Stack>
+    );
+  } else if (recent.status === 'loading' || copy.status === 'loading') {
+    recentBody = <Text c="dimmed">{t('common.loading')}</Text>;
+  } else if (lines.length === 0) {
+    recentBody = <Text c="dimmed">{t('history.empty')}</Text>;
+  } else {
+    recentBody = (
+      <ActList acts={rowsOf(lines, nameOf, { ref: refTo, person: mayOpen(user, 'staff') })} />
+    );
+  }
+  const recentCard = (
+    <SectionCard record icon={<IconHistory size={ICON_SIZES.inline} />} title={t('user.recent')}>
+      {recentBody}
+    </SectionCard>
+  );
+
   const contactCard = contacts.length > 0 && (
     <SectionCard record icon={<IconPhone size={ICON_SIZES.inline} />} title={t('person.contacts')}>
       <FieldPair>
@@ -183,11 +239,20 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
         <Stack gap={0}>
           {contactCard}
           {personalCard}
+          {recentCard}
         </Stack>
       ) : (
-        (contactCard || personalCard) && (
-          <DetailColumns main={contactCard} side={personalCard || undefined} />
-        )
+        <DetailColumns
+          main={
+            (contactCard || personalCard) && (
+              <Stack gap="lg">
+                {contactCard}
+                {personalCard}
+              </Stack>
+            )
+          }
+          side={recentCard}
+        />
       )}
     </PageShell>
   );
