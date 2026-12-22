@@ -1,4 +1,4 @@
-import { type ConfigDoc, NO_PICTURES, type TenantConfig } from '@credo/shared';
+import { type ConfigDoc, NO_PICTURES, STARTING_SHOWN, type TenantConfig } from '@credo/shared';
 import { DEMO_ORDERS, demoId } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -547,6 +547,24 @@ describe('the app', () => {
       '/password',
       '/passkeys',
     ]);
+  });
+
+  it('Where credo opens Branding alone, Settings is Branding at once: no way back from 768, More before its title on a phone', async () => {
+    const alone = { getConfig: () => Promise.resolve({ ...doc, shown: STARTING_SHOWN }) };
+    const main = () => within(document.querySelector('main')!);
+    atWidth('wide');
+    const wide = setup(alone, signedIn, '/settings');
+    await screen.findByLabelText(labelled(words.settings.name));
+    expect(
+      main().getByRole('heading', { level: 2, name: words.settings.group.branding.name }),
+    ).toBeTruthy();
+    expect(main().queryByRole('link', { name: words.settings.title })).toBeNull();
+    wide.unmount();
+
+    atWidth('phone');
+    setup(alone, signedIn, '/settings');
+    await screen.findByLabelText(labelled(words.settings.name));
+    expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
   });
 
   it('Where the company has the passkey off, More at a phone lists the password and no passkey', async () => {

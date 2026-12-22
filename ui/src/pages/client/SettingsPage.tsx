@@ -3,7 +3,8 @@ import { Navigate, useLocation } from 'react-router';
 import { type Api } from '../../api';
 import { refusal, type PageProps } from '../../page';
 import { companyCalls, SavedSettings } from '../../parts/SavedSettings';
-import { groupAt, settingsAddress } from '../../settingsGroups';
+import { OnlySection } from '../../parts/sectionBack';
+import { groupAt, openGroups, settingsAddress } from '../../settingsGroups';
 
 type Props = {
   api: Api;
@@ -30,6 +31,10 @@ export function SettingsPage({ api, code, doc, onDoc, onSignedOut, onForbidden, 
     (group !== null && shown[group] === false)
   )
     return <Navigate to={settingsAddress()} replace />;
+  // One section open for this person: Settings is that section, so the landing is never drawn and the browser's back never returns to it.
+  const open = openGroups(shown, apart?.user);
+  if (group === null && open.length === 1)
+    return <Navigate to={settingsAddress(open[0].id)} replace />;
   /** The settings read again and kept: what it read, or null where the read failed (a 401 signs out). */
   const check = async () => {
     try {
@@ -50,17 +55,19 @@ export function SettingsPage({ api, code, doc, onDoc, onSignedOut, onForbidden, 
     },
   };
   return (
-    <SavedSettings
-      calls={companyCalls(api)}
-      code={code}
-      group={group}
-      doc={doc}
-      onDoc={onDoc}
-      check={check}
-      onSignedOut={onSignedOut}
-      onForbidden={onForbidden}
-      apart={staffApart}
-      shown={shown}
-    />
+    <OnlySection value={open.length === 1}>
+      <SavedSettings
+        calls={companyCalls(api)}
+        code={code}
+        group={group}
+        doc={doc}
+        onDoc={onDoc}
+        check={check}
+        onSignedOut={onSignedOut}
+        onForbidden={onForbidden}
+        apart={staffApart}
+        shown={shown}
+      />
+    </OnlySection>
   );
 }

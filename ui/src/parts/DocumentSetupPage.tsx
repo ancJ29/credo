@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { settingsAddress } from '../settingsGroups';
 import { useSave } from '../useSave';
 import { DeliveryDrivers } from './DeliveryDrivers';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
+import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
 
 /** The root's page for how a kind's code is made, in Settings: it keeps its own record and saves on its own
@@ -30,10 +30,7 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
           ? 'failed'
           : write.outcome.kind;
   const doc = loaded.data;
-  const head = {
-    title: t(`settings.group.${kind}.name`),
-    back: { href: settingsAddress(), children: t('settings.title') },
-  };
+  const head = { title: t(`settings.group.${kind}.name`), back: useSectionBack() };
 
   async function save(setup: SaveDocumentSetupRequest['setup'], version: string) {
     setSaid(null);

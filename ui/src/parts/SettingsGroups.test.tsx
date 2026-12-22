@@ -1,4 +1,4 @@
-import { NO_PICTURES, type TenantConfig, type UserView } from '@credo/shared';
+import { NO_PICTURES, SHOWN_GROUPS, type TenantConfig, type UserView } from '@credo/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -11,6 +11,8 @@ import {
   groupAt,
   isDirty,
   isSaved,
+  openGroups,
+  SECTIONS,
   settingsAddress,
   withGroup,
 } from '../settingsGroups';
@@ -91,19 +93,55 @@ const cards = () => screen.getAllByRole('link');
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the ten groups in order, the first two ready under Company, Prices and Stock ready under Operations, and Staff, Customers, Orders, Delivery requests, Products and Statuses keeping their own records', () => {
+  it('holds the ten groups in the human’s order and four headings, Branding, Languages, Prices and Stock ready and the six others keeping their own records', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
-      ['staff', 'business', 'apart'],
-      ['customers', 'business', 'apart'],
-      ['orders', 'business', 'apart'],
-      ['deliveries', 'business', 'apart'],
-      ['products', 'business', 'apart'],
-      ['prices', 'business', 'ready'],
-      ['stock', 'business', 'ready'],
-      ['flow', 'business', 'apart'],
+      ['staff', 'people', 'apart'],
+      ['customers', 'people', 'apart'],
+      ['orders', 'orders', 'apart'],
+      ['deliveries', 'orders', 'apart'],
+      ['flow', 'orders', 'apart'],
+      ['products', 'products', 'apart'],
+      ['prices', 'products', 'ready'],
+      ['stock', 'products', 'ready'],
     ]);
+    expect(SECTIONS.map(({ section }) => section)).toEqual([
+      'company',
+      'people',
+      'orders',
+      'products',
+    ]);
+  });
+
+  it('holds the same ten sections as shared’s ticks, so one added there without its entry fails here', () => {
+    expect(GROUPS.map((group) => group.id).sort()).toEqual([...SHOWN_GROUPS].sort());
+  });
+
+  it('opens for a person the sections the ticks leave on, the apart ones for those allowed, in the list’s order', () => {
+    const ids = (shown?: Parameters<typeof openGroups>[0], who?: UserView) =>
+      openGroups(shown, who).map((group) => group.id);
+    const closed = Object.fromEntries(SHOWN_GROUPS.map((id) => [id, false])) as Record<
+      (typeof SHOWN_GROUPS)[number],
+      boolean
+    >;
+
+    // no one signed in: the four that save the settings
+    expect(ids()).toEqual(['branding', 'languages', 'prices', 'stock']);
+    expect(ids(undefined, ROOT)).toEqual(GROUPS.map((group) => group.id));
+    // a person who may edit the settings and is not the root: the four, where ticked
+    expect(
+      ids(
+        { ...closed, branding: true, stock: true },
+        {
+          name: 'Hạnh',
+          root: false,
+          permissions: { 'settings.canEdit': true },
+        },
+      ),
+    ).toEqual(['branding', 'stock']);
+    expect(ids({ ...closed, flow: true, orders: true }, ROOT)).toEqual(['orders', 'flow']);
+    expect(ids(closed, ROOT)).toEqual([]);
   });
 
   it('makes every address in one helper, and reads a group back from its address only', () => {
@@ -145,13 +183,12 @@ describe('the one list of groups', () => {
 });
 
 describe('the landing', () => {
-  it('has two headings and a card a group, in order, each a link to its address, in both languages', () => {
+  it('has one group of rows with no heading for the four sections no one signed in is given, in order, each a link to its address, in both languages', () => {
     const { unmount } = page({ group: null });
 
     expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: words.groupsCompany })).toBeTruthy();
-    // Operations holds the prices' card for everyone, and Staff and Customers for those they allow: no one is given here
-    expect(screen.getByRole('heading', { level: 3, name: words.groupsOperations })).toBeTruthy();
+    // four are open: one plain group, the headings come with five
+    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
     expect(cards().map((card) => card.getAttribute('href'))).toEqual([
       settingsAddress('branding'),
       settingsAddress('languages'),
@@ -276,9 +313,9 @@ describe('the landing', () => {
     expect(cards().map((one) => one.getAttribute('href'))).toEqual([
       '/settings/orders',
       '/settings/deliveries',
+      '/settings/flow',
       '/settings/prices',
       '/settings/stock',
-      '/settings/flow',
     ]);
   });
 });

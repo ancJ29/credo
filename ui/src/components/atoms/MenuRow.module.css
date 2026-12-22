@@ -53,3 +53,42 @@
   flex-direction: column;
   min-width: 0;
 }
+
+/* A row that is a tick: the whole row is the label of its checkbox, never under the press size. */
+.tick {
+  min-height: var(--credo-press);
+  cursor: pointer;
+}
+
+/* A row of a settings list: one height for every row, that of a row with a grey line (12 px above and below, the name's line and the grey line's, 3 times the menu size), so a name with no line is centred in it and the height grows with the text size. */
+.even {
+  min-height: calc(24px + var(--credo-menu-size) * 3);
+}
+
+/* A row that is a danger: its icon and its name in the danger tone; the grey line and the arrow keep their own. */
+.danger {
+  color: var(--mantine-color-danger-text);
+}
+
+/* The name and the tag beside it: the tag wraps under a long name before the name is cut. */
+.named {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+/* The grey line with a colour before it. */
+.value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { MenuRow } from './MenuRow';
+import { Tag } from './Tag';
 
 /** The path the router is at. */
 function Here() {
@@ -98,5 +99,112 @@ describe('MenuRow', () => {
 
     await userEvent.click(row);
     expect(screen.getByTestId('here').textContent).toBe('/deliveries/2026-11-04/gh-1');
+  });
+
+  it('a row given none of the settings list’s options draws exactly as it did: no tag, no colour, no class of theirs', () => {
+    draw(
+      <MenuRow icon={IconSettings} to="/settings/more" line="Grey">
+        Settings
+      </MenuRow>,
+    );
+
+    const row = screen.getByRole('link', { name: /Settings/ });
+    expect(row.className).not.toMatch(/even|danger|tick/);
+    expect(row.children[1].children).toHaveLength(2);
+    expect(row.children[1].children[0].tagName.toLowerCase()).toBe('span');
+    expect(row.children[1].children[0].children).toHaveLength(0);
+    expect(row.querySelector('[class*="value"]')).toBeNull();
+    expect(row.querySelector('input')).toBeNull();
+  });
+
+  it('a tag stands beside the name, in the name’s own block, with the grey line under both', () => {
+    draw(
+      <MenuRow to="/settings/branding" tag={<Tag>Root</Tag>} line="Minh Phát">
+        Branding
+      </MenuRow>,
+    );
+
+    const row = screen.getByRole('link', { name: /Branding/ });
+    const [name, line] = row.children[0].children;
+    expect(name.className).toContain('named');
+    expect(name.children[0].textContent).toBe('Branding');
+    expect(name.children[1].textContent).toBe('Root');
+    expect(line.textContent).toBe('Minh Phát');
+  });
+
+  it('a tag with no grey line is the name’s block alone', () => {
+    draw(
+      <MenuRow to="/settings/branding" tag={<Tag>Root</Tag>}>
+        Branding
+      </MenuRow>,
+    );
+
+    expect(screen.getByRole('link').children[0].textContent).toBe('BrandingRoot');
+  });
+
+  it('a colour is drawn before the grey line, and none where the row has no line', () => {
+    const { container, unmount } = draw(
+      <MenuRow to="/a" swatch="#123456" line="Teal">
+        Branding
+      </MenuRow>,
+    );
+    const dot = container.querySelector('[style*="rgb(18, 52, 86)"]')!;
+    expect(dot.getAttribute('aria-hidden')).toBe('true');
+    expect(dot.nextElementSibling?.textContent).toBe('Teal');
+    unmount();
+
+    const bare = draw(
+      <MenuRow to="/a" swatch="#123456">
+        Branding
+      </MenuRow>,
+    );
+    expect(bare.container.querySelector('[style*="rgb(18, 52, 86)"]')).toBeNull();
+  });
+
+  it('a danger row is marked, and an even row too, each by a class of its own', () => {
+    draw(
+      <>
+        <MenuRow to="/a" danger>
+          Delete
+        </MenuRow>
+        <MenuRow to="/b" even>
+          Even
+        </MenuRow>
+      </>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Delete' }).className).toContain('danger');
+    expect(screen.getByRole('link', { name: 'Delete' }).className).not.toContain('even');
+    expect(screen.getByRole('link', { name: 'Even' }).className).toContain('even');
+    expect(screen.getByRole('link', { name: 'Even' }).className).not.toContain('danger');
+  });
+
+  it('a tick row is the label of its checkbox, named by its words alone, in the arrow’s place, with no grey line', async () => {
+    const change = vi.fn();
+    draw(
+      <MenuRow icon={IconSettings} tick={{ on: false, onChange: change }} line="not drawn" to="/a">
+        Branding
+      </MenuRow>,
+    );
+
+    const box = screen.getByRole('checkbox', { name: 'Branding' });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByText('not drawn')).toBeNull();
+    expect(box.closest('label')?.className).toContain('tick');
+    expect(screen.queryByRole('link')).toBeNull();
+
+    // pressing the row anywhere ticks it
+    await userEvent.click(screen.getByText('Branding'));
+    expect(change).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('a ticked row reads as ticked, and unticking says so', async () => {
+    const change = vi.fn();
+    draw(<MenuRow tick={{ on: true, onChange: change }}>Languages</MenuRow>);
+
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Languages' });
+    expect(box.checked).toBe(true);
+    await userEvent.click(box);
+    expect(change).toHaveBeenCalledExactlyOnceWith(false);
   });
 });

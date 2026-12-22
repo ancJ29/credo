@@ -658,10 +658,11 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings' },
         sentence: {
-          en: 'Settings: every group as a card, each opening its own page',
-          vi: 'Cài đặt: mỗi nhóm một thẻ, mỗi thẻ mở trang riêng của nhóm',
+          en: 'Settings: the sections as plain rows in four groups, two to a line from 768, each opening its own page',
+          vi: 'Cài đặt: các mục là hàng đơn giản trong bốn nhóm, từ 768 hai hàng một dòng, mỗi hàng mở trang riêng của nó',
         },
-        question: 'Does Settings now open on a page of cards, with each group on its own page?',
+        question:
+          'Does Settings now open on four groups of plain rows, each row opening its own page?',
       },
       {
         id: '24-save-bar',
