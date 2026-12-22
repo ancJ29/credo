@@ -7,6 +7,7 @@ import {
   savedCustomerSchema,
 } from '@credo/shared';
 import { seedFields } from './seed-fields';
+import { holdsOwn, ownLine } from './seed-own';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /**
@@ -35,7 +36,13 @@ export async function seedCustomers(ctx: SeedCtx): Promise<void> {
   let added = 0;
   let held = 0;
   if (!check) tally.customers = 0;
-  for (const customer of kind.customers.records) {
+  // a company with a customer the kind does not name keeps its own: none of the kind's are added
+  const own = holdsOwn(
+    data.records.map(({ record }) => record.code),
+    kind.customers.records.map((customer) => customer.code),
+  );
+  if (own) out(ownLine('customers'));
+  for (const customer of own ? [] : kind.customers.records) {
     if (codes.has(normaliseEmployeeCode(customer.code))) {
       held += 1;
       continue;
@@ -70,6 +77,7 @@ export async function seedCustomers(ctx: SeedCtx): Promise<void> {
     out(`added ${customer.code} ${customer.name}`);
   }
   if (leftOut) out("left out: the kind's own fields of customers (the company does not have them)");
+  if (own) return;
   out(
     added === 0
       ? `nothing to add: all ${held} customers are there`

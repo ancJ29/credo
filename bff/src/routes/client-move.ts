@@ -28,7 +28,12 @@ type Deps = {
   boxStorage: (box: string) => CStorageClient | undefined;
   now: () => number;
   /** The fresh touch for an act, or a 403. */
-  confirmed: (operator: { id: string }, act: ConfirmAct, confirm: Confirmation) => Promise<void>;
+  confirmed: (
+    operator: { id: string },
+    act: ConfirmAct,
+    confirm: Confirmation,
+    on?: string,
+  ) => Promise<void>;
 };
 
 /**
@@ -82,7 +87,7 @@ export function registerMoveClientRoutes(
           request.log.warn({ box: body.to }, 'a box did not answer its status');
           throw new HttpError(503, 'Service unavailable');
         }
-        await confirmed(operator, 'move-client', body.confirm);
+        await confirmed(operator, 'move-client', body.confirm, request.params.code);
         if ((await beginMove(deps, body.to)) === 'moved')
           throw new HttpError(409, 'The client changed');
         entry.saved({ code: code.data, step: 'mark', from: here, to: body.to }, null);

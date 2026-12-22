@@ -59,7 +59,7 @@ async function setup(options: Options = {}, wrapMore?: (client: CStorageClient) 
   await seedSettings(t.client, id);
   const keys = recordKeys.tenant(id);
   const asRoot = scoped(t.app, CODE);
-  const touch = () => touchFor(t, op.authId, op.authenticator, 'delete-client');
+  const touch = () => touchFor(t, op.authId, op.authenticator, 'delete-client', {}, CODE);
   const press = async ({
     code = CODE,
     headers = withAuth(op.authId),
@@ -484,15 +484,44 @@ describe('Deleting a client needs the operator, the client’s code and the fres
     t.calls.wrote.length = 0;
     t.calls.removed.length = 0;
 
+    const forAnother = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'delete-client',
+      {},
+      'other-co',
+    );
     const forAdd = await touchFor(t, t.op.authId, t.op.authenticator, 'add');
-    const theirs = await touchFor(t, stranger.authId, stranger.authenticator, 'delete-client');
-    const forgery = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-client', {
-      tamper: true,
-    });
-    const unverified = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-client', {
-      verified: false,
-    });
-    for (const confirm of [forAdd, theirs, forgery, unverified]) {
+    const theirs = await touchFor(
+      t,
+      stranger.authId,
+      stranger.authenticator,
+      'delete-client',
+      {},
+      CODE,
+    );
+    const forgery = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'delete-client',
+      {
+        tamper: true,
+      },
+      CODE,
+    );
+    const unverified = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'delete-client',
+      {
+        verified: false,
+      },
+      CODE,
+    );
+    for (const confirm of [forAdd, forAnother, theirs, forgery, unverified]) {
       expect((await t.press({ payload: { confirm } })).statusCode).toBe(403);
     }
 

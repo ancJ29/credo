@@ -124,9 +124,11 @@ export async function touchFor(
   authenticator: SoftwareAuthenticator,
   act: ConfirmAct,
   claim: Parameters<SoftwareAuthenticator['authenticate']>[1] = {},
+  on?: string,
 ) {
+  const body = on === undefined ? { act } : { act, on };
   const reply = optionsReplySchema.parse(
-    (await post(t.app, '/api/operator/passkeys/confirm-options', { act }, authId)).json(),
+    (await post(t.app, '/api/operator/passkeys/confirm-options', body, authId)).json(),
   );
   return { token: reply.token, response: authenticator.authenticate(reply.options, claim) };
 }

@@ -88,16 +88,35 @@ describe('seed: the staff area', () => {
     expect(out.at(-1)).toBe(`people: ${ALL.length} added, 0 already there`);
   });
 
-  it('a company with its own numbering holds a person by name as well', async () => {
+  it('a company with a person of its own, numbered its own way, gets none of the kind’s people and it is said', async () => {
     const lan = DEMO_EMPLOYEES[0];
     const state = app({
       setup: { ...emptySetup(), numbering: { prefix: 'NV', digits: 3 } },
       version: 'v1',
       employees: [{ ...lan, id: newId(), code: 'NV001', name: ` ${lan.name.toUpperCase()} ` }],
     });
+    const { status, out } = await run(state);
+    expect(status).toBe(0);
+    expect(out).toContain("people: the company keeps its own, so none of the kind's are added");
+    expect(state.employees.map((p) => p.code)).toEqual(['NV001']);
+    expect(state.calls).not.toContain('POST /api/employees');
+  });
+
+  it('a company with one person of its own still gets the kind’s departments and positions, and --check says the same of its people', async () => {
+    const own = { ...DEMO_EMPLOYEES[0], id: newId(), code: 'REAL-1', name: 'A real person' };
+    const state = app({ employees: [own] });
+    const checked = await run(state, {}, ['--areas', 'staff', '--check']);
+    expect(checked.out).toContain(
+      "people: the company keeps its own, so none of the kind's are added",
+    );
+    expect(checked.out.some((line) => line.startsWith('would add ') && line.includes('NV'))).toBe(
+      false,
+    );
+    expect(state.setup.departments).toEqual([]);
     const { out } = await run(state);
-    expect(out.at(-1)).toBe(`people: ${ALL.length - 1} added, 1 already there`);
-    expect(state.employees.map((p) => p.code)).not.toContain(lan.code);
+    expect(out.some((line) => line.startsWith('setup: added the department'))).toBe(true);
+    expect(out).toContain("people: the company keeps its own, so none of the kind's are added");
+    expect(state.employees).toEqual([own]);
   });
 
   it('a wrong password is a refusal with its status, and nothing is added', async () => {
