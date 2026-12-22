@@ -177,6 +177,8 @@ export const vi: Dictionary = {
     groupsProducts: 'Sản phẩm và tồn kho',
     rootTag: 'Root',
     unsaved: '● Chưa lưu',
+    foldPictures: '{{count}} trên 4 ảnh đã tải lên',
+    foldFrame: 'Màu {{colour}} · {{count}} trên 3 tùy chọn bật',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (mặc định)',
     group: {
@@ -670,6 +672,12 @@ export const vi: Dictionary = {
     },
   },
   setup: {
+    foldDepartments: '{{count}} phòng ban',
+    foldDepartmentsOne: '{{count}} phòng ban',
+    foldPositions: '{{count}} vị trí',
+    foldPositionsOne: '{{count}} vị trí',
+    foldFields: '{{count}} trường',
+    foldFieldsOne: '{{count}} trường',
     departments: 'Phòng ban',
     positions: 'Vị trí',
     name: 'Tên',

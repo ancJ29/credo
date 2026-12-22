@@ -1,7 +1,7 @@
 import { pricesOn, stockOn, type TenantConfig } from '@credo/shared';
 import { Stack, Switch } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import type { GroupPageProps } from '../groupPage';
 import { ChangedField } from './ChangedField';
 import classes from './settings.module.css';

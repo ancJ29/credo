@@ -177,6 +177,8 @@ export const en = {
     groupsProducts: 'Products and stock',
     rootTag: 'Root',
     unsaved: '● Unsaved',
+    foldPictures: '{{count}} of 4 images uploaded',
+    foldFrame: 'Color {{colour}} · {{count}} of 3 options on',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',
     group: {
@@ -668,6 +670,12 @@ export const en = {
     },
   },
   setup: {
+    foldDepartments: '{{count}} departments',
+    foldDepartmentsOne: '{{count}} department',
+    foldPositions: '{{count}} positions',
+    foldPositionsOne: '{{count}} position',
+    foldFields: '{{count}} fields',
+    foldFieldsOne: '{{count}} field',
     departments: 'Departments',
     positions: 'Positions',
     name: 'Name',

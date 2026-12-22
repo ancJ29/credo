@@ -407,6 +407,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // B2. The person's fields, the company's own fields and the numbering: one more field added.
     await open(page, language, { path: '/settings/staff' });
     await expect(title(words.settings.group.staff.name)).toBeVisible();
+    await unfold(words.setup.ownTitle);
     await press(words.setup.ownAdd);
     // the new field's row is the one open: its key is the one such box on the page
     await expect(page.getByLabel(exactly(words.setup.ownKey))).toHaveCount(1);

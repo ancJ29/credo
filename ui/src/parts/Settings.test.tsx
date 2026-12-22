@@ -621,6 +621,7 @@ describe('Settings', () => {
       />,
     );
 
+    await userEvent.click(await screen.findByRole('button', { name: words.pictures }));
     const remove = await screen.findByRole('button', { name: words.logoRemove });
     expect(remove.textContent).toBe(words.pictureRemoveShort);
     expect(remove.getAttribute('data-meaning')).toBe('quietDanger');
@@ -964,6 +965,51 @@ const onPhone = async (test: () => Promise<void>) => {
   }
 };
 
+describe('Settings, Branding on a phone folds its three sections', () => {
+  it('draws Name and description, Images and Color and layout as closed folds, each with its grey line of what it holds', async () => {
+    await onPhone(async () => {
+      draw(
+        <Settings
+          {...props({ pictures: { ...NO_PICTURES, logo: { address: '/api/a', version: 't' } } })}
+        />,
+      );
+
+      const identity = await screen.findByRole('button', { name: words.identity });
+      expect(identity.getAttribute('aria-expanded')).toBe('false');
+      expect(identity.textContent).toContain(`${config.name} · ${config.colour}`);
+      const pictures = screen.getByRole('button', { name: words.pictures });
+      expect(pictures.getAttribute('aria-expanded')).toBe('false');
+      expect(pictures.textContent).toContain('1 of 4 images uploaded');
+      const frame = screen.getByRole('button', { name: words.frame });
+      expect(frame.getAttribute('aria-expanded')).toBe('false');
+      expect(frame.textContent).toContain(`Color ${config.colour} · 0 of 3 options on`);
+
+      await userEvent.click(identity);
+      expect(await screen.findByLabelText(new RegExp(words.name))).toBeTruthy();
+    });
+  });
+
+  it('opens the Images fold, and keeps it open, when a picture says it was refused', async () => {
+    await onPhone(async () => {
+      const shown = draw(<Settings {...props()} />);
+      const fold = async () => screen.findByRole('button', { name: words.pictures });
+      expect((await fold()).getAttribute('aria-expanded')).toBe('false');
+      shown.rerender(
+        <Settings {...props({ pictureOutcome: { kind: 'logo', outcome: 'refused' } })} />,
+      );
+      await waitFor(async () => expect((await fold()).getAttribute('aria-expanded')).toBe('true'));
+      shown.rerender(<Settings {...props()} />);
+      expect((await fold()).getAttribute('aria-expanded')).toBe('true');
+    });
+  });
+
+  it('draws the same three sections, with no fold, from 768', async () => {
+    draw(<Settings {...props()} />);
+    expect(await screen.findByRole('heading', { name: words.identity })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.identity })).toBeNull();
+  });
+});
+
 describe('Settings, Branding as the B mock draws it', () => {
   const marks = () => screen.queryAllByText(words.edited);
 
@@ -1028,6 +1074,7 @@ describe('Settings, Branding as the B mock draws it', () => {
     await onPhone(async () => {
       draw(<Settings {...props()} />);
 
+      await userEvent.click(await screen.findByRole('button', { name: words.pictures }));
       expect((await screen.findByRole('button', { name: words.logoChoose })).textContent).toBe(
         words.pictureChooseShort,
       );

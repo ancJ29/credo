@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
@@ -60,6 +61,21 @@ describe('a client’s departments and positions, set by the operator in its roo
     expect(items?.getAttribute('href')).toBe(`${PATH.replace('staff-setup', 'staff')}`);
     expect(items?.textContent).toContain(words.setup.fieldPhoto.replaceAll(' ', '\u00a0'));
     expect(screen.queryByText(/Enabled by Credo/)).toBeNull();
+  });
+
+  it('on a phone folds its departments, positions, fields and numbering, each closed with its line, and leaves the first section, a link, as it is', async () => {
+    atWidth('phone');
+    open();
+
+    const departments = await screen.findByRole('button', { name: words.setup.departments });
+    expect(departments.getAttribute('aria-expanded')).toBe('false');
+    expect(departments.textContent).toMatch(/\d+ departments/);
+    for (const name of [words.setup.positions, words.setup.ownTitle, words.setup.numberingTitle]) {
+      expect(screen.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(screen.queryByRole('button', { name: words.setup.extraTitle })).toBeNull();
+    await user.click(departments);
+    expect(await opened('Kho')).toBeTruthy();
   });
 
   it('draws no Root tag where the root may not set staff, and its row says nothing of the items where their read fails', async () => {
