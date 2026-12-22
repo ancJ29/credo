@@ -23,6 +23,7 @@ describe('seed: the customers area', () => {
     expect(out.at(-1)).toBe(`customers: ${DEMO_CUSTOMERS.length} added, 0 already there`);
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/customer-setup',
       'PUT /api/customer-setup',
       'GET /api/copies/customers',
@@ -33,7 +34,7 @@ describe('seed: the customers area', () => {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[4])).toEqual({
+    expect(JSON.parse(state.bodies[5])).toEqual({
       code: 'KH-001',
       name: DEMO_CUSTOMERS[0].name,
       extra: DEMO_CUSTOMERS[0].extra,
@@ -200,6 +201,7 @@ describe('seed: the customers area', () => {
     expect(out.at(-1)).toBe('check: nothing was added');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/customer-setup',
       'GET /api/copies/customers',
       'POST /api/auth/sign-out',

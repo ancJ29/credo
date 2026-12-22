@@ -33,6 +33,7 @@ describe('seed: the products area', () => {
     expect(out.at(-1)).toBe(`products: ${DEMO_PRODUCTS.length} added, 0 already there`);
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/product-setup',
       'PUT /api/product-setup',
       'GET /api/copies/products',
@@ -46,7 +47,7 @@ describe('seed: the products area', () => {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name, the unit, the price, whether it is stocked and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[5])).toEqual({
+    expect(JSON.parse(state.bodies[6])).toEqual({
       code: 'DV-001',
       name: DEMO_PRODUCTS[0].name,
       unit: 'chuyến',
@@ -198,6 +199,7 @@ describe('seed: the products area', () => {
     expect(out.at(-1)).toBe('check: nothing was added');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/product-setup',
       'GET /api/copies/products',
       'GET /api/config',

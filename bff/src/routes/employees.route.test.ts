@@ -1299,7 +1299,10 @@ describe('A list or a setup that does not parse is a 500 that names its kind and
     expect(answer.json()).toEqual({ error: 'Internal error' });
     const log = lines.filter((line) => line.includes('request failed')).join('\n');
     expect(log).toContain('the staff record does not parse');
-    expect(log).not.toContain(t.id);
+    // every line of a company's call names the company's id in its `company` field (watch-calls); the id
+    // appears nowhere else, so it is no part of a key the log holds
+    expect(log.replaceAll(`"company":"${t.id}"`, '')).not.toContain(t.id);
+    expect(log).not.toContain(t.keys.employees);
     expect(log).not.toContain(employee.id);
   });
 

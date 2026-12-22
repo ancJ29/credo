@@ -81,7 +81,7 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     expect((await api.deliveriesCopy('2026-01-01', '')).version).toBe('');
   });
 
-  it('keeps the stored price in a save by who is sent none, and refuses a body that names a price, an add or a save, 403', async () => {
+  it('keeps the stored price in a save by who is sent none, and refuses a save that names a price, 403, and takes an add that names one', async () => {
     const { api, as } = shop('fake.session');
     const warehouseId = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0004')!.id;
     const read = await personOf(api, warehouseId);
@@ -99,9 +99,12 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
     expect(
       await status(api.saveProduct(held.record.id, { ...values, version: held.v, price: 1 })),
     ).toBe(403);
-    expect(await status(api.addProduct({ ...values, code: 'VT-99', price: 5000 }))).toBe(403);
+    // an add names the new product's price as the back end takes it, and is answered without it
+    const added = await api.addProduct({ ...values, code: 'VT-99', price: 5000 });
+    if (added.kind !== 'added') throw new Error('added');
+    expect(added.doc.record).not.toHaveProperty('price');
     // prices are required by the company: an add that names none is refused as it was
-    expect(await status(api.addProduct({ ...values, code: 'VT-99' }))).toBe(400);
+    expect(await status(api.addProduct({ ...values, code: 'VT-98' }))).toBe(400);
     const saved = await api.saveProduct(held.record.id, { ...values, version: held.v });
     expect(saved.kind).toBe('saved');
     if (saved.kind !== 'saved') throw new Error('saved');

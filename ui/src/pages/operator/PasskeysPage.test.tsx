@@ -102,7 +102,7 @@ describe('the operator’s own passkeys', () => {
     await userEvent.click(screen.getByRole('button', { name: words.passkey.add }));
 
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1 + 3));
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('add');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('add', undefined);
     expect(api.operatorPasskeyAddOptions).toHaveBeenCalledOnce();
     expect(api.operatorPasskeyAdd).toHaveBeenCalledOnce();
     const sent = api.operatorPasskeyAdd.mock.calls[0]?.[0];
@@ -166,7 +166,7 @@ describe('the operator’s own passkeys', () => {
     await confirmRemoval();
 
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('remove');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('remove', undefined);
     expect(api.operatorPasskeyRemove).not.toHaveBeenCalled();
     expect(api.operatorPasskeyAddOptions).not.toHaveBeenCalled();
     expect(screen.getAllByRole('row')).toHaveLength(1 + 2);
@@ -212,7 +212,7 @@ describe('the operator’s own passkeys', () => {
 
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1 + 1));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledWith('remove');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledWith('remove', undefined);
     expect(api.operatorPasskeyRemove).toHaveBeenCalledExactlyOnceWith(
       DEMO_PASSKEYS[0]?.id,
       expect.objectContaining({ token: 'fake.token' }),
