@@ -199,6 +199,35 @@ describe('An order’s goods under a company’s table', () => {
   });
 });
 
+describe('An order’s goods while the company keeps no stock', () => {
+  const setStock = async (s: Awaited<ReturnType<typeof stockTenant>>, stock: boolean) =>
+    await putPart(s.w.t.client, s.w.t.id, 'config', { ...startingConfig('Acme'), stock });
+
+  it('stock-steps#1: a confirm and a delivery move no figure and file no change, and the table stays stored', async () => {
+    const s = await stockTenant(DEMO_OWN_STATUSES);
+    await setStock(s, false);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    expect(await s.figures()).toEqual([10, 0]);
+    expect((await s.deliver(order.record.request!.id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 0]);
+    expect(await s.moves()).toEqual([]);
+    const stored = await s.w.t.client.getRecord(s.w.t.keys.settings);
+    expect(JSON.stringify(stored?.data)).toContain('"goods"');
+  });
+
+  it('stock-steps#1: an order that held before is given back at its next press, and on again the next confirm holds', async () => {
+    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const order = await s.w.confirmed(await s.draft(), s.driver);
+    expect(await s.figures()).toEqual([10, 3]);
+    await setStock(s, false);
+    expect((await s.deliver(order.record.request!.id)).statusCode).toBe(200);
+    expect(await s.figures()).toEqual([10, 0]);
+    await setStock(s, true);
+    await s.w.confirmed(await s.draft(), s.driver);
+    expect(await s.figures()).toEqual([10, 3]);
+  });
+});
+
 describe('A company that confirms first', () => {
   it('confirm-first#2: a confirm with the version alone sets the goods aside with no delivery, a send keeps "Đã soạn hàng", the driver takes it out and delivery ends it', async () => {
     const s = await stockTenant(DEMO_WAREHOUSE);

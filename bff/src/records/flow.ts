@@ -1,4 +1,11 @@
-import { checkFlowMeaning, DEFAULT_FLOW, type FlowConfig, FLOW_KINDS } from '@credo/shared';
+import {
+  checkFlowMeaning,
+  DEFAULT_FLOW,
+  type FlowConfig,
+  FLOW_KINDS,
+  stockOn,
+  withoutGoods,
+} from '@credo/shared';
 import type { TenantStorage } from './records';
 import { readSettings, writePart } from './settings';
 
@@ -40,9 +47,13 @@ export async function readFlowHeld(
     : { flow: checked.flow, version: held.v };
 }
 
-/** The config a press runs under. */
+/** The config a press runs under: the company's statuses, without their goods table while the company keeps no stock
+ * (`stockOn` of its settings, read from the same record; a company holding none keeps it). The table stays stored. */
 export async function readFlow(storage: TenantStorage): Promise<FlowConfig> {
-  return (await readFlowPart(storage)).flow;
+  const settings = await readSettings(storage);
+  const { flow } = flowOf(settings);
+  const config = settings?.part('config')?.record;
+  return config === undefined || stockOn(config) ? flow : withoutGoods(flow);
 }
 
 /** The operator's save of the config over the version read (`null`: none saved yet): `moved` where it

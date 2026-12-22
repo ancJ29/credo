@@ -16,6 +16,18 @@ export const goodsWordIsValid = (word: unknown): word is GoodsWord =>
 export const keepsStock = (config: FlowConfig) =>
   Object.values(config.kinds['order']?.goods ?? {}).some((word) => word !== 'free');
 
+/** The statuses as the engine runs them while the company keeps no stock: no kind holds a goods table. The stored config is
+ * not changed; a config with no table is returned as it is. */
+export const withoutGoods = (config: FlowConfig): FlowConfig =>
+  Object.values(config.kinds).every((kind) => kind.goods === undefined)
+    ? config
+    : {
+        ...config,
+        kinds: Object.fromEntries(
+          Object.entries(config.kinds).map(([key, { goods: _goods, ...rest }]) => [key, rest]),
+        ),
+      };
+
 /** What a record's goods did to one item's figures, in thousandths of its unit. */
 export type GoodsItem = { item: string; hand: number; held: number };
 /** One record's goods moving from a word to another, and what it did to each item. */

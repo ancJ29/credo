@@ -227,6 +227,7 @@ import {
   STARTING_SHOWN,
   stockKept,
   stockOn,
+  withoutGoods,
   STARTING_SIGN_IN_METHODS,
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
@@ -1316,7 +1317,9 @@ export function createFakeApi({
         world.set(flowKey('request', record.id), { kind: 'request', record: record });
       }
     }
-    const out = run(FLOW_KINDS, flowOf(DEMO_CODE).flow, world, presses);
+    // the statuses' goods table rests while the company keeps no stock, as the server's `readFlow` gives it
+    const stored = flowOf(DEMO_CODE).flow;
+    const out = run(FLOW_KINDS, stockOn(config) ? stored : withoutGoods(stored), world, presses);
     if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
     // what the goods did to the figures, in the same act: the server's own folding, filed under the person who pressed
     const folded = foldGoods(

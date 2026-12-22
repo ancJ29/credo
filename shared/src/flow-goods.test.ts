@@ -8,6 +8,7 @@ import {
   goodsWordIsValid,
   groupsDifference,
   keepsStock,
+  withoutGoods,
 } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
 
@@ -124,5 +125,20 @@ describe('the goods of a record in parts', () => {
         ],
       ),
     ).toEqual([{ item: 'a', hand: 0, held: 4000 }]);
+  });
+});
+
+describe('the statuses while a company keeps no stock', () => {
+  it('stock-steps#1: carry no goods table of any kind, and leave the rest and the stored config as they are', () => {
+    const bare = withoutGoods(DEMO_PREPARED);
+    expect(Object.values(bare.kinds).every((kind) => kind.goods === undefined)).toBe(true);
+    expect(bare.rules).toBe(DEMO_PREPARED.rules);
+    expect(bare.kinds['order']?.statuses).toEqual(DEMO_PREPARED.kinds['order']?.statuses);
+    expect(DEMO_PREPARED.kinds['order']?.goods).toBeDefined();
+    expect(keepsStock(bare)).toBe(false);
+  });
+
+  it('stock-steps#1: a config with no table is given as it is', () => {
+    expect(withoutGoods(DEFAULT_FLOW)).toBe(DEFAULT_FLOW);
   });
 });
