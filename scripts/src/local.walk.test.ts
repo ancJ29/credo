@@ -160,7 +160,7 @@ describe('the local environment, whole', () => {
         await (
           await post(
             passkeyRoutes.confirmOptions,
-            { act: 'root-password' },
+            { act: 'root-password', on: DEMO_CODE },
             { [AUTH_HEADER]: authId },
           )
         ).json(),

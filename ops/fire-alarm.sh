@@ -79,7 +79,7 @@ raised_since() {
 }
 : >"$WORK/err"
 
-step "the alarm, and that it can change (not already in ALARM)"
+step "the alarm, and that it can change (it is not in ALARM)"
 sts=0
 aws sts get-caller-identity >/dev/null 2>&1 || sts=$?
 [ "$sts" = 0 ] || die "no AWS session in this terminal (sign in for $ENVNAME's account, then run again)"
