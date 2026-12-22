@@ -30,7 +30,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, pressedAgain } from '../audit';
 import { conflict, forbidden, HttpError, parse } from '../errors';
-import { entryOf, guarded, right, rootOnly, whoOf } from '../guard';
+import { anyPerson, entryOf, guarded, right, rootOnly, whoOf } from '../guard';
 import { mustNotBeOwner, readOwnerId } from '../records/owner';
 import { parsed, type TenantStorage } from '../records/records';
 import { type Deps, idOf, type Who } from './request';
@@ -328,6 +328,19 @@ function registerStaffPhotos(app: FastifyInstance) {
     const { record } = await mustFindPerson(request.storage, idOf(request));
     return await photoOf(request.storage, record.id);
   });
+
+  // One's own photo: the session's own record only, never an id from the address, so no one reads another's by it.
+  app.get(
+    ROUTES.ownPhoto,
+    guarded(anyPerson('each person reads their own photo, the session’s own record alone')),
+    async (request): Promise<PhotoReply> => {
+      const who = whoOf(request);
+      await mustKeepPhotos(request.storage, who);
+      return who.employeeId
+        ? await photoOf(request.storage, who.employeeId)
+        : { photo: null, version: '' };
+    },
+  );
 
   app.put(
     employeeRoutes.photo(':id'),

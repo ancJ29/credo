@@ -2058,6 +2058,18 @@ describe('the API client', () => {
       );
     });
 
+    it('C: reads one’s own photo from the route with no id, and refuses an answer in no known shape and any refusal', async () => {
+      const photo = 'data:image/png;base64,AAAA';
+      const { calls, api } = fake(json({ photo, version: 'p1' }), json({ photo: 7 }), json({}, 403));
+
+      expect(await api.ownPhoto()).toEqual({ photo, version: 'p1' });
+      await expect(api.ownPhoto()).rejects.toMatchObject({ status: null });
+      await expect(api.ownPhoto()).rejects.toMatchObject({ status: 403 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+        Array.from({ length: 3 }, () => ['GET', '/api/auth/me/photo']),
+      );
+    });
+
     it('C: reads one’s own last acts from the route with no id, whole with a field more, and refuses an answer in no known shape and any other refusal', async () => {
       const line = { id: 'a', action: 'customer.save', at: '2026-11-28T10:00:00.000Z' };
       const { calls, api } = fake(

@@ -91,7 +91,7 @@ describe('the profile page on a phone', () => {
 });
 
 describe('the profile page on a PC', () => {
-  it('has no way back and puts the three acts in the head as buttons; the photo is read for the one who may view the staff', async () => {
+  it('has no way back and puts the three acts in the head as buttons; the own photo is read, whatever the rights', async () => {
     const { api } = openApp('/me', { as: lan.code });
 
     await heading(lan.name);
@@ -99,7 +99,8 @@ describe('the profile page on a PC', () => {
     for (const label of [words.user.password, words.user.passkey, words.staff.openFull]) {
       expect((await main().findAllByRole('button', { name: label })).length).toBeGreaterThan(0);
     }
-    await waitFor(() => expect(api.getPhoto).toHaveBeenCalledWith(lan.id));
+    await waitFor(() => expect(api.ownPhoto).toHaveBeenCalled());
+    expect(api.getPhoto).not.toHaveBeenCalled();
     expect(main().getByText('0903-111-001')).toBeTruthy();
   });
 
@@ -124,6 +125,8 @@ describe('the profile page on a PC', () => {
     expect(screen.queryByRole('heading', { level: 3, name: words.fields.personalCard })).toBeNull();
     expect(document.body.innerHTML).not.toContain('Nguyễn Huệ');
     expect(screen.queryByRole('button', { name: words.staff.openFull })).toBeNull();
+    // the own photo is read with no right at all to view the staff; the staff's photo route never is
+    await waitFor(() => expect(api.ownPhoto).toHaveBeenCalled());
     expect(api.getPhoto).not.toHaveBeenCalled();
     // the acts that stay are the person’s own
     expect(main().getAllByRole('button', { name: words.user.password }).length).toBeGreaterThan(0);
@@ -162,6 +165,7 @@ describe('the profile page on a PC', () => {
     await heading(person('EMP-0004').name);
     await screen.findByText('0903-111-004');
     expect(screen.queryByText('0903-222-004')).toBeNull();
+    expect(api.ownPhoto).not.toHaveBeenCalled();
     expect(api.getPhoto).not.toHaveBeenCalled();
   });
 
@@ -520,6 +524,8 @@ describe('the basic information and the sign-in', () => {
       },
     });
     expect(await screen.findByText(words.user.passwordNone)).toBeTruthy();
+    // no password to give: the act that asks for the current one is not offered
+    expect(screen.queryByRole('button', { name: words.user.password })).toBeNull();
     none.unmount();
 
     openApp('/me', {
@@ -529,6 +535,7 @@ describe('the basic information and the sign-in', () => {
       },
     });
     expect(await screen.findByText(words.user.passwordHeld)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: words.user.password }).length).toBeGreaterThan(0);
   });
 
   it('gives the root with no person record a sign-in card of her name alone, the door’s hint where the company signed itself up, and no basic card', async () => {

@@ -926,6 +926,25 @@ describe('what a person did', () => {
     }
   });
 
+  it('shows the passkey acts on the viewer’s own record to them when they read their own acts, never on another’s, and never to a reader of another person’s acts', () => {
+    const mine = { ...viewer, setup: setup({ passkey: true }), root: false, own: true };
+
+    expect(ownLineOf(entry('employee.passkey', memo, self), mine)?.action).toBe('employee.passkey');
+    expect(ownLineOf(entry('employee.passkeyRemove', memo, self), mine)?.action).toBe(
+      'employee.passkeyRemove',
+    );
+    expect(ownLineOf(entry('employee.passkey', memo, other), mine)).toBeNull();
+    expect(ownLineOf(entry('employee.qr', memo, self), mine)).toBeNull();
+    expect(ownLineOf(entry('employee.passkey', memo, self), { ...mine, own: false })).toBeNull();
+    expect(ownLineOf(entry('employee.passkey', memo), mine)).toBeNull();
+    expect(
+      ownLineOf(entry('employee.passkey', memo, self), {
+        ...mine,
+        setup: setup({ passkey: false }),
+      }),
+    ).toBeNull();
+  });
+
   it('carries the other person’s id for an act on them, and none for an act on oneself', () => {
     expect(ownLineOf(entry('employee.code', memo, other), viewer)?.target).toBe(other);
     expect(ownLineOf(entry('employee.code', memo, self), viewer)).not.toHaveProperty('target');

@@ -1392,9 +1392,11 @@ if [ "$at" != - ]; then args+=(-timestamp "$at"); fi
 "$bin" restore "${args[@]}" "$COPY_URL"
 [ -s "$mount/c-storage.db" ] || { echo "the restore wrote no file" >&2; exit 1; }
 chmod 600 "$mount/c-storage.db"
-# as the log's restore: the file takes the owner of the records folder (the disk's root), so a kept folder that is the
-# unit's user's does not leave a root-owned file that systemd's start would not re-own
-chown --reference="$mount" "$mount/c-storage.db"
+# as the log's restore: the file and its companions take the owner of the records folder (the disk's root), so a kept
+# folder that is the unit's user's does not leave a root-owned file that systemd's start would not re-own
+for f in "$mount/c-storage.db" "$mount/c-storage.db-wal" "$mount/c-storage.db-shm"; do
+  if [ -e "$f" ]; then chown --reference="$mount" "$f"; fi
+done
 echo "restored=$mount/c-storage.db"
 REMOTE
 }

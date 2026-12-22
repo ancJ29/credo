@@ -1,6 +1,5 @@
 import {
   avatarLetters,
-  can,
   type Language,
   notNamed,
   phoneShown,
@@ -77,12 +76,11 @@ export function ProfilePage({
   const setup = copy.data?.setup ?? null;
   const employee = doc?.employee ?? null;
   const fields = setup && staffConfig(setup).fields;
-  // The photo is read only where the server lets this person: the right to view the staff, and the company keeping avatars.
-  const photoWanted = employee !== null && !!fields?.avatar && can(user, 'staff.canView');
-  // The key of the person's own page, so the two share the read.
+  // The photo is read where the company keeps avatars: the person's own, whatever their rights.
+  const photoWanted = employee !== null && !!fields?.avatar;
   const photo = useLoad(
-    ['employee-photo', employee?.id ?? '', photoWanted],
-    async () => (photoWanted ? await api.getPhoto(employee.id) : null),
+    ['own-photo', employee?.id ?? '', photoWanted],
+    async () => (photoWanted ? await api.ownPhoto() : null),
     page,
   );
   // A root with no person record has no row in the copy: her head draws at once.
@@ -127,13 +125,18 @@ export function ProfilePage({
     />
   );
   const acts: QuickAct[] = [
-    {
-      key: 'password',
-      label: t('user.password'),
-      icon: <IconKey size={ICON_SIZES.button} />,
-      onClick: () => void navigate('/password'),
-      tight: true,
-    },
+    // The password's page asks for the current one: not offered to a person who holds none.
+    ...(password.data?.held === false
+      ? []
+      : [
+          {
+            key: 'password',
+            label: t('user.password'),
+            icon: <IconKey size={ICON_SIZES.button} />,
+            onClick: () => void navigate('/password'),
+            tight: true,
+          },
+        ]),
     ...(passkeysOn
       ? [
           {

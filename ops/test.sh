@@ -2062,14 +2062,15 @@ blank_restore_guard() { # <lib.sh>
   need "$b" '\[ -z "\$type" \] \|\| \[ "\$type" = xfs \]' "the blank-disk restore formats or mounts a filesystem that is not XFS"
   need "$b" '^if \[ ! -e "\$envf" \]; then envf=/opt/c-storage/copy.env.new; fi$' "the blank-disk restore does not fall back to the release's copy.env.new on a box no release has finished on"
   need "$b" '^if \[ ! -x "\$bin" \]; then bin=/opt/c-storage/litestream.new; chmod 0755 "\$bin"; fi$' "the blank-disk restore does not fall back to the release's litestream.new on a box no release has finished on"
-  need "$b" '^chown --reference="\$mount" "\$mount/c-storage.db"$' "the blank-disk restore leaves the restored file as root made it, not owned as the records folder is"
+  need "$b" '^for f in "\$mount/c-storage.db" "\$mount/c-storage.db-wal" "\$mount/c-storage.db-shm"; do$' "the blank-disk restore does not go over the database file and its -wal and -shm files"
+  need "$b" '^  if \[ -e "\$f" \]; then chown --reference="\$mount" "\$f"; fi$' "the blank-disk restore leaves the restored file as root made it, not owned as the records folder is"
   [ "$(grep -cE '(^|[ ;])(rm|shred|unlink) ' "$b")" = 0 ] || die "the blank-disk restore deletes a file"
 }
 passes "the blank-disk restore looks for a running c-storage first, formats only a disk with no filesystem, mounts, and restores onto the records path, refusing a disk that holds a c-storage.db" \
   blank_restore_guard "$OPS_DIR/lib.sh"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a blank-disk restore that leaves the file root's, whatever owns the folder, is refused" "owned as the records folder is" \
-  blank_restore_guard "$(mutated lib-blank-own.sh '/^chown --reference="$mount"/d' "$OPS_DIR/lib.sh")"
+  blank_restore_guard "$(mutated lib-blank-own.sh '/chown --reference="$mount"/d' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a restore that needs the installed copy.env on a replacement box (only the .new files are there) is refused" "copy.env.new" \
   blank_restore_guard "$(mutated lib-blank-new.sh '/^if \[ ! -e "$envf" \]; then envf=/d' "$OPS_DIR/lib.sh")"

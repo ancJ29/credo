@@ -601,6 +601,7 @@ describe('the fake Api', () => {
     parses('saveEmployee', savedEmployeeSchema, saved.kind === 'saved' ? saved.doc : null);
     parses('setPassword', setPasswordReplySchema, await api.setPassword(id, null));
     parses('getPhoto', photoReplySchema, await api.getPhoto(id));
+    parses('ownPhoto', photoReplySchema, await api.ownPhoto());
     const photo = await api.savePhoto(id, { photo: DEMO_PHOTO, version: '' });
     parses('savePhoto', photoReplySchema, photo.kind === 'saved' ? photo.reply : null);
     const archived = await api.archiveEmployee(id, saved.kind === 'saved' ? saved.doc.version : '');
@@ -919,6 +920,7 @@ describe('the fake Api', () => {
         'signInMethods',
         'changePassword',
         'getPhoto',
+        'ownPhoto',
         'savePhoto',
         'savePicture',
         'archiveEmployee',
@@ -1415,7 +1417,7 @@ describe('the fake Api', () => {
   });
 
   it('The fake tells one’s own password as held, set a week before the data set’s day until the person changes it, and refuses no one signed in', async () => {
-    const api = fake('', { client: 'fake.session.x' });
+    const api = fake('', { client: `fake.session.${DEMO_EMPLOYEES[0]?.id}` });
     const before = await api.ownPassword();
 
     await api.changePassword('Old-password-1!', 'New-password-2@');
@@ -1424,6 +1426,15 @@ describe('the fake Api', () => {
     expect(before.held).toBe(true);
     expect(after.setAt ?? 0).toBeGreaterThan(before.setAt ?? Infinity);
     expect(await status(fake('').ownPassword())).toBe(401);
+  });
+
+  it('The fake tells a person with no password as not held, with no date, until they set one', async () => {
+    const none = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0007')!;
+    const api = fake('', { client: `fake.session.${none.id}` });
+
+    expect(await api.ownPassword()).toEqual({ held: false, setAt: null });
+    await api.changePassword('Old-password-1!', 'New-password-2@');
+    expect((await api.ownPassword()).held).toBe(true);
   });
 
   it('The fake answers the signed-in person’s own last ten acts, newest first, their own alone, the QR act to the root alone, and refuses no one signed in', async () => {
@@ -3181,6 +3192,15 @@ describe('the fake Api’s record and list', () => {
     expect(again.kind).toBe('taken');
   });
 
+  it('One’s own photo is the signed-in person’s record alone, read with no right to view the staff, and refused to no one signed in or where the company keeps no photos', async () => {
+    const mine = fake('', { client: `fake.session.${chau?.id}` });
+    const other = fake('', { client: `fake.session.${hung?.id}` });
+
+    expect(await mine.ownPhoto()).toEqual({ photo: DEMO_PHOTO, version: 'p1' });
+    expect(await other.ownPhoto()).toEqual({ photo: null, version: '' });
+    expect(await status(fake('').ownPhoto())).toBe(401);
+  });
+
   it('A photo is read with its version, saved over the version read, and a moved one is a conflict', async () => {
     const api = fake();
     const photo = DEMO_PHOTO;
@@ -3367,6 +3387,7 @@ describe('the fake’s short name and personal information', () => {
       version: DEMO_MADE_TAG,
     });
     expect(await status(api.getPhoto(lan?.id ?? ''))).toBe(403);
+    expect(await status(api.ownPhoto())).toBe(403);
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
       403,
     );
