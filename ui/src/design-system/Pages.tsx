@@ -866,7 +866,6 @@ function NewRecord({ refused }: { refused: boolean }) {
         title={t('addPerson.title')}
         status="ready"
         back={{ href: '/staff', children: t('staff.back') }}
-        subtitle={t('addPerson.intro')}
       >
         <Stack gap="lg">
           {refused && <FormMessage kind="error">{t('addPerson.failed')}</FormMessage>}

@@ -63,10 +63,21 @@ describe('PersonPermissions', () => {
     });
   });
 
-  it('on a phone the ticks are disabled until the record edits', () => {
+  it('on a phone, read, every area is a closed fold whose line says the rights given, the dot on the one that differs; its ticks, opened, are disabled', async () => {
     atWidth('phone');
     drawn(false);
 
+    const head = screen.getByRole('button', { name: words.permissions.area.orders });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getAllByText(words.permissions.none).length).toBeGreaterThan(0);
+    expect(head.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.getElementById(head.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      words.permissions.act.view,
+    );
+    expect(document.querySelectorAll('[data-head-dot]')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: words.permissions.area.staff }));
+    await screen.findAllByRole('checkbox');
     expect(tick(words.permissions.staff_canView).disabled).toBe(true);
   });
 

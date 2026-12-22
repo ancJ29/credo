@@ -643,6 +643,7 @@ export const en = {
     dependsDepartment: 'Depends on the department',
     needs: 'Requires “{{what}}”.',
     all: '{{area}}: all permissions',
+    none: 'No permissions',
     act: {
       view: 'View',
       create: 'Add',
@@ -855,7 +856,6 @@ export const en = {
     noteCard: 'Internal notes',
     madeCard: 'Sign-in credentials',
     title: 'Add staff member',
-    intro: 'The staff code is also the sign-in name.',
     name: 'Full name',
     code: 'Staff code',
     codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
@@ -1475,7 +1475,6 @@ export const en = {
     doneInvalid: '{{count}} rows skipped due to invalid data format.',
     deleteTitle: 'Delete {{name}}?',
     deleteText: 'This cannot be undone. Orders already made keep the details they were made with.',
-    deleteConfirm: 'Delete',
     deleteLine: 'Deleted for good, cannot be undone',
     deleteConflict:
       'This record was just updated in another session. Press again to delete the latest version.',

@@ -32,6 +32,7 @@ import {
 import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
 import { DoorHeading } from '../components/atoms/DoorHeading';
+import { Caption } from '../components/atoms/Caption';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
@@ -457,6 +458,12 @@ function BackLinkSample() {
 function FieldLabelSample() {
   const { t } = useTranslation();
   return <FieldLabel>{t('staff.colPhone')}</FieldLabel>;
+}
+
+/** The caption, worded by the dictionary's phone column, plain and italic. */
+function CaptionSample({ italic }: { italic?: boolean }) {
+  const { t } = useTranslation();
+  return <Caption italic={italic}>{t('staff.colPhone')}</Caption>;
 }
 
 /** The detail field with a value, and with none. */
@@ -1579,6 +1586,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'Caption',
+    kind: 'Text',
+    description:
+      'The one look of muted words: a note under or beside content, small and in the secondary grey.',
+    props: "children: ReactNode · component?: 'span' | 'div' | 'p' · italic?: boolean",
+    useWhen: ['A note sits under or beside content in the muted grey.'],
+    dontUseWhen: [
+      'A label over a field or a value: that is FieldLabel’s.',
+      "A section's title: that is SectionTitle's.",
+    ],
+    instead: 'FieldLabel',
+    states: [
+      { name: 'A caption', node: <CaptionSample /> },
+      { name: 'Italic', node: <CaptionSample italic /> },
+    ],
+  },
+  {
+    group: 'Atoms',
     name: 'BrandName',
     kind: 'Text',
     description:
@@ -2104,9 +2129,9 @@ export const ENTRIES: Entry[] = [
     name: 'RightsBox',
     kind: 'Lists',
     description:
-      "One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high (36 px from 1200); a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash in a pale box, not a filled one, so that it does not read as granted. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. Where the box has more than one right and `onPressAll` is given, a tick stands before the title, in the title's row, the title being its label: ticked where every right is, empty where none is, else a dash (a pale one where none is allowed for sure and some right depends on the department); `all` is its accessible name, and a press calls `onPressAll` once, the screen deciding what the whole box stores.",
+      "One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high (36 px from 1200); a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash in a pale box, not a filled one, so that it does not read as granted. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. Where the box has more than one right and `onPressAll` is given, a tick stands before the title, in the title's row, the title being its label: ticked where every right is, empty where none is, else a dash (a pale one where none is allowed for sure and some right depends on the department); `all` is its accessible name, and a press calls `onPressAll` once, the screen deciding what the whole box stores. `fold` (opt-in, a phone only) draws the box as one closed ruled `Fold` row, the box's title its head and, as its grey line, the short words of the rights `shown` gives (\"Không có quyền\" where none), the orange dot on its head where any right is dotted; the ticks, the tick before the title left out, are inside, for a box read; without it, or off a phone, the box is drawn as before.",
     props:
-      'box: BoxRights · shown: (id: PermissionId) => boolean | undefined · dotted: (id: PermissionId) => boolean · reading?: boolean · differs: string · onPress: (id: PermissionId) => void · needs: (id: PermissionId) => string | undefined · all?: string · onPressAll?: () => void',
+      'box: BoxRights · shown: (id: PermissionId) => boolean | undefined · dotted: (id: PermissionId) => boolean · reading?: boolean · differs: string · onPress: (id: PermissionId) => void · needs: (id: PermissionId) => string | undefined · all?: string · onPressAll?: () => void · fold?: boolean',
     useWhen: [
       'The rights of a feature are ticked on a department, set on a position or on one person: Settings > Staff and a person’s tab.',
     ],

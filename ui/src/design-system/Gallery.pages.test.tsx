@@ -919,7 +919,10 @@ describe('Gallery', () => {
       expect(onPhone.getByRole('button', { name: en.person.emailChange })).toBeDefined();
       expect(onPhone.getByText(en.person.passkeysTitle)).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.permissions }));
-      expect(onPhone.getByRole('checkbox', { name: en.permissions.staff_canView })).toBeDefined();
+      await user.click(onPhone.getByRole('button', { name: en.permissions.area.staff }));
+      expect(
+        await onPhone.findByRole('checkbox', { name: en.permissions.staff_canView }),
+      ).toBeDefined();
       fireEvent.click(onPhone.getByRole('tab', { name: en.person.tab.history }));
       expect(
         (await onPhone.findAllByRole('heading', { name: en.history.today })).length,

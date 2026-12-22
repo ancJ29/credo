@@ -456,7 +456,7 @@ export const GUIDELINE: {
     notes: [
       {
         about: 'tones',
-        text: 'A screen names a meaning (danger, success, warning, info), never a Mantine colour. A check refuses a palette’s name in a screen (`literals.test.ts`, case 1); a yellow has no meaning and is warning. Not yet: `dimmed` (about 50 uses) has no meaning of its own, and moves with the parts (open item 651).',
+        text: 'A screen names a meaning (danger, success, warning, info), never a Mantine colour. A check refuses a palette’s name in a screen (`literals.test.ts`, case 1); a yellow has no meaning and is warning. Not yet: `dimmed` (about 50 uses) has no meaning of its own: muted words are `Caption`, and the screens move to it part by part (open item 651).',
       },
       {
         about: 'styles',
@@ -2273,6 +2273,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What it does when that tick is pressed, once; the screen decides what the whole box stores. Without it, or for a box of one right, no tick is drawn.',
         },
+        {
+          prop: 'fold',
+          is: 'content',
+          line: 'Whether, on a phone, the box is one closed ruled row: its title, a grey line of the rights given in their short words (“No permissions” where none) and the orange dot on its head where a right differs; off a phone, or without it, the box is drawn as before.',
+        },
       ],
       decides: [],
       fixes: [
@@ -2315,6 +2320,10 @@ export const GUIDELINE: {
         {
           name: 'A box of one right',
           line: 'The settings’ box has no tick before its title: it would say the same thing twice.',
+        },
+        {
+          name: 'Folded on a phone',
+          line: 'A closed row: the title, the rights given as a grey line, the orange dot on its head where a right differs; a press opens the ticks, disabled.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3856,6 +3865,32 @@ export const GUIDELINE: {
           name: 'On a phone',
           line: 'The label grey at 14 px in sentence case, at the phone’s width.',
         },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'Caption',
+      takes: [
+        { prop: 'children', is: 'content', line: 'The note’s words.' },
+        {
+          prop: 'component',
+          is: 'content',
+          line: 'Its element: a paragraph unless given a span or a div.',
+        },
+        { prop: 'italic', is: 'content', line: 'Italic words; none draws upright.' },
+      ],
+      decides: [
+        {
+          what: 'Its style: small, in the secondary grey.',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
+      ],
+      fixes: ['Nothing else: no size, weight or colour is passed in.'],
+      states: [
+        { name: 'A caption', line: 'A note under or beside content.' },
+        { name: 'Italic', line: 'The same note in italic.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
