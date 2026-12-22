@@ -455,8 +455,8 @@ export const en = {
     staffSetup: 'Departments and positions',
     staffSetupTitle: '{{name}} › Departments and positions',
     asRootIntro: 'You are saving in place of the root account.',
-    shown: 'Groups shown in Settings',
-    shownTitle: '{{name}} › Groups shown in Settings',
+    shown: 'What the root account may set',
+    shownTitle: '{{name}} › What the root account may set',
     flow: 'Statuses and rules',
     shownConflict:
       'These groups were saved by someone else first. Your changes are kept; you can show their version instead.',

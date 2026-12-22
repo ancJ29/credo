@@ -54,7 +54,11 @@ export async function readConfig(storage: TenantStorage, code: string): Promise<
             languages: shown.languages,
             staff: shown.staff,
             customers: shown.customers,
+            orders: shown.orders,
+            deliveries: shown.deliveries,
             products: shown.products,
+            prices: shown.prices,
+            flow: shown.flow,
           },
         }
       : {}),

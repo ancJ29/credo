@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { settingsShownSchema } from './config';
+import { SHOWN_GROUPS, settingsShownSchema, type ShownGroup } from './config';
 import { ROUTES, tagSchema } from './wire';
 
 // The groups of its Settings a company is shown, as credo's operator chooses them: a part of the
@@ -18,9 +18,15 @@ export const clientSettingsShownReplySchema = z.strictObject({
 });
 export type ClientSettingsShownReply = z.infer<typeof clientSettingsShownReplySchema>;
 
-/** Saving the groups over the tag read, `null` where none were saved yet. */
+/** Saving the ticks it names over the tag read, `null` where none were saved yet: a section it leaves out
+ * keeps its tick, so a page left open across a release does not close the sections it never showed. */
 export const saveClientSettingsShownRequestSchema = z.strictObject({
-  shown: settingsShownSchema,
+  shown: z.strictObject(
+    Object.fromEntries(SHOWN_GROUPS.map((group) => [group, z.boolean().optional()])) as Record<
+      ShownGroup,
+      z.ZodOptional<z.ZodBoolean>
+    >,
+  ),
   version: tagSchema.nullable(),
 });
 export type SaveClientSettingsShownRequest = z.input<typeof saveClientSettingsShownRequestSchema>;

@@ -268,7 +268,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 25 to 28. What credo sets in the root's place, each page opened at its own address and read before it is
   // shot, none saved: the company's Branding, its Languages, its departments and positions with the people
-  // counted in each, and the three groups its Settings shows, ticked as the data set has them.
+  // counted in each, and the nine sections its root may set in Settings, ticked as the data set has them.
   const named = (heading: string) => title(heading.replace('{{name}}', 'Minh Phát'));
   await open(page, language, { path: '/operator/clients/demo/branding', operator: true });
   await expect(named(words.operator.brandingTitle)).toBeVisible();
@@ -289,7 +289,11 @@ async function walk(page: Page, language: Language, width: number) {
     words.settings.group.languages.name,
     words.settings.group.staff.name,
     words.settings.group.customers.name,
+    words.settings.group.orders.name,
+    words.settings.group.deliveries.name,
     words.settings.group.products.name,
+    words.settings.group.prices.name,
+    words.settings.group.flow.name,
   ]) {
     await expect(page.getByRole('checkbox', { name: group })).toBeChecked();
   }
@@ -459,6 +463,21 @@ async function walk(page: Page, language: Language, width: number) {
   await at('op-10-box-chosen', await figures());
   await press(words.operator.make);
   await expect(title(words.operator.madeTitle)).toBeVisible();
+
+  // A company made now starts with Branding alone ticked for its root, so before its owner meets the first setup (the
+  // Staff section's) the operator ticks Staff on the company's page and saves. The fake keeps no company past a page, and
+  // opens the data set's own company, all open, so only the stack's pass does it.
+  if (FULL()) {
+    await open(page, language, {
+      path: '/operator/clients/minh-phat/settings-shown',
+      operator: true,
+    });
+    const staffTick = page.getByRole('checkbox', { name: words.settings.group.staff.name });
+    await expect(staffTick).not.toBeChecked();
+    await staffTick.check();
+    await save();
+    await expect(page.getByText(words.settings.savedMark)).toBeVisible();
+  }
 
   // 30 to 33. The company screen 3 made, as its owner meets it: opened by its link and signed in by the
   // password screen 3 showed (on the fake, the data set's own company made as a new one, any password

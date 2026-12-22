@@ -11,6 +11,7 @@ import {
   MAX_LOGO_BYTES,
   tenantConfigSchema,
   ALL_SHOWN,
+  STARTING_SHOWN,
   SHOWN_GROUPS,
   GROUP_FIELDS,
   SETTING_GROUP,
@@ -181,46 +182,44 @@ describe('the company’s pictures', () => {
 });
 
 describe('The groups of its Settings a company is shown', () => {
-  it('name the five live groups, and all are shown where none were saved', () => {
-    expect([...SHOWN_GROUPS]).toEqual(['branding', 'languages', 'staff', 'customers', 'products']);
+  const nine = [
+    'branding',
+    'languages',
+    'staff',
+    'customers',
+    'orders',
+    'deliveries',
+    'products',
+    'prices',
+    'flow',
+  ];
+
+  it('name the nine sections, and all are shown where none were saved', () => {
+    expect([...SHOWN_GROUPS]).toEqual(nine);
+    expect(Object.keys(ALL_SHOWN)).toEqual(nine);
+    expect(Object.values(ALL_SHOWN).every(Boolean)).toBe(true);
     expect(settingsShownOf()).toEqual(ALL_SHOWN);
     expect(settingsShownOf(null)).toEqual(ALL_SHOWN);
-    expect(
-      settingsShownOf({
-        branding: false,
-        languages: true,
-        staff: false,
-        customers: false,
-        products: false,
-      }),
-    ).toEqual({
-      branding: false,
-      languages: true,
-      staff: false,
-      customers: false,
-      products: false,
-    });
+    const some = { ...STARTING_SHOWN, languages: true };
+    expect(settingsShownOf(some)).toEqual(some);
   });
 
-  it('name every group, and refuse one left out or a key that is none, but for a group added since, which reads as shown', () => {
-    const shown = {
-      branding: false,
-      languages: true,
-      staff: true,
-      customers: false,
-      products: false,
-    };
+  it('start a new company with Branding alone', () => {
+    expect(Object.keys(STARTING_SHOWN)).toEqual(nine);
+    expect(Object.entries(STARTING_SHOWN).filter(([, on]) => on)).toEqual([['branding', true]]);
+  });
+
+  it('read a section no tick names as closed, and refuse a key that is none', () => {
+    const shown = { ...STARTING_SHOWN, languages: true, staff: true };
     expect(settingsShownSchema.parse(shown)).toEqual(shown);
-    for (const bad of [{ branding: false }, { ...shown, pictures: true }]) {
-      expect(settingsShownSchema.safeParse(bad).success).toBe(false);
-    }
+    expect(settingsShownSchema.safeParse({ ...shown, pictures: true }).success).toBe(false);
     const before = { branding: false, languages: true, staff: false };
-    const after = { ...before, customers: true, products: true };
+    const after = { ...STARTING_SHOWN, ...before };
     expect(settingsShownSchema.parse(before)).toEqual(after);
     expect(storedOf(settingsShownSchema).parse(before)).toEqual(after);
-    // A company with four answers stored (before the products' group) reads the fifth as shown too.
-    const four = { ...before, customers: false };
-    expect(storedOf(settingsShownSchema).parse(four)).toEqual({ ...four, products: true });
+    expect(settingsShownSchema.parse({})).toEqual(
+      Object.fromEntries(nine.map((group) => [group, false])),
+    );
   });
 });
 
@@ -233,13 +232,18 @@ describe('A save that changes a group the company is not shown', () => {
   });
   const noBranding = { ...ALL_SHOWN, branding: false };
   const noLanguages = { ...ALL_SHOWN, languages: false };
+  const noPrices = { ...ALL_SHOWN, prices: false };
 
   it('name the fields each group saves, one home', () => {
     expect(GROUP_FIELDS.branding).toContain('colour');
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
     expect(GROUP_FIELDS.staff).toEqual([]);
     expect(GROUP_FIELDS.customers).toEqual([]);
+    expect(GROUP_FIELDS.orders).toEqual([]);
+    expect(GROUP_FIELDS.deliveries).toEqual([]);
     expect(GROUP_FIELDS.products).toEqual([]);
+    expect(GROUP_FIELDS.prices).toEqual(['prices']);
+    expect(GROUP_FIELDS.flow).toEqual([]);
   });
 
   it('names a group for every setting the schema holds, and the groups hold those settings in the schema order', () => {
@@ -264,7 +268,11 @@ describe('A save that changes a group the company is not shown', () => {
         ...GROUP_FIELDS.languages,
         ...GROUP_FIELDS.staff,
         ...GROUP_FIELDS.customers,
+        ...GROUP_FIELDS.orders,
+        ...GROUP_FIELDS.deliveries,
         ...GROUP_FIELDS.products,
+        ...GROUP_FIELDS.prices,
+        ...GROUP_FIELDS.flow,
       ].sort(),
     ).toEqual([...grouped].sort());
   });
@@ -287,6 +295,12 @@ describe('A save that changes a group the company is not shown', () => {
     expect(changesHiddenGroup(noLanguages, stored, { ...stored, defaultLanguage: 'en' })).toBe(
       true,
     );
+  });
+
+  it('refuse the prices changed while Giá bán is closed, and pass them as stored', () => {
+    expect(changesHiddenGroup(noPrices, stored, { ...stored, prices: false })).toBe(true);
+    expect(changesHiddenGroup(noPrices, stored, { ...stored })).toBe(false);
+    expect(changesHiddenGroup(noPrices, stored, { ...stored, name: 'Other' })).toBe(false);
   });
 });
 

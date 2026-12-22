@@ -135,19 +135,27 @@ describe('the wire contract', () => {
       languages: true,
       staff: true,
       customers: false,
+      orders: false,
+      deliveries: true,
       products: false,
+      prices: false,
+      flow: true,
     };
     expect(configDocSchema.parse({ config, version: 'tag', shown }).shown).toEqual(shown);
-    // A reply that names three groups reads with the fourth and fifth shown.
+    // A reply that names three sections reads with the other six closed.
     const three = { branding: false, languages: true, staff: true };
     expect(configDocSchema.parse({ config, version: 'tag', shown: three }).shown).toEqual({
       ...three,
-      customers: true,
-      products: true,
+      customers: false,
+      orders: false,
+      deliveries: false,
+      products: false,
+      prices: false,
+      flow: false,
     });
-    for (const bad of [{}, { ...shown, x: true }]) {
-      expect(configDocSchema.safeParse({ config, version: 'tag', shown: bad }).success).toBe(false);
-    }
+    expect(
+      configDocSchema.safeParse({ config, version: 'tag', shown: { ...shown, x: true } }).success,
+    ).toBe(false);
   });
 
   it('the settings’ reply names each picture, and none where an older reply names none', () => {

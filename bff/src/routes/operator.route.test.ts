@@ -16,6 +16,7 @@ import {
   scrambleJson,
   TUNNEL_TYPE,
   passwordIsValid,
+  STARTING_SHOWN,
 } from '@credo/shared';
 import { partOf } from '../../tests/settings';
 import { randomBytes } from 'node:crypto';
@@ -189,6 +190,16 @@ describe('The operator makes a client from a code and the company’s name, and 
     expect(stored.departments).toEqual([]);
     expect(stored.positions).toEqual([]);
     expect(stored.base).toEqual(Object.fromEntries(PERMISSIONS.map((id) => [id, true])));
+    // the company's root may set Branding alone until the operator ticks more, in the same settings record
+    expect((await partOf(t.client, index.id, 'settings-shown'))?.record).toEqual(STARTING_SHOWN);
+    expect(Object.entries(STARTING_SHOWN).filter(([, on]) => on)).toEqual([['branding', true]]);
+  });
+
+  it('writes no ticks for a company the terminal or the data set makes, which has every section open', async () => {
+    const t = await signedInOperator();
+    const made = await createClient(t.client, { code: 'plain-co', name: 'Plain', madeAt: 1 });
+    if (made === 'taken') throw new Error('the code was free');
+    expect(await partOf(t.client, made.id, 'settings-shown')).toBeUndefined();
   });
 
   it('gives each client a first password of its own', async () => {

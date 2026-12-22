@@ -1,4 +1,4 @@
-import { documentSetupDocSchema, NO_DOCUMENT_SETUPS } from '@credo/shared';
+import { documentSetupDocSchema, NO_DOCUMENT_SETUPS, STARTING_SHOWN } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { recordingActivity } from '../../tests/audit';
@@ -67,6 +67,23 @@ describe.each(KINDS)(
       // the other kind's part is not touched, and its page still reads its default
       expect(await partOf(t.client, t.id, other)).toBeUndefined();
       expect((await t.read(otherRoute)).version).toBe('');
+    });
+
+    it('refuses the root’s save while the kind’s section is closed, 403, writing nothing, and reads on', async () => {
+      const t = await tenant(under);
+      await putPart(t.client, t.id, 'settings-shown', {
+        ...STARTING_SHOWN,
+        [kind]: false,
+        [other === 'order-setup' ? 'orders' : 'deliveries']: true,
+      });
+      const refused = await t.save('SO-', 4, '');
+      expect(refused.statusCode).toBe(403);
+      expect(await partOf(t.client, t.id, part)).toBeUndefined();
+      expect(await t.read()).toEqual(NONE);
+      // the other kind's section is open, and its save passes
+      expect((await t.save('XX-', 3, '', otherRoute)).statusCode).toBe(200);
+      await putPart(t.client, t.id, 'settings-shown', { ...STARTING_SHOWN, [kind]: true });
+      expect((await t.save('SO-', 4, '')).statusCode).toBe(200);
     });
 
     it('keeps the other kind’s save beside it, each at a version of its own', async () => {

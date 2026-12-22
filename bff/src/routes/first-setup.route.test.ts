@@ -13,6 +13,7 @@ import {
   ROUTES,
   sessionReplySchema,
   signInRoutes,
+  STARTING_SHOWN,
   firstSetupQuietRoute,
   staffSwitchesReplySchema,
   storedClientSchema,
@@ -123,6 +124,8 @@ async function company() {
   const { password } = create.json<{ password: string }>();
   const line = storedClientSchema.parse((await t.client.getRecord(recordKeys.client(code)))?.data);
   const keys = recordKeys.tenant(line.id);
+  // A company the console makes starts with Branding alone: the operator ticks Staff for the one that sets itself up.
+  await putPart(t.client, line.id, 'settings-shown', { ...STARTING_SHOWN, staff: true });
   const door = scoped(t.app, code);
   const own = await signIn(door, { name: ROOT_NAME, password });
   expect(own.response.statusCode).toBe(200);
@@ -371,6 +374,17 @@ describe('Who is told of the first setup, and who is asked', () => {
     });
     expect((await hidden.me()).firstSetup?.ask).toBe(false);
     expect((await hidden.press(PLAN)).statusCode).toBe(403);
+
+    // A company that starts with Branding alone is not asked until the operator ticks Staff, and then is.
+    const started = await company();
+    await putPart(started.client, started.id, 'settings-shown', { ...STARTING_SHOWN });
+    expect((await started.me()).firstSetup?.ask).toBe(false);
+    expect((await started.press(PLAN)).statusCode).toBe(403);
+    await putPart(started.client, started.id, 'settings-shown', {
+      ...STARTING_SHOWN,
+      staff: true,
+    });
+    expect((await started.me()).firstSetup?.ask).toBe(true);
   });
 
   it('asks about a second person only while that person is not deleted', async () => {

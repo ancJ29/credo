@@ -94,7 +94,11 @@ describe('Settings’ landing, by the groups the company is shown', () => {
       languages: false,
       staff: true,
       customers: true,
+      orders: true,
+      deliveries: true,
       products: true,
+      prices: true,
+      flow: true,
     };
     const { unmount } = draw(<Settings {...props({ group: null, shown })} />);
 
@@ -111,7 +115,7 @@ describe('Settings’ landing, by the groups the company is shown', () => {
     expect(card('languages')).toBeTruthy();
   });
 
-  it('keeps the prices’ card when no group is shown: credo does not hide it', () => {
+  it('draws the prices’ card only where credo opens Selling prices, as every other section', () => {
     draw(
       <Settings
         {...props({
@@ -121,13 +125,17 @@ describe('Settings’ landing, by the groups the company is shown', () => {
             languages: false,
             staff: false,
             customers: false,
+            orders: false,
+            deliveries: false,
             products: false,
+            prices: false,
+            flow: false,
           },
         })}
       />,
     );
 
-    expect(screen.getByRole('link', { name: new RegExp(words.group.prices.name) })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: new RegExp(words.group.prices.name) })).toBeNull();
     expect(card('branding')).toBeNull();
     expect(card('languages')).toBeNull();
   });

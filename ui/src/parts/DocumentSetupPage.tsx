@@ -81,6 +81,7 @@ export const OrderSettings = (page: PageProps) => <DocumentSetupPage kind="order
 export const DeliverySettings = (page: PageProps) => (
   <Stack gap="lg" className={classes.sections}>
     <DocumentSetupPage kind="deliveries" {...page} />
-    <DeliveryDrivers {...page} />
+    {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
+    {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}
   </Stack>
 );

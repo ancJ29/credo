@@ -11,7 +11,11 @@ const SHOWN = {
   languages: false,
   staff: true,
   customers: true,
+  orders: false,
+  deliveries: true,
   products: true,
+  prices: false,
+  flow: true,
 };
 const part = (record: unknown) => ({ v: 'V1', record });
 
@@ -54,10 +58,18 @@ describe('The groups shown, as a part of the settings record', () => {
     ).toEqual({ shown: later, version: 'V1' });
   });
 
-  it('is a fault when the part does not parse, a group it lacks included, naming the part', async () => {
-    for (const bad of [{ ...SHOWN, branding: 'yes' }, { staff: false }]) {
+  it('is a fault when the part does not parse, naming the part', async () => {
+    for (const bad of [{ ...SHOWN, branding: 'yes' }, 'staff']) {
       const { storage } = records({ [key]: { 'settings-shown': part(bad) } });
       await expect(readSettingsShown(storage)).rejects.toThrow('the groups shown do not parse');
     }
+  });
+
+  it('reads a section the part does not name as closed', async () => {
+    const { storage } = records({ [key]: { 'settings-shown': part({ staff: true }) } });
+    expect((await readSettingsShown(storage))?.shown).toEqual({
+      ...Object.fromEntries(Object.keys(SHOWN).map((group) => [group, false])),
+      staff: true,
+    });
   });
 });

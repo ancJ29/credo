@@ -24,7 +24,18 @@ const save = () => screen.getByRole('button', { name: words.settings.save });
 const bar = () => screen.queryByTestId('save-bar');
 
 const NOW = (over: object, version: string | null = null) => ({
-  shown: { branding: true, languages: true, staff: true, customers: true, products: true, ...over },
+  shown: {
+    branding: true,
+    languages: true,
+    staff: true,
+    customers: true,
+    orders: true,
+    deliveries: true,
+    products: true,
+    prices: true,
+    flow: true,
+    ...over,
+  },
   version,
 });
 
@@ -69,12 +80,42 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     }
   });
 
+  it('draws the nine sections of Settings in the app’s order, each its own name', async () => {
+    open();
+    await branding();
+
+    const names = [
+      'branding',
+      'languages',
+      'staff',
+      'customers',
+      'orders',
+      'deliveries',
+      'products',
+      'prices',
+      'flow',
+    ].map((id) => words.settings.group[id as keyof typeof words.settings.group].name);
+    const drawn = screen.getAllByRole('checkbox');
+    expect(drawn).toHaveLength(9);
+    for (const [at, name] of names.entries()) expect(await box(name)).toBe(drawn[at]);
+  });
+
   it('ticks as the company is shown, any group off, even all three', async () => {
     open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue(
           NOW(
-            { branding: false, languages: false, staff: false, customers: false, products: false },
+            {
+              branding: false,
+              languages: false,
+              staff: false,
+              customers: false,
+              orders: false,
+              deliveries: false,
+              products: false,
+              prices: false,
+              flow: false,
+            },
             newVersion(),
           ),
         ),
@@ -92,7 +133,17 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
 
     expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(first.api.setSettingsShown).toHaveBeenCalledWith(DEMO_CODE, {
-      shown: { branding: true, languages: true, staff: false, customers: true, products: true },
+      shown: {
+        branding: true,
+        languages: true,
+        staff: false,
+        customers: true,
+        orders: true,
+        deliveries: true,
+        products: true,
+        prices: true,
+        flow: true,
+      },
       version: null,
     });
     expect((await staff()).checked).toBe(false);

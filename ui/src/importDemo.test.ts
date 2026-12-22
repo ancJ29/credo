@@ -84,7 +84,11 @@ describe('the demo’s two settings files', () => {
         languages: true,
         staff: false,
         customers: true,
+        orders: true,
+        deliveries: true,
         products: true,
+        prices: true,
+        flow: true,
       });
       expect(read.parts.signInMethods).toEqual(EVERY_SIGN_IN_METHOD);
       expect(read.parts.staffSwitches).toEqual(DEMO_STAFF_SWITCHES);

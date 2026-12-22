@@ -1,5 +1,6 @@
 import {
   PERMISSIONS,
+  STARTING_SHOWN,
   STARTING_SWITCHES,
   staffSetupSchema,
   DEVICE_HEADER,
@@ -200,6 +201,8 @@ describe('an approval makes the company with a first password made by the rule, 
     expect(group.base).toEqual(Object.fromEntries(PERMISSIONS.map((right) => [right, true])));
     // The picture of a person is on, the rest of the switches off.
     expect((await partOf(t.client, line.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
+    // Its root may set Branding alone, as a company the console makes.
+    expect((await partOf(t.client, line.id, 'settings-shown'))?.record).toEqual(STARTING_SHOWN);
     const company = scoped(t.app, 'phu-quy');
     expect((await signIn(company, { name: 'root', password })).response.statusCode).toBe(200);
     // 16: the company opens with code + password alone
