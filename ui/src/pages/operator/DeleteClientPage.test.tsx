@@ -3,9 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
+import { WIDTHS } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const user = userEvent.setup({ delay: null });
+
+/** The most width the nearest box around it allows, as the app writes it (`WIDTHS` in rem). */
+const widest = (from: HTMLElement) =>
+  from.closest<HTMLElement>('[style*="max-width"]')?.style.maxWidth;
 
 const words = DICTIONARIES.en;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
@@ -67,6 +72,12 @@ describe('a client deleted whole', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(api.operatorPasskeyConfirmOptions).not.toHaveBeenCalled();
     expect(api.deleteClient).not.toHaveBeenCalled();
+  });
+
+  it('holds its warning and its form in a column of the settings’ width, not the page’s', async () => {
+    open();
+
+    expect(widest(await deleteButton())).toContain(`${WIDTHS.column / 16}rem `);
   });
 
   it('ends the form with “Cancel” and then the main act, as every form’s foot does', async () => {

@@ -40,6 +40,16 @@ describe('Settings › Giá bán', () => {
     expect(await screen.findByRole('status')).toBeTruthy();
   });
 
+  it('says its sentence as the row’s own words with the switch at the row’s end, under no section title', async () => {
+    atWidth('wide');
+    openApp('/settings/prices', { language: 'vi' });
+
+    const switchBox = await screen.findByRole('switch', { name: words.settings.prices.switch });
+    const row = screen.getByText(words.settings.prices.switch).closest('label')?.parentElement;
+    expect(row?.lastElementChild?.contains(switchBox)).toBe(true);
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+  });
+
   it('reads a company that has chosen nothing as on, and says "not chosen" on its card', async () => {
     atWidth('wide');
     const landing = openApp('/settings', { language: 'vi', firstSetup: 'off' });
