@@ -6,6 +6,8 @@ Everything a browser draws: the client app and the operator console, one bundle 
 Its only door to the back end is the object `ui/src/api.ts`'s `createApi` makes.
 How it behaves, which a person at a screen can be surprised by:
 [the memo](../docs/memo/ui.md), one section per claim.
+How a screen is built (widths, kinds of screen, parts, words, what a company's settings change, when it is ready):
+[the UI convention](../docs/conventions/ui.md), read before any screen is added or changed.
 
 ## What belongs here, and what does not
 
