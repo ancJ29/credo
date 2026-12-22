@@ -1,7 +1,8 @@
 import type { StaffSwitches, StaffSwitchesReply } from '@credo/shared';
-import { Checkbox, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { SettingsSection } from '../../components/molecules/SettingsSection';
+import { TickList } from '../../components/atoms/TickList';
 import { TickGroup } from '../../components/molecules/TickGroup';
 import { companyAddress, STAFF_ROW, SWITCH_WORDS } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
@@ -32,20 +33,18 @@ function SwitchesForm({ api, client, doc, onSignedOut }: ClientFormProps<StaffSw
     >
       <SettingsSection title={t('setup.extraTitle')} split>
         <Stack gap="lg">
-          <Checkbox
-            label={t('setup.fieldShortName')}
-            checked={ticks.shortName}
-            onChange={(event) => tick('shortName', event.currentTarget.checked)}
-          />
-          <Checkbox
-            label={t('setup.fieldPhoto')}
-            checked={ticks.avatar}
-            onChange={(event) => tick('avatar', event.currentTarget.checked)}
-          />
-          <Checkbox
-            label={t('setup.fieldPersonalPhone')}
-            checked={ticks.personalPhone}
-            onChange={(event) => tick('personalPhone', event.currentTarget.checked)}
+          <TickList
+            items={[
+              { key: 'shortName', label: t('setup.fieldShortName'), ticked: ticks.shortName },
+              { key: 'avatar', label: t('setup.fieldPhoto'), ticked: ticks.avatar },
+              {
+                key: 'personalPhone',
+                label: t('setup.fieldPersonalPhone'),
+                ticked: ticks.personalPhone,
+              },
+            ]}
+            onChange={(key, ticked) => tick(key as keyof StaffSwitches, ticked)}
+            spacing="wide"
           />
           <TickGroup
             label={t('setup.fieldPersonal')}

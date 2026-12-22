@@ -586,7 +586,7 @@ describe('Settings', () => {
 
     const names = [words.whiteHeader, words.whiteMenu, words.menuIcons];
     const switches = screen.getAllByRole<HTMLInputElement>('switch');
-    expect(switches.map((one) => one.getAttribute('aria-label'))).toEqual(names);
+    expect(names.map((name) => screen.getByRole('switch', { name }))).toEqual(switches);
     expect(switches.map((one) => one.checked)).toEqual([false, false, false]);
     const colour = screen.getByLabelText(words.colour);
     expect(
@@ -596,8 +596,10 @@ describe('Settings', () => {
 
     draw(<Settings {...props()} />, 'vi');
     expect(
-      screen.getAllByRole<HTMLInputElement>('switch').map((one) => one.getAttribute('aria-label')),
-    ).toEqual([wordsVi.whiteHeader, wordsVi.whiteMenu, wordsVi.menuIcons]);
+      [wordsVi.whiteHeader, wordsVi.whiteMenu, wordsVi.menuIcons].map((name) =>
+        screen.getByRole('switch', { name }),
+      ),
+    ).toEqual(screen.getAllByRole('switch'));
   });
 
   it('holds the three switches to the column, and the palette to its own width, apart from the window’s', () => {

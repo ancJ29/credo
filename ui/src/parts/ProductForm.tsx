@@ -9,7 +9,8 @@ import {
   type SaveProductRequest,
   unitSchema,
 } from '@credo/shared';
-import { NumberInput, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { NumberInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { DetailField } from '../components/molecules/DetailField';
 import {
   IconAdjustmentsHorizontal,
@@ -274,10 +275,11 @@ export function ProductForm({
     >
       {editing ? (
         // The card's title names the fact: the switch is named for a screen reader and shows no second label.
-        <Switch
-          aria-label={t('lists.columns.stocked')}
+        <SettingSwitch
+          label={t('lists.columns.stocked')}
+          named
           checked={stocked}
-          onChange={(event) => setStocked(event.currentTarget.checked)}
+          onChange={setStocked}
         />
       ) : (
         // Read, the value alone stands under the title, as the address does.

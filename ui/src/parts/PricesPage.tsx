@@ -1,5 +1,6 @@
 import { pricesOn, stockOn, type TenantConfig } from '@credo/shared';
-import { Stack, Switch } from '@mantine/core';
+import { Stack } from '@mantine/core';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useTranslation } from 'react-i18next';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import type { GroupPageProps } from '../groupPage';
@@ -26,12 +27,11 @@ function SwitchPage({
     <Stack gap="lg" className={classes.sections}>
       <SettingsSection split>
         <ChangedField changed={changed.includes(field)} row>
-          <Switch
+          <SettingSwitch
             label={t(word)}
-            labelPosition="left"
-            classNames={{ body: classes.switchBody }}
+            start
             checked={on(draft)}
-            onChange={(event) => change({ [field]: event.currentTarget.checked })}
+            onChange={(checked) => change({ [field]: checked })}
           />
         </ChangedField>
       </SettingsSection>

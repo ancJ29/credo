@@ -5,7 +5,8 @@ import {
   PAYMENT_STATES,
   type PaymentState,
 } from '@credo/shared';
-import { Select, Switch } from '@mantine/core';
+import { Select } from '@mantine/core';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -292,10 +293,10 @@ export function orderBarFilters(
           row: 'never',
           look: 'switch',
           control: (
-            <Switch
+            <SettingSwitch
               label={label}
               checked={filter.on}
-              onChange={(event) => narrow(filter.choose(event.currentTarget.checked))}
+              onChange={(on) => narrow(filter.choose(on))}
             />
           ),
         };

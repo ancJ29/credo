@@ -13,7 +13,8 @@ import {
   type ProductDoc,
   unitSchema,
 } from '@credo/shared';
-import { NumberInput, Stack, Switch, Textarea, TextInput } from '@mantine/core';
+import { NumberInput, Stack, Textarea, TextInput } from '@mantine/core';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -207,10 +208,10 @@ const KINDS: Record<
 function ProductStock({ form, change }: Pick<KindBoxes, 'form' | 'change'>) {
   const { t } = useTranslation();
   return (
-    <Switch
+    <SettingSwitch
       label={t('lists.columns.stocked')}
       checked={form.stocked}
-      onChange={(event) => change({ stocked: event.currentTarget.checked })}
+      onChange={(stocked) => change({ stocked })}
     />
   );
 }

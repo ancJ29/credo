@@ -29,6 +29,8 @@ import {
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
+import { TickList } from '../components/atoms/TickList';
 import { GroupColumns } from '../components/atoms/GroupColumns';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
@@ -1233,6 +1235,52 @@ function CheckListSample({ name }: { name: string }) {
     </Stack>
   );
 }
+
+/** A setting's switch drawn at each of its looks, pressed to flip as a screen would. */
+function SettingSwitchSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [on, setOn] = useState(false);
+  return (
+    <Stack w={394} maw="100%">
+      <SettingSwitch
+        label={t('settings.prices.switch')}
+        checked={on}
+        onChange={setOn}
+        start={name === 'At the row’s end'}
+        named={name === 'Named only'}
+      />
+    </Stack>
+  );
+}
+
+/** The switch after its word, at the row's end, and named for a reader of the screen only. */
+export const SettingSwitchStates = platesOf('SettingSwitch', ({ name }) => (
+  <SettingSwitchSample name={name} />
+));
+
+/** A column of ticks drawn at each of its looks, pressed as a screen would. */
+function TickListSample({ name }: { name: string }) {
+  const { t } = useTranslation();
+  const [ticked, setTicked] = useState<Record<string, boolean>>({ shortName: true });
+  const held = name === 'A line and a held tick';
+  return (
+    <Stack w={394} maw="100%">
+      <TickList
+        items={SAMPLE_ITEMS.slice(0, 3).map(([key, word], at) => ({
+          key,
+          label: t(word),
+          ticked: held && at === 0 ? true : (ticked[key] ?? false),
+          disabled: held && at === 0,
+          description: held && at === 0 ? t('setup.fieldPersonal') : undefined,
+        }))}
+        onChange={(key, value) => setTicked((was) => ({ ...was, [key]: value }))}
+      />
+    </Stack>
+  );
+}
+
+/** Plain ticks, and a tick with a line that is held. */
+export const TickListStates = platesOf('TickList', ({ name }) => <TickListSample name={name} />);
 
 /** A framed list of rules, none, some and all of them met. */
 export const CheckListStates = platesOf('CheckList', ({ name }) => <CheckListSample name={name} />);

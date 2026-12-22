@@ -2,7 +2,8 @@ import { Drawer, Group, Text, Title } from '@mantine/core';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { TYPE, WEIGHTS } from '../design-system/tokens';
+import { BottomSheet } from '../components/atoms/BottomSheet';
+import { TYPE } from '../design-system/tokens';
 import { BrandPreview } from './BrandPreview';
 import { IconPreview } from './IconPreview';
 import classes from './settings.module.css';
@@ -83,24 +84,24 @@ export function BrandingPreview({
   );
   if (phone)
     return sheet ? (
-      <Drawer
+      <BottomSheet
         opened={sheet.opened}
         onClose={sheet.close}
-        position="bottom"
-        size="90%"
         title={t('settings.preview')}
-        closeButtonProps={{ 'aria-label': t('settings.previewClose') }}
+        closeLabel={t('settings.previewClose')}
       >
-        <div className={classes.panel}>
-          {note}
-          {body}
-        </div>
-      </Drawer>
+        <Drawer.Body>
+          <div className={classes.panel}>
+            {note}
+            {body}
+          </div>
+        </Drawer.Body>
+      </BottomSheet>
     ) : null;
   return (
     <div className={classes.panel}>
       <Group justify="space-between" gap="xs">
-        <Title order={3} fz="sm" fw={WEIGHTS.title}>
+        <Title order={3} {...TYPE.rowTitle}>
           {t('settings.preview')}
         </Title>
         {note}

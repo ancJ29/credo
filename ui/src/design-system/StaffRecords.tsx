@@ -233,7 +233,29 @@ function SwitchSample({ name }: { name: string }) {
 /** An act as an icon alone, and a call framed beside buttons. */
 function IconActionSample({ name }: { name: string }) {
   const { t } = useTranslation();
-  return name === 'An act' ? (
+  return name === 'A held act' ? (
+    <IconAction
+      framed
+      disabled
+      label={t('staff.call')}
+      icon={<IconPhone size={ICON_SIZES.button} />}
+      onClick={NOTHING}
+    />
+  ) : name === 'A busy act' ? (
+    <IconAction
+      busy
+      label={t('person.openQr')}
+      icon={<IconQrcode size={ICON_SIZES.button} />}
+      onClick={NOTHING}
+    />
+  ) : name === 'An open act' ? (
+    <IconAction
+      expanded
+      label={t('person.openQr')}
+      icon={<IconPencil size={ICON_SIZES.button} />}
+      onClick={NOTHING}
+    />
+  ) : name === 'An act' ? (
     <IconAction
       label={t('person.openQr')}
       icon={<IconQrcode size={ICON_SIZES.button} />}
@@ -359,7 +381,13 @@ function ButtonPopoverSample({ name }: { name: string }) {
             </ActionButton>
           }
         >
-          {name === 'A drop-down inside' ? (
+          {name === 'A choice that closes it' ? (
+            (close) => (
+              <ActionButton meaning="quiet" onClick={close}>
+                {t('staff.filterDepartment')}
+              </ActionButton>
+            )
+          ) : name === 'A drop-down inside' ? (
             <Select
               aria-label={t('staff.filterDepartment')}
               comboboxProps={{ withinPortal: false }}

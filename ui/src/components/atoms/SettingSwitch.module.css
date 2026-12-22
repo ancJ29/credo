@@ -1,0 +1,7 @@
+/* A switch at the end of a row: its word at the start, the switch at the end, the whole width, a press high. */
+.row {
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--credo-press);
+}

@@ -490,7 +490,20 @@ describe('Gallery', () => {
   it('the icon action draws an act, a call, a main act and a title row’s add, each with its own look and address', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/atoms/icon-action`);
-    expect(stateNames()).toEqual(['An act', 'A call', 'A main act', 'A title row’s add']);
+    expect(stateNames()).toEqual([
+      'An act',
+      'A call',
+      'A held act',
+      'A busy act',
+      'An open act',
+      'A main act',
+      'A title row’s add',
+    ]);
+    expect(
+      within(part().getByRole('figure', { name: 'A held act' }))
+        .getByRole('button', { name: words.staff.call })
+        .hasAttribute('disabled'),
+    ).toBe(true);
     expect(
       within(part().getByRole('figure', { name: 'An act' })).getByRole('button', {
         name: words.person.openQr,

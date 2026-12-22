@@ -166,6 +166,8 @@ import {
   SideSwitchStates,
   RightsBoxStates,
   CheckListStates,
+  SettingSwitchStates,
+  TickListStates,
   ActionMenuStates,
   PageTabsStates,
   SaveBarStates,
@@ -1450,6 +1452,7 @@ export const ENTRIES: Entry[] = [
     description:
       'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
     drawnFrom: [
+      'SettingSwitch',
       'PageShell',
       'RecordActs',
       'QuickActs',
@@ -1508,6 +1511,7 @@ export const ENTRIES: Entry[] = [
     description:
       'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a colour that is none of the six palettes shows a tag naming it the company’s own.',
     drawnFrom: [
+      'SettingSwitch',
       'PageHeader',
       'MenuGroup',
       'MenuRow',
@@ -2279,9 +2283,9 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. A press that opens a dialog says so (`opens`). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. A press that opens a dialog says so (`opens`), one that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
     props:
-      "label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · opens?: 'dialog'",
+      "label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · opens?: 'dialog' · expanded?: boolean · disabled?: boolean · busy?: boolean",
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],
@@ -2314,8 +2318,9 @@ export const ENTRIES: Entry[] = [
     name: 'ButtonPopover',
     kind: 'Buttons',
     description:
-      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, any one button, with its badge where it has one) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`, never wider than the page less its margins), drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one.',
-    props: 'button: ReactNode · children: ReactNode · wide?: boolean',
+      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, any one button, with its badge where it has one) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`, never wider than the page less its margins), drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
+    props:
+      'button: ReactNode · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean',
     useWhen: [
       'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
     ],
@@ -2357,6 +2362,43 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'StatusBadge',
     states: StatusSwitchStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'SettingSwitch',
+    kind: 'Forms',
+    description:
+      'A switch for a setting or a choice, with its word beside it: after the switch, or, given `start`, before it with the switch at the far end of the row, the whole width and a press high. Given `named`, the word is for a reader of the screen only, the title above it saying it. It never keeps its own state: it shows what it is given and says the new state.',
+    props:
+      'label: string · checked: boolean · onChange: (on: boolean) => void · start?: boolean · named?: boolean',
+    useWhen: [
+      'A setting or a choice that is on or off and is saved with its page: the prices switch, a filter’s switch, a form’s “walk-in customer”.',
+    ],
+    dontUseWhen: [
+      'A person’s working switch, which asks before it flips: that is StatusSwitch’s.',
+      'Items ticked among several: that is TickList’s.',
+    ],
+    instead: 'StatusSwitch',
+    states: SettingSwitchStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'TickList',
+    kind: 'Forms',
+    description:
+      'A column of ticks, each its label and its own box, one under another: a press says the item’s key and its new state, and the screen decides. A tick may carry a line under its label and may be held (it shows its state and does not change).',
+    props:
+      "items: TickLine[] · onChange: (key: string, ticked: boolean) => void · spacing?: 'close' | 'usual' | 'wide'",
+    useWhen: [
+      'Several items are ticked on or off with no name over them: the sign-in ways, the languages in use, the departments of the drivers.',
+    ],
+    dontUseWhen: [
+      'Items under one name that a tick of the whole takes in: that is TickGroup’s.',
+      'Rules that tick as they are met: that is CheckList’s.',
+      'Items that exclude each other: that is a choice of one.',
+    ],
+    instead: 'TickGroup',
+    states: TickListStates,
   },
   {
     group: 'Atoms',

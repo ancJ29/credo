@@ -199,14 +199,6 @@
   gap: var(--mantine-spacing-sm);
 }
 
-/* A switch is a row: its label at the left, the switch at the right. */
-.switchBody {
-  width: 100%;
-  justify-content: space-between;
-  align-items: center;
-  min-height: var(--credo-press);
-}
-
 /* A field that changed carries a mark at the right of its label's line. */
 .changed {
   position: relative;
