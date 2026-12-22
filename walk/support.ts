@@ -111,6 +111,15 @@ export async function showSideMenu(
   await expect(page.getByRole('navigation', { name: words.nav.menu }).first()).toBeVisible();
 }
 
+/** A section folded on a phone (a settings page's, its head a button named by its title, closed when the page opens), opened where it is closed; a tablet and a PC draw it open, and an open one is left as it is. */
+export async function unfold(page: Page, title: string): Promise<void> {
+  if ((page.viewportSize()?.width ?? WIDTHS.pc) >= WIDTHS.tablet) return;
+  const closed = page
+    .getByRole('main')
+    .getByRole('button', { name: title, exact: true, expanded: false });
+  if ((await closed.count()) > 0) await closed.click();
+}
+
 /**
  * Waits until what `read` gives, run in the page on the element, has been the same for `frames`
  * animation frames in a row, and gives that value as text. `read` is a function run in the page (it

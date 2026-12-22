@@ -4195,6 +4195,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The address `#` that brings the section into view, below the fixed header.',
         },
+        {
+          prop: 'fold',
+          is: 'meaning',
+          line: 'That, on a phone, the section is a closed fold with this grey line of what it holds, and `opens` opens it once, for a box that was refused. From 768 it changes nothing.',
+        },
         { prop: 'children', is: 'content', line: 'What is inside: the section’s fields.' },
       ],
       decides: [{ what: 'The title’s weight.', from: [{ table: 'WEIGHTS', key: 'title' }] }],
@@ -4214,9 +4219,13 @@ export const GUIDELINE: {
           name: 'Wide head',
           line: 'The same with the head in a column of 18 rem and the body as wide as the page, for a head that is a sentence.',
         },
+        {
+          name: 'Folded, on a phone',
+          line: 'The name as a row title with the grey line of what it holds under it, closed until it is pressed.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
-      heldBy: { check: 'ui/src/components/atoms/SettingsSection.test.tsx' },
+      heldBy: { check: 'ui/src/components/molecules/SettingsSection.test.tsx' },
       followed: 'yes',
     },
     {

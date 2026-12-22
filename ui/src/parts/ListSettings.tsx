@@ -6,7 +6,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import { sameWhateverTheKeyOrder } from '../rightsParent';
 import { CopyFailed } from './CopyAge';
 import { OwnFieldsEditor, ownDraftsOf, ownFieldsFrom } from './OwnFieldsEditor';
