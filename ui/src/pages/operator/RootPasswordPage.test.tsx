@@ -109,7 +109,10 @@ describe('a client’s root password set anew', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.operator.rootDoneTitle }),
     ).toBeTruthy();
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('root-password');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith(
+      'root-password',
+      'hoa-sen',
+    );
     expect(api.setRootPassword).toHaveBeenCalledExactlyOnceWith('hoa-sen', {
       password: GOOD,
       confirm: expect.objectContaining({ token: 'fake.token' }) as unknown,

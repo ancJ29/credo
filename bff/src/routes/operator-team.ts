@@ -29,7 +29,12 @@ type Deps = {
   storage: CStorageClient;
   now: () => number;
   /** The fresh touch for an act, or a 403. */
-  confirmed: (operator: { id: string }, act: ConfirmAct, confirm: Confirmation) => Promise<void>;
+  confirmed: (
+    operator: { id: string },
+    act: ConfirmAct,
+    confirm: Confirmation,
+    on?: string,
+  ) => Promise<void>;
 };
 
 /**
@@ -114,7 +119,7 @@ export function registerOperatorTeamRoutes(
       const operator = operatorOn(request);
       const body = parse(operatorLinkRequestSchema, request.body);
       if (request.params.id === operator.id) throw forbidden();
-      await confirmed(operator, 'operator-link', body.confirm);
+      await confirmed(operator, 'operator-link', body.confirm, request.params.id);
       const line = (await readRoster(storage)).roster.operators.find(
         (one) => one.id === request.params.id,
       );
@@ -141,7 +146,7 @@ export function registerOperatorTeamRoutes(
       const operator = operatorOn(request);
       const body = parse(deleteOperatorRequestSchema, request.body);
       if (request.params.id === operator.id) throw forbidden();
-      await confirmed(operator, 'delete-operator', body.confirm);
+      await confirmed(operator, 'delete-operator', body.confirm, request.params.id);
       const outcome = await deleteOperator(storage, {
         actorId: operator.id,
         targetId: request.params.id,

@@ -69,7 +69,7 @@ async function setup(options: Options = {}) {
       url: operatorRoutes.link(id),
       headers: withAuth(authId),
       payload: {
-        confirm: confirm ?? (await touchFor(t, authId, op.authenticator, 'operator-link')),
+        confirm: confirm ?? (await touchFor(t, authId, op.authenticator, 'operator-link', {}, id)),
       },
     });
   const remove = async (
@@ -84,7 +84,7 @@ async function setup(options: Options = {}) {
       method: 'DELETE',
       url: operatorRoutes.one(id),
       headers: withAuth(authId),
-      payload: { confirm: confirm ?? (await touchFor(t, authId, by, 'delete-operator')) },
+      payload: { confirm: confirm ?? (await touchFor(t, authId, by, 'delete-operator', {}, id)) },
     });
   const roster = async () =>
     storedRosterSchema.parse((await t.client.getRecord(recordKeys.operatorRoster))!.data);
@@ -453,7 +453,7 @@ describe('A new link for a colleague, after a touch of the reader’s own passke
     const t = await setup();
     const lan = await joinedOperator(t, 'Lan Anh', t.op.id);
     const before = await operatorRecords(t);
-    const confirm = await touchFor(t, t.op.authId, t.op.authenticator, 'operator-link');
+    const confirm = await touchFor(t, t.op.authId, t.op.authenticator, 'operator-link', {}, lan.id);
     const send = (
       id: string,
       payload: object,
@@ -475,14 +475,31 @@ describe('A new link for a colleague, after a touch of the reader’s own passke
     const before = await links();
 
     expect((await t.link(t.op.id)).statusCode).toBe(403);
-    const other = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator');
+    const other = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator', {}, lan.id);
     expect((await t.link(lan.id, { confirm: other })).statusCode).toBe(403);
-    const forgery = await touchFor(t, t.op.authId, t.op.authenticator, 'operator-link', {
-      tamper: true,
-    });
+    const third = await joinedOperator(t, 'Kho', t.op.id);
+    const forThird = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'operator-link',
+      {},
+      third.id,
+    );
+    expect((await t.link(lan.id, { confirm: forThird })).statusCode).toBe(403);
+    const forgery = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'operator-link',
+      {
+        tamper: true,
+      },
+      lan.id,
+    );
     expect((await t.link(lan.id, { confirm: forgery })).statusCode).toBe(403);
     expect(await links()).toBe(before);
-    const once = await touchFor(t, t.op.authId, t.op.authenticator, 'operator-link');
+    const once = await touchFor(t, t.op.authId, t.op.authenticator, 'operator-link', {}, lan.id);
     expect((await t.link(lan.id, { confirm: once })).statusCode).toBe(201);
     expect((await t.link(lan.id, { confirm: once })).statusCode).toBe(403);
   });
@@ -592,8 +609,16 @@ describe('A colleague deleted, after a touch of the reader’s own passkey', () 
   it('is a 401 with no sign-in, a 400 for a body with more, a 403 on oneself or on another act’s touch, and writes nothing', async () => {
     const t = await setup();
     const lan = await joinedOperator(t, 'Lan Anh', t.op.id);
+    const third = await joinedOperator(t, 'Kho', t.op.id);
     const before = await operatorRecords(t);
-    const confirm = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator');
+    const confirm = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'delete-operator',
+      {},
+      lan.id,
+    );
     const send = (payload: object, headers: Record<string, string> = withAuth(t.op.authId)) =>
       t.app.inject({ method: 'DELETE', url: operatorRoutes.one(lan.id), headers, payload });
 
@@ -601,13 +626,29 @@ describe('A colleague deleted, after a touch of the reader’s own passkey', () 
       expect((await send({ confirm }, headers)).statusCode).toBe(401);
     expect((await send({ confirm, more: 1 })).statusCode).toBe(400);
     expect((await t.remove(t.op.id)).statusCode).toBe(403);
-    const forLink = await touchFor(t, t.op.authId, t.op.authenticator, 'operator-link');
+    const forLink = await touchFor(t, t.op.authId, t.op.authenticator, 'operator-link', {}, lan.id);
     expect((await t.remove(lan.id, { confirm: forLink })).statusCode).toBe(403);
-    const forgery = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator', {
-      tamper: true,
-    });
+    const forThird = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'delete-operator',
+      {},
+      third.id,
+    );
+    expect((await t.remove(lan.id, { confirm: forThird })).statusCode).toBe(403);
+    const forgery = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'delete-operator',
+      {
+        tamper: true,
+      },
+      lan.id,
+    );
     expect((await t.remove(lan.id, { confirm: forgery })).statusCode).toBe(403);
-    expect((await t.roster()).operators).toHaveLength(2);
+    expect((await t.roster()).operators).toHaveLength(3);
     expect((await operatorRecords(t)).length).toBe(before.length);
     expect((await send({ confirm })).statusCode).toBe(204);
   });
@@ -616,8 +657,8 @@ describe('A colleague deleted, after a touch of the reader’s own passkey', () 
     const race = interrupting('operator.roster');
     const t = await setup({ wrap: race.wrap });
     const lan = await joinedOperator(t, 'Lan Anh', t.op.id);
-    const mine = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator');
-    const theirs = await touchFor(t, lan.authId, lan.authenticator, 'delete-operator');
+    const mine = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator', {}, lan.id);
+    const theirs = await touchFor(t, lan.authId, lan.authenticator, 'delete-operator', {}, t.op.id);
     race.before(async () => {
       expect((await t.remove(t.op.id, { confirm: theirs, authId: lan.authId })).statusCode).toBe(
         204,
@@ -637,8 +678,15 @@ describe('A colleague deleted, after a touch of the reader’s own passkey', () 
     const t = await setup({ wrap: race.wrap });
     const lan = await joinedOperator(t, 'Lan Anh', t.op.id);
     const third = await joinedOperator(t, 'Kho', t.op.id);
-    const mine = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator');
-    const theirs = await touchFor(t, third.authId, third.authenticator, 'delete-operator');
+    const mine = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator', {}, lan.id);
+    const theirs = await touchFor(
+      t,
+      third.authId,
+      third.authenticator,
+      'delete-operator',
+      {},
+      lan.id,
+    );
     race.before(async () => {
       expect((await t.remove(lan.id, { confirm: theirs, authId: third.authId })).statusCode).toBe(
         204,
@@ -655,7 +703,7 @@ describe('A colleague deleted, after a touch of the reader’s own passkey', () 
     const race = interrupting('operator.roster');
     const t = await setup({ wrap: race.wrap });
     const lan = await joinedOperator(t, 'Lan Anh', t.op.id);
-    const mine = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator');
+    const mine = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-operator', {}, lan.id);
     race.state.always = true;
     let rivals = 0;
     race.before(async () => {

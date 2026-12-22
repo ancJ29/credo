@@ -111,6 +111,22 @@ describe('seed: the customers area', () => {
     expect(state.customers[0].name).toBe('Another name');
   });
 
+  it('a company with a customer of its own gets none of the kind’s, says so, and --check says the same; its own fields are still added', async () => {
+    const own = { id: 'own-1', code: 'REAL-1', name: 'A real customer', extra: {} };
+    const state = app({ customers: [own] });
+    const { status, out } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(out).toContain("customers: the company keeps its own, so none of the kind's are added");
+    expect(out.some((line) => line.startsWith('added '))).toBe(false);
+    expect(state.customers).toEqual([own]);
+    expect(state.customerFields).toEqual(DEMO_CUSTOMER_FIELDS);
+    const checked = await run(app({ customers: [own] }), {}, [...AREAS, '--check']);
+    expect(checked.out).toContain(
+      "customers: the company keeps its own, so none of the kind's are added",
+    );
+    expect(checked.out.some((line) => line.startsWith('would add '))).toBe(false);
+  });
+
   it('a list with a customer that has no name is an answer that cannot be read', async () => {
     const { name: _name, ...nameless } = DEMO_CUSTOMERS[1];
     const state = app({ customers: [nameless as never] });
