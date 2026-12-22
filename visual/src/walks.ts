@@ -203,7 +203,6 @@ const ROOT_TYPED: Step[] = [
 /** A client's delete page: the data set's second client, whose code the walk types and deletes. */
 const DELETE_CLIENT_CODE = 'hoa-sen';
 const DELETE_CLIENT_PATH = `/operator/clients/${DELETE_CLIENT_CODE}/delete`;
-const DELETE_CLIENT_NAME = 'Hoa Sen';
 const DELETE_CODE: Step = { fill: 'operator.deleteClientCodeLabel', text: DELETE_CLIENT_CODE };
 
 /** The add-operator form's name, typed as the operator types it. */
@@ -989,7 +988,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/demo/staff',
           operator: true,
-          steps: [{ see: 'operator.switchesTitle', with: { name: 'Minh Phát' } }],
+          steps: [{ see: 'operator.staffSwitches' }],
         },
         sentence: {
           en: 'A company’s staff details: the photo, the second phone and the personal items, each a tick the operator sets',
@@ -1024,7 +1023,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/demo/sign-in-methods',
           operator: true,
-          steps: [{ see: 'operator.methodsTitle', with: { name: 'Minh Phát' } }],
+          steps: [{ see: 'operator.methodsButton' }],
         },
         sentence: {
           en: 'A company’s sign-in methods: four ticks, each a way its people may sign in, which the operator sets',
@@ -1118,11 +1117,11 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page: what credo sets for it and what its root sets, in thirteen cards under six headings, each saying what is set now, the delete last in red',
-          vi: 'Trang của một công ty: những gì Credo đặt cho công ty và những gì tài khoản root đặt, trong mười ba thẻ dưới sáu đề mục, mỗi thẻ nói đang đặt gì, thẻ xóa ở cuối màu đỏ',
+          en: 'A company’s page as one list in three blocks: what its root may set (the count, then the ten sections in four groups, “Root” on the ones ticked), the operator’s own rows, and the delete last in red',
+          vi: 'Trang của một công ty là một danh sách ba khối: những gì tài khoản root được phép cài đặt (số lượng, rồi mười mục trong bốn nhóm, mục nào được phép thì có nhãn “Root”), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
         },
         question:
-          'Does it read as that one company’s settings, credo’s and its root’s, with the delete last and in red?',
+          'Does it read as one list, what the root may set first, then the operator’s own rows, with the delete last and in red?',
       },
       {
         id: 'op-22-settings-file',
@@ -1131,7 +1130,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/demo/settings-file',
           operator: true,
-          steps: [{ see: 'operator.settingsFileTitle', with: { name: 'Minh Phát' } }],
+          steps: [{ see: 'operator.settingsFile' }],
         },
         sentence: {
           en: 'A company’s whole configuration as one JSON file to download or copy, and the import from a file',
@@ -1213,7 +1212,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/demo/staff-setup',
           operator: true,
-          steps: [{ see: 'operator.staffSetupTitle', with: { name: 'Minh Phát' } }],
+          steps: [{ see: 'settings.group.staff.name' }],
         },
         sentence: {
           en: 'A company’s departments and positions with the people in each, its custom fields and numbering, set as its root would',
@@ -1228,11 +1227,11 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/demo/settings-shown',
           operator: true,
-          steps: [{ see: 'operator.shownTitle', with: { name: 'Minh Phát' } }],
+          steps: [{ see: 'operator.shown' }],
         },
         sentence: {
-          en: 'Which groups of its Settings a company sees: Branding, Languages, Staff, Customers and Products, each ticked or not; credo sees them all',
-          vi: 'Những nhóm công ty thấy trong Cài đặt: Thương hiệu, Ngôn ngữ, Nhân viên, Khách hàng và Sản phẩm, mỗi nhóm có chọn hoặc không; Credo thấy tất cả',
+          en: 'Which of its ten Settings sections a company’s root may set, in the same four groups as the company’s page, each ticked or not; credo sees them all',
+          vi: 'Mười mục trong Cài đặt mà tài khoản root của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty, mỗi mục có chọn hoặc không; Credo thấy tất cả',
         },
         question: 'Would you know unticking a group hides it from the company and not from credo?',
       },
@@ -1244,7 +1243,7 @@ export const WALKS: Walk[] = [
           path: '/operator/clients/demo/staff-setup',
           operator: true,
           steps: [
-            { see: 'operator.staffSetupTitle', with: { name: 'Minh Phát' } },
+            { see: 'settings.group.staff.name' },
             { press: 'setup.edit', with: { name: 'Kho' } },
             { fill: 'setup.name', text: 'Kho' },
           ],
@@ -3641,7 +3640,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: DELETE_CLIENT_PATH,
           operator: true,
-          steps: [{ see: 'operator.deleteClientTitle', with: { name: DELETE_CLIENT_NAME } }],
+          steps: [{ see: 'operator.deleteCompany' }],
         },
         sentence: {
           en: 'The delete page before anything is pressed: the company, what goes and cannot come back, the code to type, the red button',

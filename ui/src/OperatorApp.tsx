@@ -8,7 +8,8 @@ import { type Api, ApiError, type Hop, hopOf } from './api';
 import { Boot } from './frame/Boot';
 import { BEFORE_CONFIG } from './brand';
 import { ClientsPage } from './pages/operator/ClientsPage';
-import { COMPANY_GROUPS, type CompanyGroupId } from './companyGroups';
+import type { CompanyGroupId } from './companyGroups';
+import { COMPANY_PAGES } from './companySections';
 import { CompanyPage } from './pages/operator/CompanyPage';
 import { DeleteClientPage } from './pages/operator/DeleteClientPage';
 import { MoveClientPage } from './pages/operator/MoveClientPage';
@@ -269,7 +270,7 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }:
                   path="/operator/clients/:code"
                   element={<CompanyPage api={pageApi} onSignedOut={refused} />}
                 />
-                {COMPANY_GROUPS.map(({ id }) => (
+                {COMPANY_PAGES.map((id) => (
                   <Route key={id} path={`/operator/clients/:code/${id}`} element={groupPages[id]} />
                 ))}
                 <Route

@@ -66,7 +66,7 @@ async function walk(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
   const company = DEMO_CLIENTS.find((client) => client.code === CODE)!.name;
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
-  const form = title(words.operator.deleteClientTitle.replace('{{name}}', company));
+  const form = title(words.operator.deleteCompany);
   const code = () =>
     page.getByRole('textbox', { name: exactly(words.operator.deleteClientCodeLabel) });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();

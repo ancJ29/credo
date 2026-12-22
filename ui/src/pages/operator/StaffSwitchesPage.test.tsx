@@ -41,17 +41,17 @@ const NOW = (over: object, version: string = DEMO_MADE_TAG) => ({
 describe('what credo switches on for a company’s people', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('names its fields, not "information", with one way back above the title to the company’s page and the line on how it saves', async () => {
+  it('names its fields, not "information", with one way back above the title to Staff and the line on how it saves', async () => {
     open();
     await photo();
 
     expect(words.operator.staffSwitches).toBe('Staff record fields');
     expect(
       screen
-        .getAllByRole('link', { name: 'Minh Phát' })
+        .getAllByRole('link', { name: words.settings.group.staff.name })
         .filter((one) => !one.hasAttribute('aria-current'))
         .map((one) => one.getAttribute('href')),
-    ).toEqual([`/operator/clients/${DEMO_CODE}`]);
+    ).toEqual([`/operator/clients/${DEMO_CODE}/staff-setup`]);
     expect(screen.queryByRole('link', { name: words.parts.cancel })).toBeNull();
     expect(bar()).toBeNull();
   });
@@ -95,16 +95,22 @@ describe('what credo switches on for a company’s people', () => {
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 
-  it('The clients list offers Staff details in each row’s menu, to a page naming the company', async () => {
+  it('Opens from the Staff row of the company’s page, then the row inside it, to a page titled by that row and leading back to Staff', async () => {
     openApp('/operator/clients', { operator: true });
-    await pressCompanyCard(DEMO_CODE, words.operator.staffSwitches);
+    await pressCompanyCard(DEMO_CODE, words.settings.group.staff.name);
+    await userEvent.click(
+      await screen.findByRole('link', { name: new RegExp(`^${words.operator.staffSwitches}`) }),
+    );
 
     expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.operator.switchesTitle.replace('{{name}}', 'Minh Phát'),
-      }),
+      await screen.findByRole('heading', { level: 2, name: words.operator.staffSwitches }),
     ).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('link', { name: words.settings.group.staff.name })
+        .filter((one) => !one.hasAttribute('aria-current'))
+        .map((one) => one.getAttribute('href')),
+    ).toEqual([`/operator/clients/${DEMO_CODE}/staff-setup`]);
   });
 
   it('Each tick is as the company has it: the group ticked when every personal item is, a dash when some are, empty when none', async () => {

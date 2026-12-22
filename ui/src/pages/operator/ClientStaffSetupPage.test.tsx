@@ -1,3 +1,4 @@
+import { ALL_SHOWN } from '@credo/shared';
 import { DEMO_CODE, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,16 +25,17 @@ async function opened(name: string) {
 }
 
 describe('a client’s departments and positions, set by the operator in its root’s place', () => {
-  it('names the client in its title, leads back to it, draws the departments with their people, and no line of what credo turned on', async () => {
+  it('is titled Staff with the Root tag beside it, leads back to the client, draws the departments with their people, and no line of what credo turned on', async () => {
     open();
 
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.operator.staffSetupTitle.replace('{{name}}', NAME),
+        name: words.settings.group.staff.name,
       }),
     ).toBeTruthy();
     await loaded();
+    expect(await screen.findByText(words.settings.rootTag)).toBeTruthy();
     expect(screen.queryByText(/in place of the root/)).toBeNull();
     expect(
       screen
@@ -44,7 +46,31 @@ describe('a client’s departments and positions, set by the operator in its roo
     expect(
       screen.getAllByText(words.setup.people.replace('{{count}}', String(working('Kho')))).length,
     ).toBeGreaterThan(0);
-    expect(screen.queryByText(words.setup.extraTitle)).toBeNull();
+    // its first section is the one row that opens the staff record's items, saying which are on
+    expect(screen.getByText(words.setup.extraTitle)).toBeTruthy();
+    const items = (
+      await screen.findByText(words.operator.staffSwitches, { selector: 'span' })
+    ).closest('a');
+    expect(items?.getAttribute('href')).toBe(`${PATH.replace('staff-setup', 'staff')}`);
+    expect(items?.textContent).toContain(words.setup.fieldPhoto.replaceAll(' ', '\u00a0'));
+    expect(screen.queryByText(/Enabled by Credo/)).toBeNull();
+  });
+
+  it('draws no Root tag where the root may not set staff, and its row says nothing of the items where their read fails', async () => {
+    open(PATH, {
+      override: (api) => {
+        api.getSettingsShown.mockResolvedValue({
+          shown: { ...ALL_SHOWN, staff: false },
+          version: null,
+        });
+        api.getStaffSwitches.mockRejectedValue(new ApiError(503));
+      },
+    });
+    await loaded();
+
+    expect(screen.queryByText(words.settings.rootTag)).toBeNull();
+    const items = screen.getByText(words.operator.staffSwitches, { selector: 'span' }).closest('a');
+    expect(items?.textContent).toBe(words.operator.staffSwitches);
   });
 
   it('refuses a department with people and says why; a new department added, Save sends the setup over the version read and “Saved” shows', async () => {

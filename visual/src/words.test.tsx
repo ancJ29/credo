@@ -1,11 +1,5 @@
 import { LANGUAGES } from '@credo/shared';
-import {
-  DEMO_CODE,
-  DEMO_CONFIG,
-  DEMO_INVITED_NAME,
-  DEMO_PASSKEYS,
-  OPERATOR_NAME,
-} from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_INVITED_NAME, DEMO_PASSKEYS, OPERATOR_NAME } from '@credo/shared/demo';
 import { SCREENS } from '@credo/ui/mock';
 import { DICTIONARIES } from '@credo/ui/words';
 import { describe, expect, it, vi } from 'vitest';
@@ -228,7 +222,7 @@ describe('the services walk, drawn', () => {
 /** What each root password screen must say, in either language: the line that makes it that screen. */
 const ROOT_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> = {
   'operator-root-password:rp-1-form': (w) => [
-    `heading: ${w.operator.rootTitle.replace('{{name}}', DEMO_CONFIG.name)}`,
+    `heading: ${w.operator.rootPassword}`,
     `textbox "${w.operator.rootCodeLabel}" = "${DEMO_CODE}"`,
   ],
   'operator-root-password:rp-2-rule': (w) => [`alert: ${w.person.passwordInvalid}`],
@@ -272,7 +266,7 @@ const TEAM_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> =
 /** What each client delete screen must say, in either language: the line that makes it that screen. */
 const DELETE_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]> = {
   'operator-delete-client:dc-1-page': (w) => [
-    `heading: ${w.operator.deleteClientTitle.replace('{{name}}', 'Hoa Sen')}`,
+    `heading: ${w.operator.deleteCompany}`,
     `button: ${w.operator.deleteClientMake}`,
   ],
   'operator-delete-client:dc-2-code': (w) => [

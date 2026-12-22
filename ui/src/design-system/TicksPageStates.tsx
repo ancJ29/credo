@@ -1,15 +1,16 @@
+import { ALL_SHOWN, type SettingsShown } from '@credo/shared';
 import { Checkbox, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TickGroup } from '../components/molecules/TickGroup';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { ShownTicks } from '../parts/ShownTicks';
 import { TicksPage } from '../parts/TicksPage';
-import { NOTHING, SAMPLES, useLanguage } from './samples';
+import { NOTHING } from './samples';
 
 /** The staff record's items as the operator's ticks page draws them: three ticks and a group of five, each with the line under it. */
 function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
   const { t } = useTranslation();
-  const { shop } = SAMPLES[useLanguage()];
   const [ticked, setTicked] = useState({ shortName: true, avatar: true, personalPhone: false });
   const [personal, setPersonal] = useState(['idCard']);
   const items = (
@@ -24,7 +25,7 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
   return (
     <Stack p="md">
       <TicksPage
-        title={t('operator.switchesTitle', { name: shop })}
+        title={t('operator.staffSwitches')}
         back={{ href: '#', children: t('nav.clients') }}
         saved={state === 'saved'}
         message={
@@ -68,9 +69,31 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
   );
 }
 
-/** The ticks page's three states: ticks changed (the bar), saved (the mark, no bar), and a save that failed (the message, the bar still there). */
+/** The ten sections the company's root may set as the operator's ticks page draws them: tick rows in the four groups, one of them just changed. */
+function Sections() {
+  const { t } = useTranslation();
+  const [ticks, setTicks] = useState<SettingsShown>({ ...ALL_SHOWN, flow: false });
+  return (
+    <Stack p="md">
+      <TicksPage
+        title={t('operator.shown')}
+        back={{ href: '#', children: t('nav.clients') }}
+        saved={false}
+        changed={[t('settings.group.flow.name')]}
+        busy={false}
+        onUndo={NOTHING}
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <ShownTicks ticks={ticks} onTick={(key, on) => setTicks({ ...ticks, [key]: on })} />
+      </TicksPage>
+    </Stack>
+  );
+}
+
+/** The ticks page's four states: ticks changed (the bar), saved (the mark, no bar), a save that failed (the message, the bar still there), and the ten sections the root may set as tick rows in four groups. */
 export const TicksPageStates = [
   { name: 'Ticks changed', node: <Ticks state="changed" /> },
   { name: 'Saved', node: <Ticks state="saved" /> },
   { name: 'A save that failed', node: <Ticks state="failed" /> },
+  { name: 'The ten sections', node: <Sections /> },
 ];

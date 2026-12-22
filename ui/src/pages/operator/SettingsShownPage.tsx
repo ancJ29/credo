@@ -1,9 +1,10 @@
 import type { ClientSettingsShownReply } from '@credo/shared';
-import { Checkbox, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { companyAddress, SHOWN_WORDS } from '../../companyGroups';
+import { companyAddress } from '../../companyGroups';
+import { SHOWN_WORDS } from '../../companySections';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
+import { ShownTicks } from '../../parts/ShownTicks';
 import { TicksPage, useTicks } from '../../parts/TicksPage';
 
 function ShownForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSettingsShownReply>) {
@@ -18,28 +19,18 @@ function ShownForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSett
   });
   return (
     <TicksPage
-      title={t('operator.shownTitle', { name: client.name })}
+      title={t('operator.shown')}
       back={{ href: companyAddress(client.code), children: client.name }}
       {...page}
     >
-      <Stack gap="lg">
-        {SHOWN_WORDS.map(([key, label]) => (
-          <Checkbox
-            key={key}
-            label={t(label)}
-            checked={ticks[key]}
-            onChange={(event) => tick(key, event.currentTarget.checked)}
-          />
-        ))}
-      </Stack>
+      <ShownTicks ticks={ticks} onTick={tick} />
     </TicksPage>
   );
 }
 
 /**
  * The groups of its Settings a company is shown, as credo's operator chooses them, at
- * `/operator/clients/:code/settings-shown`: nine ticks, one for each section of the root's Settings (Branding, Languages,
- * Staff, Customers, Orders, Delivery notes, Products, Selling prices, Statuses and rules), any of them off; saved as the root's settings are, over the tag
+ * `/operator/clients/:code/settings-shown`: ten ticks, one for each section of the root's Settings, in the four groups the company's page draws, any of them off; saved as the root's settings are, over the tag
  * read: the save bar while a tick differs from what is saved, "Saved" by the title for a few seconds
  * after. A save over a newer one keeps what was ticked and offers the other's version; a failure keeps it too.
  * Credo sees and sets every section whatever is ticked here.

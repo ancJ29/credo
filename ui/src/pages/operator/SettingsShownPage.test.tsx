@@ -56,14 +56,14 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     expect(bar()).toBeNull();
   });
 
-  it('opens from the company’s page and names the company', async () => {
+  it('opens from the company’s page, titled by its row’s name', async () => {
     openApp('/operator/clients', { operator: true });
     await pressCompanyCard(DEMO_CODE, words.operator.shown);
 
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.operator.shownTitle.replace('{{name}}', 'Minh Phát'),
+        name: words.operator.shown,
       }),
     ).toBeTruthy();
   });
@@ -81,10 +81,16 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     }
   });
 
-  it('draws the ten sections of Settings in the app’s order, each its own name', async () => {
+  it('draws the ten sections of Settings in the company page’s four groups and order, each its own name', async () => {
     open();
     await branding();
 
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      words.settings.groupsCompany,
+      words.settings.groupsPeople,
+      words.settings.groupsOrders,
+      words.settings.groupsProducts,
+    ]);
     const names = [
       'branding',
       'languages',
@@ -92,10 +98,10 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
       'customers',
       'orders',
       'deliveries',
+      'flow',
       'products',
       'prices',
       'stock',
-      'flow',
     ].map((id) => words.settings.group[id as keyof typeof words.settings.group].name);
     const drawn = screen.getAllByRole('checkbox');
     expect(drawn).toHaveLength(10);

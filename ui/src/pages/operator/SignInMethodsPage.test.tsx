@@ -46,14 +46,14 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     expect(bar()).toBeNull();
   });
 
-  it('The company’s page opens from its row and names the company', async () => {
+  it('The company’s page opens from its row, titled by its name', async () => {
     openApp('/operator/clients', { operator: true });
     await pressCompanyCard(DEMO_CODE, words.operator.methodsButton);
 
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.operator.methodsTitle.replace('{{name}}', 'Minh Phát'),
+        name: words.operator.methodsButton,
       }),
     ).toBeTruthy();
   });

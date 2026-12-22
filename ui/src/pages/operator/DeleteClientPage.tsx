@@ -79,7 +79,7 @@ function DeleteForm({
 
   return (
     <PageShell
-      title={t('operator.deleteClientTitle', { name: client.name })}
+      title={t('operator.deleteCompany')}
       back={{ href: companyAddress(code), children: client.name }}
       status="ready"
     >

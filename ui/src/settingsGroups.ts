@@ -61,6 +61,8 @@ type Common = {
   id: string;
   /** The heading of the landing the group sits under. */
   section: 'company' | 'people' | 'orders' | 'products';
+  /** The last part of the operator's address of this section, under `/operator/clients/<code>/`. */
+  operator: string;
   icon: typeof IconBox;
 };
 
@@ -97,6 +99,7 @@ export const GROUPS = [
   {
     id: 'branding',
     section: 'company',
+    operator: 'branding',
     icon: IconBuilding,
     status: 'ready',
     page: BrandingPage,
@@ -121,6 +124,7 @@ export const GROUPS = [
   {
     id: 'languages',
     section: 'company',
+    operator: 'languages',
     icon: IconLanguage,
     status: 'ready',
     page: LanguagesPage,
@@ -138,6 +142,7 @@ export const GROUPS = [
   {
     id: 'staff',
     section: 'people',
+    operator: 'staff-setup',
     icon: IconUsers,
     status: 'apart',
     page: StaffSettings,
@@ -147,6 +152,7 @@ export const GROUPS = [
   {
     id: 'customers',
     section: 'people',
+    operator: 'customer-setup',
     icon: IconAddressBook,
     status: 'apart',
     page: CustomerSettings,
@@ -156,6 +162,7 @@ export const GROUPS = [
   {
     id: 'orders',
     section: 'orders',
+    operator: 'order-setup',
     icon: IconClipboardList,
     status: 'apart',
     page: OrderSettings,
@@ -165,6 +172,7 @@ export const GROUPS = [
   {
     id: 'deliveries',
     section: 'orders',
+    operator: 'delivery-setup',
     icon: IconTruckDelivery,
     status: 'apart',
     page: DeliverySettings,
@@ -174,6 +182,7 @@ export const GROUPS = [
   {
     id: 'flow',
     section: 'orders',
+    operator: 'flow',
     icon: IconArrowsSplit,
     status: 'apart',
     page: FlowSettings,
@@ -183,6 +192,7 @@ export const GROUPS = [
   {
     id: 'products',
     section: 'products',
+    operator: 'product-setup',
     icon: IconBox,
     status: 'apart',
     page: ProductSettings,
@@ -192,6 +202,7 @@ export const GROUPS = [
   {
     id: 'prices',
     section: 'products',
+    operator: 'prices',
     icon: IconCoin,
     status: 'ready',
     page: PricesPage,
@@ -209,6 +220,7 @@ export const GROUPS = [
   {
     id: 'stock',
     section: 'products',
+    operator: 'stock',
     icon: IconBuildingWarehouse,
     status: 'ready',
     page: StockPage,

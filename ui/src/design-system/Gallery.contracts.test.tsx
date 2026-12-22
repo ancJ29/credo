@@ -932,6 +932,7 @@ describe('Gallery', () => {
       'Ticks changed',
       'Saved',
       'A save that failed',
+      'The ten sections',
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
@@ -965,6 +966,17 @@ describe('Gallery', () => {
     const failed = figure('A save that failed');
     expect(failed.getByRole('alert').textContent).toBe(DICTIONARIES.en.operator.switchesFailed);
     expect(failed.getByTestId('save-bar')).toBeDefined();
+    // The ten sections: a tick row each, one off and just changed; pressing a row ticks it.
+    const sections = figure('The ten sections');
+    expect(sections.getAllByRole('checkbox')).toHaveLength(10);
+    const flow = sections.getByRole<HTMLInputElement>('checkbox', {
+      name: DICTIONARIES.en.settings.group.flow.name,
+    });
+    expect(flow.checked).toBe(false);
+    fireEvent.click(flow);
+    expect(flow.checked).toBe(true);
+    // Save is a sample's: it sends nothing.
+    fireEvent.click(sections.getByRole('button', { name: DICTIONARIES.en.settings.save }));
   });
 
   it('the settings page draws its fields and choices in four titled blocks beside a preview, saved, and a refusal as a message', async () => {
@@ -973,6 +985,7 @@ describe('Gallery', () => {
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
       'The landing',
+      'The console’s company page',
       'The landing, three open',
       'The landing, ten open',
       'The basics',
@@ -997,6 +1010,22 @@ describe('Gallery', () => {
     expect(inSample(landing.getAllByRole('link'))).toHaveLength(4);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     expect(landing.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
+    // The console's company page: three blocks, the ten sections under their four groups with "Root" on the six the root may set.
+    const company = figure('The console’s company page');
+    expect(
+      company.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([
+      DICTIONARIES.en.operator.sectionBrand,
+      settings.groupsCompany,
+      settings.groupsPeople,
+      settings.groupsOrders,
+      settings.groupsProducts,
+      DICTIONARIES.en.operator.sectionOperator,
+      DICTIONARIES.en.operator.sectionSignIn,
+      DICTIONARIES.en.operator.sectionStorage,
+      DICTIONARIES.en.operator.sectionDanger,
+    ]);
+    expect(company.getAllByText(settings.rootTag)).toHaveLength(6);
     const three = figure('The landing, three open');
     expect(inSample(three.getAllByRole('link'))).toHaveLength(3);
     const ten = figure('The landing, ten open');
@@ -1253,6 +1282,7 @@ describe('Gallery', () => {
     open(`${BASE}/pages/the-settings-page`);
     expect(stateNames()).toEqual([
       'The landing',
+      'The console’s company page',
       'The landing, three open',
       'The landing, ten open',
       'The basics',

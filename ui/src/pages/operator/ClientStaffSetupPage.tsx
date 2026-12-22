@@ -2,11 +2,14 @@ import type { ClientStaffSetupReply, SaveStaffSetupRequest } from '@credo/shared
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
-import { companyAddress } from '../../companyGroups';
-import type { ClientFormProps, OperatorPageProps } from '../../page';
+import { MenuGroup } from '../../components/atoms/MenuGroup';
+import { MenuRow } from '../../components/atoms/MenuRow';
+import { companyAddress, STAFF_ROW, switchesLine } from '../../companyGroups';
+import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { StaffForm } from '../../parts/StaffSettings';
 import { useSave } from '../../useSave';
+import { useRootTag } from './useRootTag';
 
 /** The root's own form of the staff setup, drawn over a client's: a save goes by the operator's call, in the root's place, with the people in each unit as counts. */
 function ClientStaffSetupForm({
@@ -21,6 +24,14 @@ function ClientStaffSetupForm({
   /** What the form itself says: saved, or a field or the numbering it would not send. */
   const [said, setSaid] = useState<'saved' | 'invalidFields' | 'invalidNumbering' | null>(null);
   const save = useSave<ClientStaffSetupReply>({ onSignedOut }, { refusedOn400: true });
+  const tag = useRootTag(api, client.code, 'staff', onSignedOut);
+  // What credo turned on for the company's people, read afresh at each visit: the page of the items saves it.
+  const items = useLoad(
+    ['client-staff-items', client.code],
+    () => api.getStaffSwitches(client.code),
+    { onSignedOut },
+    { fresh: true },
+  );
   const { hash } = useLocation();
   // An address ending `#own` brings the custom fields into view once, when the setup is first drawn: not again at a save or a re-read.
   useEffect(() => {
@@ -52,10 +63,23 @@ function ClientStaffSetupForm({
       setup={doc.setup}
       countOf={(kind, id) => doc.people[kind][id] ?? 0}
       head={{
-        title: t('operator.staffSetupTitle', { name: client.name }),
+        title: t('settings.group.staff.name'),
+        tag,
         back: { href: companyAddress(client.code), children: client.name },
       }}
       credoLine={false}
+      lead={
+        <MenuGroup framed={false}>
+          <MenuRow
+            even
+            to={companyAddress(client.code, STAFF_ROW.id)}
+            icon={STAFF_ROW.icon}
+            line={items.data ? switchesLine(items.data.switches, t) : undefined}
+          >
+            {t(STAFF_ROW.name)}
+          </MenuRow>
+        </MenuGroup>
+      }
       saving={save.busy}
       outcome={save.outcome ? (save.outcome.kind === 'conflict' ? 'conflict' : failed) : said}
       onSave={(setup) => void send(setup)}

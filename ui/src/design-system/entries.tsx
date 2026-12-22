@@ -1355,8 +1355,16 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The ticks page',
     description:
-      'A page of ticks saved as the settings are, drawn from parts only: the way back above the title, the intro as the title’s subtitle, the “Saved” mark by the title for a few seconds after a save, what the last save said, the ticks in the settings’ column, and the save bar at the foot while a tick differs from what is saved. The operator’s staff record items and a company’s sign-in methods are drawn from it.',
-    drawnFrom: ['PageHeader', 'Choices', 'TickGroup', 'FormMessage', 'SaveBar'],
+      'A page of ticks saved as the settings are, drawn from parts only: the way back above the title, the intro as the title’s subtitle, the “Saved” mark by the title for a few seconds after a save, what the last save said, the ticks in the settings’ column, and the save bar at the foot while a tick differs from what is saved. The operator’s staff record items and a company’s sign-in methods are drawn from it, and the sections its root may set as tick rows in four groups.',
+    drawnFrom: [
+      'PageHeader',
+      'Choices',
+      'TickGroup',
+      'MenuGroup',
+      'MenuRow',
+      'FormMessage',
+      'SaveBar',
+    ],
     useWhen: [
       'You are about to build a page whose whole job is to switch a few things on and off for one record, saved together.',
       'You need a page that keeps what was ticked when a save fails.',
@@ -1440,6 +1448,7 @@ export const ENTRIES: Entry[] = [
     drawnFrom: [
       'PageHeader',
       'MenuGroup',
+      'MenuRow',
       'BackLink',
       'PageShell',
       'SectionCard',
@@ -1462,7 +1471,6 @@ export const ENTRIES: Entry[] = [
       'OpenableRow',
       'RowList',
       'SettingsSection',
-      'MenuRow',
     ],
     useWhen: [
       'You are about to build a page that edits one record in place and stays on it after the save.',

@@ -407,7 +407,7 @@ export function SettingsFileForm({
 
   return (
     <TicksPage
-      title={t('operator.settingsFileTitle', { name: client.name })}
+      title={t('operator.settingsFile')}
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={saved === 'saved'}
       message={message}

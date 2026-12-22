@@ -3,7 +3,7 @@ import { Checkbox, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { TickGroup } from '../../components/molecules/TickGroup';
-import { companyAddress, SWITCH_WORDS } from '../../companyGroups';
+import { companyAddress, STAFF_ROW, SWITCH_WORDS } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { TicksPage, useTicks } from '../../parts/TicksPage';
@@ -23,8 +23,11 @@ function SwitchesForm({ api, client, doc, onSignedOut }: ClientFormProps<StaffSw
   });
   return (
     <TicksPage
-      title={t('operator.switchesTitle', { name: client.name })}
-      back={{ href: companyAddress(client.code), children: client.name }}
+      title={t(STAFF_ROW.name)}
+      back={{
+        href: companyAddress(client.code, 'staff-setup'),
+        children: t('settings.group.staff.name'),
+      }}
       {...page}
     >
       <Stack gap="lg">

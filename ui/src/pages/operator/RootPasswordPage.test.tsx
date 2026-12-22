@@ -27,14 +27,14 @@ async function fill({ code = 'hoa-sen', first = '', again = '' } = {}) {
 }
 
 describe('a client’s root password set anew', () => {
-  it('The clients list offers New root password in each row’s menu, to a page naming the company, its code and what it ends', async () => {
+  it('The clients list offers New root password in each row’s menu, to a page titled by its name, with what it ends', async () => {
     openApp('/operator/clients', { operator: true });
     await pressCompanyCard('hoa-sen', words.operator.rootPassword);
 
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.operator.rootTitle.replace('{{name}}', 'Hoa Sen'),
+        name: words.operator.rootPassword,
       }),
     ).toBeTruthy();
     expect(screen.getByText(words.operator.rootIntro)).toBeTruthy();
@@ -211,7 +211,7 @@ describe('a client’s root password set anew', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: DICTIONARIES.vi.operator.rootTitle.replace('{{name}}', 'Hoa Sen'),
+        name: DICTIONARIES.vi.operator.rootPassword,
       }),
     ).toBeTruthy();
   });
