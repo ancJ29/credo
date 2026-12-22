@@ -541,10 +541,10 @@ describe('the app', () => {
     const main = () => within(document.querySelector('main')!);
     await screen.findByRole('heading', { level: 2, name: words.nav.more });
     expect((await main().findAllByRole('link')).map((link) => link.getAttribute('href'))).toEqual([
+      '/me',
       '/customers',
       '/products',
       '/settings',
-      '/me',
     ]);
   });
 
@@ -583,7 +583,7 @@ describe('the app', () => {
       main()
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/customers', '/products', '/settings', '/me']);
+    ).toEqual(['/me', '/customers', '/products', '/settings']);
   });
 
   it('Where the company has the passkey off, the user menu at a PC lists the profile, the password and sign-out only', async () => {
