@@ -94,6 +94,14 @@ export const changeOwnPasswordRequestSchema = z.strictObject({
 });
 export type ChangeOwnPasswordRequest = z.infer<typeof changeOwnPasswordRequestSchema>;
 
+/** Whether one holds a password and when it was set: the date alone, never the password or its hash. A
+ * record from before the date was kept, or one with no password, reads no date. */
+export const ownPasswordReplySchema = z.strictObject({
+  held: z.boolean(),
+  setAt: z.number().nullable(),
+});
+export type OwnPasswordReply = z.infer<typeof ownPasswordReplySchema>;
+
 /** A person adding their own passkey: the challenge's token and the device's answer. The session
  * itself is the guard (issued recently: the bff's `ADD_FRESH_MS` says how recently); no touch beside it. */
 export const ownPasskeyAddRequestSchema = z.strictObject({
@@ -125,6 +133,7 @@ export const signInRoutes = {
   qr: '/api/auth/sign-in-qr',
   /** What the door may ask with no session (GET): which of the four sign-in methods are on. */
   methods: '/api/auth/methods',
+  /** One's own password: changed (PUT) with the current one, and read (GET) as whether it is held and since when. */
   password: '/api/auth/password',
   email: (id: string) => `${ROUTES.employees}/${id}/email`,
   issueQr: (id: string) => `${ROUTES.employees}/${id}/qr`,

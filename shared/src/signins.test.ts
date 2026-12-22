@@ -5,6 +5,7 @@ import {
   changeOwnPasswordRequestSchema,
   issueQrReplySchema,
   ownPasskeyListReplySchema,
+  ownPasswordReplySchema,
   ownPasskeyRemovedReplySchema,
   ownPasskeyAddRequestSchema,
   INVITE_DAYS,
@@ -141,6 +142,15 @@ describe('the ways to sign in', () => {
       false,
     );
     expect(changeOwnPasswordRequestSchema.safeParse({ password: ok.password }).success).toBe(false);
+  });
+
+  it('C: One’s own password is told as whether it is held and since when, and nothing else', () => {
+    expect(ownPasswordReplySchema.safeParse({ held: true, setAt: 5 }).success).toBe(true);
+    expect(ownPasswordReplySchema.safeParse({ held: false, setAt: null }).success).toBe(true);
+    expect(ownPasswordReplySchema.safeParse({ held: true }).success).toBe(false);
+    expect(
+      ownPasswordReplySchema.safeParse({ held: true, setAt: 5, passwordHash: 'x' }).success,
+    ).toBe(false);
   });
 
   it('C: The routes of these ways sit under the person’s and the sign-in’s', () => {

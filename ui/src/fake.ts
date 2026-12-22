@@ -1193,6 +1193,8 @@ export function createFakeApi({
   };
   /** Each person's passkeys by session handle, the data set's manager holding hers as it opens. */
   const ownLists = new Map<string, Held[]>();
+  /** When each person changed their password in this session, by handle. */
+  const passwordSetAt = new Map<string, number>();
   const ownList = (handle: string) => {
     let held = ownLists.get(handle);
     if (!held) {
@@ -3048,6 +3050,17 @@ export function createFakeApi({
 
     // What the signed-in person did, the last ten, read as the BFF reads them: their own actor, every
     // record's code kept (the page links only what they may open).
+    // The people are held with a password set a week before the data set's day; their own change sets now.
+    ownPassword: () =>
+      call('ownPassword', () => {
+        const handle = device.authId();
+        if (!handle) throw signedOut();
+        return {
+          held: true,
+          setAt: passwordSetAt.get(handle) ?? Date.parse(`${DEMO_TODAY}T09:00:00Z`) - WEEK,
+        };
+      }),
+
     ownActs: () =>
       call('ownActs', () => {
         if (!device.authId()) throw signedOut();
@@ -4497,6 +4510,7 @@ export function createFakeApi({
           if (!handle) throw signedOut();
           if (!passwordIsValid(password)) throw new ApiError(400);
           closeInviteOf(handle);
+          passwordSetAt.set(handle, stamp());
           ownAct('employee.password');
           return {
             kind: 'changed' as const,

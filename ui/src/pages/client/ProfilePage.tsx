@@ -5,15 +5,25 @@ import {
   notNamed,
   phoneShown,
   type Ref,
+  ROOT_NAME,
+  type SignInMethodsReply,
   staffConfig,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { IconFingerprint, IconHistory, IconId, IconKey, IconPhone } from '@tabler/icons-react';
+import {
+  IconFingerprint,
+  IconHistory,
+  IconId,
+  IconKey,
+  IconLogin,
+  IconUser,
+} from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActList } from '../../components/atoms/ActList';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { Placeholder } from '../../components/atoms/Placeholder';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { type QuickAct, QuickActs } from '../../components/atoms/QuickActs';
 import { UnitWords } from '../../components/atoms/UnitWords';
@@ -23,7 +33,10 @@ import { RecordActs } from '../../components/molecules/RecordActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { ICON_SIZES } from '../../design-system/tokens';
+import { ApiError } from '../../api';
+import { dayOf } from '../../day';
 import { mayOpen } from '../../nav';
+import { ownValueShown } from '../../ownValue';
 import { useRows } from '../../parts/PersonHistory';
 import { type PageProps, useLoad } from '../../page';
 import { DetailColumns, FieldPair } from '../../parts/DetailCards';
@@ -49,7 +62,11 @@ const NO_UNIT: ReturnType<typeof unitOf> = {
 };
 
 /** One's own page, "My profile", for anyone of the company signed in: the card the company keeps of them (the picture, the name, the code, the department and the position), the ways to their own acts (the password, the passkeys, their full record for whoever may open the staff) and their contact details; their personal information only where they hold the right to see it. Nothing on it is typed or set: it draws the staff copy as the person's own page in the staff list does, and asks for nothing the person may not read. A root with no person record, or a person the copy does not hold, has the card from their name and the acts, with no register. */
-export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: boolean }) {
+export function ProfilePage({
+  methods,
+  ...page
+}: PageProps & { methods: SignInMethodsReply | null }) {
+  const passkeysOn = methods?.passkey !== false;
   const { t, i18n } = useTranslation();
   const { user, api } = page;
   const phone = usePhone();
@@ -71,6 +88,21 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
   // A root with no person record has no row in the copy: her head draws at once.
   const status = hasRecord(user) ? copy.status : 'ready';
   const recent = useLoad(['own-acts'], () => api.ownActs(), page);
+  // How one signs in: the password's date, and the passkeys held (the passkeys page's own read, a 404 being none asked).
+  const password = useLoad(['own-password'], () => api.ownPassword(), page);
+  const held = useLoad(
+    passkeysOn ? ['own-passkeys'] : ['own-passkeys', 'off'],
+    async () => {
+      if (!passkeysOn) return null;
+      try {
+        return await api.ownPasskeys();
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    page,
+  );
   const rowsOf = useRows(page.today());
   const people = copy.data?.people ?? [];
   const nameOf = (id: string) => people.find((doc) => doc.employee.id === id)?.employee ?? null;
@@ -131,19 +163,75 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
   };
 
   // What the register holds: each fact only with a value, each section only with a fact.
-  const numbers = employee
-    ? [
-        { label: t('person.phone'), value: phoneOf(employee) },
-        {
-          label: t('person.personalPhone'),
-          value: fields?.personalPhone ? personalPhoneOf(employee) : '',
-        },
-      ].map(({ label, value }) => ({ label, value: phoneShown(value) }))
-    : [];
-  const contacts = [
-    ...numbers,
-    { label: t('person.emailTitle'), value: fields?.email ? (employee?.email ?? '') : '' },
-  ].filter(({ value }) => value !== '');
+  const language = i18n.language as Language;
+  const basics =
+    employee && setup
+      ? [
+          ...(unit.department
+            ? [
+                {
+                  label: t('person.department'),
+                  node: (
+                    <UnitWords
+                      department={unit.department}
+                      slot={unit.slot}
+                      locked={unit.locked}
+                      noneHidden
+                    />
+                  ),
+                },
+              ]
+            : []),
+          { label: t('person.position'), value: unit.position ?? '' },
+          { label: t('person.shortName'), value: short },
+          { label: t('person.phone'), value: phoneShown(phoneOf(employee)) },
+          {
+            label: t('person.personalPhone'),
+            value: fields?.personalPhone ? phoneShown(personalPhoneOf(employee)) : '',
+          },
+          ...staffConfig(setup).customFields.map((field) => ({
+            label: field.label[language],
+            value: ownValueShown(field, employee.extra[field.key], language),
+          })),
+        ].filter((fact) => ('node' in fact ? true : fact.value !== ''))
+      : [];
+  const mail = methods?.email !== false && fields?.email ? (employee?.email ?? '') : '';
+  const signedBy = doc?.signIn.name ?? (user.root ? ROOT_NAME : '');
+  const passwordWords = !password.data
+    ? null
+    : password.data.held
+      ? password.data.setAt === null
+        ? t('user.passwordHeld')
+        : t('user.passwordAt', { day: dayOf(password.data.setAt, language) })
+      : null;
+  const signIn = [
+    ...(methods?.code !== false && signedBy
+      ? [{ label: t('auth.username'), value: signedBy }]
+      : []),
+    ...(mail ? [{ label: t('person.emailTitle'), value: mail }] : []),
+    ...(password.data
+      ? [
+          {
+            label: t('person.password'),
+            value: passwordWords ?? <Placeholder inline>{t('user.passwordNone')}</Placeholder>,
+          },
+        ]
+      : []),
+    ...(passkeysOn && held.data
+      ? [
+          {
+            label: t('person.passkeysCount'),
+            value:
+              held.data.length > 0 ? (
+                String(held.data.length)
+              ) : (
+                <Placeholder inline>{t('ownPasskeys.none')}</Placeholder>
+              ),
+          },
+        ]
+      : []),
+  ];
+  const hint = user.root && methods?.ownerPhone === true && methods.code && signedBy;
   const personal =
     employee && fields && seesPersonal(user, fields)
       ? personalLines(personalTextsOf(employee), fields, {
@@ -200,13 +288,35 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
     </SectionCard>
   );
 
-  const contactCard = contacts.length > 0 && (
-    <SectionCard record icon={<IconPhone size={ICON_SIZES.inline} />} title={t('person.contacts')}>
+  const basicCard = basics.length > 0 && (
+    <SectionCard record icon={<IconUser size={ICON_SIZES.inline} />} title={t('person.basic')}>
       <FieldPair>
-        {contacts.map(({ label, value }) => (
-          <DetailField key={label} label={label} value={value} />
-        ))}
+        {basics.map((fact) =>
+          'node' in fact ? (
+            <DetailField key={fact.label} label={fact.label}>
+              {fact.node}
+            </DetailField>
+          ) : (
+            <DetailField key={fact.label} label={fact.label} value={fact.value} />
+          ),
+        )}
       </FieldPair>
+    </SectionCard>
+  );
+  const signInCard = signIn.length > 0 && (
+    <SectionCard
+      record
+      icon={<IconLogin size={ICON_SIZES.inline} />}
+      title={t('person.tab.signIn')}
+    >
+      <Stack gap="md">
+        <FieldPair>
+          {signIn.map(({ label, value }) => (
+            <DetailField key={label} label={label} value={value} />
+          ))}
+        </FieldPair>
+        {hint && <Text c="dimmed">{t('auth.ownerHint')}</Text>}
+      </Stack>
     </SectionCard>
   );
   const personalCard = personal.length > 0 && (
@@ -237,16 +347,18 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
       {phone && <QuickActs label={t('user.profileActs')} acts={acts} />}
       {phone ? (
         <Stack gap={0}>
-          {contactCard}
+          {basicCard}
+          {signInCard}
           {personalCard}
           {recentCard}
         </Stack>
       ) : (
         <DetailColumns
           main={
-            (contactCard || personalCard) && (
+            (basicCard || signInCard || personalCard) && (
               <Stack gap="lg">
-                {contactCard}
+                {basicCard}
+                {signInCard}
                 {personalCard}
               </Stack>
             )

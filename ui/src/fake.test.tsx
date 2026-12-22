@@ -52,6 +52,7 @@ import {
   ownPasskeyRemovedReplySchema,
   OWN_ACTS,
   ownActsReplySchema,
+  ownPasswordReplySchema,
   ownHistoryReplySchema,
   personActorId,
   orderHistoryReplySchema,
@@ -267,6 +268,7 @@ describe('the fake Api', () => {
       await api.personHistory(DEMO_EMPLOYEES[0]?.id ?? ''),
     );
     parses('ownActs', ownActsReplySchema, await api.ownActs());
+    parses('ownPassword', ownPasswordReplySchema, await api.ownPassword());
     parses(
       'personHistoryBy',
       ownHistoryReplySchema,
@@ -829,6 +831,7 @@ describe('the fake Api', () => {
         'personHistory',
         'personHistoryBy',
         'ownActs',
+        'ownPassword',
         'removePersonPasskeys',
         'signUp',
         'listSignUps',
@@ -1409,6 +1412,18 @@ describe('the fake Api', () => {
       'customer',
       'order',
     ]);
+  });
+
+  it('The fake tells one’s own password as held, set a week before the data set’s day until the person changes it, and refuses no one signed in', async () => {
+    const api = fake('', { client: 'fake.session.x' });
+    const before = await api.ownPassword();
+
+    await api.changePassword('Old-password-1!', 'New-password-2@');
+    const after = await api.ownPassword();
+
+    expect(before.held).toBe(true);
+    expect(after.setAt ?? 0).toBeGreaterThan(before.setAt ?? Infinity);
+    expect(await status(fake('').ownPassword())).toBe(401);
   });
 
   it('The fake answers the signed-in person’s own last ten acts, newest first, their own alone, the QR act to the root alone, and refuses no one signed in', async () => {

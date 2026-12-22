@@ -2485,11 +2485,11 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'My profile: the person’s own card, the acts that are theirs, their contact details and their ten last acts',
-          vi: 'Hồ sơ của tôi: thẻ của chính người đó, các thao tác của họ, thông tin liên hệ và mười việc làm gần nhất',
+          en: 'My profile: the person’s own card, the acts that are theirs, their basic information, how they sign in and their ten last acts',
+          vi: 'Hồ sơ của tôi: thẻ của chính người đó, các thao tác của họ, thông tin cơ bản, cách họ đăng nhập và mười việc làm gần nhất',
         },
         question:
-          'Is this what “My profile” should open: your card at the top, your acts, your contact details and what you did lately, nothing to fill in?',
+          'Is this what “My profile” should open: your card at the top, your acts, your basic information, how you sign in and what you did lately, nothing to fill in?',
       },
     ],
   },

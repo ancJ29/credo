@@ -966,6 +966,60 @@ describe('C: A QR code is 32 random bytes kept as their hash, in one record per 
 });
 
 describe('C: One’s own password', () => {
+  const readOwn = (t: Tenant, authId: string) =>
+    t.app.inject({ method: 'GET', url: '/api/auth/password', headers: withAuth(authId) });
+
+  it('C: A person reads whether they hold a password and when it was set, and after their own change the new time, never the hash', async () => {
+    const t = await staffTenant(cs);
+    const lan = await person(t, { code: 'EMP-0001' });
+    const held = (await signIn(t.app, { name: 'emp-0001', password: lan.password })).body.authId;
+
+    const first = await readOwn(t, held);
+    t.time.advance(MINUTE);
+    const changed = await ownPassword(t, held, { current: lan.password, password: NEW_PASSWORD });
+    const after = await readOwn(t, changed.json<{ authId: string }>().authId);
+
+    expect(first.json()).toEqual({ held: true, setAt: t.time.now() - MINUTE });
+    expect(after.json()).toEqual({ held: true, setAt: t.time.now() });
+    expect(JSON.stringify([first.body, after.body])).not.toMatch(/hash|argon|scrypt/i);
+  });
+
+  it('C: A person who signed in by a QR code with no password reads held false, and a record of before the date reads no date', async () => {
+    const t = await staffTenant(cs);
+    await t.methods({ qr: true });
+    const bao = await person(t, { code: 'EMP-0004' });
+    const lan = await person(t, { code: 'EMP-0001' });
+    const baoRecord = await t.client.getRecord(t.keys.user(bao.id));
+    await t.client.putRecord(
+      t.keys.user(bao.id),
+      { ...storedUserSchema.parse(baoRecord?.data), passwordHash: null },
+      baoRecord!.tag,
+    );
+    const lanRecord = await t.client.getRecord(t.keys.user(lan.id));
+    await t.client.putRecord(
+      t.keys.user(lan.id),
+      { ...storedUserSchema.parse(lanRecord?.data), passwordAt: 0 },
+      lanRecord!.tag,
+    );
+    const code = await issued(t, bao.id);
+    const viaQr = (await openQr(t, bao.id, code.secret)).json<{ authId: string }>().authId;
+    const old = (await signIn(t.app, { name: 'emp-0001', password: lan.password })).body.authId;
+
+    expect((await readOwn(t, viaQr)).json()).toEqual({ held: false, setAt: null });
+    expect((await readOwn(t, old)).json()).toEqual({ held: true, setAt: null });
+  });
+
+  it('C: The root reads hers, and nobody signed out reads any', async () => {
+    const t = await staffTenant(cs);
+
+    const root = await t.rootCall.get('/api/auth/password');
+    const out = await t.app.inject({ method: 'GET', url: '/api/auth/password' });
+
+    expect(root.statusCode).toBe(200);
+    expect(root.json()).toMatchObject({ held: true });
+    expect(out.statusCode).toBe(401);
+  });
+
   it('C: One’s own password is changed with the current one given: the old no longer signs in, the new does, and the answer holds the session that replaces the held one', async () => {
     const t = await staffTenant(cs);
     const lan = await person(t, { code: 'EMP-0001', name: 'Lan' });
