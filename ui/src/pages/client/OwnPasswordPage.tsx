@@ -55,7 +55,7 @@ export function OwnPasswordPage(props: Props) {
 
   return (
     <Stack gap="md">
-      <OwnHead title={t('ownPassword.title')} />
+      <OwnHead title={t('ownPassword.title')} parent="profile" />
       <SettingsSection split line={t('ownPassword.text')}>
         <Stack gap="md" maw={560}>
           {outcome !== null && (

@@ -11,6 +11,17 @@ import { unsupportedPagePlugin } from './unsupportedPage.ts';
  * in `index.html` tells an older browser so, and the page it shows is written from this floor. */
 export const TARGET = ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'];
 
+/** The libraries, each in a chunk of its own: the group's name and the packages it holds. The dates
+ * stay apart from Mantine's core, so a page that has no date field never fetches them. */
+const LIBRARY_CHUNKS: [string, RegExp][] = [
+  ['react', /node_modules[\\/](react|react-dom|scheduler)[\\/]/],
+  ['router', /node_modules[\\/]react-router[\\/]/],
+  ['mantine-dates', /node_modules[\\/](@mantine[\\/]dates|dayjs)[\\/]/],
+  ['mantine', /node_modules[\\/]@mantine[\\/](core|hooks)[\\/]/],
+  ['icons', /node_modules[\\/]@tabler[\\/]icons-react[\\/]/],
+  ['i18n', /node_modules[\\/](i18next|react-i18next)[\\/]/],
+];
+
 /** The app as the local front serves it; `/api` is the front's, so the UI knows no host. The fake
  * build (`--mode fake`) is the same app with `?fake` compiled in, in a folder of its own. */
 export default defineConfig(({ mode }) => ({
@@ -32,8 +43,17 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: TARGET,
     outDir: mode === 'fake' ? 'dist/fake' : 'dist/app',
-    // One entry of React and Mantine, past this limit already; the gallery and the spreadsheet
-    // readers are split off, and any heavy page after them is.
+    // The libraries are chunks of their own, so a release that changes only credo's code leaves their
+    // file names and a browser keeps them (Rolldown's `codeSplitting`, Vite 8's option). The
+    // operator's console, Cài đặt, the imports and the gallery are split off by `lazy` at their
+    // routes, so no chunk passes this limit.
     chunkSizeWarningLimit: 1000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: LIBRARY_CHUNKS.map(([name, test]) => ({ name, test, priority: 10 })),
+        },
+      },
+    },
   },
 }));

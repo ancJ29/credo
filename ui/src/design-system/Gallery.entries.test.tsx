@@ -786,7 +786,7 @@ describe('Gallery', () => {
       words.user.signOut,
     ]);
     cleanup();
-    // 3. The menu page: the same line, a row to /passkey, in English.
+    // 3. The menu page: the person’s one row, the profile (its page holds the password and the passkeys), in English.
     const menu = ENTRIES.find((each) => each.name === 'The menu page')!;
     drawn(menu);
     const frame = part().getByTitle<HTMLIFrameElement>('The company’s More, at the phone’s width');
@@ -798,7 +798,7 @@ describe('Gallery', () => {
         row.textContent,
         row.getAttribute('href'),
       ]),
-    ).toContainEqual([en.user.passkey, '/passkeys']);
+    ).toContainEqual([en.user.profile, '/me']);
     cleanup();
     // 4. The confirm page: two phone states, the one press to add, then the added message.
     const confirm = ENTRIES.find((each) => each.name === 'The confirm page')!;

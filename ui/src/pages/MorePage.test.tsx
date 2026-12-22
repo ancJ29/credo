@@ -205,6 +205,30 @@ describe('MorePage, its width and icons', () => {
   });
 });
 
+describe('MorePage with a profile page', () => {
+  it('lists the profile in place of the password and the passkeys, which its page holds, before sign-out; the user’s own links follow it', () => {
+    more({
+      profilePath: '/me',
+      passkeyPath: '/passkeys',
+      menuLinks: [{ to: '/mine', label: 'Mine' }],
+    });
+
+    const links = main().getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/staff',
+      '/customers',
+      '/products',
+      '/settings',
+      '/me',
+      '/mine',
+    ]);
+    expect(main().getByRole('link', { name: words.user.profile })).toBeTruthy();
+    expect(main().queryByRole('link', { name: words.user.password })).toBeNull();
+    expect(main().queryByRole('link', { name: words.user.passkey })).toBeNull();
+    expect(main().getByRole('button', { name: words.user.signOut })).toBeTruthy();
+  });
+});
+
 describe('MorePage at a PC', () => {
   const atAPc = () => {
     atWidth('wide');

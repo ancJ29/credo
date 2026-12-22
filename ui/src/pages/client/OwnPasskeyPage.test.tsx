@@ -125,12 +125,18 @@ describe('the add-a-passkey page', () => {
     expect(await screen.findByLabelText(new RegExp(words.auth.username))).toBeTruthy();
   });
 
-  it('More lists Passkeys for a person, after Change password, and the line opens the list', async () => {
+  it('More lists the profile for a person, and the profile’s Passkeys act opens the list', async () => {
     atWidth('phone');
     openApp('/more', { as: person('EMP-0002').code });
 
-    const link = await screen.findByRole('link', { name: words.user.passkey });
-    expect(link.getAttribute('href')).toBe('/passkeys');
+    const link = await screen.findByRole('link', { name: words.user.profile });
+    expect(link.getAttribute('href')).toBe('/me');
+    await userEvent.click(link);
+    await userEvent.click(await screen.findByRole('button', { name: words.user.passkey }));
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.ownPasskeys.title }),
+    ).toBeTruthy();
   });
 
   it('the page leads back to the list, before the press and after the add', async () => {

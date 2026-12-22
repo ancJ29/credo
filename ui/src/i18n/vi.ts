@@ -84,6 +84,8 @@ export const vi: Dictionary = {
     signOut: 'Đăng xuất',
     password: 'Đổi mật khẩu',
     passkey: 'Khóa truy cập',
+    profile: 'Hồ sơ của tôi',
+    profileActs: 'Thao tác với hồ sơ của tôi',
     textSize: 'Cỡ chữ',
     version: 'Phiên bản {{commit}}',
     textSizes: { normal: 'Thường', large: 'Lớn', larger: 'Rất lớn' },

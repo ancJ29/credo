@@ -2468,6 +2468,18 @@ export const WALKS: Walk[] = [
         },
         question: 'Does it say the passkey is gone and the other ways in still work?',
       },
+      {
+        id: 'office-12-profile',
+        number: 12,
+        path: 'main',
+        scene: { path: '/me', as: 'EMP-0001' },
+        sentence: {
+          en: 'My profile: the person’s own card, the acts that are theirs and their contact details',
+          vi: 'Hồ sơ của tôi: thẻ của chính người đó, các thao tác của họ và thông tin liên hệ',
+        },
+        question:
+          'Is this what “My profile” should open: your card at the top, your acts, your contact details, nothing to fill in?',
+      },
     ],
   },
   {
@@ -2681,8 +2693,8 @@ export const WALKS: Walk[] = [
         device: 'phone',
         scene: { path: '/more' },
         sentence: {
-          en: 'More: the pages the phone’s bar leaves out, then the password, the passkey and sign-out',
-          vi: 'Thêm: các trang thanh dưới của điện thoại không có, rồi đổi mật khẩu, thêm khóa truy cập và đăng xuất',
+          en: 'More: the pages the phone’s bar leaves out, then the language, the text size, My profile and sign-out',
+          vi: 'Thêm: các trang thanh dưới của điện thoại không có, rồi ngôn ngữ, cỡ chữ, hồ sơ của tôi và đăng xuất',
         },
         question: 'Would a person on a phone find the other pages and sign-out here?',
       },
