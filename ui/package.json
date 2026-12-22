@@ -49,6 +49,7 @@
     "./address": "./tests/address.ts",
     "./break-names": "./breakNames.mjs",
     "./import-demo": "./src/importDemo.ts",
+    "./lazy-pages": "./src/lazyPage.ts",
     "./mock": "./src/mock/index.ts",
     "./scene": "./src/scene.ts",
     "./words": "./src/i18n/index.ts"
