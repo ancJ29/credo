@@ -351,7 +351,7 @@ describe('the customers and the products', () => {
     ]);
   });
 
-  it('A customer with no note has no Note card in the reading, for the editor and for a reader alike; the editor’s boxes give a place to write one', async () => {
+  it('A customer with no note has a Note card that says there is nothing yet, for the editor and for a reader alike; the editor’s boxes give a place to write one', async () => {
     const quiet = DEMO_CUSTOMERS[1];
     const office = openApp(`/customers/${quiet.id}`);
 
@@ -361,6 +361,7 @@ describe('the customers and the products', () => {
     expect(titles()).toEqual([
       words.lists.customers.contacts,
       words.lists.customers.address,
+      words.lists.customers.note,
       words.person.ownFields,
       words.parts.dangerZone,
     ]);
@@ -380,12 +381,13 @@ describe('the customers and the products', () => {
     expect(titles()).toEqual([
       words.lists.customers.contacts,
       words.lists.customers.address,
+      words.lists.customers.note,
       words.person.ownFields,
     ]);
     expect(screen.queryByText('—')).toBeNull();
   });
 
-  it('A reader of a customer with no address has no Address card, not an empty box', async () => {
+  it('A reader of a customer with no address has an Address card that says there is nothing yet, not an empty box', async () => {
     const noted = DEMO_CUSTOMERS[0];
     openApp(`/customers/${noted.id}`, {
       override: (spied, original) => {
@@ -406,10 +408,14 @@ describe('the customers and the products', () => {
     });
     expect(await screen.findByRole('heading', { level: 2, name: noted.name })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: words.lists.columns.address })).toBeNull();
-    // read at every width, a card with nothing in it is left out
+    // read at every width, a card with nothing in it says so
     expect(
-      screen.queryByRole('heading', { level: 3, name: words.lists.customers.address }),
-    ).toBeNull();
+      within(
+        screen
+          .getByRole('heading', { level: 3, name: words.lists.customers.address })
+          .closest('section')!,
+      ).getByText(words.person.nothingYet),
+    ).toBeTruthy();
     expect(screen.queryByText('—')).toBeNull();
   });
 
@@ -1046,16 +1052,20 @@ describe('the customers and the products', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('A product with no note has no Note card in the reading, for the editor and for a reader alike; the editor’s box gives a place to write one', async () => {
+  it('A product with no note has a Note card that says there is nothing yet in the reading, for the editor and for a reader alike; the editor’s box gives a place to write one', async () => {
     const quiet = DEMO_PRODUCTS.find((one) => textOf(one.extra['note']) === '')!;
-    // the company's own fields hold no value on it, so their card is left out too
-    const headings = [words.lists.products.unitPrice, words.lists.products.stock];
+    // the company's own fields hold no value on it: their card says so
+    const headings = [
+      words.lists.products.unitPrice,
+      words.lists.products.stock,
+      words.lists.products.note,
+    ];
     const titles = () =>
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     const office = openApp(`/products/${quiet.id}`);
 
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
-    expect(titles()).toEqual([...headings, words.parts.dangerZone]);
+    expect(titles()).toEqual([...headings, words.person.ownFields, words.parts.dangerZone]);
     expect(screen.queryByText('—')).toBeNull();
     await edit();
     expect(
@@ -1078,11 +1088,12 @@ describe('the customers and the products', () => {
     });
     expect(await screen.findByRole('heading', { level: 2, name: quiet.name })).toBeTruthy();
     // A reader who does not see prices has the unit card with no price in its title.
-    expect(titles()).toEqual(
-      headings.map((title) =>
+    expect(titles()).toEqual([
+      ...headings.map((title) =>
         title === words.lists.products.unitPrice ? words.lists.columns.unit : title,
       ),
-    );
+      words.person.ownFields,
+    ]);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -1720,11 +1731,6 @@ describe('the customers and the products on a phone', () => {
       return document.getElementById(row.getAttribute('aria-describedby')!)?.textContent;
     };
     const rowOf = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}`) });
-    /** Rows held open with no arrow are no press: none of these titles is a button. */
-    const noArrow = (titles: string[]) =>
-      titles.forEach((title) =>
-        expect(screen.queryByRole('button', { name: new RegExp(`^${title}`) })).toBeNull(),
-      );
     const reader = (spied: Spied) =>
       spied.me.mockResolvedValue({
         user: { name: 'Xem', root: false, permissions: READER },
@@ -1754,7 +1760,7 @@ describe('the customers and the products on a phone', () => {
       expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     });
 
-    it('a customer with no phone has no call and no phone row; with no note, the note row is left out too', async () => {
+    it('a customer with no phone has no call and no phone row; with no note, the note row says nothing yet', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       openApp(`/customers/${one.id}`, {
@@ -1771,11 +1777,12 @@ describe('the customers and the products on a phone', () => {
       expect(
         screen.queryByRole('link', { name: starting(words.phone.call.replace('{{phone}}', '')) }),
       ).toBeNull();
-      noArrow([words.lists.customers.contacts, words.lists.customers.note]);
+      expect(lineOf(words.lists.customers.contacts)).toBe(words.person.nothingYet);
+      expect(lineOf(words.lists.customers.note)).toBe(words.person.nothingYet);
       expect(lineOf(words.lists.customers.address)).toBe('Số 5');
     });
 
-    it('a reader has no pencil and no call to edit with, and the note row, where the note is empty, is left out', async () => {
+    it('a reader has no pencil and no call to edit with, and the note row, where the note is empty, says nothing yet', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       openApp(`/customers/${one.id}`, {
@@ -1792,7 +1799,7 @@ describe('the customers and the products on a phone', () => {
 
       await screen.findByRole('heading', { level: 2, name: one.name });
       expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
-      noArrow([words.lists.customers.note]);
+      expect(lineOf(words.lists.customers.note)).toBe(words.person.nothingYet);
       expect(rowOf(words.lists.customers.contacts)).toBeTruthy();
     });
 
