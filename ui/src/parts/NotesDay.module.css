@@ -9,7 +9,7 @@
 
 @media (--wide) {
   .bar {
-    --day-h: 40px;
+    --day-h: var(--credo-px-40);
     width: auto;
   }
 }
@@ -22,7 +22,7 @@
 @media (--wide) {
   .box {
     flex: none;
-    width: 260px;
+    width: var(--credo-px-260);
   }
 }
 

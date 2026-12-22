@@ -17,5 +17,5 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--credo-press);
-  border: 1px solid var(--credo-border-strong);
+  border: var(--credo-px-1) solid var(--credo-border-strong);
 }

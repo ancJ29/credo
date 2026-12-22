@@ -2,11 +2,11 @@
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--credo-border);
-  border-radius: 10px;
+  gap: var(--credo-px-10);
+  min-height: var(--credo-px-44);
+  padding: 0 var(--credo-px-12);
+  border: var(--credo-px-1) solid var(--credo-border);
+  border-radius: var(--credo-px-10);
   background: var(--credo-surface);
   color: var(--credo-text);
   text-align: start;
@@ -31,21 +31,21 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 44px);
-  gap: 4px;
+  grid-template-columns: repeat(auto-fill, var(--credo-px-44));
+  gap: var(--credo-px-4);
 }
 
 .choice {
-  width: 44px;
-  height: 44px;
+  width: var(--credo-px-44);
+  height: var(--credo-px-44);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--credo-px-10);
 }
 
 .choice[data-chosen='true'] .chip {
   box-shadow:
-    0 0 0 2px var(--credo-surface),
-    0 0 0 4px var(--credo-ring);
+    0 0 0 var(--credo-px-2) var(--credo-surface),
+    0 0 0 var(--credo-px-4) var(--credo-ring);
 }

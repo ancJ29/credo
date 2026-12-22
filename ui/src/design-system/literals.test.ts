@@ -28,6 +28,15 @@ const COLOUR_NAME = new RegExp(
   `\\b(?:c|color|bg)\\s*[=:]\\s*(?:["'\`]|\\{[^}]*?["'\`])${PALETTE}(?![\\w-])|--mantine-color-${PALETTE}\\b`,
 );
 
+/** A size written as a rem string: `fz="0.875rem"`, `size='1rem'`, `fz={"1rem"}`, `fontSize: '1.25rem'`, `lineHeight: "1.5rem"`. */
+const REM_SIZE = /\b(?:fz|size|fontSize|lh|lineHeight)['"]?\s*[=:]\s*(?:\{\s*)?["'`]\s*[0-9.]+rem/;
+
+/** The muted grey named as a word: `c="dimmed"`, or a braced expression holding it. `TYPE.caption` (`Caption`) is the one place it is written. */
+const DIMMED = /\bc\s*=\s*(?:["']|\{[^}]*["'`])dimmed["'`]/;
+
+/** A length written in px: `12px`, `-4px`, `1.5px`; not a variable's name (`--credo-fs-14px`) or a spaced number in a comment (`12 px`). */
+const PX = /(?<![\w-])-?[0-9]+(?:\.[0-9]+)?px\b/;
+
 /** `Intl` written as a formatter: `new Intl.NumberFormat(...)`, or called without `new`. */
 const INTL = /\bIntl\.[A-Z]/;
 
@@ -145,6 +154,106 @@ describe('The weights and sizes', () => {
       '{ fontWeight: WEIGHTS.title }',
     ])
       expect(TYPE_NUMBER.test(form), form).toBe(false);
+  });
+});
+
+describe('The sizes in rem', () => {
+  it('No screen writes a size as a rem string; a size is a `TYPE` style or a size name', () => {
+    const all = globSync('**/*.{ts,tsx}', { cwd: SRC });
+    // A glob that found nothing, or a folder moved, would quiet the check below.
+    expect(all.some((path) => path.endsWith('.tsx'))).toBe(true);
+    const own = all.filter(
+      (path) =>
+        !path.startsWith('design-system/') &&
+        !path.startsWith('mock/') &&
+        !/\.test\.tsx?$/.test(path),
+    );
+    expect(own.length).toBeGreaterThanOrEqual(50);
+    const written = own.filter((path) => REM_SIZE.test(readFileSync(`${SRC}/${path}`, 'utf8')));
+    expect(written).toEqual([]);
+  });
+
+  it('the pattern refuses each form, and not a name, a padding or a variable', () => {
+    for (const form of [
+      '<Text fz="0.875rem">',
+      "<Text size='1rem'>",
+      '<Text fz={"1rem"}>',
+      '<Text fz={ `1.25rem` }>',
+      "{ fontSize: '1.25rem' }",
+      '{ \'lineHeight\': "1.5rem" }',
+      '<Text lh="1.5rem">',
+    ])
+      expect(REM_SIZE.test(form), form).toBe(true);
+    for (const form of [
+      '<Text fz="sm">',
+      '<Text size="xs">',
+      "{ padding: '0.5rem 1rem' }",
+      'font-size: var(--credo-fs-1rem);',
+      '<Text fz={TYPE.caption.size}>',
+    ])
+      expect(REM_SIZE.test(form), form).toBe(false);
+  });
+});
+
+describe('The muted grey', () => {
+  it('No page or part writes `c="dimmed"`; a note is a `Caption`, a muted word the `TYPE` style', () => {
+    const all = globSync('{pages,parts}/**/*.tsx', { cwd: SRC });
+    // A glob that found nothing, or a folder moved, would quiet the check below.
+    expect(all.some((path) => path.startsWith('pages/'))).toBe(true);
+    expect(all.some((path) => path.startsWith('parts/'))).toBe(true);
+    const own = all.filter((path) => !/\.test\.tsx?$/.test(path));
+    expect(own.length).toBeGreaterThanOrEqual(50);
+    const written = own.filter((path) => DIMMED.test(readFileSync(`${SRC}/${path}`, 'utf8')));
+    expect(written).toEqual([]);
+  });
+
+  it('the pattern refuses the attribute and a braced condition, and not the style it is read from', () => {
+    for (const form of [
+      '<Text c="dimmed">',
+      "<Text c='dimmed'>",
+      "<Text c={failed ? TONES.danger : 'dimmed'}>",
+      "<Text c={cancelled ? 'dimmed' : undefined}>",
+    ])
+      expect(DIMMED.test(form), form).toBe(true);
+    for (const form of [
+      '<Text {...TYPE.caption}>',
+      '<Text c={failed ? TONES.danger : TYPE.caption.c}>',
+      '<Text c={TONES.danger}>',
+      '<Text fs="dimmedItalic">',
+      '// a cancelled one dimmed',
+    ])
+      expect(DIMMED.test(form), form).toBe(false);
+  });
+});
+
+describe('The lengths in px', () => {
+  it('No page or part stylesheet writes a length in px; it reads `var(--credo-px-<number>)`', () => {
+    const all = globSync('{pages,parts}/**/*.module.css', { cwd: SRC });
+    // A glob that found nothing, or a folder moved, would quiet the check below.
+    expect(all.some((path) => path.startsWith('pages/'))).toBe(true);
+    expect(all.some((path) => path.startsWith('parts/'))).toBe(true);
+    expect(all.length).toBeGreaterThanOrEqual(20);
+    const written = all.filter((path) => PX.test(readFileSync(`${SRC}/${path}`, 'utf8')));
+    expect(written).toEqual([]);
+  });
+
+  it('the pattern refuses each form of a length, and not a variable, a name or a spaced number', () => {
+    for (const form of [
+      'gap: 12px;',
+      'margin: 4px 0 -4px;',
+      'border: 1.5px solid red;',
+      'width: calc(28px * var(--credo-scale, 1));',
+      'grid-template-columns: repeat(auto-fill, 44px);',
+    ])
+      expect(PX.test(form), form).toBe(true);
+    for (const form of [
+      'gap: var(--credo-px-12);',
+      'font-size: var(--credo-fs-14px);',
+      'margin: calc(-1 * var(--credo-px-4));',
+      '/* a card of 280 px */',
+      'width: 12rem;',
+    ])
+      expect(PX.test(form), form).toBe(false);
   });
 });
 

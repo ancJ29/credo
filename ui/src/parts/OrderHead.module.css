@@ -2,32 +2,32 @@
 .head {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--credo-px-14);
 }
 
 .line {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--credo-px-14);
 }
 
 .wide .line {
   flex-direction: row;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--credo-px-16);
 }
 
 .left {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--credo-px-8);
   min-width: 0;
 }
 
 .buttonsRow {
   display: flex;
-  gap: 8px;
+  gap: var(--credo-px-8);
   align-items: flex-start;
 }
 
@@ -35,7 +35,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--credo-px-8);
 }
 
 .number {
@@ -52,7 +52,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: var(--credo-px-8) var(--credo-px-10);
   font-size: var(--mantine-font-size-sm);
   color: var(--credo-order-muted);
   font-variant-numeric: tabular-nums;
@@ -62,9 +62,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: var(--credo-px-12);
+  padding: var(--credo-px-12) var(--credo-px-14);
+  border-radius: var(--credo-px-12);
   background: var(--credo-order-card);
 }
 
@@ -73,8 +73,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: var(--credo-px-40);
+  height: var(--credo-px-40);
   border-radius: 50%;
   background: var(--credo-order-initials-bg);
   color: var(--credo-order-initials-text);
@@ -87,7 +87,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--credo-px-2);
 }
 
 .name {
@@ -102,7 +102,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: var(--credo-px-12);
 }
 
 .reach {
@@ -121,20 +121,20 @@
 .note {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: var(--credo-px-10);
+  padding: var(--credo-px-12) var(--credo-px-14);
+  border-radius: var(--credo-px-12);
   font-size: var(--mantine-font-size-sm);
   line-height: 1.4;
   background: var(--tone-bg);
   color: var(--tone-ink);
-  border: 1px solid var(--tone-edge);
+  border: var(--credo-px-1) solid var(--tone-edge);
 }
 
 .noteIcon {
   flex: none;
   display: flex;
-  margin-top: 1px;
+  margin-top: var(--credo-px-1);
 }
 
 .buttons {

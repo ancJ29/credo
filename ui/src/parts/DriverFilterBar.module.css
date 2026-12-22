@@ -1,19 +1,19 @@
 /* The driver's two filters side by side: the day's sheet taking the room left, the urgent toggle after it. */
 .filters {
   display: flex;
-  gap: 12px;
+  gap: var(--credo-px-12);
 }
 
 .filter {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--credo-px-8);
   box-sizing: border-box;
   height: var(--credo-press);
-  padding: 0 14px;
-  border: 1px solid var(--credo-border-strong);
-  border-radius: 10px;
+  padding: 0 var(--credo-px-14);
+  border: var(--credo-px-1) solid var(--credo-border-strong);
+  border-radius: var(--credo-px-10);
   background: var(--credo-surface);
   color: var(--credo-text);
   font: inherit;

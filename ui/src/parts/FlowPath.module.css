@@ -3,7 +3,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  --flow-dot: calc(28px * var(--credo-scale, 1));
+  --flow-dot: calc(var(--credo-px-28) * var(--credo-scale, 1));
 }
 
 .item {
@@ -17,10 +17,10 @@
 .item::before {
   content: '';
   position: absolute;
-  inset-inline-start: calc(var(--flow-dot) / 2 - 1px);
+  inset-inline-start: calc(var(--flow-dot) / 2 - var(--credo-px-1));
   top: var(--flow-dot);
   bottom: 0;
-  width: 2px;
+  width: var(--credo-px-2);
   background: var(--credo-border);
 }
 
@@ -92,29 +92,29 @@
 }
 
 .cards > :first-child {
-  flex: 999 1 calc(620px * var(--credo-scale, 1));
+  flex: 999 1 calc(var(--credo-px-620) * var(--credo-scale, 1));
 }
 
 .cards > :not(:first-child) {
-  flex: 1 1 calc(360px * var(--credo-scale, 1));
+  flex: 1 1 calc(var(--credo-px-360) * var(--credo-scale, 1));
 }
 
 .goods {
-  border: 1px solid var(--credo-border);
+  border: var(--credo-px-1) solid var(--credo-border);
   border-radius: var(--mantine-radius-sm);
   padding: 0 var(--mantine-spacing-xs);
   white-space: nowrap;
 }
 
 .open {
-  border: 1px solid var(--credo-border);
+  border: var(--credo-px-1) solid var(--credo-border);
   border-radius: var(--mantine-radius-md);
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm) var(--mantine-spacing-sm);
 }
 
 /* The first exit stands under a dashed line, apart from the path. */
 .exits {
-  border-top: 1px dashed var(--credo-border);
+  border-top: var(--credo-px-1) dashed var(--credo-border);
   margin-top: var(--mantine-spacing-sm);
   padding-top: var(--mantine-spacing-sm);
 }
@@ -129,7 +129,7 @@
 .inline {
   display: inline-flex;
   align-items: center;
-  gap: calc(4px * var(--credo-scale, 1));
+  gap: calc(var(--credo-px-4) * var(--credo-scale, 1));
   vertical-align: middle;
 }
 
@@ -138,11 +138,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(20px * var(--credo-scale, 1));
-  height: calc(20px * var(--credo-scale, 1));
+  width: calc(var(--credo-px-20) * var(--credo-scale, 1));
+  height: calc(var(--credo-px-20) * var(--credo-scale, 1));
   flex: none;
   border-radius: 50%;
-  border: 1px solid var(--credo-brand-line);
+  border: var(--credo-px-1) solid var(--credo-brand-line);
   background: var(--credo-surface);
   color: var(--credo-brand-text);
 }

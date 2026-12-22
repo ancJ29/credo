@@ -1,7 +1,7 @@
 /* The range's table has six columns, two of them a code that is five letters longer since a code names its day: at a tablet's width (768 to below the wide break) the card's inside is 686 px and the columns' words alone take about 700, so the table would scroll sideways. The cells give back 2 px each side, and the number is drawn in the cells' own size, which together leave about 20 px free (rule 41). */
 @media (--tablet) {
   .tight {
-    --table-horizontal-spacing: calc(6px * var(--credo-scale, 1));
+    --table-horizontal-spacing: calc(var(--credo-px-6) * var(--credo-scale, 1));
   }
 
   .tight .number {

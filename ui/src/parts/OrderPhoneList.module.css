@@ -1,10 +1,11 @@
 /* The phone's orders list (memo section 7): a row of status chips, a head a day, and rows of a name over a number, a total over a badge. */
 .chips {
   display: flex;
-  gap: calc(8px * var(--credo-scale, 1));
+  gap: calc(var(--credo-px-8) * var(--credo-scale, 1));
   margin-inline: calc(-1 * var(--mantine-spacing-md));
-  padding: calc(4px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1))
-    calc(12px * var(--credo-scale, 1));
+  padding: calc(var(--credo-px-4) * var(--credo-scale, 1))
+    calc(var(--credo-px-16) * var(--credo-scale, 1))
+    calc(var(--credo-px-12) * var(--credo-scale, 1));
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -17,11 +18,11 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: calc(8px * var(--credo-scale, 1));
-  min-height: calc(36px * var(--credo-scale, 1));
-  padding: 0 calc(14px * var(--credo-scale, 1));
-  border: 1px solid var(--credo-border);
-  border-radius: calc(18px * var(--credo-scale, 1));
+  gap: calc(var(--credo-px-8) * var(--credo-scale, 1));
+  min-height: calc(var(--credo-px-36) * var(--credo-scale, 1));
+  padding: 0 calc(var(--credo-px-14) * var(--credo-scale, 1));
+  border: var(--credo-px-1) solid var(--credo-border);
+  border-radius: calc(var(--credo-px-18) * var(--credo-scale, 1));
   background: var(--mantine-color-body);
   color: var(--credo-text);
   font: inherit;
@@ -37,8 +38,8 @@
 }
 
 .dot {
-  width: calc(8px * var(--credo-scale, 1));
-  height: calc(8px * var(--credo-scale, 1));
+  width: calc(var(--credo-px-8) * var(--credo-scale, 1));
+  height: calc(var(--credo-px-8) * var(--credo-scale, 1));
   border-radius: 50%;
   background: var(--dot);
 }
@@ -54,7 +55,8 @@
 
 .head {
   margin: 0;
-  padding: calc(8px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
+  padding: calc(var(--credo-px-8) * var(--credo-scale, 1))
+    calc(var(--credo-px-16) * var(--credo-scale, 1));
   background: var(--head-bg);
   color: var(--muted);
 }
@@ -62,10 +64,11 @@
 .row {
   display: flex;
   align-items: center;
-  gap: calc(12px * var(--credo-scale, 1));
-  min-height: calc(72px * var(--credo-scale, 1));
-  padding: calc(12px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
-  border-bottom: 1px solid var(--credo-border);
+  gap: calc(var(--credo-px-12) * var(--credo-scale, 1));
+  min-height: calc(var(--credo-px-72) * var(--credo-scale, 1));
+  padding: calc(var(--credo-px-12) * var(--credo-scale, 1))
+    calc(var(--credo-px-16) * var(--credo-scale, 1));
+  border-bottom: var(--credo-px-1) solid var(--credo-border);
   background: var(--mantine-color-body);
   color: var(--credo-text);
   text-decoration: none;
@@ -107,7 +110,7 @@
   flex: none;
   flex-direction: column;
   align-items: flex-end;
-  gap: calc(6px * var(--credo-scale, 1));
+  gap: calc(var(--credo-px-6) * var(--credo-scale, 1));
   max-width: 60%;
 }
 
@@ -119,8 +122,9 @@
 .more {
   width: 100%;
   border: 0;
-  border-bottom: 1px solid var(--credo-border);
-  padding: calc(12px * var(--credo-scale, 1)) calc(16px * var(--credo-scale, 1));
+  border-bottom: var(--credo-px-1) solid var(--credo-border);
+  padding: calc(var(--credo-px-12) * var(--credo-scale, 1))
+    calc(var(--credo-px-16) * var(--credo-scale, 1));
   background: var(--mantine-color-body);
   color: var(--credo-text);
   font: inherit;

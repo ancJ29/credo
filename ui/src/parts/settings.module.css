@@ -1,6 +1,6 @@
 /* The sections of a group's page are divided by a hairline, not drawn as cards. */
 .sections > * + * {
-  border-top: 1px solid var(--credo-border);
+  border-top: var(--credo-px-1) solid var(--credo-border);
   padding-top: var(--mantine-spacing-lg);
 }
 
@@ -29,7 +29,9 @@
 /* The form's column is at most a section's head (9 rem), the gap and `WIDTHS.column` (35 rem, 560 px), the preview right after it (the same sum as `SettingsSection`'s columns). */
 @container (min-width: 45rem) {
   .group {
-    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) 280px;
+    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) var(
+        --credo-px-280
+      );
     grid-template-areas: 'cards preview';
   }
 
@@ -41,7 +43,9 @@
 
 @container (min-width: 60rem) {
   .group {
-    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) 300px;
+    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) var(
+        --credo-px-300
+      );
   }
 }
 
@@ -63,7 +67,7 @@
 
 .tile {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-columns: var(--credo-px-48) minmax(0, 1fr) auto;
   grid-template-areas: 'mark name actions' 'message message message';
   column-gap: var(--mantine-spacing-md);
   align-items: center;
@@ -72,7 +76,7 @@
 }
 
 .tile + .tile {
-  border-top: 1px solid var(--credo-border);
+  border-top: var(--credo-px-1) solid var(--credo-border);
 }
 
 .mark {
@@ -80,8 +84,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: var(--credo-px-48);
+  height: var(--credo-px-48);
   border-radius: var(--mantine-radius-md);
   font-size: var(--mantine-font-size-xl);
   font-weight: var(--credo-weight-title);
@@ -160,7 +164,7 @@
   gap: var(--mantine-spacing-sm);
   min-height: var(--credo-press);
   padding: 0 var(--mantine-spacing-sm);
-  border: 1px solid var(--credo-border);
+  border: var(--credo-px-1) solid var(--credo-border);
   border-radius: var(--mantine-radius-md);
   background: var(--mantine-color-body);
 }
@@ -175,8 +179,8 @@
 }
 
 .optionInput:focus-visible + .optionFace {
-  outline: 2px solid var(--swatch);
-  outline-offset: 2px;
+  outline: var(--credo-px-2) solid var(--swatch);
+  outline-offset: var(--credo-px-2);
 }
 
 /* The colour code: its label beside the input. */

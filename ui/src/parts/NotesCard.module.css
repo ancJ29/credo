@@ -2,16 +2,16 @@
 .head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: var(--mantine-spacing-sm) 14px 10px;
+  gap: var(--credo-px-10);
+  padding: var(--mantine-spacing-sm) var(--credo-px-14) var(--credo-px-10);
 }
 
 .letters {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--credo-px-32);
+  height: var(--credo-px-32);
   border-radius: 50%;
   background: var(--credo-brand-tint);
   color: var(--credo-on-brand-tint);
@@ -47,9 +47,9 @@
   align-items: center;
   gap: var(--mantine-spacing-sm);
   box-sizing: border-box;
-  min-height: 52px;
-  margin: 0 10px 6px;
-  padding: 6px var(--mantine-spacing-sm);
+  min-height: var(--credo-px-52);
+  margin: 0 var(--credo-px-10) var(--credo-px-6);
+  padding: var(--credo-px-6) var(--mantine-spacing-sm);
   border-radius: var(--mantine-radius-md);
   background: var(--close-bg);
   color: var(--close-ink, var(--credo-text));
@@ -83,7 +83,7 @@
 @media (--wide) {
   .close {
     flex: none;
-    min-height: 44px;
+    min-height: var(--credo-px-44);
     margin: 0;
     padding: 0 var(--mantine-spacing-sm);
   }
@@ -96,7 +96,7 @@
   }
 
   .closeValue {
-    margin-inline-start: 4px;
+    margin-inline-start: var(--credo-px-4);
   }
 
   .head {
@@ -104,8 +104,8 @@
   }
 
   .letters {
-    width: 36px;
-    height: 36px;
+    width: var(--credo-px-36);
+    height: var(--credo-px-36);
   }
 
   .name {
@@ -121,12 +121,12 @@
     'customer total'
     'number state';
   align-items: center;
-  column-gap: 12px;
-  row-gap: 4px;
+  column-gap: var(--credo-px-12);
+  row-gap: var(--credo-px-4);
   box-sizing: border-box;
-  min-height: 64px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--credo-border);
+  min-height: var(--credo-px-64);
+  padding: var(--credo-px-10) var(--credo-px-14);
+  border-top: var(--credo-px-1) solid var(--credo-border);
   color: inherit;
   text-decoration: none;
 }
@@ -144,7 +144,7 @@
   display: flex;
   grid-area: number;
   align-items: center;
-  gap: 6px;
+  gap: var(--credo-px-6);
   min-width: 0;
 }
 
@@ -171,12 +171,14 @@
 /* A tablet's row is one line: customer, number, total, badge. */
 @media (--tablet) {
   .row {
-    grid-template-columns: minmax(0, 1fr) 200px 130px 150px;
+    grid-template-columns: minmax(0, 1fr) var(--credo-px-200) var(--credo-px-130) var(
+        --credo-px-150
+      );
     grid-template-areas: 'customer number total state';
-    min-height: 56px;
+    min-height: var(--credo-px-56);
   }
 }
 
 .table {
-  border-top: 1px solid var(--credo-border);
+  border-top: var(--credo-px-1) solid var(--credo-border);
 }
