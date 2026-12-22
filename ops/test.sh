@@ -2062,10 +2062,14 @@ blank_restore_guard() { # <lib.sh>
   need "$b" '\[ -z "\$type" \] \|\| \[ "\$type" = xfs \]' "the blank-disk restore formats or mounts a filesystem that is not XFS"
   need "$b" '^if \[ ! -e "\$envf" \]; then envf=/opt/c-storage/copy.env.new; fi$' "the blank-disk restore does not fall back to the release's copy.env.new on a box no release has finished on"
   need "$b" '^if \[ ! -x "\$bin" \]; then bin=/opt/c-storage/litestream.new; chmod 0755 "\$bin"; fi$' "the blank-disk restore does not fall back to the release's litestream.new on a box no release has finished on"
+  need "$b" '^chown --reference="\$mount" "\$mount/c-storage.db"$' "the blank-disk restore leaves the restored file as root made it, not owned as the records folder is"
   [ "$(grep -cE '(^|[ ;])(rm|shred|unlink) ' "$b")" = 0 ] || die "the blank-disk restore deletes a file"
 }
 passes "the blank-disk restore looks for a running c-storage first, formats only a disk with no filesystem, mounts, and restores onto the records path, refusing a disk that holds a c-storage.db" \
   blank_restore_guard "$OPS_DIR/lib.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a blank-disk restore that leaves the file root's, whatever owns the folder, is refused" "owned as the records folder is" \
+  blank_restore_guard "$(mutated lib-blank-own.sh '/^chown --reference="$mount"/d' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a restore that needs the installed copy.env on a replacement box (only the .new files are there) is refused" "copy.env.new" \
   blank_restore_guard "$(mutated lib-blank-new.sh '/^if \[ ! -e "$envf" \]; then envf=/d' "$OPS_DIR/lib.sh")"
@@ -2377,7 +2381,7 @@ c.commit()
   printf '#!/bin/sh\necho "$*" >>%s/litestream.calls\nout=\nwhile [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; -timestamp) shift 2 ;; *) shift ;; esac; done\ncp %s/source.db "$out"\n' "$dir" "$dir" >"$dir/opt/litestream"
   chmod +x "$dir/opt/litestream"
   printf '#!/bin/sh\ncase "$*" in "is-active --quiet audit-backbone") [ -e %s/running ] ;; esac\n' "$dir" >"$dir/bin/systemctl"
-  printf '#!/bin/sh\nexit 0\n' >"$dir/bin/chown"
+  printf '#!/bin/sh\necho "$*" >>%s/chown.calls\n' "$dir" >"$dir/bin/chown"
   chmod +x "$dir/bin/systemctl" "$dir/bin/chown"
   printf 'COPY_URL=s3://test-bucket/Box/activity?region=test-region\nAWS_REGION=test-region\n' >"$dir/etc/copy.env"
   case $mode in
@@ -2410,6 +2414,16 @@ lr3=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr3" - S3 blank none)
 check "the log's restore onto an empty folder: the file stands as audit-backbone.db, counted, mode 600, before the log ever starts" \
   "0|restored=DIR/data/audit-backbone.db entries=3 newest=2026-11-12T09:59:00Z 1" \
   "$lr3 $(find "$WORK/lr3/data/audit-backbone.db" -perm 600 | wc -l | tr -d ' ')"
+# the restored file takes its folder's owner (a kept folder is the unit's user's, and systemd re-owns a folder's contents only when the folder's own owner is not the user's)
+lr_owner() { # <lib.sh> <folder> → the chown the blank restore made, "none" where it made none
+  log_restore_run "$1" "$2" - SO blank none >/dev/null
+  if [ -e "$2/chown.calls" ]; then sed "s#$2#DIR#g" "$2/chown.calls" | tr '\n' ' '; else echo none; fi
+}
+check "  the file takes its folder's owner, so a kept folder of the unit's user does not leave a file of root's it cannot open" \
+  "--reference=DIR/data DIR/data/audit-backbone.db " "$(lr_owner "$OPS_DIR/lib.sh" "$WORK/lro1")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+check "  and a restore that leaves the file as root made it is caught" \
+  "none" "$(lr_owner "$(mutated lib-logrown.sh '/^box_restore_log() {/,/^REMOTE$/s#chown --reference="$dir" "$f"#true#' "$OPS_DIR/lib.sh")" "$WORK/lro2")"
 lr4=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr4" - S4 blank live)
 check "  a folder that already holds audit-backbone.db is refused, and the file is left as it was" \
   "1|the log's folder already holds audit-backbone.db: this restore is for a folder without one the live log" \
