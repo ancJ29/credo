@@ -33,6 +33,9 @@ import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { Caption } from '../components/atoms/Caption';
+import { CardFrame } from '../components/atoms/CardFrame';
+import { StepPress } from '../components/atoms/StepPress';
+import { ToneFrame } from '../components/atoms/ToneFrame';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
@@ -464,6 +467,28 @@ function FieldLabelSample() {
 function CaptionSample({ italic }: { italic?: boolean }) {
   const { t } = useTranslation();
   return <Caption italic={italic}>{t('staff.colPhone')}</Caption>;
+}
+
+/** The tone box in a colour, with no colour, and the card frame and step press around the dictionary's words. */
+function ToneFrameSample({ colour }: { colour?: 'success' | 'danger' }) {
+  const { t } = useTranslation();
+  return (
+    <ToneFrame {...(colour === undefined ? {} : { tone: colour })}>{t('staff.colPhone')}</ToneFrame>
+  );
+}
+
+function CardFrameSample() {
+  const { t } = useTranslation();
+  return <CardFrame label={t('staff.colPhone')}>{t('staff.colPhone')}</CardFrame>;
+}
+
+function StepPressSample() {
+  const { t } = useTranslation();
+  return (
+    <StepPress label={t('orders.dayBefore')} onClick={() => undefined}>
+      {'‹'}
+    </StepPress>
+  );
 }
 
 /** The detail field with a value, and with none. */
@@ -1602,6 +1627,47 @@ export const ENTRIES: Entry[] = [
       { name: 'A caption', node: <CaptionSample /> },
       { name: 'Italic', node: <CaptionSample italic /> },
     ],
+  },
+  {
+    group: 'Atoms',
+    name: 'ToneFrame',
+    kind: 'Layout',
+    description:
+      "A box in a status colour's three values (`--tone-bg`, `--tone-edge`, `--tone-ink`), which the stylesheet of the `className` given reads; given none, or a name that is not a colour, it sets none and the stylesheet's own fallback shows; its `data` marks are kept on the box for a reader of the page.",
+    props:
+      "tone?: FlowColour · className?: string · role?: 'status' | 'note' · data?: Record<`data-${string}`, string> · children: ReactNode",
+    useWhen: ['A line or a note is drawn in one status colour (a gap, a closed day, a warning).'],
+    dontUseWhen: ['A badge or a button of a status: that is StatusBadge or ActionButton.'],
+    instead: 'StatusBadge',
+    states: [
+      { name: 'Success', node: <ToneFrameSample colour="success" /> },
+      { name: 'Danger', node: <ToneFrameSample colour="danger" /> },
+      { name: 'No colour', node: <ToneFrameSample /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'CardFrame',
+    kind: 'Layout',
+    description:
+      'The frame of a card of rows: a white section with a thin line and rounded corners, named for a reader of the page by its `label`.',
+    props: 'label: string · children: ReactNode',
+    useWhen: ['A card of rows or links needs its frame.'],
+    dontUseWhen: ["A record's section: that is SectionCard."],
+    instead: 'SectionCard',
+    states: [{ name: 'A card', node: <CardFrameSample /> }],
+  },
+  {
+    group: 'Atoms',
+    name: 'StepPress',
+    kind: 'Button',
+    description:
+      "A square press with an icon alone (the day control's back and forward), named for a screen reader by its `label`; its size is the `--day-h` its parent sets.",
+    props: 'label: string · onClick: () => void · children: ReactNode',
+    useWhen: ['The day control moves a day back or forward.'],
+    dontUseWhen: ['Any act with words: that is ActionButton.'],
+    instead: 'ActionButton',
+    states: [{ name: 'A press', node: <StepPressSample /> }],
   },
   {
     group: 'Atoms',

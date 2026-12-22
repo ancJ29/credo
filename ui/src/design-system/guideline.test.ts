@@ -382,7 +382,6 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/operator/JoinPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'parts/SignUpForm.tsx': { 'a Button': 1 }, // open item 651 (the doors)
-  'parts/SessionEnded.tsx': { 'a Modal': 1 }, // open item 704: no piece cut yet
   'parts/BrandingPreview.tsx': { 'a Drawer': 1 }, // open item 704: no piece cut yet
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet
@@ -392,7 +391,6 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a Tabs': 1 }, // the driver's list (memo 4a): the office's tabs, each with a count pill, which `PageTabs`'s plain names cannot draw, open item 704: no piece cut yet
-  'parts/DayClose.tsx': { 'a Button': 4, 'a Modal': 1 }, // the day's close by the memo (section 5): the bar's press, the sheet's two presses and the confirm in a bottom sheet or a centred window, each in the memo's own look, open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };

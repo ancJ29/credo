@@ -1,14 +1,14 @@
 /* The day's close ("Đối soát"): the design agent's memo, section 5. Greys are the memo's fixed values; the tones of the gap and the boxes come in as variables (`--tone-bg`, `--tone-edge`, `--tone-ink`) from the status colours. */
 .page {
   display: grid;
-  gap: 12px;
+  gap: var(--mantine-spacing-sm);
   align-items: start;
 }
 
 .side,
 .main {
   display: grid;
-  gap: 12px;
+  gap: var(--mantine-spacing-sm);
   min-width: 0;
 }
 
@@ -16,21 +16,21 @@
 @media (--from-tablet) {
   .page {
     grid-template-columns: 400px minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--mantine-spacing-md);
   }
 
   .side {
     position: sticky;
-    top: 16px;
+    top: var(--mantine-spacing-md);
   }
 }
 
 .closed {
   display: flex;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) 14px;
   border: 1px solid var(--tone-edge);
-  border-radius: 12px;
+  border-radius: var(--mantine-radius-lg);
   background: var(--tone-bg);
   color: var(--tone-ink);
   font-size: var(--credo-fs-15px);
@@ -50,14 +50,14 @@
 }
 
 .money {
-  padding: 16px;
+  padding: var(--mantine-spacing-md);
 }
 
 .moneyHead {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--mantine-spacing-sm);
 }
 
 .label {
@@ -82,7 +82,7 @@
 
 .line {
   height: 1px;
-  margin: 12px 0;
+  margin: var(--mantine-spacing-sm) 0;
   background: var(--credo-day-line);
 }
 
@@ -91,7 +91,7 @@
   height: 56px;
   min-height: 56px;
   border: 1.5px solid var(--credo-day-edge);
-  border-radius: 12px;
+  border-radius: var(--mantine-radius-lg);
   font-size: var(--credo-fs-22px);
   font-weight: var(--credo-fw-700);
   text-align: end;
@@ -104,16 +104,16 @@
 }
 
 .help {
-  margin-block: 6px 12px;
+  margin-block: 6px var(--mantine-spacing-sm);
 }
 
 .gap {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) 14px;
   border: 1px solid var(--tone-edge);
-  border-radius: 12px;
+  border-radius: var(--mantine-radius-lg);
   background: var(--tone-bg);
   color: var(--tone-ink);
 }
@@ -138,7 +138,7 @@
 
 .closedCash {
   margin-block-start: 6px;
-  margin-block-end: 12px;
+  margin-block-end: var(--mantine-spacing-sm);
   font-size: var(--credo-fs-22px);
   font-weight: var(--credo-fw-800);
   font-variant-numeric: tabular-nums;
@@ -150,8 +150,8 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: var(--mantine-spacing-sm);
+  padding: 14px var(--mantine-spacing-md);
   font-size: var(--credo-fs-15px);
   font-weight: var(--credo-fw-700);
   color: var(--credo-day-ink);
@@ -176,10 +176,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--mantine-spacing-sm);
   box-sizing: border-box;
   min-height: 56px;
-  padding: 10px 16px;
+  padding: 10px var(--mantine-spacing-md);
   border-top: 1px solid var(--credo-day-line);
   color: inherit;
   text-decoration: none;
@@ -218,15 +218,15 @@
 /* The confirm's three rows, in the gap's colours on the last. */
 .sums {
   border: 1px solid var(--credo-day-line);
-  border-radius: 12px;
+  border-radius: var(--mantine-radius-lg);
   overflow: hidden;
 }
 
 .sum {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) 14px;
   font-size: var(--credo-fs-15px);
 }
 
@@ -245,35 +245,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+.warn > svg {
+  flex: none;
+}
+
 .warn {
   display: flex;
-  gap: 12px;
-  margin-block-start: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: var(--mantine-spacing-sm);
+  margin-block-start: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) 14px;
+  border-radius: var(--mantine-radius-lg);
   background: var(--tone-bg);
   color: var(--tone-ink);
   font-size: var(--credo-fs-15px);
   line-height: 1.4;
-}
-
-.buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-block-start: 16px;
-}
-
-.buttons > * {
-  height: 52px;
-  border-radius: 12px;
-  font-size: var(--credo-fs-15px);
-  font-weight: var(--credo-fw-700);
-}
-
-.keep {
-  background: var(--credo-day-chip);
-  color: var(--credo-day-ink);
 }
 
 /* The bar's back press: a square of the bar's height on a grey ground. */
@@ -281,23 +266,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: var(--mantine-radius-lg);
   background: var(--credo-day-chip);
   color: var(--credo-day-ink);
 }
 
-.barMain {
-  height: 52px;
-  border-radius: 12px;
-  font-size: var(--credo-fs-17px);
-  font-weight: var(--credo-fw-700);
-}
-
-.barMain:disabled,
-.barMain[data-disabled] {
-  background: var(--credo-day-line);
-  color: var(--credo-day-quiet);
-  opacity: 1;
+.press {
+  margin-block-start: var(--mantine-spacing-md);
 }
 
 /* No sum typed yet: the page's grey. */

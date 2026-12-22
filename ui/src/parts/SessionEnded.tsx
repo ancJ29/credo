@@ -1,8 +1,6 @@
-import { Modal, Stack, Text } from '@mantine/core';
-import { ActionRow } from '../components/atoms/ActionRow';
-import { ActionButton } from '../components/atoms/ActionButton';
+import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { FormMessage } from '../components/molecules/FormMessage';
+import { Dialog } from '../components/organisms/Dialog';
 
 type Props = {
   /** Idle, waiting on the device, or why the last try did not sign in. */
@@ -24,28 +22,18 @@ export function SessionEnded({ status, onContinue, onSignOut }: Props) {
   const { t } = useTranslation();
   const failed = status === 'idle' || status === 'busy' ? null : FAILED[status];
   return (
-    <Modal
+    <Dialog
       opened
+      hold
       onClose={onSignOut}
-      withCloseButton={false}
-      closeOnClickOutside={false}
-      closeOnEscape={false}
-      withinPortal={false}
-      centered
       title={t('passkey.endedTitle')}
+      problem={failed ? t(failed) : undefined}
+      acts={{
+        main: { label: t('passkey.endedButton'), onClick: onContinue, busy: status === 'busy' },
+        others: [{ label: t('user.signOut'), onClick: onSignOut }],
+      }}
     >
-      <Stack>
-        <Text>{t('passkey.endedText')}</Text>
-        {failed && <FormMessage kind="error">{t(failed)}</FormMessage>}
-        <ActionRow>
-          <ActionButton meaning="other" onClick={onSignOut}>
-            {t('user.signOut')}
-          </ActionButton>
-          <ActionButton meaning="main" busy={status === 'busy'} onClick={onContinue}>
-            {t('passkey.endedButton')}
-          </ActionButton>
-        </ActionRow>
-      </Stack>
-    </Modal>
+      <Text>{t('passkey.endedText')}</Text>
+    </Dialog>
   );
 }
