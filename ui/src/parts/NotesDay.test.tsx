@@ -57,4 +57,21 @@ describe('the delivery notes’ day control', () => {
       (await screen.findAllByRole('button', { name: /tháng 12 2026/ })).length,
     ).toBeGreaterThan(0);
   });
+
+  it('offers the six presets in its calendar, each against today, and a press is the range', async () => {
+    const onChange = bar('2026-12-18', '2026-12-18');
+    fireEvent.click(screen.getByLabelText(words.orders.sendDay));
+    for (const name of [
+      words.fields.presetToday,
+      words.fields.presetYesterday,
+      words.fields.presetTomorrow,
+      words.fields.presetThisWeek,
+      words.fields.presetLastWeek,
+      words.fields.presetNextWeek,
+    ]) {
+      expect(await screen.findByRole('button', { name })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole('button', { name: words.fields.presetLastWeek }));
+    expect(onChange).toHaveBeenLastCalledWith({ day: '2026-12-07', to: '2026-12-13' });
+  });
 });

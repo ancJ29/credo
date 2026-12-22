@@ -1,11 +1,19 @@
-import { dayCopy, daySchema, type DeliveryRequest, driverDay, type Language } from '@credo/shared';
+import {
+  dayCopy,
+  daySchema,
+  type DeliveryRequest,
+  driverDay,
+  isWalkIn,
+  type Language,
+  phoneShown,
+} from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
 import { shownDay } from '../../day';
-import { useCodesNow } from '../../codeNow';
+import { customerCodeNow, useCodesNow } from '../../codeNow';
 import { seesCollect, seesPrices, useDeliveriesFor } from '../../sees';
 import { NotesCard, sortedNotes } from '../../parts/NotesCard';
 import { NotesDay, openDayBox } from '../../parts/NotesDay';
@@ -22,7 +30,15 @@ import { useMatches } from '../../useMatches';
 import { WIDE_QUERY } from '../../design-system/tokens';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
-import { useStatusWords } from '../../flow';
+import { useStateWord, useStatusWords } from '../../flow';
+import { DELIVERY_CLEARED, deliverySetup, keepsNote } from '../../deliveryFilter';
+import { holdsTyped } from '../../listSearch';
+import { textIn } from '../../listSheet';
+import { useListState } from '../../useListState';
+import { FilterBar } from '../../components/molecules/FilterBar';
+import { useListNarrowing } from '../../parts/ListNarrowing';
+import { NoteFilterDrawer, noteBarFilters, noteChoices } from '../../parts/deliveryFilters';
+import { addressOf } from '../../parts/OrderParts';
 import {
   type Cell,
   DeliveryTable,
@@ -114,7 +130,57 @@ export function DeliveriesPage(page: PageProps) {
     collects,
   });
   const rowOf = useDeliveryRow(page.today(), wordOf, colourOf, iconOf);
-  const drivers = [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()];
+  // The search and the filters narrow the notes drawn; a driver's cash, count and close stay those of all their notes.
+  const state = useListState(deliverySetup(page.lists, 'deliveries'));
+  const { criteria } = state;
+  const stateWord = useStateWord();
+  const statusWord = (key: string) => words.named('request', key) ?? stateWord(key);
+  const choices = noteChoices(rows, words.flow, statusWord, t);
+  const filters = noteBarFilters(criteria, choices, t, state.narrow);
+  const filtered = filters.some(({ set }) => set);
+  const narrowed = criteria.q.trim() !== '' || filtered;
+  const narrowing = useListNarrowing({
+    list: state,
+    words: {
+      search: t('staff.search'),
+      hint: t('notesBar.searchHint'),
+      searchClear: t('staff.searchClear'),
+      clear: t('staff.filtersClear'),
+      noMatch: t('notesBar.noMatch'),
+    },
+    phone,
+    narrowed,
+    alsoCleared: DELIVERY_CLEARED,
+  });
+  // Every typed word among a note's number, its order's number, its customer's code (the kept one and today's), name, phone and address, its driver and its state's word.
+  const typed = rows.filter((note) => {
+    const phoneText = phoneShown(textIn(note.customer.extra['phone']));
+    return holdsTyped(
+      criteria.q,
+      [
+        note.number,
+        note.order.number,
+        isWalkIn(note.customer) ? t('orders.walkIn') : note.customer.code,
+        customerCodeNow(codes, note.customer),
+        note.customer.name,
+        phoneText,
+        note.driver.name,
+        addressOf(note),
+        wordOf(note) ?? stateWord(note.state),
+      ],
+      phoneText,
+    );
+  });
+  const kept = typed.filter((note) => keepsNote(note, criteria, words.flow));
+  const countWith = (patch: Partial<typeof criteria>) =>
+    typed.filter((note) => keepsNote(note, { ...criteria, ...patch }, words.flow)).length;
+  const keptDayRows = dayRows
+    .map(({ day: one, rows: mine }) => ({
+      day: one,
+      rows: mine.filter((row) => kept.includes(row)),
+    }))
+    .filter(({ rows: mine }) => mine.length > 0);
+  const drivers = [...new Map(kept.map((row) => [row.driver.id, row.driver])).values()];
 
   const control = (
     <NotesDay
@@ -125,8 +191,15 @@ export function DeliveriesPage(page: PageProps) {
         longer > MOST_DAYS ? t('fields.daysTooMany', { most: MOST_DAYS, n: longer }) : undefined
       }
       onChange={(next) =>
+        // The narrowing (`f`) stays: only the days change.
         setParams(
-          next.to > next.day ? { [DAY_KEY]: next.day, [TO_KEY]: next.to } : { [DAY_KEY]: next.day },
+          (before) => {
+            const after = new URLSearchParams(before);
+            after.set(DAY_KEY, next.day);
+            if (next.to > next.day) after.set(TO_KEY, next.to);
+            else after.delete(TO_KEY);
+            return after;
+          },
           { replace: true },
         )
       }
@@ -136,11 +209,28 @@ export function DeliveriesPage(page: PageProps) {
   return (
     <Stack gap="lg">
       {phone ? (
-        <TitleRow title={t('nav.deliveries')} />
+        <>
+          <TitleRow title={t('nav.deliveries')} />
+          <NoteFilterDrawer
+            criteria={criteria}
+            choices={choices}
+            lead={narrowing.searchBox}
+            countOf={countWith}
+            narrow={state.narrow}
+          />
+        </>
       ) : (
         <PageHeader title={t('nav.deliveries')} actions={wide ? control : undefined} />
       )}
       {!wide && control}
+      {!phone && (
+        <FilterBar
+          search={narrowing.searchBox}
+          filters={filters}
+          clear={narrowed ? narrowing.clear : undefined}
+          link={() => window.location.href}
+        />
+      )}
       <CopyFailed failed={copy.checkFailed || (!inRange && closedCopy.checkFailed)} />
       <Loaded
         status={inRange ? copy.status : together(copy.status, closedCopy.status)}
@@ -163,10 +253,12 @@ export function DeliveriesPage(page: PageProps) {
               </ActionButton>
             </Stack>
           ))
+        ) : kept.length === 0 ? (
+          narrowing.noMatch
         ) : inRange ? (
           phone ? (
             <GroupedList
-              groups={dayRows.map(({ day: one, rows: mine }) => ({
+              groups={keptDayRows.map(({ day: one, rows: mine }) => ({
                 key: one,
                 title: made.whole
                   ? `${shownDay(one, language)} · ${mine.length}`
@@ -184,7 +276,7 @@ export function DeliveriesPage(page: PageProps) {
               }))}
             />
           ) : (
-            dayRows.map(({ day: one, rows: mine }) => (
+            keptDayRows.map(({ day: one, rows: mine }) => (
               <SectionCard key={one} record title={shownDay(one, language)}>
                 <DeliveryTable
                   requests={mine}
@@ -204,7 +296,7 @@ export function DeliveriesPage(page: PageProps) {
           <Stack gap="md">
             {drivers.map((driver) => {
               const mine = sortedNotes(
-                rows.filter((row) => row.driver.id === driver.id),
+                kept.filter((row) => row.driver.id === driver.id),
                 page.today(),
               );
               const figures = driverDay(rows, driver.id);
@@ -216,6 +308,7 @@ export function DeliveriesPage(page: PageProps) {
                   key={driver.id}
                   driver={driver}
                   notes={mine}
+                  count={rows.filter((row) => row.driver.id === driver.id).length}
                   day={day}
                   today={page.today()}
                   whole={made.whole}

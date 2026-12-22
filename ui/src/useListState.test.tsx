@@ -23,7 +23,15 @@ const kept = (state: Record<string, unknown> | null): ListKeep => ({
 });
 
 /** A list of its own: two filters and a page, kept by `keep`. */
-function Probe({ keep, shown }: { keep?: ListKeep; shown?: ListStateSetup<Mine>['shown'] }) {
+function Probe({
+  keep,
+  shown,
+  plain,
+}: {
+  keep?: ListKeep;
+  shown?: ListStateSetup<Mine>['shown'];
+  plain?: ListStateSetup<Mine>['plain'];
+}) {
   const list = useListState<Mine>({
     keep,
     list: 'staff',
@@ -31,6 +39,7 @@ function Probe({ keep, shown }: { keep?: ListKeep; shown?: ListStateSetup<Mine>[
     paramsOf: writing,
     stateOf: readState,
     shown,
+    plain,
   });
   const navigate = useNavigate();
   const { search } = useLocation();
@@ -160,5 +169,28 @@ describe('useListState', () => {
 
     await userEvent.click(screen.getByText('tag'));
     expect(screen.getByLabelText('rows').textContent).toBe(String(PAGE_SIZE));
+  });
+
+  it('the plain keys a setup names stay through a narrowing, two before the router commits, and a restore', () => {
+    const { unmount } = drawAt('/?day=2026-12-20&to=2026-12-22', { plain: ['day', 'to'] });
+    act(() => {
+      screen.getByText('tag').click();
+      screen.getByText('twice').click();
+    });
+    const address = screen.getByLabelText('address').textContent ?? '';
+    expect(address).toContain('day=2026-12-20&to=2026-12-22');
+    expect(criteriaNow()).toEqual({ q: 'ab', tag: 'x', page: 1 });
+    unmount();
+
+    drawAt('/?day=2026-12-21', { plain: ['day', 'to'], keep: kept({ q: 'kept' }) });
+    expect(criteriaNow().q).toBe('kept');
+    expect(screen.getByLabelText('address').textContent).toContain('day=2026-12-21');
+  });
+
+  it('without plain keys a narrowing writes the state alone, as before', async () => {
+    drawAt('/?day=2026-12-20');
+    await userEvent.click(screen.getByText('tag'));
+
+    expect(screen.getByLabelText('address').textContent).not.toContain('day=');
   });
 });

@@ -84,6 +84,7 @@ describe('what a list remembers of its narrowing', () => {
       'customers',
       'products',
       'orders',
+      'deliveries',
       'orderWeeks',
       'deliveryDays',
     ] as const) {
@@ -98,6 +99,7 @@ describe('what a list remembers of its narrowing', () => {
       'customers',
       'products',
       'orders',
+      'deliveries',
       'orderWeeks',
       'deliveryDays',
     ] as const) {

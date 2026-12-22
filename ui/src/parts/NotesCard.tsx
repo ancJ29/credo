@@ -46,6 +46,7 @@ export function sortedNotes(notes: readonly DeliveryRequest[], today: string): D
 export function NotesCard({
   driver,
   notes,
+  count = notes.length,
   day,
   today,
   whole,
@@ -63,6 +64,8 @@ export function NotesCard({
 }: {
   driver: { id: string; name: string };
   notes: readonly DeliveryRequest[];
+  /** How many notes the driver holds on the day, where the page draws only some of them (a narrowing); left out, the notes drawn. */
+  count?: number;
   day: string;
   today: string;
   /** Every day is read: the count and the sum are of all the notes, so they are drawn only then. */
@@ -135,12 +138,12 @@ export function NotesCard({
           <h3 className={classes.name}>{driver.name}</h3>
           {wide && whole && (
             <span className={classes.count}>
-              {t('orders.notesOfDone', { n: notes.length, done: delivered })}
+              {t('orders.notesOfDone', { n: count, done: delivered })}
             </span>
           )}
         </div>
         {!wide && whole && (
-          <span className={classes.count}>{t('orders.notesOf', { n: notes.length })}</span>
+          <span className={classes.count}>{t('orders.notesOf', { n: count })}</span>
         )}
         {wide && close}
       </div>
