@@ -227,6 +227,18 @@ func TestBeatWritesOneRowAtEachBeatAndShowsInNoFeed(t *testing.T) {
 	}
 }
 
+// The table's own creation can fail, not only the row's write: an index already holds the name, which
+// `CREATE TABLE IF NOT EXISTS` does not skip over.
+func TestABeatWhoseTableCannotBeMadeIsAnError(t *testing.T) {
+	s, db := newStore(t)
+	if _, err := db.Exec(`CREATE INDEX heartbeat ON activities (created_at)`); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := s.Beat(context.Background(), time.Now()); err == nil {
+		t.Fatal("a beat whose table could not be made reported success")
+	}
+}
+
 func TestABeatTheDatabaseRefusesIsAnError(t *testing.T) {
 	s, db := newStore(t)
 	if _, err := db.Exec(`CREATE TABLE heartbeat (x TEXT)`); err != nil {
