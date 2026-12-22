@@ -11,7 +11,6 @@ import {
   MAX_LOGO_BYTES,
   tenantConfigSchema,
   ALL_SHOWN,
-  STARTING_SHOWN,
   SHOWN_GROUPS,
   GROUP_FIELDS,
   SETTING_GROUP,
@@ -20,6 +19,9 @@ import {
   settingsShownOf,
   settingsShownSchema,
   pricesOn,
+  STARTING_SETTINGS,
+  STARTING_SHOWN,
+  stockOn,
   startingConfig,
   CREDO_COLOUR,
 } from './config';
@@ -191,10 +193,11 @@ describe('The groups of its Settings a company is shown', () => {
     'deliveries',
     'products',
     'prices',
+    'stock',
     'flow',
   ];
 
-  it('name the nine sections, and all are shown where none were saved', () => {
+  it('name the ten sections, and all are shown where none were saved', () => {
     expect([...SHOWN_GROUPS]).toEqual(nine);
     expect(Object.keys(ALL_SHOWN)).toEqual(nine);
     expect(Object.values(ALL_SHOWN).every(Boolean)).toBe(true);
@@ -243,6 +246,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.deliveries).toEqual([]);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
+    expect(GROUP_FIELDS.stock).toEqual(['stock']);
     expect(GROUP_FIELDS.flow).toEqual([]);
   });
 
@@ -260,6 +264,7 @@ describe('A save that changes a group the company is not shown', () => {
       'description',
       'markLetters',
       'prices',
+      'stock',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(
@@ -272,6 +277,7 @@ describe('A save that changes a group the company is not shown', () => {
         ...GROUP_FIELDS.deliveries,
         ...GROUP_FIELDS.products,
         ...GROUP_FIELDS.prices,
+        ...GROUP_FIELDS.stock,
         ...GROUP_FIELDS.flow,
       ].sort(),
     ).toEqual([...grouped].sort());
@@ -301,6 +307,33 @@ describe('A save that changes a group the company is not shown', () => {
     expect(changesHiddenGroup(noPrices, stored, { ...stored, prices: false })).toBe(true);
     expect(changesHiddenGroup(noPrices, stored, { ...stored })).toBe(false);
     expect(changesHiddenGroup(noPrices, stored, { ...stored, name: 'Other' })).toBe(false);
+  });
+});
+
+describe('stock', () => {
+  const base = startingConfig('Acme');
+  const noStock = { ...ALL_SHOWN, stock: false };
+  const stored = { ...base, stock: true };
+
+  it('reads the switch as on until the company chose off: absent is on', () => {
+    expect(base).not.toHaveProperty('stock');
+    expect(stockOn(base)).toBe(true);
+    expect(stockOn({ ...base, stock: true })).toBe(true);
+    expect(stockOn({ ...base, stock: false })).toBe(false);
+    expect(tenantConfigSchema.safeParse({ ...base, stock: false }).data?.stock).toBe(false);
+    expect(tenantConfigSchema.safeParse({ ...base, stock: 'no' }).success).toBe(false);
+  });
+
+  it('is written off for a company made from now on, and nothing else with it', () => {
+    expect(STARTING_SETTINGS).toEqual({ stock: false });
+    expect(startingConfig('Acme', STARTING_SETTINGS)).toEqual({ ...base, stock: false });
+    expect(STARTING_SHOWN.stock).toBe(false);
+  });
+
+  it('refuses the switch changed while Tồn kho is closed, and passes it as stored', () => {
+    expect(changesHiddenGroup(noStock, stored, { ...stored, stock: false })).toBe(true);
+    expect(changesHiddenGroup(noStock, stored, { ...stored })).toBe(false);
+    expect(changesHiddenGroup(noStock, stored, { ...stored, prices: false })).toBe(false);
   });
 });
 

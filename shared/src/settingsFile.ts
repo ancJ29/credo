@@ -41,11 +41,12 @@ import {
 } from './staff';
 import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
-/** The settings a file brings, laid over the company's own: a file that names no choice about prices, or no mark letters (one written before the
+/** The settings a file brings, laid over the company's own: a file that names no choice about prices, about stock, or no mark letters (one written before the
  * choice, or by a company that had made none) leaves the company's as it is. */
 export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): TenantConfig => {
   const kept: Partial<TenantConfig> = {
     ...(file.prices === undefined && held.prices !== undefined ? { prices: held.prices } : {}),
+    ...(file.stock === undefined && held.stock !== undefined ? { stock: held.stock } : {}),
     ...(file.markLetters === undefined && held.markLetters !== undefined
       ? { markLetters: held.markLetters }
       : {}),

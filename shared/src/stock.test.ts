@@ -14,6 +14,7 @@ import {
   receiveRequestSchema,
   stockCauseSchema,
   stockAfter,
+  stockKept,
   stockMoveSchema,
   stockReplySchema,
   STOCK_DAYS,
@@ -395,5 +396,14 @@ describe('The records and what a page sends and reads', () => {
 describe('the days of changes one read asks for', () => {
   it('are no more than one call of tags takes, so that the days are asked in one call', () => {
     expect(STOCK_DAYS).toBeLessThanOrEqual(TAGS_PER_CALL);
+  });
+});
+
+describe('stockKept', () => {
+  it('is the company’s switch and the product’s own tick, both', () => {
+    expect(stockKept(true, { stocked: true })).toBe(true);
+    expect(stockKept(true, { stocked: false })).toBe(false);
+    expect(stockKept(false, { stocked: true })).toBe(false);
+    expect(stockKept(false, { stocked: false })).toBe(false);
   });
 });

@@ -23,6 +23,8 @@ export type TenantConfig = {
   description: string;
   /** Whether a price is required (`true`), or optional (`false`); absent until the company chose. Read through `pricesOn`. */
   prices?: boolean;
+  /** Whether the company manages inventory (`true`) or keeps none (`false`); absent until the company chose. Read through `stockOn`. */
+  stock?: boolean;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
@@ -32,6 +34,10 @@ export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,
 
 /** Whether the company requires a price: its choice, and on while it made none. The one reader of `prices`. */
 export const pricesOn = (config: Pick<TenantConfig, 'prices'>) => config.prices !== false;
+
+/** Whether the company manages inventory: its choice, and on while it made none, so a company made before the choice works as it did.
+ * The one reader of `stock`. It is not `keepsStock` of `flow-goods.ts`, which says whether a company's statuses hold goods. */
+export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !== false;
 
 export const isHexColour = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
@@ -66,6 +72,10 @@ export function startingConfig(name: string, settings: Partial<TenantConfig> = {
     ...settings,
   };
 }
+
+/** The settings a company made from now on is written with besides the defaults: it keeps no inventory until its root turns it on.
+ * Scripts' makings (the demo, the data set, a copy) give none, so a company made so reads it on. */
+export const STARTING_SETTINGS: Partial<TenantConfig> = { stock: false };
 
 export const MAX_LOGO_BYTES = 200 * 1024;
 
@@ -124,6 +134,7 @@ const configShape = {
     .refine((letters) => markLettersAreDrawn(letters), 'one or two letters the app draws')
     .optional(),
   prices: z.boolean().optional(),
+  stock: z.boolean().optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -145,6 +156,7 @@ export const SHOWN_GROUPS = [
   'deliveries',
   'products',
   'prices',
+  'stock',
   'flow',
 ] as const;
 export type ShownGroup = (typeof SHOWN_GROUPS)[number];
@@ -160,6 +172,7 @@ export const settingsShownSchema = z.strictObject({
   deliveries: z.boolean().default(false),
   products: z.boolean().default(false),
   prices: z.boolean().default(false),
+  stock: z.boolean().default(false),
   flow: z.boolean().default(false),
 });
 export type SettingsShown = z.infer<typeof settingsShownSchema>;
@@ -174,6 +187,7 @@ export const ALL_SHOWN: SettingsShown = {
   deliveries: true,
   products: true,
   prices: true,
+  stock: true,
   flow: true,
 };
 
@@ -187,6 +201,7 @@ export const STARTING_SHOWN: SettingsShown = {
   deliveries: false,
   products: false,
   prices: false,
+  stock: false,
   flow: false,
 };
 
@@ -213,6 +228,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   description: 'branding',
   markLetters: 'branding',
   prices: 'prices',
+  stock: 'stock',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);
@@ -228,6 +244,7 @@ export const GROUP_FIELDS: Record<ShownGroup, readonly (keyof TenantConfig)[]> =
   deliveries: fieldsOf('deliveries'),
   products: fieldsOf('products'),
   prices: fieldsOf('prices'),
+  stock: fieldsOf('stock'),
   flow: fieldsOf('flow'),
 };
 

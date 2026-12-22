@@ -12,6 +12,7 @@ import {
   isMoving,
   newestFirst,
   NO_SWITCHES,
+  STARTING_SETTINGS,
   STARTING_SHOWN,
   STARTING_SWITCHES,
   nextCode,
@@ -232,6 +233,7 @@ export async function createClientFromSignUp(
     methods: STARTING_SIGN_IN_METHODS,
     base: true,
     shown: STARTING_SHOWN,
+    settings: STARTING_SETTINGS,
     switches: STARTING_SWITCHES,
     firstSetup: true,
   };

@@ -10,6 +10,7 @@ import {
   type Stock,
   STOCK_NOT_KEPT,
   stockAfter,
+  stockKept,
   type StockFigures,
   type StockItem,
 } from '@credo/shared';
@@ -18,6 +19,7 @@ import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
 import { actorOf } from '../records/actor';
+import { readStockOn } from '../records/config';
 import { PRODUCT_LIST } from '../records/lists';
 import type { TenantStorage } from '../records/records';
 import { recentMoves, STOCK_LIST, stockMovesOf } from '../records/stock';
@@ -77,7 +79,12 @@ export function registerStockRoutes(
     const id = idOf(request);
     const { storage } = request;
     const product = await productOf(storage, id);
-    return replyOf(request, id, product.stocked, await standing(storage, id));
+    return replyOf(
+      request,
+      id,
+      stockKept(await readStockOn(storage), product),
+      await standing(storage, id),
+    );
   });
 
   app.post(
@@ -89,7 +96,8 @@ export function registerStockRoutes(
       const body = parse(countRequestSchema, request.body);
       const { storage } = request;
       const product = await productOf(storage, id);
-      if (!product.stocked) throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
+      if (!stockKept(await readStockOn(storage), product))
+        throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
       // The counter is read before the write: a person whose record has gone since the sign-in counts nothing.
       const by = await actorOf(request);
       const at = now();
@@ -159,7 +167,8 @@ export function registerStockRoutes(
       const body = parse(receiveRequestSchema, request.body);
       const { storage } = request;
       const product = await productOf(storage, id);
-      if (!product.stocked) throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
+      if (!stockKept(await readStockOn(storage), product))
+        throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
       const by = await actorOf(request);
       const at = now();
       const day = serverDay(dateNow());

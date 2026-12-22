@@ -32,6 +32,7 @@ import {
   serverDay,
   statusOf,
   stockAfter,
+  stockKept,
   type StockChange,
   type StockItem,
   thousandthsOf,
@@ -44,7 +45,7 @@ import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
 import { closedDayOf } from '../records/closed-days';
-import { readPricesRequired } from '../records/config';
+import { readPricesRequired, readStockOn } from '../records/config';
 import { actorOf } from '../records/actor';
 import { findFiled, listOf } from '../records/filed';
 import { readFlow } from '../records/flow';
@@ -495,9 +496,10 @@ export function registerOrderStatusRoutes(
       const body = parse(returnRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const { storage } = request;
+      const stockOn = await readStockOn(storage);
       const kept = new Set(
         (await readWhole(storage, PRODUCT_LIST)).records
-          .filter(({ record }) => record.stocked)
+          .filter(({ record }) => stockKept(stockOn, record))
           .map(({ record }) => record.id),
       );
       const by = await actorOf(request);

@@ -9,6 +9,7 @@ import {
   ROUTES,
   type ServicesReply,
   STARTING_SIGN_IN_METHODS,
+  STARTING_SETTINGS,
   STARTING_SHOWN,
   STARTING_SWITCHES,
 } from '@credo/shared';
@@ -89,6 +90,7 @@ export function registerClientRoutes(
         methods: STARTING_SIGN_IN_METHODS,
         base: true,
         shown: STARTING_SHOWN,
+        settings: STARTING_SETTINGS,
         switches: STARTING_SWITCHES,
         firstSetup: true,
         owner: { name: body.ownerName },
