@@ -196,6 +196,35 @@ describe('the staff list', () => {
     }
   });
 
+  it('From 1200 the bar is one line: the search, the status, the department, “More”, “Columns” and the clear icon, the position behind “More”', async () => {
+    atWidth('wide');
+    openApp(staffAt({ q: 'lan' }));
+    await screen.findAllByText('Nguyễn Thị Lan');
+
+    const search = screen.getByRole('textbox', { name: words.staff.search });
+    let row = search.parentElement!;
+    const clear = screen.getByRole('button', { name: words.staff.filtersClear });
+    while (!row.contains(clear)) row = row.parentElement!;
+    const placeOf = (control: HTMLElement) =>
+      [...row.children].findIndex((child) => child.contains(control));
+    const status = screen.getByRole('combobox', { name: words.staff.status });
+    const department = screen.getByRole('combobox', { name: words.staff.filterDepartment });
+    const more = screen.getByRole('button', { name: words.staff.filterMore });
+    const columns = screen.getByRole('button', { name: words.column.pickName });
+    expect([search, status, department, more, columns, clear].map(placeOf)).toEqual([
+      0, 1, 2, 3, 4, 5,
+    ]);
+    expect(row.children.length).toBe(6);
+    expect(screen.queryByRole('combobox', { name: words.staff.filterPosition })).toBeNull();
+
+    await user.click(more);
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('combobox', {
+        name: words.staff.filterPosition,
+      }),
+    ).toBeTruthy();
+  });
+
   it('A row whose department and position share a name shows both lines, with no duplicate-key warning', async () => {
     const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
     openApp('/staff', {
