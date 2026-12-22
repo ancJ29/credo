@@ -285,7 +285,7 @@ else
     [ -d "$REPO_DIR/scripts/node_modules" ] || [ -n "${RIDGE_SCRIPTS_DIR:-}" ] || die "needs pnpm install done, for the client the check makes"
   fi
   bff_sg=$(aws ec2 describe-security-groups --group-ids "$BFF_GROUP" --output json)
-  expect "the BFF's group sends to c-storage's port and the log's port on the box's group alone, and admits nothing" yes \
+  expect "the BFF's group sends to c-storage's port and the log's port on the box's group and https out (tcp 443, the watch's way to S3), and admits nothing" yes \
     "$(bff_rules_verdict "$(jq -c '.SecurityGroups[0].IpPermissionsEgress' <<<"$bff_sg")" "$(jq -c '.SecurityGroups[0].IpPermissions' <<<"$bff_sg")" "$group_id" "$BOX_PORT" "$AUDIT_PORT")"
   # The function's configuration holds its two access keys, so only the fields BFF_FN_QUERY names are
   # read: no key value reaches this shell, on any environment (open item 50).
