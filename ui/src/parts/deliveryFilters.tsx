@@ -1,4 +1,4 @@
-import { customerIdOf, type DeliveryRequest, FLOW_KINDS, type FlowConfig } from '@credo/shared';
+import { type DeliveryRequest, FLOW_KINDS, type FlowConfig } from '@credo/shared';
 import { Select } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
@@ -10,8 +10,9 @@ import {
   FilterDrawer,
   type FilterGroup,
 } from '../components/organisms/FilterDrawer';
-import { type DeliveryCriteria, NOTE_WALK_IN } from '../deliveryFilter';
+import type { DeliveryCriteria } from '../deliveryFilter';
 import { flowRows } from '../flowView';
+import { customerChoices, driverChoices } from '../listChoices';
 
 /** The choices of the delivery notes' filters, each from the company's own records: its flow's statuses of the `request` kind in path order, and the drivers and customers the notes read name, by name order, the walk-in buyers as one choice. */
 export type NoteChoices = {
@@ -20,31 +21,36 @@ export type NoteChoices = {
   customer: FilterChoice[];
 };
 
+/** The records' names a chosen driver or customer no note names is shown by, where the viewer holds the staff's or the customers' copy. */
+export type NoteNames = {
+  driver?: (id: string) => string | undefined;
+  customer?: (id: string) => string | undefined;
+};
+
 export function noteChoices(
   notes: readonly DeliveryRequest[],
   flow: FlowConfig,
   statusWord: (key: string) => string,
   t: TFunction,
+  chosen: { driver: string; customer: string } = { driver: '', customer: '' },
+  names: NoteNames = {},
 ): NoteChoices {
-  const byName = (a: FilterChoice, b: FilterChoice) => a.label.localeCompare(b.label, 'vi');
-  const drivers = new Map(notes.map(({ driver }) => [driver.id, driver.name]));
-  const customers = new Map(
-    notes.flatMap(({ customer }) => {
-      const id = customerIdOf(customer);
-      return id === null ? [] : [[id, customer.name] as const];
-    }),
-  );
-  const walkIn = notes.some(({ customer }) => customerIdOf(customer) === null);
   return {
     status: flowRows(FLOW_KINDS, flow, 'request').map(({ key }) => ({
       value: key,
       label: statusWord(key),
     })),
-    driver: [...drivers].map(([value, label]) => ({ value, label })).sort(byName),
-    customer: [
-      ...[...customers].map(([value, label]) => ({ value, label })).sort(byName),
-      ...(walkIn ? [{ value: NOTE_WALK_IN, label: t('orders.walkIn') }] : []),
-    ],
+    driver: driverChoices(
+      notes.map(({ driver }) => driver),
+      chosen.driver,
+      names.driver,
+    ),
+    customer: customerChoices(
+      notes.map(({ customer }) => customer),
+      chosen.customer,
+      t('orders.walkIn'),
+      names.customer,
+    ),
   };
 }
 
@@ -79,6 +85,7 @@ export function noteBarFilters(
       onChange={(next) => onChange(next as string)}
     />
   );
+  // A filter whose records the notes read none of is not drawn (a chosen one is among the choices, so it stays).
   return [
     {
       key: 'status',
@@ -96,42 +103,50 @@ export function noteBarFilters(
         />
       ),
     },
-    {
-      key: 'driver',
-      label: t('notesBar.driver'),
-      set: criteria.driver !== '',
-      row: 'wide',
-      control: select(
-        t('notesBar.driver'),
-        t('notesBar.driverAll'),
-        choices.driver,
-        criteria.driver,
-        (driver) => narrow({ driver }),
-        false,
-      ),
-    },
-    {
-      key: 'customer',
-      label: t('notesBar.customer'),
-      set: criteria.customer !== '',
-      row: 'wide',
-      control: select(
-        t('notesBar.customer'),
-        t('notesBar.customerAll'),
-        choices.customer,
-        criteria.customer,
-        (customer) => narrow({ customer }),
-        true,
-      ),
-    },
+    ...(choices.driver.length > 0
+      ? [
+          {
+            key: 'driver',
+            label: t('notesBar.driver'),
+            set: criteria.driver !== '',
+            row: 'wide' as const,
+            control: select(
+              t('notesBar.driver'),
+              t('notesBar.driverAll'),
+              choices.driver,
+              criteria.driver,
+              (driver) => narrow({ driver }),
+              false,
+            ),
+          },
+        ]
+      : []),
+    ...(choices.customer.length > 0
+      ? [
+          {
+            key: 'customer',
+            label: t('notesBar.customer'),
+            set: criteria.customer !== '',
+            row: 'wide' as const,
+            control: select(
+              t('notesBar.customer'),
+              t('notesBar.customerAll'),
+              choices.customer,
+              criteria.customer,
+              (customer) => narrow({ customer }),
+              true,
+            ),
+          },
+        ]
+      : []),
   ];
 }
 
-/** The criteria a drawer's draft gives. */
+/** The criteria a drawer's draft gives: a section the drawer does not draw (no driver or no customer to choose) is left as it is. */
 const drafted = (draft: Record<string, string>): Partial<DeliveryCriteria> => ({
   status: draft['status'].split(',').filter((one) => one !== ''),
-  driver: draft['driver'],
-  customer: draft['customer'],
+  ...(draft['driver'] === undefined ? {} : { driver: draft['driver'] }),
+  ...(draft['customer'] === undefined ? {} : { customer: draft['customer'] }),
 });
 
 /** A phone's filters: the button beside the search (`lead`) and its drawer, "Trạng thái", "Tài xế" and "Khách hàng". `countOf` says how many notes a draft would keep. */
@@ -159,21 +174,29 @@ export function NoteFilterDrawer({
       multi: true,
       reset: '',
     },
-    {
-      key: 'driver',
-      label: t('notesBar.driver'),
-      choices: [all, ...choices.driver],
-      chosen: criteria.driver,
-      reset: '',
-    },
-    {
-      key: 'customer',
-      kind: 'select',
-      label: t('notesBar.customer'),
-      choices: [all, ...choices.customer],
-      chosen: criteria.customer,
-      reset: '',
-    },
+    ...(choices.driver.length > 0
+      ? [
+          {
+            key: 'driver',
+            label: t('notesBar.driver'),
+            choices: [all, ...choices.driver],
+            chosen: criteria.driver,
+            reset: '',
+          },
+        ]
+      : []),
+    ...(choices.customer.length > 0
+      ? [
+          {
+            key: 'customer',
+            kind: 'select' as const,
+            label: t('notesBar.customer'),
+            choices: [all, ...choices.customer],
+            chosen: criteria.customer,
+            reset: '',
+          },
+        ]
+      : []),
   ];
   return (
     <FilterDrawer

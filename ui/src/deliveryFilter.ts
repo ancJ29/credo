@@ -1,22 +1,19 @@
 import {
-  customerIdOf,
   type DeliveryRequest,
   FLOW_KINDS,
   type FlowConfig,
   statusOf,
 } from '@credo/shared';
 import { readState, textOf, writeState } from './addressState';
+import { customerKeyOf } from './listChoices';
 import type { KeptList, ListKeep } from './listKeep';
 import { type SearchCriteria, searchCriteriaOf, searchParamsOf } from './listSearch';
 import type { ListStateSetup } from './useListState';
 
-/** The customer choice that names the walk-in buyers ("Khách lẻ"): a value no customer's id can be, as ids are letters, digits and dashes. */
-export const NOTE_WALK_IN = '*walk-in';
-
 /** The plain address keys the delivery notes' days are written under: they stand beside `f`, so a narrowing keeps the days and a change of days keeps the narrowing. */
 export const NOTE_DAY_KEYS = ['day', 'to'] as const;
 
-/** What narrows the delivery notes list: the search's (the words), then the statuses of the `request` kind (their keys, any of them keeps a note; none is every one), the driver (an id, none is every driver) and the customer (an id, `NOTE_WALK_IN`, none is every customer). */
+/** What narrows the delivery notes list: the search's (the words), then the statuses of the `request` kind (their keys, any of them keeps a note; none is every one), the driver (an id, none is every driver) and the customer (an id, `WALK_IN`, none is every customer). */
 export type DeliveryCriteria = SearchCriteria & {
   status: string[];
   driver: string;
@@ -87,7 +84,5 @@ export function keepsNote(
     return false;
   }
   if (criteria.driver !== '' && note.driver.id !== criteria.driver) return false;
-  return (
-    criteria.customer === '' || (customerIdOf(note.customer) ?? NOTE_WALK_IN) === criteria.customer
-  );
+  return criteria.customer === '' || customerKeyOf(note.customer) === criteria.customer;
 }

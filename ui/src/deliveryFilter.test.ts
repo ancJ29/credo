@@ -10,8 +10,8 @@ import {
   deliveryStateOf,
   keepsNote,
   NOTE_DAY_KEYS,
-  NOTE_WALK_IN,
 } from './deliveryFilter';
+import { WALK_IN } from './listChoices';
 
 const none = deliveryCriteriaOf(new URLSearchParams());
 const [waiting, delivered] = [
@@ -29,7 +29,7 @@ describe('the delivery notes’ criteria', () => {
   });
 
   it('write and read back the statuses (one as a text, several as a list), the driver and the customer', () => {
-    const one = { ...none, status: ['waiting'], driver: 'd-1', customer: NOTE_WALK_IN };
+    const one = { ...none, status: ['waiting'], driver: 'd-1', customer: WALK_IN };
     expect(deliveryCriteriaOf(deliveryParamsOf(one))).toEqual(one);
     const several = { ...none, q: 'lan', status: ['waiting', 'delivered'] };
     expect(deliveryCriteriaOf(deliveryParamsOf(several))).toEqual(several);
@@ -37,7 +37,7 @@ describe('the delivery notes’ criteria', () => {
     expect(deliveryStateOf(deliveryParamsOf(one))).toEqual({
       s: 'waiting',
       r: 'd-1',
-      c: NOTE_WALK_IN,
+      c: WALK_IN,
     });
   });
 
@@ -55,8 +55,8 @@ describe('the delivery notes’ criteria', () => {
     expect(keeps({ driver: waiting.driver.id })).toBe(true);
     expect(keeps({ driver: 'other' })).toBe(false);
     expect('id' in waiting.customer && keeps({ customer: waiting.customer.id })).toBe(true);
-    expect(keeps({ customer: NOTE_WALK_IN })).toBe(false);
-    expect(keepsNote(walkIn, { ...none, customer: NOTE_WALK_IN }, DEFAULT_FLOW)).toBe(true);
+    expect(keeps({ customer: WALK_IN })).toBe(false);
+    expect(keepsNote(walkIn, { ...none, customer: WALK_IN }, DEFAULT_FLOW)).toBe(true);
     expect(keeps({ status: ['waiting'], driver: 'other' })).toBe(false);
   });
 });

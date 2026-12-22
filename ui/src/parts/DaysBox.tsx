@@ -18,7 +18,7 @@ const daysIn = (day: Day, to: Day) => dayjs(to).diff(dayjs(day), 'day') + 1;
  * and a calendar closed on a half pick is that day alone (Mantine sends `[null, null]` then). One day, pressed twice or
  * pressed and left, shows as one date. A range of more than `most` days is refused: the box keeps the days it had and
  * says why under it until the next pick. The caller's own `error` wins. With no days (`null` both) the box is empty and
- * shows its placeholder. Given Mantine's own `presets`, they stand beside the calendar, and below 768 in a wrapping row
+ * shows its placeholder. Given Mantine's own `presets`, they stand beside the calendar, a press tall below a PC, and on a phone in a wrapping row
  * above it, so the drop-down never passes the screen.
  */
 export function DaysBox({
@@ -66,12 +66,12 @@ export function DaysBox({
   return (
     <DatePickerInput
       {...rest}
-      {...(phone && rest.presets
+      {...(rest.presets
         ? {
             classNames: {
-              datePickerRoot: classes.root,
-              presetsList: classes.list,
+              // A press is its height below a PC at every width; the wrapping row above the calendar is the phone's alone.
               presetButton: classes.preset,
+              ...(phone ? { datePickerRoot: classes.root, presetsList: classes.list } : {}),
             },
           }
         : {})}

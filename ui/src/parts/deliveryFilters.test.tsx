@@ -1,9 +1,9 @@
 import { DEFAULT_FLOW } from '@credo/shared';
 import { DEMO_DELIVERIES } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { NOTE_WALK_IN } from '../deliveryFilter';
 import { DICTIONARIES } from '../i18n';
 import { noteChoices } from './deliveryFilters';
+import { WALK_IN } from '../listChoices';
 
 const t = ((key: string) => key) as Parameters<typeof noteChoices>[3];
 const [one, two] = DEMO_DELIVERIES;
@@ -20,14 +20,14 @@ describe('the delivery notes’ choices', () => {
     expect(names(choices.driver)).toEqual(
       [...new Set([one.driver.name, two.driver.name])].sort((a, b) => a.localeCompare(b, 'vi')),
     );
-    expect(choices.customer.at(-1)).toEqual({ value: NOTE_WALK_IN, label: 'orders.walkIn' });
-    expect(choices.customer.filter(({ value }) => value === NOTE_WALK_IN)).toHaveLength(1);
+    expect(choices.customer.at(-1)).toEqual({ value: WALK_IN, label: 'orders.walkIn' });
+    expect(choices.customer.filter(({ value }) => value === WALK_IN)).toHaveLength(1);
   });
 
   it('name no walk-in where no note is a walk-in’s, and no choice where no note is read', () => {
     expect(
       noteChoices([one], DEFAULT_FLOW, String, t).customer.some(
-        ({ value }) => value === NOTE_WALK_IN,
+        ({ value }) => value === WALK_IN,
       ),
     ).toBe(false);
     const none = noteChoices([], DEFAULT_FLOW, String, t);
