@@ -590,7 +590,7 @@ information… easy to use config so they can disable pricing management right t
 A company's words (a step's name, a department, a position) are read at every call and never frozen at load. A company's step
 colours and a company's codes are settings with a part each.
 
-**The demo's in-browser fake server** (`ui/src/fake.ts`) is the seed's stand-in and is outside C32 (decided 2026-12-22). **No
+**The demo's in-browser fake server** (`ui/src/fake.ts`) is the seed's stand-in and counts as the seed under C32 (the human, 2026-12-23). **No
 setting turns off a phone's create and edit:** the rights hide the acts (decided 2026-12-22).
 
 **The legacy app per client:** it read a client's identity in about thirty files and kept a page of its own per client; credo does
