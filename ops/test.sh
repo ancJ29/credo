@@ -1104,8 +1104,8 @@ copy_bucket_guard() {
   must "$1" "CopyBucket is not encrypted" '.Resources.CopyBucket.Properties.BucketEncryption.ServerSideEncryptionConfiguration | length == 1'
   must "$1" "CopyBucket is not kept on a stack delete and a replacement" \
     '.Resources.CopyBucket | .DeletionPolicy == "Retain" and .UpdateReplacePolicy == "Retain"'
-  must "$1" "CopyBucket does not expire copies after seven days" \
-    '.Resources.CopyBucket.Properties.LifecycleConfiguration.Rules | length == 1 and .[0].Status == "Enabled" and .[0].ExpirationInDays == 7'
+  must "$1" "CopyBucket does not expire copies after thirty days" \
+    '.Resources.CopyBucket.Properties.LifecycleConfiguration.Rules | length == 1 and .[0].Status == "Enabled" and .[0].ExpirationInDays == 30 and .[0].NoncurrentVersionExpiration.NoncurrentDays == 30'
   must "$1" "CopyBucket declares versioning (the delete of a box's copy would leave old versions behind)" \
     '.Resources.CopyBucket.Properties | has("VersioningConfiguration") | not'
   must "$1" "CopyBucket is a website, or has a policy of its own" \
@@ -1136,13 +1136,13 @@ box_in_place_guard() {
   [ "$(jq -j '.Resources.Box.Properties.UserData["Fn::Base64"]' "$1" | shasum -a 256 | cut -d' ' -f1)" = 9c594c9c06ed30a3c6204546fc8195e13eb9d72ab207b52bf30ca595e53f50fc ] ||
     die "the box's first-boot script changed: UserData replaces the box (mount the records disk in the release, not here)"
 }
-passes "the copy's bucket blocks public access, is encrypted, is kept, and expires copies after seven days (row 2)" copy_bucket_guard "$WORK/env.json"
+passes "the copy's bucket blocks public access, is encrypted, is kept, and expires copies after thirty days (row 2)" copy_bucket_guard "$WORK/env.json"
 refuses "  a bucket that allows public policy is refused" "block all public access" \
   copy_bucket_guard "$(mut '.Resources.CopyBucket.Properties.PublicAccessBlockConfiguration.BlockPublicPolicy = false')"
 refuses "  a bucket with no encryption is refused" "not encrypted" copy_bucket_guard "$(mut 'del(.Resources.CopyBucket.Properties.BucketEncryption)')"
 refuses "  a bucket deleted with its stack is refused" "not kept" copy_bucket_guard "$(mut 'del(.Resources.CopyBucket.DeletionPolicy)')"
 refuses "  a bucket deleted on a replacement is refused" "not kept" copy_bucket_guard "$(mut 'del(.Resources.CopyBucket.UpdateReplacePolicy)')"
-refuses "  a bucket that expires copies after a day is refused" "seven days" \
+refuses "  a bucket that expires copies after a day is refused" "thirty days" \
   copy_bucket_guard "$(mut '.Resources.CopyBucket.Properties.LifecycleConfiguration.Rules[0].ExpirationInDays = 1')"
 refuses "  a bucket given versioning is refused" "declares versioning" \
   copy_bucket_guard "$(mut '.Resources.CopyBucket.Properties.VersioningConfiguration = {"Status":"Enabled"}')"

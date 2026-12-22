@@ -6,7 +6,7 @@
 # (step 1 of the plan) swaps the replica for a folder and nothing else.
 
 # Litestream deletes nothing in the bucket: the box's role holds no delete, and the bucket's own
-# rule expires copies after seven days.
+# rule expires copies after thirty days.
 retention:
   enabled: false
 
