@@ -1,7 +1,7 @@
 import { recordKeys } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage, freshTenant } from '../../tests/c-storage';
-import { compareCompany, copyCompany } from './company-copy';
+import { compareCompany, copyCompany, hashCompany } from './company-copy';
 import { type RecordStore, tenantStorage } from './records';
 
 type Tenant = Awaited<ReturnType<typeof freshTenant>>;
@@ -231,5 +231,20 @@ describe('a company copied to a second store', () => {
     } finally {
       await source.client.putRecord(key, original?.data);
     }
+  }, 120_000);
+
+  it('fingerprints a company by its keys and data alone, writing nothing, the same on two stores once copied', async () => {
+    const id = 'co-hash';
+    const t = await freshTenant(to);
+    await seed(source.client, id, 3, 0);
+    const [a, b] = [tenantStorage(source.client, id), tenantStorage(t.client, id)];
+
+    expect((await hashCompany(b)).records).toBe(0);
+    expect((await hashCompany(a)).records).toBe(3);
+    expect((await hashCompany(a)).hash).not.toBe((await hashCompany(b)).hash);
+    await copyCompany(a, b);
+    expect(await hashCompany(b)).toEqual(await hashCompany(a));
+    await t.client.putRecord(recordKeys.tenant(id).session('c0001'), { id: 'c0001', name: 'Đổi' });
+    expect((await hashCompany(b)).hash).not.toBe((await hashCompany(a)).hash);
   }, 120_000);
 });

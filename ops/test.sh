@@ -5976,7 +5976,7 @@ check "a password that reached the log makes the run red, naming it, and the exi
   "$RC $(rp_lines '^RED  the new password is in this log: redact it in this log, and run again with another password')"
 unset ROOT_PASSWORD_LOCAL_PORT
 
-echo "== ops/company-restore.sh (row 16: ridge's demo copies alone, every refusal before the box is touched; the second c-storage ends by itself and at the run's end; nothing live is written by the restore) (docs/plans/2026-11-11-store-pages-copy.md)"
+echo "== ops/company-restore.sh (row 16: any company of any environment, every refusal before the box is touched; the second c-storage ends by itself and at the run's end; nothing live is written by the restore, and the proof writes nothing) (docs/plans/2026-11-11-store-pages-copy.md, real-client-ready piece 13)"
 # The box's helpers and the script that calls them, read as text, as the restore's are.
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 serve_guard() { # <lib.sh> <company-restore.sh>
@@ -6007,19 +6007,29 @@ refuses "  a run that does not end the second c-storage at its end is refused" "
   serve_guard "$OPS_DIR/lib.sh" "$(mutated cr-nocleanup.sh 's#! box_stop_restored "$RESTORED_FILE"#! true#' "$OPS_DIR/company-restore.sh")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 restore_call_guard() { # <company-restore.sh>
-  need "$1" '^got=\$\(box_restore - 0 "c\$stamp"\)' "the run restores anything but the newest copy to a new file"
-  first_before "$1" '^refuse_real ' '^box_open ' "the box is opened before the environment is refused"
+  need "$1" '^got=\$\(box_restore "\$AT" 0 "c\$stamp"\)' "the run restores anything but the asked moment in a new file"
+  first_before "$1" '^real_ok ' '^box_open ' "the box is opened before the environment says what the run does on production"
   first_before "$1" '^checked=\$\(ridge_cli copy-company --check' '^box_open ' "the box is opened before the code is checked"
-  first_before "$1" '^box_restore|^got=\$\(box_restore' '^WRITTEN=1$' "a record is written before the restore"
+  first_before "$1" '^TYPED=\$\(printf' '^got=\$\(box_restore' "the restore is made before the company's code is typed"
+  first_before "$1" '^\[ "\$TYPED" = "\$CODE" \]' '^WRITTEN=1$' "a write is made before the typed code is read as the company's"
+  first_before "$1" '^\[ "\$\{GITHUB_ACTIONS:-\}" != true \]' '^box_open ' "the box is opened in GitHub's job"
 }
-passes "the run restores the newest copy to a new file, and refuses the environment and the code before it opens the box (row 16)" \
+passes "the run restores to the asked moment in a new file, and refuses the job, the code and an untyped code before it opens the box or writes (row 16)" \
   restore_call_guard "$OPS_DIR/company-restore.sh"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
-refuses "  a run that restores onto the live file is refused" "anything but the newest copy to a new file" \
-  restore_call_guard "$(mutated cr-live.sh 's#box_restore - 0 "c$stamp"#box_restore - 1 "c$stamp"#' "$OPS_DIR/company-restore.sh")"
+refuses "  a run that restores onto the live file is refused" "anything but the asked moment in a new file" \
+  restore_call_guard "$(mutated cr-live.sh 's#box_restore "$AT" 0 "c$stamp"#box_restore "$AT" 1 "c$stamp"#' "$OPS_DIR/company-restore.sh")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
-refuses "  a run that opens the box before refusing the environment is refused" "box is opened before the environment" \
-  restore_call_guard "$(mutated cr-order.sh '/^refuse_real /d' "$OPS_DIR/company-restore.sh")"
+refuses "  a run that opens the box before the environment says what it does is refused" "box is opened before the environment" \
+  restore_call_guard "$(mutated cr-order.sh '/^real_ok /d' "$OPS_DIR/company-restore.sh")"
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+refuses "  a run that does not read the typed code as the company's before its first write is refused" "a write is made before the typed code" \
+  restore_call_guard "$(mutated cr-untyped.sh '/^\[ "\$TYPED" = "\$CODE" \]/d' "$OPS_DIR/company-restore.sh")"
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+refuses "  a run that restores before the code is typed is refused" "restore is made before the company's code is typed" \
+  restore_call_guard "$(mutated cr-early.sh '/^TYPED=\$(printf/d' "$OPS_DIR/company-restore.sh")"
+# the proof writes no drill record anywhere: the script names none
+check "the run writes no drill record anywhere" 0 "$(grep -c 'drill' "$OPS_DIR/company-restore.sh" || true)"
 
 cr_calls() { { cat "$S/aws.calls" "$S/ssh.calls" 2>/dev/null || true; } | wc -l | tr -d ' '; }
 cr_lines() { grep -c -- "$1" "$OPS_LOG_DIR"/*.log || true; }
@@ -6031,24 +6041,29 @@ cr_refused() { # <name> <text the refusal names>: RC 2, the line, and no aws or 
 }
 e2e_fresh crestore
 cr_before=$(cr_calls)
-export OPS_LOG_DIR=$E2E/logs-cr-other-env
-crun other "$c1"
-cr_refused "another environment than ridge is refused before any aws call, naming why" "company-restore.sh holds ridge's demo copies alone"
+export OPS_LOG_DIR=$E2E/logs-cr-job
+GITHUB_ACTIONS=true OPS_TEST_NO_TTY=1 crun ridge "$c1"
+cr_refused "GitHub's job is refused before any aws call, naming why" "GitHub's job never runs this"
+export OPS_LOG_DIR=$E2E/logs-cr-notty
+crun ridge "$c1"
+cr_refused "a run with no terminal on the input is refused before any aws call" "no terminal on the input"
 export OPS_LOG_DIR=$E2E/logs-cr-foreign
-crun ridge some-real-client
-cr_refused "a code outside the six demo copies is refused before the box is opened" "some-real-client is refused"
-check "  and the log names it" 1 "$(cr_lines 'some-real-client is not one of the demo copies')"
+OPS_TEST_NO_TTY=1 crun ridge 'Bad Code'
+cr_refused "a text that is no company code is refused before the box is opened" "Bad Code is refused"
 export OPS_LOG_DIR=$E2E/logs-cr-ops
 printf '# touched\n' >>"$E2E/repo/ops/README.md"
-crun ridge "$c1"
+OPS_TEST_NO_TTY=1 crun ridge "$c1"
 git -C "$E2E/repo" checkout -q -- ops/README.md
 cr_refused "an ops/ that is not origin/main's is refused before the box is opened" "differs from origin/main's"
 rc=0
 out=$(bash "$E2E/repo/ops/company-restore.sh" ridge 2>&1) || rc=$?
-check "a missing code prints the usage and exits 2" "2 usage: ops/company-restore.sh ridge <code>" "$rc $out"
+check "a missing code prints the usage and exits 2" "2 usage: ops/company-restore.sh <env> <code> [--at <time>]" "$rc $out"
+rc=0
+out=$(bash "$E2E/repo/ops/company-restore.sh" ridge "$c1" --at yesterday 2>&1) || rc=$?
+check "a moment that is no RFC 3339 time prints the usage and exits 2" "2 usage: ops/company-restore.sh <env> <code> [--at <time>]" "$rc $out"
 check "no refusal above touched the box" 0 "$(($(cr_calls) - cr_before))"
 
-echo "== ops/company-restore.sh run whole, on a stand-in box (row 16: the happy path offline, and what the cleanup says when the run is stopped)"
+echo "== ops/company-restore.sh run whole, on a stand-in box (row 16: the happy path offline, the company's code typed, a mistake put back, and what the cleanup says when the run is stopped)"
 # The stand-in ssh runs the three scripts the run sends with `sudo bash -s -- <records folder> ...` here, on scratch
 # folders for the box's paths: litestream restore is a sqlite3 backup of the live stand-in's file, setsid and timeout
 # (which macOS lacks) are shims, and the second c-storage is the real binary on the local forward's own port (the
@@ -6083,60 +6098,91 @@ chmod +x "$E2E/slowbin/node"
 crl=$(free_port)
 crr=$(free_port)
 export COMPANY_RESTORE_LIVE_PORT=$crl COMPANY_RESTORE_RESTORED_PORT=$crr COMPANY_RESTORE_BOX_PORT=$crr
-cr_has() { # <code> → yes or no: whether that copy holds the drill's record, read on this state's database once the run is over
-  local port pid out
-  port=$(free_port)
-  env -i PATH="$PATH" PORT="$port" DB_PATH="$S/db/c-storage.db" INTERNAL_ACCESS_KEY="$FAKE_IKEY" X_SUPER_ADMIN_KEY="$FAKE_AKEY" \
-    python3 -I -c "$BOUNDED_PY" "$LIFE_CASE" "$FAKE_CS" >>"$S/server.log" 2>&1 &
-  pid=$!; live "$pid"
-  for _ in $(seq 1 50); do curl -fsS -m 1 "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break; sleep 0.1; done
-  out=$(INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_CODE=bff SERVICE_ACCESS_KEY=$FAKE_SKEY C_STORAGE_URL=http://127.0.0.1:$port ridge_cli drill-record has "$1" 2>&1) || true
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-  echo "$out"
+# cr_launch <typed text> <script args...>: the run launched as e2e_launch does, its input a file holding what a person types
+# (OPS_TEST_NO_TTY: the code is read from the input, where a terminal is not to be had)
+cr_launch() {
+  printf '%s\n' "$1" >"$S/typed"
+  # shellcheck disable=SC2016 # the launcher's literal text
+  (cd "$E2E/repo" && OPS_TEST_NO_TTY=1 exec python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); signal.alarm(int(os.environ["FAKE_LIFE"])); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' bash "ops/$2" "${@:3}") <"$S/typed" >"$S/out" 2>&1 &
+  LPID=$!; live "$LPID" g
+}
+# cr_poke <code>: a mistake in that company on the live stand-in, written through the run's own forward (a record the restored file lacks)
+cr_poke() {
+  (cd "$RIDGE_SCRIPTS_DIR" && INTERNAL_ACCESS_KEY=$FAKE_IKEY SERVICE_ACCESS_KEY=$FAKE_SKEY C_STORAGE_URL=http://127.0.0.1:$(cat "$S/lport") CODE=$1 \
+    "$REAL_NODE" --import tsx --input-type=module -e "
+import { createCStorageClient, recordKeys, storedClientSchema } from '@credo/shared';
+const store = createCStorageClient({ baseUrl: process.env.C_STORAGE_URL, internalAccessKey: process.env.INTERNAL_ACCESS_KEY, serviceCode: 'bff', accessKey: process.env.SERVICE_ACCESS_KEY });
+const line = await store.getRecord(recordKeys.client(process.env.CODE));
+const id = storedClientSchema.parse(line.data).id;
+await store.putRecord(recordKeys.tenant(id).session('c9999'), { id: 'c9999', name: 'A mistake' });
+")
 }
 cr_log() { cat "$OPS_LOG_DIR"/*.log; }
 cr_n() { cr_log | grep -c "$@" || true; }
 cr_second() { if curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$crr/health" 2>/dev/null; then echo there; else echo gone; fi; }
 cr_left() { { find "$BOX/records" -name 'restored-*' 2>/dev/null || true; } | wc -l | tr -d ' '; }
 
-# the run whole, the code typed in capitals as a person may (the copy takes it as the checks do)
+# the run whole, the code typed in capitals as a person may (the run reads it as the checks do)
 export OPS_LOG_DIR=$E2E/logs-crr-happy
 crr_upper=$(printf '%s' "$c1" | tr '[:lower:]' '[:upper:]')
-e2e_launch company-restore.sh ridge "$crr_upper"
+cr_launch "$crr_upper" company-restore.sh ridge "$crr_upper"
 e2e_reap 170
 check "the whole run on a stand-in box ends 0, and the log ends on its exit" "0 == exit 0" "$RC $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
 check "  eight steps, each with the time" 8 "$(cr_n -E '^\[[1-8]/8\] .* \([0-9]+m[0-9]{2}s\)$')"
-check "  the compare before shows the drill's record differing, and after shows none" "1 1" \
-  "$(cr_n "^$c1 before: the source holds [0-9]* records, 1 differ on the target$") $(cr_n "^$c1 after: the source holds [0-9]* records, 0 differ on the target$")"
-check "  the verdict is green: the named copy's record gone, the neighbour's kept and then removed" "1 1 1 1" \
-  "$(cr_n "^ok   the named copy's drill record is gone: no$") $(cr_n "^ok   the neighbour's drill record is kept: yes$") $(cr_n "^ok   the neighbour's drill record is removed: no$") $(cr_n '^== green$')"
+check "  the run says what goes before it asks for the code, and the code was read" "1 1" \
+  "$(cr_n "^On ridge, $c1's records are put back to the newest copy of the continuous copy:$") $(cr_n "^typed: $crr_upper$")"
+check "  the named company and its neighbour are fingerprinted before (the neighbour again after), the compare reads 0 differ before and after" "1 2 1 1" \
+  "$(cr_n -E "^company $c1: [0-9]+ records, [0-9a-f]{16}$") $(cr_n -E "^neighbour [^ :]+: [0-9]+ records, [0-9a-f]{16}$") $(cr_n "^$c1 before: the source holds [0-9]* records, 0 differ on the target$") $(cr_n "^$c1 after: the source holds [0-9]* records, 0 differ on the target$")"
+check "  the verdict is green: the company equal to the restored file, the neighbour as it was" "1 1 1" \
+  "$(cr_n "^ok   the named company reads equal to the restored file: yes$") $(cr_n "^ok   the neighbour's records read as they were before: yes$") $(cr_n '^== green$')"
+check "  nothing was written to prove it: no drill record, and the copy wrote and removed nothing" "0 1" "$(cr_n 'drill') $(cr_n "^$c1: 0 written, 0 removed$")"
 check "  the restored file, the pid file and the second c-storage are all gone" "0 gone gone" "$(cr_left) $(file_state "$BOX/run/c-storage-restored.pid") $(cr_second)"
 check "  no WARN line, and the live file was not moved or replaced" "0 there" "$(cr_n '^WARN') $(file_state "$S/db/c-storage.db")"
 check "  the log says how long the walks may take and until what clock time" 1 \
   "$(cr_n -E "^the copy's three whole-company walks over the tunnel may take up to 15 minutes .*, until [0-9]{2}:[0-9]{2};")"
-check "  neither copy holds a drill record after it" "no no" "$(cr_has "$c1") $(cr_has "$c2")"
+
+# a code that is not the company's, typed: refused before the box's file is restored, nothing written
+export OPS_LOG_DIR=$E2E/logs-crr-wrong
+cr_launch "$c2" company-restore.sh ridge "$c1"
+e2e_reap 120
+check "a typed code that is not the company's: refused, exit 2, before the restore" "2 1 0 0" \
+  "$RC $(cr_n "^== refused: the typed code was not $c1: nothing was changed$") $(cr_left) $(cr_n 'whole-company walks')"
+export OPS_LOG_DIR=$E2E/logs-crr-empty
+cr_launch '' company-restore.sh ridge "$c1"
+e2e_reap 120
+check "  and an Enter alone is refused the same" "2 1 0" \
+  "$RC $(cr_n "^== refused: the typed code was not $c1: nothing was changed$") $(cr_left)"
+
+# a mistake written into the company after the restore is put right, and the neighbour is left as it was
+export OPS_LOG_DIR=$E2E/logs-crr-mistake
+PATH="$E2E/slowbin:$PATH" cr_launch "$c1" company-restore.sh ridge "$c1"
+e2e_wait "whole-company walks" 90 || true
+cr_poke "$c1"
+e2e_reap 170
+check "a record the restored file lacks is removed by the copy: 1 differ before, 1 removed, 0 after" "0 1 1 1" \
+  "$RC $(cr_n "^$c1 before: the source holds [0-9]* records, 1 differ on the target$") $(cr_n "^$c1: 0 written, 1 removed$") $(cr_n "^$c1 after: the source holds [0-9]* records, 0 differ on the target$")"
+check "  and the verdict is green, the neighbour as it was" "1 1" "$(cr_n "^ok   the neighbour's records read as they were before: yes$") $(cr_n '^== green$')"
 
 # Ctrl-C during the copy, the connection alive: the cleanup takes everything out and says nothing is left
 export OPS_LOG_DIR=$E2E/logs-crr-int
-PATH="$E2E/slowbin:$PATH" e2e_launch company-restore.sh ridge "$c1"
+PATH="$E2E/slowbin:$PATH" cr_launch "$c1" company-restore.sh ridge "$c1"
 e2e_wait "a line follows every 30 seconds" 90 || true
 kill -s INT -- "-$LPID"
 e2e_reap 60
 check "INT during the copy: the run exits 130, the log ends on it, and the box is clean" "130 == exit 130 0 gone gone" \
   "$RC $(tail -n 1 "$OPS_LOG_DIR"/*.log) $(cr_left) $(file_state "$BOX/run/c-storage-restored.pid") $(cr_second)"
-check "  both copies are free of the drill's record, with no WARN line" "no no 0" "$(cr_has "$c1") $(cr_has "$c2") $(cr_n '^WARN')"
+check "  with no WARN line" 0 "$(cr_n '^WARN')"
 
 # the connection gone when the cleanup runs (the endpoint's hour, a drop): the cleanup says what it could not remove
 export OPS_LOG_DIR=$E2E/logs-crr-drop
-PATH="$E2E/slowbin:$PATH" e2e_launch company-restore.sh ridge "$c1"
+PATH="$E2E/slowbin:$PATH" cr_launch "$c1" company-restore.sh ridge "$c1"
 e2e_wait "a line follows every 30 seconds" 90 || true
 kill "$(cat "$S/master.pid")"
 rm -f "$S/master.pid"
 kill -s INT -- "-$LPID"
 e2e_reap 60
-check "a dropped connection and INT: the run exits 130 and names what was left" "130 1 1" \
-  "$RC $(cr_n -E "^WARN the restored file /var/lib/private/c-storage/restored-c[0-9]{8}T[0-9]{6}Z[.]db .* by itself by [0-9]{2}:[0-9]{2}\\)") $(cr_n "^WARN a drill record may be left in: $c1 $c2 ")"
+check "a dropped connection and INT: the run exits 130 and names what was left" "130 1" \
+  "$RC $(cr_n -E "^WARN the restored file /var/lib/private/c-storage/restored-c[0-9]{8}T[0-9]{6}Z[.]db .* by itself by [0-9]{2}:[0-9]{2}\\)")"
 check "  and the restored file is indeed still on the box, as the line says" 1 "$(cr_left)"
 if [ -s "$BOX/run/c-storage-restored.pid" ]; then kill "$(cat "$BOX/run/c-storage-restored.pid")" 2>/dev/null || true; fi
 for _ in $(seq 1 50); do if [ "$(cr_second)" = gone ]; then break; fi; sleep 0.2; done

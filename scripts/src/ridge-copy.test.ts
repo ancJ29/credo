@@ -7,7 +7,6 @@ import { buildCStorage } from '@credo/bff/tests/build';
 import { freshTenant, type RunningCStorage, startCStorage } from '@credo/bff/tests/c-storage';
 import { recordKeys, type CStorageClient } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { allCopies } from './demo/mapping';
 import { runRidge } from './ridge';
 
 let from: RunningCStorage;
@@ -244,78 +243,92 @@ describe('ridge copy-company', () => {
     );
   });
 
-  it('checks a demo copy without a connection, naming the neighbour the drill writes beside', async () => {
+  it('checks any company code without a connection, and refuses what is no code', async () => {
     const { run } = await pair();
-    const [first, second] = allCopies();
-    const none = {};
     const lines = { out: [] as string[], err: [] as string[] };
-    const status = await runRidge(['copy-company', '--check', first.code], none, {
-      out: (line) => lines.out.push(line),
-      show: () => undefined,
-      err: (line) => lines.err.push(line),
-    });
+    const status = await runRidge(
+      ['copy-company', '--check', ' Some-Real-Client '],
+      {},
+      {
+        out: (line) => lines.out.push(line),
+        show: () => undefined,
+        err: (line) => lines.err.push(line),
+      },
+    );
     expect({ status, ...lines }).toEqual({
       status: 0,
-      out: [`checked: ${first.code} is a demo copy, ${second.code} is its neighbour for the drill`],
+      out: ['checked: some-real-client is a company code'],
       err: [],
-    });
-    const foreign = await run(['copy-company', '--check', 'some-real-client']);
-    expect(foreign).toEqual({
-      status: 2,
-      out: [],
-      err: ['error: some-real-client is not one of the demo copies'],
     });
     for (const argv of [
       ['copy-company', '--check'],
-      ['copy-company', '--check', first.code, second.code],
+      ['copy-company', '--check', 'Bad Code'],
+      ['copy-company', '--check', 'a-b', 'c-d'],
     ]) {
       expect((await run(argv)).status).toBe(2);
     }
   });
 
-  it('writes, finds and removes the drill record of a demo copy, and nothing of any other', async () => {
-    const { target, run } = await pair();
-    const [first] = allCopies();
-    const made = await createClient(target.client, {
-      code: first.code,
-      name: first.company,
-      madeAt: Date.now(),
-    });
-    if (made === 'taken') throw new Error('taken');
-    // The drill's run reads and writes the target alone: the source variables are not asked for.
+  it('reads a company’s count and fingerprint and its first neighbour’s, writing nothing', async () => {
+    const { target, writes, run } = await pair();
     const env = { ...envOf(target, target) };
-    const drill = async (what: string, code = first.code) =>
-      run(['drill-record', what, code], { env });
-    expect((await drill('has')).out).toEqual(['no']);
-    expect(await drill('put')).toMatchObject({ status: 0, out: [`put ${first.code}`] });
-    expect((await drill('has')).out).toEqual(['yes']);
-    expect(await held(target.client, made.id)).toContainEqual(
-      expect.stringContaining(`${recordKeys.tenant(made.id).all}drill-restore@`),
-    );
-    expect(await drill('remove')).toMatchObject({ status: 0, out: [`remove ${first.code}`] });
-    expect((await drill('has')).out).toEqual(['no']);
-    expect(await drill('has', 'some-real-client')).toMatchObject({
-      status: 2,
-      err: ['error: some-real-client is not one of the demo copies'],
-    });
-    expect(await drill('has', allCopies()[1].code)).toMatchObject({
-      status: 2,
-      err: [`error: ${allCopies()[1].code} is not on this service`],
-    });
-    const line = await target.client.getRecord(recordKeys.client(first.code));
+    const one = await company(target.client, 'real-one', 3);
+    await company(target.client, 'real-zed', 2);
+    const ant = await company(target.client, 'real-ant', 1);
+    const antBefore = await held(target.client, ant.id);
+    const alone = await run(['company-hash', ' Real-One '], { env });
+    expect(alone.status).toBe(0);
+    expect(alone.out).toEqual([
+      expect.stringMatching(/^company real-one: \d+ records, [0-9a-f]{16}$/),
+    ]);
+    const both = await run(['company-hash', '--neighbour', 'real-one'], { env });
+    expect(both.out).toEqual([
+      alone.out[0],
+      expect.stringMatching(/^neighbour real-ant: \d+ records, [0-9a-f]{16}$/),
+    ]);
+    // another record of the named company changes its fingerprint and leaves the neighbour's
+    await target.client.putRecord(one.keys.session('c0001'), { id: 'c0001', name: 'Đổi' });
+    const after = await run(['company-hash', '--neighbour', 'real-one'], { env });
+    expect(after.out[0]).not.toBe(alone.out[0]);
+    expect(after.out[1]).toBe(both.out[1]);
+    expect(await held(target.client, ant.id)).toEqual(antBefore);
+    expect(writes).toEqual([]);
+    const lone = await pair();
+    await company(lone.target.client, 'real-solo', 1);
+    expect(
+      (
+        await lone.run(['company-hash', '--neighbour', 'real-solo'], {
+          env: envOf(lone.target, lone.target),
+        })
+      ).out.at(-1),
+    ).toBe('neighbour: none');
+  });
+
+  it('refuses a company that is not on the service, is moving or lives on another box, and a bad call', async () => {
+    const { target, run } = await pair();
+    const env = { ...envOf(target, target) };
+    await company(target.client, 'real-b2', 1);
+    const line = await target.client.getRecord(recordKeys.client('real-b2'));
     await target.client.putRecord(
-      recordKeys.client(first.code),
+      recordKeys.client('real-b2'),
       { ...(line!.data as object), box: 'b2' },
       line!.tag,
     );
-    expect(await drill('put')).toMatchObject({
+    expect(await run(['company-hash', 'nobody'], { env })).toMatchObject({
       status: 2,
-      err: [`error: ${first.code}'s line names box b2, and the drill serves the home box`],
+      err: ['error: nobody is not on this service'],
     });
-    expect((await drill('has')).status).toBe(2);
-    expect((await drill('sleep')).status).toBe(2);
-    expect((await run(['drill-record', 'has'], { env })).status).toBe(2);
-    expect((await run(['drill-record'], { env })).status).toBe(2);
-    expect((await run(['drill-record', 'has', first.code, 'x'], { env })).status).toBe(2);
+    expect(await run(['company-hash', 'real-b2'], { env })).toMatchObject({
+      status: 2,
+      err: ["error: real-b2's line names box b2: nothing was read"],
+    });
+    for (const argv of [
+      ['company-hash'],
+      ['company-hash', '--neighbour'],
+      ['company-hash', 'Bad Code'],
+      ['company-hash', 'a-b', 'c-d'],
+    ]) {
+      expect((await run(argv, { env })).status).toBe(2);
+    }
   });
 });
