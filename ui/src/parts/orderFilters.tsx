@@ -98,7 +98,7 @@ export const orderStatusChoices = (
   flow: FlowConfig,
   wordOf: (status: string) => string,
   t: TFunction,
-  turns = false,
+  turns: boolean,
 ): FilterChoice[] => [
   ...(turns ? [{ value: ORDER_TURN, label: t('orders.yourTurn') }] : []),
   ...flowRows(FLOW_KINDS, flow, 'order').map(({ key }) => ({ value: key, label: wordOf(key) })),
