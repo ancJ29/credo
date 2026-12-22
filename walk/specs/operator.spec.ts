@@ -11,7 +11,16 @@ import { DEMO_TODAY } from '@credo/shared/demo';
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { boxFigures, recordAct, required, shot, showSideMenu, unfold, WIDTHS } from '../support';
+import {
+  boxFigures,
+  recordAct,
+  required,
+  shot,
+  showSideMenu,
+  unfold,
+  unfoldRights,
+  WIDTHS,
+} from '../support';
 
 /**
  * The operator's walk: thirty-three screens, each in Vietnamese and in English at the three widths
@@ -310,6 +319,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.getByRole('group', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true }),
   ).toBeVisible();
+  // on a phone the step's boxes are closed folds: Sản phẩm's is opened to read its ticks
+  await unfoldRights(page, words.permissions.area.products);
   await expect(
     page.getByRole('checkbox', { name: words.permissions.products_canView, exact: true }),
   ).toBeChecked();

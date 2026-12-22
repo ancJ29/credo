@@ -3009,6 +3009,7 @@ export const GUIDELINE: {
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
         'A row with a tick, at every width: the name on a line of its own with the pencil at its end, the mark in a light tag, the note and the tick with its words on a line under it.',
+        'What opens, on a phone: a full-screen step with the row’s name as its title and “Done” at its foot, in place of the box under the row; from 768 under the row.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
@@ -3024,6 +3025,10 @@ export const GUIDELINE: {
         {
           name: 'Open, refused',
           line: 'What opens holds a message saying why the act is refused.',
+        },
+        {
+          name: 'Open, on a phone',
+          line: 'A press on the row opens what it holds as a full-screen step: the row’s name its title, the boxes, and “Done” at the foot closing it; nothing is saved by it.',
         },
       ],
       serves: 'A screen picks parts, never a style',
