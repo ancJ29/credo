@@ -1,4 +1,5 @@
 import { newId } from '@credo/bff/ids';
+import { startingConfig } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { app, run } from './seed-support';
@@ -34,6 +35,27 @@ describe('seed: the stock area', () => {
       state.calls.lastIndexOf('POST /api/products'),
     );
     expect(state.calls.filter((call) => call === 'POST /api/staff-setup')).toEqual([]);
+  });
+
+  it('stock-steps#4: a company whose Tồn kho is off says so and records nothing, the products area before it still adding, and --check says the same', async () => {
+    const off = { config: { ...startingConfig('Acme'), stock: false } };
+    const state = app(off);
+    const { status, out } = await run(state, {}, BOTH);
+    expect(status).toBe(0);
+    expect(out).toContain(
+      'stock: the company keeps no stock (Cài đặt › Tồn kho is off); nothing recorded',
+    );
+    expect(state.products).toHaveLength(HARDWARE.products.records.length);
+    expect(state.stock).toEqual([]);
+    expect(received(state.calls)).toEqual([]);
+    expect(state.calls).not.toContain('GET /api/copies/stock');
+    const checked = app(off);
+    const again = await run(checked, {}, [...BOTH, '--check']);
+    expect(again.out).toContain(
+      'stock: the company keeps no stock (Cài đặt › Tồn kho is off); nothing recorded',
+    );
+    expect(checked.stock).toEqual([]);
+    expect(checked.calls).not.toContain('GET /api/copies/stock');
   });
 
   it('a second run records nothing and says so', async () => {
@@ -112,7 +134,11 @@ describe('seed: the stock area', () => {
     const { status, out } = await run(state, {}, ['--kind', 'cloth', '--areas', 'stock']);
     expect(status).toBe(0);
     expect(out.at(-1)).toBe('stock: this kind starts with no stock');
-    expect(state.calls).toEqual(['POST /api/auth/sign-in', 'POST /api/auth/sign-out']);
+    expect(state.calls).toEqual([
+      'POST /api/auth/sign-in',
+      'GET /api/config',
+      'POST /api/auth/sign-out',
+    ]);
   });
 
   it('a 409 on a record is read as already holding figures, and the run goes on', async () => {
