@@ -14,15 +14,15 @@ import {
   phoneShown,
   samePlace,
 } from '@credo/shared';
-import { Anchor, Stack, Text, TextInput } from '@mantine/core';
+import { Stack, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import type { MenuAct } from '../components/atoms/ActionMenu';
 import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
+import { PersonName } from '../components/atoms/PersonName';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { newId } from '../ids';
 import { PhoneInput } from '../components/atoms/PhoneInput';
@@ -411,9 +411,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
           {full && (
             <Text size="sm">
               {t('contact.keepFull', { max: ADDRESSES_MAX })}{' '}
-              <Anchor component={Link} to={`/customers/${customer.id}`}>
-                {customer.name}
-              </Anchor>
+              <PersonName name={customer.name} to={`/customers/${customer.id}`} />
             </Text>
           )}
         </>

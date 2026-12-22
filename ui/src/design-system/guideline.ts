@@ -4557,6 +4557,11 @@ export const GUIDELINE: {
           line: 'Whether this is the chosen card: framed in the brand’s colour, its words weightier, on a pale ground.',
         },
         { prop: 'children', is: 'content', line: 'The choice’s words, which wrap at any letter.' },
+        {
+          prop: 'disabled',
+          is: 'meaning',
+          line: 'A choice that is not on offer: its words dimmed, its circle greyed, and a press does nothing. Left out, the card is as it was.',
+        },
       ],
       decides: [
         { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
@@ -4570,6 +4575,10 @@ export const GUIDELINE: {
           line: 'Two cards, the first framed in the brand’s colour on a pale ground.',
         },
         { name: 'Long words', line: 'A long answer wraps inside its card and the card grows.' },
+        {
+          name: 'One not offered',
+          line: 'The second card dimmed, and a press on it does nothing.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/ChoiceCard.test.tsx' },

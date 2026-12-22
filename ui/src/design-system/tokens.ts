@@ -385,7 +385,6 @@ export const CHOICE_CARD = { chosen: '#f2f6fb' } as const;
 
 /** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the ground of the saved address's card, and the type of its fields' titles, a part's name and its unit. */
 export const SEND_WINDOW = {
-  card: '#f4f6f9',
   fieldTitle: { size: 'sm', fw: WEIGHTS.emphasis },
   partName: { size: '0.9375rem', fw: WEIGHTS.emphasis },
   unit: { size: '0.9375rem' },
