@@ -62,6 +62,37 @@ describe('SettingsSection', () => {
     expect(section?.children[1]?.textContent).toBe('Inside');
   });
 
+  it('marks the section `narrow` only with `split`, and a section drawn without it carries no such mark', () => {
+    const alone = draw(
+      <SettingsSection title="Numbering" narrow>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(
+      screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.narrow,
+    ).toBeUndefined();
+    alone.unmount();
+
+    const plain = draw(
+      <SettingsSection title="Numbering" split>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(
+      screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.narrow,
+    ).toBeUndefined();
+    plain.unmount();
+
+    draw(
+      <SettingsSection title="Numbering" split narrow>
+        <p>Inside</p>
+      </SettingsSection>,
+    );
+    expect(screen.getByRole('heading', { level: 3 }).closest('section')?.dataset.narrow).toBe(
+      'true',
+    );
+  });
+
   it('draws no title where the page’s own says it, only its line and what it holds', () => {
     draw(
       <SettingsSection split line="Other devices are signed out">

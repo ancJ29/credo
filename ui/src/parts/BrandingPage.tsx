@@ -40,7 +40,7 @@ export function BrandingPage({
   /** An icon's address where one is stored: the drawn one, which has no version, is no picture to remove. */
   const storedIcon = (kind: IconKind) =>
     pictures[kind]?.version ? pictures[kind].address : undefined;
-  /** Whether no picture of the four is stored: the note under the tiles says what the app uses then. */
+  /** Whether no picture of the four is stored: the logo maker then replaces nothing. */
   const noPicture = [
     pictures.logo?.address,
     pictures['logo-on-colour']?.address,
@@ -74,11 +74,32 @@ export function BrandingPage({
       onRemove={() => onRemove(kind)}
     />
   );
+  const preview = (
+    <BrandingPreview
+      code={code}
+      name={draft.name}
+      logo={pictures.logo?.address}
+      headerLogo={pictures.logo?.address}
+      headerLogoOnColour={pictures['logo-on-colour']?.address}
+      formatted={draft.formattedName}
+      description={draft.description}
+      brand={brand}
+      letters={draft.markLetters}
+      whiteHeader={draft.whiteHeader}
+      tabIcon={pictures['tab-icon']?.address ?? ''}
+      appIcon={smallIcon(pictures['app-icon']?.address ?? '')}
+      dirty={changed.length > 0}
+      changed={{
+        name: was('name', 'formattedName'),
+        description: was('description'),
+      }}
+    />
+  );
   return (
     <div className={classes.group}>
       <div className={classes.cards}>
         <Stack gap="lg" className={classes.sections}>
-          <SettingsSection title={t('settings.identity')}>
+          <SettingsSection title={t('settings.identity')} split narrow>
             <IdentityFields
               name={draft.name}
               formattedName={draft.formattedName}
@@ -92,7 +113,7 @@ export function BrandingPage({
               onChange={(field, value) => change({ [field]: value })}
             />
           </SettingsSection>
-          <SettingsSection title={t('settings.pictures')} beside>
+          <SettingsSection title={t('settings.pictures')} split narrow>
             <Stack gap="sm">
               <div className={classes.tiles}>
                 {tile(
@@ -140,7 +161,6 @@ export function BrandingPage({
                 <ChangedField changed={was('markLetters')}>
                   <TextInput
                     label={t('settings.markLetters')}
-                    description={t('settings.markLettersHint')}
                     error={
                       draft.markLetters !== undefined && !lettered
                         ? t('settings.markLettersNone')
@@ -175,16 +195,9 @@ export function BrandingPage({
                     )}
                 </div>
               )}
-              {noPicture && (
-                <Text size="sm" c="dimmed">
-                  {lettered
-                    ? t('settings.picturesNoneLetters', { letters: letter })
-                    : t('settings.picturesNone')}
-                </Text>
-              )}
             </Stack>
           </SettingsSection>
-          <SettingsSection title={t('settings.frame')}>
+          <SettingsSection title={t('settings.frame')} split narrow>
             <Stack gap="md">
               <ChangedField changed={was('colour')}>
                 <Stack gap="md">
@@ -220,27 +233,7 @@ export function BrandingPage({
           </SettingsSection>
         </Stack>
       </div>
-      <div className={classes.preview}>
-        <BrandingPreview
-          code={code}
-          name={draft.name}
-          logo={pictures.logo?.address}
-          headerLogo={pictures.logo?.address}
-          headerLogoOnColour={pictures['logo-on-colour']?.address}
-          formatted={draft.formattedName}
-          description={draft.description}
-          brand={brand}
-          letters={draft.markLetters}
-          whiteHeader={draft.whiteHeader}
-          tabIcon={pictures['tab-icon']?.address ?? ''}
-          appIcon={smallIcon(pictures['app-icon']?.address ?? '')}
-          dirty={changed.length > 0}
-          changed={{
-            name: was('name', 'formattedName'),
-            description: was('description'),
-          }}
-        />
-      </div>
+      {phone ? preview : <div className={classes.preview}>{preview}</div>}
     </div>
   );
 }

@@ -163,12 +163,8 @@ export const en = {
     formattedNamePreview: 'Preview',
     description: 'Description',
     markLetters: 'Logo letters',
-    markLettersHint:
-      'One or two letters or digits, drawn on the logo and icons where no image is uploaded. Empty: the first letter of the name.',
     markLettersNone: 'Enter one or two letters (A to Z, Đ) or digits.',
     iconDrawnLetters: 'None uploaded: the letters {{letters}} are used.',
-    picturesNoneLetters:
-      'No images uploaded yet: the app uses the letters {{letters}} on your brand color.',
     groupsCompany: 'Company',
     groupsPeople: 'Staff and customers',
     groupsOrders: 'Orders and deliveries',
@@ -302,8 +298,6 @@ export const en = {
     formattedNameAdvanced: 'Formatted name (advanced)',
     pictureChoose: 'Choose image',
     pictureChooseShort: 'Choose',
-    picturesNone:
-      'No images uploaded yet: the app uses the first letter of the company name on your brand color.',
     logoMaker: {
       open: 'Make a logo set',
       title: 'Make a logo set',

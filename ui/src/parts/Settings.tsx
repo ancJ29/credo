@@ -9,6 +9,7 @@ import {
   type TenantConfig,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import {
   type ComponentProps,
   type Dispatch,
@@ -36,10 +37,12 @@ import {
   withGroup,
 } from '../settingsGroups';
 import type { PageProps } from '../page';
+import { PreviewAct, PreviewSheet } from './BrandingPreview';
 import { SettingsLanding } from './SettingsLanding';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { useDraft } from '../useDraft';
 import { useSectionBack } from './sectionBack';
+import { usePhone } from '../usePhone';
 
 type Props = {
   /** The company's code where the page knows it. */
@@ -131,6 +134,9 @@ function SettingsForm({
 }) {
   const { t } = useTranslation();
   const sectionBack = useSectionBack();
+  const phone = usePhone();
+  /** Whether Branding's preview, which a phone opens from the title row, is open. */
+  const [previewOpened, { open: openPreview, close: closePreview }] = useDisclosure(false);
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
   /** Why the file just chosen for each picture was not taken: it is told to no one. */
   const [refused, setRefused] = useState<Partial<Record<PictureKind, LogoRefusal | null>>>({
@@ -256,23 +262,39 @@ function SettingsForm({
       </Stack>
     );
   }
+  const back = head?.back ?? sectionBack;
+  const savedMark = outcome === 'saved' && (
+    <Text role="status" fw={WEIGHTS.label} c={TONES.success}>
+      {t('settings.savedMark')}
+    </Text>
+  );
+  // On a phone Branding's preview is the title row's one act: where the row has a way back the saved mark goes under it, else the act stands beside the mark.
+  const previewAct = phone && found.id === 'branding' && <PreviewAct onOpen={openPreview} />;
+  const inRow = !!previewAct && !!back;
   return (
-    <Stack gap="lg">
-      <PageHeader
-        title={head?.title ?? name}
-        subtitle={head?.subtitle}
-        tag={head?.tag}
-        back={head?.back ?? sectionBack}
-        actions={
-          outcome === 'saved' && (
-            <Text role="status" fw={WEIGHTS.label} c={TONES.success}>
-              {t('settings.savedMark')}
-            </Text>
-          )
-        }
-      />
-      {savedPage(found)}
-    </Stack>
+    <PreviewSheet.Provider value={{ opened: previewOpened, close: closePreview }}>
+      <Stack gap="lg">
+        <PageHeader
+          title={head?.title ?? name}
+          subtitle={inRow ? savedMark : head?.subtitle}
+          tag={head?.tag}
+          back={back}
+          phoneAct={inRow && previewAct}
+          actions={
+            !inRow &&
+            (previewAct ? (
+              <>
+                {savedMark}
+                {previewAct}
+              </>
+            ) : (
+              savedMark
+            ))
+          }
+        />
+        {savedPage(found)}
+      </Stack>
+    </PreviewSheet.Provider>
   );
 }
 
