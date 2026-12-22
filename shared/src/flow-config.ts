@@ -185,12 +185,16 @@ export type FlowProblem =
   | 'office-delivered';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
-/** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. */
+/** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. A kind this version does not know has none. */
 export const statusStages = (kinds: FlowKinds, config: FlowConfig, kind: string) =>
-  new Map<string, string>([
-    ...Object.keys(kinds[kind].stands).map((stage) => [stage, stage] as const),
-    ...(config.kinds[kind]?.statuses ?? []).map(({ key, stage }) => [key, stage] as const),
-  ]);
+  new Map<string, string>(
+    !Object.hasOwn(kinds, kind)
+      ? []
+      : [
+          ...Object.keys(kinds[kind].stands).map((stage) => [stage, stage] as const),
+          ...(config.kinds[kind]?.statuses ?? []).map(({ key, stage }) => [key, stage] as const),
+        ],
+  );
 
 /** The static check: a config the kinds can run, or the first thing wrong with it and where. It reads
  * only the kinds' declarations, so a config it passes never refuses a person's press for a rule. */

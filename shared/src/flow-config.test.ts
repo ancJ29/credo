@@ -14,6 +14,7 @@ import {
   type FlowKinds,
   flowConfigSchema,
   hueOfSlot,
+  statusStages,
 } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
@@ -483,6 +484,18 @@ describe('the check of a flow config', () => {
     };
     expect(problemOf(TOYS, with_({ kinds, rules: [CLOSES, there] }))).toBe('valid');
     expect(problemOf(TOYS, with_({ kinds, rules: [CLOSES, there, back] }))).toBe('loop task/doing');
+  });
+});
+
+describe('the stages of a kind', () => {
+  it('lists a known kind’s statuses and none for a kind this version does not know, even one the config names', () => {
+    expect(statusStages(FLOW_KINDS, DEFAULT_FLOW, 'order').get('confirmed')).toBe('confirmed');
+    const named = {
+      kinds: { ghost: { statuses: [{ key: 'x', stage: 'new' }], moves: [] } },
+      rules: [],
+    } as unknown as FlowConfig;
+    expect(statusStages(FLOW_KINDS, named, 'ghost').size).toBe(0);
+    expect(statusStages(FLOW_KINDS, named, 'toString').size).toBe(0);
   });
 });
 

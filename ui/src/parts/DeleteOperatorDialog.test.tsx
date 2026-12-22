@@ -38,7 +38,10 @@ describe('deleting a colleague, asked over the list', () => {
     await press(dialog);
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('delete-operator');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith(
+      'delete-operator',
+      DEMO_COLLEAGUE_ID,
+    );
     expect(api.deleteOperator).toHaveBeenCalledExactlyOnceWith(DEMO_COLLEAGUE_ID, {
       confirm: expect.objectContaining({ token: 'fake.token' }) as unknown,
     });
