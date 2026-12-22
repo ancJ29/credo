@@ -31,7 +31,10 @@ describe('adding an operator', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.team.addedTitle }),
     ).toBeTruthy();
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('add-operator');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith(
+      'add-operator',
+      undefined,
+    );
     expect(api.addOperator).toHaveBeenCalledExactlyOnceWith({
       name: 'Thu Hà',
       confirm: expect.objectContaining({ token: 'fake.token' }) as unknown,

@@ -1,4 +1,4 @@
-import { type ConfigDoc, settingsShownOf, type ShownGroup } from '@credo/shared';
+import { type ConfigDoc, settingsShownOf } from '@credo/shared';
 import { Navigate, useLocation } from 'react-router';
 import { type Api } from '../../api';
 import { refusal, type PageProps } from '../../page';
@@ -27,7 +27,7 @@ export function SettingsPage({ api, code, doc, onDoc, onSignedOut, onForbidden, 
   // An address that names no group of the settings, or a group credo does not show the company, goes to the list.
   if (
     (group === null && pathname.replace(/\/$/, '') !== settingsAddress()) ||
-    (group !== null && shown[group as ShownGroup] === false)
+    (group !== null && shown[group] === false)
   )
     return <Navigate to={settingsAddress()} replace />;
   /** The settings read again and kept: what it read, or null where the read failed (a 401 signs out). */
