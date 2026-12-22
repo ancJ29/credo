@@ -1850,23 +1850,28 @@ describe('the customers and the products on a phone', () => {
       },
     );
 
-    it('the pencil opens every box of a customer with its save, and a save opens the row it changed, which says its address once', async () => {
+    it('the pencil keeps the rows of a customer folded, a press opens the one to change, and a save opens the row it changed, which says its address once', async () => {
       atWidth('phone');
       const one = DEMO_CUSTOMERS[0];
       const drawn = openApp(`/customers/${one.id}`);
       await screen.findByRole('heading', { level: 2, name: one.name });
 
       await user.click(screen.getByRole('button', { name: words.person.edit }));
-      noArrow([
+      // edited, the rows stay folded: a press opens the one to change
+      for (const title of [
+        words.lists.customers.basic,
         words.lists.customers.contacts,
         words.lists.customers.address,
         words.lists.customers.note,
-      ]);
+      ]) {
+        expect(rowOf(title).getAttribute('aria-expanded')).toBe('false');
+        await user.click(rowOf(title));
+      }
       // the code is a box, as the name is
       expect(
         screen.getByRole('textbox', { name: starting(words.lists.columns.code) }),
       ).toBeTruthy();
-      expect(screen.getByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
+      expect(await screen.findByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
       expect(screen.getByRole('textbox', { name: words.lists.customers.note })).toBeTruthy();
       expect(screen.queryByRole('link', { name: words.staff.call })).toBeNull();
       await user.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 12');
@@ -1890,7 +1895,11 @@ describe('the customers and the products on a phone', () => {
       await screen.findByRole('heading', { level: 2, name: one.name });
 
       await user.click(screen.getByRole('button', { name: words.person.edit }));
-      await user.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 12');
+      await user.click(rowOf(words.lists.customers.address));
+      await user.type(
+        await screen.findByRole('textbox', { name: words.lists.columns.address }),
+        ' 12',
+      );
       await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
 
       expect(drawn.api.saveCustomer).not.toHaveBeenCalled();
@@ -1929,12 +1938,12 @@ describe('the customers and the products on a phone', () => {
       expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-describedby')).not.toBeNull();
 
       await user.click(screen.getByRole('button', { name: words.person.edit }));
-      noArrow([
-        words.lists.products.unitPrice,
-        words.lists.products.stock,
-        words.lists.products.note,
-      ]);
-      expect(screen.getByRole('textbox', { name: words.lists.columns.unit })).toBeTruthy();
+      // edited, the rows stay folded: a press opens the one to change
+      for (const title of [words.lists.products.unitPrice, words.lists.products.stock]) {
+        expect(rowOf(title).getAttribute('aria-expanded')).toBe('false');
+        await user.click(rowOf(title));
+      }
+      expect(await screen.findByRole('textbox', { name: words.lists.columns.unit })).toBeTruthy();
       await user.click(screen.getByRole('switch', { name: words.lists.columns.stocked }));
       await user.click(screen.getByRole('button', { name: words.settings.save }));
 

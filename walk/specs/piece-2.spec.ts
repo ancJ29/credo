@@ -460,7 +460,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await personNamed(page, 'Phạm Quốc Bảo', language);
     await tab(words.person.tab.permissions);
     // a phone reads the ticks first and changes them behind Edit
-    if (width < WIDTHS.tablet) await press(words.person.edit);
+    if (width < WIDTHS.tablet) {
+      await press(words.person.edit);
+      // the areas stay folds while edited: the one to change is opened
+      await unfold(words.permissions.area.staff);
+    }
     const tick = page.getByRole('checkbox', {
       name: words.permissions.staff_canDelete,
       exact: true,
@@ -510,6 +514,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     const client = await open(page, language, { path: '/staff', cue: 'saveEmployee:409' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await press(words.person.edit);
+    await unfold(words.person.basic);
     await typed(words.person.name, 'Trần Hùng');
     if (client) await someoneSavesFirst(page, client, 'EMP-0002');
     await pressSave();
@@ -525,6 +530,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff', cue: 'saveEmployee:503' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await press(words.person.edit);
+    await unfold(words.person.basic);
     await typed(words.person.name, 'Trần Hùng');
     if (FULL()) {
       await page.route(EMPLOYEE_SAVE, (route) =>
@@ -623,6 +629,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Phạm Quốc Bảo', language);
     await press(words.person.edit);
+    await unfold(words.person.basic);
     await typed(words.person.code, 'nv-12');
     await pressSave();
     await expect(page.getByRole('status')).toHaveText(words.person.saved);
@@ -834,6 +841,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Trần Văn Hùng', language);
   await press(words.person.edit);
+  await unfold(words.person.contacts);
   await typed(words.person.phone, '0909 555 777');
   await pressSave();
   await expect(page.getByRole('status')).toHaveText(words.person.saved);
@@ -858,6 +866,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Phạm Quốc Bảo', language);
   await press(words.person.edit);
+  await unfold(words.person.basic);
   await typed(words.person.code, 'EMP-0003');
   await pressSave();
   await expect(
@@ -871,7 +880,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff' });
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await press(words.person.edit);
+  await unfold(words.person.contacts);
   await typed(words.person.phone, '0903 111 009');
+  await unfold(words.person.note);
   await typed(words.person.note, 'Phụ trách sổ sách kho Bình Dương.');
   await expect(page.getByTestId('save-bar')).toBeVisible();
   await unfocus();

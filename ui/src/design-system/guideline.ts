@@ -1224,6 +1224,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words and the `tel:` address of the number the line says: the folded row draws a phone icon beside its chevron.',
         },
+        {
+          prop: 'failed',
+          is: 'meaning',
+          line: 'That a box inside is refused: the folded row opens, and stays as the person then leaves it.',
+        },
       ],
       decides: [
         {
@@ -1260,6 +1265,10 @@ export const GUIDELINE: {
         {
           name: 'A record’s sections, set once',
           line: 'Inside `RecordSections`, on a phone: one folded with its line, one empty with the `nothing` words, one a save changed, open.',
+        },
+        {
+          name: 'Editing on a phone, folded',
+          line: 'Inside `RecordSections` that folds the edit: the sections stay folded, each pressed open to change; the one whose box is refused opens.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3340,6 +3349,11 @@ export const GUIDELINE: {
           line: 'Holds the fold open, as a plain title with no press, while the screen is edited.',
         },
         { prop: 'startOpen', is: 'meaning', line: 'Draws the fold open when it first appears.' },
+        {
+          prop: 'reveal',
+          is: 'meaning',
+          line: 'Opens the fold the moment it turns true (a box inside is refused); the person may close it again.',
+        },
         {
           prop: 'ruled',
           is: 'meaning',

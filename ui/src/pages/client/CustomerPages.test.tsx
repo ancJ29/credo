@@ -264,6 +264,12 @@ describe('the customers’ list, drawn as the staff list is', () => {
       // the page opens editing: boxes and no "Sửa", a way out
       await screen.findByRole('heading', { level: 2, name: first.name });
       expect(address()).toBe(`/customers/${first.id}`);
+      // on a phone the edited page keeps its sections folded: a press opens the contacts
+      if (width === 'phone') {
+        await user.click(
+          await screen.findByRole('button', { name: words.lists.customers.contacts }),
+        );
+      }
       expect(await screen.findByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
       expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
       expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
@@ -516,9 +522,16 @@ describe('a customer’s page, read first', () => {
     await screen.findByRole('heading', { level: 2, name: first.name });
 
     await edit();
-    expect(screen.getByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
+    // the sections stay folded while edited: a press opens the one to change
+    expect(screen.queryByRole('textbox', { name: words.lists.columns.phone })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.lists.customers.contacts }));
+    expect(await screen.findByRole('textbox', { name: words.lists.columns.phone })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.parts.dangerZone })).toBeNull();
-    await user.type(screen.getByRole('textbox', { name: words.lists.columns.address }), ' 9');
+    await user.click(screen.getByRole('button', { name: words.lists.customers.address }));
+    await user.type(
+      await screen.findByRole('textbox', { name: words.lists.columns.address }),
+      ' 9',
+    );
     expect(screen.getByTestId('save-bar')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.person.stopEdit }));
 
@@ -536,6 +549,11 @@ describe('a customer’s page, read first', () => {
 
     for (const width of ['rows', 'phone', 'rows', 'wide'] as const) {
       act(() => atWidth(width));
+      // the edited page keeps its sections folded on a phone: a press opens the address
+      if (width === 'phone') {
+        await user.click(screen.getByRole('button', { name: words.lists.customers.address }));
+        await screen.findByRole('textbox', { name: words.lists.columns.address });
+      }
       expect(
         screen.getByRole<HTMLInputElement>('textbox', { name: words.lists.columns.address }).value,
       ).toBe(typed);
