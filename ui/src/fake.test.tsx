@@ -4509,6 +4509,12 @@ describe('the fake’s passkey calls', () => {
     expect(await status(fake('', held).operatorPasskeyAddOptions())).toBe('answered');
     expect(await status(fake('').operatorPasskeyConfirmOptions('add'))).toBe(401);
     expect(await status(fake('', held).operatorPasskeyConfirmOptions('remove'))).toBe('answered');
+    // An act names what it is on exactly where it is on one thing, as the server holds it.
+    expect(await status(fake('', held).operatorPasskeyConfirmOptions('remove', 'x'))).toBe(400);
+    expect(await status(fake('', held).operatorPasskeyConfirmOptions('delete-client'))).toBe(400);
+    expect(await status(fake('', held).operatorPasskeyConfirmOptions('delete-client', 'x'))).toBe(
+      'answered',
+    );
   });
 
   it('A “not given” cue touches no call of the Api', async () => {

@@ -48,7 +48,7 @@ export function OperatorLinkDialog({
     setBusy(true);
     setProblem(null);
     try {
-      const confirm = await touch(api, passkeys, 'operator-link');
+      const confirm = await touch(api, passkeys, 'operator-link', colleague.id);
       const reply = await api.newOperatorLink(colleague.id, { confirm });
       setMade(`${window.location.origin}${reply.link}`);
     } catch (error) {

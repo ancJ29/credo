@@ -125,7 +125,7 @@ async function setup({ n = 0, onB2 = false }: { n?: number; onB2?: boolean } = {
   const route = `/api/operator/clients/${CODE}/move`;
   const post = (payload: object, headers: Record<string, string> = withAuth(op.authId)) =>
     t.app.inject({ method: 'POST', url: route, headers, payload });
-  const touch = () => touchFor(t, op.authId, op.authenticator, 'move-client');
+  const touch = () => touchFor(t, op.authId, op.authenticator, 'move-client', {}, CODE);
   const begin = async (to = 'b2') => await post({ to, confirm: await touch() });
   const press = () => post({});
   const stop = () => post({ stop: true });
@@ -218,7 +218,7 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
   it('while the line carries a move, the operator’s delete and root password answer 409 and write nothing', async () => {
     const t = await setup({ n: 3 });
     const act = async (name: 'delete-client' | 'root-password') => {
-      const confirm = await touchFor(t, t.op.authId, t.op.authenticator, name);
+      const confirm = await touchFor(t, t.op.authId, t.op.authenticator, name, {}, CODE);
       return name === 'delete-client'
         ? await t.app.inject({
             method: 'DELETE',
@@ -263,8 +263,17 @@ describe('An operator moves a company between boxes', { timeout: 60_000 }, () =>
       expect(t.wrote.b2).toEqual([]);
     };
     await untouched(400, await t.post({ to: 'b2' }));
-    const other = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-client');
+    const other = await touchFor(t, t.op.authId, t.op.authenticator, 'delete-client', {}, CODE);
     await untouched(403, await t.post({ to: 'b2', confirm: other }));
+    const another = await touchFor(
+      t,
+      t.op.authId,
+      t.op.authenticator,
+      'move-client',
+      {},
+      'other-co',
+    );
+    await untouched(403, await t.post({ to: 'b2', confirm: another }));
     await untouched(400, await t.begin('zz'));
     await untouched(400, await t.begin('home'));
     t.hooks.statusFails = true;
