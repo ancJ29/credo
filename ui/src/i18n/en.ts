@@ -83,6 +83,8 @@ export const en = {
     signOut: 'Sign out',
     password: 'Change password',
     passkey: 'Passkeys',
+    profile: 'My profile',
+    profileActs: 'Acts on my profile',
     textSize: 'Text size',
     textSizes: { normal: 'Normal', large: 'Large', larger: 'Larger' },
     version: 'Version {{commit}}',

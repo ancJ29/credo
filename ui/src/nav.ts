@@ -121,6 +121,8 @@ const TABLE = [
     guard: area('settings'),
     allowed: (user: Person) => can(user, 'settings.canEdit'),
   },
+  // A signed-in person's own page: who they are in the company and the ways to their own acts.
+  { id: 'profile', path: '/me', guard: own },
   { id: 'password', path: '/password', guard: own },
   { id: 'passkey', path: '/passkey', guard: own },
   { id: 'passkeys', path: '/passkeys', guard: own },

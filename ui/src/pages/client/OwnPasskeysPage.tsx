@@ -77,6 +77,7 @@ export function OwnPasskeysPage(props: Props) {
     <Stack gap="lg">
       <OwnHead
         title={t('ownPasskeys.title')}
+        parent="profile"
         phoneAct={add && <AddAct to="/passkey" label={t('ownPasskey.submit')} />}
         act={
           add && (
