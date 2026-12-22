@@ -120,4 +120,14 @@ describe('PictureField', () => {
     );
     expect(screen.getByRole('status').textContent).toContain('Saved');
   });
+
+  it('draws its label as a box label, 14 px at the label weight, never the held small grey capitals', () => {
+    draw(<PictureField {...WORDS} onChoose={vi.fn()} onRemove={vi.fn()} />);
+
+    const label = screen.getByText('Logo');
+    expect(label.getAttribute('data-size')).toBe('sm');
+    expect(label.getAttribute('style')).toContain('500');
+    expect(label.getAttribute('style')).not.toContain('uppercase');
+    expect(label.getAttribute('style')).not.toContain('dimmed');
+  });
 });

@@ -1,11 +1,10 @@
 import { type CustomField, customFieldsSchema, type FieldKind, FIELD_KINDS } from '@credo/shared';
-import { Select, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { FieldLabel } from '../components/atoms/FieldLabel';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { RowList } from '../components/organisms/RowList';
-import { ROLES, SPACING } from '../design-system/tokens';
+import { ROLES, SPACING, WEIGHTS } from '../design-system/tokens';
 import { DeleteButton } from './DeleteButton';
 import { optionValueFor } from '../optionValue';
 
@@ -144,7 +143,9 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
       />
       {hasOptions(field.kind) && (
         <Stack gap="xs" role="group" aria-label={`${t('setup.ownOptions')}: ${field.id}`}>
-          <FieldLabel>{t('setup.ownOptions')}</FieldLabel>
+          <Text size="sm" fw={WEIGHTS.label}>
+            {t('setup.ownOptions')}
+          </Text>
           {field.options.map((option) => {
             const changeOption = (next: Partial<OptionDraft>) =>
               changeField({
