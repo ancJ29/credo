@@ -638,6 +638,12 @@ function PageHeaderSample({ state }: { state: string }) {
         <PageHeader title={t('nav.staff')} actions={<Button>{t('staff.add')}</Button>} />
       ) : state === 'Title only' ? (
         <PageHeader title={t('nav.staff')} />
+      ) : state === 'With a tag' ? (
+        <PageHeader
+          title={t('settings.group.branding.name')}
+          tag={t('settings.rootTag')}
+          back={{ href: '/clients/acme', children: words.shop }}
+        />
       ) : state === 'On a phone' ? (
         <PageHeader
           title={words.person}
@@ -3282,9 +3288,9 @@ export const ENTRIES: Entry[] = [
     name: 'PageHeader',
     kind: 'Headings',
     description:
-      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
+      "A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `tag`, a word beside the title (the console's Root, on a page the root may set) is drawn after it where the title is drawn in the page (a PC's), and not in a phone's title row. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened).",
     props:
-      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · statusColour?: FlowColour | undefined · statusIcon?: FlowIcon | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack · headAct?: ReactNode",
+      "title: string · actions?: ReactNode · status?: Status · statusWord?: string | undefined · statusColour?: FlowColour | undefined · statusIcon?: FlowIcon | undefined · subtitle?: ReactNode · lead?: ReactNode · back?: WayBack · phoneAct?: ReactNode · titleless?: boolean · card?: RecordCard · docked?: boolean · level?: 'list' | 'page' · phoneBack?: TitleBack · headAct?: ReactNode · tag?: string | undefined",
     useWhen: ['A page opens with its title, and the actions that act on the whole page beside it.'],
     dontUseWhen: [
       "A section inside the page: that is SectionTitle's.",
@@ -3304,6 +3310,7 @@ export const ENTRIES: Entry[] = [
         name: 'With status and subtitle',
         node: <PageHeaderSample state="With status and subtitle" />,
       },
+      { name: 'With a tag', node: <PageHeaderSample state="With a tag" /> },
       { name: 'A person', node: <PageHeaderSample state="A person" /> },
       {
         name: 'On a phone',

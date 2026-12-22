@@ -160,6 +160,8 @@ const STALE_AFTER = {
   setClientCustomerSetup: NOTHING,
   getClientProductSetup: NOTHING,
   setClientProductSetup: NOTHING,
+  getClientDocumentSetup: NOTHING,
+  setClientDocumentSetup: NOTHING,
   setClientStaffSetup: NOTHING,
   listClients: NOTHING,
   getStaffSetup: NOTHING,

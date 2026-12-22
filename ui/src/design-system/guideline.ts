@@ -1111,6 +1111,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The way back a phone’s title row draws where the page has no `back` of its own: More’s, for a page a row of the More page opened.',
         },
+        {
+          prop: 'tag',
+          is: 'content',
+          line: 'A word beside the title, as the console’s “Root” on a page the root may set: drawn in the page from a PC’s width, never in a phone’s title row; none draws none.',
+        },
       ],
       decides: [
         {
@@ -1137,6 +1142,7 @@ export const GUIDELINE: {
           name: 'With status and subtitle',
           line: 'The title with the record’s chip, its line under it.',
         },
+        { name: 'With a tag', line: 'The title with a tag after it, the way back above.' },
         {
           name: 'A person',
           line: 'The avatar, the name, its tag and chip, the line under them and the acts beside.',

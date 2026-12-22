@@ -7,6 +7,7 @@ import { ClientPage } from '../../parts/ClientPage';
 import { ListSettings, type ListOutcome } from '../../parts/ListSettings';
 import { SETUP_CALLS } from '../../setupCalls';
 import { useSave } from '../../useSave';
+import { useRootTag } from './useRootTag';
 
 /** The root's own form of a list's own fields, drawn over a client's: a save goes by the operator's call, in the root's place. */
 function ClientListSetupForm({
@@ -22,6 +23,7 @@ function ClientListSetupForm({
   /** What the form itself says: saved, or a field it would not send. */
   const [said, setSaid] = useState<'saved' | 'invalidFields' | null>(null);
   const save = useSave<ListSetupDoc>({ onSignedOut }, { refusedOn400: true });
+  const tag = useRootTag(api, client.code, list, onSignedOut);
 
   async function send(setup: SaveListSetupRequest['setup']) {
     setSaid(null);
@@ -48,7 +50,7 @@ function ClientListSetupForm({
       key={doc.version}
       head={{
         title: t(`settings.group.${list}.name`),
-        subtitle: t('operator.asRootIntro'),
+        tag,
         back: { href: companyAddress(client.code), children: client.name },
       }}
       setup={doc.setup}

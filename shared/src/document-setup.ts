@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { numberingSchema } from './fields';
 import { ORDER_NUMBERING, REQUEST_NUMBERING } from './orders';
-import { tagSchema } from './wire';
+import { ROUTES, tagSchema } from './wire';
 
 // How an order's and a delivery request's code is made, as the company's root sets it: a part of the
 // settings record of its own for each kind, so a save of one page never refuses the other's. The date
@@ -40,3 +40,11 @@ export const saveDocumentSetupRequestSchema = z.strictObject({
   version: tagSchema.or(z.literal('')),
 });
 export type SaveDocumentSetupRequest = z.infer<typeof saveDocumentSetupRequestSchema>;
+
+/** The route of a client's order code format, by the client's code: the operator's alone, in the root's place. Its reply is a `documentSetupDocSchema`, a save's body a `saveDocumentSetupRequestSchema`. */
+export const clientOrderSetupRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/order-setup`;
+
+/** The route of a client's delivery request code format, as `clientOrderSetupRoute`'s. */
+export const clientDeliverySetupRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/delivery-setup`;

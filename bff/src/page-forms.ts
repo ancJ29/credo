@@ -81,6 +81,8 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'client.staffSetup': null,
   'client.customerSetup': null,
   'client.productSetup': null,
+  'client.orderSetup': null,
+  'client.deliverySetup': null,
   'client.signInMethods': null,
   'client.settingsShown': null,
   'client.flow': null,

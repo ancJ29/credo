@@ -16,7 +16,7 @@ import classes from './settings.module.css';
 export type ListOutcome = 'saved' | 'failed' | 'refused' | 'conflict' | 'invalidFields' | null;
 
 /** The page's own title, line and way back. */
-type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back'>;
+type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back' | 'tag'>;
 
 /**
  * The one settings page of a list's own fields, for the root's app and credo's console alike: the rows of
@@ -67,7 +67,7 @@ export function ListSettings({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        <PageHeader title={head.title} subtitle={head.subtitle} back={head.back} />
+        <PageHeader title={head.title} subtitle={head.subtitle} back={head.back} tag={head.tag} />
         <CopyFailed failed={stale} />
         <SaveMessage
           outcome={outcome === 'invalidFields' ? null : outcome}

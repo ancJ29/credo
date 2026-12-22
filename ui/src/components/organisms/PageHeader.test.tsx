@@ -232,6 +232,33 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('a tag stands beside the title on a PC, with the way back above, and is not drawn in a phone’s title row; with none the heading is as before', () => {
+    atWidth('wide');
+    const pc = draw(
+      <PageHeader title="Branding" tag="Root" back={{ href: '/clients/acme', children: 'Acme' }} />,
+    );
+    const title = screen.getByRole('heading', { name: 'Branding', level: 2 });
+    expect(screen.getByText('Root')).toBeDefined();
+    expect(title.parentElement).toBe(screen.getByText('Root').closest('.mantine-Group-root'));
+    expect(screen.getByRole('link', { name: 'Acme' })).toBeDefined();
+    pc.unmount();
+
+    atWidth('phone');
+    const phone = draw(
+      <PageHeader title="Branding" tag="Root" back={{ href: '/clients/acme', children: 'Acme' }} />,
+    );
+    expect(screen.queryByText('Root')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Branding' })).toBeDefined();
+    phone.unmount();
+
+    atWidth('wide');
+    draw(<PageHeader title="Branding" back={{ href: '/clients/acme', children: 'Acme' }} />);
+    expect(screen.queryByText('Root')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Branding' }).parentElement?.className,
+    ).not.toContain('mantine-Group-root');
+  });
+
   it('titleless with a chip alone draws the chip, and with only a line draws only the line', () => {
     const chip = draw(<PageHeader title="Hidden" titleless status="inactive" />);
     expect(screen.queryByRole('heading')).toBeNull();

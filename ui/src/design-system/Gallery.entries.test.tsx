@@ -376,6 +376,7 @@ describe('Gallery', () => {
       'With actions',
       'Title only',
       'With status and subtitle',
+      'With a tag',
       'A person',
       'On a phone',
       'A person on a phone',

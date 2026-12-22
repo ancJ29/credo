@@ -271,11 +271,11 @@ async function walk(page: Page, language: Language, width: number) {
   // counted in each, and the ten sections its root may set in Settings, ticked as the data set has them.
   const named = (heading: string) => title(heading.replace('{{name}}', 'Minh Phát'));
   await open(page, language, { path: '/operator/clients/demo/branding', operator: true });
-  await expect(named(words.operator.brandingTitle)).toBeVisible();
+  await expect(title(words.settings.group.branding.name)).toBeVisible();
   await at('op-25-client-branding');
 
   await open(page, language, { path: '/operator/clients/demo/languages', operator: true });
-  await expect(named(words.operator.languagesTitle)).toBeVisible();
+  await expect(title(words.settings.group.languages.name)).toBeVisible();
   await at('op-26-client-languages');
 
   await open(page, language, { path: '/operator/clients/demo/staff-setup', operator: true });

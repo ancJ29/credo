@@ -28,6 +28,7 @@ import { RootPasswordPage } from './pages/operator/RootPasswordPage';
 import { SettingsShownPage } from './pages/operator/SettingsShownPage';
 import { SignInMethodsPage } from './pages/operator/SignInMethodsPage';
 import { ClientSettingsPage } from './pages/operator/ClientSettingsPage';
+import { ClientDocumentSetupPage } from './pages/operator/ClientDocumentSetupPage';
 import { ClientListSetupPage } from './pages/operator/ClientListSetupPage';
 import { ClientStaffSetupPage } from './pages/operator/ClientStaffSetupPage';
 import { SettingsFilePage } from './pages/operator/SettingsFilePage';
@@ -209,12 +210,18 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }:
     languages: <ClientSettingsPage group="languages" api={pageApi} onSignedOut={refused} />,
     'settings-file': <SettingsFilePage api={pageApi} onSignedOut={refused} />,
     flow: <ClientFlowPage api={pageApi} onSignedOut={refused} />,
+    'order-setup': <ClientDocumentSetupPage kind="orders" api={pageApi} onSignedOut={refused} />,
+    'delivery-setup': (
+      <ClientDocumentSetupPage kind="deliveries" api={pageApi} onSignedOut={refused} />
+    ),
     'sign-in-methods': <SignInMethodsPage api={pageApi} onSignedOut={refused} />,
     'root-password': <RootPasswordPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
     'staff-setup': <ClientStaffSetupPage api={pageApi} onSignedOut={refused} />,
     staff: <StaffSwitchesPage api={pageApi} onSignedOut={refused} />,
     'customer-setup': <ClientListSetupPage list="customers" api={pageApi} onSignedOut={refused} />,
     'product-setup': <ClientListSetupPage list="products" api={pageApi} onSignedOut={refused} />,
+    prices: <ClientSettingsPage group="prices" api={pageApi} onSignedOut={refused} />,
+    stock: <ClientSettingsPage group="stock" api={pageApi} onSignedOut={refused} />,
     move: <MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
     delete: <DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
   };

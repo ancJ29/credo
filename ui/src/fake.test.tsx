@@ -740,6 +740,19 @@ describe('the fake Api', () => {
       listSetupDocSchema,
       productsSet.kind === 'saved' ? productsSet.doc : null,
     );
+    const hoaSenOrders = await api.getClientDocumentSetup('hoa-sen', 'orders');
+    parses('getClientDocumentSetup', documentSetupDocSchema, hoaSenOrders);
+    const ordersSet = await api.setClientDocumentSetup(
+      'hoa-sen',
+      'orders',
+      { numbering: { prefix: 'SO-', digits: 4 } },
+      hoaSenOrders.version,
+    );
+    parses(
+      'setClientDocumentSetup',
+      documentSetupDocSchema,
+      ordersSet.kind === 'saved' ? ordersSet.doc : null,
+    );
     const methods = await api.getClientSignInMethods('hoa-sen');
     parses('getClientSignInMethods', clientSignInMethodsReplySchema, methods);
     const methodsSet = await api.setClientSignInMethods('hoa-sen', {
@@ -798,6 +811,8 @@ describe('the fake Api', () => {
         'setClientCustomerSetup',
         'getClientProductSetup',
         'setClientProductSetup',
+        'getClientDocumentSetup',
+        'setClientDocumentSetup',
         'signIn',
         'me',
         'passkeyOptions',
@@ -7318,6 +7333,85 @@ describe('The code format of orders and of delivery requests in the fake', () =>
       await status(api.saveDocumentSetup('orders', numbering('DH-', 3), saved.doc.version)),
     ).toBe(400);
     expect(await api.getDocumentSetup('orders')).toEqual(saved.doc);
+  });
+});
+
+describe('a client’s code formats in the fake', () => {
+  const numbering = (prefix: string, digits: number) => ({ numbering: { prefix, digits } });
+  const withStorage = (cue = '', operator: string | null = 'fake.operator') =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => operator },
+      cue: parseCue(cue || null),
+      storage: memory(),
+    });
+
+  it('reads the demo company’s own as the root does, and saves as the root’s save leaves it: the root reads it, an old version is a conflict', async () => {
+    const api = withStorage();
+    const read = await api.getClientDocumentSetup(DEMO_CODE, 'orders');
+    expect(read).toEqual(await api.getDocumentSetup('orders'));
+    expect(
+      await api.setClientDocumentSetup(DEMO_CODE, 'orders', numbering('SO-', 4), 'old'),
+    ).toEqual({ kind: 'conflict' });
+
+    const saved = await api.setClientDocumentSetup(
+      DEMO_CODE,
+      'orders',
+      numbering('SO-', 4),
+      read.version,
+    );
+
+    if (saved.kind !== 'saved') throw new Error('not saved');
+    expect(await api.getDocumentSetup('orders')).toEqual(saved.doc);
+    expect(await api.getClientDocumentSetup(DEMO_CODE, 'deliveries')).toEqual(
+      await api.getDocumentSetup('deliveries'),
+    );
+  });
+
+  it('holds another client’s apart from the demo’s and from each other kind’s, the default with no version until a save', async () => {
+    const api = withStorage();
+    expect(await api.getClientDocumentSetup('hoa-sen', 'deliveries')).toEqual({
+      setup: numbering('GH-', 3),
+      version: '',
+    });
+
+    const saved = await api.setClientDocumentSetup(
+      'hoa-sen',
+      'deliveries',
+      numbering('GV-', 2),
+      '',
+    );
+
+    expect(saved.kind === 'saved' && saved.doc.setup).toEqual(numbering('GV-', 2));
+    expect((await api.getClientDocumentSetup('hoa-sen', 'orders')).version).toBe('');
+    expect((await api.getClientDocumentSetup(DEMO_CODE, 'deliveries')).version).toBe('');
+    expect(
+      await api.setClientDocumentSetup('hoa-sen', 'deliveries', numbering('GV-', 3), ''),
+    ).toEqual({ kind: 'conflict' });
+  });
+
+  it('refuses the other kind’s prefix, 400 marked, saves whatever its section shows, 404 for an unknown client, 401 without the operator, and answers its cue once', async () => {
+    const api = withStorage();
+    const failure = await api
+      .setClientDocumentSetup('hoa-sen', 'deliveries', numbering('DH-', 3), '')
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ status: 400, detail: PREFIX_TAKEN });
+    expect(await status(api.getClientDocumentSetup('nobody', 'orders'))).toBe(404);
+    expect(
+      await status(api.setClientDocumentSetup('nobody', 'orders', numbering('SO-', 3), '')),
+    ).toBe(404);
+    const alone = withStorage('', null);
+    expect(await status(alone.getClientDocumentSetup(DEMO_CODE, 'orders'))).toBe(401);
+    expect(
+      await status(alone.setClientDocumentSetup(DEMO_CODE, 'orders', numbering('SO-', 3), '')),
+    ).toBe(401);
+    expect(
+      await withStorage('setClientDocumentSetup:409').setClientDocumentSetup(
+        'hoa-sen',
+        'orders',
+        numbering('SO-', 3),
+        '',
+      ),
+    ).toEqual({ kind: 'conflict' });
   });
 });
 

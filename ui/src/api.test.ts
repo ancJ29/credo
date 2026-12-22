@@ -1357,6 +1357,45 @@ describe('the API client', () => {
       expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     });
 
+    it('reads and writes a client’s code formats as the operator, by a route each, marks a prefix taken on the error, and a conflict is a result', async () => {
+      const setup = { numbering: { prefix: 'SO-', digits: 4 } };
+      const doc = { setup, version: 's1' };
+      const { calls, api } = fake(
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({ error: 'Bad request', details: 'prefix-taken' }, 400),
+        json({}, 404),
+        json(doc),
+      );
+
+      expect(await api.getClientDocumentSetup('binh-an', 'orders')).toEqual(doc);
+      expect(await api.setClientDocumentSetup('binh-an', 'orders', setup, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      expect(await api.setClientDocumentSetup('binh-an', 'orders', setup, 's0')).toEqual({
+        kind: 'conflict',
+      });
+      await expect(
+        api.setClientDocumentSetup('binh-an', 'deliveries', setup, 's1'),
+      ).rejects.toMatchObject({ status: 400, detail: 'prefix-taken' });
+      await expect(api.getClientDocumentSetup('nobody', 'deliveries')).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(await api.getClientDocumentSetup('binh-an', 'deliveries')).toEqual(doc);
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/operator/clients/binh-an/order-setup'],
+        ['PUT', '/api/operator/clients/binh-an/order-setup'],
+        ['PUT', '/api/operator/clients/binh-an/order-setup'],
+        ['PUT', '/api/operator/clients/binh-an/delivery-setup'],
+        ['GET', '/api/operator/clients/nobody/delivery-setup'],
+        ['GET', '/api/operator/clients/binh-an/delivery-setup'],
+      ]);
+      expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ setup, version: 's1' });
+      expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    });
+
     it('a client’s customers’ or products’ own fields that the operator cannot save or read are an error with the BFF’s status, never a conflict', async () => {
       const own = { customFields: [] };
       const { api } = fake(json({}, 400), json({}, 404), json({}, 400), json({}, 403));
