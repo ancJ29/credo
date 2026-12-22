@@ -59,7 +59,7 @@ export function DeleteRecordDialog<Doc>({
       subject={code}
       problem={problem}
       acts={{
-        main: { label: t('lists.deleteConfirm'), onClick: () => void confirm(), busy },
+        main: { label: t(`lists.${kind}.delete`), onClick: () => void confirm(), busy },
         others: [{ label: t('parts.cancel'), onClick: onClose }],
         danger: true,
       }}

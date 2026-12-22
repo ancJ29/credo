@@ -460,7 +460,7 @@ async function walk(page: Page, language: Language, width: number) {
   });
   await expect(asked).toBeVisible();
   await expect(
-    asked.getByRole('button', { name: words.lists.deleteConfirm, exact: true }),
+    asked.getByRole('button', { name: words.lists.customers.delete, exact: true }),
   ).toBeVisible();
   await at('lists-23-customer-delete-asked');
   await asked.getByRole('button', { name: words.parts.cancel, exact: true }).click();

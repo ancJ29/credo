@@ -1,0 +1,17 @@
+/* The bottom bar's presses: 52 high, corners 12, words 16 at weight 700; as wide as the words where `auto`. */
+.press {
+  height: 52px;
+  border-radius: 12px;
+  font-size: var(--credo-fs-1rem);
+  font-weight: var(--credo-fw-700);
+  white-space: nowrap;
+}
+
+.auto {
+  width: auto;
+}
+
+.press:disabled,
+.press[data-disabled] {
+  opacity: 0.45;
+}

@@ -108,6 +108,19 @@ describe('Gallery, the samples', () => {
     );
   });
 
+  it('RightsBox’s sample “Folded on a phone” is a closed row with the rights as its line and the dot on its head', () => {
+    open(`${BASE}/organisms/rights-box`);
+    const { permissions } = DICTIONARIES.vi;
+    const frame = part().getByTitle<HTMLIFrameElement>('Folded on a phone, at the phone’s width');
+    atWidth('phone');
+    act(() => {
+      fireEvent.load(frame);
+    });
+    const folded = within(frame.contentDocument!.body);
+    expect(folded.getByRole('button', { name: permissions.area.staff })).toBeTruthy();
+    expect(frame.contentDocument!.querySelectorAll('[data-head-dot]')).toHaveLength(1);
+  });
+
   it('RightsBox’s samples show the tick of a whole box ticked, empty, read only and pale, and a press changes the box; a box of one right has none', async () => {
     open(`${BASE}/organisms/rights-box`);
     const { permissions } = DICTIONARIES.vi;

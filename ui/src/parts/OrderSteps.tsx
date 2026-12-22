@@ -378,13 +378,11 @@ export function OrderStatusRow({
   const note =
     order.state === 'cancelled'
       ? t('orders.endNote.cancelled')
-      : order.state === 'fulfilled'
-        ? t('orders.endNote.fulfilled')
-        : order.request !== null && !hasNext && !gives
-          ? t('orders.endNote.sent', {
-              word: words.named('order', 'fulfilled') ?? stateWord('fulfilled'),
-            })
-          : undefined;
+      : order.request !== null && order.state !== 'fulfilled' && !hasNext && !gives
+        ? t('orders.endNote.sent', {
+            word: words.named('order', 'fulfilled') ?? stateWord('fulfilled'),
+          })
+        : undefined;
   const cancelling = take !== undefined && (
     <CancelAsk
       asking={asking === 'cancel'}

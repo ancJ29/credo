@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf, shownDay } from '../day';
 import type { PageProps } from '../page';
+import { textIn } from '../listSheet';
 import { customerCodeNow, useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
 import { ContactBlock } from './CustomerContact';
@@ -25,20 +26,29 @@ export function OrderCustomer({
   order,
   seesDeliveries,
   labelled = false,
+  headed = false,
 }: {
   page: PageProps;
   order: Order;
   seesDeliveries: boolean;
-  /** The customer, the phone and the address as labelled rows, all drawn (the order's information tab). Left out, the plain block. */
+  /** The customer, the phone and the address as labelled rows (the order's information tab). Left out, the plain block. */
   labelled?: boolean;
+  /** With `labelled`: the page's head draws the order's customer (name, phone and address), so the rows hold only what it lacks. */
+  headed?: boolean;
 }) {
+  const said = headed
+    ? {
+        phone: textIn(order.customer.extra['phone']),
+        address: textIn(order.customer.extra['address']),
+      }
+    : undefined;
   if (order.state === 'confirmed') {
-    return <ContactBlock page={page} customer={order.customer} labelled={labelled} />;
+    return <ContactBlock page={page} customer={order.customer} labelled={labelled} headed={said} />;
   }
   if (order.state === 'fulfilled' && order.request && seesDeliveries) {
-    return <DeliveredCustomer page={page} order={order} labelled={labelled} />;
+    return <DeliveredCustomer page={page} order={order} labelled={labelled} headed={said} />;
   }
-  return <KeptCustomer page={page} customer={order.customer} labelled={labelled} />;
+  return <KeptCustomer page={page} customer={order.customer} labelled={labelled} headed={said} />;
 }
 
 /** A customer as the document kept them, their code as it is today. */
@@ -46,10 +56,12 @@ function KeptCustomer({
   page,
   customer,
   labelled,
+  headed,
 }: {
   page: PageProps;
   customer: Order['customer'];
   labelled: boolean;
+  headed: { phone: string; address: string } | undefined;
 }) {
   const codes = useCodesNow(page, ['customers']);
   return (
@@ -58,6 +70,7 @@ function KeptCustomer({
       code={customerCodeNow(codes, customer)}
       to={customerPathFor(page.user, customer)}
       labelled={labelled}
+      headed={headed}
     />
   );
 }
@@ -66,14 +79,16 @@ function DeliveredCustomer({
   page,
   order,
   labelled,
+  headed,
 }: {
   page: PageProps;
   order: Order;
   labelled: boolean;
+  headed: { phone: string; address: string } | undefined;
 }) {
   const { doc } = useDelivery(page, order.request!);
   const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <KeptCustomer page={page} customer={customer} labelled={labelled} />;
+  return <KeptCustomer page={page} customer={customer} labelled={labelled} headed={headed} />;
 }
 
 /**

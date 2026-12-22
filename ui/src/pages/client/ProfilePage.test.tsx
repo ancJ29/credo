@@ -19,6 +19,11 @@ const lan = person('EMP-0001');
 const tung = person('EMP-0005');
 const main = () => within(document.querySelector('main')!);
 const cards = () => screen.queryAllByRole('heading', { level: 3 }).map((card) => card.textContent);
+/** On a phone each section is a fold whose heading also holds its grey line: the titles, each read from its start. */
+const foldTitles = (titles: string[]) =>
+  expect(cards().map((card, at) => card?.startsWith(titles[at] ?? '\0'))).toEqual(
+    titles.map(() => true),
+  );
 const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
 
 /** The person signed in with exactly these rights, the data set's person otherwise. */
@@ -60,15 +65,22 @@ describe('the profile page on a phone', () => {
     openApp('/me', { as: lan.code });
 
     await heading(lan.name);
-    expect(await main().findByRole('heading', { level: 3, name: words.person.basic })).toBeTruthy();
+    expect(
+      await main().findByRole('heading', { level: 3, name: /^Basic information/ }),
+    ).toBeTruthy();
     await screen.findByText(words.person.passkeysCount);
-    expect(cards()).toEqual([
+    foldTitles([
       words.person.basic,
       words.person.tab.signIn,
       words.fields.personalCard,
       words.user.recent,
     ]);
-    expect(main().getByText('0903-111-001')).toBeTruthy();
+    // the folds are closed, the acts' one opening on its press
+    const recent = main().getByRole('button', { name: new RegExp(`^${words.user.recent}`) });
+    expect(recent.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(recent);
+    expect(recent.getAttribute('aria-expanded')).toBe('true');
+    expect(main().getAllByText('0903-111-001')[0]).toBeTruthy();
     expect(main().queryByRole('link', { name: /0903/ })).toBeNull();
     expect(document.querySelector('a[href^="tel:"]')).toBeNull();
   });
@@ -181,7 +193,7 @@ describe('the profile page on a PC', () => {
 
     await heading(person('EMP-0007').name);
     expect(await screen.findByRole('group', { name: words.user.profileActs })).toBeTruthy();
-    expect(cards()).toEqual([words.person.tab.signIn, words.user.recent]);
+    foldTitles([words.person.tab.signIn, words.user.recent]);
   });
 });
 
@@ -211,7 +223,7 @@ describe('the profile page of a root with no person record, or of a person the c
 
     expect(await heading('Hạnh')).toBeTruthy();
     expect(await screen.findByRole('group', { name: words.user.profileActs })).toBeTruthy();
-    expect(cards()).toEqual([words.person.tab.signIn, words.user.recent]);
+    foldTitles([words.person.tab.signIn, words.user.recent]);
     expect(screen.queryByRole('button', { name: words.staff.openFull })).toBeNull();
   });
 
@@ -287,6 +299,51 @@ describe('the recent activity: the last acts the person did, each a link only wh
     expect(hrefOf('SP-1')).toBe('/products/p1');
     // a kind a newer release added: its code, no link
     expect(main().getByText('CH-1').closest('a')).toBeNull();
+  });
+
+  it('on a phone the history fold says the newest act’s day as its grey line, and a person with no act has the nothing words', async () => {
+    atWidth('phone');
+    const first = openApp('/me', { as: lan.code, override: given(kinds.slice(0, 3), everything) });
+    await heading(lan.name);
+    await waitFor(() =>
+      expect(
+        main().getByRole('button', { name: new RegExp(`^${words.user.recent}`) }).textContent,
+      ).toMatch(/(0?1\/12\/2026|1 Dec 2026)$/),
+    );
+    first.unmount();
+
+    openApp('/me', { as: lan.code, override: given([]) });
+    await heading(lan.name);
+    await waitFor(() =>
+      expect(
+        main().getByRole('button', { name: new RegExp(`^${words.user.recent}`) }).textContent,
+      ).toBe(`${words.user.recent}${words.person.nothingYet}`),
+    );
+  });
+
+  it('on a phone the sign-in fold says the password’s day where the company shows neither the code nor the email', async () => {
+    atWidth('phone');
+    openApp('/me', {
+      as: lan.code,
+      override: (spied) => {
+        spied.signInMethods.mockResolvedValue({
+          code: false,
+          email: false,
+          qr: false,
+          passkey: false,
+        });
+        spied.ownPassword.mockResolvedValue({
+          held: true,
+          setAt: Date.parse('2026-12-02T09:00:00Z'),
+        });
+      },
+    });
+    await heading(lan.name);
+    await waitFor(() =>
+      expect(
+        main().getByRole('button', { name: new RegExp(`^${words.person.tab.signIn}`) }).textContent,
+      ).toMatch(/Set on (0?2\/12\/2026|2 Dec 2026)$/),
+    );
   });
 
   it('on a phone each act with a page is one press to it, and its code is no link of its own', async () => {
@@ -399,7 +456,7 @@ describe('the basic information and the sign-in', () => {
     };
   const rowOf = (label: string) => screen.getByText(label).parentElement!;
 
-  it('tells an office person their department and position, short name, phones and own field, and how they sign in: the code, the email, the password’s day and the passkeys held', async () => {
+  it('tells an office person their short name, phones and own field, and how they sign in: the code, the email, the password’s day and the passkeys held', async () => {
     const { api } = openApp('/me', {
       as: lan.code,
       override: (spied, original) => {
@@ -429,9 +486,10 @@ describe('the basic information and the sign-in', () => {
 
     await heading(lan.name);
     await screen.findByText('lan@minh-phat.example');
-    for (const label of [words.person.department, words.person.position, words.person.shortName]) {
-      expect(await screen.findByText(label)).toBeTruthy();
-    }
+    expect(await screen.findByText(words.person.shortName)).toBeTruthy();
+    // the department and the position are said once, in the card, at every width: no row of the register
+    expect(screen.queryByText(words.person.department)).toBeNull();
+    expect(screen.queryByText(words.person.position)).toBeNull();
     expect(rowOf(words.person.shortName).textContent).toContain('Lan T.');
     expect(rowOf(words.person.phone).textContent).toContain('0903-111-001');
     await screen.findByText('Region');

@@ -43,7 +43,7 @@ describe('a company that confirms first, on a phone', () => {
     expect(await screen.findByText(words.orders.done.confirmedAlone)).toBeTruthy();
     expect(Object.keys(drawn.api.confirmOrder.mock.calls[0][1])).toEqual(['version']);
     expect(screen.getAllByText('Chờ kho').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(words.orders.notGiven).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(words.orders.notGiven)).length).toBeGreaterThan(0);
     expect(await figures(drawn.api)).toEqual([10, quantity]);
 
     // the warehouse prepares it: the goods stay set aside
