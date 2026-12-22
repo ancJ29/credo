@@ -2886,7 +2886,7 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'lists.customers.delete' },
             // The dialog's heading holds the customer's code too: its own act, the submit, is seen.
-            { see: 'lists.deleteConfirm' },
+            { see: 'lists.customers.delete' },
           ],
         },
         sentence: {
