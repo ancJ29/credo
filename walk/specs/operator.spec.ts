@@ -268,7 +268,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 25 to 28. What credo sets in the root's place, each page opened at its own address and read before it is
   // shot, none saved: the company's Branding, its Languages, its departments and positions with the people
-  // counted in each, and the nine sections its root may set in Settings, ticked as the data set has them.
+  // counted in each, and the ten sections its root may set in Settings, ticked as the data set has them.
   const named = (heading: string) => title(heading.replace('{{name}}', 'Minh Phát'));
   await open(page, language, { path: '/operator/clients/demo/branding', operator: true });
   await expect(named(words.operator.brandingTitle)).toBeVisible();
@@ -293,6 +293,7 @@ async function walk(page: Page, language: Language, width: number) {
     words.settings.group.deliveries.name,
     words.settings.group.products.name,
     words.settings.group.prices.name,
+    words.settings.group.stock.name,
     words.settings.group.flow.name,
   ]) {
     await expect(page.getByRole('checkbox', { name: group })).toBeChecked();
