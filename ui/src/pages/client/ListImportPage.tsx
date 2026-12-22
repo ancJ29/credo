@@ -13,6 +13,7 @@ import { COPIES } from '../../copies';
 import { writeWorkbook } from '../../importFile';
 import {
   cellsOf,
+  type ColumnKey,
   headingOf,
   LISTS,
   type ListKind,
@@ -88,6 +89,7 @@ export function ListImportPage({ kind, ...page }: PageProps & { kind: ListKind }
 function ListImport({ kind, ...page }: PageProps & { kind: ListKind }) {
   const { api } = page;
   const pricesRequired = page.pricesRequired !== false;
+  const stockKept = page.stockKept !== false;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const loaded = useLoad(
@@ -134,24 +136,26 @@ function ListImport({ kind, ...page }: PageProps & { kind: ListKind }) {
       listPath={`/${kind}`}
       template={async () =>
         saveAs(
-          await writeWorkbook(templateSheets(kind, language, fields, pricesRequired)),
+          await writeWorkbook(templateSheets(kind, language, fields, pricesRequired, stockKept)),
           `${kind}-${language}.xlsx`,
         )
       }
       read={(sheet) => readList(kind, sheet, taken, fields, language, pricesRequired)}
       reasonOf={(problem) => reasonOf(problem, t, language)}
-      columns={(['code', 'name', ...LISTS[kind].preview] as const).map((key) => ({
-        heading: headingOf(key, language),
-        cell: (row) =>
-          key === 'stocked' && row.stocked !== null ? (
-            t(row.stocked ? 'lists.yes' : 'lists.no')
-          ) : key === 'phone' ? (
-            // A phone is read as everywhere else, `0901-000-001` (the reader gives every column's cell, empty where the file lacks it).
-            <PhoneText phone={row.cells.phone as string} />
-          ) : (
-            row.cells[key]
-          ),
-      }))}
+      columns={(['code', 'name', ...LISTS[kind].preview] as readonly ColumnKey[])
+        .filter((key) => stockKept || key !== 'stocked')
+        .map((key) => ({
+          heading: headingOf(key, language),
+          cell: (row) =>
+            key === 'stocked' && row.stocked !== null ? (
+              t(row.stocked ? 'lists.yes' : 'lists.no')
+            ) : key === 'phone' ? (
+              // A phone is read as everywhere else, `0901-000-001` (the reader gives every column's cell, empty where the file lacks it).
+              <PhoneText phone={row.cells.phone as string} />
+            ) : (
+              row.cells[key]
+            ),
+        }))}
       send={async (rows) =>
         (await LISTS[kind].send(api, rows)).results.map((result) =>
           result.kind === 'added' ? { kind: 'added', code: result.record.code } : result,

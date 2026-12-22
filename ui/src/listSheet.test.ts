@@ -5,7 +5,15 @@ import {
   type StoredProducts,
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { cellsOf, headingOf, LISTS, readList, readPrice, templateSheets } from './listSheet';
+import {
+  cellsOf,
+  columnsFor,
+  headingOf,
+  LISTS,
+  readList,
+  readPrice,
+  templateSheets,
+} from './listSheet';
 import type { Table } from './importSheet';
 import { DICTIONARIES } from './i18n';
 import { priceOf } from './number';
@@ -365,6 +373,18 @@ describe('reading a file', () => {
     expect(required.kind === 'read' && required.rows[0]?.problems).toEqual([
       { kind: 'price', typed: '' },
     ]);
+  });
+
+  it('stock-steps#3: the template of a company that keeps no stock has no stock column, in its sample or its notes, and the other columns stay as they were', () => {
+    const [sheet, notes] = templateSheets('products', 'vi', [], true, false);
+    const stocked = headingOf('stocked', 'vi');
+    expect(sheet.rows[0]).not.toContain(stocked);
+    expect(sheet.rows[1]).toHaveLength(sheet.rows[0]?.length ?? -1);
+    expect(notes.rows.map((row) => row[0])).not.toContain(stocked);
+    const kept = templateSheets('products', 'vi', []);
+    expect(kept[0].rows[0]).toContain(stocked);
+    expect(sheet.rows[0]).toEqual(kept[0].rows[0]?.filter((one) => one !== stocked));
+    expect(columnsFor('customers', false)).toEqual(LISTS.customers.columns);
   });
 
   it('The template calls the price column required only for a company that requires prices; every other column is told as before', () => {
