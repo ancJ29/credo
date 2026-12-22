@@ -289,7 +289,6 @@ export function OwnFieldsEditor({
         onOpen(`own:${key}`);
       }}
       empty={t('setup.none')}
-      tickHead={t('setup.ownInList')}
     />
   );
 }

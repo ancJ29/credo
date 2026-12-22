@@ -718,12 +718,24 @@ function OpenableRowSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [open, setOpen] = useState(name === 'Open' || name === 'Open, refused');
+  const [checked, setChecked] = useState(true);
   return (
     <Stack w={394} maw="100%">
       <OpenableRow
         name={words.shop}
         slot={name === 'A department' ? SAMPLE_SLOT : undefined}
         note={t('setup.people', { count: 5 })}
+        {...(name === 'With a tick'
+          ? {
+              mark: t('setup.ownKindChoice'),
+              tick: {
+                label: `${t('setup.ownInList')}: ${words.shop}`,
+                words: t('setup.ownInList'),
+                checked,
+                onChange: setChecked,
+              },
+            }
+          : {})}
         open={open}
         onToggle={() => setOpen(!open)}
         openLabel={t('setup.edit', { name: words.shop })}

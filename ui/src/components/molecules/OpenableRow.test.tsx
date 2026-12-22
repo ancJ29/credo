@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { Tag } from '../atoms/Tag';
 import { OpenableRow } from './OpenableRow';
 
 describe('OpenableRow', () => {
@@ -95,7 +96,7 @@ describe('OpenableRow', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it('gives the tick its own words on a phone, and pressing them ticks without opening the row', async () => {
+  it('gives the tick its own words at every width, and pressing them ticks without opening the row', async () => {
     const onToggle = vi.fn();
     const onChange = vi.fn();
     draw(
@@ -112,9 +113,22 @@ describe('OpenableRow', () => {
     await userEvent.click(screen.getByText('In the list'));
     expect(onChange).toHaveBeenCalledWith(true);
     expect(onToggle).not.toHaveBeenCalled();
+    // the words are drawn for every width, none hidden from a wider window
+    expect(screen.getByText('In the list').getAttribute('class') ?? '').not.toContain('hidden');
   });
 
-  it('marks a row that has a tick, so a phone lays its name on a line of its own and its mark, note and tick under it', () => {
+  it('draws its mark as the brand’s own tag, light, as every value tag', () => {
+    const { container: alone } = draw(<Tag>Text</Tag>);
+    const tag = alone.querySelector('.mantine-Badge-root')!.outerHTML;
+    cleanup();
+    draw(
+      <OpenableRow name="Kho" mark="Text" open={false} onToggle={vi.fn()} openLabel="Edit Kho" />,
+    );
+
+    expect(screen.getByText('Text').closest('.mantine-Badge-root')!.outerHTML).toBe(tag);
+  });
+
+  it('marks a row that has a tick, so it lays its name on a line of its own and its mark, note and tick under it', () => {
     const row = (withTick: boolean) => (
       <OpenableRow
         name="Kho"
