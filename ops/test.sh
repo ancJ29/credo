@@ -767,7 +767,7 @@ echo "== the watch (plan 2026-11-11-slack-alarm, step 2, and the lost-entry watc
 watch_guard() {
   local alarm
   # row 1: each alarm sends its alarm and its return to normal to Alerts, and nowhere else
-  for alarm in AlarmCalls AlarmErrors AlarmRefusals AlarmBox AlarmLostEntry AlarmGate; do
+  for alarm in AlarmCalls AlarmErrors AlarmRefusals AlarmBox AlarmLostEntry AlarmGate AlarmWatch AlarmWatchSilent; do
     must "$1" "$alarm does not send its alarm to Alerts alone" \
       ".Resources.$alarm.Properties.AlarmActions == [{\"Ref\":\"Alerts\"}]"
     must "$1" "$alarm does not send its return to normal to Alerts alone" \
@@ -782,8 +782,8 @@ watch_guard() {
     '[.Resources.AlarmCalls, .Resources.AlarmErrors, .Resources.AlarmRefusals, .Resources.AlarmLostEntry, .Resources.AlarmGate] | all(.Properties | .Statistic == "Sum" and .Period == 300 and .EvaluationPeriods == 1 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods)'
   must "$1" "AlarmBox is not Maximum, 60 s, three periods, threshold 1, at or above, switched on, every datapoint counted" \
     '.Resources.AlarmBox.Properties | .Statistic == "Maximum" and .Period == 60 and .EvaluationPeriods == 3 and .Threshold == 1 and .ComparisonOperator == "GreaterThanOrEqualToThreshold" and (.ActionsEnabled | . == null or . == true) and (.DatapointsToAlarm // .EvaluationPeriods) == .EvaluationPeriods'
-  must "$1" "a resource other than the five alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
-    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmGate","AlarmLostEntry","AlarmRefusals","AlarmSignUp","AlarmStart","AlertsChannel"]'
+  must "$1" "a resource other than the seven alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
+    '[.Resources | to_entries[] | select(.value.Properties | tostring | test("\"Ref\":\"Alerts\"")) | .key] | sort == ["AlarmBox","AlarmCalls","AlarmErrors","AlarmGate","AlarmLostEntry","AlarmRefusals","AlarmSignUp","AlarmStart","AlarmWatch","AlarmWatchSilent","AlertsChannel"]'
   # row 2: the calls alarm reads the count of the back end's own "request completed" lines at 500 or above, in this stack's namespace;
   # the gate alarm reads the count of the access log's 429s; a stack with no calls is no failure (the words the filters hold
   # against what is written: call_words_guard)
@@ -844,16 +844,35 @@ watch_guard() {
     '.Resources.AlarmSignUp.Properties | .AlarmActions == [{"Ref":"Alerts"}] and .OKActions == null and .InsufficientDataActions == null'
   must "$1" "AlarmSignUp's text holds more than the fixed words (a name, a code or a phone cannot reach it: it is a template string with the environment's name alone)" \
     '.Resources.AlarmSignUp.Properties.AlarmDescription["Fn::Sub"] | test("\\$\\{[^E]") | not'
+  # the watch of the copy and the two disks (piece watch-copy; bff/src/watch.ts): the back end's own function is handed a `watch` event
+  # every 10 minutes by the scheduler, writes `watch` once a run and `watch fault` once a fault; the first is read for a silence, the
+  # second for a fault (the words the filters hold against the back end's: watch_words_guard)
+  must "$1" "WatchFaultFilter is not a filter on BffLogs that counts one for each line whose msg is watch fault, in this stack's own namespace" \
+    '.Resources.WatchFaultFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"watch fault\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"WatchFaults","MetricValue":"1"}]'
+  must "$1" "AlarmWatch does not read the count WatchFaultFilter makes (Sum, 600 s, one period, threshold 1, at or above, no fault counting as no failure)" \
+    '.Resources | .AlarmWatch.Properties as $a | .WatchFaultFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 600 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "GreaterThanOrEqualToThreshold" and $a.TreatMissingData == "notBreaching" and (.AlarmWatch.Properties.DatapointsToAlarm // 1) == 1'
+  must "$1" "WatchRanFilter is not a filter on BffLogs that counts one for each line whose msg is watch, in this stack's own namespace" \
+    '.Resources.WatchRanFilter | .Type == "AWS::Logs::MetricFilter" and .Condition == null and .Properties.LogGroupName == {"Ref":"BffLogs"} and .Properties.FilterPattern == "{ $.msg = \"watch\" }" and .Properties.MetricTransformations == [{"MetricNamespace":{"Fn::Sub":"credo-${Env}"},"MetricName":"WatchRan","MetricValue":"1"}]'
+  must "$1" "AlarmWatchSilent does not read the count WatchRanFilter makes (Sum over 30 minutes, below 1, a silence breaching, and ignored with the night on)" \
+    '.Resources | .AlarmWatchSilent.Properties as $a | .WatchRanFilter.Properties.MetricTransformations[0] as $m | $a.Namespace == $m.MetricNamespace and $a.MetricName == $m.MetricName and $a.Dimensions == null and $a.Statistic == "Sum" and $a.Period == 1800 and $a.EvaluationPeriods == 1 and $a.Threshold == 1 and $a.ComparisonOperator == "LessThanThreshold" and $a.TreatMissingData == {"Fn::If":["HasNight","ignore","breaching"]}'
+  must "$1" "AlarmWatch's text does not send the human to ops/check.sh, or AlarmWatchSilent's does not say the watch is silent" \
+    '.Resources | (.AlarmWatch.Properties.AlarmDescription["Fn::Sub"] | contains("the watch found a fault: run ops/check.sh ${Env}")) and (.AlarmWatchSilent.Properties.AlarmDescription["Fn::Sub"] | contains("the watch has gone silent"))'
+  must "$1" "the watch's schedule is not every 10 minutes (9:00 to 21:50 +07 with the night on), in UTC, at the minute, once, with no retry, calling this stack's function with the copy's bucket and the two full-copy folders" \
+    '.Resources.WatchSchedule | .Type == "AWS::Scheduler::Schedule" and .Condition == null and .Properties.ScheduleExpression == {"Fn::If":["HasNight","cron(*/10 2-14 * * ? *)","rate(10 minutes)"]} and .Properties.ScheduleExpressionTimezone == "UTC" and .Properties.FlexibleTimeWindow == {"Mode":"OFF"} and .Properties.State == "ENABLED" and .Properties.Target == {"Arn":{"Fn::GetAtt":["Bff","Arn"]},"RoleArn":{"Fn::GetAtt":["WatchRole","Arn"]},"RetryPolicy":{"MaximumRetryAttempts":0},"Input":{"Fn::Sub":"{\"watch\":{\"bucket\":\"${CopyBucket}\",\"prefixes\":[\"Box/records/0009/\",\"Box/activity/0009/\"]}}"}}'
+  must "$1" "the watch's role does not hold the one action, lambda:InvokeFunction, on this stack's function alone, for the scheduler of this account alone" \
+    '.Resources.WatchRole.Properties | (.Policies | length) == 1 and .Policies[0].PolicyDocument.Statement == [{"Sid":"InvokeTheBackEndAlone","Effect":"Allow","Action":"lambda:InvokeFunction","Resource":{"Fn::GetAtt":["Bff","Arn"]}}] and .AssumeRolePolicyDocument.Statement[0].Principal == {"Service":"scheduler.amazonaws.com"} and .AssumeRolePolicyDocument.Statement[0].Condition == {"StringEquals":{"aws:SourceAccount":{"Ref":"AWS::AccountId"}}}'
+  must "$1" "the back end's role does not hold s3:ListBucket on the copy's bucket alone, limited to the two folders of full copies (no read of an object)" \
+    '[.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "ListFullCopies")] == [{"Sid":"ListFullCopies","Effect":"Allow","Action":"s3:ListBucket","Resource":{"Fn::GetAtt":["CopyBucket","Arn"]},"Condition":{"StringEquals":{"s3:prefix":["Box/records/0009/","Box/activity/0009/"]}}}] and ([.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | .Action | tostring | select(test("s3:"))] | length) == 1'
   # row 10: each alarm's description says in plain words which environment and what failed
   must "$1" "an alarm's description does not name the environment and what failed" \
     '[.Resources | to_entries[] | select(.key | startswith("Alarm")) | {k: .key, d: (.value.Properties.AlarmDescription["Fn::Sub"] // "")}] | map(select(.d | contains("${Env}"))) | map({(.k): .d}) | add | (.AlarmCalls | contains("calls are failing inside")) and (.AlarmGate | contains("front gate refused calls")) and (.AlarmErrors | contains("back end is failing")) and (.AlarmRefusals | contains("refusing work")) and (.AlarmBox | contains("box is down")) and (.AlarmLostEntry | contains("an entry was lost")) and (.AlarmSignUp | contains("a company asks to start"))'
 }
-passes "the watch: five alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
+passes "the watch: the alarms to one topic, the channel behind two IDs, nothing granted" watch_guard "$WORK/env.json"
 refuses "  an alarm that sends to a second topic is refused (row 1)" "AlarmErrors does not send its alarm to Alerts alone" \
   watch_guard "$(mut '.Resources.AlarmErrors.Properties.AlarmActions += [{"Ref":"Other"}]')"
 refuses "  an alarm with no return to normal is refused (row 1)" "AlarmBox does not send its return to normal" \
   watch_guard "$(mut 'del(.Resources.AlarmBox.Properties.OKActions)')"
-refuses "  a resource beyond the five alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the five alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
+refuses "  a resource beyond the seven alarms, the start alarm and the channel acting on the topic is refused (row 1)" "a resource other than the seven alarms, the sign-up alarm, the start alarm and the channel acts on Alerts" \
   watch_guard "$(mut '.Resources.Extra = {"Type":"AWS::CloudWatch::Alarm","Properties":{"AlarmActions":[{"Ref":"Alerts"}]}}')"
 refuses "  a calls alarm on another metric than the filter's is refused (row 2)" "AlarmCalls does not read the count" \
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.MetricName = "5xx"')"
@@ -958,6 +977,30 @@ refuses "  a calls alarm that wants five datapoints is refused" "is not Sum, 300
   watch_guard "$(mut '.Resources.AlarmCalls.Properties.DatapointsToAlarm = 5')"
 refuses "  a box alarm with its actions switched off is refused" "AlarmBox is not Maximum, 60 s" \
   watch_guard "$(mut '.Resources.AlarmBox.Properties.ActionsEnabled = false')"
+refuses "  a watch fault filter that counts a loose word is refused" "WatchFaultFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.WatchFaultFilter.Properties.FilterPattern = "fault"')"
+refuses "  a watch alarm that counts no fault as a failure is refused" "AlarmWatch does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatch.Properties.TreatMissingData = "breaching"')"
+refuses "  a watch alarm over an hour, which would wait longer to tell, is refused" "AlarmWatch does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatch.Properties.Period = 3600')"
+refuses "  a silence alarm that does not breach on a silence is refused" "AlarmWatchSilent does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.TreatMissingData = "notBreaching"')"
+refuses "  a silence alarm that fires above its threshold is refused" "AlarmWatchSilent does not read the count" \
+  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.ComparisonOperator = "GreaterThanOrEqualToThreshold"')"
+refuses "  a silence filter that counts the fault lines too is refused" "WatchRanFilter is not a filter on BffLogs" \
+  watch_guard "$(mut '.Resources.WatchRanFilter.Properties.FilterPattern = "{ $.msg = \"watch*\" }"')"
+refuses "  a watch alarm that sends to a second topic is refused" "AlarmWatchSilent does not send its alarm to Alerts alone" \
+  watch_guard "$(mut '.Resources.AlarmWatchSilent.Properties.AlarmActions += [{"Ref":"Other"}]')"
+refuses "  a schedule every minute, which would read the copy's listing 10 times as often, is refused" "the watch's schedule is not every 10 minutes" \
+  watch_guard "$(mut '.Resources.WatchSchedule.Properties.ScheduleExpression = "rate(1 minute)"')"
+refuses "  a schedule that retries a watch that failed is refused" "the watch's schedule is not every 10 minutes" \
+  watch_guard "$(mut 'del(.Resources.WatchSchedule.Properties.Target.RetryPolicy)')"
+refuses "  a watch role that may invoke any function is refused" "the watch's role does not hold the one action" \
+  watch_guard "$(mut '.Resources.WatchRole.Properties.Policies[0].PolicyDocument.Statement[0].Resource = "*"')"
+refuses "  a back end's role that may list the whole bucket is refused" "the back end's role does not hold s3:ListBucket" \
+  watch_guard "$(mut 'del(.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement[] | select(.Sid == "ListFullCopies") | .Condition)')"
+refuses "  a back end's role that may also read the copy's objects is refused" "the back end's role does not hold s3:ListBucket" \
+  watch_guard "$(mut '.Resources.BffRole.Properties.Policies[0].PolicyDocument.Statement += [{"Sid":"Read","Effect":"Allow","Action":"s3:GetObject","Resource":"*"}]')"
 # the words the filter counts are the words the back end logs: the product is asked for its lost-entry messages (node, as
 # the demo's mapping is), each one a message the filter's pattern holds, and each message the pattern holds one the
 # product logs. lost_entry_words_guard <template json> <the product's messages, one a line>
@@ -1026,6 +1069,29 @@ refuses "  a calls filter that reads another field than the back end's is refuse
 # shellcheck disable=SC2016 # the template's $context, in single quotes
 refuses "  an access log that writes no status of its own is refused" "does not write status" \
   call_words_guard "$(mut '.Resources.ApiStage.Properties.AccessLogSettings.Format = "{\"code\":\"$context.status\"}"')" "$call_line"
+
+# the watch's two lines have two homes as the lost entry's have: the back end's `msg` of each line a run writes (bff/src/watch.ts) and
+# the stack's two filters. watch_words_guard <template json> <the messages the product wrote for one run with a fault, one a line>
+watch_words_guard() {
+  local logged held
+  logged=$(printf '%s\n' "$2" | sort -u | tr '\n' '|')
+  held=$(jq -r '.Resources.WatchRanFilter.Properties.FilterPattern, .Resources.WatchFaultFilter.Properties.FilterPattern' "$1" | grep -o '"[^"]*"' | tr -d '"' | sort | tr '\n' '|')
+  [ "$logged" != "|" ] || die "the back end's watch logs nothing (the filters' words have nothing to be held to)"
+  [ "$logged" = "$held" ] || die "the watch filters' words ($held) are not the words the back end logs ($logged)"
+}
+watch_words=$(cd "$REPO_DIR/bff" && node --import tsx -e "
+import('./src/watch.ts').then(async (m) => {
+  const msgs = [];
+  await m.runWatch({ watch: { bucket: 'b', prefixes: ['x/y/'] } }, { status: async () => { throw new Error('down'); }, keys: null, fetch, now: () => 0, log: (l) => msgs.push(l.msg) });
+  console.log(msgs.join('\n'));
+})")
+passes "the watch filters count the words the back end logs, and no others" watch_words_guard "$WORK/env.json" "$watch_words"
+refuses "  a back end that logs another word for a watch fault is refused" "are not the words the back end logs" \
+  watch_words_guard "$WORK/env.json" "watch"$'\n'"watch trouble"
+refuses "  a back end that logs nothing is refused" "logs nothing" \
+  watch_words_guard "$WORK/env.json" ""
+refuses "  a fault filter that counts a word the back end does not log is refused" "are not the words the back end logs" \
+  watch_words_guard "$(mut '.Resources.WatchFaultFilter.Properties.FilterPattern = "{ $.msg = \"watch fault\" || $.msg = \"watch bad\" }"')" "$watch_words"
 
 # the function's limit has two homes, shared's FUNCTION_LIMIT_MS (the back end's budget and the app's wait are cut from it)
 # and the stack's Timeout in seconds: the product is asked for the first, the template read for the second.
@@ -7546,6 +7612,10 @@ e2e_fresh fire-lost
 fire_run ridge-AlarmLostEntry-ABC INSUFFICIENT_DATA ridge lost-entry
 check "lost-entry: the line's msg is the lost entry's, in the function's group, green" "0 1 audit entry lost" \
   "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/lambda/credo-ridge-bff ') $(jq -r '.[0].message | fromjson | .msg' "$S/events.json")"
+e2e_fresh fire-watch
+fire_run ridge-AlarmWatch-ABC OK ridge watch
+check "watch: the line is the watch's fault line, in the function's group, green" "0 1 watch fault" \
+  "$RC $(fire_calls 'logs create-log-stream --log-group-name /aws/lambda/credo-ridge-bff ') $(jq -r '.[0].message | fromjson | .msg' "$S/events.json")"
 e2e_fresh fire-already
 fire_run ridge-AlarmCalls-ABC ALARM ridge calls
 check "an alarm already in ALARM is refused before any line is written (exit 1, no stream, no put)" "1 0 0 1" \
@@ -7579,7 +7649,7 @@ check "an alarm that never reaches ALARM within the limit ends red (exit 1) nami
 e2e_fresh fire-usage
 rc=0
 (cd "$E2E/repo" && bash ops/fire-alarm.sh ridge mouse) >/dev/null 2>&1 || rc=$?
-check "a word other than calls, gate or lost-entry is a usage error, exit 2, before any aws call" "2 gone" "$rc $(file_state "$S/aws.calls")"
+check "a word other than calls, gate, lost-entry or watch is a usage error, exit 2, before any aws call" "2 gone" "$rc $(file_state "$S/aws.calls")"
 
 echo "== every script that reaches an environment says what it does on production (INVENTED_ENVS, refuse_real, real_ok)"
 # stance_of <script> → "ok", or what is wrong: exactly one call of refuse_real or real_ok, after log_start and before main_synced
