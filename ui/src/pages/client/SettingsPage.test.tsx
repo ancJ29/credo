@@ -71,6 +71,7 @@ describe('a group credo hid meanwhile, found by a 403 on a save', () => {
       deliveries: true,
       products: true,
       prices: true,
+      stock: true,
       flow: true,
     },
   };
@@ -294,6 +295,7 @@ describe('the settings page, by the groups credo shows the company', () => {
     deliveries: true,
     products: true,
     prices: true,
+    stock: true,
     flow: true,
   };
   const at = (path: string, held: ConfigDoc) =>
@@ -343,6 +345,33 @@ describe('the settings page, by the groups credo shows the company', () => {
     expect(screen.getByRole('combobox', { name: words.settings.defaultLanguage })).toBeTruthy();
   });
 
+  it('draws the inventory card only where credo opens it, and sends its address to the landing while closed', async () => {
+    const closed = {
+      branding: true,
+      languages: false,
+      staff: false,
+      customers: false,
+      orders: false,
+      deliveries: false,
+      products: false,
+      prices: true,
+      stock: false,
+      flow: false,
+    };
+    const stock = () =>
+      screen.queryByRole('link', { name: starting(words.settings.group.stock.name) });
+    const first = at('/settings', { ...doc, shown: closed });
+    expect(stock()).toBeNull();
+    first.unmount();
+
+    const second = at('/settings', { ...doc, shown: { ...closed, stock: true } });
+    expect(stock()).toBeTruthy();
+    second.unmount();
+
+    at('/settings/stock', { ...doc, shown: closed });
+    await waitFor(() => expect(where()).toBe('/settings'));
+  });
+
   it('draws the selling prices’ card only where credo opens it, and sends the addresses of the closed sections to the landing', async () => {
     const closed = {
       branding: true,
@@ -353,6 +382,7 @@ describe('the settings page, by the groups credo shows the company', () => {
       deliveries: false,
       products: false,
       prices: false,
+      stock: false,
       flow: false,
     };
     const prices = () =>

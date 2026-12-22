@@ -87,14 +87,23 @@ describe('the cards lines', () => {
       deliveries: true,
       products: true,
       prices: true,
+      stock: true,
       flow: true,
     };
     expect(shownLine(all, t)).toBe(
-      'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name, settings.group.customers.name, settings.group.orders.name, settings.group.deliveries.name, settings.group.products.name, settings.group.prices.name, settings.group.flow.name',
+      'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name, settings.group.customers.name, settings.group.orders.name, settings.group.deliveries.name, settings.group.products.name, settings.group.prices.name, settings.group.stock.name, settings.group.flow.name',
     );
     expect(
       shownLine(
-        { ...all, languages: false, staff: false, products: false, prices: false, flow: false },
+        {
+          ...all,
+          languages: false,
+          staff: false,
+          products: false,
+          prices: false,
+          stock: false,
+          flow: false,
+        },
         t,
       ),
     ).toBe(
@@ -111,6 +120,7 @@ describe('the cards lines', () => {
           deliveries: false,
           products: false,
           prices: false,
+          stock: false,
           flow: false,
         },
         t,

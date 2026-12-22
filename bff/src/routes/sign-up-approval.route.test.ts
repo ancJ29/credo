@@ -203,6 +203,8 @@ describe('an approval makes the company with a first password made by the rule, 
     expect((await partOf(t.client, line.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
     // Its root may set Branding alone, as a company the console makes.
     expect((await partOf(t.client, line.id, 'settings-shown'))?.record).toEqual(STARTING_SHOWN);
+    // It keeps no inventory until its root turns it on, written in the one settings write.
+    expect((await partOf(t.client, line.id, 'config'))?.record).toMatchObject({ stock: false });
     const company = scoped(t.app, 'phu-quy');
     expect((await signIn(company, { name: 'root', password })).response.statusCode).toBe(200);
     // 16: the company opens with code + password alone

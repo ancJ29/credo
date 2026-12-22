@@ -305,3 +305,7 @@ export type ReceiveRequest = z.infer<typeof receiveRequestSchema>;
 
 /** Why a count is refused for a product whose stock is not kept. */
 export const STOCK_NOT_KEPT = 'stock-not-kept';
+
+/** Whether a product's stock is kept: the company manages inventory (`stockOn` of its settings) and the product's own tick is on.
+ * The one rule the stock's routes, a customer's return and the fake share. */
+export const stockKept = (on: boolean, product: { stocked: boolean }) => on && product.stocked;

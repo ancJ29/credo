@@ -58,6 +58,8 @@ export type Spec<D, V> = {
     prices: boolean;
     /** Whether the company requires a price: a product's price box is required then. */
     pricesRequired: boolean;
+    /** Whether the company manages inventory: a product's stock card is drawn only then. */
+    stockKept: boolean;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -160,6 +162,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
     stock,
     prices,
     pricesRequired,
+    stockKept,
     onUndo,
     onSave,
   }) => (
@@ -173,6 +176,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
       stock={stock}
       prices={prices}
       pricesRequired={pricesRequired}
+      stockKept={stockKept}
       onUndo={onUndo}
       onSave={onSave}
       taken={taken}

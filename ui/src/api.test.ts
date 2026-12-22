@@ -327,6 +327,7 @@ describe('the API client', () => {
       deliveries: true,
       products: true,
       prices: true,
+      stock: true,
       flow: true,
     };
     const tag = demoId(99);

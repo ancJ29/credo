@@ -5,6 +5,7 @@ import {
   pictureAddress,
   type Pictures,
   pricesOn,
+  stockOn,
   type TenantConfig,
 } from '@credo/shared';
 import { readPicture } from './pictures';
@@ -16,6 +17,13 @@ import type { TenantStorage } from './records';
 export async function readPricesRequired(storage: TenantStorage): Promise<boolean> {
   const config = (await readSettings(storage))?.part('config')?.record;
   return config === undefined || pricesOn(config);
+}
+
+/** Whether the company manages inventory (`stockOn` of its settings): one read of the settings record. A company holding no
+ * settings is read as one that does. */
+export async function readStockOn(storage: TenantStorage): Promise<boolean> {
+  const config = (await readSettings(storage))?.part('config')?.record;
+  return config === undefined || stockOn(config);
 }
 
 /** The settings as they stand, with each picture named: one read of the settings record gives the
@@ -58,6 +66,7 @@ export async function readConfig(storage: TenantStorage, code: string): Promise<
             deliveries: shown.deliveries,
             products: shown.products,
             prices: shown.prices,
+            stock: shown.stock,
             flow: shown.flow,
           },
         }

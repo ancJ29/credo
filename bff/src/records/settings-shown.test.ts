@@ -15,6 +15,7 @@ const SHOWN = {
   deliveries: true,
   products: true,
   prices: false,
+  stock: false,
   flow: true,
 };
 const part = (record: unknown) => ({ v: 'V1', record });

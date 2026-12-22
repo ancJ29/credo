@@ -11,6 +11,7 @@ import {
   copyRoute,
   productRoutes,
   stockCopySchema,
+  startingConfig,
   stockReplySchema,
   storedStockMovesSchema,
   storedStockSchema,
@@ -1000,6 +1001,20 @@ describe('A customer’s return of a delivered order', () => {
     expect(stale.statusCode).toBe(409);
     expect((await s.w.storedOrder(orderId)).returns).toHaveLength(1);
     expect(await s.figures()).toEqual([7, 0]);
+  });
+
+  it('stock-switch#2: a return while the company keeps no stock raises no figure and files no change, and the return is kept on the order', async () => {
+    const { s, orderId, giveBack } = await delivered();
+    const { cement } = s.w.ids;
+    await putPart(s.w.t.client, s.w.t.id, 'config', { ...startingConfig('Acme'), stock: false });
+    const before = (await s.moves()).length;
+
+    const done = await giveBack([{ productId: cement, quantity: 2, good: 1.5 }]);
+
+    expect(done.statusCode).toBe(200);
+    expect((await s.w.storedOrder(orderId)).returns).toHaveLength(1);
+    expect(await s.figures()).toEqual([7, 0]);
+    expect(await s.moves()).toHaveLength(before);
   });
 
   it('customer-return#3: a return with nothing still good saves the return and moves no figure and files no change', async () => {

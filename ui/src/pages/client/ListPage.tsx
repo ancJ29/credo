@@ -102,6 +102,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
     language,
     t,
     stock: can(page.user, `${kind}.canView`),
+    stockKept: page.stockKept !== false,
     // The price column is drawn when some product holds a price: a company that typed none sees no money column.
     prices: seesPrices(page.user) && holdsPrice,
     pricesRequired: page.pricesRequired !== false,
@@ -293,6 +294,7 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
           record={quick.shown}
           fields={fields}
           prices={prices}
+          stockKept={page.stockKept !== false}
           mayEdit={mayEdit}
           onClose={quick.close}
           onAct={(act) => {

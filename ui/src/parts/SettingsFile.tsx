@@ -57,6 +57,7 @@ const RULES = {
   whiteMenu: { word: 'settings.file.switch' },
   menuIcons: { word: 'settings.file.switch' },
   prices: { word: 'settings.file.switch' },
+  stock: { word: 'settings.file.switch' },
   languages: { word: 'settings.file.languages' },
   defaultLanguage: { word: 'settings.file.language' },
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },

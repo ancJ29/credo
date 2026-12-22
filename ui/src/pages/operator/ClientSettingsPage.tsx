@@ -10,7 +10,7 @@ import type { SavedGroup } from '../../settingsGroups';
 const TITLES = {
   branding: 'operator.brandingTitle',
   languages: 'operator.languagesTitle',
-} as const satisfies Record<Exclude<SavedGroup['id'], 'prices'>, string>;
+} as const satisfies Record<Exclude<SavedGroup['id'], 'prices' | 'stock'>, string>;
 
 /** The root's own page of one group, drawn over a client's settings: a save goes by the operator's calls, in the root's place. */
 function ClientSettingsForm({

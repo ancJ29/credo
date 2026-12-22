@@ -51,6 +51,7 @@ const shown: SettingsShown = {
   deliveries: true,
   products: true,
   prices: false,
+  stock: true,
   flow: true,
 };
 const methods: SignInMethods = { code: true, email: false, qr: true, passkey: false };
@@ -153,6 +154,20 @@ describe('the settings file', () => {
     expect(
       settingsAfterFile({ ...config, prices: true }, { ...config, prices: false }).prices,
     ).toBe(true);
+  });
+
+  it('carries the stock choice where the company made one, and leaves the company’s own where a file names none', () => {
+    const off = JSON.parse(
+      settingsFileOf({ settings: { ...config, stock: false } }, 'minh-phat'),
+    ) as Parsed;
+    expect(off.settings.stock).toBe(false);
+    expect(settingsAfterFile(config, { ...config, stock: false })).toEqual({
+      ...config,
+      stock: false,
+    });
+    expect(settingsAfterFile({ ...config, stock: true }, { ...config, stock: false }).stock).toBe(
+      true,
+    );
   });
 
   it('a copy holds the settings alone, whatever else the record given to it holds', () => {
@@ -390,6 +405,7 @@ describe('the client’s whole file, version 4', () => {
       ...whole,
       shown: {
         flow: true,
+        stock: true,
         prices: false,
         products: true,
         deliveries: true,
@@ -432,6 +448,7 @@ describe('the client’s whole file, version 4', () => {
       'deliveries',
       'products',
       'prices',
+      'stock',
       'flow',
     ]);
     expect(Object.keys(file.signInMethods)).toEqual(['code', 'email', 'qr', 'passkey']);

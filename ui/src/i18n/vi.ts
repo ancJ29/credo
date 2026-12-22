@@ -130,6 +130,11 @@ export const vi: Dictionary = {
       askContinue: 'Tiếp tục',
       askFailed: 'Chưa lưu được. Thử lại.',
     },
+    stock: {
+      switch: 'Quản lý tồn kho',
+      on: 'Đang bật',
+      off: 'Đang tắt',
+    },
     save: 'Lưu thay đổi',
     saved: 'Đã lưu cài đặt thành công. Thay đổi đã được áp dụng trên mọi màn hình.',
     saveFailed: 'Không thể lưu cài đặt. Dữ liệu đã nhập vẫn được giữ nguyên; vui lòng thử lại.',
@@ -187,6 +192,7 @@ export const vi: Dictionary = {
         name: 'Sản phẩm',
       },
       prices: { name: 'Giá bán' },
+      stock: { name: 'Tồn kho' },
       flow: {
         name: 'Trạng thái và quy tắc',
       },

@@ -21,6 +21,8 @@ export type PageProps = {
   languages?: readonly Language[];
   /** Whether the company requires a price (`pricesOn` of the settings): it decides only whether a price box is required; none where the page is shown without the app (taken as required). */
   pricesRequired?: boolean;
+  /** Whether the company manages inventory (`stockOn` of the settings): off, no product shows a tick, a figure or a stock column; none where the page is shown without the app (taken as kept). */
+  stockKept?: boolean;
   /** Saves the company's answer to whether it manages selling prices, true when it was kept; present only while no choice is made and the person may change the settings, none otherwise (nothing is asked). */
   choosePrices?: (on: boolean) => Promise<boolean>;
   /** The company's name, which the invitation's message names; none where the page is shown without the settings. */

@@ -64,6 +64,8 @@ type SceneOptions = {
   bareFlow?: true;
   /** The company chose prices optional (`off`), and holds the first product's price alone (`some`) or none (`none`). */
   prices?: 'off' | 'some' | 'none';
+  /** The company turned inventory off. */
+  stock?: 'off';
   language: Language;
 };
 
@@ -104,6 +106,7 @@ export function sceneParts({
   ownStatuses,
   bareFlow,
   prices,
+  stock,
   language,
 }: SceneOptions) {
   const found = as === undefined ? null : DEMO_EMPLOYEES.find((person) => person.code === as);
@@ -131,6 +134,7 @@ export function sceneParts({
       noQr,
       photoLost,
       prices,
+      stock,
       ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
     }),
     device,

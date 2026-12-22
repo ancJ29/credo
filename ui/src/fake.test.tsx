@@ -3693,6 +3693,7 @@ describe('the groups shown in the fake', () => {
     deliveries: true,
     products: true,
     prices: true,
+    stock: true,
     flow: true,
   };
   const NO_STAFF = {
@@ -3704,6 +3705,7 @@ describe('the groups shown in the fake', () => {
     deliveries: true,
     products: true,
     prices: true,
+    stock: true,
     flow: true,
   };
   const KEY = `credo.fake.settingsShown.${DEMO_CODE}`;
@@ -6823,6 +6825,7 @@ describe('the fake refuses the company a change to a group credo does not show i
       deliveries?: boolean;
       products?: boolean;
       prices?: boolean;
+      stock?: boolean;
       flow?: boolean;
     },
   ) => {
@@ -6898,6 +6901,7 @@ describe('the fake refuses the company a change to a group credo does not show i
       deliveries: false,
       products: false,
       prices: false,
+      stock: false,
       flow: false,
     });
 
@@ -8520,5 +8524,50 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     } finally {
       held.client = 'fake.session';
     }
+  });
+});
+
+describe('the fake Api’s inventory switch', () => {
+  const root = { client: 'fake.session', operator: 'fake.operator' };
+  const product = DEMO_PRODUCTS[1].id;
+
+  it('stock-switch#3: a company that turned inventory off keeps no stock: its figures answer not kept, a count and goods taken in are a 400, and on again they are as left', async () => {
+    const api = fake('', root);
+    const counted = await api.countStock(product, { counted: 4_000, version: '' });
+    expect(counted.kind).toBe('counted');
+    const read = await api.getConfig();
+
+    const off = await api.saveConfig({ ...read.config, stock: false }, read.version);
+    expect(off.kind).toBe('saved');
+
+    expect(await api.getStock(product)).toMatchObject({ kept: false, hand: 4_000 });
+    expect(await status(api.countStock(product, { counted: 1_000, version: '' }))).toBe(400);
+    expect(await status(api.receiveStock(product, { received: 1_000, version: '' }))).toBe(400);
+
+    const now = await api.getConfig();
+    await api.saveConfig({ ...now.config, stock: true }, now.version);
+    expect(await api.getStock(product)).toMatchObject({ kept: true, hand: 4_000 });
+  });
+
+  it('stock-switch#3: a scene that turned it off opens with it off', async () => {
+    const api = createFakeApi({
+      device: { authId: () => root.client, operatorAuthId: () => null },
+      cue: null,
+      stock: 'off',
+    });
+    expect((await api.getConfig()).config.stock).toBe(false);
+    expect(await status(api.countStock(product, { counted: 1_000, version: '' }))).toBe(400);
+  });
+
+  it('stock-switch#3: a company made in the console or approved from a sign-up starts with it off, and the data set’s own keep none chosen', async () => {
+    const api = fake('', { operator: 'fake.operator' });
+    const made = await api.makeClient('tin-phat', 'Tín Phát', 'Nguyễn Thị Hoa');
+    expect(made.kind).toBe('made');
+    expect((await api.getClientSettings('tin-phat')).config.stock).toBe(false);
+    expect((await api.getClientSettings('hoa-sen')).config.stock).toBeUndefined();
+
+    const waiting = DEMO_SIGN_UPS[0];
+    expect((await api.approveSignUp(waiting.code)).kind).toBe('approved');
+    expect((await api.getClientSettings(waiting.code)).config.stock).toBe(false);
   });
 });
