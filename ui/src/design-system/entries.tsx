@@ -76,6 +76,15 @@ import { PALETTES } from './palettes';
 import { drawnLogos } from '../logoSet';
 import { ICON_SIZES, TYPE, WEIGHTS } from './tokens';
 import { ChoiceCardStates, ChoiceStates } from './Choices';
+import {
+  AmountBoxStates,
+  BarPressStates,
+  CustomerBoxStates,
+  HeldPhotosStates,
+  LineRowsStates,
+  OpenPressStates,
+  ToneBoxStates,
+} from './DeliveryStates';
 import { MenuStates } from './Menus';
 import { PhotoStates, PICTURE_ON_COLOUR } from './Photos';
 import { CameraViewStates } from './CameraStates';
@@ -2581,6 +2590,122 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'Choices',
     states: ChoiceCardStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'BarPress',
+    kind: 'Buttons',
+    description:
+      "A press of a page's bottom bar: 52 high, corners 12, words 16 at weight 700, its icon before them. The main one wears the company's colour, the plain one the office's grey, a success and a danger the status colours' solids (a success in the colour the company gave its act, where it gave one). A link where it has an address; one as wide as its words where it is `auto`, not the rest of the bar.",
+    props:
+      "tone: 'main' | 'plain' | 'success' | 'danger' · stepColour?: FlowColour | undefined · icon: ReactNode · children: string · to?: string · onClick?: () => void · disabled?: boolean | undefined · auto?: boolean",
+    useWhen: [
+      'A page with no app bar holds its acts in its own bottom bar, as the driver’s delivery.',
+    ],
+    dontUseWhen: [
+      'An act in the page or a window: that is ActionButton’s.',
+      'The bar that holds the presses: that is BottomBar’s.',
+    ],
+    instead: 'ActionButton',
+    states: BarPressStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'OpenPress',
+    kind: 'Buttons',
+    description:
+      'A press that opens what an act needs before it is made, as the driver’s "Không giao được" opens its reasons: a white row, 44 high, its icon, its words and a chevron at its end, edged and worded in a status colour, the chevron up while it is open.',
+    props:
+      'stepColour: FlowColour · icon: ReactNode · open: boolean · onToggle: () => void · children: string',
+    useWhen: [
+      'An act that asks for a choice first opens it under its own row, in a status colour.',
+    ],
+    dontUseWhen: [
+      'Content that only folds away: that is Fold’s.',
+      'An act that is made at once: that is ActionButton’s.',
+    ],
+    instead: 'Fold',
+    states: OpenPressStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'AmountBox',
+    kind: 'Text',
+    description:
+      'One sum with its label in a white box with a thin line and corners of 12: the label at the start, the sum large at the end with its figures lined up. It takes its words as props.',
+    props: 'label: string · amount: string',
+    useWhen: ['The money a driver is to collect stands alone on a delivery.'],
+    dontUseWhen: [
+      'A table’s total: that is DataTable’s.',
+      'A sum among a record’s lines: that is LineRows’ last row.',
+    ],
+    instead: 'LineRows',
+    states: AmountBoxStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'LineRows',
+    kind: 'Lists',
+    description:
+      'A list of rows each ruled above: a name in bold over its grey line, a figure at its end (a quantity, an amount). A long name wraps; a total is a last row with a name and a figure. It takes its words as props.',
+    props: 'rows: LineRow[]',
+    useWhen: [
+      'The goods of a delivery or the lines of a note are read, one row each, at every width.',
+    ],
+    dontUseWhen: [
+      'A record’s goods with prices at a computer’s width: that is RecordLines’ table.',
+      'A list of records: that is a RowList.',
+    ],
+    instead: 'RecordLines',
+    states: LineRowsStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'ToneBox',
+    kind: 'Marks',
+    description:
+      'A box that says where a record stands, in the tint of a status colour: its icon, its title in bold and a line under it; text and edge are that colour’s. A news that must be read is announced as an alert.',
+    props:
+      'stepColour: FlowColour · icon: ReactNode · title: string · line?: string | undefined · alert?: boolean · state?: string',
+    useWhen: ['A page says in a box where a record stands, in the colour of its status.'],
+    dontUseWhen: [
+      'The result of an act or a problem in a form: that is FormMessage’s.',
+      'A note where a page has nothing to show: that is NoteBlock’s.',
+    ],
+    instead: 'FormMessage',
+    states: ToneBoxStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'CustomerBox',
+    kind: 'Marks',
+    description:
+      "A person's card on a sunken ground: their round letters, their name and under it grey lines, a press at the far end. In the short look it is one row and the words are cut with dots; given acts it is drawn whole, the words wrap and the acts stand under them.",
+    props:
+      'letters: string · name: ReactNode · lines: string[] · end?: ReactNode · acts?: ReactNode',
+    useWhen: ['A delivery shows its customer: their name, where and how to reach them.'],
+    dontUseWhen: [
+      'A person beside their name in a list: that is PersonAvatar’s.',
+      'A record’s own fields: that is DetailField’s.',
+    ],
+    instead: 'PersonAvatar',
+    states: CustomerBoxStates,
+  },
+  {
+    group: 'Atoms',
+    name: 'HeldPhotos',
+    kind: 'Marks',
+    description:
+      'The photos a person holds before sending them: the one shown drawn whole at 16 to 9 with a round remove press at its corner, the others as 64-px squares, each pressed to be drawn whole and with a remove press of its own, and a grey caption under all. It takes its words as props.',
+    props:
+      'photos: HeldPhoto[] · shown: HeldPhoto · onShow: (id: string) => void · onRemove: (id: string) => void · alt: string · thumb: (place: number) => string · remove: string · caption: string',
+    useWhen: ['A driver reads their photos again before the delivery is reported.'],
+    dontUseWhen: [
+      'A person’s photo to keep: that is PhotoPreview’s.',
+      'A photo that was sent, read in a record: that is an image.',
+    ],
+    instead: 'PhotoPreview',
+    states: HeldPhotosStates,
   },
   {
     group: 'Molecules',
