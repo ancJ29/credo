@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"credo/c-storage/internal/sqlitedb"
 
@@ -616,5 +617,66 @@ func TestPutManyThatFailsChangesNothing(t *testing.T) {
 	}
 	if _, err := s.PutMany(ctx, "svc", twoWrites(&Precondition{Absent: true}, nil)); err == nil || errors.Is(err, ErrMoved) {
 		t.Errorf("a call with no tag to read = %v, want the store's error", err)
+	}
+}
+
+// The heartbeat is one row of a table of its own, rewritten at each beat, and a commit the status
+// names; no record and no list shows it.
+func TestBeatWritesOneRowEachTimeAndNotesTheCommit(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	if _, ok := s.LastWrite(); ok {
+		t.Fatal("a new store names a last write before any commit")
+	}
+	day := time.Date(2026, 12, 22, 7, 0, 0, 0, time.UTC)
+	for i := range 3 {
+		at := day.Add(time.Duration(i) * 24 * time.Hour)
+		if err := s.Beat(ctx, at); err != nil {
+			t.Fatalf("Beat %d: %v", i, err)
+		}
+		var rows int
+		var got string
+		if err := s.db.QueryRow(`SELECT count(*), max(at) FROM heartbeat`).Scan(&rows, &got); err != nil || rows != 1 || got != at.Format(time.RFC3339Nano) {
+			t.Errorf("after beat %d: %d rows, at %q, %v; want one row at %s", i, rows, got, err, at.Format(time.RFC3339Nano))
+		}
+		if _, ok := s.LastWrite(); !ok {
+			t.Errorf("beat %d was not noted as a commit", i)
+		}
+	}
+	var records int
+	if err := s.db.QueryRow(`SELECT (SELECT count(*) FROM records) + (SELECT count(*) FROM list_tags)`).Scan(&records); err != nil || records != 0 {
+		t.Errorf("the heartbeat left %d records or lists, %v; want none", records, err)
+	}
+	if _, _, err := s.Get(ctx, "svc", "heartbeat"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a record named heartbeat reads %v, want ErrNotFound", err)
+	}
+}
+
+func TestBeatFailsWhereItsTableIsGone(t *testing.T) {
+	s := open(t)
+	if _, err := s.db.Exec(`DROP TABLE heartbeat`); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	if err := s.Beat(context.Background(), time.Now()); err == nil {
+		t.Error("Beat without its table succeeded")
+	}
+	if _, ok := s.LastWrite(); ok {
+		t.Error("a failed beat was noted as a commit")
+	}
+}
+
+// A file at version 3, the records' own, is carried to 4 with the heartbeat's table, its records kept.
+func TestAVersionThreeFileStepsUpWithTheHeartbeatTable(t *testing.T) {
+	path := older(t, 3, `CREATE TABLE services (code TEXT NOT NULL PRIMARY KEY, hashed_access_key TEXT NOT NULL) STRICT;
+CREATE TABLE records (service_code TEXT NOT NULL, key TEXT NOT NULL, tag TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (service_code, key)) STRICT;
+CREATE TABLE list_tags (service_code TEXT NOT NULL, prefix TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY (service_code, prefix)) STRICT;`,
+		`INSERT INTO records VALUES ('svc', 'a.1', '01ARZ3NDEKTSV4RRFFQ69G5FAV', '{"n":1}');`)
+	s := carried(t, path)
+	data, _, err := s.Get(context.Background(), "svc", "a.1")
+	if err != nil || string(data) != `{"n":1}` {
+		t.Errorf("the record reads %s, %v", data, err)
+	}
+	if err := s.Beat(context.Background(), time.Now()); err != nil {
+		t.Errorf("Beat on a carried file: %v", err)
 	}
 }

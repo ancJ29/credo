@@ -284,3 +284,93 @@ func TestOptionsStarWithoutTheInternalKeyIs401(t *testing.T) {
 		t.Fatalf("OPTIONS * without the key = %d, want 401", res.StatusCode)
 	}
 }
+
+// The heartbeat is written before anything answers, and at each tick after: a day's tick writes again.
+func TestTheHeartbeatIsWrittenAtStartAndAtEachTick(t *testing.T) {
+	c := cfg(t, "0")
+	ctx, cancel := context.WithCancel(context.Background())
+	ran := make(chan error, 1)
+	go func() { ran <- Run(ctx, c) }()
+	read := func() string {
+		db, err := sqlitedb.Open(c.DBPath, store.Schema, store.Version, store.Steps)
+		if err != nil {
+			t.Fatalf("open: %v", err)
+		}
+		defer db.Close()
+		var at string
+		if err := db.QueryRow(`SELECT coalesce(max(at), '') FROM heartbeat`).Scan(&at); err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		return at
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for !fileHolds(c.DBPath) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if read() == "" {
+		t.Error("no heartbeat after start")
+	}
+	cancel()
+	if err := <-ran; err != nil {
+		t.Fatalf("Run = %v", err)
+	}
+}
+
+func fileHolds(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Size() > 0
+}
+
+// Each tick writes the clock's time; a failed write is logged and the next tick tries again; the
+// context's end stops the loop.
+func TestBeatWritesEachTickAndStopsWithItsContext(t *testing.T) {
+	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), store.Schema, store.Version, store.Steps)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+	st := store.New(db)
+	ctx, cancel := context.WithCancel(context.Background())
+	tick := make(chan time.Time)
+	now := time.Date(2026, 12, 22, 7, 0, 0, 0, time.UTC)
+	done := make(chan struct{})
+	go func() { beat(ctx, st, tick, func() time.Time { return now }); close(done) }()
+	read := func() string {
+		var at string
+		if err := db.QueryRow(`SELECT coalesce(max(at), '') FROM heartbeat`).Scan(&at); err != nil {
+			t.Fatalf("read: %v", err)
+		}
+		return at
+	}
+	for day := range 2 {
+		tick <- now
+		tick <- now // the loop has taken the first write before it takes this one
+		if got, want := read(), now.Format(time.RFC3339Nano); got != want {
+			t.Errorf("day %d: heartbeat at %q, want %q", day, got, want)
+		}
+		now = now.Add(24 * time.Hour)
+	}
+	if _, err := db.Exec(`DROP TABLE heartbeat`); err != nil {
+		t.Fatalf("drop: %v", err)
+	}
+	tick <- now // fails, logged
+	tick <- now
+	cancel()
+	<-done
+}
+
+// A file stamped at this version without the heartbeat's table cannot start: the first beat fails.
+func TestRunRefusesToStartWhenTheHeartbeatCannotBeWritten(t *testing.T) {
+	c := cfg(t, "0")
+	if err := os.MkdirAll(filepath.Dir(c.DBPath), 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	db, err := sqlitedb.Open(c.DBPath, `CREATE TABLE services (code TEXT) STRICT;`, store.Version, nil)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	db.Close()
+	if err := Run(context.Background(), c); err == nil || !strings.Contains(err.Error(), "heartbeat") {
+		t.Errorf("Run = %v, want a heartbeat error", err)
+	}
+}

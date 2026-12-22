@@ -200,6 +200,47 @@ func TestASweepTheDatabaseRefusesIsAnError(t *testing.T) {
 	}
 }
 
+// The heartbeat is one row, rewritten at each beat, in a table of its own that no feed reads, made
+// when a file made before it has none.
+func TestBeatWritesOneRowAtEachBeatAndShowsInNoFeed(t *testing.T) {
+	s, db := newStore(t)
+	ctx := context.Background()
+	day := time.Date(2026, 12, 22, 7, 0, 0, 0, time.UTC)
+	for i := range 3 {
+		at := day.Add(time.Duration(i) * 24 * time.Hour)
+		if err := s.Beat(ctx, at); err != nil {
+			t.Fatalf("Beat %d: %v", i, err)
+		}
+		var rows int
+		var got string
+		if err := db.QueryRow(`SELECT count(*), max(at) FROM heartbeat`).Scan(&rows, &got); err != nil || rows != 1 || got != FormatTime(at) {
+			t.Errorf("after beat %d: %d rows at %q, %v; want one at %q", i, rows, got, err, FormatTime(at))
+		}
+	}
+	var entries int
+	if err := db.QueryRow(`SELECT count(*) FROM activities`).Scan(&entries); err != nil || entries != 0 {
+		t.Errorf("the heartbeat left %d entries, %v; want none", entries, err)
+	}
+	page, err := s.ByActor(ctx, "acme", "emp-1", "", 10)
+	if err != nil || len(page.Activities) != 0 {
+		t.Errorf("a feed shows %d entries, %v; want none", len(page.Activities), err)
+	}
+}
+
+func TestABeatTheDatabaseRefusesIsAnError(t *testing.T) {
+	s, db := newStore(t)
+	if _, err := db.Exec(`CREATE TABLE heartbeat (x TEXT)`); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := s.Beat(context.Background(), time.Now()); err == nil {
+		t.Fatal("a beat against a table of another shape reported success")
+	}
+	db.Close()
+	if err := s.Beat(context.Background(), time.Now()); err == nil {
+		t.Fatal("a beat against a closed database reported success")
+	}
+}
+
 // Two clocks: the feed sorts by insert time and retention runs from the
 // caller's stamp. A backdated entry must still be seen by a reader who has
 // paged past older ids, and must expire on its own stamp.
