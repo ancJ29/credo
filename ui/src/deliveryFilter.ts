@@ -1,9 +1,4 @@
-import {
-  type DeliveryRequest,
-  FLOW_KINDS,
-  type FlowConfig,
-  statusOf,
-} from '@credo/shared';
+import { type DeliveryRequest, FLOW_KINDS, type FlowConfig, statusOf } from '@credo/shared';
 import { readState, textOf, writeState } from './addressState';
 import { customerKeyOf } from './listChoices';
 import type { KeptList, ListKeep } from './listKeep';

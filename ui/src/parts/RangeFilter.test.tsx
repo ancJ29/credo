@@ -43,7 +43,7 @@ describe('RangeFilter', () => {
       'vi',
     );
     fireEvent.click(screen.getByLabelText('Ngày đặt'));
-    const day = async (name: string) => (await screen.findByRole('button', { name })) as HTMLButtonElement;
+    const day = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
     expect((await day('9 tháng 12 2026')).disabled).toBe(true);
     expect((await day('10 tháng 12 2026')).disabled).toBe(false);
   });

@@ -26,9 +26,7 @@ describe('the delivery notes’ choices', () => {
 
   it('name no walk-in where no note is a walk-in’s, and no choice where no note is read', () => {
     expect(
-      noteChoices([one], DEFAULT_FLOW, String, t).customer.some(
-        ({ value }) => value === WALK_IN,
-      ),
+      noteChoices([one], DEFAULT_FLOW, String, t).customer.some(({ value }) => value === WALK_IN),
     ).toBe(false);
     const none = noteChoices([], DEFAULT_FLOW, String, t);
     expect([none.driver, none.customer]).toEqual([[], []]);

@@ -146,8 +146,7 @@ export function DeliveriesPage(page: PageProps) {
     { driver: criteria.driver, customer: criteria.customer },
     {
       customer: (id) => customers.data?.records.find(({ record }) => record.id === id)?.record.name,
-      driver: (id) =>
-        staff.data?.people.find(({ employee }) => employee.id === id)?.employee.name,
+      driver: (id) => staff.data?.people.find(({ employee }) => employee.id === id)?.employee.name,
     },
   );
   const filters = noteBarFilters(criteria, choices, t, state.narrow);

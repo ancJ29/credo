@@ -20,9 +20,9 @@ describe('the choices a list draws from its records', () => {
     expect(driverChoices(drivers, '').map(({ label }) => label)).toEqual(['An', 'Bình']);
     expect(driverChoices(drivers, 'd-1')).toHaveLength(2);
     expect(driverChoices(drivers, 'd-9').at(-1)).toEqual({ value: 'd-9', label: 'd-9' });
-    expect(driverChoices(drivers, 'd-9', () => 'Chín').find(({ value }) => value === 'd-9')).toEqual(
-      { value: 'd-9', label: 'Chín' },
-    );
+    expect(
+      driverChoices(drivers, 'd-9', () => 'Chín').find(({ value }) => value === 'd-9'),
+    ).toEqual({ value: 'd-9', label: 'Chín' });
     expect(driverChoices([], '')).toEqual([]);
   });
 

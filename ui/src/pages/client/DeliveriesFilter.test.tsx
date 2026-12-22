@@ -114,7 +114,7 @@ describe('the delivery notes’ filter bar', () => {
     expect(within(sheet).queryByText(words.notesBar.driver)).toBeNull();
     expect(within(sheet).queryByText(words.notesBar.customer)).toBeNull();
     expect(
-      (within(sheet).getByRole('button', { name: words.notesBar.filterNone }) as HTMLButtonElement)
+      within(sheet).getByRole<HTMLButtonElement>('button', { name: words.notesBar.filterNone })
         .disabled,
     ).toBe(true);
   });
@@ -141,7 +141,11 @@ describe('the delivery notes’ filter bar', () => {
     const first = addDays(DEMO_TODAY, -6);
     open(deliveriesAddress(first, DEMO_TODAY));
     await screen.findByLabelText(words.orders.sendDay);
-    await choose(user, await screen.findByRole('combobox', { name: words.notesBar.driver }, SLOW), NAM);
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.notesBar.driver }, SLOW),
+      NAM,
+    );
     await waitFor(() => expect(address()).toContain('f='));
     expect(address()).toContain(`day=${first}`);
     expect(address()).toContain(`to=${DEMO_TODAY}`);
