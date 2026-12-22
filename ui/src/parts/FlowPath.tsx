@@ -9,9 +9,10 @@ import {
   statusTurn,
   statusWord,
 } from '@credo/shared';
-import { Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Fold } from '../components/atoms/Fold';
 import { StatusButton } from '../components/atoms/ActionButton';
 import { STATUS_COLOUR, StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -107,7 +108,25 @@ export function FlowPath({
   const press = (_step: FlowStep, key: 'flow.path.press' | 'flow.path.pressAny', name: string) =>
     t(key, { button: name });
 
-  const how = (step: FlowStep) => (
+  const how = (step: FlowStep) => {
+    const lines = howLines(step);
+    const count =
+      step.how.buttons.length +
+      (step.how.buttons.length === 0 && step.led && actOf(step) !== undefined ? 1 : 0) +
+      (step.how.rules.length > 0 ? 1 : 0);
+    // on a phone the lines sit behind a fold of their own, its line their count; nothing where there are none
+    return phone && count > 0 ? (
+      <Fold ruled title={t('flow.path.how')} line={t('flow.path.howCount', { count })}>
+        <Stack gap="xs" pb="xs">
+          {lines}
+        </Stack>
+      </Fold>
+    ) : (
+      lines
+    );
+  };
+
+  const howLines = (step: FlowStep) => (
     <>
       {step.how.buttons.map(({ button, anywhere }) => (
         <Text key={button} {...TYPE.caption}>

@@ -22,7 +22,9 @@ import {
   userMenuRow,
   versionButton,
   WIDTHS,
+  leaveStep,
   unfold,
+  unfoldRights,
 } from '../support';
 
 /**
@@ -341,6 +343,9 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   await at('26-settings-staff');
 
+  // Kho's step (a phone's full screen) is shut with its "Done" before the next row's section is opened.
+  await leaveStep(page, words.parts.done);
+
   // 27. A position opened: its staff and customer rights as two framed boxes, the other three records as one table from 1280 (a position's cell is the three-way choice, each icon named by
   // its words, which does not fit a column at 768) and as folded rows at 768 and on a phone. Opening a row closes the one open, so Kho's removal message goes with it.
   await unfold(page, words.setup.positions);
@@ -353,10 +358,12 @@ async function walk(page: Page, language: Language, width: number) {
       exact: true,
     }),
   ).toBeVisible();
-  // every right is a tick in its feature's box at every width
-  await expect(
-    page.getByRole('heading', { level: 4, name: words.permissions.area.orders, exact: true }),
-  ).toBeVisible();
+  // every right is a tick in its feature's box at every width; on a phone each box is a closed fold in the step, opened here
+  if (width >= WIDTHS.tablet)
+    await expect(
+      page.getByRole('heading', { level: 4, name: words.permissions.area.orders, exact: true }),
+    ).toBeVisible();
+  await unfoldRights(page, words.permissions.area.orders);
   await expect(
     page.getByRole('checkbox', { name: words.permissions.orders_canView, exact: true }),
   ).toBeVisible();

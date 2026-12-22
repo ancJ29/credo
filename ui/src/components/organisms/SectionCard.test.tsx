@@ -1,5 +1,6 @@
 import { MantineProvider } from '@mantine/core';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { atWidth } from '../../../tests/width';
 import { RecordSections, SectionCard } from './SectionCard';
@@ -143,11 +144,22 @@ describe('SectionCard', () => {
   describe('given `fold`, on a phone', () => {
     const drawn = (
       inside: boolean,
-      props: { editing?: boolean; line?: string; id?: string | true },
+      props: {
+        editing?: boolean;
+        folding?: boolean;
+        failed?: boolean;
+        line?: string;
+        id?: string | true;
+      },
     ) => {
       atWidth('phone');
       const card = (
-        <SectionCard fold={props.id ?? 'contacts'} line={props.line} title="Contact">
+        <SectionCard
+          fold={props.id ?? 'contacts'}
+          failed={props.failed}
+          line={props.line}
+          title="Contact"
+        >
           <p>Inside</p>
         </SectionCard>
       );
@@ -156,6 +168,7 @@ describe('SectionCard', () => {
           {inside ? (
             <RecordSections
               editing={props.editing ?? false}
+              foldEditing={props.folding}
               keptOpen={['note']}
               nothing="Nothing yet"
             >
@@ -185,6 +198,20 @@ describe('SectionCard', () => {
       drawn(true, { editing: true, line: 'Held' });
       expect(press()).toBeNull();
       expect(screen.getByText('Inside')).toBeTruthy();
+    });
+
+    it('while editing, told to fold the edit, it stays folded until pressed', async () => {
+      drawn(true, { editing: true, folding: true, line: 'Held' });
+      expect(press()?.getAttribute('aria-expanded')).toBe('false');
+      await userEvent.click(press()!);
+      expect(press()?.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('while the edit is folded, a section told `failed` is open, and the person may close it', async () => {
+      drawn(true, { editing: true, folding: true, failed: true, line: 'Held' });
+      expect(press()?.getAttribute('aria-expanded')).toBe('true');
+      await userEvent.click(press()!);
+      expect(press()?.getAttribute('aria-expanded')).toBe('false');
     });
 
     it('open where a save changed it, by its id', () => {

@@ -1,11 +1,10 @@
 import type { Language } from '@credo/shared';
-import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { Caption } from '../components/atoms/Caption';
 import { FormMessage } from '../components/molecules/FormMessage';
 import type { MadeKind } from '../copies';
 import { shownDay } from '../day';
-import { TYPE } from '../design-system/tokens';
 
 /**
  * How far a page has read the days a kind filed by the day it was made may hold (`useMadeDays`), in one line
@@ -55,8 +54,10 @@ export function MadeDays({
     );
   }
   return (
-    <Text {...TYPE.caption} c="dimmed" role="status">
-      {readFrom === null ? t('madeDays.growingNone') : t('madeDays.growing', { noun, day })}
-    </Text>
+    <div role="status">
+      <Caption>
+        {readFrom === null ? t('madeDays.growingNone') : t('madeDays.growing', { noun, day })}
+      </Caption>
+    </div>
   );
 }

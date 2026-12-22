@@ -211,6 +211,12 @@ describe('the products’ list, drawn as the customers’ list is', () => {
       // the page opens editing: boxes and no "Sửa", a way out
       await screen.findByRole('heading', { level: 2, name: first.name });
       expect(address()).toBe(`/products/${first.id}`);
+      // on a phone the edited page keeps its sections folded: a press opens the one with the unit
+      if (width === 'phone') {
+        await user.click(
+          await screen.findByRole('button', { name: words.lists.products.unitPrice }),
+        );
+      }
       expect(
         await screen.findByRole('textbox', { name: starting(words.lists.columns.unit) }),
       ).toBeTruthy();
@@ -348,6 +354,11 @@ describe('a product’s page, read first', () => {
 
     for (const width of ['rows', 'phone', 'rows', 'wide'] as const) {
       act(() => atWidth(width));
+      // the edited page keeps its sections folded on a phone: a press opens the one with the name
+      if (width === 'phone') {
+        await user.click(screen.getByRole('button', { name: words.lists.products.basic }));
+        await screen.findByRole('textbox', { name: starting(words.lists.columns.name) });
+      }
       expect(nameBox().value).toBe(typed);
       expect(screen.getByTestId('save-bar')).toBeTruthy();
     }

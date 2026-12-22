@@ -131,6 +131,7 @@ const PHONE_STATES = new Set([
   'First time, on a phone',
   'Folded, on a phone',
   'Folded on a phone',
+  'Open, on a phone',
 ]);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */

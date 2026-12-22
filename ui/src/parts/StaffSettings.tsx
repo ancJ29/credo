@@ -187,6 +187,7 @@ function UnitList({
             }
             againstBase={base !== undefined && (kind === 'departments' || departments.length === 0)}
             label={draft.name || title}
+            fold
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}
           />
@@ -370,6 +371,7 @@ export function StaffForm({
                     <PermissionEditor
                       kind="department"
                       label={t('setup.baseRow')}
+                      fold
                       layer={base}
                       onChange={setBase}
                     />

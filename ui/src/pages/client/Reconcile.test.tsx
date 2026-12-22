@@ -130,7 +130,7 @@ describe('the day’s end in Delivery requests', () => {
     const request = DEMO_DELIVERIES.find((one) => one.day === later)!;
     openApp(dayOf(request.driver, later), { as: LAN });
     await driverDay(request.driver.name);
-    expect(await screen.findByText(words.reconcile.notYet)).toBeTruthy();
+    expect((await screen.findByText(words.reconcile.notYet)).getAttribute('data-size')).toBe('sm');
     expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
     expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();
   });
@@ -214,7 +214,9 @@ describe('a driver’s day opened', () => {
     openApp(dayOf(NAM), { as: LAN });
 
     await driverDay('Đặng Hoài Nam');
-    expect(await screen.findByText(words.reconcile.noDelivered)).toBeTruthy();
+    expect((await screen.findByText(words.reconcile.noDelivered)).getAttribute('style')).toContain(
+      'italic',
+    );
     expect(await cardOf(words.reconcile.waitingHead.split(' · ')[0])).toBeTruthy();
     expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
       deliveriesAddress(DEMO_TODAY),

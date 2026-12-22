@@ -3,7 +3,7 @@
   --day-h: var(--credo-press);
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--mantine-spacing-xs);
   width: 100%;
 }
 
@@ -12,21 +12,6 @@
     --day-h: 40px;
     width: auto;
   }
-}
-
-.step {
-  display: grid;
-  flex: none;
-  place-items: center;
-  box-sizing: border-box;
-  width: var(--day-h);
-  height: var(--day-h);
-  padding: 0;
-  border: 1px solid var(--credo-border-strong);
-  border-radius: 10px;
-  background: var(--credo-surface);
-  color: var(--credo-text);
-  cursor: pointer;
 }
 
 .box {
@@ -45,7 +30,7 @@
   height: var(--day-h);
   min-height: var(--day-h);
   border-color: var(--credo-border-strong);
-  border-radius: 10px;
+  border-radius: var(--mantine-radius-md);
   color: var(--credo-text);
   font-size: var(--mantine-font-size-md);
   font-weight: var(--credo-weight-emphasis);

@@ -1257,7 +1257,7 @@ describe('Gallery', () => {
     const { spacing, widths, icons, corners, shadows, formats } = GUIDELINE.values;
     const tables = [
       [spacing, Object.keys(SPACING), 5],
-      [widths, Object.keys(WIDTHS), 11],
+      [widths, Object.keys(WIDTHS), 13],
       [icons, Object.keys(ICON_SIZES), 5],
       [corners, Object.keys(RADII), 5],
       [shadows, ['lg', 'xl'], 2],

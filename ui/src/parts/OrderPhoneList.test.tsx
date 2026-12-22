@@ -20,7 +20,7 @@ const row = (key: string, more: Partial<OrderRow> = {}): OrderRow => ({
   key,
   to: `/orders/${key}`,
   name: `Customer ${key}`,
-  line: `DH-${key} · Driver`,
+  line: [`DH-${key}`, 'Driver'],
   total: '1,000 VND',
   badge: <span data-status="confirmed">New</span>,
   ...more,
@@ -93,6 +93,7 @@ describe('OrderPhoneList', () => {
     expect(links.map((one) => one.getAttribute('href'))).toEqual(['/orders/a', '/orders/b']);
     expect(links[0].textContent).toContain('Customer a');
     expect(links[0].textContent).toContain('DH-a · Driver');
+    expect(links[0].querySelectorAll('span[class*=part]')).toHaveLength(2);
     expect(links[0].textContent).toContain('1,000 VND');
     expect(within(links[0]).getByText('New').closest('[data-status]')).toBeTruthy();
     expect(screen.getAllByRole('region')).toHaveLength(2);

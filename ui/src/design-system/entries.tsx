@@ -33,6 +33,9 @@ import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { Caption } from '../components/atoms/Caption';
+import { CardFrame } from '../components/atoms/CardFrame';
+import { StepPress } from '../components/atoms/StepPress';
+import { ToneFrame } from '../components/atoms/ToneFrame';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
@@ -464,6 +467,28 @@ function FieldLabelSample() {
 function CaptionSample({ italic }: { italic?: boolean }) {
   const { t } = useTranslation();
   return <Caption italic={italic}>{t('staff.colPhone')}</Caption>;
+}
+
+/** The tone box in a colour, with no colour, and the card frame and step press around the dictionary's words. */
+function ToneFrameSample({ colour }: { colour?: 'success' | 'danger' }) {
+  const { t } = useTranslation();
+  return (
+    <ToneFrame {...(colour === undefined ? {} : { tone: colour })}>{t('staff.colPhone')}</ToneFrame>
+  );
+}
+
+function CardFrameSample() {
+  const { t } = useTranslation();
+  return <CardFrame label={t('staff.colPhone')}>{t('staff.colPhone')}</CardFrame>;
+}
+
+function StepPressSample() {
+  const { t } = useTranslation();
+  return (
+    <StepPress label={t('orders.dayBefore')} onClick={() => undefined}>
+      {'‹'}
+    </StepPress>
+  );
 }
 
 /** The detail field with a value, and with none. */
@@ -1047,7 +1072,7 @@ export const ENTRIES: Entry[] = [
     name: 'FlowView',
     kind: 'Text',
     description:
-      'A company’s statuses, read only, each kind (orders, delivery requests) drawn as a numbered path: the kind’s icon and name, its steps from 1 top to bottom, and at each step how a record gets there (the buttons that land there, named by the company where it named them, and every rule that leads there), what reaching it does to the other kind (an arrow, the other kind’s icon and a badge), what the code always does there (in grey) and where the goods are (a small framed word, only where they are set aside or taken out). The kind’s other ends stand under a dashed line as exits, with a ×. A stage whose steps may all be pressed to each other says so once at the foot of the card; a stage with a way missing says at each step where a press moves it. From 1200 two cards a row, below it one under another; on a phone each card is a record’s register row. A company that set nothing is told it uses credo’s default. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given (the path itself is FlowPath, which the editor draws too).',
+      'A company’s statuses, read only, each kind (orders, delivery requests) drawn as a numbered path: the kind’s icon and name, its steps from 1 top to bottom, and at each step how a record gets there (the buttons that land there, named by the company where it named them, and every rule that leads there), what reaching it does to the other kind (an arrow, the other kind’s icon and a badge), what the code always does there (in grey) and where the goods are (a small framed word, only where they are set aside or taken out). The kind’s other ends stand under a dashed line as exits, with a ×. A stage whose steps may all be pressed to each other says so once at the foot of the card; a stage with a way missing says at each step where a press moves it. From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time, each card a record’s register row, and a step’s “When pressed” lines stand in a closed fold whose line counts them. A company that set nothing is told it uses credo’s default. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given (the path itself is FlowPath, which the editor draws too).',
     props:
       'config: FlowConfig · keys?: boolean · departments?: readonly TurnDepartment[] · stockKept?: boolean',
     useWhen: [
@@ -1437,6 +1462,7 @@ export const ENTRIES: Entry[] = [
       'IconAction',
       'PhoneInput',
       'Placeholder',
+      'Caption',
     ],
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
@@ -1601,6 +1627,47 @@ export const ENTRIES: Entry[] = [
       { name: 'A caption', node: <CaptionSample /> },
       { name: 'Italic', node: <CaptionSample italic /> },
     ],
+  },
+  {
+    group: 'Atoms',
+    name: 'ToneFrame',
+    kind: 'Layout',
+    description:
+      "A box in a status colour's three values (`--tone-bg`, `--tone-edge`, `--tone-ink`), which the stylesheet of the `className` given reads; given none, or a name that is not a colour, it sets none and the stylesheet's own fallback shows; its `data` marks are kept on the box for a reader of the page.",
+    props:
+      "tone?: FlowColour · className?: string · role?: 'status' | 'note' · data?: Record<`data-${string}`, string> · children: ReactNode",
+    useWhen: ['A line or a note is drawn in one status colour (a gap, a closed day, a warning).'],
+    dontUseWhen: ['A badge or a button of a status: that is StatusBadge or ActionButton.'],
+    instead: 'StatusBadge',
+    states: [
+      { name: 'Success', node: <ToneFrameSample colour="success" /> },
+      { name: 'Danger', node: <ToneFrameSample colour="danger" /> },
+      { name: 'No colour', node: <ToneFrameSample /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'CardFrame',
+    kind: 'Layout',
+    description:
+      'The frame of a card of rows: a white section with a thin line and rounded corners, named for a reader of the page by its `label`.',
+    props: 'label: string · children: ReactNode',
+    useWhen: ['A card of rows or links needs its frame.'],
+    dontUseWhen: ["A record's section: that is SectionCard."],
+    instead: 'SectionCard',
+    states: [{ name: 'A card', node: <CardFrameSample /> }],
+  },
+  {
+    group: 'Atoms',
+    name: 'StepPress',
+    kind: 'Button',
+    description:
+      "A square press with an icon alone (the day control's back and forward), named for a screen reader by its `label`; its size is the `--day-h` its parent sets.",
+    props: 'label: string · onClick: () => void · children: ReactNode',
+    useWhen: ['The day control moves a day back or forward.'],
+    dontUseWhen: ['Any act with words: that is ActionButton.'],
+    instead: 'ActionButton',
+    states: [{ name: 'A press', node: <StepPressSample /> }],
   },
   {
     group: 'Atoms',
@@ -2070,9 +2137,9 @@ export const ENTRIES: Entry[] = [
     name: 'Fold',
     kind: 'Forms',
     description:
-      "A folded block, closed until a press opens it: its title, which names the press, and, where it is given, a grey line naming what it holds, which describes it, over what is inside. The press is the whole head (44 px tall at least) with a chevron at its end that turns when it is open; it holds `aria-expanded` and `aria-controls`. The line stays under the title while open, so the head does not shrink under the finger, unless the fold is told by `once` that what is inside is the one fact its line already says whole: then the line is drawn only while closed, and an open row says it once. What is inside is hidden from the keyboard and the reader while closed; with Mantine 9's `Collapse` it stays in the tree, hidden in a React `Activity`, so its state is kept and its effects stop: a part inside that loads its own data waits for the first opening. `titleProps` sets the title's text style (a section's row title) and `danger` draws it in the danger tone; `lineEmpty` sets the line in italic (nothing held); a fold is a row across the full width with a thin line above and below it and no frame (`ruled` is a row of a list: a line under it only, the next row’s line being its top); `open` forces it open while the screen needs every box seen (an edited record), shown as a plain title with no arrow, no press and no line, and the leave of that returns it to what the person last chose; `startOpen` opens it as it is first drawn. Given `call` (a link or a press of 44 px, the call of the number the line says) while the row is closed with its line, it stands in the row beside the chevron, outside the press, which it never nests in.",
+      "A folded block, closed until a press opens it: its title, which names the press, and, where it is given, a grey line naming what it holds, which describes it, over what is inside. The press is the whole head (44 px tall at least) with a chevron at its end that turns when it is open; it holds `aria-expanded` and `aria-controls`. The line stays under the title while open, so the head does not shrink under the finger, unless the fold is told by `once` that what is inside is the one fact its line already says whole: then the line is drawn only while closed, and an open row says it once. What is inside is hidden from the keyboard and the reader while closed; with Mantine 9's `Collapse` it stays in the tree, hidden in a React `Activity`, so its state is kept and its effects stop: a part inside that loads its own data waits for the first opening. `titleProps` sets the title's text style (a section's row title) and `danger` draws it in the danger tone; `lineEmpty` sets the line in italic (nothing held); a fold is a row across the full width with a thin line above and below it and no frame (`ruled` is a row of a list: a line under it only, the next row’s line being its top); `open` forces it open while the screen needs every box seen (an edited record), shown as a plain title with no arrow, no press and no line, and the leave of that returns it to what the person last chose; `startOpen` opens it as it is first drawn; `reveal` opens it the moment it turns true (a box inside is refused) and the person may close it again, so a section that is opened stays as chosen. Given `call` (a link or a press of 44 px, the call of the number the line says) while the row is closed with its line, it stands in the row beside the chevron, outside the press, which it never nests in.",
     props:
-      'title: string · line?: string · lineEmpty?: boolean · titleProps?: TextProps · danger?: boolean · open?: boolean · startOpen?: boolean · ruled?: boolean · once?: boolean · call?: ReactNode · children: ReactNode',
+      'title: string · line?: string · lineEmpty?: boolean · titleProps?: TextProps · danger?: boolean · open?: boolean · startOpen?: boolean · reveal?: boolean · ruled?: boolean · once?: boolean · call?: ReactNode · children: ReactNode',
     useWhen: [
       'A form asks a few fields always and keeps the rest for those who need them: fold the rest and say in its line what it holds.',
     ],
@@ -2129,7 +2196,7 @@ export const ENTRIES: Entry[] = [
     name: 'RightsBox',
     kind: 'Lists',
     description:
-      "One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high (36 px from 1200); a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash in a pale box, not a filled one, so that it does not read as granted. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. Where the box has more than one right and `onPressAll` is given, a tick stands before the title, in the title's row, the title being its label: ticked where every right is, empty where none is, else a dash (a pale one where none is allowed for sure and some right depends on the department); `all` is its accessible name, and a press calls `onPressAll` once, the screen deciding what the whole box stores. `fold` (opt-in, a phone only) draws the box as one closed ruled `Fold` row, the box's title its head and, as its grey line, the short words of the rights `shown` gives (\"Không có quyền\" where none), the orange dot on its head where any right is dotted; the ticks, the tick before the title left out, are inside, for a box read; without it, or off a phone, the box is drawn as before.",
+      "One feature's rights as a framed box: its title, a first row of rights (see, add, change, delete, those the feature has) and a second row of the feature's other rights, `box` read from the catalogue. Every right is one tick with its short word, the row wrapping where it does not fit and, on a phone, two equal columns each 44 px high (36 px from 1200); a tick's accessible name is the right's whole name. `shown` says what each right comes to here: ticked, not, or `undefined` where a position's departments differ, drawn as a dash in a pale box, not a filled one, so that it does not read as granted. A right this level sets differently from the level above carries an orange dot (`dotted`), and `differs` is the dot's words for a reader of the screen. A press (`onPress`) turns the tick over; the screen decides what it stores. `reading` draws the ticks disabled. `needs` gives the line of a right granted while the one it needs is refused, drawn at the box's foot in the warning tone and tied to its control. Where the box has more than one right and `onPressAll` is given, a tick stands before the title, in the title's row, the title being its label: ticked where every right is, empty where none is, else a dash (a pale one where none is allowed for sure and some right depends on the department); `all` is its accessible name, and a press calls `onPressAll` once, the screen deciding what the whole box stores. `fold` (opt-in, a phone only) draws the box as one closed ruled `Fold` row, the box's title its head and, as its grey line, the short words of the rights `shown` gives (\"Không có quyền\" where none), the orange dot on its head where any right is dotted; the ticks are inside, and a box that is edited has the tick before the title heading them, with its words, where it is left out of the head; without it, or off a phone, the box is drawn as before.",
     props:
       'box: BoxRights · shown: (id: PermissionId) => boolean | undefined · dotted: (id: PermissionId) => boolean · reading?: boolean · differs: string · onPress: (id: PermissionId) => void · needs: (id: PermissionId) => string | undefined · all?: string · onPressAll?: () => void · fold?: boolean',
     useWhen: [
@@ -2350,7 +2417,7 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
+      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). On a phone, open draws what it holds as a full-screen step instead (the row's name its title, `Done` at its foot closing it), nothing saved by it; from 768 it stays under the row. The row says only whether it is open; the screen holds that.",
     props:
       "name: string · /** A department's colour slot (1 to 9): its name is drawn in the colour the department has on every other screen. */ · slot?: number · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode",
     useWhen: [
@@ -2884,9 +2951,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      "A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited, open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `call` (the words and the `tel:` address of the number the line says), the folded row draws a call glyph beside its chevron (`Fold`). Given `once` too, the row holds one fact that its `line` already says whole (a note): the line is drawn only while the row is folded, so an open row says it once.",
+      "A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited (unless `RecordSections` folds the edit, then it is closed until pressed, and a section whose box is refused, `failed`, opens and stays as chosen), open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `call` (the words and the `tel:` address of the number the line says), the folded row draws a call glyph beside its chevron (`Fold`). Given `once` too, the row holds one fact that its `line` already says whole (a note): the line is drawn only while the row is folded, so an open row says it once.",
     props:
-      'icon?: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · bare?: boolean · fold?: string | true · line?: string · once?: boolean · call?: Call',
+      'icon?: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · bare?: boolean · fold?: string | true · line?: string · once?: boolean · call?: Call · failed?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",

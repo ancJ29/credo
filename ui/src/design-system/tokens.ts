@@ -41,6 +41,10 @@ export const WIDTHS = {
   field: 420,
   amount: 320,
   date: 240,
+  /** A box for a few digits (the staff code's number of digits). */
+  digits: 120,
+  /** The colour box of the logo maker: a hex code and its swatch. */
+  colour: 180,
   table: 640,
   /** The least width of a table in a card beside another (the first setup's departments): the card's inside is 546 px at 1200 with the side menu open. */
   cardTable: 480,

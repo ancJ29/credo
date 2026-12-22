@@ -230,13 +230,14 @@ export const NewVersionStates: State[] = [
   { name: 'The refusal', node: <NewVersionSample state="refused" /> },
 ];
 
-/** A record's sections inside `RecordSections`: one folded with its line, one empty (the `nothing` words), one a save changed, open. */
-function RegisterSample() {
+/** A record's sections inside `RecordSections`: one folded with its line, one empty (the `nothing` words), one a save changed, open; edited, they stay folded and the one whose box is refused opens. */
+function RegisterSample({ editing }: { editing?: boolean }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const section = (fold: string, title: string, line: string) => (
+  const section = (fold: string, title: string, line: string, failed?: boolean) => (
     <SectionCard
       fold={fold}
+      failed={failed}
       icon={<IconBuilding size={ICON_SIZES.field} />}
       title={title}
       line={line}
@@ -246,8 +247,13 @@ function RegisterSample() {
   );
   return (
     <Box w={394} maw="100%" px="md">
-      <RecordSections editing={false} keptOpen={['note']} nothing={t('person.nothingYet')}>
-        {section('contacts', t('person.contacts'), words.phone)}
+      <RecordSections
+        editing={editing === true}
+        foldEditing={editing}
+        keptOpen={editing ? [] : ['note']}
+        nothing={t('person.nothingYet')}
+      >
+        {section('contacts', t('person.contacts'), words.phone, editing)}
         {section('personal', t('fields.personalCard'), '')}
         {section('note', t('person.note'), words.shop)}
       </RecordSections>
@@ -257,6 +263,11 @@ function RegisterSample() {
 
 export const RegisterStates: State[] = [
   { name: 'A record’s sections, set once', node: <RegisterSample />, phone: true },
+  {
+    name: 'Editing on a phone, folded',
+    node: <RegisterSample editing />,
+    phone: true,
+  },
 ];
 
 /** A value's own act, on a PC and on a phone. */

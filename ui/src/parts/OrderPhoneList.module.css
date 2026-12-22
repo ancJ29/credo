@@ -87,15 +87,19 @@
   min-width: 0;
 }
 
+/* The name wraps whole; the grey line breaks between its parts, never inside one (rule 33). */
 .name,
 .line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .line {
   color: var(--muted);
+}
+
+.part {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .right {

@@ -413,6 +413,10 @@ export const GUIDELINE: {
         'A field of a form of several, a day field too: the order’s driver and its send day; a lone box (the default language) and the settings file’s acts. `WIDTHS.field` at most.',
       amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. `WIDTHS.date` at most.',
+      digits:
+        'A box for a few digits, beside another: the first setup’s staff-code number of digits. `WIDTHS.digits`.',
+      colour:
+        'A colour box with its swatch, beside its label: the logo maker’s colour. `WIDTHS.colour`.',
       table:
         'A table’s least width, in the list table part: below it the table scrolls sideways and its columns keep their room. `WIDTHS.table` at least.',
       cardTable:
@@ -1224,6 +1228,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words and the `tel:` address of the number the line says: the folded row draws a phone icon beside its chevron.',
         },
+        {
+          prop: 'failed',
+          is: 'meaning',
+          line: 'That a box inside is refused: the folded row opens, and stays as the person then leaves it.',
+        },
       ],
       decides: [
         {
@@ -1260,6 +1269,10 @@ export const GUIDELINE: {
         {
           name: 'A record’s sections, set once',
           line: 'Inside `RecordSections`, on a phone: one folded with its line, one empty with the `nothing` words, one a save changed, open.',
+        },
+        {
+          name: 'Editing on a phone, folded',
+          line: 'Inside `RecordSections` that folds the edit: the sections stay folded, each pressed open to change; the one whose box is refused opens.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2997,6 +3010,7 @@ export const GUIDELINE: {
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
         'A row with a tick, at every width: the name on a line of its own with the pencil at its end, the mark in a light tag, the note and the tick with its words on a line under it.',
+        'What opens, on a phone: a full-screen step with the row’s name as its title and “Done” at its foot, in place of the box under the row; from 768 under the row.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
@@ -3012,6 +3026,10 @@ export const GUIDELINE: {
         {
           name: 'Open, refused',
           line: 'What opens holds a message saying why the act is refused.',
+        },
+        {
+          name: 'Open, on a phone',
+          line: 'A press on the row opens what it holds as a full-screen step: the row’s name its title, the boxes, and “Done” at the foot closing it; nothing is saved by it.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3341,6 +3359,11 @@ export const GUIDELINE: {
           line: 'Holds the fold open, as a plain title with no press, while the screen is edited.',
         },
         { prop: 'startOpen', is: 'meaning', line: 'Draws the fold open when it first appears.' },
+        {
+          prop: 'reveal',
+          is: 'meaning',
+          line: 'Opens the fold the moment it turns true (a box inside is refused); the person may close it again.',
+        },
         {
           prop: 'ruled',
           is: 'meaning',
@@ -3893,6 +3916,61 @@ export const GUIDELINE: {
         { name: 'A caption', line: 'A note under or beside content.' },
         { name: 'Italic', line: 'The same note in italic.' },
       ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'ToneFrame',
+      takes: [
+        { prop: 'tone', is: 'content', line: 'The status colour whose three values it sets.' },
+        {
+          prop: 'className',
+          is: 'content',
+          line: 'The stylesheet that reads the three variables.',
+        },
+        { prop: 'role', is: 'content', line: 'Its role for a reader: status or note.' },
+        { prop: 'data', is: 'content', line: 'Marks kept on it for a reader of the page.' },
+        { prop: 'children', is: 'content', line: 'What it holds.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its ground, edge and ink are the colour name’s, read through the one status table; nothing else of its look: the stylesheet given draws it.',
+      ],
+      states: [
+        { name: 'Success', line: 'The three variables of success.' },
+        { name: 'Danger', line: 'The three variables of danger.' },
+        { name: 'No colour', line: 'No variable; the stylesheet’s fallback shows.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'CardFrame',
+      takes: [
+        { prop: 'label', is: 'content', line: 'Its name for a reader of the page.' },
+        { prop: 'children', is: 'content', line: 'The rows inside.' },
+      ],
+      decides: [],
+      fixes: ['Its look: white, a 1 px line, corners of 14, what passes the edge cut.'],
+      states: [{ name: 'A card', line: 'The frame round its rows.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'StepPress',
+      takes: [
+        { prop: 'label', is: 'content', line: 'Its name for a screen reader.' },
+        { prop: 'onClick', is: 'content', line: 'What the press does.' },
+        { prop: 'children', is: 'content', line: 'The icon.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a square as tall as its parent’s `--day-h`, a strong line, corners of the theme’s md.',
+      ],
+      states: [{ name: 'A press', line: 'The square with its icon.' }],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
       followed: 'yes',
@@ -4901,7 +4979,7 @@ export const GUIDELINE: {
         'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing says at each step where a press moves it, and draws no such line.',
         'Where a step names its button, the line that tells how a record gets there says the name; at a stage’s own step it says it in place of credo’s words, and a company that confirms first reads “Xác nhận đơn” there.',
         'A step’s name is its badge: in the colour the company gave it (one of its thirteen), else its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
-        'From 1200 two cards a row, below it one under another, a phone’s card the record’s register row; never a sideways scroll.',
+        'From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time, and a step’s “When pressed” lines stand in a closed fold whose line counts them; never a sideways scroll.',
         'Read only: it draws no press that changes anything.',
       ],
       states: [
@@ -4932,7 +5010,7 @@ export const GUIDELINE: {
         },
         {
           name: 'Statuses of its own, on a phone',
-          line: 'Each card as a register row, the same steps and lines.',
+          line: 'One tab a kind, each card a register row, the same steps; each step’s press lines in a closed fold of their own.',
         },
       ],
       serves: 'A screen picks parts, never a style',
