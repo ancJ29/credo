@@ -874,12 +874,14 @@ describe('FlowEditor, a step’s colour', () => {
     expect(trigger('Chờ giao').textContent).toBe('Xanh dương' + 'info');
     expect(trigger('Đang giao', 0).textContent).toBe('Tím' + 'hue-3');
     expect(trigger(states.cancelled, 0).textContent).toBe('Đỏ' + 'danger');
+    expect(trigger('Chờ giao').getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('group', { name: /^Màu của / })).toBeNull();
   });
 
   it('status-colors#S3: opens thirteen swatches, the step’s colour ringed and the others not, in the design’s order, each named by its colour and its code name', async () => {
     show(DEMO_OWN_STATUSES);
     await open('Đang giao', 0);
+    expect(trigger('Đang giao', 0).getAttribute('aria-expanded')).toBe('true');
     expect(swatches('Đang giao')).toBeTruthy();
     const all = swatches('Đang giao').getAllByRole('button');
     expect(all).toHaveLength(13);

@@ -252,7 +252,7 @@ export async function shot(
  * `<name>: <free disk> GB … <companies> …` in one translated string, and the figures are real on a stack and
  * invented on the fake, so they differ in width and the words after the first figure move with them. The
  * mask is therefore a block of one fixed width laid from the first figure to the end of the line (the
- * name, its radio and which one is chosen stay in the picture), drawn as an element of its own over the
+ * name, its card and which one is chosen stay in the picture), drawn as an element of its own over the
  * page, which no layout reads and which React does not own. The figure is found after the first ": ",
  * since a box's name may hold digits. A line that wraps, or whose figures outrun the block, is a red:
  * the picture would then differ between the fake and the stack outside the mask. Held by
@@ -263,7 +263,10 @@ export async function boxFigures(group: Locator): Promise<Locator[]> {
     root.ownerDocument.querySelectorAll(`[${attribute}]`).forEach((old) => old.remove());
     const doc = root.ownerDocument;
     const groupRight = root.getBoundingClientRect().right + doc.defaultView!.scrollX;
-    for (const label of Array.from(root.querySelectorAll('.mantine-Radio-label'))) {
+    // a box's line is its radio card's words (`ChoiceCard`: an element of role radio)
+    const cards = Array.from(root.querySelectorAll('[role="radio"]'));
+    if (cards.length === 0) throw new Error('no box line found to mask');
+    for (const label of cards) {
       const walker = doc.createTreeWalker(label, NodeFilter.SHOW_TEXT);
       const text = walker.nextNode();
       const content = text?.textContent ?? '';

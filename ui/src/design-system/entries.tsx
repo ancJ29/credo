@@ -2324,7 +2324,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, any one button, with its badge where it has one) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`, never wider than the page less its margins), drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
     props:
-      'button: ReactNode · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean',
+      "button: ReactElement<{ 'aria-expanded'?: boolean }> · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean",
     useWhen: [
       'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
     ],

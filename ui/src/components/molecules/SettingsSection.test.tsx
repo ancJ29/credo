@@ -194,4 +194,21 @@ describe('SettingsSection', () => {
     );
     expect(open()).toBe('true');
   });
+
+  it('on a phone, a box being typed in keeps its focus when `opens` turns true', () => {
+    atWidth('phone');
+    const section = (opens: boolean) => (
+      <SettingsSection title="Numbering" fold={{ line: 'Held', opens }}>
+        <input aria-label="Name" />
+      </SettingsSection>
+    );
+    const shown = draw(section(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Numbering' }));
+    const box = screen.getByLabelText('Name');
+    box.focus();
+    expect(document.activeElement).toBe(box);
+    shown.rerender(section(true));
+    expect(screen.getByLabelText('Name')).toBe(box);
+    expect(document.activeElement).toBe(box);
+  });
 });
