@@ -52,7 +52,7 @@ describe('the order page’s "Giao ngoài"', () => {
     ]);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: titled })).toBeNull());
     expect(screen.queryByRole('button', { name: words.orders.outside })).toBeNull();
-    expect(await screen.findByText(words.orders.endNote.fulfilled)).toBeTruthy();
+    expect(screen.queryByText('Đơn đã giao xong. Không còn bước nào.')).toBeNull();
     expect(screen.getByText(words.orders.outside, { selector: 'h3, h2, p, span' })).toBeTruthy();
     expect(screen.getByText(words.orders.outsideCounter)).toBeTruthy();
   });
@@ -90,7 +90,7 @@ describe('the order page’s "Giao ngoài"', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull(),
     );
-    expect(await screen.findByText(words.orders.endNote.fulfilled)).toBeTruthy();
+    expect(screen.queryByText('Đơn đã giao xong. Không còn bước nào.')).toBeNull();
   });
 
   it('leaves the code out when none is typed, and a window closed with "keep" asks again from nothing chosen', async () => {

@@ -129,12 +129,44 @@ describe('the delivery notes’ filter bar', () => {
     expect(screen.queryByRole('combobox', { name: words.notesBar.customer })).toBeNull();
   });
 
-  it('on a phone a day with no note has no search row and no “Lọc” button', async () => {
+  it('on a phone a day with no note keeps the search row and “Lọc”, and the act of the empty day opens “Lọc” on its days section, where a preset and “Show notes” change the days with the narrowing', async () => {
     atWidth('phone');
     open(`/deliveries?day=${addDays(DEMO_TODAY, 40)}`);
     expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
-    expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
-    expect(screen.queryByRole('button', { name: new RegExp(words.staff.filterButton) })).toBeNull();
+    expect(searchBox()).toBeTruthy();
+    // no range row of its own on a phone
+    expect(screen.queryByLabelText(words.orders.sendDay)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.orders.pickOtherDay }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getAllByRole('heading', { level: 3 })[0].textContent).toBe(
+      words.notesBar.days,
+    );
+    // the draft names other days than the list holds: no count is told
+    await user.click(within(sheet).getByRole('radio', { name: words.fields.presetToday }));
+    await user.click(within(sheet).getByRole('checkbox', { name: flowWord('delivered') }));
+    await user.click(within(sheet).getByRole('button', { name: words.notesBar.filterShowDays }));
+    await waitFor(() => expect(address()).toContain(`day=${DEMO_TODAY}`));
+    expect(address()).not.toContain('to=');
+    expect(readable(address())).toContain('"s":"delivered"');
+    expect(await cards()).toEqual([TUNG]);
+  });
+
+  it('on a phone the days chosen as a week write both ends, and “Clear filters” puts the days back to today', async () => {
+    atWidth('phone');
+    open(`/deliveries?day=${addDays(DEMO_TODAY, 40)}`);
+    await screen.findByText(words.orders.noNotes, {}, SLOW);
+    await user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
+    let sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('radio', { name: words.fields.presetThisWeek }));
+    await user.click(within(sheet).getByRole('button', { name: words.notesBar.filterShowDays }));
+    await waitFor(() => expect(address()).toContain('to='));
+
+    await user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
+    sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: words.staff.filtersClear }));
+    await user.click(within(sheet).getByRole('button', { name: words.notesBar.filterShowDays }));
+    await waitFor(() => expect(address()).toContain(`day=${DEMO_TODAY}`));
+    expect(address()).not.toContain('to=');
   });
 
   it('on a phone the drawer of a narrowed day with no note holds the statuses alone, and shows no note to apply', async () => {

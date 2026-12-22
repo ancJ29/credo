@@ -1,0 +1,22 @@
+/* The press that opens what an act needs (the office's cancel press: 44, a 1.5 px edge in its tone, words 15 at 600) with a chevron at its end. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--open-tone);
+  border-radius: 10px;
+  background: var(--credo-surface);
+  color: var(--open-tone);
+  font: inherit;
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-600);
+  text-align: start;
+  cursor: pointer;
+}
+
+.row > span {
+  flex: 1 1 auto;
+}

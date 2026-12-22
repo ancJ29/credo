@@ -73,6 +73,9 @@ describe('an order’s payment state on its page', () => {
     await titled();
 
     expect(await screen.findByText(words.payments.state.unpaid)).toBeTruthy();
+    // the section is a closed fold on a phone, its act inside
+    expect(screen.queryByRole('button', { name: words.payments.record })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: words.payments.title }));
     expect(await screen.findByRole('button', { name: words.payments.record })).toBeTruthy();
   });
 });

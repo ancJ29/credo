@@ -407,6 +407,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     // B2. The person's fields, the company's own fields and the numbering: one more field added.
     await open(page, language, { path: '/settings/staff' });
     await expect(title(words.settings.group.staff.name)).toBeVisible();
+    await unfold(words.setup.ownTitle);
     await press(words.setup.ownAdd);
     // the new field's row is the one open: its key is the one such box on the page
     await expect(page.getByLabel(exactly(words.setup.ownKey))).toHaveCount(1);
@@ -1180,6 +1181,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
   await userMenuRow(page, words.user.profile, true).click();
   await expect(title('Nguyễn Thị Lan')).toBeVisible();
+  // On a phone her last acts are a closed fold: opened first.
+  await unfold(words.user.recent);
   await expect(page.getByRole('heading', { name: words.history.did.create })).toBeVisible();
   await at('office-12-profile', await historyWhen(page));
 

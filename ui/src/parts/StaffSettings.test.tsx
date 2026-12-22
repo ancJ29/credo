@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { changeSetup, openApp } from '../../tests/open';
+import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
 
@@ -918,6 +919,74 @@ describe('Settings › Staff', () => {
       expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
     );
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
+  });
+});
+
+describe('Settings › Staff on a phone folds its sections', () => {
+  const fold = (name: string) => screen.getByRole('button', { name });
+
+  it('draws Departments, Positions, Custom fields and Numbering as closed folds, each with its grey line of what it holds', async () => {
+    atWidth('phone');
+    openApp(PATH);
+    await title();
+
+    const lines: [string, string][] = [
+      [words.setup.departments, `${DEMO_STAFF_SETUP.departments.length} departments`],
+      [words.setup.positions, `${DEMO_STAFF_SETUP.positions.length} positions`],
+      [words.setup.numberingTitle, 'First code: '],
+    ];
+    for (const [name, line] of lines) {
+      expect(fold(name).getAttribute('aria-expanded')).toBe('false');
+      expect(fold(name).textContent).toContain(line);
+    }
+    expect(fold(words.setup.ownTitle).getAttribute('aria-expanded')).toBe('false');
+
+    await user.click(fold(words.setup.departments));
+    expect(fold(words.setup.departments).getAttribute('aria-expanded')).toBe('true');
+    expect(await opened('Kho')).toBeTruthy();
+  });
+
+  it('says one department, one position and one field in the singular', async () => {
+    atWidth('phone');
+    openApp(PATH, {
+      override: (spied, original) => {
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          departments: setup.departments.slice(0, 1),
+          positions: setup.positions.slice(0, 1),
+          customFields: setup.customFields?.slice(0, 1),
+        }));
+      },
+    });
+    await title();
+
+    expect(fold(words.setup.departments).textContent).toContain('1 department');
+    expect(fold(words.setup.positions).textContent).toContain('1 position');
+    expect(fold(words.setup.ownTitle).textContent).toContain('1 field');
+  });
+
+  it('opens the fold of a box the form refused, a number of digits it would not take', async () => {
+    atWidth('phone');
+    const { api } = openApp(PATH);
+    await title();
+
+    await user.click(fold(words.setup.numberingTitle));
+    const digits = await screen.findByRole('textbox', { name: words.setup.numberingDigits });
+    await user.clear(digits);
+    await user.type(digits, '99');
+    expect(fold(words.setup.numberingTitle).textContent).toContain(words.setup.numberingInvalid);
+    await user.click(fold(words.setup.numberingTitle));
+    expect(fold(words.setup.numberingTitle).getAttribute('aria-expanded')).toBe('false');
+    await user.click(save());
+    expect((await screen.findByRole('alert')).textContent).toContain(words.setup.numberingInvalid);
+    expect(fold(words.setup.numberingTitle).getAttribute('aria-expanded')).toBe('true');
+    expect(api.saveStaffSetup).not.toHaveBeenCalled();
+  });
+
+  it('draws no fold from 768', async () => {
+    openApp(PATH);
+    await title();
+    expect(screen.queryByRole('button', { name: words.setup.departments })).toBeNull();
   });
 });
 

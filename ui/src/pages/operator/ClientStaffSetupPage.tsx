@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { MenuGroup } from '../../components/atoms/MenuGroup';
 import { MenuRow } from '../../components/atoms/MenuRow';
-import { SettingsSection } from '../../components/atoms/SettingsSection';
+import { SettingsSection } from '../../components/molecules/SettingsSection';
 import { companyAddress, STAFF_ROW, switchesLine } from '../../companyGroups';
 import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';

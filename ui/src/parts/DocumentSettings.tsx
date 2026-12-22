@@ -12,7 +12,7 @@ import { NumberingFields, numberingTyped } from '../components/molecules/Numberi
 import { PageHeader } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import { CopyFailed } from './CopyAge';
 import classes from './settings.module.css';
 
