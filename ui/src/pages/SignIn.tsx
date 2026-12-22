@@ -1,12 +1,14 @@
 import type { Language } from '@credo/shared';
-import { Box, Button, Checkbox, Divider, PasswordInput, Stack, TextInput } from '@mantine/core';
+import { Box, Checkbox, Divider, PasswordInput, Stack, TextInput } from '@mantine/core';
 import { IconKey, IconLock, IconQrcode, IconUser } from '@tabler/icons-react';
 import { type SubmitEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Brand } from '../brand';
 import { LANGUAGE_NAMES } from '../i18n';
-import { BRAND_GRADIENT } from '../design-system/appTheme';
+import { ICON_SIZES } from '../design-system/tokens';
 import { waitWords } from './waitWords';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { DoorCard } from '../components/organisms/DoorCard';
 import { DoorPage } from '../components/organisms/DoorPage';
@@ -149,39 +151,31 @@ export function SignIn({
             onChange={(event) => setRemember(event.currentTarget.checked)}
           />
           {passwordOn && (
-            <Button
-              type="submit"
-              fullWidth
-              size="md"
-              loading={status === 'busy'}
-              style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
-            >
+            <DoorButton submit busy={status === 'busy'}>
               {t('auth.submit')}
-            </Button>
+            </DoorButton>
           )}
           {passwordOn && (onPasskey || onQr) && <Divider label={t('auth.or')} />}
           {onPasskey && (
-            <Button
-              type="button"
-              variant="default"
-              fullWidth
-              loading={status === 'passkeyBusy'}
-              leftSection={<IconKey size={18} />}
+            <ActionButton
+              meaning="other"
+              wide
+              busy={status === 'passkeyBusy'}
+              icon={<IconKey size={ICON_SIZES.button} />}
               onClick={() => onPasskey(remember)}
             >
               {t('auth.passkey')}
-            </Button>
+            </ActionButton>
           )}
           {onQr && (
-            <Button
-              type="button"
-              variant="default"
-              fullWidth
-              leftSection={<IconQrcode size={18} />}
+            <ActionButton
+              meaning="other"
+              wide
+              icon={<IconQrcode size={ICON_SIZES.button} />}
               onClick={() => onQr(remember)}
             >
               {t('qrScan.button')}
-            </Button>
+            </ActionButton>
           )}
         </Stack>
       </form>

@@ -3921,6 +3921,38 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'DoorButton',
+      takes: [
+        { prop: 'children', is: 'content', line: 'The button’s words.' },
+        { prop: 'onClick', is: 'content', line: 'What a press does; none, where it submits.' },
+        { prop: 'submit', is: 'content', line: 'Whether it submits its form.' },
+        { prop: 'busy', is: 'content', line: 'Whether it shows the loader and takes no press.' },
+        {
+          prop: 'icon',
+          is: 'content',
+          line: 'An icon before the words, at the phone’s size on a phone.',
+        },
+        {
+          prop: 'wrap',
+          is: 'content',
+          line: 'Whether long words break onto more lines, the button growing taller.',
+        },
+      ],
+      decides: [
+        { what: 'Its icon’s size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+        { what: 'Its ground.', from: [{ table: 'TOKENS', key: 'doorButtonGround' }] },
+      ],
+      fixes: ['The full width of its card, its medium size and the header’s words on it.'],
+      states: [
+        { name: 'Words only', line: 'The words on the gradient.' },
+        { name: 'With an icon', line: 'An icon before the words.' },
+        { name: 'Words wrapping', line: 'Long words break and the button grows taller.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
       part: 'ToneFrame',
       takes: [
         { prop: 'tone', is: 'content', line: 'The status colour whose three values it sets.' },
