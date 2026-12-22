@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { MenuGroup } from '../../components/atoms/MenuGroup';
 import { MenuRow } from '../../components/atoms/MenuRow';
+import { SettingsSection } from '../../components/atoms/SettingsSection';
 import { companyAddress, STAFF_ROW, switchesLine } from '../../companyGroups';
 import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
@@ -69,16 +70,18 @@ function ClientStaffSetupForm({
       }}
       credoLine={false}
       lead={
-        <MenuGroup framed={false}>
-          <MenuRow
-            even
-            to={companyAddress(client.code, STAFF_ROW.id)}
-            icon={STAFF_ROW.icon}
-            line={items.data ? switchesLine(items.data.switches, t) : undefined}
-          >
-            {t(STAFF_ROW.name)}
-          </MenuRow>
-        </MenuGroup>
+        <SettingsSection title={t('setup.extraTitle')} split>
+          <MenuGroup framed={false}>
+            <MenuRow
+              even
+              to={companyAddress(client.code, STAFF_ROW.id)}
+              icon={STAFF_ROW.icon}
+              line={items.data ? switchesLine(items.data.switches, t) : undefined}
+            >
+              {t(STAFF_ROW.name)}
+            </MenuRow>
+          </MenuGroup>
+        </SettingsSection>
       }
       saving={save.busy}
       outcome={save.outcome ? (save.outcome.kind === 'conflict' ? 'conflict' : failed) : said}

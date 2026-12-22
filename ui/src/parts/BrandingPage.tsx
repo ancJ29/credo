@@ -96,144 +96,146 @@ export function BrandingPage({
     />
   );
   return (
-    <div className={classes.group}>
-      <div className={classes.cards}>
-        <Stack gap="lg" className={classes.sections}>
-          <SettingsSection title={t('settings.identity')} split narrow>
-            <IdentityFields
-              name={draft.name}
-              formattedName={draft.formattedName}
-              description={draft.description}
-              foldOpen={foldOpen}
-              changed={{
-                name: was('name'),
-                formattedName: was('formattedName'),
-                description: was('description'),
-              }}
-              onChange={(field, value) => change({ [field]: value })}
-            />
-          </SettingsSection>
-          <SettingsSection title={t('settings.pictures')} split narrow>
-            <Stack gap="sm">
-              <div className={classes.tiles}>
-                {tile(
-                  'logo',
-                  {
-                    label: t('settings.logo'),
-                    none: t('settings.logoNone'),
-                    choose: t('settings.logoChoose'),
-                    remove: t('settings.logoRemove'),
-                  },
-                  pictures.logo?.address,
-                )}
-                {tile(
-                  'logo-on-colour',
-                  {
-                    label: t('settings.logoOnColour'),
-                    none: t('settings.logoOnColourNone'),
-                    choose: t('settings.logoOnColourChoose'),
-                    remove: t('settings.logoOnColourRemove'),
-                  },
-                  pictures['logo-on-colour']?.address,
-                )}
-                {tile(
-                  'tab-icon',
-                  {
-                    label: t('settings.tabIcon'),
-                    none: iconNone,
-                    choose: t('settings.tabIconChoose'),
-                    remove: t('settings.tabIconRemove'),
-                  },
-                  storedIcon('tab-icon'),
-                )}
-                {tile(
-                  'app-icon',
-                  {
-                    label: t('settings.appIcon'),
-                    none: iconNone,
-                    choose: t('settings.appIconChoose'),
-                    remove: t('settings.appIconRemove'),
-                  },
-                  storedIcon('app-icon'),
-                )}
-              </div>
-              {logoMaker && (
-                <ChangedField changed={was('markLetters')}>
-                  <TextInput
-                    label={t('settings.markLetters')}
-                    error={
-                      draft.markLetters !== undefined && !lettered
-                        ? t('settings.markLettersNone')
-                        : undefined
-                    }
-                    value={draft.markLetters ?? ''}
-                    onChange={(event) =>
-                      change({ markLetters: markLettersOf(event.currentTarget.value) })
-                    }
-                  />
-                </ChangedField>
-              )}
-              {logoMaker && (
-                <div>
-                  <ActionButton meaning="other" onClick={openMaker}>
-                    {t('settings.logoMaker.open')}
-                  </ActionButton>
-                  {/* its own form must not sit inside the page's form */}
-                  {making &&
-                    createPortal(
-                      <LogoMaker
-                        opened={making}
-                        onClose={closeMaker}
-                        name={draft.name}
-                        brand={brand}
-                        whiteHeader={draft.whiteHeader}
-                        replaces={!noPicture}
-                        save={logoMaker.save}
-                        draw={logoMaker.draw}
-                      />,
-                      document.body,
-                    )}
+    <div className={classes.frame}>
+      <div className={classes.group}>
+        <div className={classes.cards}>
+          <Stack gap="lg" className={classes.sections}>
+            <SettingsSection title={t('settings.identity')} split narrow>
+              <IdentityFields
+                name={draft.name}
+                formattedName={draft.formattedName}
+                description={draft.description}
+                foldOpen={foldOpen}
+                changed={{
+                  name: was('name'),
+                  formattedName: was('formattedName'),
+                  description: was('description'),
+                }}
+                onChange={(field, value) => change({ [field]: value })}
+              />
+            </SettingsSection>
+            <SettingsSection title={t('settings.pictures')} split narrow>
+              <Stack gap="sm">
+                <div className={classes.tiles}>
+                  {tile(
+                    'logo',
+                    {
+                      label: t('settings.logo'),
+                      none: t('settings.logoNone'),
+                      choose: t('settings.logoChoose'),
+                      remove: t('settings.logoRemove'),
+                    },
+                    pictures.logo?.address,
+                  )}
+                  {tile(
+                    'logo-on-colour',
+                    {
+                      label: t('settings.logoOnColour'),
+                      none: t('settings.logoOnColourNone'),
+                      choose: t('settings.logoOnColourChoose'),
+                      remove: t('settings.logoOnColourRemove'),
+                    },
+                    pictures['logo-on-colour']?.address,
+                  )}
+                  {tile(
+                    'tab-icon',
+                    {
+                      label: t('settings.tabIcon'),
+                      none: iconNone,
+                      choose: t('settings.tabIconChoose'),
+                      remove: t('settings.tabIconRemove'),
+                    },
+                    storedIcon('tab-icon'),
+                  )}
+                  {tile(
+                    'app-icon',
+                    {
+                      label: t('settings.appIcon'),
+                      none: iconNone,
+                      choose: t('settings.appIconChoose'),
+                      remove: t('settings.appIconRemove'),
+                    },
+                    storedIcon('app-icon'),
+                  )}
                 </div>
-              )}
-            </Stack>
-          </SettingsSection>
-          <SettingsSection title={t('settings.frame')} split narrow>
-            <Stack gap="md">
-              <ChangedField changed={was('colour')}>
-                <Stack gap="md">
-                  <ColourButtons colour={draft.colour} onPick={(colour) => change({ colour })} />
-                  <div className={classes.code}>
-                    <Text component="label" htmlFor={codeId} size="sm">
-                      {t('settings.colour')}
-                    </Text>
-                    <ColorInput
-                      id={codeId}
-                      w={180}
-                      format="hex"
-                      withEyeDropper={false}
-                      value={draft.colour}
-                      onChange={(colour) => change({ colour })}
+                {logoMaker && (
+                  <ChangedField changed={was('markLetters')}>
+                    <TextInput
+                      label={t('settings.markLetters')}
+                      error={
+                        draft.markLetters !== undefined && !lettered
+                          ? t('settings.markLettersNone')
+                          : undefined
+                      }
+                      value={draft.markLetters ?? ''}
+                      onChange={(event) =>
+                        change({ markLetters: markLettersOf(event.currentTarget.value) })
+                      }
                     />
+                  </ChangedField>
+                )}
+                {logoMaker && (
+                  <div>
+                    <ActionButton meaning="other" onClick={openMaker}>
+                      {t('settings.logoMaker.open')}
+                    </ActionButton>
+                    {/* its own form must not sit inside the page's form */}
+                    {making &&
+                      createPortal(
+                        <LogoMaker
+                          opened={making}
+                          onClose={closeMaker}
+                          name={draft.name}
+                          brand={brand}
+                          whiteHeader={draft.whiteHeader}
+                          replaces={!noPicture}
+                          save={logoMaker.save}
+                          draw={logoMaker.draw}
+                        />,
+                        document.body,
+                      )}
                   </div>
-                </Stack>
-              </ChangedField>
-              {(['whiteHeader', 'whiteMenu', 'menuIcons'] as const).map((field) => (
-                <ChangedField key={field} changed={was(field)} row>
-                  <Switch
-                    label={t(`settings.${field}`)}
-                    aria-label={t(`settings.${field}`)}
-                    labelPosition="left"
-                    classNames={{ body: classes.switchBody }}
-                    checked={draft[field]}
-                    onChange={(event) => change({ [field]: event.currentTarget.checked })}
-                  />
+                )}
+              </Stack>
+            </SettingsSection>
+            <SettingsSection title={t('settings.frame')} split narrow>
+              <Stack gap="md">
+                <ChangedField changed={was('colour')}>
+                  <Stack gap="md">
+                    <ColourButtons colour={draft.colour} onPick={(colour) => change({ colour })} />
+                    <div className={classes.code}>
+                      <Text component="label" htmlFor={codeId} size="sm">
+                        {t('settings.colour')}
+                      </Text>
+                      <ColorInput
+                        id={codeId}
+                        w={180}
+                        format="hex"
+                        withEyeDropper={false}
+                        value={draft.colour}
+                        onChange={(colour) => change({ colour })}
+                      />
+                    </div>
+                  </Stack>
                 </ChangedField>
-              ))}
-            </Stack>
-          </SettingsSection>
-        </Stack>
+                {(['whiteHeader', 'whiteMenu', 'menuIcons'] as const).map((field) => (
+                  <ChangedField key={field} changed={was(field)} row>
+                    <Switch
+                      label={t(`settings.${field}`)}
+                      aria-label={t(`settings.${field}`)}
+                      labelPosition="left"
+                      classNames={{ body: classes.switchBody }}
+                      checked={draft[field]}
+                      onChange={(event) => change({ [field]: event.currentTarget.checked })}
+                    />
+                  </ChangedField>
+                ))}
+              </Stack>
+            </SettingsSection>
+          </Stack>
+        </div>
+        {phone ? preview : <div className={classes.preview}>{preview}</div>}
       </div>
-      {phone ? preview : <div className={classes.preview}>{preview}</div>}
     </div>
   );
 }

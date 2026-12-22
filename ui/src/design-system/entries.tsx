@@ -2002,9 +2002,9 @@ export const ENTRIES: Entry[] = [
     name: 'SettingsSection',
     kind: 'Headings',
     description:
-      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. Where `split` says so, from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; where `narrow` says so too (a form with its preview beside it), the head's column is 9 rem; below 1280 it is stacked as always. An `id` makes it the target of an address's `#`, and it comes to rest below the fixed header. The page puts a hairline between sections, never a card around one.",
+      "One section of a group's page: its title (16 px, at the title weight), an optional line under it, and what it holds. Where `split` says so, from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; where `narrow` says so too (a form with its preview beside it), the head's column is 9 rem; below 1280 it is stacked as always. An `id` makes it the target of an address's `#`, and it comes to rest below the fixed header. The page puts a hairline between sections, never a card around one.",
     props:
-      'title?: string · line?: string · beside?: boolean · split?: boolean · narrow?: boolean · id?: string · children: ReactNode',
+      'title?: string · line?: string · split?: boolean · narrow?: boolean · id?: string · children: ReactNode',
     useWhen: ['A settings group’s page is divided into sections, each a title over its fields.'],
     dontUseWhen: [
       'A block of a detail page, with its icon and a border: that is SectionCard’s.',
@@ -2211,7 +2211,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The button a page offers an act with: its meaning (the main action, another, a quiet one, a danger, or a plain one that moves no status) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (the colour name of the status the act moves a record to, one of the thirteen), a main is a `StatusButton` filled in it and another is outlined in it, with the status\'s own `actIcon` before its words; a `plain` one ("Giao đơn này", an act that moves no status) is a `StatusButton` plain; a quiet one and a danger never take a colour, and with none the button is drawn as it always was.',
     props:
-      "meaning: 'main' | 'other' | 'quiet' | 'danger' | 'plain' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg' · actColour?: FlowColour · actIcon?: FlowIcon",
+      "meaning: 'main' | 'other' | 'quiet' | 'danger' | 'plain' · children: string · onClick?: () => void · to?: string · href?: string · submit?: boolean · busy?: boolean · disabled?: boolean · icon?: ReactNode · label?: string · wide?: boolean · visibleFrom?: 'sm' | 'lg' · actColour?: FlowColour · actIcon?: FlowIcon · /** That its press opens a dialog (the page's own sheet), which a screen reader is told; for the looks that are not a status's. */ · opens?: 'dialog'",
     useWhen: [
       'A page offers an act: one main action a page, the others as other or quiet.',
       'A delete’s last step, on the page that confirms it, is a danger.',

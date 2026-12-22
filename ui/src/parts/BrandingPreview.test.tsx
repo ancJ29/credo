@@ -47,7 +47,7 @@ describe('BrandingPreview', () => {
     expect(close).toHaveBeenCalled();
   });
 
-  it('on a phone with the drawer shut it draws no dialog, and the act is an icon that names the preview and says it opens a dialog', async () => {
+  it('on a phone with the drawer shut it draws no dialog, and the act keeps its words and says it opens a dialog', async () => {
     atWidth('phone');
     const open = vi.fn();
     draw(
@@ -60,7 +60,7 @@ describe('BrandingPreview', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     const act = screen.getByRole('button', { name: words.preview });
-    expect(act.textContent).toBe('');
+    expect(act.textContent).toBe(words.preview);
     expect(act.getAttribute('aria-haspopup')).toBe('dialog');
     await userEvent.click(act);
     expect(open).toHaveBeenCalledOnce();

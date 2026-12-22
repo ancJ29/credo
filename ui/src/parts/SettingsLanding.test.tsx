@@ -199,6 +199,10 @@ describe('SettingsLanding', () => {
     expect(branding.textContent).toContain(config.name);
     expect(branding.textContent).toContain(words.unsaved);
     expect(languages.textContent).not.toContain(words.unsaved);
+    // the mark keeps its warning tone, as the line before it did
+    expect(
+      screen.getByText(words.unsaved).closest('.mantine-Badge-root')?.getAttribute('style'),
+    ).toContain('--mantine-color-warning-');
     expect(container.querySelector('[style*="rgb(47, 125, 109)"]')).not.toBeNull();
   });
 

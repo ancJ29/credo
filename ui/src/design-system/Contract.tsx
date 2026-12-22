@@ -972,7 +972,7 @@ function QrCodeSample() {
 
 export const QrCodeStates = platesOf('QrCode', () => <QrCodeSample />);
 
-/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title or beside it, or the title at the left and the field at the right in two columns. */
+/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title, or the title at the left and the field at the right in two columns. */
 function SettingsSectionSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -981,7 +981,6 @@ function SettingsSectionSample({ name }: { name: string }) {
       <SettingsSection
         title={t('settings.identity')}
         line={name === 'Title only' ? undefined : words.sectionLine}
-        beside={name === 'With a line beside'}
         split={name === 'Two columns' || name === 'Narrow head'}
         narrow={name === 'Narrow head'}
       >

@@ -226,7 +226,7 @@ function UnitList({
 type CountOf = (kind: Kind, id: string) => number;
 
 /** The page's own title, line and way back, drawn in place of the root's. */
-type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back' | 'tag'>;
+type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'back' | 'tag'>;
 
 type FormProps = {
   setup: StaffSetup;
@@ -236,8 +236,7 @@ type FormProps = {
   head?: Head;
   /** Whether the line of what credo turned on is drawn: the root is told it, credo's own console is not. */
   credoLine?: boolean;
-  /** A first section the console gives the page: the row that opens what credo turned on for the company's people. */
-  lead?: ReactNode;
+  lead?: ReactNode; // the console's own first section: what credo turned on for the people
   /** The page's last re-read failed: the setup drawn is the one held before it. */
   stale?: boolean;
   saving: boolean;
@@ -333,7 +332,6 @@ export function StaffForm({
       <Stack gap="lg">
         <PageHeader
           title={head?.title ?? t('settings.group.staff.name')}
-          subtitle={head?.subtitle}
           back={head?.back ?? sectionBack}
           tag={head?.tag}
         />
@@ -356,11 +354,7 @@ export function StaffForm({
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          {lead && (
-            <SettingsSection title={t('setup.extraTitle')} split>
-              {lead}
-            </SettingsSection>
-          )}
+          {lead}
           {base !== undefined && (
             <SettingsSection title={t('setup.base')} split>
               <RowList
