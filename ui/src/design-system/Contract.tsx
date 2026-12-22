@@ -1261,7 +1261,9 @@ export const ActionMenuStates = platesOf('ActionMenu', ({ name }) => (
 function PageTabsSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const [open, setOpen] = useState(name === 'First open' ? 'profile' : 'history');
+  const [open, setOpen] = useState(
+    name === 'First open' || name === 'With counts' ? 'profile' : 'history',
+  );
   const [step, setStep] = useState('0');
   if (name === 'Four long tabs, on a phone') {
     const labels = [...words.stepTabs.slice(0, 3), words.longStepTab];
@@ -1277,15 +1279,17 @@ function PageTabsSample({ name }: { name: string }) {
       />
     );
   }
-  const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history') => ({
+  const counted = name === 'With counts';
+  const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history', count: number) => ({
     value,
     label: t(`person.tab.${value}`),
     panel: <Text>{`${t(`person.tab.${value}`)}: ${words.person}`}</Text>,
+    ...(counted ? { count } : {}),
   });
   return (
     <Stack w={520} maw="100%">
       <PageTabs
-        tabs={[tab('profile'), tab('signIn'), tab('permissions'), tab('history')]}
+        tabs={[tab('profile', 3), tab('signIn', 0), tab('permissions', 12), tab('history', 5)]}
         value={open}
         onChange={setOpen}
       />
