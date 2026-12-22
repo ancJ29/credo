@@ -58,6 +58,11 @@ export const TERMS: Term[] = [
         at: 'contact.keep',
         why: "a company's own customer, the press that saves an address for them and the line when their addresses are full",
       },
+      {
+        at: 'notesBar.customer',
+        why: "a delivery note's customer, its filter and the filter's “all”",
+      },
+      { at: 'notesBar.searchHint', why: "a delivery note's customer, the search box's hint" },
     ],
   },
   {

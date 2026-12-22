@@ -1,0 +1,150 @@
+import { addDays, DEFAULT_FLOW, statusWord } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeState, readable } from '../../../tests/address';
+import { choose } from '../../../tests/choose';
+import { wholeLine } from '../../../tests/deliveries';
+import { openApp } from '../../../tests/open';
+import { pickDays } from '../../../tests/typeDay';
+import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { DICTIONARIES } from '../../i18n';
+import { deliveriesAddress } from './DeliveriesPage';
+
+const words = DICTIONARIES.en;
+const LAN = 'EMP-0001';
+const user = userEvent.setup({ delay: null });
+const SLOW = { timeout: 20_000 };
+const flowWord = (status: string) => statusWord(DEFAULT_FLOW, 'request', status, 'en')!;
+const today = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
+const TUNG = 'Võ Thanh Tùng';
+const NAM = 'Đặng Hoài Nam';
+
+function Where() {
+  return <output aria-label="address">{useLocation().search}</output>;
+}
+const address = () => screen.getByLabelText('address').textContent ?? '';
+const open = (path: string) => openApp(path, { as: LAN, beside: <Where /> });
+const cards = async () =>
+  (await screen.findAllByRole('heading', { level: 3 })).map((one) => one.textContent);
+const count = (driver: string) =>
+  screen.getByRole('region', { name: driver }).querySelector('[class*="count"]')?.textContent;
+const combo = (name: string) => screen.getByRole('combobox', { name });
+const searchBox = () => screen.getByRole<HTMLInputElement>('textbox', { name: words.staff.search });
+
+beforeEach(hideByWidthNow);
+
+describe('the delivery notes’ filter bar', () => {
+  it('From 768 the search, the statuses, the driver and the customer narrow the notes, “Clear filters” gives them back, and a driver’s count and cash stay those of all their notes', async () => {
+    open('/deliveries');
+    expect(await cards()).toEqual([TUNG, NAM]);
+    await wholeLine();
+    const before = count(TUNG);
+    expect(before).toContain('3');
+
+    // a status
+    await choose(user, combo(words.notesBar.status), flowWord('delivered'));
+    await waitFor(() => expect(readable(address())).toBe('?{"s":"delivered"}'));
+    expect(await cards()).toEqual([TUNG]);
+    expect(count(TUNG)).toBe(before);
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    expect(await cards()).toEqual([TUNG, NAM]);
+    expect(address()).toBe('');
+
+    // the driver, then the customer
+    await choose(user, combo(words.notesBar.driver), NAM);
+    await waitFor(() => expect(readable(address())).toMatch(/^\?\{"r":"/));
+    expect(await cards()).toEqual([NAM]);
+    expect(count(NAM)).toContain('2');
+    const customer = today.find((one) => one.driver.name === NAM)!.customer.name;
+    await choose(user, combo(words.notesBar.customer), customer);
+    await waitFor(() => expect(readable(address())).toMatch(/"c":"/));
+    expect(within(screen.getByRole('table', { name: NAM })).getAllByRole('row')).toHaveLength(2);
+  });
+
+  it('draws a driver’s card only where a note of theirs is kept, the statuses counted as “2 statuses” and a search by customer name', async () => {
+    open('/deliveries');
+    await cards();
+    await user.click(combo(words.notesBar.status));
+    await user.click(await screen.findByRole('option', { name: flowWord('delivered') }));
+    await user.click(await screen.findByRole('option', { name: flowWord('waiting') }));
+    expect(screen.getByText(words.notesBar.statusCount.replace('{{count}}', '2'))).toBeTruthy();
+    expect(await cards()).toEqual([TUNG, NAM]);
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+
+    const name = today.find((one) => one.driver.name === NAM)!.customer.name;
+    await user.type(searchBox(), `${name}{Enter}`);
+    expect(await cards()).toEqual([NAM]);
+    await user.clear(searchBox());
+    await user.type(searchBox(), 'zzzz{Enter}');
+    expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
+  });
+
+  it('keeps the days across a narrowing and the narrowing across a change of days, and an old `?day=` link opens with none', async () => {
+    const first = addDays(DEMO_TODAY, -6);
+    open(deliveriesAddress(first, DEMO_TODAY));
+    await screen.findByLabelText(words.orders.sendDay);
+    await choose(user, combo(words.notesBar.driver), NAM);
+    await waitFor(() => expect(address()).toContain('f='));
+    expect(address()).toContain(`day=${first}`);
+    expect(address()).toContain(`to=${DEMO_TODAY}`);
+    const narrowed = new URLSearchParams(address()).get('f');
+
+    await pickDays(
+      screen.getByLabelText(words.orders.sendDay),
+      addDays(DEMO_TODAY, -3),
+      DEMO_TODAY,
+      'en',
+    );
+    await waitFor(() => expect(address()).toContain(`day=${addDays(DEMO_TODAY, -3)}`));
+    expect(new URLSearchParams(address()).get('f')).toBe(narrowed);
+  }, 30_000);
+
+  it('an old `?day=` link with no narrowing draws every driver', async () => {
+    open(`/deliveries?day=${DEMO_TODAY}`);
+    expect(await cards()).toEqual([TUNG, NAM]);
+    expect(address()).toBe(`?day=${DEMO_TODAY}`);
+  });
+
+  it('opens a link’s narrowing as it was, and the link icon copies the page’s address', async () => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    open(`/deliveries?f=${encodeState({ s: 'delivered' })}`);
+    expect(await cards()).toEqual([TUNG]);
+    await user.click(screen.getByRole('button', { name: words.staff.filterLink }));
+    expect(copy).toHaveBeenCalledExactlyOnceWith(window.location.href);
+  });
+
+  it('on a phone the drawer holds the statuses, the drivers and the customers, and “Show N notes” applies them', async () => {
+    atWidth('phone');
+    open('/deliveries');
+    await screen.findByText(today[0].number, {}, SLOW);
+    expect(searchBox()).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
+    const sheet = await screen.findByRole('dialog');
+    for (const name of [words.notesBar.status, words.notesBar.driver, words.notesBar.customer]) {
+      expect(within(sheet).getByText(name)).toBeTruthy();
+    }
+    await user.click(within(sheet).getByRole('radio', { name: NAM }));
+    const shown = await screen.findByRole('button', {
+      name: words.notesBar.filterShow.replace('{{count}}', '2'),
+    });
+    await user.click(shown);
+    await waitFor(() => expect(readable(address())).toMatch(/^\?\{"r":"/));
+    expect(screen.queryByText(today.find((one) => one.driver.name === TUNG)!.number)).toBeNull();
+  }, 30_000);
+
+  it('a company with its own steps finds a note by its step’s word and chooses among its steps', async () => {
+    openApp('/deliveries', { as: LAN, ownStatuses: true });
+    await cards();
+    await user.type(searchBox(), 'pick{Enter}');
+    await waitFor(() =>
+      expect(within(screen.getByRole('table', { name: TUNG })).getAllByRole('row')).toHaveLength(2),
+    );
+    await user.clear(searchBox());
+    await user.type(searchBox(), '{Enter}');
+    await choose(user, combo(words.notesBar.status), 'On its way');
+    expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
+  }, 30_000);
+});

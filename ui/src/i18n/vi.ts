@@ -2166,6 +2166,21 @@ export const vi: Dictionary = {
       'Dữ liệu vừa thay đổi trước khi chốt (có đơn mới hoàn thành hoặc phiên khác cập nhật). Vui lòng kiểm tra lại số liệu.',
     notYet: 'Chưa thể chốt: ngày làm việc hoặc các chuyến giao vẫn đang diễn ra.',
   },
+  // The delivery notes list's filter bar.
+  notesBar: {
+    searchHint: 'Tìm mã phiếu, đơn, khách hàng, tài xế',
+    filterTitle: 'Lọc phiếu giao hàng',
+    filterShow: 'Xem {{count}} phiếu',
+    filterNone: 'Không có phiếu giao hàng',
+    noMatch: 'Không tìm thấy phiếu giao hàng nào.',
+    status: 'Trạng thái',
+    statusAll: 'Tất cả trạng thái',
+    statusCount: '{{count}} trạng thái',
+    driver: 'Tài xế',
+    driverAll: 'Tất cả tài xế',
+    customer: 'Khách hàng',
+    customerAll: 'Tất cả khách hàng',
+  },
   unknownClient: {
     title: 'Không tìm thấy không gian làm việc',
     text: 'Địa chỉ truy cập này không thuộc công ty nào trong hệ thống. Vui lòng mở đường dẫn do công ty cung cấp.',

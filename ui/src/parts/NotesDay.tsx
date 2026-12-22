@@ -2,6 +2,7 @@ import { IconCalendar, IconChevronLeft, IconChevronRight } from '@tabler/icons-r
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { MOST_DAYS } from '../copies';
+import { DAY_PRESETS, PRESET_WORDS, presetRange } from '../dayPresets';
 import { DaysBox } from './DaysBox';
 import classes from './NotesDay.module.css';
 
@@ -15,7 +16,7 @@ const ISO = 'YYYY-MM-DD';
 
 /**
  * The delivery notes list's day control: a press back and a press forward (each moves the days shown by as many days as
- * they hold, one for one day) and between them the date box, which draws "Hôm nay", "Hôm qua" or "Ngày mai" before the
+ * they hold, one for one day) and between them the date box (its calendar gains the six presets of `dayPresets`), which draws "Hôm nay", "Hôm qua" or "Ngày mai" before the
  * date where it applies and opens the range calendar. It is 44 px tall below 1200 and 40 from it.
  */
 export function NotesDay({
@@ -74,6 +75,10 @@ export function NotesDay({
         most={MOST_DAYS}
         error={error}
         named={named}
+        presets={DAY_PRESETS.map((preset) => {
+          const { day: first, to: last } = presetRange(preset, today);
+          return { value: [first, last] as [string, string], label: t(PRESET_WORDS[preset]) };
+        })}
         onChange={onChange}
       />
       <button

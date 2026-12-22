@@ -2177,6 +2177,21 @@ export const en = {
       'Order status changed before closing (a new delivery completed or another session updated it). Please verify the latest figures.',
     notYet: 'Cannot finalize: shifts and deliveries are still active.',
   },
+  // The delivery notes list's filter bar.
+  notesBar: {
+    searchHint: 'Search note, order, customer, driver',
+    filterTitle: 'Filter delivery notes',
+    filterShow: 'Show {{count}} notes',
+    filterNone: 'No delivery notes',
+    noMatch: 'No delivery notes found.',
+    status: 'Status',
+    statusAll: 'All statuses',
+    statusCount: '{{count}} statuses',
+    driver: 'Driver',
+    driverAll: 'All drivers',
+    customer: 'Customer',
+    customerAll: 'All customers',
+  },
   unknownClient: {
     title: 'Client workspace not found',
     text: "This domain isn't associated with any registered client. Please open the link sent by your company.",

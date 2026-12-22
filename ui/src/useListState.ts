@@ -21,7 +21,18 @@ export type ListStateSetup<C extends { q: string; page: number }> = {
   stateOf: (params: URLSearchParams) => Record<string, unknown>;
   /** The criteria less what the page cannot show (a criterion since removed): narrows nothing and is dropped at the next write. */
   shown?: (criteria: C) => C;
+  /** Plain address keys that stand beside the state (a list's days): carried through every write and every restore, so a narrowing never drops them. */
+  plain?: readonly string[];
 };
+
+/** `target` with the plain keys `from` holds. */
+function withPlain(target: URLSearchParams, from: URLSearchParams, keys: readonly string[] = []) {
+  for (const key of keys) {
+    const value = from.get(key);
+    if (value !== null) target.set(key, value);
+  }
+  return target;
+}
 
 /**
  * A list's state: the criteria its address holds, the words typed, the narrowing the device kept
@@ -60,7 +71,11 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
       const kept = named ? stateOf(now) : keep?.read(list);
       if (kept) {
         keep?.write(list, kept);
-        if (!named) setAddress.current(writeState(kept), { replace: true });
+        if (!named) {
+          setAddress.current(withPlain(writeState(kept), now, latest.current.plain), {
+            replace: true,
+          });
+        }
       }
       const words = criteriaOf(kept ? writeState(kept) : now).q;
       setTyped(words);
@@ -71,7 +86,12 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
     const patch = typeof next === 'function' ? next(base) : next;
     // Any narrowing, sort or size goes back to the first page; only a page's own press names its page.
     const made = { ...base, page: 1, ...patch };
-    const target = setup.paramsOf(made);
+    const newest = written.current.at(-1);
+    const target = withPlain(
+      setup.paramsOf(made),
+      newest === undefined ? params : new URLSearchParams(newest.address),
+      setup.plain,
+    );
     written.current.push({ address: target.toString(), criteria: made });
     setup.keep?.write(setup.list, setup.stateOf(target));
     setParams(target, { replace: true });

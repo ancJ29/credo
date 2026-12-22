@@ -77,4 +77,14 @@ describe('a driver’s card on the notes list', () => {
     card({}, { id: 'd-2', name: 'Võ - Thanh &' });
     expect(screen.getByText('VT')).toBeTruthy();
   });
+
+  it('says the count of all the driver’s notes where it draws only some of them, and of the notes drawn where it is given none', () => {
+    card({ count: 7 });
+    expect(screen.getByText(words.orders.notesOf.replace('{{n}}', '7'))).toBeTruthy();
+  });
+
+  it('counts the notes it draws while it is given no count', () => {
+    card();
+    expect(screen.getByText(words.orders.notesOf.replace('{{n}}', '3'))).toBeTruthy();
+  });
 });
