@@ -1437,6 +1437,7 @@ export const ENTRIES: Entry[] = [
       'IconAction',
       'PhoneInput',
       'Placeholder',
+      'Caption',
     ],
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',

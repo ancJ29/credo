@@ -15,6 +15,7 @@ import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActList, type ActLine } from '../components/atoms/ActList';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
+import { Placeholder } from '../components/atoms/Placeholder';
 import { FINGER_PRESS, RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -298,7 +299,7 @@ export function HistoryView({
     body = (
       <Stack gap="md" align="flex-start" w="100%">
         {shown.length === 0 && !more ? (
-          <Text c="dimmed">{t('history.empty')}</Text>
+          <Placeholder>{t('history.empty')}</Placeholder>
         ) : (
           <ActList acts={rowsOf(shown, nameOf)} />
         )}
