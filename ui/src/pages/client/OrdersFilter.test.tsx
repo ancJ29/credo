@@ -56,6 +56,7 @@ function drawn(path: string, today = DEMO_TODAY, lists?: ReturnType<typeof creat
 const numbers = () =>
   screen
     .getAllByRole('row')
+    .filter((row) => !row.hasAttribute('data-band'))
     .slice(1)
     .map((row) => row.querySelector('td')?.textContent);
 /** The row of the table that holds this number, as the cells say it. */

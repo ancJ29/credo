@@ -70,7 +70,7 @@ import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
-import { ICON_SIZES, TYPE } from './tokens';
+import { ICON_SIZES, ORDER_ROWS, TYPE } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
 export const contractOf = (part: string) =>
@@ -390,6 +390,24 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
           rows={words.people.map((person) => ({
             key: person.name,
             cells: [person.name, person.phone, ...heads.slice(2).map(() => '—')],
+          }))}
+        />
+      </Stack>
+    );
+  }
+  if (name === 'By day') {
+    return (
+      <Stack w={640} maw="100%">
+        <DataTable
+          columns={[
+            { heading: t('orders.customer') },
+            { heading: t('orders.amount'), number: true },
+          ]}
+          rows={words.lines.map((line, index) => ({
+            key: line.name,
+            ...(index === 0 ? { band: t('orders.dayToday') } : {}),
+            ...(index === 1 ? { ground: ORDER_ROWS.urgent.bg } : {}),
+            cells: [line.name, priceOf(line.amount, language)],
           }))}
         />
       </Stack>

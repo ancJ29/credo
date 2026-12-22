@@ -1,12 +1,12 @@
 import { IMPORT_CALL_ROWS, IMPORT_MAX_BYTES, type ImportResult } from '@credo/shared';
 import { FileInput, Stack, Table, Text } from '@mantine/core';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { BackLink } from '../components/atoms/BackLink';
-import { TableScroll } from '../components/atoms/TableScroll';
 import { Tag } from '../components/atoms/Tag';
+import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Panel } from '../components/organisms/Panel';
@@ -320,40 +320,34 @@ function Preview<Row extends SheetRow>({
   return (
     <Stack gap="md">
       <Text>{t('import.summary', { held, total: rows.length, refused: rows.length - held })}</Text>
-      <TableScroll>
-        <Table>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t('import.colResult')}</Table.Th>
-              <Table.Th>{t('import.colRow')}</Table.Th>
-              {columns.map(({ heading }) => (
-                <Table.Th key={heading}>{heading}</Table.Th>
-              ))}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map((row) => (
-              <Table.Tr key={row.line}>
-                <Table.Td>
-                  {row.request ? (
-                    <Tag meaning="success">{t('import.willAdd')}</Tag>
-                  ) : (
-                    row.problems.map(reasonOf).map((reason) => (
-                      <Text key={reason} c={TONES.danger}>
-                        {reason}
-                      </Text>
-                    ))
-                  )}
-                </Table.Td>
-                <Table.Td>{row.line}</Table.Td>
-                {columns.map(({ heading, cell }) => (
-                  <Table.Td key={heading}>{cell(row)}</Table.Td>
+      <DataTable
+        label={t('import.summary', { held, total: rows.length, refused: rows.length - held })}
+        columns={[
+          { heading: t('import.colResult'), id: 'result' },
+          { heading: t('import.colRow'), id: 'row' },
+          ...columns.map(({ heading }, at) => ({ heading, id: `column-${at}` })),
+        ]}
+        rows={rows.map((row) => ({
+          key: String(row.line),
+          cells: [
+            row.request ? (
+              <Tag key="result" meaning="success">
+                {t('import.willAdd')}
+              </Tag>
+            ) : (
+              <Fragment key="result">
+                {row.problems.map(reasonOf).map((reason) => (
+                  <Text key={reason} c={TONES.danger}>
+                    {reason}
+                  </Text>
                 ))}
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </TableScroll>
+              </Fragment>
+            ),
+            row.line,
+            ...columns.map(({ cell }) => cell(row)),
+          ],
+        }))}
+      />
       <ActionRow>
         <ActionButton meaning="other" disabled={busy} onClick={onAnother}>
           {t('import.another')}

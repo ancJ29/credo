@@ -378,18 +378,13 @@ type RawCounts = Record<string, number>;
  * Each file's line names the piece that empties it; a file no piece is cut for names open item 704.
  */
 const RAW_DRAWN: Record<string, RawCounts> = {
-  'pages/SignIn.tsx': { 'a Button': 3 }, // open item 651 (the doors)
-  'pages/operator/JoinPage.tsx': { 'a Button': 1 }, // open item 651 (the doors)
-  'pages/operator/OperatorSignIn.tsx': { 'a Button': 1 }, // open item 651 (the doors)
-  'parts/SignUpForm.tsx': { 'a Button': 1 }, // open item 651 (the doors)
   'parts/BrandingPreview.tsx': { 'a Drawer': 1 }, // open item 704: no piece cut yet
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/IdentityFields.tsx': { 'an Accordion': 1 }, // open item 704: no piece cut yet
   'parts/CopyAge.tsx': { 'an ActionIcon': 1 }, // open item 704: no piece cut yet
   'parts/FlowEditor.tsx': { 'an ActionIcon': 3 }, // the step's up and down arrows are ActionIcons with a tip (IconAction has no disabled), the step's pencil says whether it is open (aria-expanded) and the plus is a ring inside its press, which IconAction does not yet
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
-  'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
-  'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
+  'parts/ExcelImport.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };

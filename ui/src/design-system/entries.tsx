@@ -22,6 +22,7 @@ import {
   IconDeviceDesktop,
   IconHistory,
   IconInfoCircle,
+  IconFingerprint,
   IconKey,
   IconKeyboard,
   IconLock,
@@ -31,6 +32,7 @@ import {
 } from '@tabler/icons-react';
 import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
+import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { Caption } from '../components/atoms/Caption';
 import { CardFrame } from '../components/atoms/CardFrame';
@@ -326,9 +328,7 @@ function SignInState() {
           leftSection={<IconLock size={18} />}
         />
         <Checkbox defaultChecked label={t('auth.remember')} />
-        <Button variant="gradient" size="md" fullWidth>
-          {t('auth.submit')}
-        </Button>
+        <DoorButton>{t('auth.submit')}</DoorButton>
         <Divider label={t('auth.or')} />
         <Button variant="default" fullWidth leftSection={<IconKey size={18} />}>
           {t('auth.passkey')}
@@ -368,9 +368,7 @@ function DoorPageSample({
               placeholder={t('auth.usernamePlaceholder')}
               leftSection={<IconUser size={18} />}
             />
-            <Button variant="gradient" size="md" fullWidth>
-              {t('auth.submit')}
-            </Button>
+            <DoorButton>{t('auth.submit')}</DoorButton>
           </Stack>
         </DoorCard>
       </DoorPage>
@@ -417,6 +415,26 @@ function DoorHeadingSample({ withSubtitle }: { withSubtitle: boolean }) {
         <DoorHeading title={words.linkTitle} subtitle={words.linkSubtitle} />
       ) : (
         <DoorHeading title={t('auth.title')} />
+      )}
+    </Stack>
+  );
+}
+
+/** A door's main button over a card's width: its words alone, with an icon before them, and with long words that wrap. */
+function DoorButtonSample({ state }: { state: 'plain' | 'icon' | 'wrap' }) {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} gap={0}>
+      {state === 'plain' && <DoorButton>{t('auth.submit')}</DoorButton>}
+      {state === 'icon' && (
+        <DoorButton icon={<IconFingerprint size={ICON_SIZES.button} />}>
+          {t('passkey.signInButton')}
+        </DoorButton>
+      )}
+      {state === 'wrap' && (
+        <DoorButton wrap icon={<IconFingerprint size={ICON_SIZES.button} />}>
+          {t('passkey.signInButton')}
+        </DoorButton>
       )}
     </Stack>
   );
@@ -1712,6 +1730,23 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'DoorButton',
+    kind: 'Buttons',
+    description:
+      "A door's one main button: the full width of its card, in the brand's gradient with the header's words on it; given `icon`, drawn before the words at the phone's size on a phone; given `wrap`, its words break onto more lines on a narrow phone and the button grows taller, never cut; busy shows the loader and takes no second press.",
+    props:
+      'children: string · onClick?: () => void · submit?: boolean · busy?: boolean · icon?: ReactNode · wrap?: boolean',
+    useWhen: ['The main act of a door before sign-in: sign in, join, sign up.'],
+    dontUseWhen: ['An act inside the app: that is an ActionButton.'],
+    instead: 'ActionButton',
+    states: [
+      { name: 'Words only', node: <DoorButtonSample state="plain" /> },
+      { name: 'With an icon', node: <DoorButtonSample state="icon" /> },
+      { name: 'Words wrapping', node: <DoorButtonSample state="wrap" /> },
+    ],
+  },
+  {
+    group: 'Atoms',
     name: 'BackLink',
     kind: 'Text',
     description:
@@ -2156,7 +2191,7 @@ export const ENTRIES: Entry[] = [
     kind: 'Marks',
     description:
       "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of `PRESS`, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour.",
-    props: 'code: string · to?: string',
+    props: 'code: string · to?: string · onClick?: MouseEventHandler<HTMLAnchorElement>',
     useWhen: [
       'A record’s code is shown in a line, and a person may open the record’s page from it.',
     ],
@@ -2449,7 +2484,7 @@ export const ENTRIES: Entry[] = [
     name: 'DataTable',
     kind: 'Lists',
     description:
-      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props.',
+      'A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, an optional band across the table above a row (a group’s head, in sentence case), every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props.',
     props:
       'columns: Column[] · rows: Row[] · total?: ReactNode[] · widths?: () => Record<string, number> · onWidths?: (widths: Record<string, number>) => void · /** The first column stays in sight while the table scrolls sideways: its ground is opaque, so what scrolls under it is hidden, and the row’s lit ground is kept. */ · stickyFirst?: boolean · label?: string · least?: number',
     useWhen: [

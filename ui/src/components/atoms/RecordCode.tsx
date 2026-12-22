@@ -1,4 +1,5 @@
 import { Anchor, Text } from '@mantine/core';
+import type { MouseEventHandler } from 'react';
 import { Link } from 'react-router';
 import { PHONE_QUERY, PRESS, PRESS_QUERY, ROLES, TOKENS, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
@@ -8,7 +9,15 @@ const LINE = 24;
 const EXTRA = `calc((${PRESS} - ${LINE}px) / 2)`;
 
 /** See its gallery entry. */
-export function RecordCode({ code, to }: { code: string; to?: string }) {
+export function RecordCode({
+  code,
+  to,
+  onClick,
+}: {
+  code: string;
+  to?: string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
+}) {
   const phone = useMatches(null, PHONE_QUERY);
   const finger = useMatches(null, PRESS_QUERY);
   return to === undefined || phone ? (
@@ -23,6 +32,7 @@ export function RecordCode({ code, to }: { code: string; to?: string }) {
     <Anchor
       component={Link}
       to={to}
+      onClick={onClick}
       {...TYPE.bodyStrong}
       style={{
         ...TOKENS.codeFace,
