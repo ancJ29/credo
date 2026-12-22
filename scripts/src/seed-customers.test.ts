@@ -23,6 +23,7 @@ describe('seed: the customers area', () => {
     expect(out.at(-1)).toBe(`customers: ${DEMO_CUSTOMERS.length} added, 0 already there`);
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/customer-setup',
       'PUT /api/customer-setup',
       'GET /api/copies/customers',
@@ -200,6 +201,7 @@ describe('seed: the customers area', () => {
     expect(out.at(-1)).toBe('check: nothing was added');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
+      'GET /api/config',
       'GET /api/customer-setup',
       'GET /api/copies/customers',
       'POST /api/auth/sign-out',
