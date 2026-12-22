@@ -34,6 +34,13 @@ describe('ChoiceCard', () => {
     expect(frame('First choice')).not.toContain('1.5px');
   });
 
+  it('is one element of role radio holding its words as its first text, which the walk’s mask over the box figures reads', () => {
+    const { container } = render(<Pick />);
+    const cards = Array.from(container.querySelectorAll('[role="radio"]'));
+    expect(cards.map((card) => card.textContent)).toEqual(['First choice', 'Second choice']);
+    expect(container.querySelector('.mantine-Radio-label')).toBeNull();
+  });
+
   it('is drawn as before without disabled, and a disabled card cannot be picked', () => {
     render(<Pick />);
     expect(screen.getByRole('radio', { name: 'Second choice' })).toHaveProperty('disabled', false);

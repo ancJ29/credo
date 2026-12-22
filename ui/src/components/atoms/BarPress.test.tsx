@@ -62,6 +62,9 @@ describe('BarPress', () => {
     const wide = screen.getByRole('button', { name: 'Wide' }).className.split(' ');
     const full = screen.getByRole('button', { name: 'Full' }).className.split(' ');
     expect(wide.length).toBe(full.length + 1);
+    // inline, since the bottom bar's first-child rule would win over the class
+    expect(screen.getByRole('button', { name: 'Wide' }).style.width).toBe('auto');
+    expect(screen.getByRole('button', { name: 'Full' }).style.width).toBe('');
   });
 
   it('takes no press while it is disabled', async () => {

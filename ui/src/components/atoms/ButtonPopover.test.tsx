@@ -22,8 +22,15 @@ describe('ButtonPopover', () => {
     );
     expect(screen.queryByText('Held')).toBeNull();
 
+    expect(screen.getByRole('button', { name: 'Open it' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+
     await user.click(screen.getByRole('button', { name: 'Open it' }));
     const popover = await screen.findByRole('dialog');
+    expect(screen.getByRole('button', { name: 'Open it' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
     expect(popover.textContent).toBe('Held');
     expect(popover.getAttribute('style')).toContain(`${WIDTHS.popover / 16}rem`);
     expect(WIDTHS.popover).toBe(280);

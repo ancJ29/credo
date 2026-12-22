@@ -25,6 +25,7 @@ export function SessionEnded({ status, onContinue, onSignOut }: Props) {
     <Dialog
       opened
       hold
+      sheet
       onClose={onSignOut}
       title={t('passkey.endedTitle')}
       problem={failed ? t(failed) : undefined}
