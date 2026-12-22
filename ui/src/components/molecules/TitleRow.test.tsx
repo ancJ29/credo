@@ -117,7 +117,7 @@ describe('TitleRow', () => {
     );
   });
 
-  it('is one row of words: the acts first (floated to the end, so they stay at the way back’s line), then the way back, then the title, which moves whole under the way back where it does not fit beside it', () => {
+  it('is one row of words: the way back first, then the acts (floated to the end, so they stay at the way back’s line), then the title, which moves whole under the way back where it does not fit beside it', () => {
     draw(
       <TitleRow
         title="Settings: Staff and their fields"
@@ -130,8 +130,27 @@ describe('TitleRow', () => {
 
     const row = screen.getByRole('heading').closest<HTMLElement>('[data-title-row]')!;
     const order = Array.from(row.children).map((child) => child.tagName.toLowerCase());
-    expect(order).toEqual(['div', 'a', 'h2']);
-    expect(row.firstElementChild?.className).toContain('acts');
+    expect(order).toEqual(['a', 'div', 'h2']);
+    expect(row.children[1]?.className).toContain('acts');
+    expect(row.getAttribute('data-titled')).toBe('true');
     expect(screen.getByRole('heading').className).toContain('title');
+  });
+
+  it('with no title the row is not marked titled, so it draws as a flex row: the way back, then the acts', () => {
+    draw(
+      <TitleRow
+        back={{ to: '/settings', label: 'Settings', words: 'Settings' }}
+        acts={<button type="button">Edit</button>}
+      />,
+      'en',
+      '/settings/staff',
+    );
+
+    const row = document.querySelector<HTMLElement>('[data-title-row]')!;
+    expect(row.hasAttribute('data-titled')).toBe(false);
+    expect(Array.from(row.children).map((child) => child.tagName.toLowerCase())).toEqual([
+      'a',
+      'div',
+    ]);
   });
 });
