@@ -3,6 +3,7 @@ import {
   conflictReplySchema,
   PICTURE_KINDS,
   settingsShownOf,
+  type SettingsShown,
   type TenantConfig,
 } from '@credo/shared';
 import { partOf, putPart } from '../../tests/settings';
@@ -414,7 +415,7 @@ describe('The company’s own settings save is logged with the settings before a
 
 describe('A change to a group the company is not shown is refused, whoever sends it', () => {
   /** A company with its settings saved, and the groups shown as the operator left them. */
-  async function hidden(shown: { branding?: boolean; languages?: boolean; staff?: boolean }) {
+  async function hidden(shown: Partial<SettingsShown>) {
     const recorded = recordingActivity();
     const t = await tenantWithRoot(cs, { activity: recorded.client });
     const { body } = await signIn(t.app);
@@ -482,6 +483,22 @@ describe('A change to a group the company is not shown is refused, whoever sends
 
     expect(answer.statusCode).toBe(409);
     expect(conflictReplySchema.parse(answer.json()).current?.config.name).toBe('Renamed by credo');
+  });
+
+  it('refuses a changed prices switch while Giá bán is hidden, and passes the switch as stored', async () => {
+    const t = await hidden({ prices: false });
+
+    const refused = await t.save({ ...company, prices: false }, t.first.version);
+
+    expect(refused.statusCode).toBe(403);
+    const asStored = await t.save({ ...company, name: 'Renamed' }, t.first.version);
+    expect(asStored.statusCode).toBe(200);
+    const read = configDocSchema.parse(asStored.json());
+    expect(read.config.prices).toBeUndefined();
+    const opened = await hidden({ prices: true });
+    expect(
+      (await opened.save({ ...company, prices: false }, opened.first.version)).statusCode,
+    ).toBe(200);
   });
 
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {

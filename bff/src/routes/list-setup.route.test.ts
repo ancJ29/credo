@@ -1,4 +1,5 @@
 import {
+  ALL_SHOWN,
   clientCustomerSetupRoute,
   clientProductSetupRoute,
   COPIES_ROUTE,
@@ -177,7 +178,7 @@ describe.each(LISTS)(
     it('is refused, 403, while credo does not show the company the group, and read as before; shown again, it saves', async () => {
       const t = await tenant(under);
       const kept = listSetupDocSchema.parse((await t.save([TAX], '')).json());
-      const all = { branding: true, languages: true, staff: true, customers: true, products: true };
+      const all = ALL_SHOWN;
       await putPart(t.client, t.id, 'settings-shown', { ...all, [list]: false });
 
       expect((await t.save([GROUP], kept.version)).statusCode).toBe(403);
@@ -187,19 +188,18 @@ describe.each(LISTS)(
       expect((await t.save([GROUP], kept.version)).statusCode).toBe(200);
     });
 
-    it('is refused only where its own group is hidden: a company with four answers stored (the products’ group not yet answered) reads the products as shown', async () => {
+    it('is refused where the ticks stored do not name its group, read as closed, and saves where they name it', async () => {
       const t = await tenant(under);
-      const four = {
+      await putPart(t.client, t.id, 'settings-shown', {
         branding: true,
         languages: true,
         staff: true,
-        customers: list !== 'customers',
-      };
-      await putPart(t.client, t.id, 'settings-shown', four);
+      });
 
-      const reply = await t.save([TAX], '');
+      expect((await t.save([TAX], '')).statusCode).toBe(403);
 
-      expect(reply.statusCode).toBe(list === 'customers' ? 403 : 200);
+      await putPart(t.client, t.id, 'settings-shown', { [list]: true });
+      expect((await t.save([TAX], '')).statusCode).toBe(200);
     });
   },
 );

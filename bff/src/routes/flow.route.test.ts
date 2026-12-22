@@ -5,6 +5,7 @@ import {
   DEFAULT_FLOW,
   type FlowConfig,
   recordKeys,
+  STARTING_SHOWN,
   ULID,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_WAREHOUSE } from '@credo/shared/demo';
@@ -419,6 +420,21 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     expect(sent.statusCode).toBe(403);
     expect(await rootRead(t)).toEqual({ flow: DEFAULT_FLOW, version: null });
     expect(await partOf(t.client, t.id, 'flow')).toBeUndefined();
+  });
+
+  it('refuses the root’s save while the section Statuses and rules is closed, 403, and the operator’s still saves', async () => {
+    const t = await setup();
+    await putPart(t.client, t.id, 'settings-shown', { ...STARTING_SHOWN });
+    const recordsBefore = await t.records();
+    const refused = await rootSave(t, DEMO_OWN_STATUSES, null);
+    expect(refused.statusCode).toBe(403);
+    expect(await t.records()).toEqual(recordsBefore);
+    // Reading stays open, and credo's own door never asks the ticks.
+    expect((await t.rootCall.get(ROUTE)).statusCode).toBe(200);
+    expect((await t.save(DEMO_OWN_STATUSES, null)).statusCode).toBe(200);
+    await putPart(t.client, t.id, 'settings-shown', { ...STARTING_SHOWN, flow: true });
+    const doc = await t.read();
+    expect((await rootSave(t, DEFAULT_FLOW, doc.version)).statusCode).toBe(200);
   });
 
   it.each(REFUSED)(

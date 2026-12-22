@@ -5,9 +5,10 @@ import {
   saveClientFlowRequestSchema,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
-import { conflict, parse } from '../errors';
+import { conflict, forbidden, parse } from '../errors';
 import { entryOf, guarded, rootOnly } from '../guard';
 import { readFlowHeld, writeFlow } from '../records/flow';
+import { groupIsShown } from '../records/settings-shown';
 import { type OperatorDeps, registerClientSetting } from './client-setting';
 
 /** The statuses, moves and rules of a company, as credo's operator sets them. Until the first save a
@@ -25,7 +26,7 @@ export const registerFlowRoutes = (app: FastifyInstance, deps: OperatorDeps) =>
   });
 
 /** The same config as the company's root reads and saves it, on the page "Statuses and rules": the
- * root's alone, by the same steps and refusals as the operator's (the body, then the version, a 409
+ * root's alone and only while credo shows the section, by the same steps and refusals as the operator's (the body, then the version, a 409
  * holding the config now) and an act of its own in the log. The operator's door and this one write
  * the one part over its version, so whoever saves second meets a 409. */
 export function registerFlowSetupRoutes(app: FastifyInstance) {
@@ -38,6 +39,8 @@ export function registerFlowSetupRoutes(app: FastifyInstance) {
     guarded(rootOnly, { audit: 'flow.setup', target: 'setup' }),
     async (request) => {
       const entry = entryOf(request);
+      // The statuses and rules are the section "Statuses and rules": refused while credo does not show it.
+      if (!(await groupIsShown(request.storage, 'flow'))) throw forbidden();
       const body = parse(saveClientFlowRequestSchema, request.body);
       const was = await readFlowHeld(request.storage);
       if (was.version !== body.version) throw conflict(was);

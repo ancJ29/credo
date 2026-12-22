@@ -11,7 +11,9 @@ import { readSettingsShown, writeSettingsShown } from '../records/settings-shown
 import { type OperatorDeps, registerClientSetting } from './client-setting';
 
 const definedOnly = (ticks: Partial<Record<ShownGroup, boolean | undefined>>) =>
-  Object.fromEntries(Object.entries(ticks).filter(([, on]) => on !== undefined)) as Partial<SettingsShown>;
+  Object.fromEntries(
+    Object.entries(ticks).filter(([, on]) => on !== undefined),
+  ) as Partial<SettingsShown>;
 
 /** The groups of its Settings a company is shown, as credo's operator chooses them. Until the first
  * save a company is shown every group. */
