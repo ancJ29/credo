@@ -166,6 +166,20 @@ describe('Settings › Statuses and rules', () => {
     expect(api.saveFlowSetup).toHaveBeenCalledTimes(2);
   });
 
+  it('stock-steps#2: a company that keeps no stock reads no goods, edits with no tick for them, and a save keeps the stored table', async () => {
+    const { api } = openApp(PATH, { ownStatuses: 'prepared', stock: 'off' });
+    await ready();
+    expect(screen.queryByText(words.flow.goods.held)).toBeNull();
+    await press(words.person.edit);
+    expect(screen.queryByRole('checkbox', { name: edit.goodsKeep })).toBeNull();
+    await addInOrders();
+    await nameIt('Đã đóng gói');
+    await press(words.settings.save);
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalledTimes(1));
+    expect(api.saveFlowSetup.mock.calls[0][0].flow.kinds.order.goods).toBeDefined();
+  });
+
   it('flow-editor#13: keeps what was typed where somebody saved first, then shows theirs at “Load latest settings”', async () => {
     openApp(PATH, {
       override: (spied) => {

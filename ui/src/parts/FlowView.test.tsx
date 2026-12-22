@@ -334,6 +334,16 @@ describe('FlowView', () => {
     expect(within(pathOf('request')).queryByText(flow.goods.out)).toBeNull();
   });
 
+  it('stock-steps#2: a company that keeps no stock sees no goods at any step, and the same config with it kept still does', () => {
+    const { unmount } = draw(<FlowView config={DEMO_PREPARED} stockKept={false} />, 'vi');
+    expect(screen.queryByText(flow.goods.held)).toBeNull();
+    expect(screen.queryByText(flow.goods.out)).toBeNull();
+    expect(stepOf(pathOf('order'), 'Đã soạn hàng')).toBeDefined();
+    unmount();
+    draw(<FlowView config={DEMO_PREPARED} stockKept />, 'vi');
+    expect(screen.getAllByText(flow.goods.held).length).toBeGreaterThan(0);
+  });
+
   it('flow-ux#5: a company with no table sees nothing of goods, and a word this version does not know is shown as the file wrote it', () => {
     const { unmount } = draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
     expect(screen.queryByText(flow.goods.held)).toBeNull();

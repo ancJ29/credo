@@ -30,6 +30,14 @@ export const FlowViewStates = [
     ),
   },
   {
+    name: 'A company that keeps no stock',
+    node: (
+      <Stack p="md">
+        <FlowView config={SAMPLE_FLOW} stockKept={false} />
+      </Stack>
+    ),
+  },
+  {
     name: 'With the keys',
     node: (
       <Stack p="md">

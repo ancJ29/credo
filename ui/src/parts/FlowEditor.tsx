@@ -8,6 +8,7 @@ import {
   type Language,
   statusStages,
   statusWord,
+  withoutGoods,
 } from '@credo/shared';
 import {
   ActionIcon,
@@ -109,6 +110,7 @@ function StatusPanel({
   onMove,
   onRemove,
   departments,
+  stockKept,
 }: {
   draft: FlowDraft;
   config: FlowConfig;
@@ -124,6 +126,7 @@ function StatusPanel({
   onMove: (way: 'up' | 'down') => void;
   onRemove: () => void;
   departments: readonly TurnDepartment[];
+  stockKept: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const press = useMatches(null, PRESS_QUERY);
@@ -285,7 +288,8 @@ function StatusPanel({
             {actBox(t('flow.edit.actEn'), 'en')}
           </>
         ))}
-      {goods &&
+      {stockKept &&
+        goods &&
         (goods.length === 1 ? (
           <Text>{t('flow.edit.goodsFixed', { word: goodsWord(goods[0]) })}</Text>
         ) : (
@@ -477,6 +481,7 @@ export function FlowEditor({
   request = null,
   stored = DEFAULT_FLOW,
   departments = [],
+  stockKept = true,
 }: {
   draft: FlowDraft;
   onChange: (next: FlowDraft) => void;
@@ -493,6 +498,8 @@ export function FlowEditor({
   stored?: FlowConfig;
   /** The company's departments, which a status may name as whose turn it is; none where the page knows none (no choice is then drawn). */
   departments?: readonly TurnDepartment[];
+  /** Whether the company keeps stock: where it does not, no tick keeps goods and no status says where they are; what the draft holds of them is kept as it is. */
+  stockKept?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -599,7 +606,7 @@ export function FlowEditor({
           <FlowPath
             key={kind}
             kind={kind}
-            config={config}
+            config={stockKept ? config : withoutGoods(config)}
             name={nameOf}
             departments={departments}
             fill={{
@@ -645,7 +652,7 @@ export function FlowEditor({
                       }
                     />
                   )}
-                  {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (
+                  {stockKept && FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (
                     <Checkbox
                       mb="sm"
                       label={t('flow.edit.goodsKeep')}
@@ -732,6 +739,7 @@ export function FlowEditor({
                       onMove={(way) => move(kind, step.key, way)}
                       onRemove={() => remove(kind, step.key)}
                       departments={departments}
+                      stockKept={stockKept}
                     />
                   </div>
                 ) : null;
@@ -764,7 +772,8 @@ export function FlowEditor({
               onOpen(null);
               const lines = [
                 Object.keys(FLOW_KINDS).some(
-                  (kind) => keepsGoods(draft, kind) && stored.kinds[kind]?.goods !== undefined,
+                  (kind) =>
+                    stockKept && keepsGoods(draft, kind) && stored.kinds[kind]?.goods !== undefined,
                 )
                   ? t('flow.edit.goodsOff')
                   : null,

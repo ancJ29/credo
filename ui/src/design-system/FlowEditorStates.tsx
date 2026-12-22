@@ -28,12 +28,14 @@ function Held({
   asked,
   languages,
   departments,
+  stockKept,
 }: {
   start: FlowDraft;
   open?: string | null;
   asked?: readonly string[];
   languages?: readonly Language[];
   departments?: readonly TurnDepartment[];
+  stockKept?: boolean;
 }) {
   const [draft, setDraft] = useState(start);
   const [open, setOpen] = useState(first);
@@ -48,6 +50,7 @@ function Held({
         languages={languages}
         stored={start.config}
         departments={departments}
+        stockKept={stockKept}
       />
     </Stack>
   );
@@ -62,6 +65,10 @@ export const FlowEditorStates = [
   {
     name: 'Statuses of its own',
     node: <Held start={draftOf(SAMPLE_FLOW)} open="request/picked-up" />,
+  },
+  {
+    name: 'A company that keeps no stock, a status open',
+    node: <Held start={draftOf(SAMPLE_FLOW)} open="request/picked-up" stockKept={false} />,
   },
   {
     name: 'Confirming orders first',
