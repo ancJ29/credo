@@ -1,4 +1,10 @@
-import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_TODAY, demoId } from '@credo/shared/demo';
+import {
+  DEMO_CUSTOMERS,
+  DEMO_EMPLOYEES,
+  DEMO_ORDERS,
+  DEMO_TODAY,
+  demoId,
+} from '@credo/shared/demo';
 import { addDays, type Order, ORDER_LIST_DAYS } from '@credo/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -228,6 +234,23 @@ describe('a link that names what no order names', () => {
       expect(
         screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.customer }).value,
       ).toBe(orphan.name),
+    );
+  });
+
+  it('filter-bar: a chosen driver no order read names is said by the name the staff’s copy holds', async () => {
+    atWidth('wide');
+    const [only] = cases();
+    const [somebody] = DEMO_EMPLOYEES.filter(({ id }) => id !== only.request?.driver.id);
+    openApp(`/orders?f=${encodeState({ v: somebody.id })}`, {
+      beside: <Probe />,
+      override: (spied) => holdOrders(spied, [only]),
+    });
+    await screen.findByText(words.orders.noMatch, {}, SLOW);
+    await waitFor(() =>
+      expect(
+        (screen.getAllByRole('combobox', { name: words.orders.driver })[0] as HTMLInputElement)
+          .value,
+      ).toBe(somebody.name),
     );
   });
 

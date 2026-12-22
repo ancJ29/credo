@@ -89,6 +89,8 @@ export type OrderFilterContext = {
   today: string;
   /** A customer's name where the viewer holds the customers' copy, for a chosen one no order read names. */
   customerName: (id: string) => string | undefined;
+  /** A person's name where the viewer holds the staff's copy, for a chosen driver no order read names. */
+  driverName: (id: string) => string | undefined;
 };
 
 /** The status filter's choices: the order kind's statuses in path order (`wordOf` says each by its key), "Cần bạn xử lý" first where `turns` says the viewer has a department's turn. */
@@ -115,6 +117,7 @@ export function orderFilters(criteria: OrderCriteria, context: OrderFilterContex
   const drivers = driverChoices(
     rows.flatMap(({ request }) => (request ? [request.driver] : [])),
     criteria.driver,
+    context.driverName,
   );
   const customers = customerChoices(
     rows.map(({ customer }) => customer),
