@@ -7,9 +7,14 @@ import { type Api } from '../src/api';
 import { App } from '../src/App';
 import { DICTIONARIES } from '../src/i18n';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from '../src/photoTypes';
+import { loadPages } from '../src/lazyPage';
 import { sceneParts } from '../src/scene';
 import type { KeyValue } from '../src/copies';
 import { drawApp } from './render';
+
+// The console, Cài đặt and the imports are loaded when first opened; a test file that opens the app has their
+// code read before its first test, so a page's first draw waits on nothing but its own data.
+await loadPages();
 
 /** A data-set person by code. */
 export const person = (code: string) => {
