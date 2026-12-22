@@ -417,6 +417,23 @@ describe('FlowPath', () => {
     expect(stepItem(list, 'sent').textContent).toContain('sent');
   });
 
+  it('flow-unknown-kind: leaves out a rule to a kind this version does not know and draws the rest', () => {
+    const config = {
+      ...DEFAULT_FLOW,
+      rules: [
+        ...DEFAULT_FLOW.rules,
+        {
+          key: 'ghost',
+          when: { kind: 'order', status: 'confirmed' },
+          then: { link: 'ghost', status: 'x' },
+        },
+      ],
+    };
+    const { container } = draw(<FlowPath kind="order" config={config} />, 'vi');
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1);
+    expect(container.textContent).not.toContain('ghost');
+  });
+
   it('flow-ux#3: a step that is an exit, with a button of its own back to a numbered step, says it goes there; an exit whose buttons leave nothing says nothing', () => {
     const toy: FlowKinds = {
       parcel: {
