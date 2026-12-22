@@ -6888,6 +6888,22 @@ describe('the fake refuses the company a change to a group credo does not show i
     ).toBe('saved');
   });
 
+  it('refuses the codes of a kind while its section is hidden, the other kind still saving, and the statuses and rules while theirs is, reading all as before', async () => {
+    const api = fake('', BOTH);
+    const orders = await api.getDocumentSetup('orders');
+    const deliveries = await api.getDocumentSetup('deliveries');
+    const flow = await api.getFlowSetup();
+    await hide(api, { branding: true, languages: true, staff: true, orders: false, flow: false });
+
+    expect(await status(api.saveDocumentSetup('orders', orders.setup, orders.version))).toBe(403);
+    expect(await api.getDocumentSetup('orders')).toEqual(orders);
+    expect(
+      (await api.saveDocumentSetup('deliveries', deliveries.setup, deliveries.version)).kind,
+    ).toBe('saved');
+    expect(await status(api.saveFlowSetup({ flow: flow.flow, version: flow.version }))).toBe(403);
+    expect(await api.getFlowSetup()).toEqual(flow);
+  });
+
   it('refuses a picture while Branding is hidden and the staff setup while Staff is, reading both as ever', async () => {
     const api = fake('', BOTH);
     const setup = await api.getStaffSetup();

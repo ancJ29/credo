@@ -879,12 +879,14 @@ export function createFakeApi({
     orders: { setup: structuredClone(NO_DOCUMENT_SETUPS.orders), version: '' },
     deliveries: { setup: structuredClone(NO_DOCUMENT_SETUPS.deliveries), version: '' },
   };
-  /** The root's save of a kind's code format: the other kind's prefix refused, as the BFF refuses it. */
+  /** The root's save of a kind's code format: refused while its section is closed, the other kind's prefix refused, as the BFF refuses it. */
   const saveDocumentSetup = (
     kind: DocumentSetupKind,
     next: DocumentSetupDoc['setup'],
     readAt: string,
   ): SaveDocumentSetupResult => {
+    // The codes are their kind's section: refused while credo shows the company no such section.
+    if (!settingsShownOf(shownNow())[kind]) throw new ApiError(403);
     if (readAt !== documentSetups[kind].version) return { kind: 'conflict' };
     const other = documentSetups[kind === 'orders' ? 'deliveries' : 'orders'];
     if (other.setup.numbering.prefix === next.numbering.prefix) {
@@ -2866,6 +2868,8 @@ export function createFakeApi({
       call(
         'saveFlowSetup',
         (): SaveFlowResult => {
+          // The statuses and rules are their own section: refused while credo shows the company none.
+          if (!settingsShownOf(shownNow()).flow) throw new ApiError(403);
           const parsed = saveClientFlowRequestSchema.safeParse(request);
           if (!parsed.success) throw new ApiError(400, true);
           const now = flowOf(DEMO_CODE);
