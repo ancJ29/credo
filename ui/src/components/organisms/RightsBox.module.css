@@ -54,6 +54,17 @@
   background: var(--credo-warning-dot);
 }
 
+/* A folded box: the dot of a right set differently from the level above, on the row's head beside its chevron. */
+.headDot {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 40px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--credo-warning-dot);
+}
+
 /* A right the departments differ on: a pale box with its own edge and a muted dash, never the filled blue of a granted one. Not while disabled (that look is Mantine's own). */
 .tick[data-depends] .inner {
   --checkbox-icon-color: var(--credo-text-muted);

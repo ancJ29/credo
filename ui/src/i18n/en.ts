@@ -643,6 +643,7 @@ export const en = {
     dependsDepartment: 'Depends on the department',
     needs: 'Requires “{{what}}”.',
     all: '{{area}}: all permissions',
+    none: 'No permissions',
     act: {
       view: 'View',
       create: 'Add',

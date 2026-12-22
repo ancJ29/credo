@@ -645,6 +645,7 @@ export const vi: Dictionary = {
     dependsDepartment: 'Tùy phòng ban',
     needs: 'Yêu cầu quyền “{{what}}”.',
     all: '{{area}}: tất cả quyền',
+    none: 'Không có quyền',
     act: {
       view: 'Xem',
       create: 'Thêm',

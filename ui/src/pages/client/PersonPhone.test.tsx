@@ -461,25 +461,25 @@ describe('a folded section says what it holds', () => {
 });
 
 describe('a person’s permissions on a phone', () => {
-  it('says the intro once, then every right a tick in its feature’s box, disabled until the record edits', async () => {
+  it('reads every feature as a closed fold; behind Edit every right is a tick in its feature’s box', async () => {
     atWidth('phone');
     openApp(at('EMP-0004'));
     await heading('EMP-0004');
     await user.click(await screen.findByRole('tab', { name: words.person.tab.permissions }));
 
-    expect(await screen.findAllByRole('heading', { level: 4 })).toHaveLength(
-      Object.keys(words.permissions.area).length,
-    );
-    const ticks = screen.getAllByRole<HTMLInputElement>('checkbox');
-    expect(ticks.length).toBeGreaterThan(0);
-    expect(ticks.every((one) => one.disabled)).toBe(true);
+    for (const area of Object.values(words.permissions.area)) {
+      const head = await screen.findByRole('button', { name: area });
+      expect(head.getAttribute('aria-expanded')).toBe('false');
+    }
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
-    await waitFor(() =>
-      expect(screen.getAllByRole<HTMLInputElement>('checkbox').every((one) => !one.disabled)).toBe(
-        true,
-      ),
+    expect(await screen.findAllByRole('heading', { level: 4 })).toHaveLength(
+      Object.keys(words.permissions.area).length,
+    );
+    expect(screen.getAllByRole<HTMLInputElement>('checkbox').every((one) => !one.disabled)).toBe(
+      true,
     );
   });
 });
