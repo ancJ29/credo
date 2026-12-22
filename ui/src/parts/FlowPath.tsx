@@ -152,20 +152,22 @@ export function FlowPath({
 
   const does = (step: FlowStep) => (
     <>
-      {step.then.map(({ kind: other, status }) => (
-        <Text key={`${other}/${status}`} component="div" className={classes.line}>
-          <span className={classes.inline}>
-            → <KindIcon kind={other} />
-            {t('flow.path.then', { kind: ofWord(other) })}
-          </span>
-          <StatusBadge
-            status={stageOf(kinds, config, other, status) as Status}
-            word={nameIn(other, status)}
-            stepColour={stepColour(kinds, config, other, status)}
-            stepIcon={statusIcon(config, other, status)}
-          />
-        </Text>
-      ))}
+      {step.then
+        .filter(({ kind: other }) => Object.hasOwn(kinds, other))
+        .map(({ kind: other, status }) => (
+          <Text key={`${other}/${status}`} component="div" className={classes.line}>
+            <span className={classes.inline}>
+              → <KindIcon kind={other} />
+              {t('flow.path.then', { kind: ofWord(other) })}
+            </span>
+            <StatusBadge
+              status={stageOf(kinds, config, other, status) as Status}
+              word={nameIn(other, status)}
+              stepColour={stepColour(kinds, config, other, status)}
+              stepIcon={statusIcon(config, other, status)}
+            />
+          </Text>
+        ))}
       {step.always !== null && (
         <Text {...TYPE.caption}>
           {t(`flow.always.${kind}.${step.always}`, {

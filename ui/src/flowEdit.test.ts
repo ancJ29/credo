@@ -1028,6 +1028,20 @@ describe('the path of a draft', () => {
     expect(sent(FLOW_KINDS, typed).kinds.order.statuses[1].word).toEqual(word('Đang đi'));
   });
 
+  it('flow-unknown-kind: says no way back past a rule whose linked kind this version does not know', () => {
+    const stored = setRule(FLOW_KINDS, draftOf(EXAMPLE), 'request', 'waiting', null);
+    const ghost = {
+      ...stored,
+      config: {
+        ...stored.config,
+        rules: stored.config.rules.map((rule) =>
+          rule.when.kind === 'request' ? { ...rule, then: { ...rule.then, link: 'ghost' } } : rule,
+        ),
+      },
+    };
+    expect(wayBack(FLOW_KINDS, ghost, 'request', 'waiting')).toBeNull();
+  });
+
   it('flow-ux#14: says the way back forgotten at an earlier step alone, and its press gives the rule to the other kind’s own status of that stage', () => {
     const stored = setRule(FLOW_KINDS, draftOf(EXAMPLE), 'request', 'waiting', null);
     expect(wayBack(FLOW_KINDS, stored, 'request', 'waiting')).toEqual({
