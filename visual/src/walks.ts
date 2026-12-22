@@ -657,8 +657,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings' },
         sentence: {
-          en: 'Settings: the sections as plain rows in four groups, two to a line from 768, each opening its own page',
-          vi: 'Cài đặt: các mục là hàng đơn giản trong bốn nhóm, từ 768 hai hàng một dòng, mỗi hàng mở trang riêng của nó',
+          en: 'Settings: the sections as plain rows in four groups, one column, each opening its own page',
+          vi: 'Cài đặt: các mục là những dòng đơn giản trong bốn nhóm, một cột, mỗi dòng mở trang riêng của nó',
         },
         question:
           'Does Settings now open on four groups of plain rows, each row opening its own page?',
@@ -1117,8 +1117,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page as one list in three blocks: what its root may set (the count, then the ten sections in four groups, “Root” on the ones ticked), the operator’s own rows, and the delete last in red',
-          vi: 'Trang của một công ty là một danh sách ba khối: những gì tài khoản root được phép cài đặt (số lượng, rồi mười mục trong bốn nhóm, mục nào được phép thì có nhãn “Root”), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
+          en: 'A company’s page as one column in three blocks: what its root may set (the count, then the ten sections in four groups, “Root” on the ones ticked while not all ten are), the operator’s own rows, and the delete last in red',
+          vi: 'Trang của một công ty là một cột ba khối: những gì tài khoản root được phép cài đặt (số lượng, rồi mười mục trong bốn nhóm, mục nào được phép thì có nhãn “Root” khi chưa đủ cả mười), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
         },
         question:
           'Does it read as one list, what the root may set first, then the operator’s own rows, with the delete last and in red?',

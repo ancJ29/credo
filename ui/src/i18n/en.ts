@@ -440,7 +440,7 @@ export const en = {
     companyTitle: '{{name}} · {{code}}',
     sectionSignIn: 'Sign-in',
     sectionOperator: 'Operator',
-    shownCount: '{{on}}/{{all}}',
+    shownCount: '{{on}}/{{all}} sections',
     sectionStorage: 'Storage',
     sectionDanger: 'Danger zone',
     switchesNone: 'No item turned on',

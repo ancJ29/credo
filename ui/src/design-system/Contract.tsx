@@ -469,7 +469,20 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
       gap={0}
       style={{ border: '1px solid var(--mantine-color-default-border)' }}
     >
-      {name === 'A way on' ? (
+      {name === 'A long grey line' ? (
+        <>
+          <MenuRow
+            icon={IconSettings}
+            to="/48b74d079/gallery/atoms/menu-row"
+            line={`${t('person.passwordHint')} ${t('person.passwordHint')}`}
+          >
+            {t('nav.settings')}
+          </MenuRow>
+          <MenuRow icon={IconUsers} to="/48b74d079/gallery/atoms/menu-row">
+            {t('nav.staff')}
+          </MenuRow>
+        </>
+      ) : name === 'A way on' ? (
         <>
           <MenuRow icon={IconSettings} to="/48b74d079/gallery/atoms/menu-row">
             {t('nav.settings')}
@@ -548,7 +561,7 @@ function MenuGroupSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   return (
     <Stack w={394} maw="100%" p="md">
-      <MenuGroup framed={name === 'Framed'} columns={name === 'Two columns' ? 2 : undefined}>
+      <MenuGroup framed={name === 'Framed'}>
         <MenuRow icon={IconSettings} to="/48b74d079/gallery/atoms/menu-group">
           {t('nav.settings')}
         </MenuRow>
@@ -563,7 +576,7 @@ function MenuGroupSample({ state: { name } }: { state: PartState }) {
   );
 }
 
-/** A framed group, one with no panel, and one with no panel in two columns. */
+/** A framed group and one with no panel of its own (its rows between two hairlines from 768 too). */
 export const MenuGroupStates = platesOf('MenuGroup', (state) => <MenuGroupSample state={state} />);
 
 /** The "+" of a list's title row at each of its states, drawn by the part itself: one that goes to an address, one that acts when pressed. */

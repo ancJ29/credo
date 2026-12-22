@@ -20,12 +20,14 @@
 }
 
 .go {
+  flex: none;
   margin-left: auto;
   color: var(--mantine-color-dimmed);
 }
 
 /* What sits before the arrow (the language row's flag and name), the arrow with it. */
 .end {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -47,11 +49,25 @@
   padding-inline: 0;
 }
 
-/* The words and the grey line under them. */
+/* A row's icon never shrinks beside a long grey line, so every row's icon starts and ends the same. */
+.icon {
+  flex: none;
+}
+
+/* The words and the grey line under them: they take the rest of the row and may shrink, the icon and the arrow do not. */
 .words {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
+}
+
+/* The grey line wraps at its size and stops at two lines, then "…" (the menu row's longest line; the 2 is the rule's, not a width). */
+.line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* A row that is a tick: the whole row is the label of its checkbox, never under the press size. */

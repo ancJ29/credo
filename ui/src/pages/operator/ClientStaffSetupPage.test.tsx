@@ -26,7 +26,13 @@ async function opened(name: string) {
 
 describe('a client’s departments and positions, set by the operator in its root’s place', () => {
   it('is titled Staff with the Root tag beside it, leads back to the client, draws the departments with their people, and no line of what credo turned on', async () => {
-    open();
+    open(PATH, {
+      override: (spied) =>
+        spied.getSettingsShown.mockResolvedValue({
+          shown: { ...ALL_SHOWN, flow: false },
+          version: null,
+        }),
+    });
 
     expect(
       await screen.findByRole('heading', {

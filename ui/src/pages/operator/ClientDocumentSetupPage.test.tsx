@@ -1,3 +1,4 @@
+import { ALL_SHOWN } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,7 +29,14 @@ async function typed(value: string) {
 
 describe('a client’s code format of orders, set by the operator in its root’s place', () => {
   it('names the section, draws the Root tag beside it, leads back to the company and draws the format the root has', async () => {
-    const { api } = open();
+    // one of the ten left unset: with all ten set the tag says nothing and is not drawn
+    const { api } = open(ORDERS, {
+      override: (spied) =>
+        spied.getSettingsShown.mockResolvedValue({
+          shown: { ...ALL_SHOWN, flow: false },
+          version: null,
+        }),
+    });
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.settings.group.orders.name }),

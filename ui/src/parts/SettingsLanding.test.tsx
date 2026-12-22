@@ -6,7 +6,7 @@ import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { FrameContext } from '../frame/Shell';
 import { PAGES } from '../nav';
-import { SettingsLanding } from './SettingsLanding';
+import { GroupHeading, SettingsLanding } from './SettingsLanding';
 
 const words = DICTIONARIES.en.settings;
 const config: TenantConfig = {
@@ -66,7 +66,7 @@ describe('SettingsLanding', () => {
     expect(screen.queryByRole('link', { name: 'More' })).toBeNull();
   });
 
-  it('draws each group’s heading in small grey capitals on a phone, and as a plain heading from 768', () => {
+  it('draws each group’s heading in small grey capitals at every width', () => {
     atWidth('phone');
     const phone = draw(tenOpen(), 'en', '/settings');
     expect(headings().map((heading) => heading.getAttribute('style') ?? '')[0]).toContain(
@@ -77,7 +77,16 @@ describe('SettingsLanding', () => {
     atWidth('rows');
     draw(tenOpen(), 'en', '/settings');
 
-    expect(headings()[0].getAttribute('style') ?? '').not.toContain('text-transform');
+    expect(headings()[0].getAttribute('style') ?? '').toContain('text-transform: uppercase');
+  });
+
+  it('draws a group heading at the level it is given, level 3 where none is', () => {
+    const { unmount } = draw(<GroupHeading>Three</GroupHeading>, 'en', '/settings');
+    expect(screen.getByRole('heading', { level: 3, name: 'Three' })).toBeTruthy();
+    unmount();
+
+    draw(<GroupHeading order={4}>Four</GroupHeading>, 'en', '/settings');
+    expect(screen.getByRole('heading', { level: 4, name: 'Four' })).toBeTruthy();
   });
 
   it('draws one plain group of rows with no label where no one signed in is given the four that save the settings', () => {
@@ -94,7 +103,7 @@ describe('SettingsLanding', () => {
     expect(new Set(rows.map((row) => row.parentElement)).size).toBe(1);
   });
 
-  it('draws the four groups under their labels, in order, the rows of each in two columns, where five or more are open', () => {
+  it('draws the four groups under their labels, in order, the rows of each in one column, where five or more are open', () => {
     draw(tenOpen(), 'en', '/settings');
 
     expect(headings().map((heading) => heading.textContent)).toEqual([
@@ -116,7 +125,7 @@ describe('SettingsLanding', () => {
       ['/settings/orders', '/settings/deliveries', '/settings/flow'],
       ['/settings/products', '/settings/prices', '/settings/stock'],
     ]);
-    expect(groups.every((group) => group.querySelector('[class*="twice"]') !== null)).toBe(true);
+    expect(groups.every((group) => group.querySelector('[class*="twice"]') === null)).toBe(true);
   });
 
   it('leaves out a group with nothing open in it', () => {

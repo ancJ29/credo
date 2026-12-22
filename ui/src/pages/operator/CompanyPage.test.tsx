@@ -1,3 +1,4 @@
+import { ALL_SHOWN } from '@credo/shared';
 import { DEMO_CODE, DEMO_CONFIG, DEMO_MADE_TAG } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -52,14 +53,16 @@ describe('one company’s settings, for the operator', () => {
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
       words.operator.sectionBrand,
+      words.operator.sectionOperator,
+      words.operator.sectionDanger,
+    ]);
+    expect(screen.getAllByRole('heading', { level: 4 }).map((one) => one.textContent)).toEqual([
       words.settings.groupsCompany,
       words.settings.groupsPeople,
       words.settings.groupsOrders,
       words.settings.groupsProducts,
-      words.operator.sectionOperator,
       words.operator.sectionSignIn,
       words.operator.sectionStorage,
-      words.operator.sectionDanger,
     ]);
     const base = `/operator/clients/${DEMO_CODE}`;
     expect(
@@ -97,21 +100,34 @@ describe('one company’s settings, for the operator', () => {
     await row(words.operator.methodsButton);
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      words.operator.sectionDanger,
+    ]);
+    expect(screen.getAllByRole('heading', { level: 4 }).map((one) => one.textContent)).toEqual([
       words.settings.groupsCompany,
       words.settings.groupsPeople,
       words.settings.groupsOrders,
       words.settings.groupsProducts,
       words.operator.sectionSignIn,
       words.operator.sectionStorage,
-      words.operator.sectionDanger,
     ]);
   });
 
-  it('says “Root” on each section the root may set, and on none where the read says none', async () => {
+  it('says “Root” on each section the root may set while not all ten are set, and on none where all ten are or the read says none', async () => {
     const first = open();
     await row(words.operator.methodsButton);
-    expect(screen.getAllByText(words.settings.rootTag)).toHaveLength(10);
+    expect(screen.queryByText(words.settings.rootTag)).toBeNull();
     first.unmount();
+
+    const nine = open({
+      override: (api) =>
+        api.getSettingsShown.mockResolvedValue({
+          shown: { ...ALL_SHOWN, flow: false },
+          version: null,
+        }),
+    });
+    await row(words.operator.methodsButton);
+    expect(await screen.findAllByText(words.settings.rootTag)).toHaveLength(9);
+    nine.unmount();
 
     open({
       override: (api) =>
@@ -145,9 +161,9 @@ describe('one company’s settings, for the operator', () => {
     expect((await row(words.settings.group.languages.name)).textContent).toContain(
       `${words.settings.summaryDefault.replace('{{name}}', LANGUAGE_NAMES.vi)}, ${LANGUAGE_NAMES.en}`,
     );
-    // the sections that save no settings of their own say their name alone, but for the tag
+    // the sections that save no settings of their own say their name alone (all ten set: no tag)
     expect((await row(words.settings.group.staff.name)).textContent).toBe(
-      `${words.settings.group.staff.name}${words.settings.rootTag}`,
+      words.settings.group.staff.name,
     );
   });
 
@@ -177,14 +193,16 @@ describe('one company’s settings, for the operator', () => {
         }),
     });
     expect((await row(words.operator.shown)).textContent).toContain(
-      `1/10 · ${words.settings.group.branding.name}`,
+      `${words.operator.shownCount.replace('{{on}}', '1').replace('{{all}}', '10')} · ${words.settings.group.branding.name}`,
     );
     second.unmount();
 
     open({
       override: (api) => api.getSettingsShown.mockResolvedValue({ shown: NO_SHOWN, version: null }),
     });
-    expect((await row(words.operator.shown)).textContent).toContain('0/10');
+    expect((await row(words.operator.shown)).textContent).toContain(
+      words.operator.shownCount.replace('{{on}}', '0').replace('{{all}}', '10'),
+    );
   });
 
   it('says on each operator row what is set now: the methods on and the server; the others say their name alone', async () => {

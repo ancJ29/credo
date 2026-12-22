@@ -1016,14 +1016,18 @@ describe('Gallery', () => {
       company.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual([
       DICTIONARIES.en.operator.sectionBrand,
+      DICTIONARIES.en.operator.sectionOperator,
+      DICTIONARIES.en.operator.sectionDanger,
+    ]);
+    expect(
+      company.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent),
+    ).toEqual([
       settings.groupsCompany,
       settings.groupsPeople,
       settings.groupsOrders,
       settings.groupsProducts,
-      DICTIONARIES.en.operator.sectionOperator,
       DICTIONARIES.en.operator.sectionSignIn,
       DICTIONARIES.en.operator.sectionStorage,
-      DICTIONARIES.en.operator.sectionDanger,
     ]);
     expect(company.getAllByText(settings.rootTag)).toHaveLength(6);
     const three = figure('The landing, three open');

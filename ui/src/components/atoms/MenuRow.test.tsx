@@ -207,4 +207,27 @@ describe('MenuRow', () => {
     await userEvent.click(box);
     expect(change).toHaveBeenCalledExactlyOnceWith(false);
   });
+
+  it('a long grey line is held to two lines beside an icon and an arrow that never shrink, with or without a colour', () => {
+    draw(
+      <>
+        <MenuRow icon={IconSettings} to="/a" line="A long line">
+          Plain
+        </MenuRow>
+        <MenuRow icon={IconSettings} to="/b" swatch="#3b5bdb" line="Another long line">
+          Coloured
+        </MenuRow>
+      </>,
+    );
+
+    for (const [name, line] of [
+      [/Plain/, 'A long line'],
+      [/Coloured/, 'Another long line'],
+    ] as const) {
+      const row = screen.getByRole('link', { name });
+      expect(row.children[0].getAttribute('class')).toMatch(/(^| )_icon_/);
+      expect(row.children[2].getAttribute('class')).toContain('go');
+      expect(screen.getByText(line).className).toContain('line');
+    }
+  });
 });

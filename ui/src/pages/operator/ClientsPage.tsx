@@ -6,7 +6,7 @@ import {
   normalisePhone,
   phoneShown,
 } from '@credo/shared';
-import { Stack, Title } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ import { ApprovedSheet } from '../../parts/ApprovedSheet';
 import { CompanySheet } from '../../parts/CompanySheet';
 import { useQuick } from '../../quick';
 import { useLoad, type OperatorPageProps } from '../../page';
+import { GroupHeading } from '../../parts/SettingsLanding';
 import { ListTitleRow } from '../../components/organisms/ListTitleRow';
 import { usePhone } from '../../usePhone';
 import { useSave } from '../../useSave';
@@ -242,7 +243,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       )}
       {loaded.status === 'ready' && waiting.length > 0 && (
         <Stack gap="sm">
-          <Title order={3}>{t('operator.waitingTitle')}</Title>
+          <GroupHeading>{t('operator.waitingTitle')}</GroupHeading>
           <RecordList
             widths={waitingColumns?.widths}
             onWidths={waitingColumns?.keep}
@@ -327,7 +328,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
           <PageState state="empty">{t('operator.empty')}</PageState>
         ) : (
           <Stack gap="sm">
-            {waiting.length > 0 && <Title order={3}>{t('operator.activeTitle')}</Title>}
+            {waiting.length > 0 && <GroupHeading>{t('operator.activeTitle')}</GroupHeading>}
             <RecordList
               widths={clientColumns?.widths}
               onWidths={clientColumns?.keep}

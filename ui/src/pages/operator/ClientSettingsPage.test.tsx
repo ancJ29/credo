@@ -1,3 +1,4 @@
+import { ALL_SHOWN } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -21,7 +22,13 @@ const save = () => userEvent.click(screen.getByRole('button', { name: words.sett
 
 describe('a client’s Branding, set by the operator in its root’s place', () => {
   it('names the client in its title, says it is the root’s page saved in its place, leads back to the client’s page, and draws the client’s stored settings', async () => {
-    open();
+    open(BRANDING, {
+      override: (spied) =>
+        spied.getSettingsShown.mockResolvedValue({
+          shown: { ...ALL_SHOWN, flow: false },
+          version: null,
+        }),
+    });
 
     expect(
       await screen.findByRole('heading', { level: 2, name: words.settings.group.branding.name }),
@@ -36,6 +43,17 @@ describe('a client’s Branding, set by the operator in its root’s place', () 
         .map((one) => one.getAttribute('href')),
     ).toEqual([`/operator/clients/${DEMO_CODE}`]);
     expect((await nameField()).value).toBe(DEMO_CONFIG.name);
+  });
+
+  it('draws no “Root” tag beside the title while the root may set all ten sections', async () => {
+    const { api } = open();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.settings.group.branding.name }),
+    ).toBeTruthy();
+    await waitFor(() => expect(api.getSettingsShown).toHaveBeenCalled());
+    await nameField();
+    expect(screen.queryByText(words.settings.rootTag)).toBeNull();
   });
 
   it('brings the save bar naming a change, and Save sends the client’s settings with this group’s fields changed over the version read; saved, “Saved” stands by the title', async () => {
@@ -253,7 +271,13 @@ describe.each([
     const path = `/operator/clients/${DEMO_CODE}/${group}`;
 
     it('is the root’s own page, named by its section with the Root tag, and saves its one switch by the operator’s call, over the version read', async () => {
-      const { api } = open(path);
+      const { api } = open(path, {
+        override: (spied) =>
+          spied.getSettingsShown.mockResolvedValue({
+            shown: { ...ALL_SHOWN, flow: false },
+            version: null,
+          }),
+      });
       expect(
         await screen.findByRole('heading', { level: 2, name: words.settings.group[group].name }),
       ).toBeTruthy();
