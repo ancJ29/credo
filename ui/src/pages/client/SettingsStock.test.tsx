@@ -44,6 +44,16 @@ describe('Settings › Tồn kho', () => {
     expect(await screen.findByRole('status')).toBeTruthy();
   });
 
+  it('says its sentence as the row’s own words with the switch at the row’s end, under no section title', async () => {
+    atWidth('wide');
+    openApp('/settings/stock', { language: 'vi' });
+
+    const switchBox = await screen.findByRole('switch', { name: words.settings.stock.switch });
+    const row = screen.getByText(words.settings.stock.switch).closest('label')?.parentElement;
+    expect(row?.lastElementChild?.contains(switchBox)).toBe(true);
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+  });
+
   it('reads a company that chose off as off, and a company that chose nothing as on', async () => {
     atWidth('wide');
     const off = openApp('/settings/stock', { language: 'vi', stock: 'off' });

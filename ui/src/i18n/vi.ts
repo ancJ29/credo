@@ -206,7 +206,7 @@ export const vi: Dictionary = {
       copyAbout: 'cài đặt dạng JSON',
       importTitle: 'Nhập từ tệp',
       importLine:
-        'Mỗi phần có trong tệp thay phần hiện tại, sau khi bạn xem thay đổi. Phòng ban, vị trí và trường tùy chỉnh chỉ được thêm hoặc đổi theo tên, không bị xóa. Phần tệp không có thì giữ nguyên. Hình ảnh tệp nêu tên được sao chép từ công ty đang giữ chúng và thay hình hiện tại; hình bị thay không được giữ lại. Sau khi lưu bảng hàng của đơn, khi các đơn đang giao đã giao xong, hãy kiểm đếm lại tồn kho.',
+        'Mỗi phần có trong tệp thay phần hiện tại, sau khi bạn xem thay đổi. Phần tệp không có thì giữ nguyên.',
       field: 'Tệp cài đặt (.json)',
       pcOnly: 'Nhập tệp cài đặt chỉ dùng được trên máy tính.',
       savedParts: 'Đã lưu: {{saved}}.',
@@ -386,6 +386,7 @@ export const vi: Dictionary = {
     switchesConflict:
       'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
     methodsButton: 'Phương thức đăng nhập',
+    methodsSection: 'Cách đăng nhập',
     methodCode: 'Mã nhân viên và mật khẩu',
     methodEmail: 'Email và mật khẩu',
     methodQr: 'Mã QR',
@@ -415,7 +416,7 @@ export const vi: Dictionary = {
     moveIntro:
       'Không gian làm việc của công ty sẽ tạm ngưng trong lúc chuyển đổi. Toàn bộ dữ liệu được giữ nguyên sau khi hoàn tất.',
     moveBox: 'Máy chủ đích',
-    moveNoBox: 'Không có máy chủ nào khác để chuyển sang.',
+    moveNoBox: 'Không có máy chủ nào khác để chuyển sang',
     moveMake: 'Bắt đầu chuyển đổi',
     moveWait:
       'Tạm ngưng hệ thống để chuyển đổi. Bước tiếp theo sau {{count}} giây. Vui lòng giữ trang này mở.',

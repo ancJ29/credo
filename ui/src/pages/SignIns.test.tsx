@@ -845,6 +845,15 @@ describe('one’s own password', () => {
     expect(screen.getByLabelText<HTMLInputElement>(words.ownPassword.current).value).toBe('');
   });
 
+  it('C: Its section keeps the 18 rem head of a sentence and a body held to no width, as before the settings’ column', async () => {
+    openApp('/password');
+    const current = await screen.findByLabelText(words.ownPassword.current);
+
+    const section = current.closest('section');
+    expect(section?.dataset.split).toBe('true');
+    expect(section?.dataset.wide).toBe('true');
+  });
+
   it('C: The root changes their own password too, and takes the session that replaces theirs', async () => {
     const { device } = openApp('/password', {
       override: (spied, original) => {

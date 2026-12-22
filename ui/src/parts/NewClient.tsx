@@ -13,6 +13,7 @@ import { BoxChoice } from './BoxChoice';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { CopyText } from '../components/molecules/CopyText';
 import { Panel } from '../components/organisms/Panel';
+import { WIDTHS } from '../design-system/tokens';
 import { PageShell } from './PageShell';
 
 type Props = {
@@ -67,56 +68,58 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
       back={{ href: '/operator/clients', children: t('nav.clients') }}
       status="ready"
     >
-      {status === 'failed' && <FormMessage kind="error">{t('operator.failed')}</FormMessage>}
-      {status === 'taken' && <FormMessage kind="warning">{t('operator.taken')}</FormMessage>}
-      <form onSubmit={submit}>
-        <Panel>
-          <Stack gap="lg">
-            <TextInput
-              label={t('operator.code')}
-              description={t('operator.codeHint')}
-              placeholder={t('operator.codePlaceholder')}
-              autoCapitalize="none"
-              autoComplete="off"
-              required
-              error={(wrong.code && t('operator.codeInvalid')) || status === 'taken'}
-              value={code}
-              onChange={(event) => setCode(event.currentTarget.value)}
-            />
-            <TextInput
-              label={t('operator.companyName')}
-              required
-              error={wrong.name && t('operator.nameInvalid')}
-              value={name}
-              onChange={(event) => setName(event.currentTarget.value)}
-            />
-            <TextInput
-              label={t('operator.ownerName')}
-              autoComplete="off"
-              required
-              error={wrong.ownerName && t('operator.ownerNameInvalid')}
-              value={ownerName}
-              onChange={(event) => setOwnerName(event.currentTarget.value)}
-            />
-            {boxes.length > 1 && (
-              <BoxChoice label={t('operator.box')} boxes={boxes} value={box} onChange={setBox} />
-            )}
-            <ActionRow>
-              <ActionButton meaning="other" to="/operator/clients">
-                {t('parts.cancel')}
-              </ActionButton>
-              <ActionButton meaning="main" submit busy={status === 'busy'}>
-                {t('operator.make')}
-              </ActionButton>
-            </ActionRow>
+      <Stack gap="lg" maw={WIDTHS.column}>
+        {status === 'failed' && <FormMessage kind="error">{t('operator.failed')}</FormMessage>}
+        {status === 'taken' && <FormMessage kind="warning">{t('operator.taken')}</FormMessage>}
+        <form onSubmit={submit}>
+          <Panel>
+            <Stack gap="lg">
+              <TextInput
+                label={t('operator.code')}
+                description={t('operator.codeHint')}
+                placeholder={t('operator.codePlaceholder')}
+                autoCapitalize="none"
+                autoComplete="off"
+                required
+                error={(wrong.code && t('operator.codeInvalid')) || status === 'taken'}
+                value={code}
+                onChange={(event) => setCode(event.currentTarget.value)}
+              />
+              <TextInput
+                label={t('operator.companyName')}
+                required
+                error={wrong.name && t('operator.nameInvalid')}
+                value={name}
+                onChange={(event) => setName(event.currentTarget.value)}
+              />
+              <TextInput
+                label={t('operator.ownerName')}
+                autoComplete="off"
+                required
+                error={wrong.ownerName && t('operator.ownerNameInvalid')}
+                value={ownerName}
+                onChange={(event) => setOwnerName(event.currentTarget.value)}
+              />
+              {boxes.length > 1 && (
+                <BoxChoice label={t('operator.box')} boxes={boxes} value={box} onChange={setBox} />
+              )}
+              <ActionRow>
+                <ActionButton meaning="other" to="/operator/clients">
+                  {t('parts.cancel')}
+                </ActionButton>
+                <ActionButton meaning="main" submit busy={status === 'busy'}>
+                  {t('operator.make')}
+                </ActionButton>
+              </ActionRow>
+            </Stack>
+          </Panel>
+        </form>
+        {signUpLink && (
+          <Stack gap="xs" align="flex-start">
+            <CopyText value={signUpLink} label={t('operator.copySignUpLink')} about={signUpLink} />
           </Stack>
-        </Panel>
-      </form>
-      {signUpLink && (
-        <Stack gap="xs" align="flex-start">
-          <CopyText value={signUpLink} label={t('operator.copySignUpLink')} about={signUpLink} />
-        </Stack>
-      )}
+        )}
+      </Stack>
     </PageShell>
   );
 }

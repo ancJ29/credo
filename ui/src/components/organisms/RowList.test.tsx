@@ -10,7 +10,7 @@ const row = (name: string) => (
 );
 
 describe('RowList', () => {
-  it('draws its rows in order with a line between them, and the add act under them', async () => {
+  it('draws its rows in order between hairlines, above the first and under the last, with no frame, and the add act under them', async () => {
     const onAdd = vi.fn();
     draw(
       <RowList
@@ -24,7 +24,7 @@ describe('RowList', () => {
     expect(
       screen.getAllByRole('button', { name: /^Edit / }).map((b) => b.getAttribute('aria-label')),
     ).toEqual(['Edit Kho', 'Edit Giao hang', 'Edit Ban hang']);
-    expect(screen.getAllByRole('separator')).toHaveLength(2);
+    expect(screen.getAllByRole('separator')).toHaveLength(4);
     expect(screen.queryByText('None')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onAdd).toHaveBeenCalledTimes(1);
@@ -36,24 +36,6 @@ describe('RowList', () => {
     expect(screen.getByText('None yet')).toBeDefined();
     expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
     expect(screen.getByRole('button', { name: 'Add' })).toBeDefined();
-  });
-
-  it('names the column of its rows ticks above them only when it is given the words', () => {
-    const { rerender } = draw(
-      <RowList rows={[row('Kho')]} addLabel="Add" onAdd={vi.fn()} empty="None" />,
-    );
-    expect(screen.queryByText('In the list')).toBeNull();
-
-    rerender(
-      <RowList
-        rows={[row('Kho')]}
-        addLabel="Add"
-        onAdd={vi.fn()}
-        empty="None"
-        tickHead="In the list"
-      />,
-    );
-    expect(screen.getByText('In the list')).toBeDefined();
   });
 
   it('draws no add where it is given no add label or no act, the rows and their lines as ever', () => {

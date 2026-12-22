@@ -1,0 +1,27 @@
+/* A phone's title row: the way back and the title run as words do, so the title stays beside the way back where it fits whole and takes its own line under it where it does not, with no measure in script. The acts float at the row's end, so they stay at the back's line; the row is 44 px at least (`--credo-press`). */
+.row {
+  display: block;
+  min-height: var(--credo-press);
+}
+
+.acts {
+  float: inline-end;
+  display: flex;
+  align-items: center;
+  min-height: var(--credo-press);
+}
+
+/* The way back keeps its place at the line's start; its gap to the title is 8 px (`SPACING.xs`). */
+.row > a {
+  vertical-align: top;
+  margin-inline-end: var(--mantine-spacing-xs);
+}
+
+/* The title is a box that moves whole to the next line where it does not fit beside the way back, at most the row's width, its words wrapping inside it. */
+.title {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+  min-height: var(--credo-press);
+  max-width: 100%;
+}

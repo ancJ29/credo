@@ -30,6 +30,7 @@ import { newId } from '../../ids';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { paletteOfColour } from '../../design-system/palettes';
+import { WIDTHS } from '../../design-system/tokens';
 import { demoImportFile } from '../../importDemo';
 import { DICTIONARIES } from '../../i18n';
 import { saveAs } from '../../saveAs';
@@ -541,6 +542,19 @@ describe('a client’s settings as a file, for the operator', () => {
 
       await userEvent.upload(field(), textFile('nope'));
       expect(await screen.findByText(file.notJson)).toBeTruthy();
+    });
+
+    it('holds its acts and its file box to the width of a field, and says what an import does in two short sentences', async () => {
+      open();
+      await screen.findByRole('heading', { level: 2 });
+
+      const narrow = `${WIDTHS.field / 16}rem`;
+      const of = (el: HTMLElement) =>
+        el.closest<HTMLElement>('[style*="max-width"]')?.style.maxWidth;
+      expect(of(screen.getByRole('button', { name: file.download }))).toContain(`${narrow} `);
+      expect(of(screen.getByTestId('settings-file-field'))).toContain(`${narrow} `);
+      expect(of(screen.getByTestId('settings-file-note'))).toContain(`${narrow} `);
+      expect(file.importLine.split('. ')).toHaveLength(2);
     });
 
     it('The import’s field sits in the box a PC’s width shows, its note in the box below it, and the copy in neither', async () => {
