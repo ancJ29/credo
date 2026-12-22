@@ -1471,7 +1471,6 @@ export const ENTRIES: Entry[] = [
       'OpenableRow',
       'RowList',
       'SettingsSection',
-      'MenuRow',
     ],
     useWhen: [
       'You are about to build a page that edits one record in place and stays on it after the save.',
