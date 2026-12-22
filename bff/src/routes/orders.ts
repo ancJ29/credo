@@ -203,7 +203,9 @@ export function registerOrderRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
 ) {
-  registerListCopy(app, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)));
+  registerListCopy(app, dayCopy('orders', ':day'), (request) => ordersOf(dayOf(request)), {
+    priced: true,
+  });
 
   app.post(
     ROUTES.orders,

@@ -72,7 +72,9 @@ export function registerDeliveryRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
 ) {
-  registerListCopy(app, dayCopy('deliveries', ':day'), (request) => deliveriesOf(dayOf(request)));
+  registerListCopy(app, dayCopy('deliveries', ':day'), (request) => deliveriesOf(dayOf(request)), {
+    priced: true,
+  });
 
   /** One request changed in its day's list, and the request's entry: none where nothing was written. */
   async function settle(

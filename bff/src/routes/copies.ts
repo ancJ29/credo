@@ -5,7 +5,9 @@ import {
   type CopyName,
   copyQuerySchema,
   copyRoute,
+  markedVersion,
   PAGE_FORMS_HEADER,
+  priceSightOf,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse } from '../errors';
@@ -38,16 +40,20 @@ export function registerCopy<Data>(
   });
 }
 
-/** The copy of a list kept whole: the list as it is stored, at its record's tag. */
+/** The copy of a list kept whole: the list as it is stored, at its record's tag. A list that holds money
+ * (`priced`) is told, to a person who is not sent every price, by a version that names their sight, so
+ * a right given or taken away brings the whole list at the next ask; its prices are taken off on the way out. */
 export function registerListCopy<R extends { id: string }>(
   app: FastifyInstance,
   name: CopyName,
   listOf: (request: FastifyRequest) => WholeList<R>,
+  { priced = false }: { priced?: boolean } = {},
 ) {
   registerCopy(app, name, async (request) => {
     const list = listOf(request);
-    const version = await versionOfList(request.storage, list);
-    return { version, data: async () => await readWhole(request.storage, list, version) };
+    const tag = await versionOfList(request.storage, list);
+    const version = priced ? markedVersion(tag, priceSightOf(whoOf(request))) : tag;
+    return { version, data: async () => await readWhole(request.storage, list, tag) };
   });
 }
 
@@ -75,7 +81,13 @@ export function registerCopies(app: FastifyInstance, { build }: { build: string 
     async (request): Promise<CopiesReply> => {
       const who = whoOf(request);
       const { held } = parse(copiesRequestSchema, request.body);
-      const { faults, ...found } = await movedOf(request.storage, held, build, who.setup);
+      const { faults, ...found } = await movedOf(
+        request.storage,
+        held,
+        build,
+        who.setup,
+        priceSightOf(who),
+      );
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');
       }

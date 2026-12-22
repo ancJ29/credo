@@ -208,7 +208,9 @@ function FormFields({
       lineRow(line, {
         moved: moved.get(line.productId),
         // While prices are required, a line whose product has no price says so: the save names it.
-        ...(required && line.price === undefined ? { note: t('lists.products.noPrice') } : {}),
+        ...(prices && required && line.price === undefined
+          ? { note: t('lists.products.noPrice') }
+          : {}),
         act: () => removeLine(line.productId),
       }),
     ),
