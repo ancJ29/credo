@@ -1745,7 +1745,7 @@ export const en = {
     orderedOnRow: 'Ordered {{day}}',
     deliverOn: 'Planned delivery day',
     deliverOnNone: 'Not chosen',
-    noteNone: 'None',
+    daysTitle: 'Days',
     deliverDateRefused:
       'The planned delivery day must be from the order date up to 60 days after the day the order is typed in. Choose it again or clear it.',
     orderDateRefused:
@@ -1793,7 +1793,6 @@ export const en = {
     tabInfo: 'Information',
     endNote: {
       sent: 'The order moves to {{word}} by itself when the driver reports it delivered.',
-      fulfilled: 'The order is delivered. No step is left.',
       cancelled: 'The order is cancelled. Its waiting delivery note is cancelled with it.',
     },
     reopenSentText:

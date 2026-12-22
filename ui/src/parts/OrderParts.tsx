@@ -35,6 +35,7 @@ import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { ICON_SIZES, SEND_WINDOW, TYPE } from '../design-system/tokens';
+import { Caption } from '../components/atoms/Caption';
 import { Tag } from '../components/atoms/Tag';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -77,6 +78,7 @@ export function CustomerBlock({
   code = isWalkIn(customer) ? '' : customer.code,
   to,
   labelled = false,
+  headed,
 }: {
   customer: DeliveryRequest['customer'];
   code?: string;
@@ -84,30 +86,33 @@ export function CustomerBlock({
   to?: string | undefined;
   /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them. */
   labelled?: boolean;
+  /** With `labelled`: what the page's head already says of this customer (their name, phone and address as the head draws them). Given, the name and any phone or address the head says again are left out, and the row of the customer holds only what the head lacks (their code, or the walk-in mark). */
+  headed?: { phone: string; address: string };
 }) {
   const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
   const mapUrl = address === '' ? '' : mapUrlOf({ customer });
   if (labelled) {
+    const walkIn = isWalkIn(customer);
     return (
       <Stack gap="xs">
-        <DetailField label={t('orders.customer')}>
-          <Stack gap={2}>
-            <PersonName name={customer.name} to={to} />
-            {isWalkIn(customer) ? (
-              <Tag>{t('orders.walkIn')}</Tag>
-            ) : (
-              <Text {...TYPE.caption}>{code}</Text>
-            )}
-          </Stack>
-        </DetailField>
-        {phone !== '' && (
+        {(headed === undefined || walkIn || code !== '') && (
+          <DetailField label={t('orders.customer')}>
+            <Stack gap={2}>
+              {headed === undefined && <PersonName name={customer.name} to={to} />}
+              {walkIn ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
+            </Stack>
+          </DetailField>
+        )}
+        {phone !== '' && phone !== headed?.phone && (
           <DetailField label={t('lists.columns.phone')}>
             <PhoneText phone={phone} />
           </DetailField>
         )}
-        {address !== '' && <DetailField label={t('lists.columns.address')} value={address} />}
+        {address !== '' && address !== headed?.address && (
+          <DetailField label={t('lists.columns.address')} value={address} />
+        )}
         {mapUrl !== '' && <MapLink url={mapUrl} />}
       </Stack>
     );
@@ -500,7 +505,7 @@ export function CancelPanel({
   return (
     <SectionCard record title={title}>
       <Stack gap="sm" align="flex-start">
-        <Text c="dimmed">{text}</Text>
+        <Caption>{text}</Caption>
         {asking && why.form}
         {asking ? (
           <ActionRow>

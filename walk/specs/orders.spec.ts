@@ -292,6 +292,11 @@ async function walk(page: Page, language: Language, width: number) {
     await press(words.orders.addLine);
   };
   /** An order opened from the list of orders: below 1200 the press on its row (a link) goes to the page; from 1200 the number opens the quick view, whose foot leads on to the page (its title reads as the page's, so a step then waits for what only the page has). */
+  // On a phone the order's delivery section is a closed fold (Thông tin): a press on its title opens it before what it holds is read.
+  const openDelivery = async () => {
+    if (width < WIDTHS.tablet)
+      await page.getByRole('button', { name: words.orders.sentTitle, exact: true }).click();
+  };
   const openOrder = async (number: string) => {
     if (width < WIDTHS.pc) return numbered(page, number).click();
     await openRecord(
@@ -474,6 +479,7 @@ async function walk(page: Page, language: Language, width: number) {
     page.locator('[data-status="fulfilled"]').getByText(statusOf('fulfilled'), { exact: true }),
   ).toBeVisible();
   // The page opens on Thông tin, whose request row holds the photo itself: the picture is drawn before it is taken.
+  await openDelivery();
   const delivery = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(delivery).toBeVisible();
   await expect(delivery).toHaveJSProperty('complete', true);
@@ -592,6 +598,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(
     page.locator('[data-status="confirmed"]').getByText(statusOf('confirmed'), { exact: true }),
   ).toBeVisible();
+  await openDelivery();
   await expect(numbered(page, waiting.number)).toBeVisible();
   await absent(page.getByRole('button', { name: words.orders.cancelOrder, exact: true }));
   await absent(page.getByRole('button', { name: words.orders.sendAgain, exact: true }));

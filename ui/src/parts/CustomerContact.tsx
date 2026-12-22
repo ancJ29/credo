@@ -199,11 +199,14 @@ export function ContactBlock({
   customer,
   fill = true,
   labelled,
+  headed,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   /** The block as labelled rows (see `CustomerBlock`'s `labelled`). */
   labelled?: boolean;
+  /** What the page's head already says (see `CustomerBlock`'s `headed`). */
+  headed?: { phone: string; address: string } | undefined;
   /** False where the copy is final (a delivered request's): its phone and address are never filled from the list (its code is still read from it). */
   fill?: boolean;
 }) {
@@ -215,10 +218,13 @@ export function ContactBlock({
         code={code}
         to={customerPathFor(page.user, customer)}
         labelled={labelled}
+        headed={headed}
       />
     );
   }
-  return <FilledBlock page={page} customer={customer} code={code} labelled={labelled} />;
+  return (
+    <FilledBlock page={page} customer={customer} code={code} labelled={labelled} headed={headed} />
+  );
 }
 
 function FilledBlock({
@@ -226,11 +232,13 @@ function FilledBlock({
   customer,
   code,
   labelled,
+  headed,
 }: {
   page: PageProps;
   customer: OrderCustomer;
   code: string;
   labelled?: boolean | undefined;
+  headed?: { phone: string; address: string } | undefined;
 }) {
   const copy = useCopy('customers', page, { every: true });
   const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer)) ?? null;
@@ -240,6 +248,7 @@ function FilledBlock({
       code={code}
       to={customerPathFor(page.user, customer)}
       labelled={labelled}
+      headed={headed}
     />
   );
 }
