@@ -13,6 +13,7 @@ import { Stack, Text } from '@mantine/core';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Fold } from '../components/atoms/Fold';
+import { Swatch } from '../components/atoms/Swatch';
 import { StatusButton } from '../components/atoms/ActionButton';
 import { STATUS_COLOUR, StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -289,18 +290,15 @@ export function FlowPath({
           data-last={last && after === null ? 'true' : undefined}
         >
           <span className={classes.dot}>
-            <span
-              className={classes.number}
-              style={{
-                background: flowTone(stepColour(kinds, config, kind, step.key))?.tint,
-                color: flowTone(stepColour(kinds, config, kind, step.key))?.text,
-              }}
-              aria-hidden
+            <Swatch
+              hue={flowTone(stepColour(kinds, config, kind, step.key))?.tint}
+              ink={flowTone(stepColour(kinds, config, kind, step.key))?.text}
+              place="step"
             >
               <Text span {...TYPE.bodyStrong} size="sm" c="inherit">
                 {exit ? '×' : step.number}
               </Text>
-            </span>
+            </Swatch>
           </span>
           <div className={classes.step}>
             <div className={panel === null ? undefined : classes.open}>

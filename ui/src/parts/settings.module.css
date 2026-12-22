@@ -83,7 +83,6 @@
   width: 48px;
   height: 48px;
   border-radius: var(--mantine-radius-md);
-  color: var(--credo-on-filled);
   font-size: var(--mantine-font-size-xl);
   font-weight: var(--credo-weight-title);
 }
@@ -178,18 +177,6 @@
 .optionInput:focus-visible + .optionFace {
   outline: 2px solid var(--swatch);
   outline-offset: 2px;
-}
-
-.swatch {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--swatch);
-  color: var(--credo-on-filled);
 }
 
 /* The colour code: its label beside the input. */

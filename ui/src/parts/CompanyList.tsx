@@ -1,5 +1,5 @@
 import type { ClientListItem, ConfigDoc, SettingsShown, SignInMethods } from '@credo/shared';
-import { Stack, Title } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { GroupColumns } from '../components/atoms/GroupColumns';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Tag } from '../components/atoms/Tag';
+import { SectionTitle } from '../components/molecules/SectionTitle';
 import {
   companyAddress,
   DELETE_ROW,
@@ -17,7 +18,7 @@ import {
   storageLine,
 } from '../companyGroups';
 import { rootTagged, shownLine } from '../companySections';
-import { PHONE_QUERY, WEIGHTS, WIDTHS } from '../design-system/tokens';
+import { PHONE_QUERY, WIDTHS } from '../design-system/tokens';
 import { isSaved, SECTIONS, type SettingsGroup, GROUPS } from '../settingsGroups';
 import { useMatches } from '../useMatches';
 import { GroupHeading } from './SettingsLanding';
@@ -45,9 +46,7 @@ function Block({
       {phone ? (
         phoneHead && <GroupHeading>{heading}</GroupHeading>
       ) : (
-        <Title order={3} fz="lg" fw={WEIGHTS.title}>
-          {heading}
-        </Title>
+        <SectionTitle label={heading} />
       )}
       <Stack gap="xl">{children}</Stack>
     </Stack>

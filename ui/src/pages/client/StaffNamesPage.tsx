@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { RecordCode } from '../../components/atoms/RecordCode';
 import { UnitWords } from '../../components/atoms/UnitWords';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageFoot } from '../../components/organisms/PageFoot';
 import { SectionCard } from '../../components/organisms/SectionCard';
-import { WEIGHTS } from '../../design-system/tokens';
 import { type PageProps } from '../../page';
 import { PageShell } from '../../parts/PageShell';
 import { useStaff } from '../../sees';
@@ -44,7 +44,7 @@ function NameRow({
   return (
     <Group align="flex-start" wrap="nowrap" gap="md">
       <Stack gap={0} w="40%">
-        <Text fw={WEIGHTS.emphasis}>{person.code}</Text>
+        <RecordCode code={person.code} />
         <Text size="sm" component="div">
           <UnitWords department={unit.department} slot={unit.slot} noneHidden={unit.noneHidden} />
         </Text>

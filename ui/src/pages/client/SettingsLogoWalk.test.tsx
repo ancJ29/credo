@@ -10,7 +10,7 @@ describe('the walk’s 17th scene, replayed on the real router and the fake', ()
   it('the root chooses the logo for the coloured header, it is saved at once, and the header and the preview’s header wear it', async () => {
     openApp('/settings/branding', { language: 'en' });
     // the walk's finders: the field by its label, its status, the header's and the preview's picture
-    const light = (await screen.findByText(words.logoOnColour, { selector: 'p' })).parentElement!;
+    const light = (await screen.findByText(words.logoOnColour)).parentElement!.parentElement!;
     const content = '<svg xmlns="http://www.w3.org/2000/svg"/>';
     const saved = `data:image/svg+xml;base64,${btoa(content)}`;
     const mark = new File([content], 'light.svg', {

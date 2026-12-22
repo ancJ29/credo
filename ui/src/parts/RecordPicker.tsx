@@ -2,7 +2,7 @@ import { type ComboboxItem, Group, Select, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, PRESS, ROLES, TYPE, WEIGHTS } from '../design-system/tokens';
+import { ICON_SIZES, PRESS, ROLES, TYPE } from '../design-system/tokens';
 import { holdsTyped } from '../listSearch';
 
 /** What the picker knows of one record: its name (what the box holds once chosen), the grey line drawn under it in the list, the words it is looked for by and its phone (found in any typed form). */
@@ -136,7 +136,7 @@ export function RecordPicker({
         option.value === ADD ? (
           <Group gap="xs" wrap="nowrap" mih={PRESS} align="center">
             <IconPlus size={ICON_SIZES.field} color={ROLES['brand-text']} aria-hidden />
-            <Text fw={WEIGHTS.emphasis} c={ROLES['brand-text']}>
+            <Text {...TYPE.bodyStrong} c={ROLES['brand-text']}>
               {option.label}
             </Text>
           </Group>

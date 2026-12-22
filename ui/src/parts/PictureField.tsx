@@ -1,8 +1,9 @@
-import { FileButton, Image, Text } from '@mantine/core';
+import { FileButton, Image } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { FieldLabel } from '../components/atoms/FieldLabel';
+import { Swatch } from '../components/atoms/Swatch';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { inkOn } from '../design-system/onBrand';
-import { WEIGHTS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
 /** A tile for one picture of the company: the picture as it stands, or the mark drawn from the first letter of the name on the brand colour where none is stored, then its name, a button to choose another (and, with a picture, red words to remove it, after it), then the message of the last try. Each word comes from the screen, so the tile serves any picture; what is chosen or removed is told to the screen, which saves it. It is a plain row at every width, all of one height: the picture, its name, its acts at the end on one line, a hairline between rows. */
@@ -44,18 +45,13 @@ export function PictureField({
       {picture ? (
         <Image src={picture} alt="" className={classes.mark} fit="contain" />
       ) : (
-        <div
-          role="img"
-          aria-label={none}
-          className={classes.mark}
-          style={{ background: brand, color: inkOn(brand) }}
-        >
+        <Swatch hue={brand} place="tile" ink={inkOn(brand)} label={none} className={classes.mark}>
           {letter}
-        </div>
+        </Swatch>
       )}
-      <Text size="sm" fw={WEIGHTS.label} className={classes.tileName}>
-        {label}
-      </Text>
+      <div className={classes.tileName}>
+        <FieldLabel>{label}</FieldLabel>
+      </div>
       <div className={classes.tileActions}>
         <FileButton accept="image/*" onChange={onChoose}>
           {(props) => (

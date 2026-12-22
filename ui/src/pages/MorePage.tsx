@@ -12,7 +12,7 @@ import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { barOf, FrameContext } from '../frame/Shell';
-import { WIDE_QUERY } from '../design-system/tokens';
+import { WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { keepTextSize, useKeptTextSize } from '../textScale';
 import { asTextSize, textSizeChoices } from '../textSize';
 import { usePhone } from '../usePhone';
@@ -38,7 +38,7 @@ export function MorePage({ home }: { home: string }) {
   const others = pages.slice(barOf(pages).length);
 
   return (
-    <Stack ref={watch} gap="md" maw={560}>
+    <Stack ref={watch} gap="md" maw={WIDTHS.column}>
       {pc ? (
         <Navigate to={home} replace />
       ) : (

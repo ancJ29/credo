@@ -1,7 +1,8 @@
-import { Stack, Text, Title } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { CREDO_BRAND } from '../../brand';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { DoorHeading } from '../../components/atoms/DoorHeading';
 import { DoorCard } from '../../components/organisms/DoorCard';
 import { DoorPage } from '../../components/organisms/DoorPage';
 
@@ -15,9 +16,7 @@ export function UnknownClient() {
     <DoorPage>
       <DoorCard name={CREDO_BRAND.name}>
         <Stack gap="md">
-          <Title order={2} size="h4">
-            {t('unknownClient.title')}
-          </Title>
+          <DoorHeading title={t('unknownClient.title')} />
           <Text>{t('unknownClient.text')}</Text>
           <ActionButton meaning="other" to="/sign-up">
             {t('signUp.title')}

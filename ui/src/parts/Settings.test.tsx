@@ -55,7 +55,7 @@ const checked = () =>
 
 const save = () => screen.getByRole('button', { name: words.save });
 /** A picture field by its label: the block the label, the picture and the buttons sit in. */
-const field = (label: string) => screen.getByText(label, { selector: 'p' }).parentElement!;
+const field = (label: string) => screen.getByText(label).parentElement!.parentElement!;
 
 describe('Settings under another screen’s head', () => {
   const head = {
@@ -663,13 +663,14 @@ describe('Settings in three blocks beside a preview', () => {
   it('Branding draws its fields in three titled blocks, Identity, Pictures, Color and frame, in that order, and the save only once a field changed, in both languages', async () => {
     const order = (dictionary: typeof words) => [
       dictionary.identity,
+      dictionary.formattedNameAdvanced,
       dictionary.pictures,
       dictionary.frame,
     ];
     const { unmount } = draw(<Settings {...props()} />);
     const titles = () =>
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    expect(titles().slice(0, 3)).toEqual(order(words));
+    expect(titles().slice(0, 4)).toEqual(order(words));
     expect(screen.queryByRole('button', { name: words.save })).toBeNull();
     await user.type(screen.getByLabelText(labelled(words.name)), 'x');
     expect(screen.getAllByRole('button', { name: words.save })).toHaveLength(1);
@@ -682,7 +683,7 @@ describe('Settings in three blocks beside a preview', () => {
     unmount();
 
     draw(<Settings {...props()} />, 'vi');
-    expect(titles().slice(0, 3)).toEqual(order(wordsVi));
+    expect(titles().slice(0, 4)).toEqual(order(wordsVi));
   });
 
   it('Languages holds the languages block alone, with the checkboxes and the default', () => {
@@ -749,6 +750,7 @@ describe('Settings in three blocks beside a preview', () => {
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
       words.group.branding.name,
       words.identity,
+      words.formattedNameAdvanced,
       words.pictures,
       words.frame,
       words.preview,

@@ -1090,7 +1090,14 @@ describe('Gallery', () => {
     const basics = figure('The basics');
     expect(
       basics.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['Name and description', 'Images', 'Color and layout', 'Languages', 'Preview']);
+    ).toEqual([
+      'Name and description',
+      'Formatted name (advanced)',
+      'Images',
+      'Color and layout',
+      'Languages',
+      'Preview',
+    ]);
     expect(basics.getByRole('textbox', { name: new RegExp(settings.name) })).toBeDefined();
     expect(basics.getByRole('textbox', { name: settings.colour })).toBeDefined();
     expect(basics.getAllByRole('radio')).toHaveLength(6);
