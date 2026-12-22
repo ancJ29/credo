@@ -1277,7 +1277,8 @@ audit_copy_problems() {
 # box's own role, by the log's own Litestream and address (the unit's files; on a box no release has finished on, the
 # release's .new files, which it sends before it stops). `new` writes restored-<stamp>.db beside the live file and
 # touches nothing live; `blank` is the way back after a lost box, before the log's first start: it refuses a running log
-# and a folder that already holds the file, and restores onto audit-backbone.db itself. Either way the restored file is
+# and a folder that already holds the file, and restores onto audit-backbone.db itself, owned as its folder is (the
+# unit's user's where the folder is kept, which systemd would not re-own at the start). Either way the restored file is
 # then read, read-only, for its count of entries and its newest entry's time, with the box's python3 or sqlite3.
 # Prints restored=<file>, entries=<n> and newest=<time>; the count reads "not read" where the box has neither tool.
 box_restore_log() {
@@ -1319,7 +1320,17 @@ if [ "$at" != - ]; then args+=(-timestamp "$at"); fi
 "$bin" restore "${args[@]}" "$COPY_URL"
 [ -s "$target" ] || { echo "the restore wrote no file" >&2; exit 1; }
 chmod 600 "$target"
-if [ "$where" != blank ] && [ -e "$db" ]; then chown --reference="$db" "$target"; fi
+if [ "$where" = blank ]; then
+  # The restore runs as root. The unit's user is dynamic and its state folder is the user's once a first start has made
+  # it: systemd re-owns a state folder's contents at a start only when the folder's own owner is not the user's, so a
+  # root-owned file inside a kept folder stays root's and the unit cannot open it. The file (and any companion) takes
+  # its folder's owner: root's in a folder just made (systemd then re-owns it), the user's in a kept one.
+  for f in "$target" "$target-wal" "$target-shm"; do
+    if [ -e "$f" ]; then chown --reference="$dir" "$f"; fi
+  done
+elif [ -e "$db" ]; then
+  chown --reference="$db" "$target"
+fi
 echo "restored=$target"
 counted=''
 if command -v python3 >/dev/null 2>&1; then
@@ -1381,6 +1392,9 @@ if [ "$at" != - ]; then args+=(-timestamp "$at"); fi
 "$bin" restore "${args[@]}" "$COPY_URL"
 [ -s "$mount/c-storage.db" ] || { echo "the restore wrote no file" >&2; exit 1; }
 chmod 600 "$mount/c-storage.db"
+# as the log's restore: the file takes the owner of the records folder (the disk's root), so a kept folder that is the
+# unit's user's does not leave a root-owned file that systemd's start would not re-own
+chown --reference="$mount" "$mount/c-storage.db"
 echo "restored=$mount/c-storage.db"
 REMOTE
 }

@@ -1130,7 +1130,7 @@ The drill reads the copy for real.
      live, with the restored file's count of entries and its newest entry's time printed; swapping it in is by hand, from the box,
      after looking at it (`--onto-live` is the records' alone). After a lost box, a log folder with no `audit-backbone.db` while the
      bucket holds its copy is refused by a release (nothing started): `ops/restore.sh <env> --log --onto-blank [--box <name>]`
-     restores onto the empty folder before the log ever starts, then release again.
+     restores onto the empty folder before the log ever starts, then release again. The restored file is owned as its folder is (the unit's user's where the folder was kept from an earlier start, root's in a folder just made; systemd re-owns a state folder's contents at a start only when the folder's own owner is not the unit's user, so a root-owned file in a kept folder would stay root's and the log could not open it); `--onto-blank` for the records does the same on the records path.
 3. To put **one company** of any environment back to a moment and leave its neighbours as they are now,
    `ops/company-restore.sh <env> <code> [--at <time>]` (`--at` an RFC 3339 time within the last 30 days; without it, the newest
    copy): it reads the named company's and its first neighbour's records and fingerprints them, prints what goes (the named
