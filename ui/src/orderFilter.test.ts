@@ -10,7 +10,9 @@ import {
   orderParamsOf,
   orderSetup,
   ORDER_TURN,
+  ORDER_WALK_IN,
   orderStateOf,
+  orderWayOf,
   type OrderCriteria,
 } from './orderFilter';
 
@@ -21,9 +23,16 @@ const none: OrderCriteria = {
   size: 20,
   sort: null,
   status: [],
-  day: '',
+  driver: '',
+  customer: '',
+  way: '',
+  late: false,
+  none: false,
   urgent: false,
   payment: [],
+  ordered: null,
+  delivery: null,
+  planned: null,
 };
 const today = '2026-12-18';
 const id = (day: string) => `D${day.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`;
@@ -44,14 +53,18 @@ const keeps = (one: Order, criteria: Partial<OrderCriteria>) =>
   keepsOrder(one, { ...none, ...criteria }, DEFAULT_FLOW, today);
 
 describe('the orders’ criteria in the address', () => {
-  it('order-marks#3: are the search’s plus s, d and u; what is not set is not written, and a wrong day or a wrong u reads as not set', () => {
+  it('order-marks#3: are the search’s plus s, v, c, h, l, n, u, p, o, y and e; what is not set is not written, and a wrong day or a wrong u reads as not set', () => {
     expect(orderCriteriaOf(new URLSearchParams())).toEqual(none);
-    const set = { ...none, status: ['confirmed'], day: 'late' as const, urgent: true, q: 'a' };
+    const set = { ...none, status: ['confirmed'], late: true, urgent: true, q: 'a' };
     const written = orderParamsOf(set);
     expect(orderCriteriaOf(written)).toEqual(set);
-    expect(orderStateOf(written)).toEqual({ q: 'a', s: 'confirmed', d: 'late', u: 1 });
+    expect(orderStateOf(written)).toEqual({ q: 'a', s: 'confirmed', l: 1, u: 1 });
     expect(orderParamsOf(none).toString()).toBe('');
-    expect(orderCriteriaOf(at({ s: 5, d: 'soon', u: true }))).toEqual(none);
+    expect(
+      orderCriteriaOf(
+        at({ s: 5, d: 'soon', u: true, h: 'drone', o: '2026-12-02..2026-12-01', y: 'x' }),
+      ),
+    ).toEqual(none);
     expect(orderStateOf(new URLSearchParams())).toEqual({});
   });
 
@@ -68,13 +81,80 @@ describe('the orders’ criteria in the address', () => {
     ]);
   });
 
+  it('filter-bar: the driver, the customer, the way, the switches and the three ranges are written and read back, and a list of days is no range', () => {
+    const range = { day: '2026-12-14', to: '2026-12-20' };
+    const set = {
+      ...none,
+      driver: 'd1',
+      customer: ORDER_WALK_IN,
+      way: 'carrier' as const,
+      late: true,
+      none: true,
+      ordered: range,
+      delivery: range,
+      planned: { day: '2026-12-21', to: '2026-12-21' },
+    };
+    const written = orderParamsOf(set);
+    expect(orderCriteriaOf(written)).toEqual(set);
+    expect(orderStateOf(written)).toEqual({
+      v: 'd1',
+      c: '*walk-in',
+      h: 'carrier',
+      l: 1,
+      n: 1,
+      o: '2026-12-14..2026-12-20',
+      y: '2026-12-14..2026-12-20',
+      e: '2026-12-21..2026-12-21',
+    });
+    expect(
+      orderCriteriaOf(at({ o: '2026-12-14', y: '2026-12-14..2026-12-15..2026-12-16' })),
+    ).toEqual(none);
+  });
+
+  it('filter-bar: an old link’s d still reads: today and tomorrow as the delivery range of that day (where the day is given), late and none as their switches', () => {
+    expect(orderCriteriaOf(at({ d: 'today' }), today).delivery).toEqual({ day: today, to: today });
+    expect(orderCriteriaOf(at({ d: 'tomorrow' }), today).delivery).toEqual({
+      day: '2026-12-19',
+      to: '2026-12-19',
+    });
+    expect(orderCriteriaOf(at({ d: 'today' })).delivery).toBeNull();
+    expect(orderCriteriaOf(at({ d: 'late' })).late).toBe(true);
+    expect(orderCriteriaOf(at({ d: 'none' })).none).toBe(true);
+    // a newer range wins over an old day, and the state is rewritten in the new keys
+    expect(
+      orderCriteriaOf(at({ d: 'today', y: '2026-12-01..2026-12-02' }), today).delivery,
+    ).toEqual({
+      day: '2026-12-01',
+      to: '2026-12-02',
+    });
+    expect(orderStateOf(at({ d: 'tomorrow', u: 1 }), today)).toEqual({
+      y: '2026-12-19..2026-12-19',
+      u: 1,
+    });
+    const setup = orderSetup(undefined, 'orders', today);
+    expect(setup.criteriaOf(at({ d: 'today' })).delivery).toEqual({ day: today, to: today });
+    expect(setup.stateOf(at({ d: 'late' }))).toEqual({ l: 1 });
+  });
+
   it('order-marks#3: the setup carries the kept list and the three readers', () => {
     const setup = orderSetup(undefined, 'orders');
     expect(setup.list).toBe('orders');
     expect(setup.criteriaOf(new URLSearchParams())).toEqual(none);
     expect(setup.paramsOf(none).toString()).toBe('');
     expect(setup.stateOf(at({ u: 1 }))).toEqual({ u: 1 });
-    expect(ORDER_CLEARED).toEqual({ status: [], day: '', urgent: false, payment: [] });
+    expect(ORDER_CLEARED).toEqual({
+      status: [],
+      driver: '',
+      customer: '',
+      way: '',
+      late: false,
+      none: false,
+      urgent: false,
+      payment: [],
+      ordered: null,
+      delivery: null,
+      planned: null,
+    });
   });
 });
 
@@ -104,16 +184,71 @@ describe('the orders a filter keeps', () => {
     expect(orderIsUrgent(unplanned)).toBe(false);
   });
 
-  it('order-marks#3: the day filter keeps late, today, tomorrow or no day yet', () => {
-    expect(keeps(lateOne, { day: 'late' })).toBe(true);
-    expect(keeps(todayOne, { day: 'late' })).toBe(false);
-    expect(keeps(todayOne, { day: 'today' })).toBe(true);
-    expect(keeps(tomorrowOne, { day: 'today' })).toBe(false);
-    expect(keeps(tomorrowOne, { day: 'tomorrow' })).toBe(true);
-    expect(keeps(unplanned, { day: 'none' })).toBe(true);
-    expect(keeps(todayOne, { day: 'none' })).toBe(false);
-    expect(keeps(order('draft'), { day: 'none' })).toBe(false);
+  it('order-marks#3: the switches keep the late ones and the confirmed ones with no delivery note yet', () => {
+    expect(keeps(lateOne, { late: true })).toBe(true);
+    expect(keeps(todayOne, { late: true })).toBe(false);
+    expect(keeps(unplanned, { none: true })).toBe(true);
+    expect(keeps(todayOne, { none: true })).toBe(false);
+    expect(keeps(order('draft'), { none: true })).toBe(false);
     expect(keeps(todayOne, {})).toBe(true);
+  });
+
+  it('filter-bar: the delivery range keeps the orders whose note is on the days, and an order with no note is not kept while it is set', () => {
+    const on = (day: string) => ({ day, to: day });
+    expect(keeps(todayOne, { delivery: on(today) })).toBe(true);
+    expect(keeps(tomorrowOne, { delivery: on(today) })).toBe(false);
+    expect(keeps(tomorrowOne, { delivery: { day: today, to: '2026-12-19' } })).toBe(true);
+    expect(keeps(unplanned, { delivery: on(today) })).toBe(false);
+  });
+
+  it('filter-bar: the ordered range reads the order’s own date, the planned range its planned day', () => {
+    const dated = {
+      ...order('confirmed'),
+      day: today,
+      orderedOn: '2026-12-16',
+      deliverOn: '2026-12-21',
+    } as Order;
+    const plain = { ...order('confirmed'), day: today };
+    expect(keeps(dated, { ordered: { day: '2026-12-16', to: '2026-12-16' } })).toBe(true);
+    expect(keeps(dated, { ordered: { day: today, to: today } })).toBe(false);
+    // without its own date an order holds the day it was typed in
+    expect(keeps(plain, { ordered: { day: today, to: today } })).toBe(true);
+    expect(keeps(dated, { planned: { day: '2026-12-20', to: '2026-12-22' } })).toBe(true);
+    expect(keeps(dated, { planned: { day: '2026-12-22', to: '2026-12-22' } })).toBe(false);
+    expect(keeps(plain, { planned: { day: '2026-12-20', to: '2026-12-22' } })).toBe(false);
+  });
+
+  it('filter-bar: the driver, the customer, the walk-in buyer and the way each keep their orders', () => {
+    const driven = {
+      ...order('confirmed', { day: today, given: today }),
+      request: { id: id(today), day: today, driver: { id: 'd1', name: 'An' } },
+      customer: { id: 'c1', name: 'Bình' },
+    } as unknown as Order;
+    const walk = {
+      ...order('confirmed'),
+      customer: { walkIn: true, name: 'Lẻ' },
+    } as unknown as Order;
+    const counter = { ...order('fulfilled'), outside: { how: 'counter' } } as unknown as Order;
+    const carrier = {
+      ...order('fulfilled'),
+      outside: { how: 'carrier', carrier: 'X' },
+    } as unknown as Order;
+    expect(keeps(driven, { driver: 'd1' })).toBe(true);
+    expect(keeps(driven, { driver: 'd2' })).toBe(false);
+    expect(keeps(walk, { driver: 'd1' })).toBe(false);
+    expect(keeps(driven, { customer: 'c1' })).toBe(true);
+    expect(keeps(driven, { customer: ORDER_WALK_IN })).toBe(false);
+    expect(keeps(walk, { customer: ORDER_WALK_IN })).toBe(true);
+    expect(keeps(walk, { customer: 'c1' })).toBe(false);
+    expect(orderWayOf(driven)).toBe('company');
+    expect(orderWayOf(counter)).toBe('counter');
+    expect(orderWayOf(carrier)).toBe('carrier');
+    expect(orderWayOf(order('draft'))).toBeNull();
+    expect(keeps(driven, { way: 'company' })).toBe(true);
+    expect(keeps(counter, { way: 'company' })).toBe(false);
+    expect(keeps(counter, { way: 'counter' })).toBe(true);
+    expect(keeps(carrier, { way: 'carrier' })).toBe(true);
+    expect(keeps(order('draft'), { way: 'carrier' })).toBe(false);
   });
 
   it('order-marks#3: the urgent filter and the status filter narrow together', () => {
@@ -140,7 +275,8 @@ describe('the orders in a department’s turn', () => {
     const criteria = { ...none, status: [ORDER_TURN] };
     expect(keepsOrder(wait, criteria, DEFAULT_FLOW, today, mine)).toBe(true);
     expect(keepsOrder(other, criteria, DEFAULT_FLOW, today, mine)).toBe(false);
-    expect(keepsOrder(wait, { ...criteria, day: 'today' }, DEFAULT_FLOW, today, mine)).toBe(false);
+    expect(keepsOrder(wait, { ...criteria, late: true }, DEFAULT_FLOW, today, mine)).toBe(true);
+    expect(keepsOrder(wait, { ...criteria, none: true }, DEFAULT_FLOW, today, mine)).toBe(false);
     // with no one to ask, nothing is the viewer's turn
     expect(keepsOrder(wait, criteria, DEFAULT_FLOW, today)).toBe(false);
     // an ordinary status is read as it always was, `mine` never asked

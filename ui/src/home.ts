@@ -41,11 +41,11 @@ export function rowCriteria(key: OrderRowKey, flow: FlowConfig): OrderCriteria {
     case 'urgent':
       return { ...empty, urgent: true };
     case 'late':
-      return { ...empty, day: 'late' };
+      return { ...empty, late: true };
     case 'turn':
       return { ...empty, status: [ORDER_TURN] };
     case 'none':
-      return { ...empty, day: 'none' };
+      return { ...empty, none: true };
     case 'draft':
       return { ...empty, status: statusesIn(flow, 'draft') };
     case 'unpaid':

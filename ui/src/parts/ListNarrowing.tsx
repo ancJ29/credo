@@ -70,12 +70,13 @@ export function useListNarrowing<C extends Base>({
     clear,
     clearSearch,
     searchBox,
-    /** The bar above a list from a tablet's width: the search, the filters, the button that chooses the table's columns where the list gives it (drawn from a PC's width), the clear while something narrows. */
-    bar: (filters: BarFilter[] = [], columns?: ReactNode) => (
+    /** The bar above a list from a tablet's width: the search, the filters, the button that chooses the table's columns where the list gives it (drawn from a PC's width), the link icon where the list gives the address (`link`, from a tablet's width), the clear while something narrows. */
+    bar: (filters: BarFilter[] = [], columns?: ReactNode, link?: () => string) => (
       <FilterBar
         search={searchBox}
         filters={filters}
         columns={columns}
+        link={link}
         clear={narrowed ? clear : undefined}
       />
     ),
