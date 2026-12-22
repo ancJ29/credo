@@ -51,7 +51,11 @@ describe('the orders’ list of a company that typed no price', () => {
     const heads = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
     expect(heads).toContain(words.orders.total);
     expect(heads).toContain(words.payments.title);
-    expect(screen.getByRole('combobox', { name: words.payments.filter })).toBeTruthy();
+    // the payment filter stands in “Thêm”
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.staff.filterMore}`) }),
+    );
+    expect(await screen.findByRole('combobox', { name: words.payments.filter })).toBeTruthy();
     // the order with no total draws no money in its row
     const row = link.closest('tr')!;
     expect(within(row).queryByText(/₫|đ\b/)).toBeNull();

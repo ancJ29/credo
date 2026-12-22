@@ -5,15 +5,17 @@ import {
   type DeliveryDoc,
   type DeliveryRequest,
   madeOn,
+  ORDER_AHEAD_DAYS,
   ORDER_LIST_DAYS,
   type OrderDoc,
 } from '@credo/shared';
+import dayjs from 'dayjs';
 import { DAYS_KEPT, useCopies, useCopy, useSought } from './copies';
 import type { PageProps } from './page';
 
 /** The most weeks the orders' list opens with: those whose days the browser keeps, so that however far back it was last
  * read, opening it asks for no more days than that at once. */
-const MOST_WEEKS = DAYS_KEPT.orders / ORDER_LIST_DAYS;
+export const MOST_WEEKS = DAYS_KEPT.orders / ORDER_LIST_DAYS;
 
 /** The weeks this device kept for the orders' list, 1 where none (or an unreadable value) is kept. */
 export function keptWeeks(lists: PageProps['lists']) {
@@ -21,6 +23,12 @@ export function keptWeeks(lists: PageProps['lists']) {
   return typeof weeks === 'number' && Number.isInteger(weeks) && weeks >= 1
     ? Math.min(weeks, MOST_WEEKS)
     : 1;
+}
+
+/** The weeks the orders' list must read for the orders dated from `first` on to be among them: an order dated `first` was typed in no earlier than `ORDER_AHEAD_DAYS` before it, so that day is the oldest to read. At least 1, at most `MOST_WEEKS`. */
+export function weeksReaching(first: string, today: string) {
+  const behind = dayjs(addDays(today, 1)).diff(dayjs(addDays(first, -ORDER_AHEAD_DAYS)), 'day');
+  return Math.min(MOST_WEEKS, Math.max(1, Math.ceil(behind / ORDER_LIST_DAYS)));
 }
 
 /** What the orders' pages draw, from the days the device holds: an order is kept in its own day, its
