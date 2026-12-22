@@ -5,26 +5,29 @@ import {
   type CopyName,
   copyQuerySchema,
   copyRoute,
+  copySentTo,
   markedVersion,
   PAGE_FORMS_HEADER,
   priceSightOf,
+  WITHHELD_DATA,
+  withheldVersion,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse } from '../errors';
 import { anyPerson, guarded, whoOf } from '../guard';
 import { movedOf } from '../records/copies';
-import { readWhole, versionOfList, type WholeList } from '../records/whole';
+import { readWhole, versionOfList, type Whole, type WholeList } from '../records/whole';
 import { userViewOf } from './request';
 
 /** Why a copy asks no right of its caller. */
 const COPY_FOR_ALL =
-  'a list is the same for everybody of its company, and the app draws what each may see';
+  'a list is the same for everybody of its company, and the app draws what each may see; a copy a right keeps from a person (`COPY_RIGHTS`) is read to them as empty, never refused';
 
 /**
  * One copy route, as every kind has it: the call is signed in, a version that is no version is a
  * 400, and a version the browser holds that is the one the records stand at now is answered "no
  * change" without the data being read. No right is asked: a list is the same for everybody of its
- * company, and the app draws what each person may see. `answer` works out the version first, from the
+ * company, and the app draws what each person may see; a copy that a right keeps from the person is answered as an empty list. `answer` works out the version first, from the
  * store's tags, and hands back what reads the data once it is wanted.
  */
 export function registerCopy<Data>(
@@ -40,7 +43,9 @@ export function registerCopy<Data>(
   });
 }
 
-/** The copy of a list kept whole: the list as it is stored, at its record's tag. A list that holds money
+/** The copy of a list kept whole: the list as it is stored, at its record's tag; to a person it is not sent to
+ * (`COPY_RIGHTS`: the stock's goes with the right to see products) the list read as empty, under a version
+ * that says so, so a right given or taken away brings the list at the next ask. A list that holds money
  * (`priced`) is told, to a person who is not sent every price, by a version that names their sight, so
  * a right given or taken away brings the whole list at the next ask; its prices are taken off on the way out. */
 export function registerListCopy<R extends { id: string }>(
@@ -49,10 +54,14 @@ export function registerListCopy<R extends { id: string }>(
   listOf: (request: FastifyRequest) => WholeList<R>,
   { priced = false }: { priced?: boolean } = {},
 ) {
-  registerCopy(app, name, async (request) => {
+  registerCopy<Whole<R>>(app, name, async (request) => {
     const list = listOf(request);
     const tag = await versionOfList(request.storage, list);
-    const version = priced ? markedVersion(tag, priceSightOf(whoOf(request))) : tag;
+    const who = whoOf(request);
+    const version = priced ? markedVersion(tag, priceSightOf(who)) : tag;
+    if (!copySentTo(name, who)) {
+      return { version: withheldVersion(version), data: () => Promise.resolve(WITHHELD_DATA) };
+    }
     return { version, data: async () => await readWhole(request.storage, list, tag) };
   });
 }
@@ -87,6 +96,7 @@ export function registerCopies(app: FastifyInstance, { build }: { build: string 
         build,
         who.setup,
         priceSightOf(who),
+        (name) => copySentTo(name, who),
       );
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');

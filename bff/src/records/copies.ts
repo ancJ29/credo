@@ -7,6 +7,8 @@ import {
   markedVersion,
   type PriceSight,
   recordKeys,
+  WITHHELD_DATA,
+  withheldVersion,
 } from '@credo/shared';
 import { closedDaysOf } from './closed-days';
 import { deliveriesOf } from './deliveries';
@@ -91,6 +93,10 @@ function setupOnce(
   return () => (read ??= handed ? Promise.resolve(handed) : readSetup(storage));
 }
 
+/** Whether a copy is sent to the person asking: the declaration of who each kind goes to (`COPY_RIGHTS`) read for them. */
+export type SentTo = (name: CopyName) => boolean;
+const EVERYBODY: SentTo = () => true;
+
 /** A copy as it stands: its version now, and what reads its data. Its tags are read before the records
  * the data is made of, so a write that lands while these are read moves a tag the version already
  * passed: the version sent is older than the data, and the next check brings the copy again. The
@@ -101,15 +107,17 @@ export async function copyNow(
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
   sight: PriceSight = 'prices',
+  sentTo: SentTo = EVERYBODY,
 ) {
   const { names, version, data, priced } = versionedOf(name);
   const setup = setupOnce(storage, handed);
   const tags = await storage.tags(names(storage.tenantId));
   const now = await version(tags, build, setup);
-  return {
-    version: priced ? markedVersion(now, sight) : now,
-    data: () => data(storage, tags, setup),
-  };
+  const shown = priced ? markedVersion(now, sight) : now;
+  // A copy kept from the person is read as empty, under a version that says so.
+  if (!sentTo(name))
+    return { version: withheldVersion(shown), data: () => Promise.resolve(WITHHELD_DATA) };
+  return { version: shown, data: () => data(storage, tags, setup) };
 }
 
 /** The most text of copies one answer holds: what a Lambda may send is 6 MB, and the text is sealed and
@@ -128,6 +136,7 @@ export async function movedOf(
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
   sight: PriceSight = 'prices',
+  sentTo: SentTo = EVERYBODY,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
@@ -151,10 +160,19 @@ export async function movedOf(
       faults.set(name, version.reason);
       return [];
     }
-    const shown = versioned.priced ? markedVersion(version.value, sight) : version.value;
+    const marked = versioned.priced ? markedVersion(version.value, sight) : version.value;
+    // A copy kept from the person is read as empty, under a version that says so: no list is read for it.
+    const kept = !sentTo(name);
+    const shown = kept ? withheldVersion(marked) : marked;
     return held[name] === shown
       ? []
-      : [{ name, version: shown, data: () => versioned.data(storage, tags, setup) }];
+      : [
+          {
+            name,
+            version: shown,
+            data: async () => (kept ? WITHHELD_DATA : await versioned.data(storage, tags, setup)),
+          },
+        ];
   });
 
   const moved: CopiesReply['moved'] = {};
