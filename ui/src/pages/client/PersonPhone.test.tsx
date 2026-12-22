@@ -387,8 +387,11 @@ describe('a person’s page on a phone', () => {
     expect(screen.getAllByText(words.person.nothingYet).length).toBeGreaterThanOrEqual(2);
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
+    // Editing, the sections stay folded, the empty ones still saying so; a press opens the one to change.
+    expect((await section(words.person.contacts)).textContent).toContain(words.person.nothingYet);
+    expect(screen.queryByRole('textbox', { name: words.person.phone })).toBeNull();
+    await unfold(words.person.contacts);
     expect(await screen.findByLabelText(words.person.phone)).toBeTruthy();
-    expect(screen.queryByText(words.person.nothingYet)).toBeNull();
   });
 
   it('the note is said once, under its title, without its own label, at every width', async () => {
@@ -475,18 +478,98 @@ describe('a person’s permissions on a phone', () => {
     expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: words.person.edit }));
-    expect(await screen.findAllByRole('heading', { level: 4 })).toHaveLength(
-      Object.keys(words.permissions.area).length,
-    );
-    expect(screen.getAllByRole<HTMLInputElement>('checkbox').every((one) => !one.disabled)).toBe(
-      true,
-    );
+    // Editing, the areas stay folds: a press opens the one to change, and its ticks can be pressed.
+    for (const area of Object.values(words.permissions.area)) {
+      const head = await screen.findByRole('button', { name: area });
+      expect(head.getAttribute('aria-expanded')).toBe('false');
+    }
+    await user.click(screen.getByRole('button', { name: words.permissions.area.staff }));
+    const ticks = await screen.findAllByRole<HTMLInputElement>('checkbox');
+    expect(ticks.length).toBeGreaterThan(0);
+    expect(ticks.every((one) => !one.disabled)).toBe(true);
+  });
+});
+
+describe('a person edited on a phone keeps the sections folded', () => {
+  const edit = async () => {
+    atWidth('phone');
+    openApp(at('EMP-0004'));
+    await heading('EMP-0004');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+  };
+  const isOpen = (title: string) =>
+    screen.getByRole('button', { name: title }).getAttribute('aria-expanded') === 'true';
+  /** Opens a section, clears a box in it, closes the section and presses save. */
+  const refuse = async (title: string, box: string | RegExp, text: string) => {
+    await user.click(screen.getByRole('button', { name: title }));
+    const field = await screen.findByRole('textbox', { name: box });
+    await user.clear(field);
+    if (text !== '') await user.type(field, text);
+    await user.click(screen.getByRole('button', { name: title }));
+    expect(isOpen(title)).toBe(false);
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+  };
+
+  it('a press opens the section to change and no other', async () => {
+    await edit();
+
+    await user.click(screen.getByRole('button', { name: words.person.contacts }));
+
+    expect(isOpen(words.person.contacts)).toBe(true);
+    expect(isOpen(words.person.note)).toBe(false);
+    expect(isOpen(words.person.basic)).toBe(false);
+  });
+
+  it('a phone that does not fit opens the contacts, and no other section', async () => {
+    await edit();
+
+    await refuse(words.person.contacts, words.person.phone, '12');
+
+    expect(isOpen(words.person.contacts)).toBe(true);
+    expect(isOpen(words.person.note)).toBe(false);
+  });
+
+  it('a name left empty opens the basic section', async () => {
+    await edit();
+
+    await refuse(words.person.basic, new RegExp(`^${words.person.name}`), '');
+
+    expect(isOpen(words.person.basic)).toBe(true);
+    expect(isOpen(words.person.contacts)).toBe(false);
+  });
+
+  it('a save that meets a newer person opens the section whose box they moved, under which it says so', async () => {
+    atWidth('phone');
+    openApp(at('EMP-0002'), { cue: 'saveEmployee:409' });
+    await heading('EMP-0002');
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    await user.click(screen.getByRole('button', { name: words.person.basic }));
+    const name = await screen.findByRole('textbox', { name: new RegExp(`^${words.person.name}`) });
+    await user.type(name, ' x');
+    await user.click(screen.getByRole('button', { name: words.person.basic }));
+    await user.click(screen.getByRole('button', { name: words.person.save }));
+
+    await screen.findByRole('alert');
+
+    expect(isOpen(words.person.contacts)).toBe(true);
+    expect(isOpen(words.person.note)).toBe(false);
+    expect(screen.getByText(words.person.latest.replace('{{value}}', '0903-111-999'))).toBeTruthy();
+  });
+
+  it('a code that does not fit opens the basic section', async () => {
+    await edit();
+
+    await refuse(words.person.basic, words.person.code, '');
+
+    expect(isOpen(words.person.basic)).toBe(true);
+    expect(isOpen(words.person.contacts)).toBe(false);
   });
 });
 
 describe('one edit of a person on a phone, both tabs', () => {
   const tab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
   const allowDelete = async () => {
+    await user.click(await screen.findByRole('button', { name: words.permissions.area.staff }));
     await user.click(
       await screen.findByRole('checkbox', { name: words.permissions.staff_canDelete }),
     );
@@ -499,6 +582,7 @@ describe('one edit of a person on a phone, both tabs', () => {
     await tab(words.person.tab.permissions);
     await allowDelete();
     await tab(words.person.tab.profile);
+    await unfold(words.person.contacts);
     const box = await screen.findByLabelText(words.person.phone);
     await user.clear(box);
     await user.type(box, '0903111999');

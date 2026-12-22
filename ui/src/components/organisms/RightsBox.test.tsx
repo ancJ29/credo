@@ -120,6 +120,48 @@ describe('RightsBox', () => {
     expect(document.querySelector('[data-head-dot]')).toBeNull();
   });
 
+  it('with `fold` on a phone, read, no tick for the whole area is drawn inside', async () => {
+    atWidth('phone');
+    const onPressAll = vi.fn();
+    const props = { fold: true, onPressAll, all: 'Tất cả quyền' };
+    box({ ...props, reading: true });
+    await userEvent.click(screen.getByRole('button', { name: staff.title }));
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(rights(staff));
+  });
+
+  it('with `fold` on a phone, edited, the whole area’s tick is drawn inside, dashed where only some are given', async () => {
+    atWidth('phone');
+    const onPressAll = vi.fn();
+    box({
+      fold: true,
+      onPressAll,
+      all: 'Tất cả quyền',
+      shown: (id) => (id === 'staff.canView' ? true : id === 'staff.canCreate' ? undefined : false),
+    });
+    await userEvent.click(screen.getByRole('button', { name: staff.title }));
+
+    const every = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Tất cả quyền' });
+    expect(every.indeterminate).toBe(true);
+    expect(every.closest('[data-depends]')).toBeNull();
+    await userEvent.click(every);
+    expect(onPressAll).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(rights(staff) + 1);
+  });
+
+  it('with `fold` on a phone, edited, the whole area’s tick is marked where none is given for sure and some depend on the department', async () => {
+    atWidth('phone');
+    box({
+      fold: true,
+      onPressAll: vi.fn(),
+      all: 'Tất cả quyền',
+      shown: (id) => (id === 'staff.canCreate' ? undefined : false),
+    });
+    await userEvent.click(screen.getByRole('button', { name: staff.title }));
+
+    const every = await screen.findByRole('checkbox', { name: 'Tất cả quyền' });
+    expect(every.closest('[data-depends]')).not.toBeNull();
+  });
+
   it('draws as before without `fold`, and with it off a phone', () => {
     box({ fold: true });
 

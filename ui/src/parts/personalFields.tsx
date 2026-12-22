@@ -68,6 +68,7 @@ export function PersonalCard({
   return (
     <SectionCard
       fold={fold}
+      failed={refused.length > 0 || Object.keys(newer).length > 0}
       plain={plain}
       icon={<IconId size={ICON_SIZES.inline} />}
       title={t('fields.personalCard')}

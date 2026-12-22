@@ -247,6 +247,7 @@ function PersonForm({
     setTried(true);
     if (
       !codeBox.valid ||
+      draft.name.trim() === '' ||
       staffDraftRefused({ fields, customFields }, draft, sees, first, i18n.language)
     ) {
       return false;
@@ -347,8 +348,9 @@ function PersonForm({
   const pulling = usePullMark(actions.onRefresh, phone && !editing, t('common.copyRefresh'));
   const close = () => setDialog(null);
 
+  // On a phone the boxes sit in folds that may be closed, where the browser cannot show a required box's own bubble: the page says a refusal itself and opens the fold.
   const profile = (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} noValidate={phone}>
       <Stack gap="lg">
         <PersonProfile
           employee={editing ? drawn.employee : employee}
@@ -523,6 +525,7 @@ function PersonForm({
       )}
       <RecordSections
         editing={editing}
+        foldEditing={phone}
         keptOpen={phone && !editing ? keptOpen : []}
         nothing={t('person.nothingYet')}
       >

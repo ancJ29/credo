@@ -57,7 +57,7 @@ export function PersonPermissions({
             layer={own}
             parent={(id) => given[id]}
             reading={phone && !editing}
-            fold={phone && !editing}
+            fold={phone}
             onChange={onChange}
           />
         </SectionCard>
