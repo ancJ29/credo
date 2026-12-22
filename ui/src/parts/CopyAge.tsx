@@ -1,8 +1,9 @@
-import { ActionIcon, Group, Text } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TONES, TYPE } from '../design-system/tokens';
+import { IconAction } from '../components/atoms/IconAction';
+import { ICON_SIZES, TONES, TYPE } from '../design-system/tokens';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -54,18 +55,15 @@ export function CopyAge({
   return (
     <Group gap={4} wrap="nowrap" data-testid="copy-age">
       {tells && said}
-      <ActionIcon
-        variant="subtle"
-        color={TONES.info}
-        aria-label={t('common.copyRefresh')}
-        loading={checking}
+      <IconAction
+        label={t('common.copyRefresh')}
+        icon={<IconRefresh size={ICON_SIZES.field} aria-hidden />}
+        busy={checking}
         onClick={() => {
           setNow(Date.now());
           onRefresh();
         }}
-      >
-        <IconRefresh size={16} aria-hidden />
-      </ActionIcon>
+      />
     </Group>
   );
 }

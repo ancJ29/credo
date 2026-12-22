@@ -12,7 +12,7 @@ export function ButtonPopover({
   wide,
 }: {
   button: ReactNode;
-  children: ReactNode;
+  children: ReactNode | ((close: () => void) => ReactNode);
   wide?: boolean;
 }) {
   const [opened, setOpened] = useState(false);
@@ -51,7 +51,7 @@ export function ButtonPopover({
             change(false);
         }}
       >
-        {children}
+        {typeof children === 'function' ? children(() => setOpened(false)) : children}
       </Popover.Dropdown>
     </Popover>
   );

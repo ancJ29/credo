@@ -92,9 +92,9 @@ describe('Gallery', () => {
     }
   });
 
-  it('atomic levels: each molecule imports an atom of ours, but the five named here, which hold none and move when next touched', () => {
+  it('atomic levels: each molecule imports an atom of ours, but the four named here, which hold none and move when next touched', () => {
     // The level test (`guideline.ts`): an atom holds no part of ours, a molecule at least one atom.
-    const NO_ATOM = ['ChoiceCard', 'FormMessage', 'NumberingFields', 'SectionTitle', 'TickGroup'];
+    const NO_ATOM = ['ChoiceCard', 'FormMessage', 'NumberingFields', 'SectionTitle'];
     const holdsAtom = (source: string) => /from '\.\.\/atoms\//.test(source);
     expect(holdsAtom("import { Tag } from '../atoms/Tag';")).toBe(true);
     expect(holdsAtom("import { Table } from '@mantine/core';")).toBe(false);

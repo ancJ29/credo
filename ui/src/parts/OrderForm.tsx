@@ -36,7 +36,8 @@ import {
   STAGES,
   stepOf,
 } from './orderFormState';
-import { Group, SimpleGrid, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -59,7 +60,7 @@ import type { PageProps } from '../page';
 import { usePhone } from '../usePhone';
 import { linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
 import { useConfirmsAlone } from './OrderSteps';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
 import { MapBox, mapUrlTyped } from './MapBox';
@@ -383,11 +384,10 @@ function FormFields({
 
   const customerPart = (
     <>
-      <Switch
+      <SettingSwitch
         label={t('orders.walkIn')}
         checked={walkInOn}
-        onChange={(event) => {
-          const on = event.currentTarget.checked;
+        onChange={(on) => {
           setWalkInOn(on);
           if (on) window.setTimeout(() => nameBox.current?.focus(), 60);
         }}
@@ -446,7 +446,7 @@ function FormFields({
       {addRow}
       {rows.length === 0 ? (
         inHand ? null : (
-          <Text c="dimmed">{t('orders.noLines')}</Text>
+          <Text {...TYPE.caption}>{t('orders.noLines')}</Text>
         )
       ) : (
         <RecordLines
@@ -467,7 +467,7 @@ function FormFields({
     <DayBox
       label={t('orders.day')}
       w="100%"
-      maw={420}
+      maw={WIDTHS.field}
       minDate={addDays(madeDay, -ORDER_BEHIND_DAYS)}
       maxDate={addDays(madeDay, ORDER_AHEAD_DAYS)}
       value={orderedOn || null}
@@ -479,7 +479,7 @@ function FormFields({
     <DayBox
       label={t('orders.deliverOn')}
       w="100%"
-      maw={420}
+      maw={WIDTHS.field}
       clearable
       minDate={orderedOn || madeDay}
       maxDate={addDays(madeDay, SEND_AHEAD_DAYS)}
@@ -489,11 +489,7 @@ function FormFields({
     />
   );
   const urgentSwitch = !existing && (
-    <Switch
-      label={t('orders.urgentSwitch')}
-      checked={urgent}
-      onChange={(event) => setUrgent(event.currentTarget.checked)}
-    />
+    <SettingSwitch label={t('orders.urgentSwitch')} checked={urgent} onChange={setUrgent} />
   );
   /** The two day boxes: stacked on a phone, side by side from 768; a new order's "Đơn gấp" switch beside them. */
   const dayBoxes = phone ? (
@@ -632,8 +628,8 @@ function FormFields({
   const stages = (
     <Stack gap="md">
       <Stack gap={2}>
-        <Text c="dimmed">{t('orders.stepHead', { n: step, count: STAGES })}</Text>
-        <Title order={2} size="h3">
+        <Text {...TYPE.caption}>{t('orders.stepHead', { n: step, count: STAGES })}</Text>
+        <Title order={2} {...TYPE.rowTitle}>
           {stageName[step - 1]}
         </Title>
       </Stack>

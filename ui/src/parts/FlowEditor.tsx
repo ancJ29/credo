@@ -10,25 +10,18 @@ import {
   statusWord,
   withoutGoods,
 } from '@credo/shared';
-import {
-  ActionIcon,
-  Checkbox,
-  Group,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  VisuallyHidden,
-} from '@mantine/core';
+import { Group, Select, Stack, Text, TextInput, VisuallyHidden } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
-import { Tooltip } from '../components/atoms/Tooltip';
+import { IconAction } from '../components/atoms/IconAction';
+import { TickList } from '../components/atoms/TickList';
+import { useIconSizes } from '../iconSizes';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { ICON_SIZES, PRESS, PRESS_QUERY, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { useCredoWords, usePageWords, useStateWord } from '../flow';
 import {
   actIn,
@@ -70,7 +63,6 @@ import {
   wayBack,
 } from '../flowEdit';
 import { flowPath, type FlowStep, type TurnDepartment } from '../flowView';
-import { useMatches } from '../useMatches';
 import { DeleteButton } from './DeleteButton';
 import { ColourPicker } from './ColourPicker';
 import { FlowPath, stepColour } from './FlowPath';
@@ -129,7 +121,6 @@ function StatusPanel({
   stockKept: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const press = useMatches(null, PRESS_QUERY);
   const stateWord = useStateWord();
   const [limiting, setLimiting] = useState(false);
   // the choice stays drawn once it was, whatever is chosen in it (“stay as it is” takes the rule away)
@@ -391,20 +382,19 @@ function StatusPanel({
               aria-label={`${t('flow.edit.limitGroup')}: ${nameOf(kind, key)}`}
             >
               <Text {...TYPE.groupLabel}>{t('flow.edit.limitGroup')}</Text>
-              {others
-                .filter((other) => !held.some((one) => one.other === other))
-                .map((other) => (
-                  <Checkbox
-                    key={other}
-                    label={nameOf(kind, other)}
-                    checked={goesTo.includes(other)}
-                    onChange={(event) =>
-                      onChange(
-                        setMove(FLOW_KINDS, draft, kind, key, other, event.currentTarget.checked),
-                      )
-                    }
-                  />
-                ))}
+              <TickList
+                items={others
+                  .filter((other) => !held.some((one) => one.other === other))
+                  .map((other) => ({
+                    key: other,
+                    label: nameOf(kind, other),
+                    ticked: goesTo.includes(other),
+                  }))}
+                onChange={(other, ticked) =>
+                  onChange(setMove(FLOW_KINDS, draft, kind, key, other, ticked))
+                }
+                spacing="close"
+              />
               {(['rule', 'only'] as const).map((reason) => {
                 const list = held.filter((one) => one.reason === reason).map(({ other }) => other);
                 return list.length === 0 ? null : (
@@ -433,21 +423,19 @@ function StatusPanel({
               data-focus={`${way}:${rowOf(kind, key)}`}
               style={{ display: 'contents' }}
             >
-              <Tooltip label={t(`flow.edit.${way}`)}>
-                <ActionIcon
-                  variant="default"
-                  size={press ? PRESS : 'input-sm'}
-                  aria-label={t(`flow.edit.${way}`)}
-                  disabled={!canMove(FLOW_KINDS, draft, kind, key, way)}
-                  onClick={() => onMove(way)}
-                >
-                  {way === 'up' ? (
+              <IconAction
+                framed
+                label={t(`flow.edit.${way}`)}
+                disabled={!canMove(FLOW_KINDS, draft, kind, key, way)}
+                onClick={() => onMove(way)}
+                icon={
+                  way === 'up' ? (
                     <IconArrowUp size={ICON_SIZES.field} aria-hidden />
                   ) : (
                     <IconArrowDown size={ICON_SIZES.field} aria-hidden />
-                  )}
-                </ActionIcon>
-              </Tooltip>
+                  )
+                }
+              />
             </span>
           ))}
           <DeleteButton
@@ -504,7 +492,7 @@ export function FlowEditor({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const stateWord = useStateWord();
-  const press = useMatches(null, PRESS_QUERY);
+  const icons = useIconSizes();
   const root = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<string[]>([]);
   const [placed, setPlaced] = useState('');
@@ -613,16 +601,20 @@ export function FlowEditor({
               head: (
                 <>
                   {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].buttons.confirm !== undefined && (
-                    <Checkbox
-                      mb="sm"
-                      label={t('flow.confirmFirst')}
-                      checked={confirmsFirst(draft, kind)}
-                      onChange={(event) =>
-                        onChange(
-                          setConfirmFirst(FLOW_KINDS, draft, kind, event.currentTarget.checked),
-                        )
-                      }
-                    />
+                    <Stack mb="sm">
+                      <TickList
+                        items={[
+                          {
+                            key: 'confirmFirst',
+                            label: t('flow.confirmFirst'),
+                            ticked: confirmsFirst(draft, kind),
+                          },
+                        ]}
+                        onChange={(_, ticked) =>
+                          onChange(setConfirmFirst(FLOW_KINDS, draft, kind, ticked))
+                        }
+                      />
+                    </Stack>
                   )}
                   {givenOptions(FLOW_KINDS, draft, kind).length > 0 && (
                     <Select
@@ -641,38 +633,47 @@ export function FlowEditor({
                     />
                   )}
                   {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].buttons.send !== undefined && (
-                    <Checkbox
-                      mb="sm"
-                      label={t('flow.officeDelivered')}
-                      checked={officeDeliversIn(draft, kind)}
-                      onChange={(event) =>
-                        onChange(
-                          setOfficeDelivered(FLOW_KINDS, draft, kind, event.currentTarget.checked),
-                        )
-                      }
-                    />
+                    <Stack mb="sm">
+                      <TickList
+                        items={[
+                          {
+                            key: 'officeDelivered',
+                            label: t('flow.officeDelivered'),
+                            ticked: officeDeliversIn(draft, kind),
+                          },
+                        ]}
+                        onChange={(_, ticked) =>
+                          onChange(setOfficeDelivered(FLOW_KINDS, draft, kind, ticked))
+                        }
+                      />
+                    </Stack>
                   )}
                   {stockKept && FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (
-                    <Checkbox
-                      mb="sm"
-                      label={t('flow.edit.goodsKeep')}
-                      checked={keepsGoods(draft, kind)}
-                      onChange={(event) => {
-                        const on = event.currentTarget.checked;
-                        // decided by the config as read: a company that kept none is asked to count the stock each time it turns the keeping on, and is told nothing of giving goods back; one that kept some is told of it once off, and nothing on again
-                        const kept = stored.kinds[kind]?.goods !== undefined;
-                        onChange(keepGoods(FLOW_KINDS, draft, kind, on));
-                        setSaid(
-                          on
-                            ? kept
-                              ? []
-                              : [t('flow.edit.goodsOn')]
-                            : kept
-                              ? [t('flow.edit.goodsOff')]
-                              : [],
-                        );
-                      }}
-                    />
+                    <Stack mb="sm">
+                      <TickList
+                        items={[
+                          {
+                            key: 'goodsKeep',
+                            label: t('flow.edit.goodsKeep'),
+                            ticked: keepsGoods(draft, kind),
+                          },
+                        ]}
+                        onChange={(_, on) => {
+                          // decided by the config as read: a company that kept none is asked to count the stock each time it turns the keeping on, and is told nothing of giving goods back; one that kept some is told of it once off, and nothing on again
+                          const kept = stored.kinds[kind]?.goods !== undefined;
+                          onChange(keepGoods(FLOW_KINDS, draft, kind, on));
+                          setSaid(
+                            on
+                              ? kept
+                                ? []
+                                : [t('flow.edit.goodsOn')]
+                              : kept
+                                ? [t('flow.edit.goodsOff')]
+                                : [],
+                          );
+                        }}
+                      />
+                    </Stack>
                   )}
                 </>
               ),
@@ -705,19 +706,17 @@ export function FlowEditor({
                 return (
                   <>
                     {draft.fresh.includes(id) && <Tag>{t('flow.edit.newMark')}</Tag>}
-                    <ActionIcon
-                      variant="subtle"
-                      size={press ? PRESS : 'input-sm'}
-                      aria-label={t('setup.edit', { name: nameOf(kind, step.key) })}
-                      aria-expanded={open === id}
-                      data-focus={`pencil:${id}`}
-                      onClick={() => {
-                        setFocus(null);
-                        onOpen(open === id ? null : id);
-                      }}
-                    >
-                      <IconPencil size={ICON_SIZES.field} aria-hidden />
-                    </ActionIcon>
+                    <span data-focus={`pencil:${id}`} style={{ display: 'contents' }}>
+                      <IconAction
+                        label={t('setup.edit', { name: nameOf(kind, step.key) })}
+                        expanded={open === id}
+                        icon={<IconPencil size={ICON_SIZES.field} aria-hidden />}
+                        onClick={() => {
+                          setFocus(null);
+                          onOpen(open === id ? null : id);
+                        }}
+                      />
+                    </span>
                   </>
                 );
               },
@@ -746,18 +745,15 @@ export function FlowEditor({
               },
               after: (step) =>
                 canAdd(FLOW_KINDS, draft, kind, step.stage) ? (
-                  <Tooltip label={t('flow.edit.add', { name: nameOf(kind, step.key) })}>
-                    <ActionIcon
-                      variant="transparent"
-                      size={press ? PRESS : 'input-sm'}
-                      aria-label={t('flow.edit.add', { name: nameOf(kind, step.key) })}
-                      onClick={() => add(kind, step.stage, step.key)}
-                    >
+                  <IconAction
+                    label={t('flow.edit.add', { name: nameOf(kind, step.key) })}
+                    onClick={() => add(kind, step.stage, step.key)}
+                    icon={
                       <span className={classes.ring} aria-hidden>
-                        <IconPlus size={ICON_SIZES.inline} />
+                        <IconPlus size={icons.inline} />
                       </span>
-                    </ActionIcon>
-                  </Tooltip>
+                    }
+                  />
                 ) : null,
             }}
           />

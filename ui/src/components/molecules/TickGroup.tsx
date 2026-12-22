@@ -1,5 +1,6 @@
 import { Checkbox, Paper, Stack } from '@mantine/core';
 import { ROLES, SPACING } from '../../design-system/tokens';
+import { TickList } from '../atoms/TickList';
 
 // One item of a group: its key, its label and whether it is ticked.
 type TickItem = { key: string; label: string; ticked: boolean };
@@ -25,16 +26,7 @@ export function TickGroup({
         onChange={() => items.forEach((item) => onChange(item.key, !all))}
       />
       <Paper p={SPACING.sm} ml={SPACING.lg} style={{ background: ROLES['surface-sunken'] }}>
-        <Stack gap={SPACING.xs}>
-          {items.map((item) => (
-            <Checkbox
-              key={item.key}
-              label={item.label}
-              checked={item.ticked}
-              onChange={(event) => onChange(item.key, event.currentTarget.checked)}
-            />
-          ))}
-        </Stack>
+        <TickList items={items} onChange={onChange} spacing="close" />
       </Paper>
     </Stack>
   );

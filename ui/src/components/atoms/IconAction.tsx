@@ -6,7 +6,7 @@ import { useMatches } from '../../useMatches';
 import { useSizedIcon } from '../../iconSizes';
 import { Tooltip } from './Tooltip';
 
-/** An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. A press that opens a dialog says so (`opens`). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200. */
+/** An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. A press that opens a dialog says so (`opens`), one that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200. */
 export function IconAction({
   label,
   icon,
@@ -18,6 +18,9 @@ export function IconAction({
   accent,
   describedBy,
   opens,
+  expanded,
+  disabled,
+  busy,
 }: {
   label: string;
   icon: ReactNode;
@@ -29,6 +32,9 @@ export function IconAction({
   accent?: boolean;
   describedBy?: string;
   opens?: 'dialog';
+  expanded?: boolean;
+  disabled?: boolean;
+  busy?: boolean;
 }) {
   const phone = useMatches(null, PRESS_QUERY);
   const sized = useSizedIcon();
@@ -41,6 +47,9 @@ export function IconAction({
     'aria-label': label,
     'aria-describedby': describedBy,
     'aria-haspopup': opens,
+    'aria-expanded': expanded,
+    disabled,
+    loading: busy,
     c: accent && !main ? 'var(--credo-brand-text)' : undefined,
   } as const;
   return (

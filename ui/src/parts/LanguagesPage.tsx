@@ -1,8 +1,9 @@
 import { type Language, LANGUAGES } from '@credo/shared';
-import { Checkbox, Select, Stack } from '@mantine/core';
+import { Select, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { LANGUAGE_NAMES } from '../i18n';
+import { TickList } from '../components/atoms/TickList';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
@@ -13,26 +14,23 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
   return (
     <Stack gap="lg" className={classes.sections}>
       <SettingsSection title={t('settings.languages')} split>
-        <Checkbox.Group
-          value={draft.languages}
-          onChange={(languages) =>
-            change({ languages: LANGUAGES.filter((language) => languages.includes(language)) })
+        <TickList
+          items={LANGUAGES.map((language) => ({
+            key: language,
+            label: LANGUAGE_NAMES[language],
+            ticked: draft.languages.includes(language),
+            disabled: language === draft.defaultLanguage,
+            description:
+              language === draft.defaultLanguage ? t('settings.languageDefaultLine') : undefined,
+          }))}
+          onChange={(key, ticked) =>
+            change({
+              languages: LANGUAGES.filter((language) =>
+                language === key ? ticked : draft.languages.includes(language),
+              ),
+            })
           }
-        >
-          <Stack gap="sm">
-            {LANGUAGES.map((language) => (
-              <Checkbox
-                key={language}
-                value={language}
-                label={LANGUAGE_NAMES[language]}
-                disabled={language === draft.defaultLanguage}
-                description={
-                  language === draft.defaultLanguage ? t('settings.languageDefaultLine') : undefined
-                }
-              />
-            ))}
-          </Stack>
-        </Checkbox.Group>
+        />
       </SettingsSection>
       <SettingsSection split title={t('settings.defaultLanguage')}>
         <Select

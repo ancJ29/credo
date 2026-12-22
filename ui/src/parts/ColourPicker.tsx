@@ -1,9 +1,10 @@
 import { FLOW_COLOURS, type FlowColour } from '@credo/shared';
-import { Popover, UnstyledButton } from '@mantine/core';
+import { UnstyledButton } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ButtonPopover } from '../components/atoms/ButtonPopover';
 import { flowTone } from '../design-system/tokens';
+import { useIconSizes } from '../iconSizes';
 import classes from './ColourPicker.module.css';
 
 /** A colour name's own word, in the language read: the design's name for it. */
@@ -25,16 +26,14 @@ export function ColourPicker({
   onChange: (colour: FlowColour) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [opened, setOpened] = useState(false);
+  const icons = useIconSizes();
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-end" withArrow shadow="md">
-      <Popover.Target>
+    <ButtonPopover
+      button={
         <UnstyledButton
           type="button"
           className={classes.trigger}
           aria-label={t('flow.edit.colourOf', { name })}
-          aria-expanded={opened}
-          onClick={() => setOpened((was) => !was)}
         >
           <span
             className={classes.swatch}
@@ -45,10 +44,11 @@ export function ColourPicker({
             <span className={classes.label}>{nameOf(value, i18n.language)}</span>
             <span className={classes.code}>{value}</span>
           </span>
-          <IconChevronDown size={16} aria-hidden />
+          <IconChevronDown size={icons.field} aria-hidden />
         </UnstyledButton>
-      </Popover.Target>
-      <Popover.Dropdown p="xs">
+      }
+    >
+      {(close) => (
         <div className={classes.grid} role="group" aria-label={t('flow.edit.colourOf', { name })}>
           {FLOW_COLOURS.map((colour) => {
             const chosen = colour === value;
@@ -62,17 +62,17 @@ export function ColourPicker({
                 aria-pressed={chosen}
                 onClick={() => {
                   onChange(colour);
-                  setOpened(false);
+                  close();
                 }}
               >
                 <span className={classes.chip} style={{ background: flowTone(colour)?.solid }}>
-                  {chosen && <IconCheck size={18} stroke={3} aria-hidden />}
+                  {chosen && <IconCheck size={icons.button} stroke={3} aria-hidden />}
                 </span>
               </UnstyledButton>
             );
           })}
         </div>
-      </Popover.Dropdown>
-    </Popover>
+      )}
+    </ButtonPopover>
   );
 }

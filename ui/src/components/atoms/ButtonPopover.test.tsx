@@ -32,6 +32,22 @@ describe('ButtonPopover', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('given a function it holds what the function draws, handing it the popover’s close', async () => {
+    draw(
+      <ButtonPopover button={button}>
+        {(close) => (
+          <button type="button" onClick={close}>
+            Choose
+          </button>
+        )}
+      </ButtonPopover>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open it' }));
+    await user.click(await screen.findByRole('button', { name: 'Choose' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('opens as wide as two columns where it is told it is wide, never past the page less its margins, in place of the sizes table’s', async () => {
     draw(
       <ButtonPopover button={button} wide>

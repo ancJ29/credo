@@ -5,7 +5,8 @@ import {
   PICTURE_KINDS,
   type PictureKind,
 } from '@credo/shared';
-import { ColorInput, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { ColorInput, Stack, Text, TextInput } from '@mantine/core';
+import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useDisclosure } from '@mantine/hooks';
 import { useId } from 'react';
 import { createPortal } from 'react-dom';
@@ -242,7 +243,7 @@ export function BrandingPage({
                       </Text>
                       <ColorInput
                         id={codeId}
-                        w={180}
+                        w={WIDTHS.colour}
                         format="hex"
                         withEyeDropper={false}
                         value={draft.colour}
@@ -254,13 +255,11 @@ export function BrandingPage({
                 <Stack gap="md" maw={WIDTHS.column}>
                   {(['whiteHeader', 'whiteMenu', 'menuIcons'] as const).map((field) => (
                     <ChangedField key={field} changed={was(field)} row>
-                      <Switch
+                      <SettingSwitch
                         label={t(`settings.${field}`)}
-                        aria-label={t(`settings.${field}`)}
-                        labelPosition="left"
-                        classNames={{ body: classes.switchBody }}
+                        start
                         checked={draft[field]}
-                        onChange={(event) => change({ [field]: event.currentTarget.checked })}
+                        onChange={(checked) => change({ [field]: checked })}
                       />
                     </ChangedField>
                   ))}

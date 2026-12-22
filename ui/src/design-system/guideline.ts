@@ -269,7 +269,7 @@ export const GUIDELINE: {
         followed: 'yes',
       },
       {
-        says: 'A molecule holds at least one atom of ours; today’s three that hold none (`FormMessage`, `SectionTitle`, `TickGroup`) are named in the check and move to atoms when next touched.',
+        says: 'A molecule holds at least one atom of ours; today’s ones that hold none (`ChoiceCard`, `FormMessage`, `NumberingFields`, `SectionTitle`) are named in the check and move to atoms when next touched.',
         why: 'The level test is only a rule if a check can read it, and a molecule with no atom is an atom filed higher.',
         heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
         followed: 'yes',
@@ -3474,6 +3474,17 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That a press opens a dialog or a sheet, which a reader of the screen is told.',
         },
+        {
+          prop: 'expanded',
+          is: 'meaning',
+          line: 'That a press opens a part in place, and whether it is open now, which a reader of the screen is told.',
+        },
+        { prop: 'disabled', is: 'meaning', line: 'That the act is held: drawn, and no press.' },
+        {
+          prop: 'busy',
+          is: 'meaning',
+          line: 'That the act is at work: a spinner in place of the icon and no second press.',
+        },
       ],
       decides: [],
       fixes: [
@@ -3483,6 +3494,9 @@ export const GUIDELINE: {
       states: [
         { name: 'An act', line: 'An icon pressed, named by its words.' },
         { name: 'A call', line: 'A framed icon that follows a `tel:` address.' },
+        { name: 'A held act', line: 'A framed icon drawn dimmed, which no press acts on.' },
+        { name: 'A busy act', line: 'A bare icon replaced by a spinner while the act is at work.' },
+        { name: 'An open act', line: 'A bare icon that says the part it opens is open.' },
         { name: 'A main act', line: 'A filled icon: the record’s main act.' },
         {
           name: 'A title row’s add',
@@ -3535,7 +3549,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The one button that opens it, with its badge where it has one; the part takes its press.',
         },
-        { prop: 'children', is: 'content', line: 'What the popover holds.' },
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'What the popover holds; a function of its close where a choice inside it ends it.',
+        },
         {
           prop: 'wide',
           is: 'meaning',
@@ -3559,6 +3577,10 @@ export const GUIDELINE: {
         {
           name: 'A drop-down inside',
           line: 'A drop-down inside the popover: its option’s press keeps the popover open, and its Escape closes the list before the popover.',
+        },
+        {
+          name: 'A choice that closes it',
+          line: 'A press on a choice inside it takes the choice and closes the popover.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3645,6 +3667,90 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
       followed: 'yes',
+    },
+    {
+      part: 'SettingSwitch',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The setting’s words, beside the switch.' },
+        { prop: 'checked', is: 'meaning', line: 'Whether the setting is on: the switch shows it.' },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What a press says to the screen: the new state, the switch itself never flips.',
+        },
+        {
+          prop: 'start',
+          is: 'meaning',
+          line: 'That the word stands at the start of its row and the switch at the far end, the whole width.',
+        },
+        {
+          prop: 'named',
+          is: 'meaning',
+          line: 'That the word is for a reader of the screen only, the title above saying it.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its row, given `start`: the whole width, the word and the switch at its two ends, a press high.',
+        'Its state: only the one it is given.',
+      ],
+      states: [
+        { name: 'After the switch', line: 'The word beside the switch.' },
+        {
+          name: 'At the row’s end',
+          line: 'The word at the start, the switch at the far end of the row.',
+        },
+        { name: 'Named only', line: 'The switch alone, named for a reader of the screen.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/SettingSwitch.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'TickList',
+      takes: [
+        {
+          prop: 'items',
+          is: 'content',
+          line: 'The ticks: each its key, its words, whether it is ticked, and where it has them a line under its words and whether it is held.',
+        },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What a tick says to the screen: the item’s key and its new state.',
+        },
+        {
+          prop: 'spacing',
+          is: 'meaning',
+          line: 'How close the ticks read: closer inside a card, wider in a form’s own column, the usual else.',
+        },
+      ],
+      decides: [
+        {
+          what: 'The gap between its ticks.',
+          from: [
+            { table: 'SPACING', key: 'xs' },
+            { table: 'SPACING', key: 'sm' },
+            { table: 'SPACING', key: 'lg' },
+          ],
+        },
+      ],
+      fixes: [
+        'Its ticks: in the order given, each a square box, never a round one.',
+        'A held tick shows its state and does not change; its line stands under its words.',
+      ],
+      states: [
+        { name: 'Plain', line: 'Ticks with their words, one under another.' },
+        {
+          name: 'A line and a held tick',
+          line: 'The first tick held, with a line under its words.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/TickList.test.tsx' },
+      followed: 'yes',
+      used: true,
     },
     {
       part: 'StatusSwitch',

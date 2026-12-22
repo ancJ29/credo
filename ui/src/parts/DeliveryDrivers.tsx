@@ -6,13 +6,15 @@ import {
   type StaffSetup,
   type Employee,
 } from '@credo/shared';
-import { Anchor, Checkbox, Stack, Text } from '@mantine/core';
+import { Anchor, Stack, Text } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { TickList } from '../components/atoms/TickList';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { SaveMessage } from '../components/organisms/SaveMessage';
+import { TYPE } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { useStaff } from '../sees';
@@ -127,27 +129,22 @@ export function DriversForm({ setup, people, saving, outcome, onSave, onReload }
           />
           {base?.[RIGHT] === true && <Text size="sm">{t('drivers.everybody')}</Text>}
           {setup.departments.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              {t('setup.none')}
-            </Text>
+            <Text {...TYPE.caption}>{t('setup.none')}</Text>
           ) : (
-            <Stack gap="xs">
-              {setup.departments.map((department) => (
-                <Checkbox
-                  key={department.id}
-                  label={department.name}
-                  checked={ticks[department.id]}
-                  onChange={(event) =>
-                    setTicks({ ...ticks, [department.id]: event.currentTarget.checked })
-                  }
-                />
-              ))}
-            </Stack>
+            <TickList
+              items={setup.departments.map((department) => ({
+                key: department.id,
+                label: department.name,
+                ticked: ticks[department.id],
+              }))}
+              onChange={(id, ticked) => setTicks({ ...ticks, [id]: ticked })}
+              spacing="close"
+            />
           )}
           {besides > 0 && (
             <Text size="sm">
               {t(besides === 1 ? 'drivers.besidesOne' : 'drivers.besides', { count: besides })}{' '}
-              <Anchor component={Link} to={settingsAddress('staff')} size="sm">
+              <Anchor component={Link} to={settingsAddress('staff')} inherit>
                 {t('settings.group.staff.name')}
               </Anchor>
             </Text>
