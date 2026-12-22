@@ -34,7 +34,7 @@ describe('seed: the customers area', () => {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[4])).toEqual({
+    expect(JSON.parse(state.bodies[5])).toEqual({
       code: 'KH-001',
       name: DEMO_CUSTOMERS[0].name,
       extra: DEMO_CUSTOMERS[0].extra,

@@ -47,7 +47,7 @@ describe('seed: the products area', () => {
       expect(state.calls.filter((call) => call.includes(route))).toEqual([]);
     }
     // each add is the code, the name, the unit, the price, whether it is stocked and the extra, as a clerk's add sends them
-    expect(JSON.parse(state.bodies[5])).toEqual({
+    expect(JSON.parse(state.bodies[6])).toEqual({
       code: 'DV-001',
       name: DEMO_PRODUCTS[0].name,
       unit: 'chuyến',
