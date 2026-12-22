@@ -1889,6 +1889,13 @@ export function createApi({
       return await read(response, photoReplySchema);
     },
 
+    /** The signed-in person's own photo: the session's own record, whatever their rights. */
+    async ownPhoto(): Promise<PhotoReply> {
+      const response = await send('GET', ROUTES.ownPhoto);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, photoReplySchema);
+    },
+
     async savePhoto(id: string, request: SavePhotoRequest): Promise<SavePhotoResult> {
       const response = await send('PUT', employeeRoutes.photo(id), request);
       if (response.status === 409) {

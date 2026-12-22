@@ -147,6 +147,7 @@ export function registerPersonHistory(
         sees: who.permissions['staff.canSeePersonal'],
         opens: () => true,
         self: who.employeeId ?? '',
+        own: true,
       };
       const read = await readLines(
         (cursor) =>

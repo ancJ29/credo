@@ -3055,10 +3055,17 @@ export function createFakeApi({
       call('ownPassword', () => {
         const handle = device.authId();
         if (!handle) throw signedOut();
-        return {
-          held: true,
-          setAt: passwordSetAt.get(handle) ?? Date.parse(`${DEMO_TODAY}T09:00:00Z`) - WEEK,
-        };
+        // A person with no password (a new one, before the first) reads none and no date.
+        const held =
+          isRoot() ||
+          passwordSetAt.has(handle) ||
+          ready.has(handle.slice(STAFF_HANDLE.length));
+        return held
+          ? {
+              held: true,
+              setAt: passwordSetAt.get(handle) ?? Date.parse(`${DEMO_TODAY}T09:00:00Z`) - WEEK,
+            }
+          : { held: false, setAt: null };
       }),
 
     ownActs: () =>
@@ -3074,6 +3081,7 @@ export function createFakeApi({
           sees: sees(),
           opens: () => true,
           self: by?.id ?? '',
+          own: true,
         };
         const lines: OwnLine[] = [];
         for (const entry of mine.reverse()) {
@@ -4520,6 +4528,15 @@ export function createFakeApi({
         undefined,
         () => ({ kind: 'wrong' as const }),
       ),
+
+    // One's own photo: the signed-in person's record alone, whatever their rights.
+    ownPhoto: () =>
+      call('ownPhoto', () => {
+        if (!device.authId()) throw signedOut();
+        if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
+        const by = actor();
+        return by ? photoNow(by.id) : { photo: null, version: '' };
+      }),
 
     getPhoto: (id) =>
       call('getPhoto', () => {

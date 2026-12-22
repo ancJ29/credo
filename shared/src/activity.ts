@@ -458,7 +458,11 @@ function changedNames(
 /** Whether the person's page shows an act to this viewer, on either side of the history: the photo, email, QR and
  * passkey acts only while the company keeps that item, and the QR and passkey acts to the root alone,
  * as the page shows those panels. */
-function shown(action: ActionId, { setup, root }: { setup: StaffSetup; root: boolean }) {
+function shown(
+  action: ActionId,
+  { setup, root }: { setup: StaffSetup; root: boolean },
+  ownTarget = false,
+) {
   const { fields } = staffConfig(setup);
   switch (action) {
     case 'employee.photo':
@@ -471,7 +475,7 @@ function shown(action: ActionId, { setup, root }: { setup: StaffSetup; root: boo
     case 'employee.passkey':
     case 'employee.passkeyRemove':
     case 'employee.passkeysRemove':
-      return fields.passkey && root;
+      return fields.passkey && (root || ownTarget);
     default:
       return true;
   }
@@ -663,7 +667,7 @@ function refOf(entry: ReadEntry, memo: z.infer<typeof printedMemoSchema>): Ref |
 
 /** What one entry the person made says on their page, or null for none: an act of no company
  * person, a refused attempt, a memo in no known shape, an item the company switched off, or a
- * passkey or QR act to a viewer who is not the root. An act on another person carries their id; an
+ * passkey or QR act to a viewer who is not the root (a passkey act on the viewer's own record shows to them when `own`). An act on another person carries their id; an
  * act on a record of another kind (a delete's included) carries its reference, when the viewer may open the pages of
  * that kind (`opens`, asked with the record's kind, none unless given) and the memo holds the record's code, else it is
  * the act alone. */
@@ -675,12 +679,15 @@ export function ownLineOf(
     sees: boolean;
     self: string;
     opens?: (kind: Ref['kind']) => boolean;
+    /** The viewer reads their own acts (not another person's): their own passkey acts show to them. */
+    own?: boolean;
   },
 ): OwnLine | null {
   const action = ownActionSchema.safeParse(entry.action);
   const memo = printedMemoSchema.safeParse(entry.memo);
   if (!action.success || !memo.success || memo.data.outcome === 'refused') return null;
-  if (!shown(action.data, viewer)) return null;
+  const ownTarget = viewer.own === true && entry.targetId === viewer.self;
+  if (!shown(action.data, viewer, ownTarget)) return null;
   // The close wrote a cancel for each delivery so that the order's history can say it; the person's own page
   // has the close's line, which says the same once.
   if (memo.data.byClose === true) return null;

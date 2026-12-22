@@ -45,11 +45,13 @@ describe('useMoreWay', () => {
   });
 
   it('names More for the profile a person’s More lists, and nothing for the password it left to the profile’s page', () => {
-    const profile = at('/me', { links: [{ to: '/me', label: 'Profile' }] });
+    // the frame as the Shell builds it: the profile on top, the links without it
+    const top = [{ to: '/me', label: 'Profile' }];
+    const profile = at('/me', { top, links: [] });
     expect(screen.getByText('/more|More|More')).toBeDefined();
     profile.unmount();
 
-    at('/password', { links: [{ to: '/me', label: 'Profile' }] });
+    at('/password', { top, links: [] });
 
     expect(screen.getByText('none')).toBeDefined();
   });

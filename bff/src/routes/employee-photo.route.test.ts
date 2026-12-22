@@ -1,4 +1,4 @@
-import { MAX_PHOTO_BYTES, photoReplySchema, ULID } from '@credo/shared';
+import { MAX_PHOTO_BYTES, photoReplySchema, ROUTES, ULID } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -134,6 +134,40 @@ describe('Someone allowed to change a person crops and saves a square photo, mad
         .statusCode,
     ).toBe(403);
     expect((await t.app.inject({ method: 'GET', url: url(id) })).statusCode).toBe(401);
+  });
+
+  it('serves one’s own photo to whoever is signed in, with no right, and never another person’s: the address holds no id', async () => {
+    const t = await staffTenant(cs);
+    await t.switches({ avatar: true });
+    const nobody = await t.staff('NOBODY', { own: { 'staff.canCreate': true } });
+    const other = await t.staff('OTHER', { own: {} });
+    await t.rootCall.send('PUT', url(nobody.employee.id), { photo: image(100), version: '' });
+    await t.rootCall.send('PUT', url(other.employee.id), { photo: image(7, 'jpeg'), version: '' });
+
+    const mine = await nobody.call.get(ROUTES.ownPhoto);
+    const theirs = await other.call.get(ROUTES.ownPhoto);
+
+    expect(mine.statusCode).toBe(200);
+    expect(photoReplySchema.parse(mine.json()).photo).toBe(image(100));
+    expect(photoReplySchema.parse(theirs.json()).photo).toBe(image(7, 'jpeg'));
+    // the staff's route stays the viewer's: no right, no photo of anyone, one's own through it too
+    expect((await nobody.call.get(url(nobody.employee.id))).statusCode).toBe(403);
+    // a query or a path naming another person changes nothing: the session's record alone is read
+    const named = await nobody.call.get(`${ROUTES.ownPhoto}?id=${other.employee.id}`);
+    expect(photoReplySchema.parse(named.json()).photo).toBe(image(100));
+    expect((await nobody.call.get(`${ROUTES.ownPhoto}/${other.employee.id}`)).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'GET', url: ROUTES.ownPhoto })).statusCode).toBe(401);
+  });
+
+  it('answers a root with no person record no photo, and 403 to everyone while the avatar is off', async () => {
+    const t = await staffTenant(cs);
+    const nobody = await t.staff('NOBODY', { own: {} });
+    expect((await nobody.call.get(ROUTES.ownPhoto)).statusCode).toBe(403);
+    await t.switches({ avatar: true });
+    expect((await nobody.call.get(ROUTES.ownPhoto)).statusCode).toBe(200);
+    const none = await t.rootCall.get(ROUTES.ownPhoto);
+    expect(none.statusCode).toBe(200);
+    expect(photoReplySchema.parse(none.json())).toEqual({ photo: null, version: '' });
   });
 
   it('answers 404 to a save for no one, writing nothing', async () => {

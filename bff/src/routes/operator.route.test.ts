@@ -494,6 +494,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/auth/sign-out (POST)',
         '├── /api/auth/me (GET, HEAD)',
         '│   ├── thods (GET, HEAD)',
+        '│   ├── /photo (GET, HEAD)',
         '│   └── /acts (GET, HEAD)',
         '├── /api/auth/password (PUT, GET, HEAD)',
         '├── /api/auth/passkey/options (POST)',

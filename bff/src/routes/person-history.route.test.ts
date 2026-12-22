@@ -574,7 +574,7 @@ describe('A person’s own last acts are the session’s own, whoever they are',
   };
 
   it('gives a person with no right at all their own acts and never another’s, the code of a record of a kind they may not open included', async () => {
-    const { t, person } = await setup();
+    const { t } = await setup();
     const clerk = await t.staff('CLERK', {
       own: { 'staff.canCreate': true, 'customers.canEdit': true },
     });
@@ -600,7 +600,6 @@ describe('A person’s own last acts are the session’s own, whoever they are',
     expect(JSON.stringify(page)).not.toMatch(/Acme|Else|EMP-7/);
     expect((await read(other.call)).lines).toEqual([]);
     expect((await read(t.rootCall)).lines.map((line) => line.id)).not.toContain(page.lines[0]?.id);
-    expect(person.id).not.toBe(clerk.employee.id);
   });
 
   it('gives the root with no person the acts of root', async () => {
@@ -634,6 +633,54 @@ describe('A person’s own last acts are the session’s own, whoever they are',
     expect(page.lines.every((line) => line.action === 'customer.save')).toBe(true);
     const times = page.lines.map((line) => Date.parse(line.at));
     expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
+  it('reads on until ten when the first page gives some lines and the second the rest', async () => {
+    const { t } = await setup();
+    const log = (count: number, outcome: 'saved' | 'refused', from: number) =>
+      clientOf(audit).log(
+        Array.from({ length: count }, (_, index) => ({
+          clientId: t.id,
+          actorId: 'root',
+          action: 'customer.save' as const,
+          targetId: `rec-${from + index}`,
+          memo: { by: 'root', before: null, after: null, outcome },
+          timestamp: new Date(NOW + from + index).toISOString(),
+        })),
+      );
+    await log(25, 'saved', 1000);
+    await log(15, 'refused', 5000);
+
+    const page = await read(t.rootCall);
+
+    // the first page of twenty gives five lines, the second the five more
+    expect(HISTORY_PAGE).toBe(20);
+    expect(page.lines).toHaveLength(OWN_ACTS);
+  });
+
+  it('shows a person their own passkey acts where the company keeps passkeys, never another’s, and none where it keeps none', async () => {
+    const { t, person } = await setup();
+    const clerk = await t.staff('CLERK', { own: {} });
+    await clientOf(audit).log(
+      [
+        ['employee.passkey', clerk.employee.id],
+        ['employee.passkeyRemove', clerk.employee.id],
+        ['employee.passkey', person.id],
+        ['employee.qr', clerk.employee.id],
+      ].map(([action, target], n) => ({
+        clientId: t.id,
+        actorId: personActorId(clerk.employee.id),
+        action: action as 'employee.passkey',
+        targetId: target,
+        memo: { by: clerk.employee.name, before: null, after: null, outcome: 'saved' },
+        timestamp: new Date(NOW + n + 1).toISOString(),
+      })),
+    );
+    const actions = async (call: Call) => (await read(call)).lines.map((line) => line.action);
+
+    expect(await actions(clerk.call)).toEqual(['employee.passkeyRemove', 'employee.passkey']);
+    await t.methods({ passkey: false });
+    expect(await actions(clerk.call)).toEqual([]);
   });
 
   it('is refused to no one signed in, and a 503 with no log or one that fails', async () => {
