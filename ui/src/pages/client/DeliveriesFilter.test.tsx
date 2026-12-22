@@ -1,5 +1,5 @@
-import { addDays, DEFAULT_FLOW, statusWord } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { addDays, customerIdOf, DEFAULT_FLOW, isWalkIn, statusWord } from '@credo/shared';
+import { DEMO_DELIVERIES, DEMO_EMPLOYEES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -11,6 +11,7 @@ import { openApp } from '../../../tests/open';
 import { pickDays } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+import { customerKeyOf, WALK_IN } from '../../listChoices';
 import { deliveriesAddress } from './DeliveriesPage';
 
 const words = DICTIONARIES.en;
@@ -81,12 +82,36 @@ describe('the delivery notes’ filter bar', () => {
     expect(close(TUNG)).toBe(before);
   });
 
-  it('a link that names a driver or a customer no note of the day names keeps the choice in its box, by name where the copy is held, and “Khách lẻ” for a walk-in', async () => {
-    open(`/deliveries?day=${DEMO_TODAY}&f=${encodeState({ r: 'EMP-ghost', c: '*walk-in' })}`);
+  it('a link that names a driver or a customer no note of the day names keeps the choice in its box: by name where the copy is held, by its key where not, “Khách lẻ” for a walk-in', async () => {
+    const named = new Set(today.map(({ customer }) => customerIdOf(customer)));
+    const other = DEMO_ORDERS.map(({ customer }) => customer).find(
+      (one) => !isWalkIn(one) && !named.has(one.id),
+    )!;
+    // The office (the default person) holds the staff's and the customers' copies.
+    const [somebody] = DEMO_EMPLOYEES.filter(
+      ({ id }) => !today.some(({ driver }) => driver.id === id),
+    );
+    openApp(
+      `/deliveries?day=${DEMO_TODAY}&f=${encodeState({ r: somebody.id, c: customerKeyOf(other) })}`,
+      {
+        beside: <Where />,
+      },
+    );
     expect(await screen.findByText(words.notesBar.noMatch, {}, SLOW)).toBeTruthy();
-    const driver = await screen.findByRole('combobox', { name: words.notesBar.driver });
-    expect((driver as HTMLInputElement).value).toBe('EMP-ghost');
-    expect((combo(words.notesBar.customer) as HTMLInputElement).value).toBe(words.orders.walkIn);
+    const driver = await screen.findByRole<HTMLInputElement>('combobox', {
+      name: words.notesBar.driver,
+    });
+    await waitFor(() => expect(driver.value).toBe(somebody.name));
+    await waitFor(() => expect(combo(words.notesBar.customer)).toHaveProperty('value', other.name));
+    cleanup();
+
+    open(`/deliveries?day=${DEMO_TODAY}&f=${encodeState({ r: 'EMP-ghost', c: WALK_IN })}`);
+    expect(await screen.findByText(words.notesBar.noMatch, {}, SLOW)).toBeTruthy();
+    expect(await screen.findByRole('combobox', { name: words.notesBar.driver })).toHaveProperty(
+      'value',
+      'EMP-ghost',
+    );
+    expect(combo(words.notesBar.customer)).toHaveProperty('value', words.orders.walkIn);
   });
 
   it('draws no bar on a day with no note, and keeps it where a link narrows that day', async () => {
@@ -102,6 +127,14 @@ describe('the delivery notes’ filter bar', () => {
     expect(screen.getByRole('button', { name: words.staff.filtersClear })).toBeTruthy();
     expect(screen.queryByRole('combobox', { name: words.notesBar.driver })).toBeNull();
     expect(screen.queryByRole('combobox', { name: words.notesBar.customer })).toBeNull();
+  });
+
+  it('on a phone a day with no note has no search row and no “Lọc” button', async () => {
+    atWidth('phone');
+    open(`/deliveries?day=${addDays(DEMO_TODAY, 40)}`);
+    expect(await screen.findByText(words.orders.noNotes, {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: words.staff.search })).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(words.staff.filterButton) })).toBeNull();
   });
 
   it('on a phone the drawer of a narrowed day with no note holds the statuses alone, and shows no note to apply', async () => {
