@@ -2833,6 +2833,7 @@ describe('the API client’s passkey calls', () => {
       json(list, 201),
       json(list),
       json({ passkeys: [{ ...list.passkeys[0], name: 'Work laptop' }] }),
+      json({ options, token: 'c.s' }),
     );
 
     expect(await api.operatorPasskeys()).toEqual(list.passkeys);
@@ -2860,6 +2861,11 @@ describe('the API client’s passkey calls', () => {
     ]);
     expect(JSON.parse(calls[5]?.init.body as string)).toEqual({ name: 'Work laptop' });
     expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ act: 'add' });
+    await api.operatorPasskeyConfirmOptions('delete-client', 'hoa-sen');
+    expect(JSON.parse(calls[6]?.init.body as string)).toEqual({
+      act: 'delete-client',
+      on: 'hoa-sen',
+    });
     expect(JSON.parse(calls[3]?.init.body as string)).toMatchObject({ confirm });
     expect(JSON.parse(calls[4]?.init.body as string)).toEqual({ confirm });
     for (const call of calls) {

@@ -20,7 +20,12 @@ import type { OperatorDeps } from './client-setting';
 type Deps = OperatorDeps & {
   now: () => number;
   /** The fresh touch for an act, or a 403. */
-  confirmed: (operator: { id: string }, act: ConfirmAct, confirm: Confirmation) => Promise<void>;
+  confirmed: (
+    operator: { id: string },
+    act: ConfirmAct,
+    confirm: Confirmation,
+    on?: string,
+  ) => Promise<void>;
 };
 
 /**
@@ -76,7 +81,7 @@ export function registerDeleteClientRoutes(
           recordKeys.tenant(index.id).user(ROOT_NAME),
         );
         if (!root) throw new HttpError(409, 'The client’s records are not on its box');
-        await confirmed(operator, 'delete-client', body.confirm);
+        await confirmed(operator, 'delete-client', body.confirm, request.params.code);
       }
       const done = await deleteClient(storage, {
         code: code.data,

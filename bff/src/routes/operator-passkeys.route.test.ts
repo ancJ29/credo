@@ -484,7 +484,17 @@ describe('An operator may hold several passkeys, add one and remove one, never t
       userVerification: 'required',
       allowCredentials: [{ id: op.authenticator.id }, { id: second.id }],
     });
-    for (const body of [{}, { act: 'rename' }, { act: 'add', more: 1 }]) {
+    // An act names what it is on exactly where it is on one thing: a company's code or a colleague's id.
+    const bodies = [
+      {},
+      { act: 'rename' },
+      { act: 'add', more: 1 },
+      { act: 'add', on: 'acme' },
+      { act: 'delete-client' },
+      { act: 'delete-client', on: '' },
+      { act: 'operator-link', on: 'x'.repeat(65) },
+    ];
+    for (const body of bodies) {
       expect(
         (await post(t.app, '/api/operator/passkeys/confirm-options', body, op.authId)).statusCode,
       ).toBe(400);

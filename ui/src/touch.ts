@@ -8,7 +8,8 @@ export async function touch(
   api: Pick<Api, 'operatorPasskeyConfirmOptions'>,
   passkeys: Passkeys,
   act: ConfirmAct,
+  on?: string,
 ): Promise<Confirmation> {
-  const { options, token } = await api.operatorPasskeyConfirmOptions(act);
+  const { options, token } = await api.operatorPasskeyConfirmOptions(act, on);
   return { token, response: await passkeys.authenticate(options) };
 }

@@ -43,7 +43,7 @@ export function DeleteOperatorDialog({
     setBusy(true);
     setProblem(null);
     try {
-      const confirm = await touch(api, passkeys, 'delete-operator');
+      const confirm = await touch(api, passkeys, 'delete-operator', colleague.id);
       await api.deleteOperator(colleague.id, { confirm });
       return onDone();
     } catch (error) {
