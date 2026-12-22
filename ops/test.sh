@@ -4152,7 +4152,7 @@ echo "== layer four's reads of AWS, on hand-written answers (rows 21, 22, 26, 27
 tcp() { # <port> <ranges json> <group ids...>: one IpPermission, as describe-security-groups shows it
   local port=$1 ranges=$2 pairs
   shift 2
-  pairs=$(printf '%s\n' "$@" | jq -R '{GroupId: .}' | jq -sc .)
+  if [ $# -eq 0 ]; then pairs='[]'; else pairs=$(printf '%s\n' "$@" | jq -R '{GroupId: .}' | jq -sc .); fi # a rule to a range names no group
   jq -nc --argjson p "$port" --argjson r "$ranges" --argjson g "$pairs" \
     '{IpProtocol: "tcp", FromPort: $p, ToPort: $p, IpRanges: $r, Ipv6Ranges: [], PrefixListIds: [], UserIdGroupPairs: $g}'
 }
@@ -4203,28 +4203,46 @@ check "  the log's port when no log port is asked for is refused" no \
 
 egress_rule=$(tcp "$BOX_PORT" "$none" sg-box)
 audit_egress=$(tcp "$AUDIT_PORT" "$none" sg-box)
-check "the BFF's group sends to c-storage's port on the box's group, and admits nothing, with the log's port beside it" yes "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  a third egress rule (all traffic) is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" '{"IpProtocol":"-1","IpRanges":[{"CidrIp":"0.0.0.0/0"}],"Ipv6Ranges":[],"PrefixListIds":[],"UserIdGroupPairs":[]}')" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  egress to an address range is refused" no "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$anywhere" sg-box)" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  egress to another group is refused" no "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$none" sg-other)" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  an ingress rule is refused" no "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "the BFF's group sends to c-storage's port and the log's port on the box's group, and admits nothing" yes \
+# the stack's third rule (BffGroup): https to S3, the only route out; describe-security-groups adds its Description
+https_egress=$(tcp 443 '[{"CidrIp":"0.0.0.0/0","Description":"https to S3, the only route out"}]')
+check "the BFF's group sends to c-storage's port and the log's port on the box's group and https out, and admits nothing" yes \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  in any order" yes \
+  "$(bff_rules_verdict "$(rules "$https_egress" "$audit_egress" "$egress_rule")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  the https rule without its description reads the same" yes \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 "$anywhere")")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  the two box ports without the https rule read red, the stack run having to come before the watch" no \
   "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  in any order" yes "$(bff_rules_verdict "$(rules "$audit_egress" "$egress_rule")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  a group with c-storage's rule alone reads red, the stack run having to come before the code that uses it (the step 6 pin)" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  a fourth egress rule (all traffic) is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress" '{"IpProtocol":"-1","IpRanges":[{"CidrIp":"0.0.0.0/0"}],"Ipv6Ranges":[],"PrefixListIds":[],"UserIdGroupPairs":[]}')" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  a fourth egress rule (another port) is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress" "$(tcp 8080 "$none" sg-box)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  https to another address range is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 '[{"CidrIp":"10.0.0.0/8"}]')")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  another port to anywhere in place of https is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 80 "$anywhere")")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  https to a group in place of the range is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 "$none" sg-other)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  https to the range and a group together is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 443 "$anywhere" sg-other)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  two https rules are refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress" "$(tcp 443 "$anywhere")")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  egress to an address range on c-storage's port is refused" no \
+  "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$anywhere" sg-box)" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  egress to another group on c-storage's port is refused" no \
+  "$(bff_rules_verdict "$(rules "$(tcp "$BOX_PORT" "$none" sg-other)" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
 check "  the log's egress to an address range is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$anywhere" sg-box)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$anywhere" sg-box)" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
 check "  the log's egress to another group is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$none" sg-other)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  a third egress rule beside the two is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$(tcp 8080 "$none" sg-box)")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  the log's egress alone is refused" no "$(bff_rules_verdict "$(rules "$audit_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
-check "  two rules when no log port is asked for are refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" '[]' sg-box "$BOX_PORT")"
-check "  an ingress rule beside the two is refused" no \
-  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$(tcp "$AUDIT_PORT" "$none" sg-other)" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  c-storage's rule and https alone read red (the step 6 pin)" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  the log's egress and https without c-storage's are refused" no \
+  "$(bff_rules_verdict "$(rules "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT" "$AUDIT_PORT")"
+check "  three rules when no log port is asked for are refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress")" '[]' sg-box "$BOX_PORT")"
+check "  an ingress rule beside the three is refused" no \
+  "$(bff_rules_verdict "$(rules "$egress_rule" "$audit_egress" "$https_egress")" "$(rules "$(tcp 443 "$none" sg-bff)")" sg-box "$BOX_PORT" "$AUDIT_PORT")"
 
 # The function as BFF_FN_QUERY reads it: the names of its variables, and the two non-secret values; never a key's value.
 fn='{"VpcConfig":{"SubnetIds":["subnet-test"],"SecurityGroupIds":["sg-bff"]},"Description":"abc","Names":["C_STORAGE_URL","INTERNAL_ACCESS_KEY","SERVICE_CODE","SERVICE_ACCESS_KEY","APP_ORIGIN","FRONT_DOOR_KEYS","AUDIT_URL","AUDIT_KEY","BODY_ENCODING","ENV_NAME"],"AppOrigin":"https://app.example.test","Url":"u","BodyEncoding":"off"}'

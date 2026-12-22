@@ -2014,15 +2014,21 @@ box_rules_verdict() {
 
 # bff_rules_verdict <BffGroup's IpPermissionsEgress> <its IpPermissions> <the box group's id> <port> <the activity
 # log's writing port> → yes, or no: it sends to c-storage's port and to the activity log's port on the box's
-# group, each a single rule to the box's group alone, nothing else, and admits nothing. A group with the
-# store's rule alone reads red (see box_rules_verdict), and so does a call that names no log port.
+# group, each a single rule to the box's group alone, and https out (tcp 443 to 0.0.0.0/0, the watch's way to S3:
+# the subnet's only route out is the S3 gateway), nothing else, and admits nothing. A group without the https rule
+# reads red (the stack run has to come before the watch), and so does one with the store's rule alone or a call
+# that names no log port.
 bff_rules_verdict() {
   jq -r --argjson ingress "$2" --arg box "$3" --argjson port "$4" --argjson audit "${5:-null}" '
     def one($p): .IpProtocol == "tcp" and .FromPort == $p and .ToPort == $p
        and (.IpRanges | length) == 0 and (.Ipv6Ranges | length) == 0 and (.PrefixListIds | length) == 0
        and (.UserIdGroupPairs | length) == 1 and .UserIdGroupPairs[0].GroupId == $box;
-    sort_by(.FromPort) as $r
-    | if $ingress == [] and $audit != null
+    def https: .IpProtocol == "tcp" and .FromPort == 443 and .ToPort == 443
+       and (.IpRanges | length) == 1 and .IpRanges[0].CidrIp == "0.0.0.0/0"
+       and (.Ipv6Ranges | length) == 0 and (.PrefixListIds | length) == 0 and (.UserIdGroupPairs | length) == 0;
+    (map(select(https))) as $out
+    | (map(select(https | not)) | sort_by(.FromPort)) as $r
+    | if $ingress == [] and $audit != null and ($out | length) == 1
          and ($r | length) == 2 and ($r[0] | one([$port, $audit] | min)) and ($r[1] | one([$port, $audit] | max))
       then "yes" else "no" end' <<<"$1"
 }
