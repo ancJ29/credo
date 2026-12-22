@@ -306,14 +306,23 @@ export async function historyWhen(page: Page): Promise<Locator[]> {
     doc.querySelectorAll(`[${attribute}]`).forEach((old) => old.remove());
     const view = doc.defaultView!;
     const context = doc.createElement('canvas').getContext('2d')!;
-    for (const stamp of stamps) {
+    // The stamp's own box is laid at its widest first, in every one, so that a row drawn to the edge of its card
+    // (a Vietnamese act's words and their object, beside the stamp) wraps or not the same on the fake's one fixed
+    // time and on a run's own.
+    const widths = stamps.map((stamp) => {
       const style = view.getComputedStyle(stamp);
       context.font = style.font;
       const wider = (a: string, b: string) =>
         context.measureText(a).width >= context.measureText(b).width ? a : b;
       const digit = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].reduce(wider);
       const longest = `${digit}${digit}:${digit}${digit}`;
-      const width = Math.ceil(context.measureText(longest).width) + 1;
+      return Math.ceil(context.measureText(longest).width) + 1;
+    });
+    stamps.forEach((stamp, at) => {
+      (stamp as HTMLElement).style.minWidth = `${widths[at]}px`;
+    });
+    for (const [at, stamp] of stamps.entries()) {
+      const width = widths[at];
       const rects = Array.from(stamp.getClientRects());
       if (rects.length !== 1) throw new Error(`a time stamp wraps: ${stamp.textContent}`);
       const rect = rects[0];

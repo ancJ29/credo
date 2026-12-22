@@ -106,7 +106,15 @@ async function openFull(page: Page, language: Language, handle: string | null, a
     [language, handle ?? '', SEED_DEVICE],
   );
   await gotoQuietly(page, address);
+  // The console is a chunk fetched when opened (`lazyPage`), and React holds back a page's first draw
+  // for up to its 300 ms fallback throttle, a timer on the page's clock: paused, it never fires and
+  // the page stays on its loading part. So the chunk is waited for, then the clock moves the throttle.
+  await page.waitForLoadState('networkidle');
+  await page.clock.runFor(DRAW_THROTTLE_MS);
 }
+
+/** React's longest hold on a page's first draw after its fallback (a 300 ms timer). */
+const DRAW_THROTTLE_MS = 300;
 
 const SERVICES = '**/api/operator/services*';
 
@@ -132,7 +140,8 @@ async function walkFull(page: Page, language: Language, width: number) {
   // forward and fails when a loaded Mac let more than the margin pass between the two calls.
   const began = new Date(DEMO_SERVICES.checkedAt - DEMO_SERVICES.bffMs);
   await page.clock.install({ time: new Date(began.getTime() - 60_000) });
-  await page.clock.pauseAt(began);
+  // `openFull` moves the clock by the throttle before the page draws, so it stands that far back.
+  await page.clock.pauseAt(new Date(began.getTime() - DRAW_THROTTLE_MS));
 
   /** The real answer of the BFF, passed on with the builds c-storage and the BFF show and the time
    * c-storage took fixed, after the clock has moved the page's own 42 milliseconds. */
