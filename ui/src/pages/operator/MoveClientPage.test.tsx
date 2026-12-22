@@ -104,7 +104,7 @@ describe('the page that moves a company to another box', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.moveTitle.replace('{{name}}', 'Hoa Sen'),
+        name: words.box,
       }),
     ).toBeTruthy();
     expect(

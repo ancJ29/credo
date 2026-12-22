@@ -84,13 +84,13 @@ describe('a client’s settings as a file, for the operator', () => {
     vi.mocked(saveAs).mockClear();
   });
 
-  it('names the client in its title, has no intro under it, and leads back to the client’s page', async () => {
+  it('is titled by its row’s name, has no intro under it, and leads back to the client’s page', async () => {
     open();
 
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.operator.settingsFileTitle.replace('{{name}}', NAME),
+        name: words.operator.settingsFile,
       }),
     ).toBeTruthy();
     expect(

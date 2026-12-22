@@ -137,7 +137,7 @@ function MoveForm({
 
   return (
     <PageShell
-      title={t('operator.moveTitle', { name: client.name })}
+      title={t('operator.box')}
       subtitle={t('operator.moveHere', { name: client.name, box: here })}
       back={{ href: companyAddress(code), children: client.name }}
       status="ready"

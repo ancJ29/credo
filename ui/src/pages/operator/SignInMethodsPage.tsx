@@ -18,7 +18,7 @@ function MethodsForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSi
   });
   return (
     <TicksPage
-      title={t('operator.methodsTitle', { name: client.name })}
+      title={t('operator.methodsButton')}
       back={{ href: companyAddress(client.code), children: client.name }}
       {...page}
       problem={signInMethodsIsValid(ticks) ? null : t('operator.methodsNoWayIn')}

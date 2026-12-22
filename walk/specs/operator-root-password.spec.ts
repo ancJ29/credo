@@ -1,5 +1,5 @@
 import { AUTH_HEADER, CLIENT_HEADER, type Language, SEED_DEVICE, STACK_ENV } from '@credo/shared';
-import { DEMO_CLIENTS, DEMO_CODE } from '@credo/shared/demo';
+import { DEMO_CODE } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { required, shot, virtualAuthenticator, WIDTHS } from '../support';
@@ -68,9 +68,8 @@ async function open(page: Page, language: Language, { operator, cue }: Opening) 
 
 async function walk(page: Page, language: Language, width: number) {
   const words = DICTIONARIES[language];
-  const company = DEMO_CLIENTS.find((client) => client.code === DEMO_CODE)!.name;
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });
-  const form = title(words.operator.rootTitle.replace('{{name}}', company));
+  const form = title(words.operator.rootPassword);
   const code = () => page.getByRole('textbox', { name: exactly(words.operator.rootCodeLabel) });
   const password = (label: string) => page.getByLabel(label, { exact: true });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();

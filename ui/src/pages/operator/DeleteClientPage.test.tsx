@@ -24,7 +24,7 @@ describe('a client deleted whole', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: words.operator.deleteClientTitle.replace('{{name}}', 'Hoa Sen'),
+        name: words.operator.deleteCompany,
       }),
     ).toBeTruthy();
     expect(
@@ -200,7 +200,7 @@ describe('a client deleted whole', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: DICTIONARIES.vi.operator.deleteClientTitle.replace('{{name}}', 'Hoa Sen'),
+        name: DICTIONARIES.vi.operator.deleteCompany,
       }),
     ).toBeTruthy();
     expect(

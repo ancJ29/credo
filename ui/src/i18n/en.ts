@@ -370,7 +370,6 @@ export const en = {
     nameInvalid: 'Please enter the company name.',
     ownerNameInvalid: "Please enter the company admin's full name.",
     rootPassword: 'New root password',
-    rootTitle: '{{name}} › New root password',
     rootIntro:
       'The root account is signed out of every device at once. Send the password through a secure channel.',
     rootCodeLabel: 'Type client code to confirm',
@@ -387,12 +386,10 @@ export const en = {
       'The updated password is no longer displayed. Share it securely with the client. All active sessions have been signed out.',
     rootUnknown: 'Client not found in directory.',
     staffSwitches: 'Staff record fields',
-    switchesTitle: '{{name}} › Staff record fields',
     switchesFailed: 'Could not save. Try again.',
     switchesConflict:
       'These settings were saved by someone else first. Your changes are kept; you can show their version instead.',
     methodsButton: 'Sign-in methods',
-    methodsTitle: '{{name}} › Sign-in methods',
     methodCode: 'Staff code and password',
     methodEmail: 'Email and password',
     methodQr: 'QR code',
@@ -403,7 +400,6 @@ export const en = {
     methodsFailed: 'Could not save. Try again.',
     ticksReload: 'Show their version',
     deleteClient: 'Delete',
-    deleteClientTitle: '{{name}} › Delete company',
     deleteClientIntro:
       'Permanently delete {{name}} and all associated records (users, orders, deliveries, photos, and settings).',
     deleteClientCodeLabel: 'Type client code to confirm deletion',
@@ -419,7 +415,6 @@ export const en = {
       'Client not found in directory. If deletion was interrupted, residual records may remain. Click Resume to finish cleanup.',
     deleteClientResume: 'Resume deletion',
     deleteClientFinished: 'Client and all data have been permanently removed.',
-    moveTitle: '{{name}} › Server host',
     moveHere: '{{name}} is hosted on {{box}}.',
     moveIntro:
       'The client workspace will be temporarily unavailable during migration. All records will be preserved once migration completes.',
@@ -447,8 +442,8 @@ export const en = {
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
     sectionSignIn: 'Sign-in',
-    sectionStaff: 'Staff',
-    sectionLists: 'Customers and products',
+    sectionOperator: 'Operator',
+    shownCount: '{{on}}/{{all}}',
     sectionStorage: 'Storage',
     sectionDanger: 'Danger zone',
     switchesNone: 'No item turned on',
@@ -458,16 +453,11 @@ export const en = {
     deletePurpose: 'Cannot be undone',
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
-    settingsFileTitle: '{{name}} › Settings file',
-    staffSetup: 'Departments and positions',
-    staffSetupTitle: '{{name}} › Departments and positions',
     shown: 'What the root account may set',
-    shownTitle: '{{name}} › What the root account may set',
     flow: 'Statuses and rules',
     shownConflict:
       'These groups were saved by someone else first. Your changes are kept; you can show their version instead.',
     shownFailed: "Couldn't save. Your selections have been kept; please try again.",
-    shownNone: 'None',
     unavailableStorage:
       'Web application is running, but the API cannot reach storage. Sign-in and edits are temporarily disabled.',
     unavailableBff:

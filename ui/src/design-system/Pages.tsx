@@ -132,6 +132,7 @@ import { PhoneStaffList } from './PhoneParts';
 import { SheetSample, StaffRecords } from './StaffRecords';
 import { WaitingRows } from './SignUpStates';
 import { ColourButtons } from '../parts/ColourButtons';
+import { CompanyListSample } from './CompanyListSample';
 import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
@@ -1387,7 +1388,7 @@ function Confirm({ erase }: { erase: boolean }) {
   return (
     <Stack p="md" gap="lg">
       <PageShell
-        title={t(erase ? 'operator.deleteClientTitle' : 'operator.rootTitle', { name: shop })}
+        title={t(erase ? 'operator.deleteCompany' : 'operator.rootPassword')}
         subtitle={erase ? undefined : t('operator.rootIntro', { name: shop })}
         back={{ href: '#', children: t('nav.clients') }}
         status="ready"
@@ -2493,6 +2494,7 @@ function OwnColourSample() {
 /** The settings page's states: the landing, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' and the products' own fields as rows. */
 export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
+  { name: 'The console’s company page', node: <CompanyListSample /> },
   { name: 'The landing, three open', node: <SettingsLandingSample open="three" /> },
   { name: 'The landing, ten open', node: <SettingsLandingSample open="ten" /> },
   { name: 'The basics', node: <SettingsPage state="basics" /> },

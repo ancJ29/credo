@@ -200,7 +200,7 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
   ).toBeVisible();
 
-  // 21. A company's page: what credo sets for Minh Phát, a card for each group with what is set now. It is
+  // 21. A company's page: one list in three blocks for Minh Phát, each row with what is set now. It is
   // shot before screen 14 saves, so its lines show the data set's ticks on the fake and on the stack.
   await open(page, language, { path: '/operator/clients/demo', operator: true });
   await expect(
@@ -269,7 +269,6 @@ async function walk(page: Page, language: Language, width: number) {
   // 25 to 28. What credo sets in the root's place, each page opened at its own address and read before it is
   // shot, none saved: the company's Branding, its Languages, its departments and positions with the people
   // counted in each, and the ten sections its root may set in Settings, ticked as the data set has them.
-  const named = (heading: string) => title(heading.replace('{{name}}', 'Minh Phát'));
   await open(page, language, { path: '/operator/clients/demo/branding', operator: true });
   await expect(title(words.settings.group.branding.name)).toBeVisible();
   await at('op-25-client-branding');
@@ -279,11 +278,11 @@ async function walk(page: Page, language: Language, width: number) {
   await at('op-26-client-languages');
 
   await open(page, language, { path: '/operator/clients/demo/staff-setup', operator: true });
-  await expect(named(words.operator.staffSetupTitle)).toBeVisible();
+  await expect(title(words.settings.group.staff.name)).toBeVisible();
   await at('op-27-client-staff-setup');
 
   await open(page, language, { path: '/operator/clients/demo/settings-shown', operator: true });
-  await expect(named(words.operator.shownTitle)).toBeVisible();
+  await expect(title(words.operator.shown)).toBeVisible();
   for (const group of [
     words.settings.group.branding.name,
     words.settings.group.languages.name,
@@ -303,7 +302,7 @@ async function walk(page: Page, language: Language, width: number) {
   // 29. A department of the company opened on the same page: the boxes of the company's rights, ticked as the data set
   // has them (Kho sees products, orders and delivery requests). Opened, read, left: the walk saves nothing of a company's settings.
   await open(page, language, { path: '/operator/clients/demo/staff-setup', operator: true });
-  await expect(named(words.operator.staffSetupTitle)).toBeVisible();
+  await expect(title(words.settings.group.staff.name)).toBeVisible();
   await page
     .getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true })
     .click();

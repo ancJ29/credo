@@ -2,6 +2,7 @@ import { DEMO_CODE, DEMO_CONFIG, DEMO_MADE_TAG } from '@credo/shared/demo';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
 
@@ -10,10 +11,22 @@ const PATH = `/operator/clients/${DEMO_CODE}`;
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp(PATH, { operator: true, ...options });
 const NAME = 'Minh Phát';
+const NO_SHOWN = {
+  branding: false,
+  languages: false,
+  staff: false,
+  customers: false,
+  orders: false,
+  deliveries: false,
+  products: false,
+  prices: false,
+  stock: false,
+  flow: false,
+};
 
-/** A card by its name: the link that holds it. */
-const card = async (name: string) =>
-  (await screen.findByText(name, { selector: 'p' })).closest('a') as HTMLAnchorElement;
+/** A row by its name: the link that holds it. */
+const row = async (name: string) =>
+  (await screen.findByText(name, { selector: 'span' })).closest('a') as HTMLAnchorElement;
 
 describe('one company’s settings, for the operator', () => {
   it('names the company and its code, with the way back above and no intro under them', async () => {
@@ -33,50 +46,92 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws six headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and seventeen cards, the four more of Orders, Delivery requests, Prices and Stock, “Departments and positions” first under Staff, each linking to its page', async () => {
+  it('draws three blocks from 768, each with its head, the ten sections under their four groups, the operator’s two groups and the delete, every row linking to its page in the order of the list', async () => {
     open();
-    await card(words.operator.methodsButton);
+    await row(words.operator.methodsButton);
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
       words.operator.sectionBrand,
+      words.settings.groupsCompany,
+      words.settings.groupsPeople,
+      words.settings.groupsOrders,
+      words.settings.groupsProducts,
+      words.operator.sectionOperator,
       words.operator.sectionSignIn,
-      words.operator.sectionStaff,
-      words.operator.sectionLists,
       words.operator.sectionStorage,
       words.operator.sectionDanger,
     ]);
     const base = `/operator/clients/${DEMO_CODE}`;
-    // a card has a purpose line only where an act is destroyed
-    for (const [name, purpose, path] of [
-      [words.operator.shown, null, 'settings-shown'],
-      [words.settings.group.branding.name, null, 'branding'],
-      [words.settings.group.languages.name, null, 'languages'],
-      [words.operator.settingsFile, null, 'settings-file'],
-      [words.settings.group.flow.name, null, 'flow'],
-      [words.settings.group.orders.name, null, 'order-setup'],
-      [words.settings.group.deliveries.name, null, 'delivery-setup'],
-      [words.operator.methodsButton, null, 'sign-in-methods'],
-      [words.operator.rootPassword, null, 'root-password'],
-      [words.operator.staffSetup, null, 'staff-setup'],
-      [words.operator.staffSwitches, null, 'staff'],
-      [words.settings.group.customers.name, null, 'customer-setup'],
-      [words.settings.group.products.name, null, 'product-setup'],
-      [words.settings.group.prices.name, null, 'prices'],
-      [words.settings.group.stock.name, null, 'stock'],
-      [words.operator.box, null, 'move'],
-      [words.operator.deleteCompany, words.operator.deletePurpose, 'delete'],
-    ] as const) {
-      const link = await card(name);
-      expect(link.getAttribute('href')).toBe(`${base}/${path}`);
-      if (purpose !== null) expect(within(link).getByText(purpose)).toBeTruthy();
-      else expect(within(link).getAllByText(/./, { selector: 'p' })).toHaveLength(1);
-    }
+    expect(
+      screen
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href') ?? '')
+        .filter((href) => href.startsWith(`${base}/`)),
+    ).toEqual(
+      [
+        'settings-shown',
+        'branding',
+        'languages',
+        'staff-setup',
+        'customer-setup',
+        'order-setup',
+        'delivery-setup',
+        'flow',
+        'product-setup',
+        'prices',
+        'stock',
+        'sign-in-methods',
+        'root-password',
+        'settings-file',
+        'move',
+        'delete',
+      ].map((path) => `${base}/${path}`),
+    );
+    // the staff record's items are no row of the page: Nhân viên opens them
+    expect(screen.queryByText(words.operator.staffSwitches)).toBeNull();
   });
 
-  it('says on the brand’s card the company’s name and colour beside the colour’s dot, and on the languages’ card the languages with the default', async () => {
+  it('draws one list of groups on a phone: the two first blocks’ heads are gone and the danger zone is a group label', async () => {
+    atWidth('phone');
+    open();
+    await row(words.operator.methodsButton);
+
+    expect(screen.getAllByRole('heading', { level: 3 }).map((one) => one.textContent)).toEqual([
+      words.settings.groupsCompany,
+      words.settings.groupsPeople,
+      words.settings.groupsOrders,
+      words.settings.groupsProducts,
+      words.operator.sectionSignIn,
+      words.operator.sectionStorage,
+      words.operator.sectionDanger,
+    ]);
+  });
+
+  it('says “Root” on each section the root may set, and on none where the read says none', async () => {
+    const first = open();
+    await row(words.operator.methodsButton);
+    expect(screen.getAllByText(words.settings.rootTag)).toHaveLength(10);
+    first.unmount();
+
+    open({
+      override: (api) =>
+        api.getSettingsShown.mockResolvedValue({
+          shown: { ...NO_SHOWN, languages: true },
+          version: null,
+        }),
+    });
+    const tagged = within(await row(words.settings.group.languages.name));
+    expect(tagged.getByText(words.settings.rootTag)).toBeTruthy();
+    expect(screen.getAllByText(words.settings.rootTag)).toHaveLength(1);
+    expect(
+      within(await row(words.settings.group.branding.name)).queryByText(words.settings.rootTag),
+    ).toBeNull();
+  });
+
+  it('says on the brand’s row the company’s name and colour beside the colour’s dot, and on the languages’ row the languages with the default', async () => {
     open();
 
-    const branding = await card(words.settings.group.branding.name);
+    const branding = await row(words.settings.group.branding.name);
     expect(branding.textContent).toContain(
       words.settings.summaryBranding
         .replace('{{name}}', NAME)
@@ -87,138 +142,116 @@ describe('one company’s settings, for the operator', () => {
     expect(branding.querySelector<HTMLElement>('span[aria-hidden]')?.style.background).toBe(
       dot.style.background,
     );
-    expect((await card(words.settings.group.languages.name)).textContent).toContain(
+    expect((await row(words.settings.group.languages.name)).textContent).toContain(
       `${words.settings.summaryDefault.replace('{{name}}', LANGUAGE_NAMES.vi)}, ${LANGUAGE_NAMES.en}`,
+    );
+    // the sections that save no settings of their own say their name alone, but for the tag
+    expect((await row(words.settings.group.staff.name)).textContent).toBe(
+      `${words.settings.group.staff.name}${words.settings.rootTag}`,
     );
   });
 
-  it('says on the groups-shown card the groups the company is shown, or none', async () => {
+  it('says on the prices’ and the stock’s rows what is set now', async () => {
+    open();
+
+    expect((await row(words.settings.group.prices.name)).textContent).toContain(
+      words.settings.prices.required,
+    );
+    expect((await row(words.settings.group.stock.name)).textContent).toContain(
+      words.settings.stock.on,
+    );
+  });
+
+  it('says on the root row how many of the ten sections the root may set, with their names while they are one or two, and the count alone from three', async () => {
     const first = open();
-    const all = await card(words.operator.shown);
-    expect(all.textContent).toContain(
-      [
-        words.settings.group.branding.name,
-        words.settings.group.languages.name,
-        words.settings.group.staff.name,
-      ]
-        .map((name) => name.replaceAll(' ', '\u00a0'))
-        .join(', '),
+    expect((await row(words.operator.shown)).textContent).toContain(
+      words.operator.shownCount.replace('{{on}}', '10').replace('{{all}}', '10'),
     );
     first.unmount();
 
-    open({
+    const second = open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue({
-          shown: {
-            branding: false,
-            languages: false,
-            staff: false,
-            customers: false,
-            orders: false,
-            deliveries: false,
-            products: false,
-            prices: false,
-            stock: false,
-            flow: false,
-          },
+          shown: { ...NO_SHOWN, branding: true },
           version: null,
         }),
     });
-    expect((await card(words.operator.shown)).textContent).toContain(words.operator.shownNone);
+    expect((await row(words.operator.shown)).textContent).toContain(
+      `1/10 · ${words.settings.group.branding.name}`,
+    );
+    second.unmount();
+
+    open({
+      override: (api) => api.getSettingsShown.mockResolvedValue({ shown: NO_SHOWN, version: null }),
+    });
+    expect((await row(words.operator.shown)).textContent).toContain('0/10');
   });
 
-  it('says on each card what is set now: the methods on, the items on, the server', async () => {
+  it('says on each operator row what is set now: the methods on and the server; the others say their name alone', async () => {
     open({
-      override: (api) => {
+      override: (api) =>
         api.getClientSignInMethods.mockResolvedValue({
           methods: { code: true, email: false, qr: true, passkey: false },
           version: DEMO_MADE_TAG,
-        });
-        api.getStaffSwitches.mockResolvedValue({
-          switches: {
-            avatar: true,
-            personalPhone: false,
-            shortName: false,
-            idCard: false,
-            licence: false,
-            birthDate: false,
-            startDate: false,
-            address: false,
-          },
-          version: DEMO_MADE_TAG,
-        });
-      },
+        }),
     });
 
-    expect((await card(words.operator.methodsButton)).textContent).toContain(
-      `${words.operator.methodCode.replaceAll(' ', ' ')}, ${words.operator.methodQr.replaceAll(' ', ' ')}`,
+    expect((await row(words.operator.methodsButton)).textContent).toContain(
+      `${words.operator.methodCode.replaceAll(' ', '\u00a0')}, ${words.operator.methodQr.replaceAll(' ', '\u00a0')}`,
     );
-    expect((await card(words.operator.staffSwitches)).textContent).toContain(
-      words.setup.fieldPhoto.replaceAll(' ', '\u00a0'),
-    );
-    expect((await card(words.operator.box)).textContent).toContain('home');
-    // a card with nothing live says only its name
-    expect((await card(words.operator.rootPassword)).textContent).toBe(words.operator.rootPassword);
+    expect((await row(words.operator.box)).textContent).toContain('home');
+    expect((await row(words.operator.rootPassword)).textContent).toBe(words.operator.rootPassword);
+    expect((await row(words.operator.settingsFile)).textContent).toBe(words.operator.settingsFile);
   });
 
-  it('says none of the items is on, and a move under way beside the server', async () => {
+  it('says a move under way beside the server', async () => {
     open({
-      override: (api, original) => {
-        api.getStaffSwitches.mockImplementation(async (code) => ({
-          ...(await original.getStaffSwitches(code)),
-          switches: {
-            avatar: false,
-            personalPhone: false,
-            shortName: false,
-            idCard: false,
-            licence: false,
-            birthDate: false,
-            startDate: false,
-            address: false,
-          },
-        }));
+      override: (api, original) =>
         api.listClients.mockImplementation(async () =>
           (await original.listClients()).map((client) => ({
             ...client,
             move: { form: 'copying' as const, box: 'b2' },
           })),
-        );
-      },
+        ),
     });
 
-    expect((await card(words.operator.staffSwitches)).textContent).toContain(
-      words.operator.switchesNone,
-    );
-    expect((await card(words.operator.box)).textContent).toContain(
+    expect((await row(words.operator.box)).textContent).toContain(
       words.operator.boxCopying.replace('{{box}}', 'home').replace('{{to}}', 'b2'),
     );
   });
 
-  it('leaves a line out where its record did not read, and the card still opens its page', async () => {
+  it('draws the delete last, in the danger tone, with its line', async () => {
+    open();
+
+    const remove = await row(words.operator.deleteCompany);
+    expect(remove.textContent).toContain(words.operator.deletePurpose);
+    expect(remove.className).toContain('danger');
+    const links = screen.getAllByRole('link').filter((link) => link.className.includes('row'));
+    expect(links.at(-1)).toBe(remove);
+  });
+
+  it('leaves a line out where its record did not read, and the row still opens its page', async () => {
     open({
       override: (api) => {
         api.getClientSignInMethods.mockRejectedValue(new ApiError(503));
-        api.getStaffSwitches.mockRejectedValue(new ApiError(503));
         api.getClientSettings.mockRejectedValue(new ApiError(503));
         api.getSettingsShown.mockRejectedValue(new ApiError(503));
       },
     });
 
-    const shown = await card(words.operator.shown);
+    const shown = await row(words.operator.shown);
     expect(shown.textContent).toBe(words.operator.shown);
     expect(shown.getAttribute('href')).toBe(`${PATH}/settings-shown`);
-    const methods = await card(words.operator.methodsButton);
+    const methods = await row(words.operator.methodsButton);
     expect(methods.textContent).toBe(words.operator.methodsButton);
     expect(methods.getAttribute('href')).toBe(`${PATH}/sign-in-methods`);
-    expect((await card(words.operator.staffSwitches)).textContent).toBe(
-      words.operator.staffSwitches,
-    );
-    const branding = await card(words.settings.group.branding.name);
+    const branding = await row(words.settings.group.branding.name);
     expect(branding.textContent).toBe(words.settings.group.branding.name);
     expect(branding.querySelector('span[aria-hidden][style]')).toBeNull();
-    expect((await card(words.settings.group.languages.name)).textContent).toBe(
+    expect((await row(words.settings.group.languages.name)).textContent).toBe(
       words.settings.group.languages.name,
     );
+    expect(screen.queryByText(words.settings.rootTag)).toBeNull();
   });
 
   it('says a code that is not in the list is not found, with the way back', async () => {
@@ -231,7 +264,7 @@ describe('one company’s settings, for the operator', () => {
   });
 
   it('A 401 on a record opens the prompt over the page', async () => {
-    open({ override: (api) => api.getStaffSwitches.mockRejectedValue(new ApiError(401)) });
+    open({ override: (api) => api.getClientSignInMethods.mockRejectedValue(new ApiError(401)) });
 
     expect(await screen.findByRole('dialog', { name: words.passkey.endedTitle })).toBeTruthy();
   });
