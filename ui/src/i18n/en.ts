@@ -170,7 +170,10 @@ export const en = {
     picturesNoneLetters:
       'No images uploaded yet: the app uses the letters {{letters}} on your brand color.',
     groupsCompany: 'Company',
-    groupsOperations: 'Operations',
+    groupsPeople: 'Staff and customers',
+    groupsOrders: 'Orders and deliveries',
+    groupsProducts: 'Products and stock',
+    rootTag: 'Root',
     unsaved: '● Unsaved',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',

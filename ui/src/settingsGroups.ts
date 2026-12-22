@@ -4,6 +4,7 @@ import {
   markLettersAreDrawn,
   languagesAreValid,
   sameValue as sameShared,
+  type SettingsShown,
   stockOn,
   type TenantConfig,
   type UserView,
@@ -59,7 +60,7 @@ type Common = {
   /** The last part of the group's address and of its words (`settings.group.<id>`). */
   id: string;
   /** The heading of the landing the group sits under. */
-  section: 'company' | 'business';
+  section: 'company' | 'people' | 'orders' | 'products';
   icon: typeof IconBox;
 };
 
@@ -91,7 +92,7 @@ type ApartGroup = Common & {
   allowed: (user: UserView) => boolean;
 };
 
-/** The groups of the company's settings, in the order the landing draws them: the one list the landing and the routes read. */
+/** The ten sections of the company's settings, in the order and the four headings the landing draws them (`SECTIONS`): the one list the landing and the routes read. */
 export const GROUPS = [
   {
     id: 'branding',
@@ -136,7 +137,7 @@ export const GROUPS = [
   },
   {
     id: 'staff',
-    section: 'business',
+    section: 'people',
     icon: IconUsers,
     status: 'apart',
     page: StaffSettings,
@@ -145,7 +146,7 @@ export const GROUPS = [
   },
   {
     id: 'customers',
-    section: 'business',
+    section: 'people',
     icon: IconAddressBook,
     status: 'apart',
     page: CustomerSettings,
@@ -154,7 +155,7 @@ export const GROUPS = [
   },
   {
     id: 'orders',
-    section: 'business',
+    section: 'orders',
     icon: IconClipboardList,
     status: 'apart',
     page: OrderSettings,
@@ -163,7 +164,7 @@ export const GROUPS = [
   },
   {
     id: 'deliveries',
-    section: 'business',
+    section: 'orders',
     icon: IconTruckDelivery,
     status: 'apart',
     page: DeliverySettings,
@@ -171,8 +172,17 @@ export const GROUPS = [
     allowed: (user) => user.root,
   },
   {
+    id: 'flow',
+    section: 'orders',
+    icon: IconArrowsSplit,
+    status: 'apart',
+    page: FlowSettings,
+    // The company's map of statuses is read by the root alone, as the lists' own fields are set.
+    allowed: (user) => user.root,
+  },
+  {
     id: 'products',
-    section: 'business',
+    section: 'products',
     icon: IconBox,
     status: 'apart',
     page: ProductSettings,
@@ -181,7 +191,7 @@ export const GROUPS = [
   },
   {
     id: 'prices',
-    section: 'business',
+    section: 'products',
     icon: IconCoin,
     status: 'ready',
     page: PricesPage,
@@ -198,22 +208,13 @@ export const GROUPS = [
   },
   {
     id: 'stock',
-    section: 'business',
+    section: 'products',
     icon: IconBuildingWarehouse,
     status: 'ready',
     page: StockPage,
     fields: ['stock'],
     summary: (config, t) => t(stockOn(config) ? 'settings.stock.on' : 'settings.stock.off'),
     problem: () => null,
-  },
-  {
-    id: 'flow',
-    section: 'business',
-    icon: IconArrowsSplit,
-    status: 'apart',
-    page: FlowSettings,
-    // The company's map of statuses is read by the root alone, as the lists' own fields are set.
-    allowed: (user) => user.root,
   },
 ] as const satisfies readonly (ReadyGroup | ApartGroup)[];
 
@@ -222,10 +223,12 @@ export type GroupId = SettingsGroup['id'];
 /** A group that holds real settings. */
 export type SavedGroup = Extract<SettingsGroup, { status: 'ready' }>;
 
-/** The two headings of the landing, with the word of each. */
+/** The four headings of the landing, in order, with the word of each. */
 export const SECTIONS = [
   { section: 'company', word: 'settings.groupsCompany' },
-  { section: 'business', word: 'settings.groupsOperations' },
+  { section: 'people', word: 'settings.groupsPeople' },
+  { section: 'orders', word: 'settings.groupsOrders' },
+  { section: 'products', word: 'settings.groupsProducts' },
 ] as const;
 
 /** The address of Settings, or of one group in it: the one place it is made. */
@@ -240,6 +243,14 @@ type ApartGroupOf = Extract<SettingsGroup, { status: 'apart' }>;
 
 /** Whether a group keeps its own record. */
 export const isApart = (group: SettingsGroup): group is ApartGroupOf => group.status === 'apart';
+
+/** The groups open for a person, in the landing's order: those the root's ticks leave on (none given leaves every group on), and a group that keeps its own record only where `user` is allowed it. */
+export const openGroups = (shown?: SettingsShown, user?: UserView): SettingsGroup[] =>
+  GROUPS.filter(
+    (group) =>
+      shown?.[group.id] !== false &&
+      (!isApart(group) || (user !== undefined && group.allowed(user))),
+  );
 
 /** Whether a group holds real settings. */
 export const isSaved = (group: SettingsGroup): group is SavedGroup => group.status === 'ready';

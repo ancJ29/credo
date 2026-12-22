@@ -8,6 +8,9 @@ import { render } from '@testing-library/react';
 import { Providers } from '../../frame/Providers';
 import { draw } from '../../../tests/render';
 import { ApiError, type Api } from '../../api';
+import { atWidth } from '../../../tests/width';
+import { FrameContext } from '../../frame/Shell';
+import { PAGES } from '../../nav';
 import { SettingsPage } from './SettingsPage';
 
 import { DICTIONARIES, LANGUAGE_NAMES } from '../../i18n';
@@ -387,17 +390,20 @@ describe('the settings page, by the groups credo shows the company', () => {
     };
     const prices = () =>
       screen.queryByRole('link', { name: starting(words.settings.group.prices.name) });
+    // Branding alone is open: Settings is that section, so there is no landing to look for the card on
     const first = at('/settings', { ...doc, shown: closed });
     expect(prices()).toBeNull();
+    expect(where()).toBe('/settings/branding');
     first.unmount();
 
     const second = at('/settings', { ...doc, shown: { ...closed, prices: true } });
+    expect(where()).toBe('/settings');
     expect(prices()).toBeTruthy();
     second.unmount();
 
     for (const group of ['prices', 'orders', 'deliveries', 'flow']) {
       const gone = at(`/settings/${group}`, { ...doc, shown: closed });
-      await waitFor(() => expect(where()).toBe('/settings'));
+      await waitFor(() => expect(where()).toBe('/settings/branding'));
       gone.unmount();
     }
   });
@@ -747,5 +753,105 @@ describe('what the form holds while the stored settings change under it', () => 
       screen.getByRole('button', { name: words.settings.save }).hasAttribute('data-loading'),
     ).toBe(false);
     await act(() => Promise.resolve(finish({ kind: 'conflict' })));
+  });
+});
+
+describe('the settings page with one section open for the person', () => {
+  const ONLY_BRANDING = {
+    branding: true,
+    languages: false,
+    staff: false,
+    customers: false,
+    orders: false,
+    deliveries: false,
+    products: false,
+    prices: false,
+    stock: false,
+    flow: false,
+  };
+  const at = (path: string, held: ConfigDoc, framed = false) => {
+    const page = (
+      <SettingsPage
+        api={{} as Api}
+        doc={held}
+        onDoc={vi.fn()}
+        onSignedOut={vi.fn()}
+        onForbidden={vi.fn()}
+      />
+    );
+    return render(
+      <Providers colour="#2f7d6d" language="en" test>
+        <MemoryRouter initialEntries={[path]}>
+          {framed ? (
+            <FrameContext
+              value={{
+                pages: PAGES,
+                links: [],
+                languages: ['en'],
+                onLanguage: vi.fn(),
+                onSignOut: vi.fn(),
+                morePath: '/more',
+                pathname: path,
+              }}
+            >
+              {page}
+            </FrameContext>
+          ) : (
+            page
+          )}
+          <Where />
+        </MemoryRouter>
+      </Providers>,
+    );
+  };
+  const where = () => screen.getByTestId('where').textContent;
+  const shown = { ...doc, shown: ONLY_BRANDING };
+
+  it('opens that section at once, with no landing, and an address of a section not open leads to it', async () => {
+    const landing = at('/settings', shown);
+    expect(where()).toBe('/settings/branding');
+    expect(screen.getByLabelText(starting(words.settings.name))).toBeTruthy();
+    landing.unmount();
+
+    at('/settings/languages', shown);
+    await waitFor(() => expect(where()).toBe('/settings/branding'));
+  });
+
+  it('draws no way back to Settings from 768, where the side menu’s lit Settings is the page', () => {
+    atWidth('wide');
+    at('/settings/branding', shown);
+
+    expect(screen.queryByRole('link', { name: words.settings.title })).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 2, name: words.settings.group.branding.name }),
+    ).toBeTruthy();
+  });
+
+  it('draws More as the way back on a phone in the frame, and none outside it', () => {
+    atWidth('phone');
+    const framed = at('/settings/branding', shown, true);
+    expect(screen.getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
+    framed.unmount();
+
+    at('/settings/branding', shown);
+    expect(screen.queryByRole('link', { name: words.nav.more })).toBeNull();
+    expect(screen.queryByRole('link', { name: words.settings.title })).toBeNull();
+  });
+
+  it('a section not allowed to the person says so with no way back to a landing there is none of', () => {
+    atWidth('wide');
+    at('/settings/staff', { ...doc, shown: { ...ONLY_BRANDING, staff: true } });
+
+    expect(screen.getByRole('heading', { name: words.forbidden.title })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.settings.title })).toBeNull();
+  });
+
+  it('keeps the way back to Settings where more than one section is open', () => {
+    atWidth('wide');
+    at('/settings/branding', { ...doc, shown: { ...ONLY_BRANDING, prices: true } });
+
+    expect(screen.getByRole('link', { name: words.settings.title }).getAttribute('href')).toBe(
+      '/settings',
+    );
   });
 });

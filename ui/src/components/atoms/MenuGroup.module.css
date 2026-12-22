@@ -16,3 +16,16 @@
     overflow: hidden;
   }
 }
+
+/* Two columns from a tablet, the rows reading left to right: the first two rows draw no line above (the rows' own line sits between a row and the one before it in the list). */
+@media (--from-tablet) {
+  .twice {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--mantine-spacing-xl);
+  }
+
+  .group.twice > :nth-child(2) {
+    border-top: 0;
+  }
+}

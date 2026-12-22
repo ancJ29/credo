@@ -48,6 +48,7 @@ import {
   type ProductDoc,
   type StaffSetup,
   staffConfig,
+  STARTING_SHOWN,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { deliveriesAddress } from '../pages/client/DeliveriesPage';
@@ -2410,8 +2411,8 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   );
 }
 
-/** The settings landing as the page draws it: a card for every group, one with an unsaved change. */
-function SettingsLandingSample() {
+/** The settings landing as the page draws it, by how many sections are open: four (the company's own two and the two switches, one group of rows with no label), three (the root's ticks leave Branding, Languages and Prices) or ten (the root's: the four groups under their labels), one row with an unsaved change. */
+function SettingsLandingSample({ open = 'four' }: { open?: 'three' | 'four' | 'ten' }) {
   const words = SAMPLES[useLanguage()];
   return (
     <Stack p="md">
@@ -2429,6 +2430,8 @@ function SettingsLandingSample() {
           prices: false,
         }}
         unsaved={['languages']}
+        user={open === 'ten' ? { name: 'root', root: true, permissions: {} } : undefined}
+        shown={open === 'three' ? { ...STARTING_SHOWN, languages: true, prices: true } : undefined}
       />
     </Stack>
   );
@@ -2490,6 +2493,8 @@ function OwnColourSample() {
 /** The settings page's states: the landing, a group as the basics, saved, refused, and a formatted name with its description, a colour of the company's own, and the customers' and the products' own fields as rows. */
 export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
+  { name: 'The landing, three open', node: <SettingsLandingSample open="three" /> },
+  { name: 'The landing, ten open', node: <SettingsLandingSample open="ten" /> },
   { name: 'The basics', node: <SettingsPage state="basics" /> },
   { name: 'Saved', node: <SettingsPage state="saved" /> },
   { name: 'Refused', node: <SettingsPage state="refused" /> },

@@ -156,7 +156,7 @@
   "Does the tick tell the person they are signed in?": "Dấu tích có cho người dùng biết họ đã đăng nhập không?",
   "Would a person know to read a picture or paste the link instead?": "Người dùng có biết nên đọc từ ảnh hoặc dán đường dẫn thay thế không?",
   "Does this say what to do next?": "Màn hình này có nói bước tiếp theo phải làm gì không?",
-  "Does Settings now open on a page of cards, with each group on its own page?": "Cài đặt giờ có mở ra một trang các thẻ, mỗi nhóm một trang riêng không?",
+  "Does Settings now open on four groups of plain rows, each row opening its own page?": "Cài đặt giờ có mở ra bốn nhóm hàng đơn giản, mỗi hàng mở một trang riêng không?",
   "Does the bar make clear what changed in this group, and that Save applies to this group alone?": "Thanh này có cho thấy rõ nhóm này đã đổi gì, và nút Lưu chỉ áp dụng cho riêng nhóm này không?",
   "Is it clear from the example line that the date is always in the code and that the number starts again each day?": "Nhìn dòng ví dụ có rõ là ngày luôn nằm trong mã và số thứ tự bắt đầu lại mỗi ngày không?",
   "Does it read as the same setting as for orders, with its own prefix and its own example?": "Trang có đọc như cùng một cài đặt với đơn hàng, với tiền tố và ví dụ riêng không?",

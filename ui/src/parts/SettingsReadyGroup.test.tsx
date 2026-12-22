@@ -10,7 +10,7 @@ vi.mock('../settingsGroups', async (original) => {
   const real = await original<typeof import('../settingsGroups')>();
   const double = {
     id: 'staff',
-    section: 'business',
+    section: 'people',
     icon: real.GROUPS[2].icon,
     status: 'ready',
     page: () => <p>the double's own page</p>,
@@ -19,7 +19,13 @@ vi.mock('../settingsGroups', async (original) => {
     swatch: () => '#123456',
     problem: () => 'settings.nameRequired',
   };
-  return { ...real, GROUPS: real.GROUPS.map((group) => (group.id === 'staff' ? double : group)) };
+  const groups = real.GROUPS.map((group) => (group.id === 'staff' ? double : group));
+  // the landing reads the list through `openGroups`, which keeps the real list: no one is signed in here, so the ready groups
+  return {
+    ...real,
+    GROUPS: groups,
+    openGroups: () => groups.filter((group) => group.status === 'ready'),
+  };
 });
 
 const words = DICTIONARIES.en.settings;

@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { settingsAddress } from '../settingsGroups';
 import { SETUP_CALLS } from '../setupCalls';
 import { useSave } from '../useSave';
 import { ListSettings, type ListOutcome } from './ListSettings';
+import { useSectionBack } from './sectionBack';
 
 /** The root's page for the own fields of a list, in Settings: it keeps its own record and saves on
  * its own version; an outcome that is not "saved" keeps what was typed. */
@@ -26,10 +26,7 @@ function ListSetupPage({ list, ...page }: PageProps & { list: SetupList }) {
         ? 'failed'
         : write.outcome.kind;
   const doc = loaded.data;
-  const head = {
-    title: t(`settings.group.${list}.name`),
-    back: { href: settingsAddress(), children: t('settings.title') },
-  };
+  const head = { title: t(`settings.group.${list}.name`), back: useSectionBack() };
 
   async function save(setup: SaveListSetupRequest['setup'], version: string) {
     setSaid(null);
