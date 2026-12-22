@@ -1,0 +1,174 @@
+import {
+  type ClientStaffSetupReply,
+  type DocumentSetupDoc,
+  type DocumentSetupKind,
+  PREFIX_TAKEN,
+  type SaveDocumentSetupRequest,
+  type SaveStaffSetupRequest,
+} from '@credo/shared';
+import { Stack } from '@mantine/core';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Api } from '../../api';
+import { companyAddress } from '../../companyGroups';
+import { localToday } from '../../day';
+import { Loaded } from '../../frame/Loaded';
+import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
+import { ClientPage } from '../../parts/ClientPage';
+import { DriversForm } from '../../parts/DeliveryDrivers';
+import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
+import classes from '../../parts/settings.module.css';
+import { useSave } from '../../useSave';
+import { useRootTag } from './useRootTag';
+
+/** The drivers' departments of a client, saved by the operator through the staff setup in the root's place: the root's own ticks, without the lines that name people (the console reads no person of a company). */
+function ClientDrivers({
+  api,
+  code,
+  onSignedOut,
+}: {
+  api: Api;
+  code: string;
+  onSignedOut: () => void;
+}) {
+  const loaded = useLoad(['client-drivers', code], () => api.getClientStaffSetup(code), {
+    onSignedOut,
+  });
+  const write = useSave<ClientStaffSetupReply>({ onSignedOut }, { refusedOn400: true });
+  const [saved, setSaved] = useState(false);
+  const doc = loaded.data;
+  const outcome =
+    write.outcome === null
+      ? saved
+        ? 'saved'
+        : null
+      : write.outcome.kind === 'forbidden'
+        ? 'failed'
+        : write.outcome.kind;
+
+  async function save(setup: SaveStaffSetupRequest['setup'], version: string) {
+    setSaved(false);
+    const result = await write.run(() => api.setClientStaffSetup(code, setup, version));
+    if (result) {
+      loaded.put(result.doc);
+      setSaved(true);
+    }
+  }
+
+  return (
+    <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
+      {doc && (
+        <DriversForm
+          key={doc.version}
+          setup={doc.setup}
+          saving={write.busy}
+          outcome={outcome}
+          onSave={(setup) => void save(setup, doc.version)}
+          onReload={() => {
+            write.clear();
+            setSaved(false);
+            loaded.reload();
+          }}
+        />
+      )}
+    </Loaded>
+  );
+}
+
+/** The root's own form of a kind's code format, drawn over a client's: a save goes by the operator's call, in the root's place. */
+function ClientDocumentSetupForm({
+  kind,
+  api,
+  client,
+  doc,
+  put,
+  check,
+  onSignedOut,
+}: ClientFormProps<DocumentSetupDoc> & { kind: DocumentSetupKind }) {
+  const { t } = useTranslation();
+  /** What the form itself says: saved, or a numbering it would not send. */
+  const [said, setSaid] = useState<DocumentOutcome>(null);
+  const save = useSave<DocumentSetupDoc>({ onSignedOut });
+  const tag = useRootTag(api, client.code, kind, onSignedOut);
+  const taken = save.detail === PREFIX_TAKEN;
+
+  async function send(setup: SaveDocumentSetupRequest['setup']) {
+    setSaid(null);
+    const done = await save.run(() =>
+      api.setClientDocumentSetup(client.code, kind, setup, doc.version),
+    );
+    if (done) {
+      put(done.doc);
+      setSaid('saved');
+    }
+  }
+
+  async function reload() {
+    // A read that failed leaves the conflict said, and Reload can be tried again.
+    if (await check()) {
+      save.clear();
+      setSaid(null);
+    }
+  }
+
+  const form = (
+    <DocumentSettings
+      key={doc.version}
+      kind={kind}
+      head={{
+        title: t(`settings.group.${kind}.name`),
+        tag,
+        back: { href: companyAddress(client.code), children: client.name },
+      }}
+      setup={doc.setup}
+      today={localToday()}
+      otherName={t(`settings.group.${kind === 'orders' ? 'deliveries' : 'orders'}.name`)}
+      saving={save.busy}
+      outcome={
+        save.outcome === null
+          ? said
+          : taken
+            ? null
+            : save.outcome.kind === 'forbidden'
+              ? 'failed'
+              : save.outcome.kind
+      }
+      taken={taken}
+      onSave={(setup) => void send(setup)}
+      onRefused={setSaid}
+      onReload={() => void reload()}
+    />
+  );
+  // The drivers' departments are saved with the staff setup, a record of its own: a form of its own under the codes'.
+  return kind === 'deliveries' ? (
+    <Stack gap="lg" className={classes.sections}>
+      {form}
+      <ClientDrivers api={api} code={client.code} onSignedOut={onSignedOut} />
+    </Stack>
+  ) : (
+    form
+  );
+}
+
+/**
+ * A client's code format of orders or of delivery requests as its root sees it, at
+ * `/operator/clients/:code/order-setup` or `delivery-setup`: the root's own form over the client's stored
+ * setup, saved by the operator in the root's place without signing in as it, whether or not credo shows the
+ * company the section. The delivery requests' page holds the drivers' departments too, ticks alone: the
+ * console names no person of a company. A code that is not in the list is said so, with the way back.
+ */
+export function ClientDocumentSetupPage({
+  kind,
+  api,
+  onSignedOut,
+}: OperatorPageProps & { kind: DocumentSetupKind }) {
+  return (
+    <ClientPage
+      api={api}
+      onSignedOut={onSignedOut}
+      readKey={`client-${kind}-setup`}
+      read={(code) => api.getClientDocumentSetup(code, kind)}
+      form={(props) => <ClientDocumentSetupForm kind={kind} {...props} />}
+    />
+  );
+}

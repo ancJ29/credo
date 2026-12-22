@@ -53,7 +53,6 @@ function ClientStaffSetupForm({
       countOf={(kind, id) => doc.people[kind][id] ?? 0}
       head={{
         title: t('operator.staffSetupTitle', { name: client.name }),
-        subtitle: t('operator.asRootIntro'),
         back: { href: companyAddress(client.code), children: client.name },
       }}
       credoLine={false}

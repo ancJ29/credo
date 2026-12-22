@@ -68,14 +68,16 @@ export function withTicks(
 
 type FormProps = {
   setup: StaffSetup;
-  people: readonly Employee[];
+  /** The company's people, whom the right gives today are named below the ticks; none (the console reads no person of a company) draws the ticks alone. */
+  people?: readonly Employee[] | undefined;
   saving: boolean;
   outcome: Outcome;
   onSave: (setup: SaveStaffSetupRequest['setup']) => void;
   onReload: () => void;
 };
 
-function DriversForm({ setup, people, saving, outcome, onSave, onReload }: FormProps) {
+/** The drivers' departments as ticks, saved through the staff setup: the root's own part, and the console's over a client's. */
+export function DriversForm({ setup, people, saving, outcome, onSave, onReload }: FormProps) {
   const { t } = useTranslation();
   const base = commonLayer(setup.base);
   const [first] = useState(() =>
@@ -88,15 +90,19 @@ function DriversForm({ setup, people, saving, outcome, onSave, onReload }: FormP
     (department) => ticks[department.id] !== first[department.id],
   );
 
-  const drivers = driversOf(setup, people);
+  const drivers = people ? driversOf(setup, people) : [];
   /** The people the right gives through a position or their own rights, outside the departments ticked (the
    * owner is always one, and is not counted). Once a department is ticked a person with no department is no
    * driver, so none is counted. */
-  const besides = drivers.filter(({ id }) => {
-    const person = people.find((one) => one.id === id)!;
-    const department = setup.departments.find((one) => one.id === person.department?.id);
-    return person.owner !== true && !(department ? first[department.id] : base?.[RIGHT] === true);
-  }).length;
+  const besides = people
+    ? drivers.filter(({ id }) => {
+        const person = people.find((one) => one.id === id)!;
+        const department = setup.departments.find((one) => one.id === person.department?.id);
+        return (
+          person.owner !== true && !(department ? first[department.id] : base?.[RIGHT] === true)
+        );
+      }).length
+    : 0;
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -146,11 +152,13 @@ function DriversForm({ setup, people, saving, outcome, onSave, onReload }: FormP
               </Anchor>
             </Text>
           )}
-          <Text size="sm">
-            {drivers.length === 0
-              ? t('drivers.nobody')
-              : t('drivers.names', { names: drivers.map(({ name }) => name).join(', ') })}
-          </Text>
+          {people && (
+            <Text size="sm">
+              {drivers.length === 0
+                ? t('drivers.nobody')
+                : t('drivers.names', { names: drivers.map(({ name }) => name).join(', ') })}
+            </Text>
+          )}
           {changed && (
             <div>
               <ActionButton meaning="main" submit busy={saving}>

@@ -1,0 +1,27 @@
+info:
+  name: A company's order code format
+  type: http
+  seq: 44
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/operator/clients/:code/order-setup"
+  params:
+    - name: code
+      value: "{{clientCode}}"
+      type: path
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("version", (res.body.version) || "");
+        bru.setVar("orderSetup", JSON.stringify(res.body.setup || null));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  How the company's orders are numbered: the prefix and the digits of the day's number. Keeps the setup as `orderSetup` and its version as `version`, for the save after it.

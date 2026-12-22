@@ -33,7 +33,7 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws six headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and twelve cards, “Departments and positions” first under Staff, each linking to its page', async () => {
+  it('draws six headings in order, “Brand and languages” first holding the groups shown, Branding, Languages and the settings file, and seventeen cards, the four more of Orders, Delivery requests, Prices and Stock, “Departments and positions” first under Staff, each linking to its page', async () => {
     open();
     await card(words.operator.methodsButton);
 
@@ -53,12 +53,16 @@ describe('one company’s settings, for the operator', () => {
       [words.settings.group.languages.name, null, 'languages'],
       [words.operator.settingsFile, null, 'settings-file'],
       [words.settings.group.flow.name, null, 'flow'],
+      [words.settings.group.orders.name, null, 'order-setup'],
+      [words.settings.group.deliveries.name, null, 'delivery-setup'],
       [words.operator.methodsButton, null, 'sign-in-methods'],
       [words.operator.rootPassword, null, 'root-password'],
       [words.operator.staffSetup, null, 'staff-setup'],
       [words.operator.staffSwitches, null, 'staff'],
       [words.settings.group.customers.name, null, 'customer-setup'],
       [words.settings.group.products.name, null, 'product-setup'],
+      [words.settings.group.prices.name, null, 'prices'],
+      [words.settings.group.stock.name, null, 'stock'],
       [words.operator.box, null, 'move'],
       [words.operator.deleteCompany, words.operator.deletePurpose, 'delete'],
     ] as const) {

@@ -22,7 +22,8 @@ describe('a client’s statuses and rules, for the operator', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.settings.group.flow.name }),
     ).toBeTruthy();
-    expect(screen.getByText(words.operator.asRootIntro)).toBeTruthy();
+    expect(await screen.findByText(words.settings.rootTag)).toBeTruthy();
+    expect(screen.queryByText(/in place of the root/)).toBeNull();
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(
       screen
