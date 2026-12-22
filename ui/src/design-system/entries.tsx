@@ -22,6 +22,7 @@ import {
   IconDeviceDesktop,
   IconHistory,
   IconInfoCircle,
+  IconFingerprint,
   IconKey,
   IconKeyboard,
   IconLock,
@@ -31,6 +32,7 @@ import {
 } from '@tabler/icons-react';
 import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
+import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { Caption } from '../components/atoms/Caption';
 import { FieldLabel } from '../components/atoms/FieldLabel';
@@ -323,9 +325,7 @@ function SignInState() {
           leftSection={<IconLock size={18} />}
         />
         <Checkbox defaultChecked label={t('auth.remember')} />
-        <Button variant="gradient" size="md" fullWidth>
-          {t('auth.submit')}
-        </Button>
+        <DoorButton>{t('auth.submit')}</DoorButton>
         <Divider label={t('auth.or')} />
         <Button variant="default" fullWidth leftSection={<IconKey size={18} />}>
           {t('auth.passkey')}
@@ -365,9 +365,7 @@ function DoorPageSample({
               placeholder={t('auth.usernamePlaceholder')}
               leftSection={<IconUser size={18} />}
             />
-            <Button variant="gradient" size="md" fullWidth>
-              {t('auth.submit')}
-            </Button>
+            <DoorButton>{t('auth.submit')}</DoorButton>
           </Stack>
         </DoorCard>
       </DoorPage>
@@ -414,6 +412,26 @@ function DoorHeadingSample({ withSubtitle }: { withSubtitle: boolean }) {
         <DoorHeading title={words.linkTitle} subtitle={words.linkSubtitle} />
       ) : (
         <DoorHeading title={t('auth.title')} />
+      )}
+    </Stack>
+  );
+}
+
+/** A door's main button over a card's width: its words alone, with an icon before them, and with long words that wrap. */
+function DoorButtonSample({ state }: { state: 'plain' | 'icon' | 'wrap' }) {
+  const { t } = useTranslation();
+  return (
+    <Stack w={394} gap={0}>
+      {state === 'plain' && <DoorButton>{t('auth.submit')}</DoorButton>}
+      {state === 'icon' && (
+        <DoorButton icon={<IconFingerprint size={ICON_SIZES.button} />}>
+          {t('passkey.signInButton')}
+        </DoorButton>
+      )}
+      {state === 'wrap' && (
+        <DoorButton wrap icon={<IconFingerprint size={ICON_SIZES.button} />}>
+          {t('passkey.signInButton')}
+        </DoorButton>
       )}
     </Stack>
   );
@@ -1642,6 +1660,23 @@ export const ENTRIES: Entry[] = [
     states: [
       { name: 'With subtitle', node: <DoorHeadingSample withSubtitle /> },
       { name: 'Title only', node: <DoorHeadingSample withSubtitle={false} /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'DoorButton',
+    kind: 'Buttons',
+    description:
+      "A door's one main button: the full width of its card, in the brand's gradient with the header's words on it; given `icon`, drawn before the words at the phone's size on a phone; given `wrap`, its words break onto more lines on a narrow phone and the button grows taller, never cut; busy shows the loader and takes no second press.",
+    props:
+      'children: string · onClick?: () => void · submit?: boolean · busy?: boolean · icon?: ReactNode · wrap?: boolean',
+    useWhen: ['The main act of a door before sign-in: sign in, join, sign up.'],
+    dontUseWhen: ['An act inside the app: that is an ActionButton.'],
+    instead: 'ActionButton',
+    states: [
+      { name: 'Words only', node: <DoorButtonSample state="plain" /> },
+      { name: 'With an icon', node: <DoorButtonSample state="icon" /> },
+      { name: 'Words wrapping', node: <DoorButtonSample state="wrap" /> },
     ],
   },
   {
