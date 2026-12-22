@@ -119,7 +119,10 @@ export function OrdersPage(page: PageProps) {
   const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
   // The customers' copy names a chosen customer no order read names (where the viewer may see it).
   const customers = useCopy('customers', page, { enabled: can(page.user, 'customers.canView') });
-  const staff = useStaff(page, { enabled: can(page.user, 'staff.canView') });
+  // The staff's copy is read only for a chosen driver no order read names (where the viewer may see it).
+  const driverUnnamed =
+    criteria.driver !== '' && !rows.some(({ request }) => request?.driver.id === criteria.driver);
+  const staff = useStaff(page, { enabled: driverUnnamed && can(page.user, 'staff.canView') });
   const filters = orderFilters(live, {
     flow: words.flow,
     wordOf: statusWord,
