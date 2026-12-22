@@ -18,6 +18,7 @@
     "local": "pnpm --filter @credo/scripts run local",
     "counts": "pnpm --filter @credo/scripts run counts",
     "measure": "pnpm --filter @credo/scripts run measure",
+    "close-measure": "pnpm --filter @credo/scripts run close-measure",
     "words": "pnpm --filter @credo/scripts run words",
     "seed": "pnpm --filter @credo/scripts run seed"
   },

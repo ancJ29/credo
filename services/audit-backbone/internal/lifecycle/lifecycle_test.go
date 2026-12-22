@@ -210,14 +210,17 @@ func TestAListenerThatStopsOnItsOwnEndsTheProcess(t *testing.T) {
 }
 
 // sweepLog records whether a sweep failure reached the log.
-type sweepLog struct{ failed atomic.Bool }
+type sweepLog struct{ failed, beatFailed atomic.Bool }
 
 func (l *sweepLog) Enabled(context.Context, slog.Level) bool { return true }
 func (l *sweepLog) WithAttrs([]slog.Attr) slog.Handler       { return l }
 func (l *sweepLog) WithGroup(string) slog.Handler            { return l }
 func (l *sweepLog) Handle(_ context.Context, r slog.Record) error {
-	if r.Message == "retention sweep failed" {
+	switch r.Message {
+	case "retention sweep failed":
 		l.failed.Store(true)
+	case "heartbeat failed":
+		l.beatFailed.Store(true)
 	}
 	return nil
 }
@@ -280,6 +283,73 @@ func TestASweepCutShortByTheStopIsNotAFailure(t *testing.T) {
 	}
 	if log.failed.Load() {
 		t.Fatal("a sweep cut short by the stop was logged as a failure")
+	}
+}
+
+// The heartbeat is written at start-up, through the process's own wiring: a file nobody writes
+// still changes the day the box comes up.
+func TestTheProcessWritesTheHeartbeatAtStartUp(t *testing.T) {
+	db, _, _, _, _ := started(t, shutdownGrace, nil)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var n int
+		if err := db.QueryRow(`SELECT count(*) FROM heartbeat`).Scan(&n); err == nil && n == 1 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no heartbeat after start-up")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A failed heartbeat is logged and tried again on the next tick; each tick writes.
+func TestAFailedHeartbeatIsLoggedAndRetried(t *testing.T) {
+	log := recordSweepLog(t)
+	var calls atomic.Int32
+	beat := func(context.Context, time.Time) error {
+		if calls.Add(1) == 1 {
+			return errors.New("disk I/O error")
+		}
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); runBeater(ctx, beat, time.Millisecond) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for calls.Load() < 3 {
+		if time.Now().After(deadline) {
+			t.Fatal("the heartbeat was not written again")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	<-stopped
+	if !log.beatFailed.Load() {
+		t.Fatal("the failed heartbeat was not logged")
+	}
+}
+
+// A heartbeat the stop cuts short is not a failure in the journal.
+func TestAHeartbeatCutShortByTheStopIsNotAFailure(t *testing.T) {
+	log := recordSweepLog(t)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		runBeater(ctx, func(ctx context.Context, _ time.Time) error {
+			stop()
+			return ctx.Err()
+		}, time.Hour)
+	}()
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the start-up heartbeat never ran")
+	}
+	if log.beatFailed.Load() {
+		t.Fatal("a heartbeat cut short by the stop was logged as a failure")
 	}
 }
 

@@ -107,8 +107,8 @@ const NOBODY = '0'.repeat(26);
  * signs in when the setup does not parse; a record the store cannot give is the 503, which stops the root
  * too. Where code + password is off a code name is no one's, and where the email sign-in is off an email
  * names no one (the setup read for it is handed on): the same refusal as an unknown name, its password
- * check still spent and its try still counted, so neither the answer nor its time says which. An unknown
- * code reads one more record, a decoy, as a known one reads the person's, so the reads are the same. No
+ * check still spent and its try still counted, so neither the answer nor its time says which. Every typed
+ * name reads the same records (an unknown code or email a decoy person and a decoy sign-in), so the reads are the same. No
  * mail is ever sent to an email, so it proves nothing but that the root gave it. */
 async function accountOf(storage: TenantStorage, typed: string) {
   // The root's record is read for every typed name, so the time taken says nothing of whether
@@ -123,20 +123,22 @@ async function accountOf(storage: TenantStorage, typed: string) {
     if (!methods.code) return { name: typed, found: null, handed: {} };
     // The owner of a company that signed itself up signs in by her phone number, typed in any
     // form. It is read before any code, so a person whose code is the same digits never shuts
-    // her out.
+    // her out. Every record is read whoever is typed, so the time taken says nothing of whose
+    // name it is.
     const phone = phoneOfName(typed);
-    const hers =
-      (phone !== null && phone === (await readOwnerPhone(storage))) ||
-      (owner !== null && normaliseSignInName(owner.code) === typed);
-    if (hers) return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
+    const ownerPhone = await readOwnerPhone(storage);
     // A deleted person's code may be held by somebody else now: it names the person who is not deleted.
     const person = (await readStaff(storage)).find(
       ({ record }) => !isDeleted(record) && normaliseSignInName(record.code) === typed,
     )?.record;
     const own = await readPersonSignIn(storage, person?.id ?? NOBODY);
+    const hers =
+      (phone !== null && phone === ownerPhone) ||
+      (owner !== null && normaliseSignInName(owner.code) === typed);
     // The root typed by her name is no person of the list: she is the record already read.
-    if (typed === ROOT_NAME)
-      return { name: typed, found: root, handed: owner ? { person: owner } : {} };
+    if (hers || typed === ROOT_NAME) {
+      return { name: ROOT_NAME, found: root, handed: owner ? { person: owner } : {} };
+    }
     return person
       ? { name: person.id, found: own, handed: { person } }
       : { name: typed, found: null, handed: {} };
@@ -145,17 +147,16 @@ async function accountOf(storage: TenantStorage, typed: string) {
   const none = { name: typed, found: null, handed: { setup } };
   if (!staffConfig(setup.setup).fields.email) return none;
   const claim = await readEmailClaim(storage, typed);
-  const person = claim ? await readEmployee(storage, claim.claim.employeeId) : null;
-  if (!person || person.email !== typed) return none;
+  const held = await readEmployee(storage, claim?.claim.employeeId ?? NOBODY);
+  const person = held && held.email === typed ? held : null;
+  // An email nobody holds reads a decoy sign-in, as one somebody holds reads the person's.
+  const own = await readPersonSignIn(storage, person?.id ?? NOBODY);
+  if (!person) return none;
   // Her email opens her one account, the root's record, never a record of her person.
   if (root.user.employeeId === person.id) {
     return { name: ROOT_NAME, found: root, handed: { setup, person } };
   }
-  return {
-    name: person.id,
-    found: await readPersonSignIn(storage, person.id),
-    handed: { setup, person },
-  };
+  return { name: person.id, found: own, handed: { setup, person } };
 }
 
 /**

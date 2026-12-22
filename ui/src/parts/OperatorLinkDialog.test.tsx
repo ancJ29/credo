@@ -39,7 +39,10 @@ describe('a new link for a colleague, asked over the list', () => {
     await press(dialog);
 
     const made = await screen.findByRole('dialog', { name: words.team.linkMadeTitle });
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('operator-link');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith(
+      'operator-link',
+      DEMO_COLLEAGUE_ID,
+    );
     expect(api.newOperatorLink).toHaveBeenCalledExactlyOnceWith(DEMO_COLLEAGUE_ID, {
       confirm: expect.objectContaining({ token: 'fake.token' }) as unknown,
     });

@@ -795,7 +795,24 @@ export const confirmActSchema = z.enum([
   'move-client',
 ]);
 export type ConfirmAct = z.infer<typeof confirmActSchema>;
-export const confirmOptionsRequestSchema = z.strictObject({ act: confirmActSchema });
+
+/** What an act is on, where it is on one thing alone: a company's code, or a colleague's id. A touch
+ * made for one cannot be spent on another; an act of the operator's own account is on nothing. */
+export const confirmActOn: Record<ConfirmAct, 'company' | 'operator' | null> = {
+  add: null,
+  remove: null,
+  'root-password': 'company',
+  'add-operator': null,
+  'operator-link': 'operator',
+  'delete-operator': 'operator',
+  'delete-client': 'company',
+  'move-client': 'company',
+};
+export const confirmOptionsRequestSchema = z
+  .strictObject({ act: confirmActSchema, on: z.string().min(1).max(64).optional() })
+  .refine((body) => (confirmActOn[body.act] === null) === (body.on === undefined), {
+    message: 'an act names what it is on exactly where it is on one thing',
+  });
 
 /** The fresh touch: a sign-in answer from one of the operator's own passkeys, to a challenge made
  * for this act. */

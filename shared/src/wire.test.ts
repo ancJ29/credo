@@ -7,6 +7,7 @@ import {
   addOperatorRequestSchema,
   clientDeleteRoute,
   confirmActSchema,
+  confirmActOn,
   deleteClientReplySchema,
   deleteClientRequestSchema,
   deleteOperatorRequestSchema,
@@ -497,10 +498,26 @@ describe('the operator’s passkey ceremonies', () => {
     const confirm = { token: 't.s', response: credential };
     expect(confirmOptionsRequestSchema.safeParse({ act: 'add' }).success).toBe(true);
     expect(confirmOptionsRequestSchema.safeParse({ act: 'remove' }).success).toBe(true);
-    expect(confirmOptionsRequestSchema.safeParse({ act: 'root-password' }).success).toBe(true);
     expect(confirmOptionsRequestSchema.safeParse({ act: 'add-operator' }).success).toBe(true);
-    expect(confirmOptionsRequestSchema.safeParse({ act: 'operator-link' }).success).toBe(true);
-    expect(confirmOptionsRequestSchema.safeParse({ act: 'delete-operator' }).success).toBe(true);
+    // An act on one company or colleague names it, once: a touch for one cannot be spent on another.
+    for (const act of ['root-password', 'delete-client', 'move-client'] as const) {
+      expect(confirmActOn[act]).toBe('company');
+      expect(confirmOptionsRequestSchema.safeParse({ act, on: 'hoa-sen' }).success).toBe(true);
+    }
+    for (const act of ['operator-link', 'delete-operator'] as const) {
+      expect(confirmActOn[act]).toBe('operator');
+      expect(confirmOptionsRequestSchema.safeParse({ act, on: 'op-1' }).success).toBe(true);
+    }
+    for (const act of ['root-password', 'operator-link', 'delete-client']) {
+      expect(confirmOptionsRequestSchema.safeParse({ act }).success).toBe(false);
+      expect(confirmOptionsRequestSchema.safeParse({ act, on: '' }).success).toBe(false);
+      expect(confirmOptionsRequestSchema.safeParse({ act, on: 'x'.repeat(65) }).success).toBe(
+        false,
+      );
+    }
+    for (const act of ['add', 'remove', 'add-operator']) {
+      expect(confirmOptionsRequestSchema.safeParse({ act, on: 'x' }).success).toBe(false);
+    }
     expect(confirmOptionsRequestSchema.safeParse({ act: 'delete' }).success).toBe(false);
     expect(confirmOptionsRequestSchema.safeParse({}).success).toBe(false);
     expect(passkeyRemoveRequestSchema.safeParse({ confirm }).success).toBe(true);

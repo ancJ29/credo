@@ -184,8 +184,17 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   /** The fresh touch an add or a remove needs, in the same act: a 403 unless it is an answer of one
    * of this operator's own passkeys to a challenge made for this act. */
-  async function confirmed(operator: { id: string }, act: ConfirmAct, confirm: Confirmation) {
-    const challenge = challenges.open(confirm.token, `confirm-${act}`, operator.id);
+  async function confirmed(
+    operator: { id: string },
+    act: ConfirmAct,
+    confirm: Confirmation,
+    on?: string,
+  ) {
+    const challenge = challenges.open(
+      confirm.token,
+      `confirm-${act}`,
+      `${operator.id}:${on ?? ''}`,
+    );
     // A touch asked for and not given right: the session stands, the act does not happen.
     if (!challenge) throw forbidden();
     await spendTouch(
@@ -333,9 +342,12 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
     guarded(operatorOnly, { exempt: 'the operator’s own account is not a client’s data' }),
     async (request) => {
       const operator = operatorOn(request);
-      const { act } = parse(confirmOptionsRequestSchema, request.body);
+      const { act, on } = parse(confirmOptionsRequestSchema, request.body);
       const options = await authenticationOptions(relying, operator.account.passkeys);
-      return { options, token: challenges.mint(options.challenge, `confirm-${act}`, operator.id) };
+      return {
+        options,
+        token: challenges.mint(options.challenge, `confirm-${act}`, `${operator.id}:${on ?? ''}`),
+      };
     },
   );
 

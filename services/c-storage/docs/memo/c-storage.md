@@ -284,9 +284,9 @@ read a record as absent, exactly one lands (`TestOfWritesNamingNoRecordOneLands`
 ## The schema version is checked at open
 
 [`schema.sql`](../../internal/store/schema.sql) is the database's whole shape. Opening
-applies it, in one transaction, to a file with no table, and stamps `user_version` 3. A file at 3
+applies it, in one transaction, to a file with no table, and stamps `user_version` 4. A file at 4
 opens; an older one is carried up first by `store.Steps`, a step a version (1 to 2 the `list_tags`
-table, 2 to 3 the records' `tag` column and a new tag for every record and list), run in one
+table, 2 to 3 the records' `tag` column and a new tag for every record and list, 3 to 4 the heartbeat's table: one row the service rewrites at start and every 24 hours, so an idle file still gets its daily full copy), run in one
 transaction with the stamp; a newer version, or a file at 0
 that already holds a table, stops the process at start-up (`TestOpenRefusesWhatItCannotUse`), so a file this binary did not make fails before
 anything answers, never on a caller's request.

@@ -948,9 +948,11 @@ export function createApi({
       return (await read(response, passkeyListReplySchema)).passkeys;
     },
 
-    /** The options of the fresh touch an add or a remove needs, made for that act. */
-    async operatorPasskeyConfirmOptions(act: ConfirmAct): Promise<OptionsReply> {
-      const response = await send('POST', passkeyRoutes.confirmOptions, { act }, 'operator');
+    /** The options of the fresh touch an act needs, made for that act and, where it is on one company
+     * or colleague, for that one alone. */
+    async operatorPasskeyConfirmOptions(act: ConfirmAct, on?: string): Promise<OptionsReply> {
+      const body = on === undefined ? { act } : { act, on };
+      const response = await send('POST', passkeyRoutes.confirmOptions, body, 'operator');
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, optionsReplySchema);
     },

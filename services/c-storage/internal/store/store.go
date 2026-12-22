@@ -28,7 +28,7 @@ import (
 var Schema string
 
 // Version is the user_version a file holds once Schema is applied.
-const Version = 3
+const Version = 4
 
 // Steps carries a file one version up: Steps[n] is the SQL that takes a file at version n to n+1,
 // applied by sqlitedb.Open in the order of the versions, in one transaction with the stamp.
@@ -59,6 +59,10 @@ SELECT service_code, key, '0' || substr(hex(randomblob(13)), 2), data FROM recor
 DROP TABLE records;
 ALTER TABLE records_tagged RENAME TO records;
 UPDATE list_tags SET tag = '0' || substr(hex(randomblob(13)), 2);`,
+	3: `CREATE TABLE heartbeat (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  at TEXT    NOT NULL
+) STRICT;`,
 }
 
 var (
@@ -106,6 +110,17 @@ func (s *Store) writeService(ctx context.Context, unchanged error, query string,
 	// The driver's RowsAffected never fails.
 	if n, _ := res.RowsAffected(); n == 0 {
 		return unchanged
+	}
+	s.wrote()
+	return nil
+}
+
+// Beat writes the heartbeat's one row at the time given, in its own commit: an idle file changes
+// once a day, so the copy makes its full copy, and the status names a last write from the start.
+func (s *Store) Beat(ctx context.Context, at time.Time) error {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO heartbeat (id, at) VALUES (1, ?)
+		ON CONFLICT (id) DO UPDATE SET at = excluded.at`, at.UTC().Format(time.RFC3339Nano)); err != nil {
+		return err
 	}
 	s.wrote()
 	return nil

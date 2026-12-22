@@ -48,7 +48,10 @@ describe('a client deleted whole', () => {
     await userEvent.click(await deleteButton());
 
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.clients })).toBeTruthy();
-    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith('delete-client');
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledExactlyOnceWith(
+      'delete-client',
+      'hoa-sen',
+    );
     expect(api.deleteClient).toHaveBeenCalledExactlyOnceWith('hoa-sen', {
       confirm: expect.objectContaining({ token: 'fake.token' }) as unknown,
     });

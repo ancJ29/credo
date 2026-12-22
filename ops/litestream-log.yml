@@ -5,12 +5,13 @@
 # ${COPY_URL} is the bucket path, s3://<bucket>/<box>/activity, filled at release (/etc/audit-backbone/copy.env).
 
 # Litestream deletes nothing in the bucket: the box's role holds no delete, and the bucket's own
-# rule expires copies after seven days.
+# rule expires copies after thirty days.
 retention:
   enabled: false
 
-# A full copy a day while the file is written. On an idle file Litestream makes none, so the check's six-day limit on
-# the newest full copy is what catches it. The night stop's reading of the 24-hour boundaries is in litestream.yml and
+# A full copy a day while the file is written. On an idle file Litestream makes none, so the log's service writes a
+# heartbeat row at start and every 24 hours, and the check's six-day limit on the newest full copy is what catches a
+# service that stopped. The night stop's reading of the 24-hour boundaries is in litestream.yml and
 # holds here too (ops/test.sh holds both files to 24h or less).
 snapshot:
   interval: 24h
