@@ -2298,7 +2298,7 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (on a phone a row with a tick puts its name on a line of its own with the pencil at its end, and its mark, note and tick on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
+      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
     props:
       "name: string · /** A department's colour slot (1 to 9): its name is drawn in the colour the department has on every other screen. */ · slot?: number · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode",
     useWhen: [
@@ -2785,9 +2785,8 @@ export const ENTRIES: Entry[] = [
     name: 'RowList',
     kind: 'Lists',
     description:
-      'A framed list of openable rows with a line between them, and under it the act that adds one, left out where the list is fixed; with no rows, the words that say so in their place. A head over the ticks of the rows names their column from 768, and on a phone each tick shows its own words.',
-    props:
-      'rows: ReactNode[] · addLabel?: string · onAdd?: () => void · empty: string · tickHead?: string',
+      "A list of openable rows with no frame, a hairline above the first, between them and under the last (as a menu page's group draws them), and under it the act that adds one, left out where the list is fixed; with no rows, the words that say so in their place.",
+    props: 'rows: ReactNode[] · addLabel?: string · onAdd?: () => void · empty: string',
     useWhen: [
       'A page lists units the person adds to and edits in place, with OpenableRows as its rows.',
     ],

@@ -1475,6 +1475,16 @@ describe('Gallery', () => {
       closed.getByRole('button', { name: dictionary.edit.replace('{{name}}', shop) }),
     );
     expect(closed.getByRole('group')).toBeDefined();
+    // a row with a tick shows its words and ticks without opening
+    const ticked = plate('With a tick');
+    const box = ticked.getByRole<HTMLInputElement>('checkbox', {
+      name: `${dictionary.ownInList}: ${shop}`,
+    });
+    expect(ticked.getByText(dictionary.ownInList)).toBeDefined();
+    expect(box.checked).toBe(true);
+    await user.click(box);
+    expect(box.checked).toBe(false);
+    expect(ticked.queryByRole('group')).toBeNull();
     cleanup();
 
     open(`${BASE}/organisms/row-list`);

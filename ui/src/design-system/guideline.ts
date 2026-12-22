@@ -2918,7 +2918,7 @@ export const GUIDELINE: {
         {
           prop: 'tick',
           is: 'content',
-          line: 'A tick at the end with its name, the words it shows on a phone and what it does; none draws none.',
+          line: 'A tick at the end with its name, the words it shows beside it and what it does; none draws none.',
         },
         { prop: 'open', is: 'meaning', line: 'Whether the row is open: the screen holds it.' },
         { prop: 'onToggle', is: 'content', line: 'What the pencil does.' },
@@ -2950,13 +2950,17 @@ export const GUIDELINE: {
       fixes: [
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
-        'A row with a tick, on a phone: the name on a line of its own with the pencil at its end, the mark, the note and the tick on a line under it.',
+        'A row with a tick, at every width: the name on a line of its own with the pencil at its end, the mark in a light tag, the note and the tick with its words on a line under it.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
         {
           name: 'A department',
           line: 'The name in its colour’s words, then its note and the pencil.',
+        },
+        {
+          name: 'With a tick',
+          line: 'The name and the pencil, under them the mark in a light tag and the tick with its words, at every width.',
         },
         { name: 'Open', line: 'What the screen puts under the row, under a line.' },
         {
@@ -2983,27 +2987,22 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words shown in place of the rows when there are none.',
         },
-        {
-          prop: 'tickHead',
-          is: 'content',
-          line: 'The words over the column of the rows’ ticks, drawn from 768; a phone’s ticks carry their own.',
-        },
       ],
       decides: [
-        { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
-        { what: 'The gap between the frame and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'Its lines.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The gap between the rows and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
         { what: 'The add’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
         { what: 'The empty words’ look.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its rows: in the order given, a line between each, in one frame.',
-        'Its add: a quiet act with a plus, under the frame, drawn also when there are no rows, and not at all where the list is given none.',
+        'Its rows: in the order given, a hairline above the first, between each and under the last, in no frame.',
+        'Its add: a quiet act with a plus, under the rows, drawn also when there are no rows, and not at all where the list is given none.',
       ],
       states: [
-        { name: 'Full', line: 'The rows in a frame, the add under it.' },
+        { name: 'Full', line: 'The rows between hairlines, the add under it.' },
         {
           name: 'Fixed',
-          line: 'One row in a frame, no add under it: a list the person cannot grow.',
+          line: 'One row between hairlines, no add under it: a list the person cannot grow.',
         },
         { name: 'Empty', line: 'The words that say there are none, the add under them.' },
       ],
