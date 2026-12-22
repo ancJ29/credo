@@ -4188,7 +4188,9 @@ export function createFakeApi({
           const next = withReturn(found.record, { at, by, lines: request.lines });
           // only the good part of a product whose stock is kept goes back on the shelf
           const changes = request.lines.flatMap(({ productId, good }) =>
-            stockKept(stockOn(config), products.at(productId)?.record ?? { stocked: false }) && good > 0
+            stockKept(stockOn(config), {
+              stocked: products.at(productId)?.record.stocked === true,
+            }) && good > 0
               ? [
                   {
                     product: productId,

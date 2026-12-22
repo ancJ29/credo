@@ -111,29 +111,31 @@ export function kindTable({
         row[id] || (id === 'price' && pricesRequired ? t('lists.products.noPrice') : '—'),
     }));
   // The figures stand after the tick of the stock, "—" where the product keeps none and nothing where they are not known yet.
-  const figures = (stock && stockKept ? FIGURES[kind] : []).map(({ id, word }): ListColumn<Shown> => ({
-    key: id,
-    label: t(word),
-    group: 'basic',
-    byDefault: false,
-    number: true,
-    oneLine: true,
-    width: FIT.figure,
-    fit: FIT.figure,
-    whole: true,
-    words: () => [],
-    // Below zero it stands in the danger tone, its minus kept: the colour is never the only sign.
-    cell: (row) => {
-      const figure = row.figures?.[id] ?? '';
-      return row.below?.[id] ? (
-        <Text span c={TONES.danger}>
-          {figure}
-        </Text>
-      ) : (
-        figure
-      );
-    },
-  }));
+  const figures = (stock && stockKept ? FIGURES[kind] : []).map(
+    ({ id, word }): ListColumn<Shown> => ({
+      key: id,
+      label: t(word),
+      group: 'basic',
+      byDefault: false,
+      number: true,
+      oneLine: true,
+      width: FIT.figure,
+      fit: FIT.figure,
+      whole: true,
+      words: () => [],
+      // Below zero it stands in the danger tone, its minus kept: the colour is never the only sign.
+      cell: (row) => {
+        const figure = row.figures?.[id] ?? '';
+        return row.below?.[id] ? (
+          <Text span c={TONES.danger}>
+            {figure}
+          </Text>
+        ) : (
+          figure
+        );
+      },
+    }),
+  );
   const beforeNote = fixed.findIndex(({ key }) => key === 'note');
   const columns: ListColumn<Shown>[] = [
     ...(figures.length > 0
