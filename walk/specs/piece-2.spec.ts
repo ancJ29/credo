@@ -1162,6 +1162,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await typed(words.addPerson.note, 'Mới vào làm.');
   await press(words.addPerson.submit);
   await tab(words.person.tab.signIn);
+  // A phone's record page has no header (no banner, so no user menu): its dock's list press goes to the staff list, whose header has it.
+  if (width < WIDTHS.tablet) {
+    await page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff }).click();
+  }
   await page.getByRole('banner').getByRole('button', { name: 'Nguyễn Thị Lan' }).click();
   await userMenuRow(page, words.user.profile, true).click();
   await expect(title('Nguyễn Thị Lan')).toBeVisible();
