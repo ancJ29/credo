@@ -31,6 +31,7 @@ import { DetailColumns, FieldPair } from './DetailCards';
 
 import { FormMessage } from '../components/molecules/FormMessage';
 import { mergeExtra, ownStored, ownTextsOf, refusedFields } from '../ownTexts';
+import { NothingYet } from './NothingYet';
 import { OwnFieldsCard } from './ownFields';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -41,8 +42,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
  * address and the note; the page's cards put the basic facts, the contact and the address in the main column and the
  * note and `danger` (the danger zone, not drawn while editing) at the side, below 992 in one column in that
  * order, and a phone's are one ruled list, its basic section left out while reading (the page's card says both). Read, the
- * address and the note are the text under their titles, a missing value "—" from 768 and the words "Chưa có thông tin" on a
- * phone. The save bar stands at the foot while a box differs from what the form was drawn from, counting the changes, and its
+ * address and the note are the text under their titles, a section with nothing the words "Chưa có thông tin" at every width. The save bar stands at the foot while a box differs from what the form was drawn from, counting the changes, and its
  * undo is `onUndo`. A refusal stays under its box after a try.
  */
 export function CustomerForm({
@@ -169,7 +169,7 @@ export function CustomerForm({
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
-  // Read at any width, a section with nothing is left out, and the head already says the name and the code.
+  // Read at any width, a section with nothing says "Chưa có thông tin" (the head already says the name and the code).
   const lean = !editing;
   const text = (value: string) => (
     <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{value}</Text>
@@ -210,122 +210,124 @@ export function CustomerForm({
       </FieldPair>
     </SectionCard>
   );
-  const contacts =
-    lean && phone === '' ? null : (
-      <SectionCard
-        fold="contacts"
-        once
-        icon={<IconAddressBook size={ICON_SIZES.inline} />}
-        title={t('lists.customers.contacts')}
-        line={phoneShown(phone)}
-        call={callOf(phone, t)}
-      >
-        {editing ? (
-          <PhoneInput
-            label={t('lists.columns.phone')}
-            value={phone}
-            onChange={setPhone}
-            showError={tried}
+  const contacts = (
+    <SectionCard
+      fold="contacts"
+      once
+      icon={<IconAddressBook size={ICON_SIZES.inline} />}
+      title={t('lists.customers.contacts')}
+      line={phoneShown(phone)}
+      call={callOf(phone, t)}
+    >
+      {editing ? (
+        <PhoneInput
+          label={t('lists.columns.phone')}
+          value={phone}
+          onChange={setPhone}
+          showError={tried}
+        />
+      ) : phone === '' ? (
+        <NothingYet />
+      ) : (
+        <DetailField label={t('lists.columns.phone')}>
+          <PhoneText phone={phone} />
+        </DetailField>
+      )}
+    </SectionCard>
+  );
+  const where = (
+    <SectionCard
+      fold="address"
+      once
+      icon={<IconMapPin size={ICON_SIZES.inline} />}
+      title={t('lists.customers.address')}
+      line={address}
+    >
+      {editing ? (
+        <Stack gap="sm">
+          <TextInput
+            aria-label={t('lists.columns.address')}
+            maxLength={ADDRESS_MAX}
+            value={address}
+            onChange={(event) => setAddress(event.currentTarget.value)}
           />
-        ) : (
-          <DetailField label={t('lists.columns.phone')}>
-            <PhoneText phone={phone} />
-          </DetailField>
-        )}
-      </SectionCard>
-    );
-  const where =
-    lean && address === '' && book.length === 0 ? null : (
-      <SectionCard
-        fold="address"
-        once
-        icon={<IconMapPin size={ICON_SIZES.inline} />}
-        title={t('lists.customers.address')}
-        line={address}
-      >
-        {editing ? (
-          <Stack gap="sm">
-            <TextInput
-              aria-label={t('lists.columns.address')}
-              maxLength={ADDRESS_MAX}
-              value={address}
-              onChange={(event) => setAddress(event.currentTarget.value)}
-            />
-            <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} />
-            {book.map((place) => (
-              <Stack key={place.id} gap="xs">
-                <TextInput
-                  aria-label={t('places.address')}
-                  placeholder={t('places.address')}
-                  maxLength={ADDRESS_MAX}
-                  value={place.address}
-                  onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
-                />
-                <MapBox
-                  label={t('places.link')}
-                  value={place.mapUrl}
-                  onChange={(value) => changeBook(place.id, { mapUrl: value })}
-                  tried={tried}
-                />
-                <ActionButton
-                  meaning="quiet"
-                  onClick={() => setBook(book.filter(({ id }) => id !== place.id))}
-                >
-                  {t('places.remove')}
-                </ActionButton>
-              </Stack>
-            ))}
-            {book.length < ADDRESSES_MAX && (
+          <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} />
+          {book.map((place) => (
+            <Stack key={place.id} gap="xs">
+              <TextInput
+                aria-label={t('places.address')}
+                placeholder={t('places.address')}
+                maxLength={ADDRESS_MAX}
+                value={place.address}
+                onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
+              />
+              <MapBox
+                label={t('places.link')}
+                value={place.mapUrl}
+                onChange={(value) => changeBook(place.id, { mapUrl: value })}
+                tried={tried}
+              />
               <ActionButton
-                meaning="other"
-                onClick={() => setBook([...book, { id: newId(), address: '', mapUrl: '' }])}
+                meaning="quiet"
+                onClick={() => setBook(book.filter(({ id }) => id !== place.id))}
               >
-                {t('places.add')}
+                {t('places.remove')}
               </ActionButton>
-            )}
-          </Stack>
-        ) : (
-          // the section's title says it is the address: its text stands under it with no label of its own
-          <Stack gap="sm">
-            {address !== '' && (
-              <>
-                {text(address)}
-                {mapUrl !== '' && <MapLink url={mapUrl} />}
-              </>
-            )}
-            {book.map((place) => (
-              <Stack key={place.id} gap={0}>
-                {text(place.address)}
-                {place.mapUrl !== '' && <MapLink url={place.mapUrl} />}
-              </Stack>
-            ))}
-          </Stack>
-        )}
-      </SectionCard>
-    );
-  const notes =
-    lean && note === '' ? null : (
-      <SectionCard
-        fold="note"
-        once
-        icon={<IconNote size={ICON_SIZES.inline} />}
-        title={t('lists.customers.note')}
-        line={noteLine}
-      >
-        {editing ? (
-          <Textarea
-            aria-label={t('lists.customers.note')}
-            rows={4}
-            value={note}
-            onChange={(event) => setNote(event.currentTarget.value)}
-          />
-        ) : (
-          text(note)
-        )}
-      </SectionCard>
-    );
+            </Stack>
+          ))}
+          {book.length < ADDRESSES_MAX && (
+            <ActionButton
+              meaning="other"
+              onClick={() => setBook([...book, { id: newId(), address: '', mapUrl: '' }])}
+            >
+              {t('places.add')}
+            </ActionButton>
+          )}
+        </Stack>
+      ) : (
+        // the section's title says it is the address: its text stands under it with no label of its own
+        <Stack gap="sm">
+          {address === '' && book.length === 0 && <NothingYet />}
+          {address !== '' && (
+            <>
+              {text(address)}
+              {mapUrl !== '' && <MapLink url={mapUrl} />}
+            </>
+          )}
+          {book.map((place) => (
+            <Stack key={place.id} gap={0}>
+              {text(place.address)}
+              {place.mapUrl !== '' && <MapLink url={place.mapUrl} />}
+            </Stack>
+          ))}
+        </Stack>
+      )}
+    </SectionCard>
+  );
+  const notes = (
+    <SectionCard
+      fold="note"
+      once
+      icon={<IconNote size={ICON_SIZES.inline} />}
+      title={t('lists.customers.note')}
+      line={noteLine}
+    >
+      {editing ? (
+        <Textarea
+          aria-label={t('lists.customers.note')}
+          rows={4}
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      ) : note === '' ? (
+        <NothingYet />
+      ) : (
+        text(note)
+      )}
+    </SectionCard>
+  );
 
-  const ownCard = fields.length > 0 && !(lean && fields.every(({ key }) => !own[key])) && (
+  const ownCard = fields.length > 0 && (
     <OwnFieldsCard
       title={t('person.ownFields')}
       fields={fields}
