@@ -138,6 +138,8 @@ export function OrdersPage(page: PageProps) {
   });
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
+  // On a phone the status chips give way while the drawer holds a filter other than the status (the chips' own press sets the status, and they must stay to be pressed again); "Bỏ lọc" brings them back. A search alone keeps them.
+  const drawerFiltered = filters.some(({ key, set }) => set && key !== 'status');
   const narrowing = useListNarrowing({
     list: state,
     words: {
@@ -441,7 +443,7 @@ export function OrdersPage(page: PageProps) {
                 narrow={state.narrow}
               />
             )}
-            {!nobody && (
+            {!nobody && !drawerFiltered && (
               <OrderChips
                 all={{ label: t('orders.chipAll'), count: countWith({ status: [] }) }}
                 chips={chips}

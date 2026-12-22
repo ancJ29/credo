@@ -275,4 +275,27 @@ describe('the orders’ marks and filters', () => {
     await waitFor(() => expect(phoneRows()).toHaveLength(all));
     expect(address()).toBe('');
   });
+  it('ui-filtered-chips: on a phone the status chips are gone while the drawer holds a filter, back after “Clear filters”, and a search alone keeps them', async () => {
+    atWidth('phone');
+    drawn('/orders', NEXT_DAY);
+    await screen.findByRole('link', { name: new RegExp(ord(16)) }, SLOW);
+    const chips = () => screen.queryByRole('group', { name: words.orders.chipsLabel });
+    expect(chips()).not.toBeNull();
+
+    await user.type(screen.getByRole('textbox', { name: words.staff.search }), 'DH');
+    await waitFor(() => expect(address()).not.toBe(''));
+    expect(chips()).not.toBeNull();
+    await user.clear(screen.getByRole('textbox', { name: words.staff.search }));
+    await waitFor(() => expect(address()).toBe(''));
+
+    await drawer();
+    await user.click(screen.getByRole('checkbox', { name: words.orders.onlyLate }));
+    await user.click(await show(3));
+    await waitFor(() => expect(chips()).toBeNull());
+
+    await drawer();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await user.click(await screen.findByRole('button', { name: /^Show \d+/ }));
+    await waitFor(() => expect(chips()).not.toBeNull());
+  });
 });
