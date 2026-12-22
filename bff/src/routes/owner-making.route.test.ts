@@ -11,6 +11,7 @@ import {
   newestOf,
   PERSON_KIND,
   NO_SWITCHES,
+  STARTING_SHOWN,
   STARTING_SWITCHES,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -102,6 +103,7 @@ describe('The operator’s create makes her the first person', () => {
 
     expect((await partOf(t.client, c.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
     expect(STARTING_SWITCHES).toMatchObject({ avatar: true, address: false });
+    expect((await partOf(t.client, c.id, 'settings-shown'))?.record).toEqual(STARTING_SHOWN);
   });
 
   it('starts a company made with the base layer alone with every item off and no first setup asked', async () => {

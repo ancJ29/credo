@@ -60,9 +60,19 @@ const CONFIG = {
   description: '',
 };
 
-const ALL = { branding: true, languages: true, staff: true, customers: true, products: true };
-const NO_STAFF = { branding: true, languages: true, staff: false, customers: true, products: true };
-const NONE = { branding: false, languages: false, staff: false, customers: false, products: false };
+const ALL = {
+  branding: true,
+  languages: true,
+  staff: true,
+  customers: true,
+  orders: true,
+  deliveries: true,
+  products: true,
+  prices: true,
+  flow: true,
+};
+const NO_STAFF = { ...ALL, staff: false };
+const NONE = Object.fromEntries(Object.keys(ALL).map((group) => [group, false])) as typeof ALL;
 
 describe('credo’s operator reads and saves the groups of its Settings a company is shown', () => {
   it('reads a company with no record as shown every group, with no tag', async () => {
@@ -87,10 +97,26 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
     expect(clientSettingsShownReplySchema.parse(again.json()).shown).toEqual(NONE);
   });
 
-  it('refuses a body that leaves a group out', async () => {
+  it('takes the ticks a body names and keeps the others as stored, or as read where none were stored', async () => {
     const t = await setup();
-    const saved = await t.call('PUT', { payload: { shown: { staff: false }, version: null } });
-    expect(saved.statusCode).toBe(400);
+    // A page left open across a release names five of the nine: the four it never showed stay open.
+    const first = await t.call('PUT', { payload: { shown: { staff: false }, version: null } });
+    expect(first.statusCode).toBe(200);
+    const doc = clientSettingsShownReplySchema.parse(first.json());
+    expect(doc.shown).toEqual(NO_STAFF);
+    const second = await t.call('PUT', {
+      payload: { shown: { flow: false, prices: false }, version: doc.version },
+    });
+    expect(clientSettingsShownReplySchema.parse(second.json()).shown).toEqual({
+      ...NO_STAFF,
+      flow: false,
+      prices: false,
+    });
+    expect((await partOf(t.client, t.id, 'settings-shown'))?.record).toEqual({
+      ...NO_STAFF,
+      flow: false,
+      prices: false,
+    });
   });
 
   it('answers 409 with the groups as they are now to a save over an old tag, or none where one is kept, and stores nothing', async () => {
@@ -149,7 +175,7 @@ describe('credo’s operator reads and saves the groups of its Settings a compan
     expect((await t.call('GET', { code: 'Not A Code' })).statusCode).toBe(400);
     expect((await t.call('GET', { code: 'nobody-here' })).statusCode).toBe(404);
     for (const payload of [
-      { shown: { ...ALL, orders: true }, version: null },
+      { shown: { ...ALL, billing: true }, version: null },
       { shown: { branding: 'yes' }, version: null },
       { shown: ALL, version: 'v1' },
       { shown: ALL, version: '' },

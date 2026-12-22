@@ -10,7 +10,11 @@ const SHOWN = {
   languages: false,
   staff: true,
   customers: true,
+  orders: false,
+  deliveries: true,
   products: true,
+  prices: false,
+  flow: true,
 };
 const METHODS = { code: true, email: false, qr: true, passkey: false };
 
