@@ -20,6 +20,27 @@ describe('PageTabs', () => {
     expect(screen.queryByText('First panel')).toBeNull();
   });
 
+  it('draws a count as a pill after a tab’s name, and a tab without one as its name alone', () => {
+    draw(
+      <PageTabs
+        tabs={[
+          { ...tabs[0], count: 0 },
+          { ...tabs[1], count: 12 },
+          { value: 'three', label: 'Three', panel: <p>Third panel</p> },
+        ]}
+        value="one"
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'One0',
+      'Two12',
+      'Three',
+    ]);
+    expect(screen.getByRole('tab', { name: 'Three' }).querySelector('[class*="pill"]')).toBeNull();
+  });
+
   it('says which tab was pressed and holds nothing itself, then draws the panel the screen opens', async () => {
     const onChange = vi.fn();
     const Screen = () => {

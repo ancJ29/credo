@@ -2222,8 +2222,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SideSwitch.test.tsx' },
-      followed: { item: 651 },
-      used: true,
+      followed: 'yes',
     },
     {
       part: 'RightsBox',
@@ -2420,7 +2419,7 @@ export const GUIDELINE: {
         {
           prop: 'tabs',
           is: 'content',
-          line: 'The tabs: each its name, its words and what it shows when open.',
+          line: 'The tabs: each its name, its words, what it shows when open and, where it has one, its count.',
         },
         { prop: 'value', is: 'content', line: 'The tab that is open; the screen holds it.' },
         { prop: 'onChange', is: 'content', line: 'What the screen does when another is pressed.' },
@@ -2435,9 +2434,11 @@ export const GUIDELINE: {
         'Its line: the names at the start over a rule, in semibold, the open one marked by an underline and its name in the brand’s text colour (the theme’s, for every Tabs).',
         'Its panels: only the open one is drawn, so what a panel reads, it reads when its tab opens.',
         'Its row: the names stand in one row where they fit; where they do not, they wrap onto the next row, each whole, and never scroll sideways.',
+        'A tab’s count: a small pill after its name (the open tab’s on the brand’s colour); a tab with none is its name alone, as before.',
       ],
       states: [
         { name: 'First open', line: 'The first tab marked, its panel under the line.' },
+        { name: 'With counts', line: 'Each tab’s count as a pill after its name.' },
         { name: 'Another open', line: 'A later tab marked, its panel under the line.' },
         {
           name: 'On a phone',
@@ -2645,26 +2646,26 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Trễ”, the danger’s solid, a clock with a mark) or `urgent` (“Gấp”, the warning’s solid, a bolt). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Trễ”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
         },
       ],
       decides: [
         {
-          what: 'Its ground, the solid of the danger’s or the warning’s colour; its words are white.',
+          what: 'Its ground: the late mark’s amber, of the warning’s hue (dark words), or the danger’s solid (white words).',
           from: [
-            { table: 'TONES', key: 'danger' },
             { table: 'TONES', key: 'warning' },
+            { table: 'TONES', key: 'danger' },
           ],
         },
       ],
       fixes: [
-        'Its look: a solid pill with white words at weight 700 and an icon before them, never the pale badge of a status; it is not a status, so it never stands in `StatusBadge`’s place.',
+        'Its look: a solid pill with its words at weight 700 and an icon before them, never the pale badge of a status; it is not a status, so it never stands in `StatusBadge`’s place.',
         'Its place: before the number on a phone’s row, after the badge in a table, at the right of the number on a page; a late mark exists only on a waiting note.',
         'Its words are never cut: one line at every width.',
       ],
       states: [
-        { name: 'Late', line: 'A waiting note past its day: “Trễ” on the danger’s solid.' },
-        { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the warning’s solid.' },
+        { name: 'Late', line: 'A waiting note past its day: “Trễ” on amber.' },
+        { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the danger’s solid.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',

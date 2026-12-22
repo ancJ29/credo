@@ -1845,7 +1845,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status\'s pale badge. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
     props: "kind: 'late' | 'urgent'",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
@@ -3369,7 +3369,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageTabs',
     kind: 'Navigation',
     description:
-      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. It holds nothing: the screen says which tab is open.',
+      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. A tab may carry a count, drawn as a small pill after its name (the open tab’s on the brand’s colour); without one a tab is its name alone. It holds nothing: the screen says which tab is open.',
     props: 'tabs: readonly PageTab[] · value: string · onChange: (value: string) => void',
     useWhen: ['A record’s page holds more than its profile: sign-in, permissions, history.'],
     dontUseWhen: [
