@@ -307,4 +307,38 @@ describe('the copy of the stock', () => {
     const { moved } = await movedOf(storage, held, 'b1');
     expect(Object.keys(moved)).toEqual(['products']);
   });
+
+  it('is read as empty, under the tag and a mark, where it is not sent to the person, by the copy and by the minute’s ask, and no list is read for it', async () => {
+    const { storage } = await madeCompany();
+    const asking = { storage, log: { info: () => undefined } };
+    await change(asking, STOCK_LIST, () => ({
+      put: [{ id: 'p1', hand: 2_500, held: 0 }],
+      answer: null,
+    }));
+    const kept = (name: string) => name === 'stock';
+    const whole = await copyNow(storage, 'stock', 'b1');
+    const bare = await copyNow(storage, 'stock', 'b1', undefined, 'prices', (name) => !kept(name));
+    expect(bare.version).toBe(`${whole.version}.w`);
+    expect(await bare.data()).toEqual({ records: [] });
+    // the other copies are the same for the person
+    const people = await copyNow(
+      storage,
+      'customers',
+      'b1',
+      undefined,
+      'prices',
+      (name) => !kept(name),
+    );
+    expect(people.version).toBe((await copyNow(storage, 'customers', 'b1')).version);
+
+    const sent = (name: string) => !kept(name);
+    const first = await movedOf(storage, { stock: '' }, 'b1', undefined, 'prices', sent);
+    expect(first.moved).toEqual({ stock: { version: bare.version, data: { records: [] } } });
+    expect(
+      (await movedOf(storage, { stock: bare.version }, 'b1', undefined, 'prices', sent)).moved,
+    ).toEqual({});
+    // held at the tag the right gave: the list comes again, read as empty
+    const taken = await movedOf(storage, { stock: whole.version }, 'b1', undefined, 'prices', sent);
+    expect(taken.moved.stock?.version).toBe(bare.version);
+  });
 });

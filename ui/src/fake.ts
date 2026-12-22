@@ -1,9 +1,12 @@
 import {
   heldTagFor,
+  copySentTo,
   markedVersion,
   type PriceSight,
   priceSightOf,
+  WITHHELD_DATA,
   withheldFrom,
+  withheldVersion,
   confirmOptionsRequestSchema,
   foldGoods,
   holdsOfProduct,
@@ -2931,10 +2934,14 @@ export function createFakeApi({
         for (const name of Object.keys(held) as CopyName[]) {
           const read = now(name) as { version: string; data: object };
           // The lists that hold money are told by a version that names the person's sight.
-          const version = PRICED_COPIES.has(copyPartsOf(name).kind)
+          const marked = PRICED_COPIES.has(copyPartsOf(name).kind)
             ? markedVersion(read.version, sight)
             : read.version;
-          if (held[name] !== version) moved[name] = { version, data: read.data };
+          // A copy kept from the person is read as empty, under a version that says so.
+          const kept = !copySentTo(name, signedInUser(handle));
+          const version = kept ? withheldVersion(marked) : marked;
+          if (held[name] !== version)
+            moved[name] = { version, data: kept ? WITHHELD_DATA : read.data };
         }
         return { moved, user: signedInUser(handle) };
       }),
@@ -3121,7 +3128,16 @@ export function createFakeApi({
 
     productsCopy: (held) => call('productsCopy', () => sentFor(held, (tag) => products.copy(tag))),
 
-    stockCopy: (held) => call('stockCopy', () => stock.copy(held)),
+    stockCopy: (held) =>
+      call('stockCopy', () => {
+        const handle = device.authId();
+        // Kept from a person who may not see products: the list read as empty, under a version that says so.
+        if (!handle || copySentTo('stock', signedInUser(handle))) return stock.copy(held);
+        const version = withheldVersion(stock.version());
+        return held !== '' && held === version
+          ? { changed: false as const, version }
+          : { changed: true as const, version, data: structuredClone(WITHHELD_DATA) };
+      }),
 
     listFieldsCopy: (held) => call('listFieldsCopy', () => listFields.copy(held)),
 

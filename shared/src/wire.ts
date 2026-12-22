@@ -358,8 +358,9 @@ export const STAFF_COPY_TAGS = 5;
  * back end's build: `<tag>.<tag>.….<build>`. */
 const copyVersionSchema = tagSchema
   .or(
-    // A list made for a person who is not sent every price: its tag and the sight's letter (`PRICE_MARKS`).
-    z.string().regex(new RegExp(`^${ULID.source.slice(1, -1)}\\.[cn]$`), 'a version'),
+    // A list made for a person who is not sent every price or the copy itself: its tag, the sight's letter
+    // (`PRICE_MARKS`) and the letter of a copy read as empty (`WITHHELD_MARK`), each after a dot.
+    z.string().regex(new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.w)?$`), 'a version'),
   )
   .or(
     z
