@@ -8,7 +8,7 @@ import {
   type SettingsShown,
   type TenantConfig,
 } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   type ComponentProps,
@@ -23,7 +23,7 @@ import { SaveMessage } from '../components/organisms/SaveMessage';
 import { BackLink } from '../components/atoms/BackLink';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { PageState } from '../components/organisms/PageState';
-import { TONES, WEIGHTS } from '../design-system/tokens';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { drawSvg, makeIcon as makeIconReal, type MadeIcon } from '../icons';
 import type { SetEnd, SetPicture } from '../groupPage';
 import {
@@ -264,9 +264,7 @@ function SettingsForm({
   }
   const back = head?.back ?? sectionBack;
   const savedMark = outcome === 'saved' && (
-    <Text role="status" fw={WEIGHTS.label} c={TONES.success}>
-      {t('settings.savedMark')}
-    </Text>
+    <FormMessage kind="saved">{t('settings.savedMark')}</FormMessage>
   );
   // On a phone Branding's preview is the title row's one act: where the row has a way back the saved mark goes under it, else the act stands beside the mark.
   const previewAct = phone && found.id === 'branding' && <PreviewAct onOpen={openPreview} />;

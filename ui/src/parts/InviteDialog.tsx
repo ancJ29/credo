@@ -1,13 +1,14 @@
 import { type Employee, INVITE_DAYS, notNamed } from '@credo/shared';
-import { Group, Stack, Text, Textarea } from '@mantine/core';
+import { Stack, Textarea } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Fold } from '../components/atoms/Fold';
 import { CopyCard } from '../components/molecules/CopyText';
+import { NoteBlock } from '../components/molecules/NoteBlock';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageState } from '../components/organisms/PageState';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
+import { ICON_SIZES } from '../design-system/tokens';
 import { type PageProps, useLoad } from '../page';
 import { personLine, spokenName } from '../staffNames';
 
@@ -118,13 +119,9 @@ export function InviteDialog({
               minRows={3}
               onFocus={(event) => event.currentTarget.select()}
             />
-            <Group gap="xs" wrap="nowrap" align="flex-start" w="100%">
-              <IconInfoCircle size={ICON_SIZES.button} style={{ flexShrink: 0, marginTop: 2 }} />
-              <Text {...TYPE.caption} flex={1} miw={0}>
-                {t('invite.once', { days: INVITE_DAYS })}
-                {added ? '' : ` ${t('invite.others', { name })}`}
-              </Text>
-            </Group>
+            <NoteBlock icon={<IconInfoCircle size={ICON_SIZES.button} />}>
+              {`${t('invite.once', { days: INVITE_DAYS })}${added ? '' : ` ${t('invite.others', { name })}`}`}
+            </NoteBlock>
           </>
         )}
         {added?.password != null && (

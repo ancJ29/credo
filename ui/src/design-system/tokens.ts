@@ -55,6 +55,10 @@ export const WIDTHS = {
   popover: 280,
   /** The filter bar's popover where it holds ranges: two columns, as wide as the page allows less its margins. */
   popoverTwo: 720,
+  /** The browser-tab sample of the icon preview: the tab's chip. */
+  iconTab: 220,
+  /** The home-screen sample of the icon preview: the tile under which the name is cut at one line. */
+  iconHome: 80,
 } as const;
 
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */

@@ -1,5 +1,5 @@
 import { INVITE_DAYS, type UserView } from '@credo/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -68,6 +68,12 @@ describe('InviteDialog', () => {
       screen.getByText(new RegExp(`${words.invite.once.replace('{{days}}', String(INVITE_DAYS))}`)),
     ).toBeTruthy();
     expect(screen.getByText(/sẽ bị đăng xuất khỏi các thiết bị khác/)).toBeTruthy();
+  });
+
+  it('says the life of the link in the note block, as every note is drawn', async () => {
+    setup();
+    await box();
+    expect(within(screen.getByTestId('note-block')).getByText(/sẽ bị đăng xuất/)).toBeTruthy();
   });
 
   it('invites a person not named yet as "you", never by the code, which greets nobody', async () => {
