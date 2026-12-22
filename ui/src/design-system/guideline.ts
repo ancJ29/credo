@@ -822,6 +822,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'The icon the company gave the status the act moves to, one of the six by name: it is drawn before the words of a coloured main or another; none draws no icon.',
         },
+        {
+          prop: 'opens',
+          is: 'meaning',
+          line: 'That its press opens a dialog, which a screen reader is told (a quiet act that opens a sheet); a status’s own look does not take it.',
+        },
       ],
       decides: [
         {
@@ -4115,11 +4120,6 @@ export const GUIDELINE: {
           line: 'A line under the name that says what the section holds.',
         },
         {
-          prop: 'beside',
-          is: 'meaning',
-          line: 'That the line sits beside the title where the width allows, not under it.',
-        },
-        {
           prop: 'split',
           is: 'meaning',
           line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page of a settings group.',
@@ -4140,12 +4140,11 @@ export const GUIDELINE: {
       fixes: [
         'Its title: a level-3 heading at 16 px; its line dimmed and small.',
         'No border or card around it: the page puts a hairline between sections.',
-        'Its line beside the title from a tablet’s width, under it on a phone.',
+        'Its line under the title, close to it.',
       ],
       states: [
         { name: 'Title only', line: 'The name over what the section holds.' },
         { name: 'With a line', line: 'The name with its line under it.' },
-        { name: 'With a line beside', line: 'The line beside the name where the width allows.' },
         {
           name: 'Two columns',
           line: 'The name and its line at the left, what the section holds at the right, from 1280.',

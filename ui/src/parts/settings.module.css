@@ -4,16 +4,22 @@
   padding-top: var(--mantine-spacing-lg);
 }
 
-/* A group with a preview: the form fills, and the preview stands beside it from 768, 280 px at a tablet's width and 300 px from 1280, sticky; on a phone there is none on the page (it opens from the title row). */
+/* A group with a preview: the form fills, and the preview stands beside it, sticky, where the page's own column is wide enough for both (45 rem: 280 px, and from 60 rem 300 px); below that it stands above the form, and on a phone it opens from the title row. The column's width is asked, never the window's: an open side menu narrows the column, and the form is never squeezed beside the preview. */
+.frame {
+  container-type: inline-size;
+}
+
 .group {
   display: grid;
   gap: var(--mantine-spacing-lg);
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'cards';
+  grid-template-areas:
+    'preview'
+    'cards';
   align-items: start;
 }
 
-@media (--from-tablet) {
+@container (min-width: 45rem) {
   .group {
     grid-template-columns: minmax(0, 1fr) 280px;
     grid-template-areas: 'cards preview';
@@ -25,7 +31,7 @@
   }
 }
 
-@media (--from-pc) {
+@container (min-width: 60rem) {
   .group {
     grid-template-columns: minmax(0, 1fr) 300px;
   }

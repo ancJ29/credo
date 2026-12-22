@@ -1,9 +1,8 @@
 import { Drawer, Group, Text, Title } from '@mantine/core';
-import { IconEye } from '@tabler/icons-react';
 import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconAction } from '../components/atoms/IconAction';
-import { ICON_SIZES, TYPE, WEIGHTS } from '../design-system/tokens';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { TYPE, WEIGHTS } from '../design-system/tokens';
 import { BrandPreview } from './BrandPreview';
 import { IconPreview } from './IconPreview';
 import classes from './settings.module.css';
@@ -14,17 +13,13 @@ export const PreviewSheet = createContext<{ opened: boolean; close: () => void }
   undefined,
 );
 
-/** The phone's way to the preview: its icon in the page's title row, named "Preview", opening the drawer `BrandingPreview` draws. */
+/** The phone's way to the preview: its words "Preview" as a quiet act in the page's title row, saying it opens the dialog `BrandingPreview` draws as a drawer. */
 export function PreviewAct({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   return (
-    <IconAction
-      accent
-      opens="dialog"
-      label={t('settings.preview')}
-      icon={<IconEye size={ICON_SIZES.bar} aria-hidden />}
-      onClick={onOpen}
-    />
+    <ActionButton meaning="quiet" opens="dialog" onClick={onOpen}>
+      {t('settings.preview')}
+    </ActionButton>
   );
 }
 

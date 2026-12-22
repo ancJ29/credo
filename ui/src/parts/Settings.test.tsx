@@ -58,15 +58,13 @@ const field = (label: string) => screen.getByText(label, { selector: 'p' }).pare
 describe('Settings under another screen’s head', () => {
   const head = {
     title: 'Hoa Sen › Branding',
-    subtitle: 'Saved in the root’s place',
     back: { href: '/operator/clients/hoa-sen', children: 'Hoa Sen' },
   };
 
-  it('draws its title, line and way back in place of the group’s name and the way back to Settings, while it loads too', () => {
+  it('draws its title and way back in place of the group’s name and the way back to Settings, while it loads too', () => {
     const { unmount } = draw(<Settings {...props({ head })} />);
 
     expect(screen.getByRole('heading', { name: head.title })).toBeTruthy();
-    expect(screen.getByText(head.subtitle)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Hoa Sen' }).getAttribute('href')).toBe(head.back.href);
     expect(screen.queryByRole('link', { name: words.title })).toBeNull();
     expect(screen.queryByRole('heading', { name: words.group.branding.name })).toBeNull();

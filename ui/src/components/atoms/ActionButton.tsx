@@ -160,6 +160,7 @@ export function ActionButton({
   visibleFrom,
   actColour,
   actIcon,
+  opens,
 }: {
   meaning: 'main' | 'other' | 'quiet' | 'danger' | 'plain';
   children: string;
@@ -175,6 +176,8 @@ export function ActionButton({
   visibleFrom?: 'sm' | 'lg';
   actColour?: FlowColour;
   actIcon?: FlowIcon;
+  /** That its press opens a dialog (the page's own sheet), which a screen reader is told; for the looks that are not a status's. */
+  opens?: 'dialog';
 }) {
   const sized = useSizedIcon();
   const inRowOnPhone = useContext(InRowOnPhone);
@@ -215,6 +218,7 @@ export function ActionButton({
     disabled,
     leftSection: sized(icon),
     'aria-label': label,
+    'aria-haspopup': opens,
     'data-meaning': meaning,
     visibleFrom,
   } as const;

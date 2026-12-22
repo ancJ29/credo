@@ -21,7 +21,7 @@ export type DocumentOutcome =
   'saved' | 'failed' | 'refused' | 'conflict' | 'invalidNumbering' | null;
 
 /** The page's own title and way back. */
-type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back' | 'tag'>;
+type Head = Pick<ComponentProps<typeof PageHeader>, 'title' | 'back' | 'tag'>;
 
 /**
  * The one settings page of how a code is made, for orders and for delivery requests alike: the prefix and the
@@ -84,7 +84,7 @@ export function DocumentSettings({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        <PageHeader title={head.title} subtitle={head.subtitle} back={head.back} tag={head.tag} />
+        <PageHeader title={head.title} back={head.back} tag={head.tag} />
         <CopyFailed failed={stale} />
         <SaveMessage
           outcome={outcome === 'invalidNumbering' ? null : outcome}

@@ -15,28 +15,16 @@ describe('SettingsSection', () => {
     const section = heading.closest('section');
     expect(section?.textContent).toContain('Inside');
     expect(section?.querySelector('p.mantine-Text-root')).toBeNull();
-    expect(heading.parentElement?.getAttribute('data-beside')).toBeNull();
   });
 
-  it('draws its line dimmed under the title, and marks the head `beside` only when asked', () => {
-    const plain = draw(
+  it('draws its line dimmed under the title', () => {
+    draw(
       <SettingsSection title="Numbering" line="How numbers are written">
         <p>Inside</p>
       </SettingsSection>,
     );
     const line = screen.getByText('How numbers are written');
     expect(line.getAttribute('style')).toContain('dimmed');
-    expect(line.parentElement?.getAttribute('data-beside')).toBeNull();
-    plain.unmount();
-
-    draw(
-      <SettingsSection title="Numbering" line="How numbers are written" beside>
-        <p>Inside</p>
-      </SettingsSection>,
-    );
-    expect(
-      screen.getByText('How numbers are written').parentElement?.getAttribute('data-beside'),
-    ).toBe('true');
   });
 
   it('marks the section `split` only when asked, its head and its body the two areas of the grid', () => {

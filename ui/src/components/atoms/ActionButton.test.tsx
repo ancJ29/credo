@@ -272,6 +272,22 @@ describe('ActionButton', () => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
 
+  it('an act that opens a dialog says so, and without it says nothing', () => {
+    draw(
+      <>
+        <ActionButton meaning="quiet" opens="dialog">
+          Preview
+        </ActionButton>
+        <ActionButton meaning="quiet">Plain</ActionButton>
+      </>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Preview' }).getAttribute('aria-haspopup')).toBe(
+      'dialog',
+    );
+    expect(screen.getByRole('button', { name: 'Plain' }).hasAttribute('aria-haspopup')).toBe(false);
+  });
+
   it('every take the contract gains is a content or a meaning, never a style', () => {
     const { takes } = GUIDELINE.contracts.find((contract) => contract.part === 'ActionButton')!;
     expect(takes.map(({ prop, is }) => `${prop}:${is}`)).toEqual([
@@ -289,6 +305,7 @@ describe('ActionButton', () => {
       'visibleFrom:meaning',
       'actColour:content',
       'actIcon:meaning',
+      'opens:meaning',
     ]);
   });
 

@@ -52,7 +52,9 @@ function GroupRow({
       icon={group.icon}
       line={isSaved(group) ? group.summary(config, t) : undefined}
       swatch={isSaved(group) && 'swatch' in group ? group.swatch(config) : undefined}
-      tag={isSaved(group) && unsaved ? <Tag>{t('settings.unsaved')}</Tag> : undefined}
+      tag={
+        isSaved(group) && unsaved ? <Tag meaning="warning">{t('settings.unsaved')}</Tag> : undefined
+      }
     >
       {t(`settings.group.${group.id}.name`)}
     </MenuRow>
