@@ -43,7 +43,9 @@ describe('the QR landing', () => {
     expect(
       screen.getByText(DICTIONARIES.vi.inviteSignIn.title.replace('{{company}}', 'Minh Phát')),
     ).toBeTruthy();
-    expect(screen.getByText(DICTIONARIES.vi.inviteSignIn.text)).toBeTruthy();
+    expect(screen.getByText(DICTIONARIES.vi.inviteSignIn.text).getAttribute('data-size')).toBe(
+      'sm',
+    );
     await userEvent.click(screen.getByRole('button', { name: DICTIONARIES.vi.inviteSignIn.enter }));
     expect(onEnter).toHaveBeenCalledTimes(1);
   });

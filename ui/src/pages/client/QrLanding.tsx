@@ -1,10 +1,11 @@
 import type { Language } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { PageState } from '../../components/organisms/PageState';
 import { useTranslation } from 'react-i18next';
 import type { Brand } from '../../brand';
 import { SignInFrame } from '../SignIn';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { Caption } from '../../components/atoms/Caption';
 
 type Props = {
   brand: Brand;
@@ -46,16 +47,14 @@ export function QrLanding({
       <Stack gap="md" align="center" ta="center" role="status">
         {status === 'ask' ? (
           <>
-            <Text c="dimmed">{t('inviteSignIn.text')}</Text>
+            <Caption>{t('inviteSignIn.text')}</Caption>
             <ActionButton meaning="main" onClick={onEnter}>
               {t('inviteSignIn.enter')}
             </ActionButton>
           </>
         ) : refused ? (
           <>
-            <Text c="dimmed">
-              {t(invite ? 'inviteSignIn.refusedText' : 'qrSignIn.refusedText')}
-            </Text>
+            <Caption>{t(invite ? 'inviteSignIn.refusedText' : 'qrSignIn.refusedText')}</Caption>
             <ActionButton meaning="main" onClick={onPassword}>
               {t('qrSignIn.password')}
             </ActionButton>
@@ -63,7 +62,7 @@ export function QrLanding({
         ) : (
           <>
             <PageState state="loading" />
-            <Text c="dimmed">{t('qrSignIn.busyText')}</Text>
+            <Caption>{t('qrSignIn.busyText')}</Caption>
           </>
         )}
       </Stack>

@@ -1,0 +1,22 @@
+/* The first setup's form: a department's line, its colour dot, and the line that stands where one was taken away. */
+.lined {
+  border-bottom: var(--credo-bar-line);
+}
+
+.undone {
+  min-height: 66px;
+}
+
+.dotBox {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.dot {
+  border-radius: 50%;
+}
+
+.ring {
+  border: 1.5px dashed var(--credo-border-strong);
+}
