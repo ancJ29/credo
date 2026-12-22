@@ -85,6 +85,7 @@ export const en = {
     passkey: 'Passkeys',
     profile: 'My profile',
     profileActs: 'Acts on my profile',
+    recent: 'Recent activity',
     textSize: 'Text size',
     textSizes: { normal: 'Normal', large: 'Large', larger: 'Larger' },
     version: 'Version {{commit}}',

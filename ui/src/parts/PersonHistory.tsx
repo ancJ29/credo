@@ -2,7 +2,6 @@ import {
   avatarLetters,
   type Language,
   type OwnAction,
-  type PersonAction,
   type Employee,
   notNamed,
   type PersonLine,
@@ -14,7 +13,7 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { ActList, type ActKind, type ActLine } from '../components/atoms/ActList';
+import { ActList, type ActLine } from '../components/atoms/ActList';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { FINGER_PRESS, RecordCode } from '../components/atoms/RecordCode';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -23,150 +22,7 @@ import { ICON_SIZES, PHONE_QUERY, PRESS_QUERY, TYPE } from '../design-system/tok
 import { dayOf, minuteOf, nearDay } from '../day';
 import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
-import { PERSONAL_WORDS } from '../sees';
-
-/** What each act reads as, in the dictionary. */
-const DID = {
-  'employee.create': 'history.did.create',
-  'employee.import': 'history.did.import',
-  'employee.save': 'history.did.save',
-  'employee.archive': 'history.did.archive',
-  'employee.restore': 'history.did.restore',
-  'employee.delete': 'history.did.delete',
-  'employee.password': 'history.did.password',
-  'employee.code': 'history.did.code',
-  'employee.photo': 'history.did.photo',
-  'employee.email': 'history.did.email',
-  'employee.qr': 'history.did.qr',
-  'employee.invite': 'history.did.invite',
-  'employee.passkey': 'history.did.passkey',
-  'employee.passkeyRemove': 'history.did.passkeyRemove',
-  'employee.passkeysRemove': 'history.did.passkeysRemove',
-} as const satisfies Record<PersonAction, string>;
-
-/** What each act of a person's own that is no act on a person reads as, in the dictionary. */
-const BY = {
-  'customer.save': 'history.by.customerSave',
-  'customer.create': 'history.by.customerCreate',
-  'customer.import': 'history.by.customerImport',
-  'customer.delete': 'history.by.customerDelete',
-  'product.save': 'history.by.productSave',
-  'product.create': 'history.by.productCreate',
-  'product.import': 'history.by.productImport',
-  'product.delete': 'history.by.productDelete',
-  'product.count': 'history.by.productCount',
-  'product.receive': 'history.by.productReceive',
-  'order.create': 'history.by.orderCreate',
-  'order.save': 'history.by.orderSave',
-  'order.confirm': 'history.by.orderConfirm',
-  'order.send': 'history.by.orderSend',
-  'order.cancel': 'history.by.orderCancel',
-  'order.reopen': 'history.by.orderReopen',
-  'order.status': 'history.by.orderStatus',
-  'order.received-back': 'history.by.orderReceivedBack',
-  'order.correct': 'history.by.orderCorrect',
-  'order.seen': 'history.by.orderSeen',
-  'order.urgent': 'history.by.orderUrgent',
-  'order.return': 'history.by.orderReturn',
-  'order.payment': 'history.by.orderPayment',
-  'order.paymentCancel': 'history.by.orderPaymentCancel',
-  'order.outside': 'history.by.orderOutside',
-  'order.outside-done': 'history.by.orderOutsideDone',
-  'order.delivered': 'history.by.orderDelivered',
-  'delivery.deliver': 'history.by.deliveryDeliver',
-  'delivery.cancel': 'history.by.deliveryCancel',
-  'delivery.day': 'history.by.deliveryDay',
-  'delivery.seen': 'history.by.deliverySeen',
-  'delivery.status': 'history.by.deliveryStatus',
-  'delivery.photo': 'history.by.deliveryPhoto',
-  'reconciliation.close': 'history.by.reconciliationClose',
-  'staff.setup': 'history.by.staffSetup',
-  'customer.setup': 'history.by.customerSetup',
-  'product.setup': 'history.by.productSetup',
-  'order.setup': 'history.by.orderSetup',
-  'delivery.setup': 'history.by.deliverySetup',
-  'flow.setup': 'history.by.flowSetup',
-  'config.save': 'history.by.configSave',
-  'config.picture': 'history.by.configPicture',
-} as const;
-
-/** What each act a person did reads as: an act on a person in the words of the other side. */
-const OWN = { ...DID, ...BY } as const satisfies Record<OwnAction, string>;
-
-/** What each field a save changed is called on the person's page. */
-const FIELD = {
-  name: 'person.name',
-  code: 'person.code',
-  shortName: 'person.shortName',
-  department: 'person.department',
-  position: 'person.position',
-  ...PERSONAL_WORDS,
-  phone: 'person.phone',
-  personalPhone: 'person.personalPhone',
-  note: 'person.note',
-  permissions: 'person.permissions',
-} as const;
-
-/** The kind of act, which picks the row's icon. */
-const KIND: Record<OwnAction, ActKind> = {
-  'employee.create': 'person',
-  'employee.import': 'person',
-  'employee.save': 'person',
-  'employee.archive': 'person',
-  'employee.restore': 'person',
-  'employee.delete': 'person',
-  'employee.password': 'key',
-  'employee.code': 'key',
-  'employee.photo': 'person',
-  'employee.email': 'key',
-  'employee.qr': 'key',
-  'employee.invite': 'key',
-  'employee.passkey': 'key',
-  'employee.passkeyRemove': 'key',
-  'employee.passkeysRemove': 'key',
-  'customer.save': 'customer',
-  'customer.create': 'customer',
-  'customer.import': 'customer',
-  'customer.delete': 'customer',
-  'product.save': 'product',
-  'product.create': 'product',
-  'product.import': 'product',
-  'product.delete': 'product',
-  'product.count': 'product',
-  'product.receive': 'product',
-  'order.create': 'order',
-  'order.save': 'order',
-  'order.confirm': 'order',
-  'order.send': 'order',
-  'order.cancel': 'order',
-  'order.reopen': 'order',
-  'order.status': 'order',
-  'order.received-back': 'order',
-  'order.correct': 'order',
-  'order.seen': 'order',
-  'order.urgent': 'order',
-  'order.return': 'order',
-  'order.payment': 'order',
-  'order.paymentCancel': 'order',
-  'order.outside': 'order',
-  'order.outside-done': 'order',
-  'order.delivered': 'order',
-  'delivery.deliver': 'delivery',
-  'delivery.cancel': 'delivery',
-  'delivery.day': 'delivery',
-  'delivery.seen': 'delivery',
-  'delivery.status': 'delivery',
-  'delivery.photo': 'delivery',
-  'reconciliation.close': 'delivery',
-  'staff.setup': 'setting',
-  'customer.setup': 'setting',
-  'product.setup': 'setting',
-  'order.setup': 'setting',
-  'delivery.setup': 'setting',
-  'flow.setup': 'setting',
-  'config.save': 'setting',
-  'config.picture': 'setting',
-};
+import { FIELD, KIND, OWN } from './actWords';
 
 /** The day a line falls on as its heading reads ("Today", "Yesterday", else the date in the language's own writing) and its time to the minute, drawn by the day's own words. */
 export function useStamp(today: string) {
@@ -268,7 +124,11 @@ type Row = {
   ref?: Ref;
 };
 
-function useRows(today: string) {
+/** Where a row's links lead where a page is not the person page's own: the page of a record an act was
+ * on (none to draw its code alone), and whether a person an act was on is a link. Absent, as the person page. */
+export type RowLinks = { ref?: (ref: Ref) => string | undefined; person?: boolean };
+
+export function useRows(today: string) {
   const { t } = useTranslation();
   const changedOf = useChanged();
   const stamp = useStamp(today);
@@ -276,7 +136,11 @@ function useRows(today: string) {
   const phone = useMatches(null, PHONE_QUERY);
   const known: Record<string, (typeof OWN)[OwnAction] | undefined> = OWN;
   // a line whose act this page has no word for (one a newer release added) is left out
-  return (rows: Row[], nameOf: (id: string) => Pick<Employee, 'name' | 'code'> | null): ActLine[] =>
+  return (
+    rows: Row[],
+    nameOf: (id: string) => Pick<Employee, 'name' | 'code'> | null,
+    links: RowLinks = {},
+  ): ActLine[] =>
     rows
       .filter((row) => known[row.action] !== undefined)
       .map((row) => {
@@ -285,14 +149,9 @@ function useRows(today: string) {
         const { day, time } = stamp(row.at);
         // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
         const gone = row.action === 'customer.delete' || row.action === 'product.delete';
-        const to =
-          row.by !== undefined
-            ? undefined
-            : name !== null
-              ? `/staff/${row.target}`
-              : row.ref !== undefined && !gone
-                ? pageOf(row.ref)
-                : undefined;
+        const personTo = links.person === false ? undefined : `/staff/${row.target}`;
+        const refTo = row.ref === undefined || gone ? undefined : (links.ref ?? pageOf)(row.ref);
+        const to = row.by !== undefined ? undefined : name !== null ? personTo : refTo;
         return {
           id: row.id,
           kind: KIND[row.action],
@@ -309,10 +168,10 @@ function useRows(today: string) {
                 word={t('history.for')}
                 name={name}
                 nameless={notNamed(found!)}
-                to={`/staff/${row.target}`}
+                to={personTo}
               />
             ) : row.ref !== undefined ? (
-              <RecordCode code={row.ref.code} to={phone || gone ? undefined : pageOf(row.ref)} />
+              <RecordCode code={row.ref.code} to={phone || gone ? undefined : refTo} />
             ) : undefined,
         };
       });

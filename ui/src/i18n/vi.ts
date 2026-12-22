@@ -86,6 +86,7 @@ export const vi: Dictionary = {
     passkey: 'Khóa truy cập',
     profile: 'Hồ sơ của tôi',
     profileActs: 'Thao tác với hồ sơ của tôi',
+    recent: 'Hoạt động gần đây',
     textSize: 'Cỡ chữ',
     version: 'Phiên bản {{commit}}',
     textSizes: { normal: 'Thường', large: 'Lớn', larger: 'Rất lớn' },

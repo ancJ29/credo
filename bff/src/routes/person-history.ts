@@ -3,18 +3,22 @@ import {
   ActivityError,
   employeeRoutes,
   HISTORY_PAGE,
+  OWN_ACTS,
   ownLineOf,
   personActorId,
   REF_SEES,
   personLineOf,
   type ReadEntry,
+  type OwnActsReply,
   type Ref,
+  ROUTES,
   type StaffSetup,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { personOf } from '../audit';
 import { HttpError, parse } from '../errors';
-import { guarded, right, whoOf } from '../guard';
+import { anyPerson, guarded, right, whoOf } from '../guard';
 import { readEmployee } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
 import { idOf } from './request';
@@ -78,24 +82,36 @@ function readOf<Line>(
       opens: (kind: Ref['kind']) => who.root || who.permissions[REF_SEES[kind]] === true,
       self: id,
     };
-    // A page of the log can hold no line the viewer's page shows (a driver's day closings are acts
-    // on them but not person acts): read on, a few pages at most, so a page holds lines or is the last.
-    const lines: Line[] = [];
-    // The oldest entry read, line or none: the log answers newest first, so it is the last of the last page.
-    let reached: string | undefined;
-    let next: string | null | undefined = after;
-    for (let read = 0; read < MAX_PAGES_READ; read += 1) {
-      const page = await readPage(next ?? undefined);
-      for (const entry of page.entries) {
-        const line = lineOf(entry, viewer);
-        if (line !== null) lines.push(line);
-      }
-      reached = page.entries.at(-1)?.createdAt ?? reached;
-      next = page.next;
-      if (lines.length > 0 || next === null) break;
-    }
-    return { lines, next: next ?? null, ...(reached === undefined ? {} : { reached }) };
+    return readLines(readPage, after, 1, (entry) => lineOf(entry, viewer));
   };
+}
+
+/**
+ * Pages of the log read until `want` lines are held or the log ends. A page of the log can hold no
+ * line the viewer's page shows (a driver's day closings are acts on them but not person acts): read
+ * on, a few pages at most, so a page holds lines or is the last.
+ */
+async function readLines<Line>(
+  readPage: (cursor: string | undefined) => Promise<{ entries: ReadEntry[]; next: string | null }>,
+  after: string | undefined,
+  want: number,
+  lineOf: (entry: ReadEntry) => Line | null,
+): Promise<{ lines: Line[]; next: string | null; reached?: string }> {
+  const lines: Line[] = [];
+  // The oldest entry read, line or none: the log answers newest first, so it is the last of the last page.
+  let reached: string | undefined;
+  let next: string | null | undefined = after;
+  for (let read = 0; read < MAX_PAGES_READ; read += 1) {
+    const page = await readPage(next ?? undefined);
+    for (const entry of page.entries) {
+      const line = lineOf(entry);
+      if (line !== null) lines.push(line);
+    }
+    reached = page.entries.at(-1)?.createdAt ?? reached;
+    next = page.next;
+    if (lines.length >= want || next === null) break;
+  }
+  return { lines, next: next ?? null, ...(reached === undefined ? {} : { reached }) };
 }
 
 /**
@@ -115,5 +131,42 @@ export function registerPersonHistory(
     employeeRoutes.historyBy(':id'),
     guarded(right('staff.canView')),
     readOf(activity, 'readActor', ownLineOf),
+  );
+  // The session's own acts: the actor is the signed-in person, never an id from the address, and a
+  // line names a record's code wherever the person made the act (the page decides each link).
+  app.get(
+    ROUTES.ownActs,
+    guarded(anyPerson('each person reads the acts they did themselves')),
+    async (request): Promise<OwnActsReply> => {
+      const who = whoOf(request);
+      const { setup } = who.setup ?? (await readSetup(request.storage));
+      if (!activity) throw new HttpError(503, 'Service unavailable');
+      const viewer = {
+        setup,
+        root: who.root,
+        sees: who.permissions['staff.canSeePersonal'],
+        opens: () => true,
+        self: who.employeeId ?? '',
+      };
+      const read = await readLines(
+        (cursor) =>
+          activity
+            .readActor(request.tenantId, personOf(who).actorId, {
+              after: cursor,
+              limit: HISTORY_PAGE,
+            })
+            .catch((error: unknown) => {
+              request.log.warn(
+                { err: error },
+                'the audit service did not give a person’s own acts',
+              );
+              throw new HttpError(503, 'Service unavailable');
+            }),
+        undefined,
+        OWN_ACTS,
+        (entry) => ownLineOf(entry, viewer),
+      );
+      return { lines: read.lines.slice(0, OWN_ACTS) };
+    },
   );
 }

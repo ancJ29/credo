@@ -1,15 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { PermissionLayer } from '@credo/shared';
+import type { OwnLine, PermissionLayer } from '@credo/shared';
 import { changePeople, changeSetup, openApp, person, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
+import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
 const lan = person('EMP-0001');
 const tung = person('EMP-0005');
 const main = () => within(document.querySelector('main')!);
+const cards = () => screen.queryAllByRole('heading', { level: 3 }).map((card) => card.textContent);
 const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
 
 /** The person signed in with exactly these rights, the data set's person otherwise. */
@@ -51,7 +53,9 @@ describe('the profile page on a phone', () => {
     openApp('/me', { as: lan.code });
 
     await heading(lan.name);
-    expect(main().getByRole('heading', { level: 3, name: words.person.contacts })).toBeTruthy();
+    expect(
+      await main().findByRole('heading', { level: 3, name: words.person.contacts }),
+    ).toBeTruthy();
     expect(main().getByText('0903-111-001')).toBeTruthy();
     expect(main().queryByRole('link', { name: /0903/ })).toBeNull();
     expect(document.querySelector('a[href^="tel:"]')).toBeNull();
@@ -161,20 +165,21 @@ describe('the profile page on a PC', () => {
 
     await heading(person('EMP-0007').name);
     expect(await screen.findByRole('group', { name: words.user.profileActs })).toBeTruthy();
-    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(cards()).toEqual([words.user.recent]);
   });
 });
 
 describe('the profile page of a root with no person record, or of a person the copy does not hold', () => {
-  it('draws the card from the session’s name with the admin’s word and the acts, no register, and never asks for the staff copy', async () => {
+  it('draws the card from the session’s name with the admin’s word and the acts, no register, and asks for the staff copy for her acts', async () => {
     const { api } = openApp('/me');
 
     expect(await heading('root')).toBeTruthy();
     expect(main().getByText(words.staff.owner)).toBeTruthy();
     expect(main().getAllByRole('button', { name: words.user.password }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(cards()).toEqual([words.user.recent]);
     expect(screen.queryByRole('button', { name: words.staff.openFull })).toBeNull();
-    expect(api.staffCopy).not.toHaveBeenCalled();
+    // the copy is asked for her too: her acts name the people they were done to from it
+    await waitFor(() => expect(api.staffCopy).toHaveBeenCalled());
   });
 
   it('a person the copy does not hold is drawn as that root: the name, no register, no full record', async () => {
@@ -190,7 +195,7 @@ describe('the profile page of a root with no person record, or of a person the c
 
     expect(await heading('Hạnh')).toBeTruthy();
     expect(await screen.findByRole('group', { name: words.user.profileActs })).toBeTruthy();
-    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(cards()).toEqual([words.user.recent]);
     expect(screen.queryByRole('button', { name: words.staff.openFull })).toBeNull();
   });
 
@@ -211,5 +216,140 @@ describe('the profile page of a root with no person record, or of a person the c
     expect(await heading(tung.name)).toBeTruthy();
     expect(main().getByText(tung.code)).toBeTruthy();
     expect(main().queryByRole('button', { name: words.staff.openFull })).toBeNull();
+  });
+});
+
+describe('the recent activity: the last acts the person did, each a link only where they may open its kind', () => {
+  const hung = person('EMP-0002');
+  const at = (hours: number) => `2026-12-01T0${hours}:00:00.000Z`;
+  const line = (id: string, action: OwnLine['action'], over: Partial<OwnLine> = {}): OwnLine => ({
+    id,
+    action,
+    at: at(Number(id.at(-1))),
+    ...over,
+  });
+  const given =
+    (lines: OwnLine[], rights: PermissionLayer = {}) =>
+    (spied: Spied) => {
+      spied.ownActs.mockResolvedValue({ lines });
+      holding(lan, rights)(spied);
+    };
+  const everything = {
+    'staff.canView': true,
+    'orders.canView': true,
+    'deliveries.canView': true,
+    'customers.canView': true,
+    'products.canView': true,
+  };
+  const kinds = [
+    line('a1', 'employee.create', { target: hung.id }),
+    line('a2', 'order.confirm', { ref: { kind: 'order', id: 'o1', code: 'DH-1' } }),
+    line('a3', 'delivery.deliver', { ref: { kind: 'delivery', id: 'd1', code: 'GH-1' } }),
+    line('a4', 'reconciliation.close', {
+      ref: { kind: 'driverDay', id: 'x1', code: 'TX-1', day: '2026-12-01' },
+    }),
+    line('a5', 'customer.save', { ref: { kind: 'customer', id: 'c1', code: 'KH-1' } }),
+    line('a6', 'product.save', { ref: { kind: 'product', id: 'p1', code: 'SP-1' } }),
+    line('a7', 'order.save', { ref: { kind: 'shop', id: 's1', code: 'CH-1' } as never }),
+  ];
+  const hrefOf = (code: string) => main().getByText(code).closest('a')?.getAttribute('href');
+
+  it('draws the card at the side of the facts on a PC, each act with the page of its record where the person may open that kind, and the person it was done to by name', async () => {
+    openApp('/me', { as: lan.code, override: given(kinds, everything) });
+
+    expect(await screen.findByRole('heading', { level: 3, name: words.user.recent })).toBeTruthy();
+    expect(await screen.findByText('DH-1')).toBeTruthy();
+    expect(
+      main()
+        .getByRole('link', { name: new RegExp(hung.name) })
+        .getAttribute('href'),
+    ).toBe(`/staff/${hung.id}`);
+    expect(hrefOf('DH-1')).toBe('/orders/o1');
+    expect(hrefOf('GH-1')).toBe('/deliveries/d1');
+    expect(hrefOf('TX-1')).toBe('/deliveries/2026-12-01/drivers/x1');
+    expect(hrefOf('KH-1')).toBe('/customers/c1');
+    expect(hrefOf('SP-1')).toBe('/products/p1');
+    // a kind a newer release added: its code, no link
+    expect(main().getByText('CH-1').closest('a')).toBeNull();
+  });
+
+  it('on a phone each act with a page is one press to it, and its code is no link of its own', async () => {
+    atWidth('phone');
+    openApp('/me', { as: lan.code, override: given(kinds.slice(1, 2), everything) });
+
+    const row = (await screen.findByText('DH-1')).closest('a');
+    expect(row?.getAttribute('href')).toBe('/orders/o1');
+    expect(row?.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('names a record’s code where the person may not open its kind, with no link, and a person with no right to the staff by name alone', async () => {
+    openApp('/me', { as: lan.code, override: given(kinds, {}) });
+
+    expect(await screen.findByText('DH-1')).toBeTruthy();
+    for (const code of ['DH-1', 'GH-1', 'TX-1', 'KH-1', 'SP-1']) {
+      expect(main().getByText(code).closest('a')).toBeNull();
+    }
+    expect(main().getByText(hung.name).closest('a')).toBeNull();
+  });
+
+  it('leads a driver, who opens no office page, to their own delivery', async () => {
+    openApp('/me', {
+      as: tung.code,
+      override: (spied) => {
+        spied.ownActs.mockResolvedValue({ lines: [kinds[2], kinds[3]] });
+        holding(tung, { 'deliveries.canDeliver': true })(spied);
+      },
+    });
+
+    expect(await screen.findByText('GH-1')).toBeTruthy();
+    expect(hrefOf('GH-1')).toBe('/my-deliveries/d1');
+    expect(main().getByText('TX-1').closest('a')).toBeNull();
+  });
+
+  it('says there is nothing yet, while reading says it is loading, and a failed read says so with a press to read again', async () => {
+    const { unmount } = openApp('/me', { as: lan.code });
+    expect(await screen.findByText(words.history.empty)).toBeTruthy();
+    unmount();
+
+    const waiting = openApp('/me', {
+      as: lan.code,
+      override: (spied) => {
+        spied.ownActs.mockReturnValue(new Promise(() => undefined));
+      },
+    });
+    expect(await screen.findByRole('heading', { level: 3, name: words.user.recent })).toBeTruthy();
+    expect(main().getByText(words.common.loading)).toBeTruthy();
+    waiting.unmount();
+
+    openApp('/me', {
+      as: lan.code,
+      override: (spied) => {
+        spied.ownActs
+          .mockRejectedValueOnce(new ApiError(null))
+          .mockResolvedValue({ lines: [kinds[0]] });
+      },
+    });
+    expect(await screen.findByText(words.history.failed)).toBeTruthy();
+    await userEvent.click(main().getByRole('button', { name: words.common.retry }));
+    expect(await screen.findByText(words.history.did.create)).toBeTruthy();
+  });
+
+  it('gives the root with no person her own acts, the people named from the copy', async () => {
+    const { api } = openApp('/me', {
+      override: (spied) => {
+        spied.ownActs.mockResolvedValue({
+          lines: [
+            line('a1', 'employee.password', { target: hung.id }),
+            line('a2', 'employee.restore', { target: 'no-one-held' }),
+          ],
+        });
+      },
+    });
+
+    expect(await screen.findByText(words.history.did.password)).toBeTruthy();
+    expect(await screen.findByText(hung.name)).toBeTruthy();
+    // a person the copy lacks: the act alone
+    expect(screen.getByText(words.history.did.restore)).toBeTruthy();
+    expect(api.ownActs).toHaveBeenCalledOnce();
   });
 });

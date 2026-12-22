@@ -50,6 +50,8 @@ import {
   meReplySchema,
   ownPasskeyListReplySchema,
   ownPasskeyRemovedReplySchema,
+  OWN_ACTS,
+  ownActsReplySchema,
   ownHistoryReplySchema,
   personActorId,
   orderHistoryReplySchema,
@@ -264,6 +266,7 @@ describe('the fake Api', () => {
       personHistoryReplySchema,
       await api.personHistory(DEMO_EMPLOYEES[0]?.id ?? ''),
     );
+    parses('ownActs', ownActsReplySchema, await api.ownActs());
     parses(
       'personHistoryBy',
       ownHistoryReplySchema,
@@ -825,6 +828,7 @@ describe('the fake Api', () => {
         'personPasskeys',
         'personHistory',
         'personHistoryBy',
+        'ownActs',
         'removePersonPasskeys',
         'signUp',
         'listSignUps',
@@ -1377,6 +1381,11 @@ describe('the fake Api', () => {
     });
     const { v: version } = await orderAt(api, order.day, order.id);
     await api.cancelOrder(order.id, { version });
+    // one's own read names every code, whatever the person may open: the page decides the links
+    expect((await api.ownActs()).lines.map((line) => line.ref?.kind).sort()).toEqual([
+      'customer',
+      'order',
+    ]);
     const refs = async (...rights: string[]) => {
       held.client = 'fake.session';
       const doc = await personOf(api, viewer.id);
@@ -1400,6 +1409,30 @@ describe('the fake Api', () => {
       'customer',
       'order',
     ]);
+  });
+
+  it('The fake answers the signed-in person’s own last ten acts, newest first, their own alone, the QR act to the root alone, and refuses no one signed in', async () => {
+    const lan = DEMO_EMPLOYEES[0];
+    const hung = DEMO_EMPLOYEES[1];
+    const held: { client?: string } = { client: `fake.session.${lan.id}` };
+    const api = fake('', held);
+
+    expect(await api.ownActs()).toEqual({ lines: [] });
+    await api.issueQr(hung.id);
+    for (let n = 0; n < 11; n += 1) {
+      await api.addEmployee({ name: `Mới ${n}`, code: `EMP-02${n}`, extra: {} });
+    }
+    const own = await api.ownActs();
+    expect(own.lines).toHaveLength(OWN_ACTS);
+    expect(own.lines.every((line) => line.action === 'employee.create')).toBe(true);
+    held.client = 'fake.session';
+    await api.addEmployee({ name: 'Của gốc', code: 'EMP-0300', extra: {} });
+    const root = await api.ownActs();
+    expect(root.lines).toHaveLength(1);
+    expect(root.lines[0]?.id).not.toBe(own.lines[0]?.id);
+    held.client = `fake.session.${lan.id}`;
+    expect((await api.ownActs()).lines).toEqual(own.lines);
+    expect(await status(fake('').ownActs())).toBe(401);
   });
 
   it('The fake answers a person’s history from its own writes alone: each act of a person, one’s own acts, newest first, a page at a time, and a refused read as the real one refuses', async () => {

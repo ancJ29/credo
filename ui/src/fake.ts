@@ -138,6 +138,8 @@ import {
   type EmployeeDoc,
   gapOf,
   HISTORY_PAGE,
+  OWN_ACTS,
+  type OwnLine,
   handedInSchema,
   type ImportResult,
   keptSetupParts,
@@ -3042,6 +3044,30 @@ export function createFakeApi({
     personHistoryBy: (id, after) =>
       call('personHistoryBy', () => {
         return historyPage(id, (entry) => entry.actorId === personActorId(id), after, ownLineOf);
+      }),
+
+    // What the signed-in person did, the last ten, read as the BFF reads them: their own actor, every
+    // record's code kept (the page links only what they may open).
+    ownActs: () =>
+      call('ownActs', () => {
+        if (!device.authId()) throw signedOut();
+        const by = actor();
+        const mine = logged.filter(
+          (entry) => entry.actorId === (by ? personActorId(by.id) : 'root'),
+        );
+        const viewer = {
+          setup: servedSetup(),
+          root: isRoot(),
+          sees: sees(),
+          opens: () => true,
+          self: by?.id ?? '',
+        };
+        const lines: OwnLine[] = [];
+        for (const entry of mine.reverse()) {
+          const line = ownLineOf(entry, viewer);
+          if (line !== null) lines.push(line);
+        }
+        return { lines: lines.slice(0, OWN_ACTS) };
       }),
 
     addEmployee: (request) =>

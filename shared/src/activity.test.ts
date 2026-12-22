@@ -10,7 +10,9 @@ import {
   HISTORY_PAGE,
   OPERATOR_ACTIONS,
   OWN_ACTIONS,
+  ownActsReplySchema,
   ownHistoryReplySchema,
+  OWN_ACTS,
   ownLineOf,
   PERSON_ACTIONS,
   UNSHOWN_ACTIONS,
@@ -956,5 +958,13 @@ describe('what a person did', () => {
       ownHistoryReplySchema.safeParse({ lines: [{ ...line, action: 'client.create' }], next: null })
         .success,
     ).toBe(false);
+  });
+
+  it('answers at most ten of one’s own acts and refuses an eleventh', () => {
+    const line = { id: 'a', action: 'customer.save', at: 'z' };
+    const lines = (count: number) => Array.from({ length: count }, () => line);
+    expect(ownActsReplySchema.safeParse({ lines: lines(OWN_ACTS) }).success).toBe(true);
+    expect(ownActsReplySchema.safeParse({ lines: lines(OWN_ACTS + 1) }).success).toBe(false);
+    expect(ownActsReplySchema.safeParse({ lines: [], next: null }).success).toBe(false);
   });
 });
