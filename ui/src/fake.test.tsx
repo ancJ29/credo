@@ -7068,6 +7068,28 @@ describe('the fake Api’s company whose owner is its first person', () => {
   });
 });
 
+describe('the fake Api’s add by who is sent no price', () => {
+  it('A product added with a price by who may add but sees none is added, and answered without it', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const who = DEMO_EMPLOYEES[6];
+    const read = await personOf(api, who.id);
+    await api.saveEmployee(who.id, {
+      version: read.version,
+      name: who.name,
+      extra: {},
+      permissions: { 'products.canCreate': true },
+    });
+    held.client = `fake.session.${who.id}`;
+    const row = { code: 'vt-91', name: 'Hai', unit: 'bao', price: 5000, stocked: true, extra: {} };
+
+    const added = await api.addProduct(row);
+
+    if (added.kind !== 'added') throw new Error('added');
+    expect(added.doc.record).not.toHaveProperty('price');
+  });
+});
+
 describe('the fake Api’s adds pressed again', () => {
   const root = { client: 'fake.session' };
   const id = demoId(777);
