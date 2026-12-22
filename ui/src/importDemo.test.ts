@@ -88,6 +88,7 @@ describe('the demo’s two settings files', () => {
         deliveries: true,
         products: true,
         prices: true,
+        stock: true,
         flow: true,
       });
       expect(read.parts.signInMethods).toEqual(EVERY_SIGN_IN_METHOD);

@@ -76,15 +76,15 @@ describe('SettingsLanding', () => {
   it('draws the live groups’ cards under their headings, the apart ones left out for no one signed in', () => {
     draw(landing(), 'en', '/settings');
 
-    // the prices' card is always live, under Operations, whoever is signed in
+    // the prices' and the stock's cards are always live, under Operations, whoever is signed in
     expect(headings().map((heading) => heading.textContent)).toEqual([
       words.groupsCompany,
       words.groupsOperations,
     ]);
-    expect(screen.getAllByRole('link')).toHaveLength(3);
+    expect(screen.getAllByRole('link')).toHaveLength(4);
   });
 
-  it('draws a section the root may not set no card for, each of the nine by its own tick, and every card where none is saved', () => {
+  it('draws a section the root may not set no card for, each of the ten by its own tick, and every card where none is saved', () => {
     const root: UserView = { name: 'root', root: true, permissions: {} };
     const names = Object.values(words.group).map((group) => group.name);
     const cards = () => screen.queryAllByRole('link').map((link) => link.textContent ?? '');

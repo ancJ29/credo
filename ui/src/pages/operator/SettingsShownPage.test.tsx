@@ -33,6 +33,7 @@ const NOW = (over: object, version: string | null = null) => ({
     deliveries: true,
     products: true,
     prices: true,
+    stock: true,
     flow: true,
     ...over,
   },
@@ -80,7 +81,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
     }
   });
 
-  it('draws the nine sections of Settings in the app’s order, each its own name', async () => {
+  it('draws the ten sections of Settings in the app’s order, each its own name', async () => {
     open();
     await branding();
 
@@ -93,10 +94,11 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
       'deliveries',
       'products',
       'prices',
+      'stock',
       'flow',
     ].map((id) => words.settings.group[id as keyof typeof words.settings.group].name);
     const drawn = screen.getAllByRole('checkbox');
-    expect(drawn).toHaveLength(9);
+    expect(drawn).toHaveLength(10);
     for (const [at, name] of names.entries()) expect(await box(name)).toBe(drawn[at]);
   });
 
@@ -114,6 +116,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
               deliveries: false,
               products: false,
               prices: false,
+              stock: false,
               flow: false,
             },
             newVersion(),
@@ -142,6 +145,7 @@ describe('what credo’s operator chooses a company’s Settings shows', () => {
         deliveries: true,
         products: true,
         prices: true,
+        stock: true,
         flow: true,
       },
       version: null,

@@ -955,6 +955,7 @@ describe('Settings › Staff, hidden by credo while the page is open', () => {
         deliveries: true,
         products: true,
         prices: true,
+        stock: true,
         flow: true,
       },
     }));

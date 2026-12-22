@@ -4,6 +4,7 @@ import {
   markLettersAreDrawn,
   languagesAreValid,
   sameValue as sameShared,
+  stockOn,
   type TenantConfig,
   type UserView,
 } from '@credo/shared';
@@ -14,6 +15,7 @@ import {
   IconArrowsSplit,
   IconClipboardList,
   IconCoin,
+  IconBuildingWarehouse,
   IconLanguage,
   IconTruckDelivery,
   IconUsers,
@@ -29,7 +31,7 @@ import { FlowSettings } from './parts/FlowSettings';
 import { DeliverySettings, OrderSettings } from './parts/DocumentSetupPage';
 import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
-import { PricesPage } from './parts/PricesPage';
+import { PricesPage, StockPage } from './parts/PricesPage';
 import { StaffSettings } from './parts/StaffSettings';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
@@ -45,6 +47,7 @@ export const FIELD_WORDS = {
   languages: 'settings.languages',
   defaultLanguage: 'settings.defaultLanguage',
   prices: 'settings.prices.switch',
+  stock: 'settings.stock.switch',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */
@@ -191,6 +194,16 @@ export const GROUPS = [
             ? 'settings.prices.required'
             : 'settings.prices.optional',
       ),
+    problem: () => null,
+  },
+  {
+    id: 'stock',
+    section: 'business',
+    icon: IconBuildingWarehouse,
+    status: 'ready',
+    page: StockPage,
+    fields: ['stock'],
+    summary: (config, t) => t(stockOn(config) ? 'settings.stock.on' : 'settings.stock.off'),
     problem: () => null,
   },
   {

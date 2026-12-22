@@ -114,6 +114,7 @@ describe('one company’s settings, for the operator', () => {
             deliveries: false,
             products: false,
             prices: false,
+            stock: false,
             flow: false,
           },
           version: null,

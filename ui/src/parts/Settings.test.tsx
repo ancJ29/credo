@@ -98,6 +98,7 @@ describe('Settings’ landing, by the groups the company is shown', () => {
       deliveries: true,
       products: true,
       prices: true,
+      stock: true,
       flow: true,
     };
     const { unmount } = draw(<Settings {...props({ group: null, shown })} />);
@@ -129,6 +130,7 @@ describe('Settings’ landing, by the groups the company is shown', () => {
             deliveries: false,
             products: false,
             prices: false,
+            stock: false,
             flow: false,
           },
         })}

@@ -134,6 +134,7 @@ export const SHOWN_WORDS = [
   ['deliveries', 'settings.group.deliveries.name'],
   ['products', 'settings.group.products.name'],
   ['prices', 'settings.group.prices.name'],
+  ['stock', 'settings.group.stock.name'],
   ['flow', 'settings.group.flow.name'],
 ] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string])[];
 

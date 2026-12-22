@@ -91,7 +91,7 @@ const cards = () => screen.getAllByRole('link');
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the nine groups in order, the first two ready under Company, Prices ready under Operations, and Staff, Customers, Orders, Delivery requests, Products and Statuses keeping their own records', () => {
+  it('holds the ten groups in order, the first two ready under Company, Prices and Stock ready under Operations, and Staff, Customers, Orders, Delivery requests, Products and Statuses keeping their own records', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
@@ -101,6 +101,7 @@ describe('the one list of groups', () => {
       ['deliveries', 'business', 'apart'],
       ['products', 'business', 'apart'],
       ['prices', 'business', 'ready'],
+      ['stock', 'business', 'ready'],
       ['flow', 'business', 'apart'],
     ]);
   });
@@ -155,11 +156,13 @@ describe('the landing', () => {
       settingsAddress('branding'),
       settingsAddress('languages'),
       settingsAddress('prices'),
+      settingsAddress('stock'),
     ]);
     expect(cards().map((card) => card.textContent)).toEqual([
       `${words.group.branding.name}${said(words.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
       `${words.group.languages.name}${said(words.summaryDefault, { name: 'Tiếng Việt' })}, English`,
       `${words.group.prices.name}${words.prices.unset}`,
+      `${words.group.stock.name}${words.stock.on}`,
     ]);
     // no group is still to come: the landing has no such heading
     expect(screen.queryByRole('heading', { level: 3, name: /Coming soon|Sắp ra mắt/ })).toBeNull();
@@ -191,6 +194,7 @@ describe('the landing', () => {
 
     expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([
       true,
+      false,
       false,
       false,
     ]);
@@ -243,6 +247,7 @@ describe('the landing', () => {
         deliveries: false,
         products: false,
         prices: false,
+        stock: false,
         flow: false,
       },
     });
@@ -263,6 +268,7 @@ describe('the landing', () => {
         deliveries: true,
         products: false,
         prices: true,
+        stock: true,
         flow: true,
       },
     });
@@ -271,6 +277,7 @@ describe('the landing', () => {
       '/settings/orders',
       '/settings/deliveries',
       '/settings/prices',
+      '/settings/stock',
       '/settings/flow',
     ]);
   });

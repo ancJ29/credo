@@ -76,6 +76,7 @@ const settingsText = (which: 'settings' | 'settings-wrong') =>
             deliveries: true,
             products: true,
             prices: true,
+            stock: true,
             flow: true,
           },
           signInMethods: EVERY_SIGN_IN_METHOD,

@@ -223,7 +223,10 @@ import {
   EVERY_SIGN_IN_METHOD,
   NO_SWITCHES,
   servedSetupOf,
+  STARTING_SETTINGS,
   STARTING_SHOWN,
+  stockKept,
+  stockOn,
   STARTING_SIGN_IN_METHODS,
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
@@ -467,6 +470,8 @@ type Options = {
   /** A company that chose prices optional: `off` keeps the data set's prices, `some` leaves the first product its price and no other,
    * `none` takes every product's price away. */
   prices?: 'off' | 'some' | 'none';
+  /** A company that turned inventory off: no product's stock is kept, whatever its tick. */
+  stock?: 'off';
   /** Where the operator's saved staff switches are kept, so a save in the console reaches the
    * company's app in the same tab; the fake's own memory when none is given. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -565,6 +570,7 @@ export function createFakeApi({
   photoLost = false,
   flow = DEFAULT_FLOW,
   prices: pricesAsked,
+  stock: stockAsked,
   storage: tabStorage = memoryStore(),
 }: Options): Api {
   // A company opened as new is made now: what the tab kept of the demo company (its switches, sign-in
@@ -585,6 +591,7 @@ export function createFakeApi({
   const empty = emptyAsked || fresh;
   let config: TenantConfig = fresh ? startingConfig(FRESH_COMPANY) : structuredClone(DEMO_CONFIG);
   if (pricesAsked !== undefined) config = { ...config, prices: false };
+  if (stockAsked !== undefined) config = { ...config, stock: false };
   let version = 1;
   /** The company's pictures, each as the data URL itself, with the tick it was last saved at. */
   const held: Record<PictureKind, { picture: string | null; tick: number }> = {
@@ -1109,6 +1116,13 @@ export function createFakeApi({
   /** Another client's settings, held for the tab's life: read as credo starts a client, under its name. */
   const otherSettings = new Map<string, ConfigDoc>();
   /** A client's settings as the operator reads them: the demo company's own are the ones its app wears; another client's are credo's start, under its name, until a save. */
+  /** A company made from now on is written with its starting settings, as the BFF writes them. */
+  const keepStarting = (code: string, name: string) =>
+    otherSettings.set(code, {
+      config: { ...DEMO_CONFIG, name, colour: CREDO_COLOUR, ...STARTING_SETTINGS },
+      version: 'v1',
+      pictures: docNow().pictures,
+    });
   const settingsOf = (code: string): ConfigDoc => {
     const client = clients.get(code);
     if (!client) throw notFound();
@@ -2240,6 +2254,7 @@ export function createFakeApi({
         });
         keepMethods(code, STARTING_SIGN_IN_METHODS);
         keepShown(code);
+        keepStarting(code, waiting.name);
         // The owner signs in by the phone she gave, as the back end keeps it; the fake serves one
         // company, so any approved company's phone is the demo door's owner.
         const owner = phoneOfName(waiting.contactPhone);
@@ -3292,7 +3307,7 @@ export function createFakeApi({
         mayOnly('products.canView');
         const product = products.at(id);
         if (!product) throw notFound();
-        return stockReplyOf(id, product.record.stocked);
+        return stockReplyOf(id, stockKept(stockOn(config), product.record));
       }),
 
     countStock: (id, request) =>
@@ -3303,7 +3318,7 @@ export function createFakeApi({
           const product = products.at(id);
           if (!product) throw notFound();
           // Stock is kept for the product, or there is nothing to count.
-          if (!product.record.stocked) throw new ApiError(400);
+          if (!stockKept(stockOn(config), product.record)) throw new ApiError(400);
           const was = stockFiguresOf(id, true);
           if (was.version === request.version) {
             const after = stockAfter(stock.records(), [
@@ -3341,7 +3356,7 @@ export function createFakeApi({
           mayOnly('products.canEdit');
           const product = products.at(id);
           if (!product) throw notFound();
-          if (!product.record.stocked) throw new ApiError(400);
+          if (!stockKept(stockOn(config), product.record)) throw new ApiError(400);
           const was = stockFiguresOf(id, true);
           if (was.version !== request.version) return { kind: 'moved' as const, current: was };
           const after = stockAfter(stock.records(), [
@@ -4173,7 +4188,7 @@ export function createFakeApi({
           const next = withReturn(found.record, { at, by, lines: request.lines });
           // only the good part of a product whose stock is kept goes back on the shelf
           const changes = request.lines.flatMap(({ productId, good }) =>
-            products.at(productId)?.record.stocked === true && good > 0
+            stockKept(stockOn(config), products.at(productId)?.record ?? { stocked: false }) && good > 0
               ? [
                   {
                     product: productId,
@@ -4668,6 +4683,7 @@ export function createFakeApi({
           clients.set(code, { code, name, madeAt: stamp(), link: clientLinkPath(code) });
           keepMethods(code, STARTING_SIGN_IN_METHODS);
           keepShown(code);
+          keepStarting(code, name);
           return {
             kind: 'made' as const,
             client: {

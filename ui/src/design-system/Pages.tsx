@@ -112,7 +112,7 @@ import { CancelPanel, CustomerBlock, LinesTable, MovePanel, SendForm } from '../
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
-import { PricesPage } from '../parts/PricesPage';
+import { PricesPage, StockPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
@@ -2434,8 +2434,8 @@ function SettingsLandingSample() {
   );
 }
 
-/** The prices' page: its one switch, on, and off with its change marked. */
-function PricesPageSample({ off }: { off: boolean }) {
+/** The page of one switch, prices' or stock's: on, and off with its change marked. */
+function SwitchPageSample({ field, off }: { field: 'prices' | 'stock'; off: boolean }) {
   const words = SAMPLES[useLanguage()];
   const config: TenantConfig = {
     name: words.shop,
@@ -2448,12 +2448,13 @@ function PricesPageSample({ off }: { off: boolean }) {
     formattedName: '',
     description: '',
   };
-  const [draft, setDraft] = useState<TenantConfig>({ ...config, prices: !off });
+  const [draft, setDraft] = useState<TenantConfig>({ ...config, [field]: !off });
+  const Page = field === 'prices' ? PricesPage : StockPage;
   return (
     <Stack p="md" maw={960}>
-      <PricesPage
+      <Page
         draft={draft}
-        changed={draft.prices === false ? ['prices'] : []}
+        changed={draft[field] === false ? [field] : []}
         change={(next) => setDraft({ ...draft, ...next })}
       />
     </Stack>
@@ -2494,8 +2495,10 @@ export const SettingsPageStates = [
   { name: 'Refused', node: <SettingsPage state="refused" /> },
   { name: 'A formatted name', node: <SettingsPage state="formatted" /> },
   { name: 'A colour of its own', node: <OwnColourSample /> },
-  { name: 'The prices, required', node: <PricesPageSample off={false} /> },
-  { name: 'The prices, optional and edited', node: <PricesPageSample off /> },
+  { name: 'The prices, required', node: <SwitchPageSample field="prices" off={false} /> },
+  { name: 'The prices, optional and edited', node: <SwitchPageSample field="prices" off /> },
+  { name: 'The stock, on', node: <SwitchPageSample field="stock" off={false} /> },
+  { name: 'The stock, off and edited', node: <SwitchPageSample field="stock" off /> },
   { name: 'The prices question', node: <PricesAskSample /> },
   {
     name: 'The customers’ own fields',

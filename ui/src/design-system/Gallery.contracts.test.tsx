@@ -980,6 +980,8 @@ describe('Gallery', () => {
       'A colour of its own',
       'The prices, required',
       'The prices, optional and edited',
+      'The stock, on',
+      'The stock, off and edited',
       'The prices question',
       'The customers’ own fields',
       'The products’ own fields',
@@ -988,7 +990,7 @@ describe('Gallery', () => {
     const figure = (name: string) => within(part().getByRole('figure', { name }));
     // 0. The landing: a card a group, the one with an unsaved change marked.
     const landing = figure('The landing');
-    expect(inSample(landing.getAllByRole('link'))).toHaveLength(3);
+    expect(inSample(landing.getAllByRole('link'))).toHaveLength(4);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
@@ -1009,6 +1011,15 @@ describe('Gallery', () => {
     expect(optional.getByText(settings.edited)).toBeDefined();
     await user.click(optional.getByRole('switch'));
     expect(optional.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    // the stock's page: the same one switch, on, and off with its change marked
+    const kept = figure('The stock, on');
+    expect(kept.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    expect(kept.queryByText(settings.edited)).toBeNull();
+    const unkept = figure('The stock, off and edited');
+    expect(unkept.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    expect(unkept.getByText(settings.edited)).toBeDefined();
+    await user.click(unkept.getByRole('switch'));
+    expect(unkept.getByRole<HTMLInputElement>('switch').checked).toBe(true);
     // the prices question: opened by a press, answered (kept at once) and closed by "Cancel"
     const asking = figure('The prices question');
     const ask = settings.prices;
@@ -1232,6 +1243,8 @@ describe('Gallery', () => {
       'A colour of its own',
       'The prices, required',
       'The prices, optional and edited',
+      'The stock, on',
+      'The stock, off and edited',
       'The prices question',
       'The customers’ own fields',
       'The products’ own fields',

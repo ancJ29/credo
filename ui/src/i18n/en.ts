@@ -129,6 +129,11 @@ export const en = {
       askContinue: 'Continue',
       askFailed: "Couldn't save. Try again.",
     },
+    stock: {
+      switch: 'Manage inventory',
+      on: 'On',
+      off: 'Off',
+    },
     save: 'Save changes',
     saved: 'Settings saved. Your changes are now visible across all screens.',
     saveFailed: "Couldn't save settings. Your inputs have been kept; please try again.",
@@ -188,6 +193,7 @@ export const en = {
         name: 'Products',
       },
       prices: { name: 'Selling prices' },
+      stock: { name: 'Inventory' },
       flow: {
         name: 'Statuses and rules',
       },
