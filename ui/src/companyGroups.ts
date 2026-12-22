@@ -124,13 +124,17 @@ export const COMPANY_SECTIONS = [
 export const companyAddress = (code: string, id?: CompanyGroupId): string =>
   id ? `/operator/clients/${code}/${id}` : `/operator/clients/${code}`;
 
-/** The groups of the company's Settings credo may hide, each with the word that names it, in the order the page draws them. */
+/** The sections of the company's Settings its root may set, each with the word that names it, in the order the page draws them. */
 export const SHOWN_WORDS = [
   ['branding', 'settings.group.branding.name'],
   ['languages', 'settings.group.languages.name'],
   ['staff', 'settings.group.staff.name'],
   ['customers', 'settings.group.customers.name'],
+  ['orders', 'settings.group.orders.name'],
+  ['deliveries', 'settings.group.deliveries.name'],
   ['products', 'settings.group.products.name'],
+  ['prices', 'settings.group.prices.name'],
+  ['flow', 'settings.group.flow.name'],
 ] as const satisfies readonly (readonly [(typeof SHOWN_GROUPS)[number], string])[];
 
 /** The four sign-in methods, each with the word that names it, in the order the page draws them. */

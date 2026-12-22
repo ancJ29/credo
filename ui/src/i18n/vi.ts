@@ -455,8 +455,8 @@ export const vi: Dictionary = {
     staffSetup: 'Phòng ban và vị trí',
     staffSetupTitle: '{{name}} › Phòng ban và vị trí',
     asRootIntro: 'Bạn đang lưu thay tài khoản root.',
-    shown: 'Nhóm hiện trong Cài đặt',
-    shownTitle: '{{name}} › Nhóm hiện trong Cài đặt',
+    shown: 'Tài khoản root được phép cài đặt',
+    shownTitle: '{{name}} › Tài khoản root được phép cài đặt',
     flow: 'Trạng thái và quy tắc',
     shownConflict:
       'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',

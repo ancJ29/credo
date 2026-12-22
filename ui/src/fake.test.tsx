@@ -90,6 +90,7 @@ import {
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
   NO_FIELDS,
+  STARTING_SHOWN,
   STARTING_SIGN_IN_METHODS,
   STARTING_SWITCHES,
   NO_SWITCHES,
@@ -1755,6 +1756,8 @@ describe('the fake Api', () => {
       password: expect.any(String) as string,
     });
     expect(passwordIsValid((approved as { password: string }).password)).toBe(true);
+    // an approved company starts with Branding alone, as a company the console makes
+    expect((await api.getSettingsShown(first.code)).shown).toEqual(STARTING_SHOWN);
     expect((await api.listClients()).map((one) => one.code)).toContain(first.code);
     expect((await api.listSignUps()).map((one) => one.code)).toEqual(['phu-quy']);
     code.current = first.code;
@@ -3679,13 +3682,27 @@ describe('the statuses and rules in the fake', () => {
 });
 
 describe('the groups shown in the fake', () => {
-  const ALL = { branding: true, languages: true, staff: true, customers: true, products: true };
+  const ALL = {
+    branding: true,
+    languages: true,
+    staff: true,
+    customers: true,
+    orders: true,
+    deliveries: true,
+    products: true,
+    prices: true,
+    flow: true,
+  };
   const NO_STAFF = {
     branding: true,
     languages: true,
     staff: false,
     customers: true,
+    orders: true,
+    deliveries: true,
     products: true,
+    prices: true,
+    flow: true,
   };
   const KEY = `credo.fake.settingsShown.${DEMO_CODE}`;
   const withStorage = (storage = memory(), cue = '') => ({
@@ -3700,8 +3717,22 @@ describe('the groups shown in the fake', () => {
   it('reads every group with no tag, saves over the tag read, and answers the old tags and none as conflicts holding the groups now', async () => {
     const { api } = withStorage();
     expect(await api.getSettingsShown(DEMO_CODE)).toEqual({ shown: ALL, version: null });
+    // A company made from now on starts with Branding alone, as the BFF writes it; the demo company, none.
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
-    expect(await api.getSettingsShown('another-one')).toEqual({ shown: ALL, version: null });
+    expect(await api.getSettingsShown('another-one')).toEqual({
+      shown: STARTING_SHOWN,
+      version: expect.stringMatching(ULID) as string,
+    });
+    // A save naming some ticks keeps the others as held.
+    const started = await api.getSettingsShown('another-one');
+    const widened = await api.setSettingsShown('another-one', {
+      shown: { staff: true },
+      version: started.version,
+    });
+    expect(widened.kind === 'saved' && widened.doc.shown).toEqual({
+      ...STARTING_SHOWN,
+      staff: true,
+    });
 
     const saved = await api.setSettingsShown(DEMO_CODE, { shown: NO_STAFF, version: null });
     const doc = saved.kind === 'saved' ? saved.doc : null;
@@ -6766,7 +6797,11 @@ describe('the fake refuses the company a change to a group credo does not show i
       languages: boolean;
       staff: boolean;
       customers?: boolean;
+      orders?: boolean;
+      deliveries?: boolean;
       products?: boolean;
+      prices?: boolean;
+      flow?: boolean;
     },
   ) => {
     const now = await api.getSettingsShown(DEMO_CODE);
@@ -6837,7 +6872,11 @@ describe('the fake refuses the company a change to a group credo does not show i
       languages: true,
       staff: true,
       customers: true,
+      orders: false,
+      deliveries: false,
       products: false,
+      prices: false,
+      flow: false,
     });
 
     expect(await status(api.saveProductSetup({ customFields: [OWN_FIELD] }, read.version))).toBe(
@@ -6847,6 +6886,22 @@ describe('the fake refuses the company a change to a group credo does not show i
     expect(
       (await api.saveCustomerSetup({ customFields: [OWN_FIELD] }, customers.version)).kind,
     ).toBe('saved');
+  });
+
+  it('refuses the codes of a kind while its section is hidden, the other kind still saving, and the statuses and rules while theirs is, reading all as before', async () => {
+    const api = fake('', BOTH);
+    const orders = await api.getDocumentSetup('orders');
+    const deliveries = await api.getDocumentSetup('deliveries');
+    const flow = await api.getFlowSetup();
+    await hide(api, { branding: true, languages: true, staff: true, orders: false, flow: false });
+
+    expect(await status(api.saveDocumentSetup('orders', orders.setup, orders.version))).toBe(403);
+    expect(await api.getDocumentSetup('orders')).toEqual(orders);
+    expect(
+      (await api.saveDocumentSetup('deliveries', deliveries.setup, deliveries.version)).kind,
+    ).toBe('saved');
+    expect(await status(api.saveFlowSetup({ flow: flow.flow, version: flow.version }))).toBe(403);
+    expect(await api.getFlowSetup()).toEqual(flow);
   });
 
   it('refuses a picture while Branding is hidden and the staff setup while Staff is, reading both as ever', async () => {
@@ -7065,6 +7120,28 @@ describe('the fake Api’s company whose owner is its first person', () => {
     const history = await api.personHistory(id);
     expect(history.lines.map((line) => line.by)).toEqual([HER]);
     expect(history.lines).toHaveLength(1);
+  });
+});
+
+describe('the fake Api’s add by who is sent no price', () => {
+  it('A product added with a price by who may add but sees none is added, and answered without it', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const who = DEMO_EMPLOYEES[6];
+    const read = await personOf(api, who.id);
+    await api.saveEmployee(who.id, {
+      version: read.version,
+      name: who.name,
+      extra: {},
+      permissions: { 'products.canCreate': true },
+    });
+    held.client = `fake.session.${who.id}`;
+    const row = { code: 'vt-91', name: 'Hai', unit: 'bao', price: 5000, stocked: true, extra: {} };
+
+    const added = await api.addProduct(row);
+
+    if (added.kind !== 'added') throw new Error('added');
+    expect(added.doc.record).not.toHaveProperty('price');
   });
 });
 

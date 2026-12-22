@@ -12,11 +12,13 @@ import {
   isMoving,
   newestFirst,
   NO_SWITCHES,
+  STARTING_SHOWN,
   STARTING_SWITCHES,
   nextCode,
   PERSON_KIND,
   stamped,
   type CStorageClient,
+  type SettingsShown,
   type SignInMethods,
   type StaffSwitches,
   STARTING_SIGN_IN_METHODS,
@@ -93,6 +95,9 @@ type NewClient = {
    * and no position, written as its staff setup: the operator's create and a sign-up's approval
    * say so, the data set, the demo and the terminal's making do not. */
   base?: boolean;
+  /** The sections of its Settings the company's root may set: the operator's create and a sign-up's
+   * approval start with Branding alone; none given writes none, which is every section open. */
+  shown?: SettingsShown;
   /** Whether the owner is asked the first setup when she signs in: the operator's create and a
    * sign-up's approval say so, the data set, the demo and the terminal's making do not. */
   firstSetup?: boolean;
@@ -120,6 +125,7 @@ async function writeClient(
     box,
     methods = EVERY_SIGN_IN_METHOD,
     base,
+    shown,
     firstSetup,
     switches = NO_SWITCHES,
     ownerPhone,
@@ -163,6 +169,7 @@ async function writeClient(
       config,
       'signin-methods': methods,
       'staff-switches': switches,
+      ...(shown ? { 'settings-shown': shown } : {}),
       ...(base ? { 'staff-setup': baseSetup() } : {}),
       // The first setup is asked of the owner of a company made so, never of the data set's or the terminal's.
       ...(firstSetup ? { 'first-setup': { made: { state: 'open' as const }, quiet: [] } } : {}),
@@ -224,6 +231,7 @@ export async function createClientFromSignUp(
     ...client,
     methods: STARTING_SIGN_IN_METHODS,
     base: true,
+    shown: STARTING_SHOWN,
     switches: STARTING_SWITCHES,
     firstSetup: true,
   };

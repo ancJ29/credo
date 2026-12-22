@@ -399,8 +399,8 @@ must() { jq -e "$3" "$1" >/dev/null || die "$2"; }
 # alone; the function sits in ridge's subnet under that group alone; the box admits the BFF's group on those
 # two ports, one rule each, and nothing but ssh from the endpoint's group besides.
 bff_network_guard() {
-  must "$1" "BffGroup does not send to c-storage's port and the activity log's writing port on the box's group alone" \
-    '.Resources.BffGroup.Properties.SecurityGroupEgress == [{"IpProtocol":"tcp","FromPort":{"Ref":"BoxPort"},"ToPort":{"Ref":"BoxPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":{"Ref":"AuditPort"},"ToPort":{"Ref":"AuditPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}}]'
+  must "$1" "BffGroup does not send to c-storage's port and the activity log's writing port on the box's group alone, and https out for S3" \
+    '.Resources.BffGroup.Properties.SecurityGroupEgress == [{"IpProtocol":"tcp","FromPort":{"Ref":"BoxPort"},"ToPort":{"Ref":"BoxPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":{"Ref":"AuditPort"},"ToPort":{"Ref":"AuditPort"},"DestinationSecurityGroupId":{"Fn::GetAtt":["BoxGroup","GroupId"]}},{"IpProtocol":"tcp","FromPort":443,"ToPort":443,"CidrIp":"0.0.0.0/0","Description":"https to S3, the only route out"}]'
   must "$1" "BffGroup admits traffic in" '.Resources.BffGroup.Properties.SecurityGroupIngress == null'
   must "$1" "the function is not in ridge's subnet under BffGroup alone" \
     '.Resources.Bff.Properties.VpcConfig == {"SubnetIds":[{"Ref":"Subnet"}],"SecurityGroupIds":[{"Fn::GetAtt":["BffGroup","GroupId"]}]}'
@@ -531,6 +531,8 @@ refuses "  a BFF group that sends the log's port to an address range is refused"
   bff_network_guard "$(mut '.Resources.BffGroup.Properties.SecurityGroupEgress[1] |= (del(.DestinationSecurityGroupId) | .CidrIp = "10.0.0.0/16")')"
 refuses "  a BFF group that lost the log's rule is refused" "writing port on the box's group alone" \
   bff_network_guard "$(mut '.Resources.BffGroup.Properties.SecurityGroupEgress |= .[0:1]')"
+refuses "  a BFF group that lost its https out to S3 is refused (the watch could not list the copy's bucket)" "https out for S3" \
+  bff_network_guard "$(mut '.Resources.BffGroup.Properties.SecurityGroupEgress |= .[0:2]')"
 refuses "  a log rule on the box for the whole VPC is refused" "box's third rule" \
   bff_network_guard "$(mut '.Resources.BoxFromBffActivity.Properties |= (del(.SourceSecurityGroupId) | .CidrIp = "10.0.0.0/16")')"
 refuses "  a log rule on the box from another group is refused" "box's third rule" \
@@ -6197,6 +6199,8 @@ check "  the verdict is green: the company equal to the restored file, the neigh
   "$(cr_n "^ok   the named company reads equal to the restored file: yes$") $(cr_n "^ok   the neighbour's records read as they were before: yes$") $(cr_n '^== green$')"
 check "  nothing was written to prove it: no drill record, and the copy wrote and removed nothing" "0 1" "$(cr_n 'drill') $(cr_n "^$c1: 0 written, 0 removed$")"
 check "  the restored file, the pid file and the second c-storage are all gone" "0 gone gone" "$(cr_left) $(file_state "$BOX/run/c-storage-restored.pid") $(cr_second)"
+check "  the company was held once and released once, and the prompt said so" "1 1 1" \
+  "$(cr_n "^$c1 held$") $(cr_n "^$c1 released$") $(cr_n "is held for the copy, up to 15 minutes")"
 check "  no WARN line, and the live file was not moved or replaced" "0 there" "$(cr_n '^WARN') $(file_state "$S/db/c-storage.db")"
 check "  the log says how long the walks may take and until what clock time" 1 \
   "$(cr_n -E "^the copy's three whole-company walks over the tunnel may take up to 15 minutes .*, until [0-9]{2}:[0-9]{2};")"
@@ -6276,6 +6280,14 @@ refuses "  the serve that lets a climbing name through is refused" "took a climb
   climb_probe "$(mutated lib-climb-serve.sh '/^box_serve_restored/,/^REMOTE$/{/^case ${file#/d;}' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 first_before "$OPS_DIR/company-restore.sh" '^RESTORED_FILE=\$RECORDS_MOUNT/restored-c\$stamp[.]db$' '^got=\$\(box_restore' "the restored file's name is not known before the restore writes it"
+# the company is held before the copy writes and released after it, and the cleanup releases it again on any end
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+first_before "$OPS_DIR/company-restore.sh" '^live_cli hold-company "\$CODE" on' '^  live_cli copy-company' "the company is not held before the copy writes"
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+first_before "$OPS_DIR/company-restore.sh" '^  live_cli copy-company' '^live_cli hold-company "\$CODE" off' "the company is not released after the copy"
+# shellcheck disable=SC2016 # the script's source text is searched, not expanded
+check "company-restore: the cleanup releases the hold on every end, and the prompt says people, passwords and the hold" "1 1 1" \
+  "$(grep -c '^    if live_cli hold-company "$CODE" off' "$OPS_DIR/company-restore.sh") $(grep -c "people, their passwords, sign-ins and sessions go back" "$OPS_DIR/company-restore.sh") $(grep -c '^echo .*is held for the copy' "$OPS_DIR/company-restore.sh")"
 
 echo "== ops/stack.sh env, run whole on stand-ins for aws, gh and ssh (no value of an output in the log; --plan on an unchanged stack changes nothing)"
 # A clone whose origin is named as GitHub's are, so the script reads the repository from it; the stack
@@ -7881,11 +7893,16 @@ sh_run() { # <held prefixes, space-separated, or -> <present|absent|curlfail>: t
   rm -rf "$d"
   mkdir -p "$d/bin" "$d/etc"
   [ "$mode" = absent ] || printf 'SERVICE_CODE=bff\nSERVICE_ACCESS_KEY=thekeyofthebff\n' >"$d/etc/bff.env"
+  printf 'INTERNAL_ACCESS_KEY=theinternalkey\nX_SUPER_ADMIN_KEY=theadminkey\n' >"$d/etc/keys.env"
   cat >"$d/bin/curl" <<'STANDIN'
 #!/bin/bash
 echo "$*" >>"$SH_DIR/curl.args"
-cat >>"$SH_DIR/curl.config"
+cfg=$(cat)
+printf '%s\n' "$cfg" >>"$SH_DIR/curl.config"
 [ "${SH_MODE:-}" != curlfail ] || exit 22
+# c-storage answers 401 to a call without its internal key (services/c-storage/internal/server/server.go), and curl -f exits 22
+case $cfg in *'X-Internal-Access-Key: theinternalkey'*) ;; *) exit 22 ;; esac
+case $cfg in *'x-access-key: thekeyofthebff'*) ;; *) exit 22 ;; esac
 for a in "$@"; do case "$a" in prefix=*) p=${a#prefix=} ;; esac; done
 case " $SH_HELD " in
   *" $p "*) printf '{"records":[{"key":"%sabc","data":{},"tag":"t"}],"more":false}' "$p" ;;
@@ -7893,7 +7910,7 @@ case " $SH_HELD " in
 esac
 STANDIN
   chmod +x "$d/bin/curl"
-  sed -n "/^store_holdings() {/,/^}/p" "$OPS_DIR/lib.sh" | sed -e '1,/<<.REMOTE.$/d' -e '/^REMOTE$/,$d' -e "s#/etc/c-storage/bff.env#$d/etc/bff.env#" >"$d/remote.sh"
+  sed -n "/^store_holdings() {/,/^}/p" "$OPS_DIR/lib.sh" | sed -e '1,/<<.REMOTE.$/d' -e '/^REMOTE$/,$d' -e "s#/etc/c-storage/bff.env#$d/etc/bff.env#" -e "s#/etc/c-storage/keys.env#$d/etc/keys.env#" >"$d/remote.sh"
   out=$(SH_DIR=$d SH_HELD=$held SH_MODE=$mode PATH="$d/bin:$PATH" bash -s -- 3180 10.0.0.1 <"$d/remote.sh" 2>&1) || rc=$?
   echo "$rc $out"
 }
@@ -7905,8 +7922,8 @@ check "  all three are named, in order" "0 holds: a company, a company being del
 check "  a box whose BFF service was never made holds none, and curl is never called" "0 none gone" "$(sh_run - absent | head -n 1) $(file_state "$WORK/holdings/curl.args")"
 check "  a curl that fails ends non-zero (the caller counts it as holding)" 22 "$(sh_run 'client.' curlfail | cut -d' ' -f1)"
 sh_run 'client.' present >/dev/null
-check "  the service's key goes in curl's config on stdin, never in an argument; the listing is the BFF's, by prefix, on the box's own address" "3 0 3" \
-  "$(grep -c 'x-access-key: thekeyofthebff' "$WORK/holdings/curl.config") $(grep -c thekeyofthebff "$WORK/holdings/curl.args" || true) $(grep -c 'http://10.0.0.1:3180/api/records/bff' "$WORK/holdings/curl.args")"
+check "  both keys, the service's and the internal one, go in curl's config on stdin, never in an argument; the listing is the BFF's, by prefix, on the box's own address" "3 3 0 0 3" \
+  "$(grep -c 'x-access-key: thekeyofthebff' "$WORK/holdings/curl.config") $(grep -c 'X-Internal-Access-Key: theinternalkey' "$WORK/holdings/curl.config") $(grep -c thekeyofthebff "$WORK/holdings/curl.args" || true) $(grep -c theinternalkey "$WORK/holdings/curl.args" || true) $(grep -c 'http://10.0.0.1:3180/api/records/bff' "$WORK/holdings/curl.args")"
 
 echo "== workflows_of names the workflows that reach an environment (the destroy and the remake switch those, never walks.yml)"
 check "15: workflows_of ridge names ci.yml alone" "ci.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"

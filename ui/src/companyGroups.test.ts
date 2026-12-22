@@ -78,16 +78,41 @@ describe('the cards lines', () => {
   });
 
   it('names the groups the company is shown, in the order the page draws them, or says none is', () => {
-    const all = { branding: true, languages: true, staff: true, customers: true, products: true };
+    const all = {
+      branding: true,
+      languages: true,
+      staff: true,
+      customers: true,
+      orders: true,
+      deliveries: true,
+      products: true,
+      prices: true,
+      flow: true,
+    };
     expect(shownLine(all, t)).toBe(
-      'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name, settings.group.customers.name, settings.group.products.name',
-    );
-    expect(shownLine({ ...all, languages: false, staff: false, products: false }, t)).toBe(
-      'settings.group.branding.name, settings.group.customers.name',
+      'settings.group.branding.name, settings.group.languages.name, settings.group.staff.name, settings.group.customers.name, settings.group.orders.name, settings.group.deliveries.name, settings.group.products.name, settings.group.prices.name, settings.group.flow.name',
     );
     expect(
       shownLine(
-        { branding: false, languages: false, staff: false, customers: false, products: false },
+        { ...all, languages: false, staff: false, products: false, prices: false, flow: false },
+        t,
+      ),
+    ).toBe(
+      'settings.group.branding.name, settings.group.customers.name, settings.group.orders.name, settings.group.deliveries.name',
+    );
+    expect(
+      shownLine(
+        {
+          branding: false,
+          languages: false,
+          staff: false,
+          customers: false,
+          orders: false,
+          deliveries: false,
+          products: false,
+          prices: false,
+          flow: false,
+        },
         t,
       ),
     ).toBe('operator.shownNone');

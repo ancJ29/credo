@@ -5,10 +5,14 @@ import {
   CALL_WAIT_MS,
   CLIENT_HEADER,
   clientCodeSchema,
+  configDocSchema,
   DEVICE_HEADER,
   normaliseClientCode,
   ROUTES,
   sessionReplySchema,
+  SHOWN_GROUPS,
+  type ShownGroup,
+  settingsShownOf,
 } from '@credo/shared';
 import { DEMO_KINDS, type DemoKind, demoKindOf } from '@credo/shared/demo-kinds';
 import { sealedFetch } from './ridge-seal';
@@ -57,6 +61,18 @@ const AREAS = {
 } as const;
 type Area = keyof typeof AREAS;
 const AREA_NAMES = Object.keys(AREAS) as Area[];
+
+/** The section of the company's Settings its root must be allowed to set for each area: the settings area saves the prices'
+ * choice (the colour is Branding's, which it skips where Branding is closed), the staff, customers and products areas their own
+ * sections, the flow its steps'. The stock area is the root's daily work and needs none. */
+const SECTION_OF: Record<Area, ShownGroup | null> = {
+  settings: 'prices',
+  staff: 'staff',
+  customers: 'customers',
+  products: 'products',
+  stock: null,
+  flow: 'flow',
+};
 
 /** What a refused sign-in is most often: a wrong code or password, or the company's code-and-password sign-in turned off (the root signs in by it). */
 const SIGN_IN_HINT =
@@ -114,7 +130,8 @@ function addressOf(typed: string): string {
  * without the questions is printed. Then it asks for the app's address, the company's code and its root's password (typed unseen),
  * signs in as that root through the app's own API (every call sealed, as a page sends it), and sets and adds
  * only what the company has not chosen or does not hold, the areas always in the order settings, staff, customers,
- * products, stock, flow; each area's file says what it adds. What a person changed stays, said in one line; a second run adds
+ * products, stock, flow; each area's file says what it adds. Before any write it reads which sections of its Settings the
+ * operator opened to the root; where an area needs a closed one it names them in one line and ends 1, writing nothing. What a person changed stays, said in one line; a second run adds
  * nothing, and the session
  * is signed out at the end. `--check` signs in, reads and says what it would add, and makes no call
  * that writes but the sign-in and the sign-out; what only the app knows (a code held by a person
@@ -226,6 +243,20 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
     io.listen?.(() => interrupt.abort());
     const auth = session.authId;
     try {
+      // Before any write: the sections credo's operator has not opened to the root cannot be filled, and a half-filled company
+      // is worse than none. The ticks are read from the settings, which stay open to every read; the operator ticks them in the console.
+      const open = settingsShownOf(
+        read(configDocSchema, await call('GET', ROUTES.config, auth), 'the settings').shown,
+      );
+      const closed = SHOWN_GROUPS.filter(
+        (group) => !open[group] && areas.some((area) => SECTION_OF[area] === group),
+      );
+      if (closed.length > 0) {
+        throw new Stop(
+          `the root may not set: ${closed.join(', ')}. Tick them in the console, on the company's page "Tài khoản root được phép cài đặt", then run again`,
+          1,
+        );
+      }
       const ctx: SeedCtx = { call, read, auth, out: io.out, check: args.check, kind, tally, areas };
       for (const area of areas) {
         await {

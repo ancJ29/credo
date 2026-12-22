@@ -47,7 +47,11 @@ const shown: SettingsShown = {
   languages: false,
   staff: true,
   customers: true,
+  orders: false,
+  deliveries: true,
   products: true,
+  prices: false,
+  flow: true,
 };
 const methods: SignInMethods = { code: true, email: false, qr: true, passkey: false };
 const switches: StaffSwitches = {
@@ -385,7 +389,11 @@ describe('the client’s whole file, version 4', () => {
     const noisy = {
       ...whole,
       shown: {
+        flow: true,
+        prices: false,
         products: true,
+        deliveries: true,
+        orders: false,
         customers: true,
         staff: true,
         languages: false,
@@ -420,7 +428,11 @@ describe('the client’s whole file, version 4', () => {
       'languages',
       'staff',
       'customers',
+      'orders',
+      'deliveries',
       'products',
+      'prices',
+      'flow',
     ]);
     expect(Object.keys(file.signInMethods)).toEqual(['code', 'email', 'qr', 'passkey']);
     expect(Object.keys(file.staffSwitches)).toEqual(Object.keys(switches));
@@ -511,11 +523,11 @@ describe('the client’s whole file, version 4', () => {
     expect(readSettingsFile(v2({}))).toEqual({ kind: 'read', company: 'minh-phat', parts: {} });
   });
 
-  it('a group or a staff record’s item left out is told as missing', () => {
-    expect(refusedWith(v2({ shown: { staff: false } }))).toEqual([
-      { kind: 'missing', part: 'shown', setting: 'branding' },
-      { kind: 'missing', part: 'shown', setting: 'languages' },
-    ]);
+  it('a staff record’s item left out is told as missing, and a section left out of the ticks is none', () => {
+    expect(readSettingsFile(v2({ shown: { staff: false } }))).toMatchObject({
+      kind: 'read',
+      parts: { shown: { staff: false } },
+    });
     const { address: _, ...rest } = switches;
     expect(refusedWith(v2({ staffSwitches: rest }))).toEqual([
       { kind: 'missing', part: 'staffSwitches', setting: 'address' },
@@ -559,7 +571,6 @@ describe('the client’s whole file, version 4', () => {
       { kind: 'invalid', part: 'settings', setting: 'colour' },
       { kind: 'unknown', key: 'logo', part: 'settings' },
       { kind: 'invalid', part: 'shown', setting: 'branding' },
-      { kind: 'missing', part: 'shown', setting: 'languages' },
       { kind: 'unknown', key: 'extra', part: 'shown' },
       { kind: 'invalid', part: 'signInMethods', setting: 'email' },
       { kind: 'missing', part: 'signInMethods', setting: 'passkey' },
@@ -690,7 +701,7 @@ describe('the client’s whole file, version 4', () => {
     expect(mergeFields([plate], [])).toEqual([plate]);
   });
 
-  it('a file from before the customers’ and the products’ groups names three groups, and reads as naming three: the others are not its answer', () => {
+  it('a file naming three of the nine sections reads as naming three: the others are not its answer', () => {
     const old = { branding: true, languages: false, staff: true };
     expect(readSettingsFile(v2({ shown: old }))).toEqual({
       kind: 'read',
@@ -970,7 +981,7 @@ describe('the statuses and rules part', () => {
       refusedWith(text({ ...good, version: 4, flow: noWay, shown: { staff: false } })).map(
         (problem) => problem.kind,
       ),
-    ).toEqual(['missing', 'missing', 'flow']);
+    ).toEqual(['flow']);
   });
 
   it('own-stock#S16: carries a table of goods whole, and refuses a word this version does not know, naming it and where, dropping nothing', () => {

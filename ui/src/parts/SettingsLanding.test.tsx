@@ -1,4 +1,4 @@
-import type { TenantConfig } from '@credo/shared';
+import { ALL_SHOWN, STARTING_SHOWN, type TenantConfig, type UserView } from '@credo/shared';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -82,6 +82,46 @@ describe('SettingsLanding', () => {
       words.groupsOperations,
     ]);
     expect(screen.getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('draws a section the root may not set no card for, each of the nine by its own tick, and every card where none is saved', () => {
+    const root: UserView = { name: 'root', root: true, permissions: {} };
+    const names = Object.values(words.group).map((group) => group.name);
+    const cards = () => screen.queryAllByRole('link').map((link) => link.textContent ?? '');
+    const has = (name: string) => cards().some((card) => card.startsWith(name));
+
+    const none = draw(
+      <SettingsLanding config={config} unsaved={[]} user={root} />,
+      'en',
+      '/settings',
+    );
+    expect(names.every(has)).toBe(true);
+    none.unmount();
+
+    const starting = draw(
+      <SettingsLanding config={config} unsaved={[]} user={root} shown={STARTING_SHOWN} />,
+      'en',
+      '/settings',
+    );
+    expect(names.filter(has)).toEqual([words.group.branding.name]);
+    starting.unmount();
+
+    for (const id of Object.keys(ALL_SHOWN) as (keyof typeof ALL_SHOWN)[]) {
+      const one = draw(
+        <SettingsLanding
+          config={config}
+          unsaved={[]}
+          user={root}
+          shown={{ ...STARTING_SHOWN, [id]: true }}
+        />,
+        'en',
+        '/settings',
+      );
+      expect(names.filter(has).sort()).toEqual(
+        [...new Set([words.group.branding.name, words.group[id].name])].sort(),
+      );
+      one.unmount();
+    }
   });
 
   it('holds the sections in one block, so a computer draws them side by side as columns', () => {

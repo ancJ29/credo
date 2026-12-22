@@ -1,4 +1,4 @@
-import { type StaffSetupDoc } from '@credo/shared';
+import { ALL_SHOWN, type StaffSetupDoc } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -38,6 +38,26 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       expect(screen.queryByText(words.drivers.everybody)).toBeNull();
       expect(screen.queryByRole('button', { name: words.drivers.save })).toBeNull();
       expect(screen.getByText(named('Võ Thanh Tùng, Đặng Hoài Nam'))).toBeTruthy();
+    },
+  );
+
+  it(
+    'is drawn only where Staff is open too: the drivers are saved with the staff setup, and the codes above it stay',
+    SLOW,
+    async () => {
+      openApp(PATH, {
+        ...company,
+        override: (api, original) =>
+          api.getConfig.mockImplementation(async () => ({
+            ...(await original.getConfig()),
+            shown: { ...ALL_SHOWN, staff: false },
+          })),
+      });
+
+      expect(
+        await screen.findByRole('textbox', { name: words.setup.numberingPrefix }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('heading', { level: 3, name: words.drivers.title })).toBeNull();
     },
   );
 
