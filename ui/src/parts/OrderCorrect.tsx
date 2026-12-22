@@ -31,6 +31,7 @@ import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { MovePanel } from './OrderParts';
 import { QuantityBox } from './QuantityBox';
+import classes from './OrderCorrect.module.css';
 import { type Pickable, RecordPicker } from './RecordPicker';
 
 /** A line the correction holds: the product and the quantity as typed. */
@@ -166,7 +167,7 @@ export function OrderCorrect({
         {says}
         {rows.map((row, at) => (
           <Group key={row.productId} align="flex-end" wrap="wrap">
-            <Text style={{ flex: 1, minWidth: 160 }}>{named(row.productId)}</Text>
+            <Text className={classes.name}>{named(row.productId)}</Text>
             <QuantityBox
               text={row.text}
               onText={(text) =>

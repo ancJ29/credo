@@ -108,8 +108,8 @@ describe('the order page’s "Giao ngoài"', () => {
     await user.click(await press(words.orders.outside));
     dialog = await inWindow();
     expect(
-      dialog.getByRole<HTMLInputElement>('radio', { name: words.orders.outsideCounter }).checked,
-    ).toBe(false);
+      dialog.getByRole('radio', { name: words.orders.outsideCounter }).getAttribute('aria-checked'),
+    ).toBe('false');
     await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
     await user.type(await carrierName(), 'Bưu điện');
     await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));

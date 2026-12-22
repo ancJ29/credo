@@ -16,9 +16,9 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Anchor, Box, Text } from '@mantine/core';
+import { Box, Text } from '@mantine/core';
 import { IconCalendarEvent, IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { type SendChoice, useSendChoice } from './OrderParts';
@@ -37,6 +37,7 @@ import { customerPathFor } from './personPaths';
 import { putDoc, putOrder } from '../copies';
 import { heldDays } from '../deliveryMarks';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { textIn } from '../listSheet';
 import { useStatusWords } from '../flow';
@@ -452,9 +453,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             {pulling}
             {doc.record.copiedFrom && (
               <Text>
-                <Anchor component={Link} to={`/orders/${doc.record.copiedFrom.id}`}>
-                  {t('orders.copiedFrom', { number: doc.record.copiedFrom.number })}
-                </Anchor>
+                <PersonName
+                  name={t('orders.copiedFrom', { number: doc.record.copiedFrom.number })}
+                  to={`/orders/${doc.record.copiedFrom.id}`}
+                />
               </Text>
             )}
             <CopyFailed failed={copy.checkFailed} />

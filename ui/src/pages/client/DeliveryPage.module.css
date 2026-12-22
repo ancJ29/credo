@@ -1,0 +1,7 @@
+/* From 1200 a delivery's page: the head and its side on the left, the tabs on the right. */
+.wide {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
