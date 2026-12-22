@@ -184,7 +184,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 - **Above a phone, one line:** the search (never narrower than its least width, so the filters yield first), a few selects, then
   "Thêm" opening a popover with the rest and the count of what is set inside it, a link icon that copies the address, and a
   filter-off icon while something narrows ("Bỏ lọc"). This is the same on a computer as on a tablet (the human, 2026-12-22, of the
-  orders and delivery notes: "base on legacy app"; 2026-12-03 for the one line). **The count on "Thêm" is red from 768** (2026-12-22,
+  orders and delivery notes: "base on legacy app"; 2026-12-03 for the one line; the legacy draws this line only from its computer
+  width, so at 768 the human's word is credo's own). **The count on "Thêm" is red from 768** (2026-12-22,
   "all yes, as recommended"); **a phone's "Lọc" count is the brand's tint, never red.** The link icon is drawn in the orders' and
   delivery notes' bars today; another list gets it when the human asks. A list whose filters do not fit one line at 1280
   is a departure (staff wraps its last controls; the departures list, next campaign).
@@ -559,23 +560,45 @@ by a setting what that did by a branch. The legacy's pages are read only as what
 
 Each row is credo's way, with the date it was decided where there is one; a row with no date is credo's current way, kept until the human decides otherwise.
 
-- **A phone creates and edits.** The legacy forbids both on a phone; credo's phone has full-screen forms and staged pages (current way).
-- **A tablet has its own layout** (a closed side menu, framed rows); the legacy has the computer's shell at that width. The
-  break is 1200 and the width reacts to a resize (2026-12-02); the legacy decided at load, with a break near 1025.
+- **A phone creates and edits.** The legacy's pictures show no add and no "Sửa" on a phone's list or record (one list, the
+  delivery requests, keeps a "+"); credo's phone has full-screen forms and staged pages (current way).
+- **A tablet has its own layout** (a closed side menu, framed rows). The legacy's pictures at 768 show **the phone's layout
+  stretched to the width**, not the computer's shell: a header with one account icon, a bar of five icons at the foot, a bordered
+  card a record, the filter as a bottom drawer, a record's page with folded sections and a floating dock. Its computer shell
+  starts near 1025. Credo's break is 1200 and the width reacts to a resize (2026-12-02); the legacy decided at load.
 - **A quick view has no take-away act** (2026-12-13); the legacy's wide drawer holds "Sửa" and "Xóa".
-- **A whole record is edited at once with one save bar and its count;** the legacy edits per card, with a toast and no count.
+- **A whole record is edited at once with one save bar and its count;** the legacy edits per field (a small pencil beside a value,
+  on an order and a delivery note) or per card ("Sửa" on a card, on a product), with a toast and no count.
 - **No hint by default** (2026-12-20); the legacy writes help text under many boxes.
-- **No "⋯" or row button in the legacy's list; credo has both** where two acts or more (round 5, 2026-12-05).
+- **No "⋯" or row button in the legacy's list; credo has both** where two acts or more (round 5, 2026-12-05). The only "⋯"-like
+  menu in the legacy's pictures is the header's account menu; its orders table ends each row with one small icon, the other
+  lists with none.
 - **Thin lines between rows; no zebra** (round 5); plain rows on a phone, not a card a row.
-- **An empty state has a round mark, a title, a sentence and an act** (2026-12-11); the legacy's is one dim line with no act.
+- **An empty state has a round mark, a title, a sentence and an act** (2026-12-11); the legacy's is one dim line with no act
+  ("Không tìm thấy …"), its table's headings and its bar staying above it and a small orange filter-off icon the only way out.
 - **One word a thing** (`TERMS`); the legacy has several for one state.
 - **Danger by the company's step colour with the last press red** (2026-12-19); the legacy's follows the action (orange, green, red).
+  Its customer and product pages hold a pink danger card in the side column: each act a bold title, one grey line of what happens
+  and what is kept, an outlined button (icon alone on products); an act that cannot run says why. An order and a delivery note
+  have no such card: their red outlined "Hủy" and "Xóa" stand in a row of every available act under the title. Its question is one
+  sentence with "Hủy" and a filled button in the act's colour (orange for "Ngừng"), never a typed code.
 - **No solid status badges** (2026-12-11); the legacy's status is filled.
 - **The age is a quiet check once a minute, words only past a minute** (2026-12-17); the legacy shows "N phút trước" with a refresh button.
 - **A record's code can be changed** by whoever edits the record (2026-12-15); the legacy's cannot after creation.
 - **Not adopted:** no search box under a few rows, and no pager under 100 rows (the legacy's two small rules): credo keeps the
   search always and pages at its own size.
-- **A "Khác" page** is the phone's, with a profile first (2026-12-22); the legacy's "More" is reached from its header.
+- **A "Khác" page** is the phone's, with a profile first (2026-12-22); the legacy's "More" is the fifth icon of its bar too (a
+  user card first, then the rest of the menu in groups, then the account and the sign-out); its bar has icons and no words,
+  credo's keeps its words (section 4.9).
+- **A phone's and a tablet's list** is, in the legacy, one bordered card a record with a label before each value ("Phòng ban: …"),
+  its status tags at the end, and no pager (a long list runs on as one very long page); credo's is plain rows with one grey line
+  and a pager or "Xem thêm" (section 4.1). On a computer the legacy's table has zebra rows, headings that stay when nothing
+  matches, and its filter bar is one line only from its computer width; at 768 it is the phone's two lines, a filled status chip
+  and "Thêm" opening a drawer with "Áp dụng" (credo's "Xem N …", section 4.2).
+- **A record's page** on a phone and a tablet agrees with credo in its floating dock (a round way back, a pill of the list, a
+  refresh and home), folded sections and no app bar; it differs in putting the status acts as buttons at the page's foot and a
+  camera button floating beside the dock. On a computer its head shows the created and updated times at the right, which credo's
+  does not.
 
 ## 10. Open points
 
@@ -601,3 +624,8 @@ human's word.
    numbers only. *Recommended:* note both as departures and extend the test in a later piece, not in this one.
 8. **The demo's fake server.** `ui/src/fake.ts` branches on a demo company's code. *Recommended:* yes, the fake counts as the seed's
    stand-in and is outside C32; the human decides.
+9. **A record's add on a computer and a tablet: a dialog or a page.** Credo opens a dialog from 768 (a staged page only for the
+   order, on a phone); the legacy's pictures show a full page of section cards with a required mark and "Hủy" then the create
+   act at the foot for an order, a customer, a product and a person, and a dialog only for a delivery request. *Recommended:*
+   keep credo's dialog (a few things asked first, the rest under "Thông tin thêm") and the order's page; revisit only if the
+   partners find a dialog too small for a record with many fields.
