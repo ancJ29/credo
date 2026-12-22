@@ -52,7 +52,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | pictures of a legacy app's screens, for setting beside the walks' | `ops/legacy-capture.sh --url <address> --screens <file> --tunnel-seed-from <file>`, in your terminal ([the legacy capture](#the-legacy-capture)) | about 1 to 3 minutes |
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
-| one demo copy back to the copy's newest moment, alone | `ops/company-restore.sh ridge <code>` ([restoring the records](#restoring-the-records)) | about two minutes |
+| one company back to a moment (the newest copy, or `--at <time>`), alone, on any environment | `ops/company-restore.sh <env> <code> [--at <time>]` ([restoring the records](#restoring-the-records)) | about two minutes |
 | the alarms (five, a sixth with the night on) and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
@@ -108,7 +108,7 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/check.sh` | works, reads only | no key off the box, none of the function's keys read (only its variables' names and two non-secret values), no Bruno file, no collection, no client made or swept; every AWS read, the box's facts, `/health`, the copy's status (read on the box; its key stays there) and the bucket's listing, layer four's reads and the six reads that need no client stay |
 | `ops/restore.sh` | works, to a new file | by default it writes a new file beside the live one and touches nothing live; `--onto-live` is refused there |
 | `ops/fire-alarm.sh` | works | it writes one test line to a log stream of its own in the matching group and reads the alarm's own history; it changes nothing else (the alarm rings and its message reaches the channel) |
-| `ops/company-restore.sh` | refuses | it holds ridge's demo copies alone, and a client's own stack is never reached by it |
+| `ops/company-restore.sh` | works | it writes only the named company's records, after its code is typed; it refuses GitHub's job and a run with no terminal; its proof reads and writes nothing |
 | `ops/drill.sh` | refuses | it kills the store and reboots the box; ridge's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
 | `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
@@ -547,7 +547,7 @@ The six demo copies on ridge (two invented companies, three copies each, the cod
 `scripts/src/demo/mapping.ts`) were made once, under their partners' passwords, and keep their records as last
 written; no script or job fills or remakes them, and no day is added. Partners still sign in to them, and
 `ops/root-password.sh` ([the root password](#the-demo-copies-root-password)) and `ops/company-restore.sh`
-([restoring the records](#restoring-the-records)) still act on them. After a destroy they are gone with the records,
+([restoring the records](#restoring-the-records)) still act on them (the second acts on any company). After a destroy they are gone with the records,
 and nothing makes them again: the operator makes empty clients at `/operator`. The demo's dated data (stock, orders,
 deliveries, day closes) is made on a local stack alone (`pnpm local up`, `pnpm stack`, `pnpm demo`), never on ridge: `pnpm demo`
 builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach ridge. What reaches a ridge
@@ -1106,11 +1106,14 @@ The drill reads the copy for real.
      after looking at it (`--onto-live` is the records' alone). After a lost box, a log folder with no `audit-backbone.db` while the
      bucket holds its copy is refused by a release (nothing started): `ops/restore.sh <env> --log --onto-blank [--box <name>]`
      restores onto the empty folder before the log ever starts, then release again.
-3. To put **one demo copy** back and leave its neighbours as they are now, `ops/company-restore.sh ridge <code>`
-   (ridge's demo copies alone): it restores the newest copy to a new file, serves it with a second c-storage on
-   the box's loopback for the run alone (ended by a `timeout` of 15 minutes and at the run's end), writes a drill
-   record into the named copy and a neighbour, copies the named copy back (`copy-company`), and reads the named
-   copy's record gone, the neighbour's kept and the compare at 0. The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file, the time the second c-storage ends by itself and the copies that may still hold a drill record.
+3. To put **one company** of any environment back to a moment and leave its neighbours as they are now,
+   `ops/company-restore.sh <env> <code> [--at <time>]` (`--at` an RFC 3339 time within the last 30 days; without it, the newest
+   copy): it reads the named company's and its first neighbour's records and fingerprints them, prints what goes (the named
+   company's records since that moment are replaced, its activity log keeps every entry, its photos are untouched) and asks for the
+   company's code typed, then restores the box's file to a new file, serves it with a second c-storage on
+   the box's loopback for the run alone (ended by a `timeout` of 15 minutes and at the run's end), copies the named company
+   back (`copy-company`), and reads the compare at 0 and the neighbour's fingerprint as it was. Nothing is written to prove it.
+   The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file and the time the second c-storage ends by itself. A neighbour whose own people write during the run reads as changed: read its count.
 ## The watch
 
 Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, seven and an eighth with the night on, and what each means.

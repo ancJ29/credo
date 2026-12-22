@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { kindOfKey, recordKeys } from '@credo/shared';
 import { pagesOf, type TenantStorage } from './records';
 
@@ -118,4 +119,21 @@ export async function compareCompany(from: TenantStorage, to: TenantStorage) {
     if (entry.change) differ += 1;
   }
   return { records, differ };
+}
+
+/** What one company holds, as a count and a short fingerprint of its keys and data in key order: the
+ * same for two stores holding the same records, whatever tags each made. Reads pages, writes nothing. */
+export async function hashCompany(company: TenantStorage) {
+  const hash = createHash('sha256');
+  let records = 0;
+  for await (const entry of pagesOf(
+    company,
+    recordKeys.tenant(company.tenantId).all,
+    undefined,
+    'company',
+  )) {
+    hash.update(`${entry.key}\n${JSON.stringify(entry.data)}\n`);
+    records += 1;
+  }
+  return { records, hash: hash.digest('hex').slice(0, 16) };
 }
