@@ -42,7 +42,7 @@ otherwise runs whole.
 - **Read [collaboration](docs/conventions/collaboration.md) before working here,
   [documentation](docs/conventions/documentation.md) before writing any doc, `CLAUDE.md` or
   comment, or committing any path, [code](docs/conventions/code.md) before adding or changing any
-  code, and
+  code, [UI](docs/conventions/ui.md) before adding or changing any screen, and
   [QA](docs/conventions/qa.md) before writing any test or
   feature plan, and before running any check on this machine or writing its log.**
   **And for the big picture, read [`docs/architecture.md`](docs/architecture.md)'s `## At a glance`

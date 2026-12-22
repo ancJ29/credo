@@ -324,7 +324,7 @@ who types the address of a page their menu lacks **gets no screen and makes no c
   question and `orders.canCreate`; a new customer or product asks its own list's menu question and
   its own `canCreate`; a new person asks `staff.canCreate` alone; and the three **import** addresses
   ask only whether the person is the root — no permission grants an import, and below a PC's width each of the three draws a computer-only notice
-  instead (`ui/src/ClientApp.tsx`'s `ImportPcOnly`, for the rows marked `pcOnly`). The guards' home is
+  instead (`ui/src/frame/ImportPcOnly.tsx`'s `ImportPcOnly`, for the rows marked `pcOnly`). The guards' home is
   `ui/src/nav.ts`'s `TABLE` and `KIND_ROWS`. Four routes are
   outside every check (the guard `own`): one's own password, one's own passkey, the passkeys list
   and the More page, so every signed-in person has them, and a person whose menu is empty has those
