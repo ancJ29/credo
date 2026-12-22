@@ -1902,7 +1902,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/ColumnMenu.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
       used: true,
     },
     {
@@ -2037,7 +2037,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuRow.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
     },
     {
       part: 'MenuGroup',
@@ -2064,7 +2064,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuGroup.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
     },
     {
       part: 'GroupColumns',
@@ -2358,7 +2358,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RightsBox.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
       used: true,
     },
     {
@@ -3052,7 +3052,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/OpenableRow.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
     },
     {
       part: 'RowList',
@@ -3090,7 +3090,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RowList.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
     },
     {
       part: 'ValueBadge',
@@ -3288,7 +3288,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PersonAvatar.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
       used: true,
     },
     {
@@ -3894,7 +3894,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/organisms/RecordList.test.tsx' },
-      followed: { item: 651 },
+      followed: 'yes',
       used: true,
     },
     {

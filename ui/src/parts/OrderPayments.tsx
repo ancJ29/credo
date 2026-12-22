@@ -69,7 +69,7 @@ function PaymentRow({
       <Text
         {...TYPE.bodyStrong}
         td={cancelled ? 'line-through' : undefined}
-        c={cancelled ? 'dimmed' : undefined}
+        c={cancelled ? TYPE.caption.c : undefined}
       >
         {t('payments.row', {
           day: shownDay(payment.day, i18n.language as Language),

@@ -15,7 +15,7 @@
 /* From 768 the money card (400 px, held in view) beside the two lists. */
 @media (--from-tablet) {
   .page {
-    grid-template-columns: 400px minmax(0, 1fr);
+    grid-template-columns: var(--credo-px-400) minmax(0, 1fr);
     gap: var(--mantine-spacing-md);
   }
 
@@ -28,8 +28,8 @@
 .closed {
   display: flex;
   gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm) 14px;
-  border: 1px solid var(--tone-edge);
+  padding: var(--mantine-spacing-sm) var(--credo-px-14);
+  border: var(--credo-px-1) solid var(--tone-edge);
   border-radius: var(--mantine-radius-lg);
   background: var(--tone-bg);
   color: var(--tone-ink);
@@ -43,8 +43,8 @@
 
 .card {
   box-sizing: border-box;
-  border: 1px solid var(--credo-day-line);
-  border-radius: 14px;
+  border: var(--credo-px-1) solid var(--credo-day-line);
+  border-radius: var(--credo-px-14);
   background: var(--credo-day-white);
   overflow: hidden;
 }
@@ -81,16 +81,16 @@
 }
 
 .line {
-  height: 1px;
+  height: var(--credo-px-1);
   margin: var(--mantine-spacing-sm) 0;
   background: var(--credo-day-line);
 }
 
 /* The cash box: 56 high, a 1.5 px edge, the figure 22 at weight 700 on the right. */
 .cash {
-  height: 56px;
-  min-height: 56px;
-  border: 1.5px solid var(--credo-day-edge);
+  height: var(--credo-px-56);
+  min-height: var(--credo-px-56);
+  border: var(--credo-px-1_5) solid var(--credo-day-edge);
   border-radius: var(--mantine-radius-lg);
   font-size: var(--credo-fs-22px);
   font-weight: var(--credo-fw-700);
@@ -104,15 +104,15 @@
 }
 
 .help {
-  margin-block: 6px var(--mantine-spacing-sm);
+  margin-block: var(--credo-px-6) var(--mantine-spacing-sm);
 }
 
 .gap {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm) 14px;
-  border: 1px solid var(--tone-edge);
+  padding: var(--mantine-spacing-sm) var(--credo-px-14);
+  border: var(--credo-px-1) solid var(--tone-edge);
   border-radius: var(--mantine-radius-lg);
   background: var(--tone-bg);
   color: var(--tone-ink);
@@ -137,7 +137,7 @@
 }
 
 .closedCash {
-  margin-block-start: 6px;
+  margin-block-start: var(--credo-px-6);
   margin-block-end: var(--mantine-spacing-sm);
   font-size: var(--credo-fs-22px);
   font-weight: var(--credo-fw-800);
@@ -151,7 +151,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--mantine-spacing-sm);
-  padding: 14px var(--mantine-spacing-md);
+  padding: var(--credo-px-14) var(--mantine-spacing-md);
   font-size: var(--credo-fs-15px);
   font-weight: var(--credo-fw-700);
   color: var(--credo-day-ink);
@@ -159,7 +159,7 @@
 
 .listLine {
   display: block;
-  margin-block-start: 2px;
+  margin-block-start: var(--credo-px-2);
   font-size: var(--credo-fs-13px);
   font-weight: var(--credo-fw-400);
   color: var(--credo-day-late);
@@ -178,9 +178,9 @@
   justify-content: space-between;
   gap: var(--mantine-spacing-sm);
   box-sizing: border-box;
-  min-height: 56px;
-  padding: 10px var(--mantine-spacing-md);
-  border-top: 1px solid var(--credo-day-line);
+  min-height: var(--credo-px-56);
+  padding: var(--credo-px-10) var(--mantine-spacing-md);
+  border-top: var(--credo-px-1) solid var(--credo-day-line);
   color: inherit;
   text-decoration: none;
 }
@@ -217,7 +217,7 @@
 
 /* The confirm's three rows, in the gap's colours on the last. */
 .sums {
-  border: 1px solid var(--credo-day-line);
+  border: var(--credo-px-1) solid var(--credo-day-line);
   border-radius: var(--mantine-radius-lg);
   overflow: hidden;
 }
@@ -226,12 +226,12 @@
   display: flex;
   justify-content: space-between;
   gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm) 14px;
+  padding: var(--mantine-spacing-sm) var(--credo-px-14);
   font-size: var(--credo-fs-15px);
 }
 
 .sum + .sum {
-  border-top: 1px solid var(--credo-day-line);
+  border-top: var(--credo-px-1) solid var(--credo-day-line);
 }
 
 .sumGap {
@@ -253,7 +253,7 @@
   display: flex;
   gap: var(--mantine-spacing-sm);
   margin-block-start: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm) 14px;
+  padding: var(--mantine-spacing-sm) var(--credo-px-14);
   border-radius: var(--mantine-radius-lg);
   background: var(--tone-bg);
   color: var(--tone-ink);

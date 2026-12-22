@@ -426,9 +426,19 @@ export const scaledPx = (px: number) => `calc(${px}px * var(${SCALE_VAR}, 1))`;
 /** The washes on the menu's ground, as percent of the text on it, by role. */
 export const MENU_WASHES = { 'menu-hover': 5, 'menu-current': 10 } as const;
 
+/** The lengths in px that the page and part stylesheets draw, each by its number: a stylesheet reads `var(--credo-px-12)` (`1.5` is `1_5`), never the number, so a length is written once, here (C1). */
+const PIXELS = [
+  1, 1.5, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 66, 72,
+  130, 150, 160, 200, 260, 280, 300, 360, 400, 620, 640,
+] as const;
+const PIXEL_VALUES: Record<string, string> = Object.fromEntries(
+  PIXELS.map((length) => [`px-${String(length).replace('.', '_')}`, `${length}px`]),
+);
+
 /** The frame's sizes, weights, lines and shadows that Mantine has no slot for, written as
  * `--credo-<name>` variables by the theme's resolver beside the colours. */
 export const FRAME_VALUES = {
+  ...PIXEL_VALUES,
   /** The press: 44 px, grown by the text size (`PRESS` reads it). */
   press: `calc(${PRESS_PX}px * var(${SCALE_VAR}, 1))`,
   /** A field and a full-width button on a phone: 48 px, grown by the text size (`SIZES.field`). */

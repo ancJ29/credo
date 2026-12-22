@@ -2,15 +2,15 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 640px;
+  gap: var(--credo-px-12);
+  max-width: var(--credo-px-640);
   width: 100%;
   margin-inline: auto;
   color: var(--credo-day-ink);
 }
 
 .head {
-  max-width: 640px;
+  max-width: var(--credo-px-640);
   width: 100%;
   margin-inline: auto;
 }
@@ -18,13 +18,13 @@
 /* The file input the bar's press opens: present for the camera, never seen. */
 .file {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: var(--credo-px-1);
+  height: var(--credo-px-1);
   opacity: 0;
 }
 
 .goodsTitle {
-  margin: 4px 0 -4px;
+  margin: var(--credo-px-4) 0 calc(-1 * var(--credo-px-4));
   font-size: var(--credo-fs-14px);
   font-weight: var(--credo-fw-600);
 }
@@ -34,8 +34,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 52px;
-  border-radius: 12px;
+  min-height: var(--credo-px-52);
+  border-radius: var(--credo-px-12);
   background: var(--credo-day-chip);
   color: var(--credo-day-ink);
 }

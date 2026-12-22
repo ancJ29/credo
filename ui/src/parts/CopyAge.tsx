@@ -43,7 +43,7 @@ export function CopyAge({
           ? t('common.copyHours', { count: Math.floor(age / HOUR) })
           : t('common.copyDays', { count: Math.floor(age / DAY) });
   const said = (
-    <Text {...TYPE.caption} c={failed ? TONES.danger : 'dimmed'}>
+    <Text {...TYPE.caption} c={failed ? TONES.danger : TYPE.caption.c}>
       {failed ? `${words}. ${t('common.copyFailed')}` : words}
     </Text>
   );

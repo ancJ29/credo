@@ -1,10 +1,10 @@
 /* A group's card: white, a 1 px line, corners of 14, the same as a driver's card on the office list. */
 .card {
   box-sizing: border-box;
-  margin-bottom: 12px;
+  margin-bottom: var(--credo-px-12);
   overflow: hidden;
-  border: 1px solid var(--credo-border);
-  border-radius: 14px;
+  border: var(--credo-px-1) solid var(--credo-border);
+  border-radius: var(--credo-px-14);
   background: var(--credo-surface);
   color: var(--credo-text);
 }
@@ -13,8 +13,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px 10px;
+  gap: var(--credo-px-10);
+  padding: var(--credo-px-12) var(--credo-px-14) var(--credo-px-10);
 }
 
 .name {

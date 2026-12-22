@@ -4,7 +4,7 @@
 }
 
 .undone {
-  min-height: 66px;
+  min-height: var(--credo-px-66);
 }
 
 .dotBox {
@@ -18,5 +18,5 @@
 }
 
 .ring {
-  border: 1.5px dashed var(--credo-border-strong);
+  border: var(--credo-px-1_5) dashed var(--credo-border-strong);
 }
