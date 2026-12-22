@@ -4412,6 +4412,254 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'BarPress',
+      takes: [
+        {
+          prop: 'tone',
+          is: 'meaning',
+          line: 'Whether the press is the page’s main act, the office’s plain one, a success or a danger.',
+        },
+        {
+          prop: 'stepColour',
+          is: 'meaning',
+          line: 'The colour name of the status a success or a danger moves to; none keeps the tone’s own.',
+        },
+        { prop: 'icon', is: 'content', line: 'The icon before the words, never its size.' },
+        { prop: 'children', is: 'content', line: 'The press’s words.' },
+        {
+          prop: 'to',
+          is: 'content',
+          line: 'The address a link press goes to; none makes it a button.',
+        },
+        { prop: 'onClick', is: 'content', line: 'What a press does.' },
+        {
+          prop: 'disabled',
+          is: 'meaning',
+          line: 'Whether the press is dimmed and takes no press.',
+        },
+        {
+          prop: 'auto',
+          is: 'meaning',
+          line: 'Whether it is as wide as its words, not the rest of the bar.',
+        },
+      ],
+      decides: [
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
+        { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: ['It is 52 px high, the bottom bar’s height; its words are 16 px on one line.'],
+      states: [
+        {
+          name: 'Each tone',
+          line: 'Four presses: the company’s colour, the office’s grey, a status’s success and danger.',
+        },
+        {
+          name: 'A link, a disabled press and one as wide as its words',
+          line: 'A link to the list, a dimmed press and a press cut to its words.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/BarPress.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'OpenPress',
+      takes: [
+        { prop: 'stepColour', is: 'meaning', line: 'The status colour its words and edge wear.' },
+        { prop: 'icon', is: 'content', line: 'The icon before the words, never its size.' },
+        {
+          prop: 'open',
+          is: 'meaning',
+          line: 'Whether what it opens is open: the chevron points up.',
+        },
+        { prop: 'onToggle', is: 'content', line: 'What a press does: opens or closes.' },
+        { prop: 'children', is: 'content', line: 'The press’s words.' },
+      ],
+      decides: [
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'md' }] },
+        { what: 'Its words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: [
+        'It is 44 px high; its words are 15 px on one line; the chevron is the button icon’s size.',
+      ],
+      states: [
+        { name: 'Closed', line: 'A white row with the icon, the words and a downward chevron.' },
+        { name: 'Open', line: 'The same row with an upward chevron.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/OpenPress.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'AmountBox',
+      takes: [
+        { prop: 'label', is: 'content', line: 'What the sum is.' },
+        { prop: 'amount', is: 'content', line: 'The sum, or the words for none.' },
+      ],
+      decides: [
+        { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface' }] },
+        { what: 'Its frame.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
+      ],
+      fixes: ['The sum is 22 px at weight 700, its figures lined up; the label is 15 px.'],
+      states: [
+        { name: 'A sum', line: 'The label at the start, the sum large at the end.' },
+        { name: 'Nothing to collect', line: 'The words for none in place of the sum.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/AmountBox.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'LineRows',
+      takes: [
+        {
+          prop: 'rows',
+          is: 'content',
+          line: 'Each row’s key, name, its grey line and its figure; a total is a last row with no line.',
+        },
+      ],
+      decides: [
+        { what: 'Its rules.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'A row’s padding.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'A name’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: ['A long name wraps and never cuts; the figure never wraps and its digits line up.'],
+      states: [
+        {
+          name: 'Goods with their codes and quantities',
+          line: 'A row a product, its code in grey and its quantity at the end.',
+        },
+        {
+          name: 'Lines with amounts and a total',
+          line: 'A row a line, its amount at the end, the total last.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/LineRows.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'ToneBox',
+      takes: [
+        {
+          prop: 'stepColour',
+          is: 'meaning',
+          line: 'The status colour that tints the box, its text and its edge.',
+        },
+        { prop: 'icon', is: 'content', line: 'The icon before the title, never its size.' },
+        { prop: 'title', is: 'content', line: 'The box’s title, in bold.' },
+        { prop: 'line', is: 'content', line: 'The line under the title; none draws none.' },
+        {
+          prop: 'alert',
+          is: 'meaning',
+          line: 'Whether the box is news the reader must act on, announced as an alert.',
+        },
+        {
+          prop: 'state',
+          is: 'content',
+          line: 'The record’s state, kept on the box for a reader of the page.',
+        },
+      ],
+      decides: [
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
+        { what: 'Its gap.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'Its title’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: ['The icon sits 2 px low so it lines with the title’s first line.'],
+      states: [
+        { name: 'Waiting', line: 'A tinted box with an icon and a title.' },
+        { name: 'Delivered', line: 'The same with a line under the title.' },
+        { name: 'A news that must be read', line: 'A box announced as an alert.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/ToneBox.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'CustomerBox',
+      takes: [
+        { prop: 'letters', is: 'content', line: 'The two letters of the round mark.' },
+        {
+          prop: 'name',
+          is: 'content',
+          line: 'The person’s name, a link where the reader may open them.',
+        },
+        {
+          prop: 'lines',
+          is: 'content',
+          line: 'The grey lines under the name: where and how to reach them.',
+        },
+        { prop: 'end', is: 'content', line: 'A press at the far end; none draws none.' },
+        {
+          prop: 'acts',
+          is: 'content',
+          line: 'The acts under the words; given, the card is drawn whole.',
+        },
+      ],
+      decides: [
+        { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface-sunken' }] },
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
+        { what: 'Its padding.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'Its name’s weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
+      ],
+      fixes: [
+        'The round mark is 40 px and hidden from a screen reader; the words carry the meaning.',
+      ],
+      states: [
+        {
+          name: 'One row, with a call press',
+          line: 'The name and the line cut with dots, the call press at the end.',
+        },
+        { name: 'Whole, with its acts', line: 'The name and each line wrap, the acts under them.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/CustomerBox.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
+      part: 'HeldPhotos',
+      takes: [
+        {
+          prop: 'photos',
+          is: 'content',
+          line: 'The photos held, each with its id and its picture.',
+        },
+        {
+          prop: 'shown',
+          is: 'content',
+          line: 'The photo drawn whole; the others are the small squares.',
+        },
+        { prop: 'onShow', is: 'content', line: 'What pressing a small square does.' },
+        { prop: 'onRemove', is: 'content', line: 'What a remove press does, by the photo’s id.' },
+        { prop: 'alt', is: 'content', line: 'The drawn photo’s name for a screen reader.' },
+        { prop: 'thumb', is: 'content', line: 'A small square’s name by its place.' },
+        { prop: 'remove', is: 'content', line: 'The remove presses’ name.' },
+        { prop: 'caption', is: 'content', line: 'The grey line under all.' },
+      ],
+      decides: [
+        { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
+        { what: 'Its gap.', from: [{ table: 'SPACING', key: 'xs' }] },
+      ],
+      fixes: [
+        'The photo is 16 to 9 and shown whole, never cut; each remove press is 44 px or has a 44 px area.',
+      ],
+      states: [
+        { name: 'One photo', line: 'The photo whole with its remove press and the caption.' },
+        { name: 'Three photos', line: 'The photo, two small squares, the caption.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/HeldPhotos.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'DoorCard',
       takes: [
         { prop: 'name', is: 'content', line: 'The company’s name.' },
