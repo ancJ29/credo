@@ -9,6 +9,7 @@ import {
   savedProductSchema,
 } from '@credo/shared';
 import { seedFields } from './seed-fields';
+import { holdsOwn, ownLine } from './seed-own';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /**
@@ -46,7 +47,13 @@ export async function seedProducts(ctx: SeedCtx): Promise<void> {
   let held = 0;
   let skipped = 0;
   if (!check) tally.products = 0;
-  for (const product of kind.products.records) {
+  // a company with a product the kind does not name keeps its own: none of the kind's are added
+  const own = holdsOwn(
+    data.records.map(({ record }) => record.code),
+    kind.products.records.map((product) => product.code),
+  );
+  if (own) out(ownLine('products'));
+  for (const product of own ? [] : kind.products.records) {
     if (codes.has(normaliseEmployeeCode(product.code))) {
       held += 1;
       continue;
@@ -89,6 +96,7 @@ export async function seedProducts(ctx: SeedCtx): Promise<void> {
     out(`added ${product.code} ${product.name}`);
   }
   if (leftOut) out("left out: the kind's own fields of products (the company does not have them)");
+  if (own) return;
   const tail = skipped === 0 ? '' : `, ${skipped} skipped`;
   out(
     added === 0

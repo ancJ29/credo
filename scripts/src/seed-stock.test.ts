@@ -79,6 +79,34 @@ describe('seed: the stock area', () => {
     expect(received(none.calls)).toEqual([]);
   });
 
+  it('a company holding figures of a product the kind does not name, or of none it holds, gets no starting stock, and --check says the same', async () => {
+    const state = app();
+    await run(state, {}, [...KIND, '--areas', 'products']);
+    state.stock.push({ id: newId(), hand: 3_000, held: 0 });
+    const before = received(state.calls).length;
+    const { status, out } = await run(state, {}, STOCK);
+    expect(status).toBe(0);
+    expect(out).toContain("stock: the company keeps its own, so none of the kind's are added");
+    expect(received(state.calls)).toHaveLength(before);
+    const checked = await run(state, {}, [...STOCK, '--check']);
+    expect(checked.out).toContain(
+      "stock: the company keeps its own, so none of the kind's are added",
+    );
+    expect(checked.out.some((line) => line.startsWith('would record '))).toBe(false);
+
+    const real = app({
+      products: [
+        { id: 'p-own', code: 'REAL-1', name: 'Real', unit: 'cái', stocked: true, extra: {} },
+      ],
+      stock: [{ id: 'p-own', hand: 1_000, held: 0 }],
+    });
+    const second = await run(real, {}, STOCK);
+    expect(second.out).toContain(
+      "stock: the company keeps its own, so none of the kind's are added",
+    );
+    expect(received(real.calls)).toEqual([]);
+  });
+
   it('a kind that starts no stock says so and reads nothing of it', async () => {
     const state = app();
     const { status, out } = await run(state, {}, ['--kind', 'cloth', '--areas', 'stock']);

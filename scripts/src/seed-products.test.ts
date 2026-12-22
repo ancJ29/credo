@@ -106,6 +106,29 @@ describe('seed: the products area', () => {
     expect(state.products[0].name).toBe('Another name');
   });
 
+  it('a company with a product of its own gets none of the kind’s, says so, and --check says the same; its own fields are still added', async () => {
+    const own = {
+      id: 'own-1',
+      code: 'REAL-1',
+      name: 'A real product',
+      unit: 'cái',
+      stocked: false,
+      extra: {},
+    };
+    const state = app({ products: [own] });
+    const { status, out } = await run(state, {}, AREAS);
+    expect(status).toBe(0);
+    expect(out).toContain("products: the company keeps its own, so none of the kind's are added");
+    expect(out.some((line) => line.startsWith('added '))).toBe(false);
+    expect(state.products).toEqual([own]);
+    expect(state.productFields).toEqual(DEMO_PRODUCT_FIELDS);
+    const checked = await run(app({ products: [own] }), {}, [...AREAS, '--check']);
+    expect(checked.out).toContain(
+      "products: the company keeps its own, so none of the kind's are added",
+    );
+    expect(checked.out.some((line) => line.startsWith('would add '))).toBe(false);
+  });
+
   it('a list with a product that has no name is an answer that cannot be read', async () => {
     const { name: _name, ...nameless } = DEMO_PRODUCTS[1];
     const state = app({ products: [nameless as never] });
