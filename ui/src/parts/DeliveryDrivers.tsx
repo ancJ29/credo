@@ -171,6 +171,11 @@ export function DeliveryDrivers(page: PageProps) {
   const { api } = page;
   const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
   const copy = useStaff(page);
+  // A save, failed or not, empties the staff copy so it is read again (`DROPS_COPY`): the people last read stay
+  // drawn meanwhile, or the form would be drawn anew and lose the ticks a failed save is to keep.
+  const [held, setHeld] = useState(copy.data);
+  if (copy.data && copy.data !== held) setHeld(copy.data);
+  const staff = copy.data ?? held;
   const write = useSave<undefined>(page, { refusedOn400: true });
   const [saved, setSaved] = useState(false);
   const doc = loaded.data;
@@ -193,12 +198,15 @@ export function DeliveryDrivers(page: PageProps) {
   }
 
   return (
-    <Loaded status={doc ? copy.status : loaded.status} onRetry={doc ? copy.reload : loaded.reload}>
-      {doc && copy.data && (
+    <Loaded
+      status={doc ? (staff ? 'ready' : copy.status) : loaded.status}
+      onRetry={doc ? copy.reload : loaded.reload}
+    >
+      {doc && staff && (
         <DriversForm
           key={doc.version}
           setup={doc.setup}
-          people={copy.data.people.map(({ employee }) => employee)}
+          people={staff.people.map(({ employee }) => employee)}
           saving={write.busy}
           outcome={outcome}
           onSave={(setup) => void save(setup, doc.version)}
