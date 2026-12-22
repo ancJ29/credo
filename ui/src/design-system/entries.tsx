@@ -32,6 +32,7 @@ import {
 import { BackLink } from '../components/atoms/BackLink';
 import { BrandName } from '../components/atoms/BrandName';
 import { DoorHeading } from '../components/atoms/DoorHeading';
+import { Caption } from '../components/atoms/Caption';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
@@ -448,6 +449,12 @@ function BackLinkSample() {
 function FieldLabelSample() {
   const { t } = useTranslation();
   return <FieldLabel>{t('staff.colPhone')}</FieldLabel>;
+}
+
+/** The caption, worded by the dictionary's phone column, plain and italic. */
+function CaptionSample({ italic }: { italic?: boolean }) {
+  const { t } = useTranslation();
+  return <Caption italic={italic}>{t('staff.colPhone')}</Caption>;
 }
 
 /** The detail field with a value, and with none. */
@@ -1566,6 +1573,24 @@ export const ENTRIES: Entry[] = [
     states: [
       { name: 'A label', node: <FieldLabelSample /> },
       { name: 'On a phone', node: <FieldLabelSample />, phone: true as const },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'Caption',
+    kind: 'Text',
+    description:
+      'The one look of muted words: a note under or beside content, small and in the secondary grey.',
+    props: "children: ReactNode · component?: 'span' | 'div' | 'p' · italic?: boolean",
+    useWhen: ['A note sits under or beside content in the muted grey.'],
+    dontUseWhen: [
+      'A label over a field or a value: that is FieldLabel’s.',
+      "A section's title: that is SectionTitle's.",
+    ],
+    instead: 'FieldLabel',
+    states: [
+      { name: 'A caption', node: <CaptionSample /> },
+      { name: 'Italic', node: <CaptionSample italic /> },
     ],
   },
   {
