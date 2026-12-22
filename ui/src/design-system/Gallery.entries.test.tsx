@@ -484,7 +484,7 @@ describe('Gallery', () => {
   it('DataTable draws an order’s lines under a bold total and a list whose names are links, in the picked language', () => {
     open(`${BASE}/molecules/data-table`);
 
-    expect(stateNames()).toEqual(['Order lines', 'A list', 'Many columns']);
+    expect(stateNames()).toEqual(['Order lines', 'A list', 'Many columns', 'By day']);
     const { vi } = DICTIONARIES;
     const lines = within(part().getByRole('figure', { name: 'Order lines' }));
     for (const heading of [vi.orders.product, vi.orders.quantity, vi.orders.amount]) {

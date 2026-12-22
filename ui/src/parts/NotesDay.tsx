@@ -1,6 +1,8 @@
 import { IconCalendar, IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
+import { StepPress } from '../components/atoms/StepPress';
+import { useIconSizes } from '../iconSizes';
 import { MOST_DAYS } from '../copies';
 import { DAY_PRESETS, PRESET_WORDS, presetRange } from '../dayPresets';
 import { DaysBox } from './DaysBox';
@@ -33,6 +35,7 @@ export function NotesDay({
   onChange: (range: { day: string; to: string }) => void;
 }) {
   const { t } = useTranslation();
+  const icons = useIconSizes();
   const span = dayjs(to).diff(dayjs(day), 'day') + 1;
   const move = (by: number) =>
     onChange({
@@ -55,20 +58,15 @@ export function NotesDay({
   };
   return (
     <div className={classes.bar}>
-      <button
-        type="button"
-        className={classes.step}
-        aria-label={t('orders.dayBefore')}
-        onClick={() => move(-1)}
-      >
-        <IconChevronLeft size={20} aria-hidden />
-      </button>
+      <StepPress label={t('orders.dayBefore')} onClick={() => move(-1)}>
+        <IconChevronLeft size={icons.bar} aria-hidden />
+      </StepPress>
       <DaysBox
         id={BOX_ID}
         className={classes.box}
         classNames={{ input: classes.input }}
         aria-label={t('orders.sendDay')}
-        leftSection={<IconCalendar size={20} aria-hidden />}
+        leftSection={<IconCalendar size={icons.bar} aria-hidden />}
         leftSectionPointerEvents="none"
         day={day}
         to={to}
@@ -81,14 +79,9 @@ export function NotesDay({
         })}
         onChange={onChange}
       />
-      <button
-        type="button"
-        className={classes.step}
-        aria-label={t('orders.dayAfter')}
-        onClick={() => move(1)}
-      >
-        <IconChevronRight size={20} aria-hidden />
-      </button>
+      <StepPress label={t('orders.dayAfter')} onClick={() => move(1)}>
+        <IconChevronRight size={icons.bar} aria-hidden />
+      </StepPress>
     </div>
   );
 }

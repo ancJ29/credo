@@ -1,12 +1,13 @@
 import { type Language } from '@credo/shared';
-import { Badge, Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, hopOf, type ServicesCheck } from '../../api';
 import { timeOf } from '../../day';
 import { refusal, type OperatorPageProps } from '../../page';
-import { ICON_SIZES, TONES, TYPE } from '../../design-system/tokens';
+import { Tag } from '../../components/atoms/Tag';
+import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -34,8 +35,8 @@ const STATE = {
 } as const;
 
 const TONE = {
-  silent: TONES.danger,
-  unseen: TONES.info,
+  silent: 'danger',
+  unseen: 'info',
 } as const;
 
 const NAME = {
@@ -180,20 +181,14 @@ function Report({
             <Group justify="space-between" align="flex-start" wrap="nowrap">
               <Text {...TYPE.bodyStrong}>{t(NAME[row.id])}</Text>
               {row.state !== 'answers' && (
-                <Badge color={TONE[row.state]} variant="light">
-                  {t(STATE[row.state])}
-                </Badge>
+                <Tag meaning={TONE[row.state]}>{t(STATE[row.state])}</Tag>
               )}
             </Group>
             <Group gap="md">
               <Text size="sm">
                 {t('services.build')}: <code>{shortBuild(row.build)}</code>
               </Text>
-              {row.odd && (
-                <Badge color={TONES.warning} variant="light">
-                  {t('services.differs')}
-                </Badge>
-              )}
+              {row.odd && <Tag meaning="warning">{t('services.differs')}</Tag>}
               {row.ms !== null && <Text size="sm">{t('services.time', { ms: row.ms })}</Text>}
             </Group>
           </Panel>

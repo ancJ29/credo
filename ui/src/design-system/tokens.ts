@@ -55,6 +55,10 @@ export const WIDTHS = {
   popover: 280,
   /** The filter bar's popover where it holds ranges: two columns, as wide as the page allows less its margins. */
   popoverTwo: 720,
+  /** The browser-tab sample of the icon preview: the tab's chip. */
+  iconTab: 220,
+  /** The home-screen sample of the icon preview: the tile under which the name is cut at one line. */
+  iconHome: 80,
 } as const;
 
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */
@@ -273,6 +277,8 @@ export const TOKENS = {
   doorPadding: '28px 40px',
   /** A door's whole screen: the brand's header gradient (`--credo-header-gradient`) sweeping it. */
   doorSweep: 'var(--credo-header-gradient)',
+  /** A door's main button: the same gradient on its ground, the header's words on it (`--credo-on-header`). */
+  doorButtonGround: 'var(--credo-header-gradient)',
   /** A door card's bar: 4 px high, in the brand's gradient at 90°. */
   doorBar: 4,
   doorBarGradient:
@@ -358,12 +364,12 @@ export const STATUS_BUTTON = {
 } as const;
 
 /**
- * The two marks of a delivery note (the design agent's memo, section 0): a solid pill with white words, not a status.
- * `late` ("Trễ", the clock) is the warning's amber solid and `urgent` ("Gấp", the bolt) the danger's red solid (white on them 4.78:1 and 5.12:1), both read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
+ * The two marks of a delivery note (the design agent's memo, section 0): a solid pill, not a status.
+ * `late` ("Trễ", the clock) is a true amber `ground` with dark words (8:1; the warning's own solid read as brown, D6) and `urgent` ("Gấp", the bolt) the danger's red solid with white words (5.12:1), read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
  * (words 11, icon 12); padding is before-icon then after-word.
  */
 export const NOTE_MARKS = {
-  late: { colour: 'warning', ink: '#ffffff' },
+  late: { ground: '#f5a623', ink: '#1b2330' },
   urgent: { colour: 'danger', ink: '#ffffff' },
   size: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
 } as const;
@@ -383,7 +389,6 @@ export const CHOICE_CARD = { chosen: '#f2f6fb' } as const;
 
 /** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the ground of the saved address's card, and the type of its fields' titles, a part's name and its unit. */
 export const SEND_WINDOW = {
-  card: '#f4f6f9',
   fieldTitle: { size: 'sm', fw: WEIGHTS.emphasis },
   partName: { size: '0.9375rem', fw: WEIGHTS.emphasis },
   unit: { size: '0.9375rem' },

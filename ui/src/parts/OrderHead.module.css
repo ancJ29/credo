@@ -18,6 +18,19 @@
   gap: 16px;
 }
 
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.buttonsRow {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
 .title {
   display: flex;
   align-items: center;
@@ -113,6 +126,9 @@
   border-radius: 12px;
   font-size: var(--mantine-font-size-sm);
   line-height: 1.4;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  border: 1px solid var(--tone-edge);
 }
 
 .noteIcon {

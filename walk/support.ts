@@ -120,6 +120,24 @@ export async function unfold(page: Page, title: string): Promise<void> {
   if ((await closed.count()) > 0) await closed.click();
 }
 
+/** A row's step shut with its "Done" on a phone (a row of a settings list opens as a full-screen step there), so what lies under it can be pressed; a tablet and a PC draw the row open in place, and it is left as it is. */
+export async function leaveStep(page: Page, done: string): Promise<void> {
+  if ((page.viewportSize()?.width ?? WIDTHS.pc) >= WIDTHS.tablet) return;
+  await page.getByRole('dialog').getByRole('button', { name: done, exact: true }).click();
+}
+
+/** A box of rights inside a row's step, opened on a phone (each box there is a closed fold, its head a button named by the box's title and its grey line); a tablet and a PC draw the box open. */
+export async function unfoldRights(page: Page, title: string): Promise<void> {
+  if ((page.viewportSize()?.width ?? WIDTHS.pc) >= WIDTHS.tablet) return;
+  await page
+    .getByRole('dialog')
+    .getByRole('button', {
+      name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+      expanded: false,
+    })
+    .click();
+}
+
 /**
  * Waits until what `read` gives, run in the page on the element, has been the same for `frames`
  * animation frames in a row, and gives that value as text. `read` is a function run in the page (it

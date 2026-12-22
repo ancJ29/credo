@@ -33,14 +33,14 @@ describe('NewClient, the list of boxes', () => {
   it('The form lists each box with its free disk and its companies, the home box chosen', () => {
     draw(<NewClient status="idle" boxes={TWO} onSubmit={vi.fn()} />);
 
-    const home = screen.getByRole<HTMLInputElement>('radio', {
+    const home = screen.getByRole('radio', {
       name: line('home', 38, 4),
     });
-    const second = screen.getByRole<HTMLInputElement>('radio', {
+    const second = screen.getByRole('radio', {
       name: line('b2', 112, 1),
     });
-    expect(home.checked).toBe(true);
-    expect(second.checked).toBe(false);
+    expect(home.getAttribute('aria-checked')).toBe('true');
+    expect(second.getAttribute('aria-checked')).toBe('false');
   });
 
   it('The home box chosen sends no box, and another box picked is sent with the form', async () => {
@@ -69,7 +69,7 @@ describe('NewClient, the list of boxes', () => {
       />,
     );
 
-    const down = screen.getByRole<HTMLInputElement>('radio', {
+    const down = screen.getByRole<HTMLButtonElement>('radio', {
       name: words.boxDown.replace('{{name}}', 'b2'),
     });
     expect(down.disabled).toBe(true);

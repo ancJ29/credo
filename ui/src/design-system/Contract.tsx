@@ -72,7 +72,7 @@ import { Panel } from '../components/organisms/Panel';
 import { priceOf } from '../number';
 import { SIGN_IN_LINK } from './Photos';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
-import { ICON_SIZES, TYPE } from './tokens';
+import { ICON_SIZES, ORDER_ROWS, TYPE } from './tokens';
 
 /** The contract of a part, by the name of its entry. */
 export const contractOf = (part: string) =>
@@ -133,6 +133,7 @@ const PHONE_STATES = new Set([
   'First time, on a phone',
   'Folded, on a phone',
   'Folded on a phone',
+  'Open, on a phone',
 ]);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
@@ -391,6 +392,24 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
           rows={words.people.map((person) => ({
             key: person.name,
             cells: [person.name, person.phone, ...heads.slice(2).map(() => '—')],
+          }))}
+        />
+      </Stack>
+    );
+  }
+  if (name === 'By day') {
+    return (
+      <Stack w={640} maw="100%">
+        <DataTable
+          columns={[
+            { heading: t('orders.customer') },
+            { heading: t('orders.amount'), number: true },
+          ]}
+          rows={words.lines.map((line, index) => ({
+            key: line.name,
+            ...(index === 0 ? { band: t('orders.dayToday') } : {}),
+            ...(index === 1 ? { ground: ORDER_ROWS.urgent.bg } : {}),
+            cells: [line.name, priceOf(line.amount, language)],
           }))}
         />
       </Stack>
@@ -1308,7 +1327,9 @@ export const ActionMenuStates = platesOf('ActionMenu', ({ name }) => (
 function PageTabsSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const [open, setOpen] = useState(name === 'First open' ? 'profile' : 'history');
+  const [open, setOpen] = useState(
+    name === 'First open' || name === 'With counts' ? 'profile' : 'history',
+  );
   const [step, setStep] = useState('0');
   if (name === 'Four long tabs, on a phone') {
     const labels = [...words.stepTabs.slice(0, 3), words.longStepTab];
@@ -1324,15 +1345,17 @@ function PageTabsSample({ name }: { name: string }) {
       />
     );
   }
-  const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history') => ({
+  const counted = name === 'With counts';
+  const tab = (value: 'profile' | 'signIn' | 'permissions' | 'history', count: number) => ({
     value,
     label: t(`person.tab.${value}`),
     panel: <Text>{`${t(`person.tab.${value}`)}: ${words.person}`}</Text>,
+    ...(counted ? { count } : {}),
   });
   return (
     <Stack w={520} maw="100%">
       <PageTabs
-        tabs={[tab('profile'), tab('signIn'), tab('permissions'), tab('history')]}
+        tabs={[tab('profile', 3), tab('signIn', 0), tab('permissions', 12), tab('history', 5)]}
         value={open}
         onChange={setOpen}
       />

@@ -108,8 +108,8 @@ describe('the order page’s "Giao ngoài"', () => {
     await user.click(await press(words.orders.outside));
     dialog = await inWindow();
     expect(
-      dialog.getByRole<HTMLInputElement>('radio', { name: words.orders.outsideCounter }).checked,
-    ).toBe(false);
+      dialog.getByRole('radio', { name: words.orders.outsideCounter }).getAttribute('aria-checked'),
+    ).toBe('false');
     await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
     await user.type(await carrierName(), 'Bưu điện');
     await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
@@ -325,10 +325,18 @@ describe('the order page’s "Giao ngoài"', () => {
     const search = await screen.findByRole('textbox', { name: words.staff.search });
     await user.type(search, 'GHN-77{Enter}');
     expect(await screen.findByText(free.number)).toBeTruthy();
-    await waitFor(() => expect(screen.queryAllByRole('row')).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole('row').filter((row) => !row.hasAttribute('data-band')),
+      ).toHaveLength(2),
+    );
     await user.clear(search);
     await user.type(search, 'Nhanh{Enter}');
-    await waitFor(() => expect(screen.queryAllByRole('row')).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole('row').filter((row) => !row.hasAttribute('data-band')),
+      ).toHaveLength(2),
+    );
     await user.clear(search);
     await user.type(search, 'khong-co-nha-van-chuyen-nay{Enter}');
     await waitFor(() => expect(screen.queryByText(free.number)).toBeNull());

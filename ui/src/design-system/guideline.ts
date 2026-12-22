@@ -429,6 +429,10 @@ export const GUIDELINE: {
         'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. `WIDTHS.popover`.',
       popoverTwo:
         'The filter bar’s “More” where it holds ranges of days: two columns, `WIDTHS.popoverTwo` at most and never wider than the page less its margins.',
+      iconTab:
+        'The browser-tab sample of the icon preview in the branding settings: the tab’s chip, the whole width below it. `WIDTHS.iconTab`.',
+      iconHome:
+        'The home-screen sample of the icon preview in the branding settings: the tile under which the company’s name is cut at one line. `WIDTHS.iconHome`.',
     },
     icons: {
       inline:
@@ -1680,7 +1684,7 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'The rows, a cell for each column; a name that opens a page or its quick view is a link.',
+          line: 'The rows, a cell for each column; a name that opens a page or its quick view is a link. A row may carry a `band` (a group’s head, a day, in sentence case) drawn across the table above it, and its own `ground` (an urgent order’s).',
         },
         {
           prop: 'total',
@@ -1731,6 +1735,7 @@ export const GUIDELINE: {
         'Its rows under the pointer: every row lit, at the theme’s colour.',
         'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
         'Given `stickyFirst`, the first column’s heading and cells stay at the left edge while the rest scrolls under them: their ground is opaque, and a lit row lights them too.',
+        'A row’s `band` is one row across every column, in sentence case, grey on the head ground; with no band a table draws exactly as before.',
       ],
       states: [
         {
@@ -1741,6 +1746,10 @@ export const GUIDELINE: {
         {
           name: 'Many columns',
           line: 'A table wider than its frame: it scrolls sideways and the first column stays in sight.',
+        },
+        {
+          name: 'By day',
+          line: 'Rows under a band for each day, the numbers at the right, an urgent row on its own ground.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -2235,8 +2244,7 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/SideSwitch.test.tsx' },
-      followed: { item: 651 },
-      used: true,
+      followed: 'yes',
     },
     {
       part: 'RightsBox',
@@ -2433,7 +2441,7 @@ export const GUIDELINE: {
         {
           prop: 'tabs',
           is: 'content',
-          line: 'The tabs: each its name, its words and what it shows when open.',
+          line: 'The tabs: each its name, its words, what it shows when open and, where it has one, its count.',
         },
         { prop: 'value', is: 'content', line: 'The tab that is open; the screen holds it.' },
         { prop: 'onChange', is: 'content', line: 'What the screen does when another is pressed.' },
@@ -2448,9 +2456,11 @@ export const GUIDELINE: {
         'Its line: the names at the start over a rule, in semibold, the open one marked by an underline and its name in the brand’s text colour (the theme’s, for every Tabs).',
         'Its panels: only the open one is drawn, so what a panel reads, it reads when its tab opens.',
         'Its row: the names stand in one row where they fit; where they do not, they wrap onto the next row, each whole, and never scroll sideways.',
+        'A tab’s count: a small pill after its name (the open tab’s on the brand’s colour); a tab with none is its name alone, as before.',
       ],
       states: [
         { name: 'First open', line: 'The first tab marked, its panel under the line.' },
+        { name: 'With counts', line: 'Each tab’s count as a pill after its name.' },
         { name: 'Another open', line: 'A later tab marked, its panel under the line.' },
         {
           name: 'On a phone',
@@ -2658,26 +2668,26 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Trễ”, the danger’s solid, a clock with a mark) or `urgent` (“Gấp”, the warning’s solid, a bolt). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Trễ”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
         },
       ],
       decides: [
         {
-          what: 'Its ground, the solid of the danger’s or the warning’s colour; its words are white.',
+          what: 'Its ground: the late mark’s amber, of the warning’s hue (dark words), or the danger’s solid (white words).',
           from: [
-            { table: 'TONES', key: 'danger' },
             { table: 'TONES', key: 'warning' },
+            { table: 'TONES', key: 'danger' },
           ],
         },
       ],
       fixes: [
-        'Its look: a solid pill with white words at weight 700 and an icon before them, never the pale badge of a status; it is not a status, so it never stands in `StatusBadge`’s place.',
+        'Its look: a solid pill with its words at weight 700 and an icon before them, never the pale badge of a status; it is not a status, so it never stands in `StatusBadge`’s place.',
         'Its place: before the number on a phone’s row, after the badge in a table, at the right of the number on a page; a late mark exists only on a waiting note.',
         'Its words are never cut: one line at every width.',
       ],
       states: [
-        { name: 'Late', line: 'A waiting note past its day: “Trễ” on the danger’s solid.' },
-        { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the warning’s solid.' },
+        { name: 'Late', line: 'A waiting note past its day: “Trễ” on amber.' },
+        { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the danger’s solid.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
@@ -3009,6 +3019,7 @@ export const GUIDELINE: {
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
         'A row with a tick, at every width: the name on a line of its own with the pencil at its end, the mark in a light tag, the note and the tick with its words on a line under it.',
+        'What opens, on a phone: a full-screen step with the row’s name as its title and “Done” at its foot, in place of the box under the row; from 768 under the row.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
@@ -3024,6 +3035,10 @@ export const GUIDELINE: {
         {
           name: 'Open, refused',
           line: 'What opens holds a message saying why the act is refused.',
+        },
+        {
+          name: 'Open, on a phone',
+          line: 'A press on the row opens what it holds as a full-screen step: the row’s name its title, the boxes, and “Done” at the foot closing it; nothing is saved by it.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3413,6 +3428,11 @@ export const GUIDELINE: {
           prop: 'to',
           is: 'content',
           line: 'The record’s page inside the app; none draws the code alone.',
+        },
+        {
+          prop: 'onClick',
+          is: 'content',
+          line: 'What a press on the link does besides following it (a list opens the record’s quick view); none leaves the link as it was.',
         },
       ],
       decides: [{ what: 'The code’s style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
@@ -4021,6 +4041,93 @@ export const GUIDELINE: {
       followed: 'yes',
     },
     {
+      part: 'DoorButton',
+      takes: [
+        { prop: 'children', is: 'content', line: 'The button’s words.' },
+        { prop: 'onClick', is: 'content', line: 'What a press does; none, where it submits.' },
+        { prop: 'submit', is: 'content', line: 'Whether it submits its form.' },
+        { prop: 'busy', is: 'content', line: 'Whether it shows the loader and takes no press.' },
+        {
+          prop: 'icon',
+          is: 'content',
+          line: 'An icon before the words, at the phone’s size on a phone.',
+        },
+        {
+          prop: 'wrap',
+          is: 'content',
+          line: 'Whether long words break onto more lines, the button growing taller.',
+        },
+      ],
+      decides: [
+        { what: 'Its icon’s size.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
+        { what: 'Its ground.', from: [{ table: 'TOKENS', key: 'doorButtonGround' }] },
+      ],
+      fixes: ['The full width of its card, its medium size and the header’s words on it.'],
+      states: [
+        { name: 'Words only', line: 'The words on the gradient.' },
+        { name: 'With an icon', line: 'An icon before the words.' },
+        { name: 'Words wrapping', line: 'Long words break and the button grows taller.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'ToneFrame',
+      takes: [
+        { prop: 'tone', is: 'content', line: 'The status colour whose three values it sets.' },
+        {
+          prop: 'className',
+          is: 'content',
+          line: 'The stylesheet that reads the three variables.',
+        },
+        { prop: 'role', is: 'content', line: 'Its role for a reader: status or note.' },
+        { prop: 'data', is: 'content', line: 'Marks kept on it for a reader of the page.' },
+        { prop: 'children', is: 'content', line: 'What it holds.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its ground, edge and ink are the colour name’s, read through the one status table; nothing else of its look: the stylesheet given draws it.',
+      ],
+      states: [
+        { name: 'Success', line: 'The three variables of success.' },
+        { name: 'Danger', line: 'The three variables of danger.' },
+        { name: 'No colour', line: 'No variable; the stylesheet’s fallback shows.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'CardFrame',
+      takes: [
+        { prop: 'label', is: 'content', line: 'Its name for a reader of the page.' },
+        { prop: 'children', is: 'content', line: 'The rows inside.' },
+      ],
+      decides: [],
+      fixes: ['Its look: white, a 1 px line, corners of 14, what passes the edge cut.'],
+      states: [{ name: 'A card', line: 'The frame round its rows.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
+      part: 'StepPress',
+      takes: [
+        { prop: 'label', is: 'content', line: 'Its name for a screen reader.' },
+        { prop: 'onClick', is: 'content', line: 'What the press does.' },
+        { prop: 'children', is: 'content', line: 'The icon.' },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a square as tall as its parent’s `--day-h`, a strong line, corners of the theme’s md.',
+      ],
+      states: [{ name: 'A press', line: 'The square with its icon.' }],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/design-system/guideline.test.ts' },
+      followed: 'yes',
+    },
+    {
       part: 'DoorHeading',
       takes: [
         { prop: 'title', is: 'content', line: 'The door’s title.' },
@@ -4560,6 +4667,11 @@ export const GUIDELINE: {
           line: 'Whether this is the chosen card: framed in the brand’s colour, its words weightier, on a pale ground.',
         },
         { prop: 'children', is: 'content', line: 'The choice’s words, which wrap at any letter.' },
+        {
+          prop: 'disabled',
+          is: 'meaning',
+          line: 'A choice that is not on offer: its words dimmed, its circle greyed, and a press does nothing. Left out, the card is as it was.',
+        },
       ],
       decides: [
         { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
@@ -4573,6 +4685,10 @@ export const GUIDELINE: {
           line: 'Two cards, the first framed in the brand’s colour on a pale ground.',
         },
         { name: 'Long words', line: 'A long answer wraps inside its card and the card grows.' },
+        {
+          name: 'One not offered',
+          line: 'The second card dimmed, and a press on it does nothing.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/ChoiceCard.test.tsx' },

@@ -33,4 +33,19 @@ describe('ChoiceCard', () => {
     expect(frame('Second choice')).toContain('1.5px');
     expect(frame('First choice')).not.toContain('1.5px');
   });
+
+  it('is drawn as before without disabled, and a disabled card cannot be picked', () => {
+    render(<Pick />);
+    expect(screen.getByRole('radio', { name: 'Second choice' })).toHaveProperty('disabled', false);
+    render(
+      <MantineProvider env="test">
+        <Radio.Group aria-label="Off" value="a" onChange={() => undefined}>
+          <ChoiceCard value="z" on={false} disabled>
+            Not offered
+          </ChoiceCard>
+        </Radio.Group>
+      </MantineProvider>,
+    );
+    expect(screen.getByRole('radio', { name: 'Not offered' })).toHaveProperty('disabled', true);
+  });
 });

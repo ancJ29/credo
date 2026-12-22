@@ -386,7 +386,8 @@ describe('Gallery', () => {
     expect(
       counted.getByRole('radio', { name: `${DICTIONARIES.vi.history.side.by} 1` }),
     ).toBeDefined();
-    expect(about().getByText(/Built and in use; .* open item 651 moves them\./)).toBeDefined();
+    expect(about().getByText(/The app follows it\./)).toBeDefined();
+    expect(about().queryByText(/Built and in use/)).toBeNull();
   });
 
   it('the contracts of the page base’s new takes and its two new parts are drawn, each take a content or a meaning', () => {

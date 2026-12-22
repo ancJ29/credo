@@ -1,10 +1,11 @@
 import type { Language } from '@credo/shared';
-import { Button, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { CREDO_BRAND } from '../../brand';
 import { SignInFrame } from '../SignIn';
-import { BRAND_GRADIENT } from '../../design-system/appTheme';
+import { ICON_SIZES } from '../../design-system/tokens';
+import { DoorButton } from '../../components/atoms/DoorButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
 
 type Props = {
@@ -33,21 +34,14 @@ export function OperatorSignIn({ status, onSubmit, languages, onLanguage }: Prop
             {t(status === 'notGiven' ? 'passkey.notGiven' : 'passkey.refused')}
           </FormMessage>
         )}
-        <Button
-          fullWidth
-          size="md"
-          loading={status === 'busy'}
-          leftSection={<IconFingerprint size={20} />}
-          style={{ background: BRAND_GRADIENT, color: 'var(--credo-on-header)' }}
-          // The words wrap on a narrow phone, never cut: the button grows taller instead.
-          styles={{
-            root: { height: 'auto', minHeight: 'var(--button-height)', paddingBlock: 8 },
-            label: { whiteSpace: 'normal', textAlign: 'center' },
-          }}
+        <DoorButton
+          wrap
+          busy={status === 'busy'}
+          icon={<IconFingerprint size={ICON_SIZES.button} />}
           onClick={onSubmit}
         >
           {t('passkey.signInButton')}
-        </Button>
+        </DoorButton>
       </Stack>
     </SignInFrame>
   );

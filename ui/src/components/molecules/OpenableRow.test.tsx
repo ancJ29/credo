@@ -1,9 +1,22 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
+import { PHONE_QUERY } from '../../design-system/tokens';
 import { Tag } from '../atoms/Tag';
 import { OpenableRow } from './OpenableRow';
+
+const realMatchMedia = window.matchMedia.bind(window);
+/** The screen is a phone's width, as the media query answers it. */
+const onAPhone = () => {
+  window.matchMedia = vi.fn((query: string) => ({
+    ...realMatchMedia(query),
+    matches: query === PHONE_QUERY,
+  }));
+};
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});
 
 describe('OpenableRow', () => {
   it('draws its name, and a note, a mark and a tick only where it is given them', () => {
@@ -159,5 +172,35 @@ describe('OpenableRow', () => {
     rerender(row(false));
 
     expect(container.querySelector('[data-tick]')).toBeNull();
+  });
+
+  it('on a phone draws what it holds as a full-screen step titled by the row, its Done closing it and saving nothing; from 768 it stays under the row', async () => {
+    const onToggle = vi.fn();
+    const row = (open: boolean) => (
+      <OpenableRow name="Kho" open={open} onToggle={onToggle} openLabel="Edit Kho">
+        <p>Under the row</p>
+      </OpenableRow>
+    );
+    onAPhone();
+    const { rerender } = draw(row(false));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    rerender(row(true));
+    const step = await screen.findByRole('dialog', { name: 'Kho' });
+    expect(within(step).getByText('Under the row')).toBeDefined();
+    expect(within(step).getByRole('group', { name: 'Edit Kho' })).toBeDefined();
+    await userEvent.click(within(step).getByRole('button', { name: 'Done' }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(step).getByRole('button', { name: 'Close' }));
+    expect(onToggle).toHaveBeenCalledTimes(2);
+
+    cleanup();
+    window.matchMedia = realMatchMedia;
+    draw(row(true));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    expect(
+      within(screen.getByRole('group', { name: 'Edit Kho' })).getByText('Under the row'),
+    ).toBeDefined();
   });
 });

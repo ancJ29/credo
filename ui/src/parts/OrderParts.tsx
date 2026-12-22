@@ -34,7 +34,8 @@ import { useTranslation } from 'react-i18next';
 import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { ICON_SIZES, SEND_WINDOW, TYPE } from '../design-system/tokens';
+import { ICON_SIZES, SEND_WINDOW, TYPE, WIDTHS } from '../design-system/tokens';
+import classes from './OrderParts.module.css';
 import { Caption } from '../components/atoms/Caption';
 import { Tag } from '../components/atoms/Tag';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
@@ -279,9 +280,13 @@ function ReasonChoice({
       <Radio.Group label={t('orders.cancelWhy')} value={chosen} onChange={onChosen}>
         <Stack gap="xs" mt="xs">
           {reasons.map((reason) => (
-            <Radio key={reason} value={reason} label={reason} />
+            <ChoiceCard key={reason} value={reason} on={chosen === reason}>
+              {reason}
+            </ChoiceCard>
           ))}
-          <Radio value={OTHER} label={t('orders.reasonOther')} />
+          <ChoiceCard value={OTHER} on={chosen === OTHER}>
+            {t('orders.reasonOther')}
+          </ChoiceCard>
         </Stack>
       </Radio.Group>
       {chosen === OTHER && (
@@ -580,7 +585,7 @@ export function MovePanel({
           <DayBox
             label={label}
             w="100%"
-            maw={420}
+            maw={WIDTHS.field}
             minDate={minDay}
             maxDate={maxDay}
             value={day || null}
@@ -871,11 +876,11 @@ function PlaceBoxes({
               align="flex-start"
               w="100%"
               p="sm"
-              style={{ background: SEND_WINDOW.card, borderRadius: 12 }}
+              className={classes.address}
             >
-              <IconMapPin size={ICON_SIZES.inline} aria-hidden style={{ marginTop: 3 }} />
-              <Stack gap={0} style={{ minWidth: 0 }}>
-                <Text {...SEND_WINDOW.address} style={{ overflowWrap: 'anywhere' }}>
+              <IconMapPin size={ICON_SIZES.inline} aria-hidden className={classes.pin} />
+              <Stack gap={0} className={classes.words}>
+                <Text {...SEND_WINDOW.address} className={classes.wrap}>
                   {options[0].label}
                 </Text>
                 {options[0].mapUrl !== '' && <MapLink url={options[0].mapUrl} />}
@@ -1049,13 +1054,13 @@ export function SendForm({
       />
       {places && <PlaceBoxes places={places} />}
       {give !== undefined && give.boxes.length > 0 && (
-        <Stack gap="sm" w="100%" pt="md" style={{ borderTop: '1px solid var(--credo-border)' }}>
+        <Stack gap="sm" w="100%" pt="md" className={classes.give}>
           <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
           {give.boxes.map((line) => (
             <Stack key={line.productId} gap={4}>
               <Group wrap="nowrap" gap="sm" align="center">
-                <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-                  <Text {...SEND_WINDOW.partName} style={{ overflowWrap: 'anywhere' }}>
+                <Stack gap={0} className={classes.name}>
+                  <Text {...SEND_WINDOW.partName} className={classes.wrap}>
                     {line.name}
                   </Text>
                   <Text {...TYPE.caption}>
@@ -1081,7 +1086,7 @@ export function SendForm({
                   error={line.bad}
                   onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
                 />
-                <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} style={{ flex: 'none' }}>
+                <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} className={classes.fixed}>
                   {line.unit}
                 </Text>
               </Group>
@@ -1208,7 +1213,7 @@ export function ProofOrMarked({
 }
 
 /** The widest a delivery's photo is drawn on the order's page from 768. */
-const PROOF_WIDTH = 420;
+const PROOF_WIDTH = WIDTHS.field;
 
 /** The grey line of the goods' row: how many items and what they come to. */
 export const linesLine = (t: TFunction, count: number, total: string | null) =>

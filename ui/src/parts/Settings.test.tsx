@@ -188,6 +188,7 @@ describe('Settings', () => {
   it('a saved settings page says so, and a fresh one says nothing', () => {
     const { rerender } = draw(<Settings {...props({ outcome: 'saved' })} />);
     expect(screen.getByRole('status').textContent).toBe(words.savedMark);
+    expect(screen.getByRole('status').className).toContain('mantine-Alert-root');
 
     rerender(<Settings {...props()} />);
     expect(screen.queryByRole('status')).toBeNull();

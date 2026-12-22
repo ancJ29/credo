@@ -9,7 +9,7 @@ import type { Brand } from '../../brand';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { RADII, TONES } from '../../design-system/tokens';
+import { ICON_SIZES, RADII, TONES, TYPE } from '../../design-system/tokens';
 import { type Pixels, readQr } from '../../qrRead';
 import { SignInFrame } from '../SignIn';
 
@@ -160,7 +160,7 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
         {signedIn ? (
           <Stack gap="sm" align="center">
             <Box c={TONES.success}>
-              <IconCircleCheck size={48} aria-hidden />
+              <IconCircleCheck size={ICON_SIZES.mark} aria-hidden />
             </Box>
             <FormMessage kind="success">{t('qrScan.signedIn')}</FormMessage>
           </Stack>
@@ -179,7 +179,7 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
               <>
                 <ActionButton
                   meaning="main"
-                  icon={<IconQrcode size={18} />}
+                  icon={<IconQrcode size={ICON_SIZES.button} />}
                   onClick={() => {
                     setTold(null);
                     setView('camera');
@@ -190,7 +190,7 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
                 <Divider label={t('auth.or')} w="100%" />
                 <ActionButton
                   meaning="other"
-                  icon={<IconKeyboard size={18} />}
+                  icon={<IconKeyboard size={ICON_SIZES.button} />}
                   onClick={() => setView('paste')}
                 >
                   {t('qrScan.byHand')}
@@ -211,7 +211,7 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 </Box>
-                <Text size="sm" c="dimmed" ta="center">
+                <Text {...TYPE.caption} ta="center">
                   {t('qrScan.scanning')}
                 </Text>
               </Stack>

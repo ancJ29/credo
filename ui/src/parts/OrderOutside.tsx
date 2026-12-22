@@ -11,6 +11,7 @@ import {
 } from '@credo/shared';
 import { Radio, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
+import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { SaveMessage } from '../components/organisms/SaveMessage';
@@ -75,8 +76,12 @@ function OutsideDialog({
       <Stack gap="sm">
         <Radio.Group label={t('orders.outsideHow')} value={how} onChange={setHow}>
           <Stack gap="xs" mt="xs">
-            <Radio value="counter" label={t('orders.outsideCounter')} />
-            <Radio value="carrier" label={t('orders.outsideCarrier')} />
+            <ChoiceCard value="counter" on={how === 'counter'}>
+              {t('orders.outsideCounter')}
+            </ChoiceCard>
+            <ChoiceCard value="carrier" on={how === 'carrier'}>
+              {t('orders.outsideCarrier')}
+            </ChoiceCard>
           </Stack>
         </Radio.Group>
         {how === 'counter' && <Text>{t('orders.outsideCounterNote')}</Text>}

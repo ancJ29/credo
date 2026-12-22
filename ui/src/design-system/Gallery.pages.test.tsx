@@ -303,6 +303,7 @@ describe('Gallery', () => {
     open(`${BASE}/organisms/page-tabs`);
     expect(stateNames()).toEqual([
       'First open',
+      'With counts',
       'Another open',
       'On a phone',
       'Four long tabs, on a phone',
@@ -315,6 +316,13 @@ describe('Gallery', () => {
       words.person.tab.history,
     ]);
     expect(first.getByRole('tab', { name: words.person.tab.profile }).ariaSelected).toBe('true');
+    const counted = within(part().getByRole('figure', { name: 'With counts' }));
+    expect(counted.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      `${words.person.tab.profile}3`,
+      `${words.person.tab.signIn}0`,
+      `${words.person.tab.permissions}12`,
+      `${words.person.tab.history}5`,
+    ]);
     const later = within(part().getByRole('figure', { name: 'Another open' }));
     expect(later.getByRole('tab', { name: words.person.tab.history }).ariaSelected).toBe('true');
     await user.click(later.getByRole('tab', { name: words.person.tab.signIn }));
@@ -1262,7 +1270,7 @@ describe('Gallery', () => {
     const { spacing, widths, icons, corners, shadows, formats } = GUIDELINE.values;
     const tables = [
       [spacing, Object.keys(SPACING), 5],
-      [widths, Object.keys(WIDTHS), 13],
+      [widths, Object.keys(WIDTHS), 15],
       [icons, Object.keys(ICON_SIZES), 5],
       [corners, Object.keys(RADII), 5],
       [shadows, ['lg', 'xl'], 2],
