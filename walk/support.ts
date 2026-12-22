@@ -319,7 +319,8 @@ export async function historyWhen(page: Page): Promise<Locator[]> {
       return Math.ceil(context.measureText(longest).width) + 1;
     });
     stamps.forEach((stamp, at) => {
-      (stamp as HTMLElement).style.minWidth = `${widths[at]}px`;
+      // The stamp is an inline span: a min-width reaches the row's layout only on a box of its own.
+      (stamp as HTMLElement).style.cssText += `;display:inline-block;min-width:${widths[at]}px`;
     });
     for (const [at, stamp] of stamps.entries()) {
       const width = widths[at];
