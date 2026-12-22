@@ -66,6 +66,11 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
   order's line is a product's values as at the order: changing one of those changes the orders' and the requests' form too.
   A new field inside a part a save replaces whole (an order's line) is a new form, its migration giving nothing, so that a page
   behind is refused. The staff setup has no form, so a new field of one of its units is carried by the page.
+- **SH9. Once a deployed environment holds a real company's records, the way back from a bad release is a forward fix.** Never a
+  revert of the commit past a release that wrote a new stored shape (a form added to `KINDS`, a key or a record kind added, a
+  field a save writes): the records written by it stay, and the code reverted to before it cannot read them. A plan that adds a
+  stored shape says so, so that its release is known to have no way back. Ridge, which holds invented data alone, may still be
+  reverted and emptied.
 
 ## Non-obvious facts
 
@@ -90,4 +95,4 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
 - The sibling to copy: [`bff/CLAUDE.md`](../bff/CLAUDE.md), TypeScript like this package and the heaviest reader of
   what it declares; its section 2 is the other side of SH1.
 
-Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: SH1 names its third exception (R18), and no count or size of the code stands here without a check (R17). Revised 2026-12-14, the human's words "each record must have a schema version inside, just datetime and any random number to prevent dupplication, hardcode inside the source code" and "when we save a record, keep that schema version, when version up and the record still in old form, run the migration (only once per record, when we read it)", and "yes, agree" to a migrated record being stored at its next save (SH5 now says strict for what is sent, tolerant of what is stored or received; SH8 is new). Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: SH7 says nothing imports back, which `tsort` over the files' imports shows, and names the bottom files by that run (R30).
+Revised 2026-12-03, the human's words "all yes" to the week's review (SH6 holds the British spelling of a name). Revised 2026-12-10, the human's words "all yes, as recommended" to the week's review: SH1 names its third exception (R18), and no count or size of the code stands here without a check (R17). Revised 2026-12-14, the human's words "each record must have a schema version inside, just datetime and any random number to prevent dupplication, hardcode inside the source code" and "when we save a record, keep that schema version, when version up and the record still in old form, run the migration (only once per record, when we read it)", and "yes, agree" to a migrated record being stored at its next save (SH5 now says strict for what is sent, tolerant of what is stored or received; SH8 is new). Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: SH7 says nothing imports back, which `tsort` over the files' imports shows, and names the bottom files by that run (R30). Revised 2026-12-22, the human's word "yes" to "Once records are real, is the way back from a bad release always a forward fix?" (SH9).
