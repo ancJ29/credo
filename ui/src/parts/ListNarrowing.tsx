@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { SearchBox } from '../components/atoms/SearchBox';
 import { type BarFilter, FilterBar } from '../components/molecules/FilterBar';
@@ -45,6 +46,7 @@ export function useListNarrowing<C extends Base>({
   alsoCleared?: Partial<C>;
 }) {
   const { criteria, typed, setTyped, narrow, rowsShown, showMore } = list;
+  const location = useLocation();
   // "Bỏ lọc", the bar's and the no-match block's alike: the words go and the filters in `alsoCleared`.
   const patch = (next: Partial<Base>) => narrow(next as Partial<C>);
   const clear = () => {
@@ -70,13 +72,17 @@ export function useListNarrowing<C extends Base>({
     clear,
     clearSearch,
     searchBox,
-    /** The bar above a list from a tablet's width: the search, the filters, the button that chooses the table's columns where the list gives it (drawn from a PC's width), the link icon where the list gives the address (`link`, from a tablet's width), the clear while something narrows. */
-    bar: (filters: BarFilter[] = [], columns?: ReactNode, link?: () => string) => (
+    /** The bar above a list from a tablet's width: the search, the filters, the button that chooses the table's columns where the list gives it (drawn from a PC's width), the link icon where the list asks for it (`linked`, from a tablet's width; it copies the address the router holds, narrowing and days included), the clear while something narrows. */
+    bar: (filters: BarFilter[] = [], columns?: ReactNode, linked = false) => (
       <FilterBar
         search={searchBox}
         filters={filters}
         columns={columns}
-        link={link}
+        link={
+          linked
+            ? () => `${window.location.origin}${location.pathname}${location.search}`
+            : undefined
+        }
         clear={narrowed ? clear : undefined}
       />
     ),

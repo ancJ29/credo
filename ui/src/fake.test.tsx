@@ -101,6 +101,8 @@ import {
   madeOn,
   PREFIX_TAKEN,
   priceSightOf,
+  paymentShown,
+  paymentStateOf,
   withheldFrom,
 } from '@credo/shared';
 import {
@@ -5249,6 +5251,26 @@ describe('the fake Api’s deliveries', () => {
     const asked = await api.askPhotoAddress(id, ask);
     await api.putPhoto(asked.kind === 'address' ? asked.url : '', photo);
   };
+
+  it('A person of the warehouse, who sees no price, is sent each order’s payment state and no sum; the office is sent the sums', async () => {
+    const warehouse = as('EMP-0003');
+    const ours = async (held: { client: string }) => {
+      const read = await fake('', held).ordersCopy(DEMO_TODAY, '');
+      if (!read.changed) throw new Error('a copy held at no version is sent');
+      return read.data.records.map(({ record }) => record);
+    };
+    const sent = await ours(warehouse);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(JSON.stringify(sent)).not.toMatch(/"(total|payments|price|amount)"/);
+    const states = sent.map(({ paid }) => paid);
+    expect(states).toEqual(
+      (await ours(as('EMP-0001'))).map((order) =>
+        paymentShown(order) ? paymentStateOf(order) : undefined,
+      ),
+    );
+    expect(new Set(states)).toEqual(new Set(['paid', 'unpaid', undefined]));
+    expect(JSON.stringify(await ours(as('EMP-0001')))).not.toContain('"paid"');
+  });
 
   it('A day’s copy is the same for everybody of the company, the requests made on it and the closed days for it; "no change" at the version it is at, until a write to that day', async () => {
     const yesterday = addDays(DEMO_TODAY, -1);

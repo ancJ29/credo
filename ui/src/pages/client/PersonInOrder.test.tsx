@@ -300,15 +300,22 @@ describe('a company whose layers do not give the right to deliver', () => {
       permissions: {},
       extra: {},
     };
+    // the company says who delivers by department only once the window is open: a company where the
+    // owner has no department and one does give the right has no driver to draw the box with
+    let byDepartment = false;
     await draft('wide', {
       override: (spied, original) => {
-        changeSetup(spied, original, (setup) => ({
-          ...setup,
-          base: { ...setup.base, 'deliveries.canDeliver': false },
-          departments: [
-            { ...unit, permissions: { 'deliveries.canDeliver': true } },
-          ] as typeof setup.departments,
-        }));
+        changeSetup(spied, original, (setup) =>
+          byDepartment
+            ? {
+                ...setup,
+                base: { ...setup.base, 'deliveries.canDeliver': false },
+                departments: [
+                  { ...unit, permissions: { 'deliveries.canDeliver': true } },
+                ] as typeof setup.departments,
+              }
+            : setup,
+        );
         // the fake's own setup holds no such department: the person comes back linked to it
         spied.addEmployee.mockImplementation(async (request) => {
           const added = await original.addEmployee(request);
@@ -328,6 +335,7 @@ describe('a company whose layers do not give the right to deliver', () => {
       },
     });
 
+    byDepartment = true;
     const adding = await openAdd();
     await user.type(nameIn(adding), 'Hùng');
     await choose(

@@ -10,11 +10,11 @@ import {
   orderParamsOf,
   orderSetup,
   ORDER_TURN,
-  ORDER_WALK_IN,
   orderStateOf,
   orderWayOf,
   type OrderCriteria,
 } from './orderFilter';
+import { WALK_IN } from './listChoices';
 
 const at = (state: object) => new URLSearchParams({ f: encodeState(state) });
 const none: OrderCriteria = {
@@ -86,7 +86,7 @@ describe('the orders’ criteria in the address', () => {
     const set = {
       ...none,
       driver: 'd1',
-      customer: ORDER_WALK_IN,
+      customer: WALK_IN,
       way: 'carrier' as const,
       late: true,
       none: true,
@@ -237,8 +237,8 @@ describe('the orders a filter keeps', () => {
     expect(keeps(driven, { driver: 'd2' })).toBe(false);
     expect(keeps(walk, { driver: 'd1' })).toBe(false);
     expect(keeps(driven, { customer: 'c1' })).toBe(true);
-    expect(keeps(driven, { customer: ORDER_WALK_IN })).toBe(false);
-    expect(keeps(walk, { customer: ORDER_WALK_IN })).toBe(true);
+    expect(keeps(driven, { customer: WALK_IN })).toBe(false);
+    expect(keeps(walk, { customer: WALK_IN })).toBe(true);
     expect(keeps(walk, { customer: 'c1' })).toBe(false);
     expect(orderWayOf(driven)).toBe('company');
     expect(orderWayOf(counter)).toBe('counter');
@@ -331,5 +331,17 @@ describe('the orders’ payment filter', () => {
     expect(keeps(paid('fulfilled', 100), { payment: ['partial'] })).toBe(false);
     expect(keeps(paid('draft', 0), { payment: ['unpaid'] })).toBe(false);
     expect(keeps(paid('draft', 0), {})).toBe(true);
+  });
+
+  it('keeps by the state an order was sent in place of its sums, and never an order sent with none', () => {
+    const sent = (paidState?: 'unpaid' | 'partial' | 'paid') =>
+      ({
+        state: 'draft',
+        request: null,
+        ...(paidState && { paid: paidState }),
+      }) as unknown as Order;
+    expect(keeps(sent('partial'), { payment: ['partial'] })).toBe(true);
+    expect(keeps(sent('partial'), { payment: ['unpaid', 'paid'] })).toBe(false);
+    expect(keeps(sent(), { payment: ['unpaid'] })).toBe(false);
   });
 });

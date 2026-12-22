@@ -8,7 +8,7 @@ import {
   orderDayOf,
   statusColour,
   type Order,
-  paymentShown,
+  paymentStateShown,
   paymentStateOf,
   phoneShown,
 } from '@credo/shared';
@@ -26,7 +26,7 @@ import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -35,7 +35,7 @@ import { StatusMarked } from '../../parts/StatusMarked';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
-import { seesPrices } from '../../sees';
+import { seesPrices, useStaff } from '../../sees';
 import { keptWeeks, useOrders, weeksReaching } from '../../orders';
 import { useCopy } from '../../copies';
 import { CopyFailed } from '../../parts/CopyAge';
@@ -83,7 +83,6 @@ export function OrdersPage(page: PageProps) {
   const prices = seesPrices(page.user);
   const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
   const navigate = useNavigate();
-  const location = useLocation();
   const phone = usePhone();
   // From a PC's width (1200) the orders are a table under headings; below it, a phone's and a tablet's alike, one row an order.
   const wide = useWide();
@@ -102,8 +101,8 @@ export function OrdersPage(page: PageProps) {
   const loaded = useOrders(page, weeksRead, codeDayOf(criteria.q));
   const words = useStatusWords(page);
   const rows: Order[] = loaded.data ?? [];
-  // Money is drawn where some order holds a total: a company that typed no price sees no total, no payment column and no payment filter.
-  const moneyShown = rows.some((order) => order.total !== undefined);
+  // Money is drawn where some order holds a total or the payment state sent in its place: a company that typed no price sees no total, no payment column and no payment filter.
+  const moneyShown = rows.some((order) => order.total !== undefined || order.paid !== undefined);
   // How an order left is a filter where some order read left outside; a payment filter where money is shown. Held in the address while none is drawn, either is let go.
   const outsideShown = rows.some((order) => order.outside !== undefined);
   const live = {
@@ -120,6 +119,10 @@ export function OrdersPage(page: PageProps) {
   const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
   // The customers' copy names a chosen customer no order read names (where the viewer may see it).
   const customers = useCopy('customers', page, { enabled: can(page.user, 'customers.canView') });
+  // The staff's copy is read only for a chosen driver no order read names (where the viewer may see it).
+  const driverUnnamed =
+    criteria.driver !== '' && !rows.some(({ request }) => request?.driver.id === criteria.driver);
+  const staff = useStaff(page, { enabled: driverUnnamed && can(page.user, 'staff.canView') });
   const filters = orderFilters(live, {
     flow: words.flow,
     wordOf: statusWord,
@@ -130,6 +133,8 @@ export function OrdersPage(page: PageProps) {
     today,
     customerName: (id) =>
       customers.data?.records.find(({ record }) => record.id === id)?.record.name,
+    driverName: (id) =>
+      staff.data?.people.find(({ employee }) => employee.id === id)?.employee.name,
   });
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
@@ -238,7 +243,7 @@ export function OrdersPage(page: PageProps) {
   const totalWords = (order: Order) =>
     [
       prices && order.total !== undefined ? money(order.total) : undefined,
-      paymentShown(order) ? t(`payments.state.${paymentStateOf(order)}`) : undefined,
+      paymentStateShown(order) ? t(`payments.state.${paymentStateOf(order)}`) : undefined,
     ]
       .filter((part) => part !== undefined)
       .join(' · ') || undefined;
@@ -477,11 +482,7 @@ export function OrdersPage(page: PageProps) {
       )}
       {!phone &&
         !nobody &&
-        narrowing.bar(
-          orderBarFilters(filters, state.narrow, today),
-          undefined,
-          () => `${window.location.origin}${location.pathname}${location.search}`,
-        )}
+        narrowing.bar(orderBarFilters(filters, state.narrow, today), undefined, true)}
       {wide && yours.length > 0 && (
         <SectionCard title={yoursTitle}>
           <Stack gap="sm" align="flex-start">

@@ -172,6 +172,32 @@ describe('what a person is sent of a record’s money', () => {
     expect(sent.record.customer).toEqual(order.customer);
   });
 
+  it('sends in place of an order’s total and payments the payment state they make, for each state, and none where the order shows none', () => {
+    const paid = (record: object, sight: 'collect' | 'none' = 'none') =>
+      (withheldFrom(record, sight) as { paid?: string }).paid;
+    const pay = (amount: number, cancelled?: true) => ({
+      ...order.payments[0],
+      amount,
+      ...(cancelled && { cancelled: { at: 2, by: order.payments[0].by } }),
+    });
+    expect(paid(order)).toBe('partial');
+    expect(paid(order, 'collect')).toBe('partial');
+    expect(paid({ ...order, payments: [pay(240000)] })).toBe('paid');
+    expect(paid({ ...order, payments: [pay(300000)] })).toBe('paid');
+    expect(paid({ ...order, payments: undefined })).toBe('unpaid');
+    expect(paid({ ...order, payments: [pay(1000, true)] })).toBe('unpaid');
+    // a draft holding no payment, and an order of products with no price, show none
+    expect(paid({ ...order, state: 'draft', payments: undefined })).toBeUndefined();
+    const { total: _total, ...unpriced } = order;
+    expect(paid(unpriced)).toBeUndefined();
+    // the state is sent with no sum, and the record still reads as an order
+    const sent = withheldFrom(order, 'none');
+    expect(JSON.stringify(sent)).not.toMatch(/"(total|payments|price|amount)"/);
+    expect(orderSchema.safeParse(sent).success).toBe(true);
+    // who sees the prices is sent the order itself, with no state added
+    expect(withheldFrom(order, 'prices')).toBe(order);
+  });
+
   it('keeps a delivery’s total for who collects and takes it for who does not, and its lines’ prices from both, and the record still reads as a delivery', () => {
     const collects = withheldFrom(delivery, 'collect');
     expect(collects.total).toBe(240000);

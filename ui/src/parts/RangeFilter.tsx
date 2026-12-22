@@ -3,6 +3,9 @@ import { DaysFilter } from '../components/molecules/DaysFilter';
 import { type DayPreset, type DayRange, PRESET_WORDS, presetOf, presetRange } from '../dayPresets';
 import { DaysBox } from './DaysBox';
 
+/** "Tất cả …" is the box's value, in the text's colour (rule 36), not a grey hint. */
+const AS_VALUE = { input: { '--input-placeholder-color': 'var(--credo-text)' } };
+
 /** A range filter of the filter bar’s popover, whole: `DaysFilter` with its range box and the presets it names against `today` (`presets`, in order). A preset pressed sets its days; the lit one pressed again clears the range (`onChange(null)`); the box with no range says `placeholder`, pressed, never typed, its calendar drawn inside the popover; a range of more than `most` days is refused with its reason, and the calendar offers no day before `minDate`. */
 export function RangeFilter({
   label,
@@ -33,6 +36,7 @@ export function RangeFilter({
         <DaysBox
           aria-label={label}
           placeholder={placeholder}
+          styles={AS_VALUE}
           day={range?.day ?? null}
           to={range?.to ?? null}
           most={most}
@@ -72,6 +76,7 @@ export function RangeBox({
     <DaysBox
       aria-label={label}
       placeholder={placeholder}
+      styles={AS_VALUE}
       day={day}
       to={to}
       most={most}
