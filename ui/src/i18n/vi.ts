@@ -163,11 +163,8 @@ export const vi: Dictionary = {
     formattedNamePreview: 'Hiển thị mẫu',
     description: 'Mô tả',
     markLetters: 'Chữ trên logo',
-    markLettersHint:
-      'Một hoặc hai chữ cái hoặc chữ số, vẽ trên logo và biểu tượng khi chưa tải ảnh lên. Để trống: chữ cái đầu của tên.',
     markLettersNone: 'Nhập một hoặc hai chữ cái (A đến Z, Đ) hoặc chữ số.',
     iconDrawnLetters: 'Chưa tải lên: dùng chữ {{letters}}.',
-    picturesNoneLetters: 'Chưa có ảnh nào: ứng dụng dùng chữ {{letters}} trên nền màu thương hiệu.',
     groupsCompany: 'Công ty',
     groupsPeople: 'Nhân viên và khách hàng',
     groupsOrders: 'Đơn hàng và giao hàng',
@@ -302,8 +299,6 @@ export const vi: Dictionary = {
     formattedNameAdvanced: 'Tên có định dạng (nâng cao)',
     pictureChoose: 'Chọn ảnh',
     pictureChooseShort: 'Chọn',
-    picturesNone:
-      'Chưa có ảnh nào: ứng dụng dùng chữ cái đầu của tên công ty trên nền màu thương hiệu.',
     logoMaker: {
       open: 'Tạo bộ logo',
       title: 'Tạo bộ logo',

@@ -1456,6 +1456,7 @@ export const ENTRIES: Entry[] = [
       'OpenableRow',
       'RowList',
       'SettingsSection',
+      'MenuRow',
     ],
     useWhen: [
       'You are about to build a page that edits one record in place and stays on it after the save.',
@@ -1987,9 +1988,9 @@ export const ENTRIES: Entry[] = [
     name: 'SettingsSection',
     kind: 'Headings',
     description:
-      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. Where `split` says so (a page with no preview beside it), from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; below 1280 it is stacked as always. An `id` makes it the target of an address's `#`, and it comes to rest below the fixed header. The page puts a hairline between sections, never a card around one.",
+      "One section of a group's page: its title (16 px, at the title weight), an optional line under it (beside it from 1280, in a column of its own at least 10 rem wide with a gap, where `beside` says so; under it below), and what it holds. Where `split` says so, from 1280 the section is two columns: the title with its line under it in a fixed column of 18 rem at the left, what it holds beside it at the right, filling the page's width; where `narrow` says so too (a form with its preview beside it), the head's column is 9 rem; below 1280 it is stacked as always. An `id` makes it the target of an address's `#`, and it comes to rest below the fixed header. The page puts a hairline between sections, never a card around one.",
     props:
-      'title?: string · line?: string · beside?: boolean · split?: boolean · id?: string · children: ReactNode',
+      'title?: string · line?: string · beside?: boolean · split?: boolean · narrow?: boolean · id?: string · children: ReactNode',
     useWhen: ['A settings group’s page is divided into sections, each a title over its fields.'],
     dontUseWhen: [
       'A block of a detail page, with its icon and a border: that is SectionCard’s.',
@@ -2110,9 +2111,9 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. A press that opens a dialog says so (`opens`). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
     props:
-      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string',
+      "label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · opens?: 'dialog'",
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],

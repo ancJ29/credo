@@ -19,16 +19,13 @@ import {
 import {
   IconBuildingStore,
   IconFingerprint,
-  IconId,
   IconLanguage,
   IconKey,
   IconLockOpen,
   IconLogin,
   IconNote,
   IconPackage,
-  IconPalette,
   IconPhone,
-  IconPhoto,
   IconQrcode,
   IconSend,
   IconTrash,
@@ -70,6 +67,7 @@ import type { PageProps } from '../page';
 import { type Draft, draftOf } from '../profileDraft';
 import { makeQueryClient } from '../queries';
 import { usePhone } from '../usePhone';
+import { useDisclosure } from '@mantine/hooks';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { MenuRow } from '../components/atoms/MenuRow';
@@ -96,7 +94,7 @@ import { KindRecords } from '../parts/KindRecords';
 import { kindTable } from '../parts/kindTable';
 import { drawnColumns } from '../listColumns';
 import { PasskeyList } from '../parts/PasskeyList';
-import { BrandingPreview } from '../parts/BrandingPreview';
+import { BrandingPreview, PreviewAct, PreviewSheet } from '../parts/BrandingPreview';
 import { BrandPreview } from '../parts/BrandPreview';
 import { IconPreview } from '../parts/IconPreview';
 import { IdentityFields } from '../parts/IdentityFields';
@@ -115,8 +113,8 @@ import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
 import { PricesPage, StockPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
-import { BackLink } from '../components/atoms/BackLink';
 import { settingsAddress } from '../settingsGroups';
+import { SettingsSection } from '../components/atoms/SettingsSection';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import {
   addDays,
@@ -2248,6 +2246,8 @@ function orderStates() {
 function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'formatted' }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
+  const phone = usePhone();
+  const [previewOpened, { open: openPreview, close: closePreview }] = useDisclosure(false);
   const formatted = state === 'formatted';
   const [identity, setIdentity] = useState({
     name: words.shop,
@@ -2264,150 +2264,152 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
     app: appIcon,
   });
   return (
-    <Stack p="md" gap="lg">
-      <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
-      <PageHeader
-        title={t('settings.group.branding.name')}
-        actions={state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
-      />
-      {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
-      <DetailColumns
-        side={
-          <BrandingPreview
-            name={identity.name}
-            logo={logo}
-            headerLogo={logo}
-            headerLogoOnColour={logoOnColour}
-            formatted={identity.formattedName}
-            description={identity.description}
-            brand={PALETTES[0].shades[7]}
-            whiteHeader={!formatted}
-            tabIcon={icons.tab ?? tabIcon}
-            appIcon={icons.app ?? appIcon}
-            dirty={false}
-          />
-        }
-        main={
-          <Stack gap="lg">
-            <SectionCard icon={<IconId size={ICON_SIZES.inline} />} title={t('settings.identity')}>
-              <IdentityFields
-                {...identity}
-                onChange={(field, value) => setIdentity((was) => ({ ...was, [field]: value }))}
-              />
-            </SectionCard>
-            <SectionCard
-              icon={<IconPhoto size={ICON_SIZES.inline} />}
-              title={t('settings.pictures')}
-            >
-              <Stack gap="lg">
-                <PictureField
-                  label={t('settings.logo')}
-                  picture={logo}
-                  none={t('settings.logoNone')}
-                  letter="A"
-                  brand={PALETTES[0].shades[7]}
-                  choose={t('settings.logoChoose')}
-                  remove={t('settings.logoRemove')}
-                  message={
-                    state === 'refused'
-                      ? {
-                          kind: 'error',
-                          text: t('settings.logoTooLarge', { max: MAX_LOGO_BYTES / 1024 }),
-                        }
-                      : undefined
-                  }
-                  onChoose={() => setLogo(PICTURE)}
-                  onRemove={() => setLogo(undefined)}
+    <PreviewSheet.Provider value={{ opened: previewOpened, close: closePreview }}>
+      <Stack p="md" gap="lg">
+        <PageHeader
+          title={t('settings.group.branding.name')}
+          back={{ href: settingsAddress(), children: t('settings.title') }}
+          phoneAct={<PreviewAct onOpen={openPreview} />}
+          subtitle={
+            phone && state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>
+          }
+          actions={
+            !phone && state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>
+          }
+        />
+        {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
+        <DetailColumns
+          side={
+            <BrandingPreview
+              name={identity.name}
+              logo={logo}
+              headerLogo={logo}
+              headerLogoOnColour={logoOnColour}
+              formatted={identity.formattedName}
+              description={identity.description}
+              brand={PALETTES[0].shades[7]}
+              whiteHeader={!formatted}
+              tabIcon={icons.tab ?? tabIcon}
+              appIcon={icons.app ?? appIcon}
+              dirty={false}
+            />
+          }
+          main={
+            <Stack gap="lg">
+              <SettingsSection title={t('settings.identity')} split narrow>
+                <IdentityFields
+                  {...identity}
+                  onChange={(field, value) => setIdentity((was) => ({ ...was, [field]: value }))}
                 />
-                <PictureField
-                  label={t('settings.logoOnColour')}
-                  picture={logoOnColour}
-                  none={t('settings.logoOnColourNone')}
-                  letter="A"
-                  brand={PALETTES[0].shades[7]}
-                  choose={t('settings.logoOnColourChoose')}
-                  remove={t('settings.logoOnColourRemove')}
-                  onChoose={() => setLogoOnColour(PICTURE_ON_COLOUR)}
-                  onRemove={() => setLogoOnColour(undefined)}
-                />
-                <PictureField
-                  label={t('settings.tabIcon')}
-                  picture={icons.tab}
-                  none={t('settings.iconDrawn')}
-                  letter="A"
-                  brand={PALETTES[0].shades[7]}
-                  choose={t('settings.tabIconChoose')}
-                  remove={t('settings.tabIconRemove')}
-                  onChoose={() => setIcons((was) => ({ ...was, tab: tabIcon }))}
-                  onRemove={() => setIcons((was) => ({ ...was, tab: undefined }))}
-                />
-                <PictureField
-                  label={t('settings.appIcon')}
-                  picture={icons.app}
-                  none={t('settings.iconDrawn')}
-                  letter="A"
-                  brand={PALETTES[0].shades[7]}
-                  choose={t('settings.appIconChoose')}
-                  remove={t('settings.appIconRemove')}
-                  onChoose={() => setIcons((was) => ({ ...was, app: appIcon }))}
-                  onRemove={() => setIcons((was) => ({ ...was, app: undefined }))}
-                />
-              </Stack>
-            </SectionCard>
-            <SectionCard
-              icon={<IconPalette size={ICON_SIZES.inline} />}
-              title={t('settings.frame')}
-            >
-              <Stack gap="lg">
-                <Radio.Group label={t('settings.palette')} defaultValue={PALETTES[0].name}>
-                  <Group mt="xs" gap="lg">
-                    {PALETTES.map((palette) => (
-                      <Radio
-                        key={palette.name}
-                        value={palette.name}
-                        label={t(`settings.palettes.${palette.name}`)}
-                      />
-                    ))}
-                  </Group>
-                </Radio.Group>
-                <ColorInput
-                  label={t('settings.colour')}
-                  format="hex"
-                  withEyeDropper={false}
-                  defaultValue={PALETTES[0].shades[7]}
-                />
-                <Stack gap="md">
-                  <Switch label={t('settings.whiteHeader')} defaultChecked={!formatted} />
-                  <Switch label={t('settings.whiteMenu')} />
-                  <Switch label={t('settings.menuIcons')} />
+              </SettingsSection>
+              <SettingsSection title={t('settings.pictures')} split narrow>
+                <Stack gap="xs">
+                  <PictureField
+                    label={t('settings.logo')}
+                    picture={logo}
+                    none={t('settings.logoNone')}
+                    letter="A"
+                    brand={PALETTES[0].shades[7]}
+                    choose={t('settings.logoChoose')}
+                    remove={t('settings.logoRemove')}
+                    message={
+                      state === 'refused'
+                        ? {
+                            kind: 'error',
+                            text: t('settings.logoTooLarge', { max: MAX_LOGO_BYTES / 1024 }),
+                          }
+                        : undefined
+                    }
+                    onChoose={() => setLogo(PICTURE)}
+                    onRemove={() => setLogo(undefined)}
+                  />
+                  <PictureField
+                    label={t('settings.logoOnColour')}
+                    picture={logoOnColour}
+                    none={t('settings.logoOnColourNone')}
+                    letter="A"
+                    brand={PALETTES[0].shades[7]}
+                    choose={t('settings.logoOnColourChoose')}
+                    remove={t('settings.logoOnColourRemove')}
+                    onChoose={() => setLogoOnColour(PICTURE_ON_COLOUR)}
+                    onRemove={() => setLogoOnColour(undefined)}
+                  />
+                  <PictureField
+                    label={t('settings.tabIcon')}
+                    picture={icons.tab}
+                    none={t('settings.iconDrawn')}
+                    letter="A"
+                    brand={PALETTES[0].shades[7]}
+                    choose={t('settings.tabIconChoose')}
+                    remove={t('settings.tabIconRemove')}
+                    onChoose={() => setIcons((was) => ({ ...was, tab: tabIcon }))}
+                    onRemove={() => setIcons((was) => ({ ...was, tab: undefined }))}
+                  />
+                  <PictureField
+                    label={t('settings.appIcon')}
+                    picture={icons.app}
+                    none={t('settings.iconDrawn')}
+                    letter="A"
+                    brand={PALETTES[0].shades[7]}
+                    choose={t('settings.appIconChoose')}
+                    remove={t('settings.appIconRemove')}
+                    onChoose={() => setIcons((was) => ({ ...was, app: appIcon }))}
+                    onRemove={() => setIcons((was) => ({ ...was, app: undefined }))}
+                  />
                 </Stack>
-              </Stack>
-            </SectionCard>
-            <SectionCard
-              icon={<IconLanguage size={ICON_SIZES.inline} />}
-              title={t('settings.languagesSection')}
-            >
-              <FieldPair>
-                <Checkbox.Group label={t('settings.languages')} defaultValue={['vi', 'en']}>
-                  <Group mt="xs">
-                    <Checkbox value="vi" label={LANGUAGE_NAMES.vi} />
-                    <Checkbox value="en" label={LANGUAGE_NAMES.en} />
-                  </Group>
-                </Checkbox.Group>
-                <Select
-                  label={t('settings.defaultLanguage')}
-                  data={[LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]}
-                  defaultValue={LANGUAGE_NAMES.vi}
-                />
-              </FieldPair>
-            </SectionCard>
-            <ActionButton meaning="main" submit>
-              {t('settings.save')}
-            </ActionButton>
-          </Stack>
-        }
-      />
-    </Stack>
+              </SettingsSection>
+              <SettingsSection title={t('settings.frame')} split narrow>
+                <Stack gap="lg">
+                  <Radio.Group label={t('settings.palette')} defaultValue={PALETTES[0].name}>
+                    <Group mt="xs" gap="lg">
+                      {PALETTES.map((palette) => (
+                        <Radio
+                          key={palette.name}
+                          value={palette.name}
+                          label={t(`settings.palettes.${palette.name}`)}
+                        />
+                      ))}
+                    </Group>
+                  </Radio.Group>
+                  <ColorInput
+                    label={t('settings.colour')}
+                    format="hex"
+                    withEyeDropper={false}
+                    defaultValue={PALETTES[0].shades[7]}
+                  />
+                  <Stack gap="md">
+                    <Switch label={t('settings.whiteHeader')} defaultChecked={!formatted} />
+                    <Switch label={t('settings.whiteMenu')} />
+                    <Switch label={t('settings.menuIcons')} />
+                  </Stack>
+                </Stack>
+              </SettingsSection>
+              <SectionCard
+                icon={<IconLanguage size={ICON_SIZES.inline} />}
+                title={t('settings.languagesSection')}
+              >
+                <FieldPair>
+                  <Checkbox.Group label={t('settings.languages')} defaultValue={['vi', 'en']}>
+                    <Group mt="xs">
+                      <Checkbox value="vi" label={LANGUAGE_NAMES.vi} />
+                      <Checkbox value="en" label={LANGUAGE_NAMES.en} />
+                    </Group>
+                  </Checkbox.Group>
+                  <Select
+                    label={t('settings.defaultLanguage')}
+                    data={[LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]}
+                    defaultValue={LANGUAGE_NAMES.vi}
+                  />
+                </FieldPair>
+              </SectionCard>
+              <ActionButton meaning="main" submit>
+                {t('settings.save')}
+              </ActionButton>
+            </Stack>
+          }
+        />
+      </Stack>
+    </PreviewSheet.Provider>
   );
 }
 
@@ -2497,6 +2499,8 @@ export const SettingsPageStates = [
   { name: 'The landing, ten open', node: <SettingsLandingSample open="ten" /> },
   { name: 'The basics', node: <SettingsPage state="basics" /> },
   { name: 'Saved', node: <SettingsPage state="saved" /> },
+  { name: 'On a phone', node: <SettingsPage state="basics" />, phone: true as const },
+  { name: 'On a phone, saved', node: <SettingsPage state="saved" />, phone: true as const },
   { name: 'Refused', node: <SettingsPage state="refused" /> },
   { name: 'A formatted name', node: <SettingsPage state="formatted" /> },
   { name: 'A colour of its own', node: <OwnColourSample /> },

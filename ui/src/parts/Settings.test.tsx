@@ -6,6 +6,7 @@ import { draw } from '../../tests/render';
 import { themeOf } from '../design-system/appTheme';
 import { PALETTES } from '../design-system/palettes';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
+import { OnlySection } from './sectionBack';
 import { Settings } from './Settings';
 import { choose, optionsOf } from '../../tests/choose';
 
@@ -949,17 +950,6 @@ describe('Settings, Branding as the B mock draws it', () => {
     expect(marks()).toHaveLength(0);
   });
 
-  it('the phone’s preview row draws its letter in the ink that reads on the draft colour', () =>
-    onPhone(() => {
-      draw(<Settings {...props({ config: { ...config, colour: '#ffd54f' } })} />);
-
-      const row = screen.getByRole('button', { name: new RegExp(words.preview) });
-      const letter = row.querySelector<HTMLElement>('[aria-hidden]')!;
-      expect(letter.style.background).toBe('rgb(255, 213, 79)');
-      expect(letter.style.color).not.toBe('rgb(255, 255, 255)');
-      return Promise.resolve();
-    }));
-
   it('the preview says it holds unsaved changes while the form differs, and outlines the changed text', async () => {
     draw(<Settings {...props({ config: { ...config, description: 'Fast' } })} />);
     expect(screen.queryByText(words.previewChanged)).toBeNull();
@@ -975,7 +965,7 @@ describe('Settings, Branding as the B mock draws it', () => {
     ).toEqual(['Minh Phátx', 'Fasts']);
   });
 
-  it('draws the pictures as tiles with the drawn mark, and under them one line while none is stored', () => {
+  it('draws the pictures as rows with the drawn mark, and no note under them whether any is stored or none', () => {
     const { unmount } = draw(<Settings {...props()} />);
 
     const tile = field(words.logo);
@@ -983,11 +973,7 @@ describe('Settings, Branding as the B mock draws it', () => {
     expect(within(tile).getByRole('button', { name: words.logoChoose }).textContent).toBe(
       words.pictureChoose,
     );
-    expect(screen.getByText(words.picturesNone)).toBeTruthy();
-    expect(screen.getByText(words.pictures).parentElement?.getAttribute('data-beside')).toBe(
-      'true',
-    );
-    expect(screen.getByText(words.identity).parentElement?.getAttribute('data-beside')).toBeNull();
+    expect(screen.queryByText(/Chưa có ảnh nào|No images uploaded/)).toBeNull();
     unmount();
 
     draw(
@@ -997,10 +983,10 @@ describe('Settings, Branding as the B mock draws it', () => {
         })}
       />,
     );
-    expect(screen.queryByText(words.picturesNone)).toBeNull();
+    expect(screen.queryByText(/Chưa có ảnh nào|No images uploaded/)).toBeNull();
   });
 
-  it('on a phone the buttons read "Choose" and the preview waits behind a row that opens it', async () => {
+  it('on a phone the buttons read "Choose" and the preview waits behind the title row’s act that opens it', async () => {
     await onPhone(async () => {
       draw(<Settings {...props()} />);
 
@@ -1008,10 +994,10 @@ describe('Settings, Branding as the B mock draws it', () => {
         words.pictureChooseShort,
       );
       expect(document.querySelector('[data-preview]')).toBeNull();
-      const row = screen.getByRole('button', { name: new RegExp(words.preview) });
-      expect(row.textContent).toContain(words.preview);
+      const act = screen.getByRole('button', { name: words.preview });
+      expect(act.getAttribute('aria-haspopup')).toBe('dialog');
 
-      await userEvent.click(row);
+      await userEvent.click(act);
       expect(await screen.findByRole('dialog')).toBeTruthy();
       expect(picture('card').textContent).toContain('Minh Phát');
       expect(screen.queryByText(words.previewChanged)).toBeNull();
@@ -1021,12 +1007,48 @@ describe('Settings, Branding as the B mock draws it', () => {
     });
   });
 
+  it('on a phone with a way back the preview is the title row’s one act, and the saved mark stands under it; on another group no such act is drawn', async () => {
+    await onPhone(async () => {
+      const head = {
+        title: 'Acme',
+        back: { href: '/operator/clients/acme', children: 'Acme' },
+      };
+      const { rerender } = draw(<Settings {...props({ head, outcome: 'saved' })} />);
+
+      const act = await screen.findByRole('button', { name: words.preview });
+      expect(act.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(screen.getAllByRole('status').map((one) => one.textContent)).toEqual([
+        words.savedMark,
+      ]);
+      expect(screen.getAllByRole('button', { name: words.preview })).toHaveLength(1);
+
+      rerender(<Settings {...props({ head, group: 'languages', outcome: 'saved' })} />);
+      expect(screen.queryByRole('button', { name: words.preview })).toBeNull();
+      expect(screen.getAllByRole('status').map((one) => one.textContent)).toEqual([
+        words.savedMark,
+      ]);
+    });
+  });
+
+  it('on a phone with no way back the preview’s act stands beside the saved mark, in the header’s own acts', async () => {
+    await onPhone(async () => {
+      draw(
+        <OnlySection.Provider value>
+          <Settings {...props({ outcome: 'saved' })} />
+        </OnlySection.Provider>,
+      );
+
+      expect(await screen.findByRole('button', { name: words.preview })).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toBe(words.savedMark);
+    });
+  });
+
   it('on a phone the drawer says the preview holds unsaved changes', async () => {
     await onPhone(async () => {
       draw(<Settings {...props()} />);
       await user.type(screen.getByLabelText(labelled(words.name)), 'x');
 
-      await userEvent.click(screen.getByRole('button', { name: new RegExp(words.preview) }));
+      await userEvent.click(screen.getByRole('button', { name: words.preview }));
       expect(await screen.findByText(words.previewChanged)).toBeTruthy();
     });
   });
@@ -1037,7 +1059,6 @@ describe('Settings, Branding as the B mock draws it', () => {
 
     expect(screen.getByText(wordsVi.edited)).toBeTruthy();
     expect(screen.getByText(wordsVi.previewChanged)).toBeTruthy();
-    expect(screen.getByText(wordsVi.picturesNone)).toBeTruthy();
     expect(screen.getByLabelText(wordsVi.colour)).toBeTruthy();
   });
 });

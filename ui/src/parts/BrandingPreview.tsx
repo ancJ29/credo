@@ -1,16 +1,34 @@
-import { Drawer, Group, Text, Title, UnstyledButton } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
-import { IconChevronDown } from '@tabler/icons-react';
+import { Drawer, Group, Text, Title } from '@mantine/core';
+import { IconEye } from '@tabler/icons-react';
+import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { inkOn } from '../design-system/onBrand';
-import { TYPE, WEIGHTS } from '../design-system/tokens';
+import { IconAction } from '../components/atoms/IconAction';
+import { ICON_SIZES, TYPE, WEIGHTS } from '../design-system/tokens';
 import { BrandPreview } from './BrandPreview';
 import { IconPreview } from './IconPreview';
-import { markLetter } from '../markLetter';
 import classes from './settings.module.css';
 import { usePhone } from '../usePhone';
 
-/** What Branding shows of itself as it will look: the header and the sign-in card, the tab and the phone icon, on the sunken surface, with "Includes unsaved changes" while the form differs from what is saved. On a phone it is one row, "Preview", that opens the same in a drawer. */
+/** Whether the phone's preview drawer is open, and how it is closed: set by the page whose title row holds the "Preview" act (`PreviewAct`), read by `BrandingPreview`. With none set a phone draws no preview. */
+export const PreviewSheet = createContext<{ opened: boolean; close: () => void } | undefined>(
+  undefined,
+);
+
+/** The phone's way to the preview: its icon in the page's title row, named "Preview", opening the drawer `BrandingPreview` draws. */
+export function PreviewAct({ onOpen }: { onOpen: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <IconAction
+      accent
+      opens="dialog"
+      label={t('settings.preview')}
+      icon={<IconEye size={ICON_SIZES.bar} aria-hidden />}
+      onClick={onOpen}
+    />
+  );
+}
+
+/** What Branding shows of itself as it will look: the header and the sign-in card, the tab and the phone icon, on the sunken surface, with "Includes unsaved changes" while the form differs from what is saved. On a phone it is the drawer the title row's `PreviewAct` opens, the same in a drawer. */
 export function BrandingPreview({
   code,
   name,
@@ -48,7 +66,7 @@ export function BrandingPreview({
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
-  const [opened, { open, close }] = useDisclosure(false);
+  const sheet = useContext(PreviewSheet);
   const note = dirty && <Text {...TYPE.caption}>{t('settings.previewChanged')}</Text>;
   const body = (
     <div className={classes.panelBody}>
@@ -69,36 +87,21 @@ export function BrandingPreview({
     </div>
   );
   if (phone)
-    return (
-      <>
-        <UnstyledButton className={classes.previewRow} onClick={open} aria-haspopup="dialog">
-          <span
-            className={classes.mark}
-            style={{ background: brand, color: inkOn(brand) }}
-            aria-hidden
-          >
-            {markLetter(name, letters)}
-          </span>
-          <span style={{ flex: 1 }}>
-            <Text fw={WEIGHTS.emphasis}>{t('settings.preview')}</Text>
-          </span>
-          <IconChevronDown size={18} aria-hidden />
-        </UnstyledButton>
-        <Drawer
-          opened={opened}
-          onClose={close}
-          position="bottom"
-          size="90%"
-          title={t('settings.preview')}
-          closeButtonProps={{ 'aria-label': t('settings.previewClose') }}
-        >
-          <div className={classes.panel}>
-            {note}
-            {body}
-          </div>
-        </Drawer>
-      </>
-    );
+    return sheet ? (
+      <Drawer
+        opened={sheet.opened}
+        onClose={sheet.close}
+        position="bottom"
+        size="90%"
+        title={t('settings.preview')}
+        closeButtonProps={{ 'aria-label': t('settings.previewClose') }}
+      >
+        <div className={classes.panel}>
+          {note}
+          {body}
+        </div>
+      </Drawer>
+    ) : null;
   return (
     <div className={classes.panel}>
       <Group justify="space-between" gap="xs">
