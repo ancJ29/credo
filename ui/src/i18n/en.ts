@@ -2178,6 +2178,8 @@ export const en = {
     searchHint: 'Search note, order, customer, driver',
     filterTitle: 'Filter delivery notes',
     filterShow: 'Show {{count}} notes',
+    filterShowDays: 'Show notes',
+    days: 'Day',
     filterNone: 'No delivery notes',
     noMatch: 'No delivery notes found.',
     status: 'Status',

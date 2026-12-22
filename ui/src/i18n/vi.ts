@@ -2168,6 +2168,8 @@ export const vi: Dictionary = {
     searchHint: 'Tìm mã phiếu, đơn, khách hàng, tài xế',
     filterTitle: 'Lọc phiếu giao hàng',
     filterShow: 'Xem {{count}} phiếu',
+    filterShowDays: 'Xem phiếu giao',
+    days: 'Ngày',
     filterNone: 'Không có phiếu giao hàng',
     noMatch: 'Không tìm thấy phiếu giao hàng nào.',
     status: 'Trạng thái',

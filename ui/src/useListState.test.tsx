@@ -51,6 +51,9 @@ function Probe({
       <output aria-label="typed">{list.typed}</output>
       <output aria-label="rows">{list.rowsShown}</output>
       <button onClick={() => list.narrow({ tag: 'x' })}>tag</button>
+      <button onClick={() => list.narrow({ tag: 'y' }, { day: '2026-12-25', to: null })}>
+        days
+      </button>
       <button
         onClick={() => {
           list.narrow({ q: 'a' });
@@ -185,6 +188,16 @@ describe('useListState', () => {
     drawAt('/?day=2026-12-21', { plain: ['day', 'to'], keep: kept({ q: 'kept' }) });
     expect(criteriaNow().q).toBe('kept');
     expect(screen.getByLabelText('address').textContent).toContain('day=2026-12-21');
+  });
+
+  it('a narrowing given new plain keys writes them with it in the one address: a text sets the key, null drops it, and a key not named stays', async () => {
+    drawAt('/?day=2026-12-20&to=2026-12-22', { plain: ['day', 'to'] });
+    await userEvent.click(screen.getByText('days'));
+
+    const address = screen.getByLabelText('address').textContent ?? '';
+    expect(address).toContain('day=2026-12-25');
+    expect(address).not.toContain('to=');
+    expect(criteriaNow().tag).toBe('y');
   });
 
   it('without plain keys a narrowing writes the state alone, as before', async () => {

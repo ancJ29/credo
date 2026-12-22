@@ -26,13 +26,21 @@ export type ListStateSetup<C extends { q: string; page: number }> = {
 };
 
 /** `target` with the plain keys `from` holds. */
-function withPlain(target: URLSearchParams, from: URLSearchParams, keys: readonly string[] = []) {
+function withPlain(
+  target: URLSearchParams,
+  from: URLSearchParams,
+  keys: readonly string[] = [],
+  set: PlainPatch = {},
+) {
   for (const key of keys) {
-    const value = from.get(key);
+    const value = key in set ? (set[key] ?? null) : from.get(key);
     if (value !== null) target.set(key, value);
   }
   return target;
 }
+
+/** New values for plain keys, written with a narrowing in the one address: a text sets the key, `null` drops it. */
+export type PlainPatch = Record<string, string | null>;
 
 /**
  * A list's state: the criteria its address holds, the words typed, the narrowing the device kept
@@ -81,7 +89,7 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
       setTyped(words);
     }
   }, [address]);
-  const narrow = (next: ListPatch<C>) => {
+  const narrow = (next: ListPatch<C>, plain?: PlainPatch) => {
     const base = written.current.at(-1)?.criteria ?? criteria;
     const patch = typeof next === 'function' ? next(base) : next;
     // Any narrowing, sort or size goes back to the first page; only a page's own press names its page.
@@ -91,6 +99,7 @@ export function useListState<C extends { q: string; page: number }>(setup: ListS
       setup.paramsOf(made),
       newest === undefined ? params : new URLSearchParams(newest.address),
       setup.plain,
+      plain,
     );
     written.current.push({ address: target.toString(), criteria: made });
     setup.keep?.write(setup.list, setup.stateOf(target));
