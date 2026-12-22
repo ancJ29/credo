@@ -151,7 +151,7 @@ describe('the delivery notes’ filter bar', () => {
     expect(await cards()).toEqual([TUNG]);
   });
 
-  it('on a phone the days chosen as a week write both ends, and “Clear filters” puts the days back to today', async () => {
+  it('on a phone the days chosen as a week write both ends, and “Clear filters” leaves the days as they are', async () => {
     atWidth('phone');
     open(`/deliveries?day=${addDays(DEMO_TODAY, 40)}`);
     await screen.findByText(words.orders.noNotes, {}, SLOW);
@@ -164,9 +164,12 @@ describe('the delivery notes’ filter bar', () => {
     await user.click(screen.getByRole('button', { name: new RegExp(words.staff.filterButton) }));
     sheet = await screen.findByRole('dialog');
     await user.click(within(sheet).getByRole('button', { name: words.staff.filtersClear }));
-    await user.click(within(sheet).getByRole('button', { name: words.notesBar.filterShowDays }));
-    await waitFor(() => expect(address()).toContain(`day=${DEMO_TODAY}`));
-    expect(address()).not.toContain('to=');
+    // the week is still the draft: its notes are counted, not the "Show notes" of days that are not the list's
+    const show = within(sheet).getByRole('button', {
+      name: new RegExp(`^${words.notesBar.filterShow.replace('{{count}}', '\\d+')}$`),
+    });
+    await user.click(show);
+    expect(address()).toContain('to=');
   });
 
   it('on a phone the drawer of a narrowed day with no note holds the statuses alone, and shows no note to apply', async () => {
