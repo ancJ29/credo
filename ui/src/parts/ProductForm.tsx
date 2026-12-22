@@ -55,6 +55,7 @@ export function ProductForm({
   holderOf = () => null,
   prices = true,
   pricesRequired = true,
+  stockKept = true,
 }: {
   doc: ProductDoc;
   /** The company's own fields of its products, as they stood when the form was drawn. */
@@ -77,6 +78,8 @@ export function ProductForm({
   prices?: boolean;
   /** Whether the company requires a price: the box is required (and marked) then, and a price left empty is none, never 0. */
   pricesRequired?: boolean;
+  /** Whether the company manages inventory: off, no stock card is drawn (the tick stays as stored). */
+  stockKept?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
@@ -258,7 +261,7 @@ export function ProductForm({
       )}
     </SectionCard>
   );
-  const stock = (
+  const stock = stockKept && (
     <SectionCard
       fold="stock"
       once

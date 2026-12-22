@@ -202,6 +202,7 @@ function Record<D extends { v: string }, V>({
             stock: spec.stock(page, doc),
             prices: seesPrices(page.user),
             pricesRequired: page.pricesRequired !== false,
+            stockKept: page.stockKept !== false,
             onUndo: () => record.edit(false),
             onSave: (values) =>
               void record.save<RecordSaved<D>>(

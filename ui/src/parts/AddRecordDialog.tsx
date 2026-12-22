@@ -66,6 +66,8 @@ type KindBoxes = {
   onPrice: (price: number | string) => void;
   /** Whether the company requires a price: the price box is marked required then. */
   pricesRequired: boolean;
+  /** Whether the company manages inventory: a product's stock tick is offered only then (a product added without it keeps the tick's default, unseen). */
+  stockKept: boolean;
 };
 
 type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; price?: boolean };
@@ -197,7 +199,8 @@ const KINDS: Record<
       };
     },
     Boxes: ProductBoxes,
-    Folded: ({ form, change }) => <ProductStock form={form} change={change} />,
+    Folded: ({ form, change, stockKept }) =>
+      stockKept ? <ProductStock form={form} change={change} /> : null,
   },
 };
 
@@ -322,6 +325,7 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
     price,
     onPrice: setPrice,
     pricesRequired,
+    stockKept: page.stockKept !== false,
   };
   return (
     <Dialog
