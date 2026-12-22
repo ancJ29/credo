@@ -2,7 +2,7 @@ import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, LIST_FULL } from '@credo/shared';
 import { DEMO_CUSTOMER_FIELDS, DEMO_PRODUCT_FIELDS, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -59,6 +59,15 @@ async function chooseAndRead(file: File) {
 }
 
 const saved: { blob: Blob; name: string }[] = [];
+
+// The app's first draw in a file is cold (its code run for the first time, about 150 ms here and five times that on a
+// loaded machine), which the first test's one-second wait met: the app is drawn once, to the page a person sees, before the
+// tests, off their clock (the hook's own limit, 10 s, bounds it).
+beforeAll(async () => {
+  const drawn = openApp('/customers/import', { language: 'en' });
+  await screen.findByRole('button', { name: words.import.template }, { timeout: 10_000 });
+  drawn.unmount();
+});
 
 beforeEach(() => {
   saved.length = 0;
