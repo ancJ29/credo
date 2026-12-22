@@ -1680,7 +1680,7 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'The rows, a cell for each column; a name that opens a page or its quick view is a link.',
+          line: 'The rows, a cell for each column; a name that opens a page or its quick view is a link. A row may carry a `band` (a group’s head, a day, in sentence case) drawn across the table above it, and its own `ground` (an urgent order’s).',
         },
         {
           prop: 'total',
@@ -1731,6 +1731,7 @@ export const GUIDELINE: {
         'Its rows under the pointer: every row lit, at the theme’s colour.',
         'Its table sits in `TableScroll`, which writes the least width; no screen writes one.',
         'Given `stickyFirst`, the first column’s heading and cells stay at the left edge while the rest scrolls under them: their ground is opaque, and a lit row lights them too.',
+        'A row’s `band` is one row across every column, in sentence case, grey on the head ground; with no band a table draws exactly as before.',
       ],
       states: [
         {
@@ -1741,6 +1742,10 @@ export const GUIDELINE: {
         {
           name: 'Many columns',
           line: 'A table wider than its frame: it scrolls sideways and the first column stays in sight.',
+        },
+        {
+          name: 'By day',
+          line: 'Rows under a band for each day, the numbers at the right, an urgent row on its own ground.',
         },
       ],
       serves: 'A screen picks parts, never a style',
@@ -3419,6 +3424,11 @@ export const GUIDELINE: {
           prop: 'to',
           is: 'content',
           line: 'The record’s page inside the app; none draws the code alone.',
+        },
+        {
+          prop: 'onClick',
+          is: 'content',
+          line: 'What a press on the link does besides following it (a list opens the record’s quick view); none leaves the link as it was.',
         },
       ],
       decides: [{ what: 'The code’s style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],

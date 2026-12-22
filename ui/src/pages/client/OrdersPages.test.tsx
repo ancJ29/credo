@@ -70,6 +70,7 @@ const day = (value: string) =>
 const rows = () =>
   within(screen.getByRole('table'))
     .getAllByRole('row')
+    .filter((row) => !row.hasAttribute('data-band'))
     .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
 
 /** A phone's row of an order: the whole row is the link to it, its line naming the number. */
@@ -111,7 +112,8 @@ describe('the orders list', () => {
     const drawn = openApp('/orders', { as: LAN });
 
     expect(await heading(words.nav.orders)).toBeTruthy();
-    expect((await screen.findAllByRole('row')).length).toBe(DEMO_ORDERS.length + 1);
+    await screen.findAllByRole('row');
+    expect(rows().length).toBe(DEMO_ORDERS.length + 1);
     expect(rows()[0]).toEqual([
       words.orders.number,
       words.orders.day,
@@ -121,6 +123,16 @@ describe('the orders list', () => {
       words.payments.title,
       words.orders.driver,
     ]);
+    // a band across the table for the urgent orders, then one for each day, in sentence case (the phone's heads, as words)
+    const bands = [...document.querySelectorAll('tr[data-band]')].map((band) => band.textContent);
+    expect(bands[0]).toBe(
+      words.orders.urgentGroup.replace(
+        '{{count}}',
+        String(DEMO_ORDERS.filter(orderIsUrgent).length),
+      ),
+    );
+    expect(bands.length).toBeGreaterThan(1);
+    for (const band of bands) expect(band).not.toBe(band.toUpperCase());
     // the urgent orders come first, whatever their day; the rest newest first
     const newest = [
       ...DEMO_ORDERS.filter(orderIsUrgent).sort(newestOrdersFirst),
@@ -152,6 +164,7 @@ describe('the orders list', () => {
     expect(
       screen
         .getAllByRole('row')
+        .filter((row) => !row.hasAttribute('data-band'))
         .slice(1)
         .map((row) => row.querySelector('[data-status]')?.getAttribute('data-status')),
     ).toEqual(newest.map((one) => one.state));
@@ -181,7 +194,9 @@ describe('the orders list', () => {
   it('keeps an order’s number, day, total and state on one line, so a tablet’s table leaves the customer to wrap', async () => {
     openApp('/orders', { as: LAN });
     await heading(words.nav.orders);
-    const [, first] = await screen.findAllByRole('row');
+    const first = (await screen.findAllByRole('row')).find(
+      (row) => !row.hasAttribute('data-band') && row.querySelector('td'),
+    )!;
     const [number, orderDay, customer, total, state, paid, driver] = [
       ...first.querySelectorAll('td'),
     ];

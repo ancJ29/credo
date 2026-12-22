@@ -1,5 +1,6 @@
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
 import { RecordCode } from './RecordCode';
@@ -46,5 +47,12 @@ describe('RecordCode', () => {
     draw(<RecordCode code="DH-00016" to="/orders/16" />);
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.getByText('DH-00016').style.color).toContain('brand');
+  });
+
+  it('calls what a press on the link adds', async () => {
+    const opened = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    draw(<RecordCode code="DH-00016" to="/orders/16" onClick={opened} />);
+    await userEvent.click(screen.getByRole('link', { name: 'DH-00016' }));
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 });

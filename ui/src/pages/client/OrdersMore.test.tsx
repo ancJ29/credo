@@ -29,6 +29,7 @@ const address = () => screen.getByLabelText('address').textContent;
 const numbers = () =>
   screen
     .getAllByRole('row')
+    .filter((row) => !row.hasAttribute('data-band'))
     .slice(1)
     .map((row) => row.querySelector('td')?.textContent);
 const more = () =>
