@@ -4596,7 +4596,8 @@ export const GUIDELINE: {
           prop: 'departments',
           is: 'content',
           line: 'The company’s departments, one of which a status may name as whose turn it is; none where the page does not know them, and no choice is drawn.',
-        },        {
+        },
+        {
           prop: 'stockKept',
           is: 'meaning',
           line: 'False where the company keeps no stock: no tick keeps goods, no step says where they are, and what the draft holds of them is kept as it is. None draws them as before.',

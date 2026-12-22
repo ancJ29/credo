@@ -1,4 +1,10 @@
-import { type CStorageClient, DEFAULT_FLOW, recordKeys } from '@credo/shared';
+import {
+  type CStorageClient,
+  DEFAULT_FLOW,
+  recordKeys,
+  startingConfig,
+  withoutGoods,
+} from '@credo/shared';
 import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
@@ -33,6 +39,22 @@ describe('A company’s statuses and rules, as a part of the settings record', (
         version: null,
       });
     }
+  });
+
+  it('stock-steps#1: a press runs under the statuses without their goods while the company keeps no stock, and under them whole when it keeps it, chose none or holds no settings; the part read for its page stays whole', async () => {
+    const held = (config: unknown) =>
+      records({ [key]: { flow: part(DEMO_OWN_STATUSES), config: part(config) } }).storage;
+    const off = held({ ...startingConfig('Acme'), stock: false });
+    expect(await readFlow(off)).toEqual(withoutGoods(DEMO_OWN_STATUSES));
+    expect((await readFlow(off)).kinds.order).not.toHaveProperty('goods');
+    expect((await readFlowPart(off)).flow).toEqual(DEMO_OWN_STATUSES);
+    expect((await readFlowHeld(off)).flow).toEqual(DEMO_OWN_STATUSES);
+    for (const config of [{ ...startingConfig('Acme'), stock: true }, startingConfig('Acme')]) {
+      expect(await readFlow(held(config))).toEqual(DEMO_OWN_STATUSES);
+    }
+    expect(await readFlow(records({ [key]: { flow: part(DEMO_OWN_STATUSES) } }).storage)).toEqual(
+      DEMO_OWN_STATUSES,
+    );
   });
 
   it('own-statuses#9: writes the whole config over the version given, and nothing over another', async () => {

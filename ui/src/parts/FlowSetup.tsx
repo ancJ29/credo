@@ -244,12 +244,7 @@ export function FlowSetup({
           />
         </>
       ) : (
-        <FlowView
-          config={doc.flow}
-          keys={keys}
-          departments={departments}
-          stockKept={stockKept}
-        />
+        <FlowView config={doc.flow} keys={keys} departments={departments} stockKept={stockKept} />
       )}
     </Stack>
   );

@@ -246,7 +246,11 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
     try {
       // Before any write: the sections credo's operator has not opened to the root cannot be filled, and a half-filled company
       // is worse than none. The ticks are read from the settings, which stay open to every read; the operator ticks them in the console.
-      const settings = read(configDocSchema, await call('GET', ROUTES.config, auth), 'the settings');
+      const settings = read(
+        configDocSchema,
+        await call('GET', ROUTES.config, auth),
+        'the settings',
+      );
       const open = settingsShownOf(settings.shown);
       const closed = SHOWN_GROUPS.filter(
         (group) => !open[group] && areas.some((area) => SECTION_OF[area] === group),
