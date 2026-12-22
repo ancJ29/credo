@@ -24,12 +24,11 @@ describe('a client’s Branding, set by the operator in its root’s place', () 
     open();
 
     expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.operator.brandingTitle.replace('{{name}}', NAME),
-      }),
+      await screen.findByRole('heading', { level: 2, name: words.settings.group.branding.name }),
     ).toBeTruthy();
-    expect(screen.getByText(words.operator.asRootIntro)).toBeTruthy();
+    // the root may set it: the tag stands beside the title, and no line says whose account it is
+    expect(await screen.findByText(words.settings.rootTag)).toBeTruthy();
+    expect(screen.queryByText(/in place of the root/)).toBeNull();
     expect(
       screen
         .getAllByRole('link', { name: NAME })
@@ -219,10 +218,7 @@ describe('a client’s Languages, set by the operator in its root’s place', ()
   it('saves the languages and the default the same way', async () => {
     const { api } = open(LANGUAGES);
     expect(
-      await screen.findByRole('heading', {
-        level: 2,
-        name: words.operator.languagesTitle.replace('{{name}}', NAME),
-      }),
+      await screen.findByRole('heading', { level: 2, name: words.settings.group.languages.name }),
     ).toBeTruthy();
 
     await userEvent.click(
@@ -249,3 +245,35 @@ describe('a code that is no client', () => {
     );
   });
 });
+
+describe.each([
+  { group: 'prices', field: 'prices', box: () => words.settings.prices.switch },
+  { group: 'stock', field: 'stock', box: () => words.settings.stock.switch },
+] as const)(
+  'a client’s $group, set by the operator in its root’s place',
+  ({ group, field, box }) => {
+    const path = `/operator/clients/${DEMO_CODE}/${group}`;
+
+    it('is the root’s own page, named by its section with the Root tag, and saves its one switch by the operator’s call, over the version read', async () => {
+      const { api } = open(path);
+      expect(
+        await screen.findByRole('heading', { level: 2, name: words.settings.group[group].name }),
+      ).toBeTruthy();
+      expect(await screen.findByText(words.settings.rootTag)).toBeTruthy();
+      const read = (await api.getClientSettings.mock.results[0]?.value) as { version: string };
+      const switchBox = await screen.findByRole<HTMLInputElement>('switch', { name: box() });
+      expect(switchBox.checked).toBe(true);
+
+      await userEvent.click(switchBox);
+      await save();
+
+      await waitFor(() => expect(api.setClientSettings).toHaveBeenCalledOnce());
+      expect(api.setClientSettings).toHaveBeenCalledWith(DEMO_CODE, {
+        config: { ...DEMO_CONFIG, [field]: false },
+        version: read.version,
+      });
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+      expect(api.saveConfig).not.toHaveBeenCalled();
+    });
+  },
+);

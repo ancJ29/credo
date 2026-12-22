@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clientDeliverySetupRoute,
+  clientOrderSetupRoute,
   DOCUMENT_SETUPS,
   documentSetupDocSchema,
   documentSetupSchema,
@@ -48,5 +50,12 @@ describe('The setup of an order’s and a request’s code', () => {
   it('is the root’s routes', () => {
     expect(ROUTES.orderSetup).toBe('/api/order-setup');
     expect(ROUTES.deliverySetup).toBe('/api/delivery-setup');
+  });
+
+  it('is the operator’s routes, by the client’s code', () => {
+    expect(clientOrderSetupRoute('acme-vn')).toBe('/api/operator/clients/acme-vn/order-setup');
+    expect(clientDeliverySetupRoute('acme-vn')).toBe(
+      '/api/operator/clients/acme-vn/delivery-setup',
+    );
   });
 });

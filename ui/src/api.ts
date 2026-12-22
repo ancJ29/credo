@@ -188,6 +188,8 @@ import {
   type SaveClientSignInMethodsRequest,
   clientStaffSetupReplySchema,
   clientCustomerSetupRoute,
+  clientDeliverySetupRoute,
+  clientOrderSetupRoute,
   clientProductSetupRoute,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
@@ -357,6 +359,11 @@ const DOCUMENT_SETUP_ROUTE = {
   orders: ROUTES.orderSetup,
   deliveries: ROUTES.deliverySetup,
 } as const satisfies Record<DocumentSetupKind, string>;
+/** The operator's route of a client's kind's code format. */
+const CLIENT_DOCUMENT_SETUP_ROUTE = {
+  orders: clientOrderSetupRoute,
+  deliveries: clientDeliverySetupRoute,
+} as const satisfies Record<DocumentSetupKind, (code: string) => string>;
 /** A company's staff switches saved by the operator, or the tag moved: a conflict is a result and
  * holds the switches as they are now. */
 export type SaveStaffSwitchesResult =
@@ -1407,6 +1414,36 @@ export function createApi({
       if (response.status === 409) return { kind: 'conflict' };
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** A client's code format of orders (or of delivery requests) as credo's operator reads it, in the root's place: the setup and its version. */
+    async getClientDocumentSetup(code: string, kind: DocumentSetupKind): Promise<DocumentSetupDoc> {
+      const response = await send(
+        'GET',
+        CLIENT_DOCUMENT_SETUP_ROUTE[kind](code),
+        undefined,
+        'operator',
+      );
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, documentSetupDocSchema);
+    },
+
+    /** The operator's save of a client's code format over the version read; a moved version is a conflict, not an error, and the other kind's prefix is marked on the error (`PREFIX_TAKEN`). */
+    async setClientDocumentSetup(
+      code: string,
+      kind: DocumentSetupKind,
+      setup: DocumentSetupDoc['setup'],
+      version: string,
+    ): Promise<SaveDocumentSetupResult> {
+      const response = await send(
+        'PUT',
+        CLIENT_DOCUMENT_SETUP_ROUTE[kind](code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw await marked(response);
+      return { kind: 'saved', doc: await read(response, documentSetupDocSchema) };
     },
 
     /** The app's own ask of every copy it holds, each sent with its version, which is no use of the

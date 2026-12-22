@@ -4,14 +4,16 @@ import { companyAddress } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { FlowSetup } from '../../parts/FlowSetup';
+import { useRootTag } from './useRootTag';
 
 function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<ClientFlowReply>) {
   const { t } = useTranslation();
+  const tag = useRootTag(api, client.code, 'flow', onSignedOut);
   return (
     <FlowSetup
       head={{
         title: t('settings.group.flow.name'),
-        subtitle: t('operator.asRootIntro'),
+        tag,
         back: { href: companyAddress(client.code), children: client.name },
       }}
       doc={doc}

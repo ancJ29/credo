@@ -887,6 +887,37 @@ export function createFakeApi({
     orders: { setup: structuredClone(NO_DOCUMENT_SETUPS.orders), version: '' },
     deliveries: { setup: structuredClone(NO_DOCUMENT_SETUPS.deliveries), version: '' },
   };
+  /** The code formats the operator set for a company that is not the demo's. */
+  const otherDocumentSetups = {
+    orders: new Map<string, DocumentSetupDoc>(),
+    deliveries: new Map<string, DocumentSetupDoc>(),
+  };
+  const clientDocumentSetupOf = (kind: DocumentSetupKind, code: string): DocumentSetupDoc =>
+    code === DEMO_CODE
+      ? documentSetups[kind]
+      : (otherDocumentSetups[kind].get(code) ?? {
+          setup: structuredClone(NO_DOCUMENT_SETUPS[kind]),
+          version: '',
+        });
+  /** The operator's save of a company's code format, in the root's place: whether or not its section is shown, the other kind's prefix refused as the root's is. The demo company's is the root's own. */
+  const setClientDocumentSetup = (
+    code: string,
+    kind: DocumentSetupKind,
+    next: DocumentSetupDoc['setup'],
+    readAt: string,
+  ): SaveDocumentSetupResult => {
+    if (!device.operatorAuthId()) throw signedOut();
+    if (!clients.has(code)) throw notFound();
+    if (readAt !== clientDocumentSetupOf(kind, code).version) return { kind: 'conflict' };
+    const other = clientDocumentSetupOf(kind === 'orders' ? 'deliveries' : 'orders', code);
+    if (other.setup.numbering.prefix === next.numbering.prefix) {
+      throw new ApiError(400, false, null, PREFIX_TAKEN);
+    }
+    const saved = { setup: structuredClone(next), version: newVersion() };
+    if (code === DEMO_CODE) documentSetups[kind] = saved;
+    else otherDocumentSetups[kind].set(code, saved);
+    return { kind: 'saved', doc: structuredClone(saved) };
+  };
   /** The root's save of a kind's code format: refused while its section is closed, the other kind's prefix refused, as the BFF refuses it. */
   const saveDocumentSetup = (
     kind: DocumentSetupKind,
@@ -2651,6 +2682,18 @@ export function createFakeApi({
     getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
     getDocumentSetup: (kind) =>
       call('getDocumentSetup', () => structuredClone(documentSetups[kind])),
+    getClientDocumentSetup: (code, kind) =>
+      call('getClientDocumentSetup', () => {
+        if (!device.operatorAuthId()) throw signedOut();
+        if (!clients.has(code)) throw notFound();
+        return structuredClone(clientDocumentSetupOf(kind, code));
+      }),
+    setClientDocumentSetup: (code, kind, next, readAt) =>
+      call(
+        'setClientDocumentSetup',
+        () => setClientDocumentSetup(code, kind, next, readAt),
+        (): SaveDocumentSetupResult => ({ kind: 'conflict' }),
+      ),
     getFlowSetup: () => call('getFlowSetup', () => structuredClone(flowOf(DEMO_CODE))),
 
     getStaffSwitches: (code) =>

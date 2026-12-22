@@ -1183,7 +1183,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/demo/branding',
           operator: true,
-          steps: [{ see: 'operator.brandingTitle', with: { name: 'Minh Phát' } }],
+          steps: [{ see: 'settings.group.branding.name' }],
         },
         sentence: {
           en: 'A company’s Branding, set from credo’s console on its root’s own page: its name, colour, layout and pictures, with the preview',
@@ -1198,7 +1198,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/demo/languages',
           operator: true,
-          steps: [{ see: 'operator.languagesTitle', with: { name: 'Minh Phát' } }],
+          steps: [{ see: 'settings.group.languages.name' }],
         },
         sentence: {
           en: 'A company’s languages and its default, set as its root would',

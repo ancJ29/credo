@@ -10,6 +10,9 @@ import {
   IconAddressBook,
   IconBox,
   IconBuilding,
+  IconBuildingWarehouse,
+  IconClipboardList,
+  IconCoin,
   IconEye,
   IconArrowsSplit,
   IconFileSettings,
@@ -19,6 +22,7 @@ import {
   IconSitemap,
   IconServer,
   IconTrash,
+  IconTruckDelivery,
   IconUsers,
 } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
@@ -56,6 +60,18 @@ export const COMPANY_GROUPS = [
     name: 'settings.group.flow.name',
   },
   {
+    id: 'order-setup',
+    section: 'brand',
+    icon: IconClipboardList,
+    name: 'settings.group.orders.name',
+  },
+  {
+    id: 'delivery-setup',
+    section: 'brand',
+    icon: IconTruckDelivery,
+    name: 'settings.group.deliveries.name',
+  },
+  {
     id: 'sign-in-methods',
     section: 'signIn',
     icon: IconLock,
@@ -90,6 +106,18 @@ export const COMPANY_GROUPS = [
     section: 'lists',
     icon: IconBox,
     name: 'settings.group.products.name',
+  },
+  {
+    id: 'prices',
+    section: 'lists',
+    icon: IconCoin,
+    name: 'settings.group.prices.name',
+  },
+  {
+    id: 'stock',
+    section: 'lists',
+    icon: IconBuildingWarehouse,
+    name: 'settings.group.stock.name',
   },
   {
     id: 'move',

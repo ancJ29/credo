@@ -1,3 +1,4 @@
+import { ALL_SHOWN } from '@credo/shared';
 import { DEMO_CODE } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -35,7 +36,8 @@ describe('a client’s customers’ own fields, set by the operator in its root�
       await screen.findByRole('heading', { level: 2, name: words.settings.group.customers.name }),
     ).toBeTruthy();
     await loaded();
-    expect(screen.getByText(words.operator.asRootIntro)).toBeTruthy();
+    expect(await screen.findByText(words.settings.rootTag)).toBeTruthy();
+    expect(screen.queryByText(/in place of the root/)).toBeNull();
     expect(
       screen
         .getAllByRole('link', { name: NAME })
@@ -164,5 +166,28 @@ describe('a client’s products’ own fields, set by the operator in its root�
     open('/operator/clients/nobody/product-setup');
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+  });
+});
+
+describe('the tag beside a client’s page title', () => {
+  const CLOSED = { ...ALL_SHOWN, customers: false };
+
+  it('is not drawn where credo does not let the root set the section, nor where the ticks cannot be read; the page is the same', async () => {
+    const closed = open(PATH, {
+      override: (api) => api.getSettingsShown.mockResolvedValue({ shown: CLOSED, version: null }),
+    });
+    await loaded();
+    await waitFor(() => expect(closed.api.getSettingsShown).toHaveBeenCalledWith(DEMO_CODE));
+    expect(screen.queryByText(words.settings.rootTag)).toBeNull();
+  });
+
+  it('is left out where the ticks do not read', async () => {
+    const failed = open(PATH, {
+      override: (api) => api.getSettingsShown.mockRejectedValue(new ApiError(503)),
+    });
+    await loaded();
+    await waitFor(() => expect(failed.api.getSettingsShown).toHaveBeenCalledWith(DEMO_CODE));
+    expect(screen.queryByText(words.settings.rootTag)).toBeNull();
+    expect(screen.getByRole('button', { name: edit('Nhóm khách hàng') })).toBeTruthy();
   });
 });

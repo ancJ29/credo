@@ -175,7 +175,7 @@ export function FlowSetup({
   save,
   put,
 }: {
-  head: { title: string; subtitle?: string; back?: WayBack };
+  head: { title: string; subtitle?: string; back?: WayBack; tag?: string | undefined };
   doc: ClientFlowReply;
   /** Each status's key beside its word, for the one who writes the file (the console). */
   keys?: boolean;
@@ -206,6 +206,7 @@ export function FlowSetup({
       <PageHeader
         title={head.title}
         subtitle={head.subtitle}
+        tag={head.tag}
         back={head.back}
         card={{ parent: head.back?.children ?? '', edit }}
         actions={<RecordActs acts={[]} edit={edit} />}

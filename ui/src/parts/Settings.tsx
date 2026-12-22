@@ -67,7 +67,7 @@ type Props = {
     outcome: 'saved' | 'failed' | 'refused' | 'conflict';
   } | null;
   /** The page's own title, line and way back, drawn in place of the group's name and the way back to Settings (and, while the settings load, of "Settings"): another screen's use of the root's page. */
-  head?: Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back'>;
+  head?: Pick<ComponentProps<typeof PageHeader>, 'title' | 'subtitle' | 'back' | 'tag'>;
   /** The groups the landing draws: a group set false is left out. None draws every group, as the operator's page and the gallery do. */
   shown?: SettingsShown;
   /** What a group that keeps its own record is drawn with: the staff area's page props, which carry who is signed in. None draws such a group nowhere. */
@@ -261,6 +261,7 @@ function SettingsForm({
       <PageHeader
         title={head?.title ?? name}
         subtitle={head?.subtitle}
+        tag={head?.tag}
         back={head?.back ?? sectionBack}
         actions={
           outcome === 'saved' && (
