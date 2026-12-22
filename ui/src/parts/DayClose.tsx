@@ -1,5 +1,5 @@
-import { type FlowColour, TOTAL_MAX } from '@credo/shared';
-import { Button, Modal, NumberInput } from '@mantine/core';
+import { TOTAL_MAX } from '@credo/shared';
+import { NumberInput } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconArrowLeft,
@@ -9,25 +9,17 @@ import {
   IconMinus,
   IconPlus,
 } from '@tabler/icons-react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { BottomSheet } from '../components/atoms/BottomSheet';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { ToneFrame } from '../components/atoms/ToneFrame';
 import { BottomBar } from '../components/organisms/BottomBar';
-import { flowTone, PHONE_QUERY } from '../design-system/tokens';
-import { useMatches } from '../useMatches';
+import { Dialog } from '../components/organisms/Dialog';
+import { ICON_SIZES } from '../design-system/tokens';
+import { useIconSizes } from '../iconSizes';
 import { marksOf, useMoney } from '../number';
 import classes from './DayClose.module.css';
-
-/** The ground, edge and ink of a status colour, as the variables the stylesheet reads. */
-const toneOf = (colour: FlowColour): CSSProperties => {
-  const values = flowTone(colour)!;
-  return {
-    '--tone-bg': values.tint,
-    '--tone-edge': values.border,
-    '--tone-ink': values.text,
-  } as CSSProperties;
-};
 
 /** What the cash says against the sum to collect: none typed yet, exact, short or over, in the tone and the icon the memo gives each. */
 function useGapLook(gap: number | null) {
@@ -36,7 +28,6 @@ function useGapLook(gap: number | null) {
   if (gap === null)
     return {
       kind: 'empty',
-      style: {},
       icon: IconMenu2,
       words: t('reconcile.gapEmpty'),
       amount: '',
@@ -44,7 +35,7 @@ function useGapLook(gap: number | null) {
   if (gap === 0)
     return {
       kind: 'exact',
-      style: toneOf('success'),
+      colour: 'success' as const,
       icon: IconCheck,
       words: t('reconcile.gapExact'),
       amount: '',
@@ -52,14 +43,14 @@ function useGapLook(gap: number | null) {
   return gap < 0
     ? {
         kind: 'short',
-        style: toneOf('danger'),
+        colour: 'danger' as const,
         icon: IconMinus,
         words: t('reconcile.gapShortLabel'),
         amount: money(-gap),
       }
     : {
         kind: 'over',
-        style: toneOf('hue-6'),
+        colour: 'hue-6' as const,
         icon: IconPlus,
         words: t('reconcile.gapOverLabel'),
         amount: money(gap),
@@ -77,30 +68,37 @@ export function ClosedBox({
   /** What the close recorded of the cash, one line; none where it says nothing of it. */
   recorded?: string;
 }) {
+  const icons = useIconSizes();
   return (
-    <div className={classes.closed} style={toneOf('success')} role="status">
-      <IconLock size={22} aria-hidden />
+    <ToneFrame tone="success" className={classes.closed} role="status">
+      <IconLock size={icons.bar} aria-hidden />
       <div>
         <div className={classes.closedTitle}>{title}</div>
         <div>{text}</div>
         {recorded !== undefined && <div>{recorded}</div>}
       </div>
-    </div>
+    </ToneFrame>
   );
 }
 
 /** The gap between the cash and the sum to collect, drawn in its colour; it is on the page from the start and speaks as it changes. */
 function GapBox({ gap }: { gap: number | null }) {
   const look = useGapLook(gap);
+  const icons = useIconSizes();
   const Icon = look.icon;
   return (
-    <div className={classes.gap} data-gap={look.kind} style={look.style} role="status">
+    <ToneFrame
+      tone={look.colour}
+      className={classes.gap}
+      data={{ 'data-gap': look.kind }}
+      role="status"
+    >
       <span className={classes.gapIcon}>
-        <Icon size={22} aria-hidden />
+        <Icon size={icons.bar} aria-hidden />
       </span>
       <span className={classes.gapLabel}>{look.words}</span>
       {look.amount !== '' && <span className={classes.gapAmount}>{look.amount}</span>}
-    </div>
+    </ToneFrame>
   );
 }
 
@@ -210,6 +208,29 @@ export function NoteCard({
   );
 }
 
+/** The close's main press: the lock before "Chốt sổ ngày", off until a sum is typed. */
+function CloseButton({
+  off,
+  onClose,
+  words,
+}: {
+  off: boolean;
+  onClose: () => void;
+  words: string;
+}) {
+  return (
+    <ActionButton
+      meaning="main"
+      wide
+      icon={<IconLock size={ICON_SIZES.button} aria-hidden />}
+      disabled={off}
+      onClick={onClose}
+    >
+      {words}
+    </ActionButton>
+  );
+}
+
 /** The close's press on a phone, fixed at the foot: the way back (a square) and "Chốt sổ ngày", off until a sum is typed. A closed day has the way back alone. */
 export function DayBar({
   back,
@@ -225,22 +246,16 @@ export function DayBar({
   off: boolean;
   words: string;
 }) {
+  const icons = useIconSizes();
   return (
     <BottomBar>
       <Link to={back} className={classes.back} aria-label={backLabel}>
-        <IconArrowLeft size={22} aria-hidden />
+        <IconArrowLeft size={icons.bar} aria-hidden />
       </Link>
       {onClose === null ? (
         <span aria-hidden />
       ) : (
-        <Button
-          className={classes.barMain}
-          leftSection={<IconLock size={20} aria-hidden />}
-          disabled={off}
-          onClick={onClose}
-        >
-          {words}
-        </Button>
+        <CloseButton off={off} onClose={onClose} words={words} />
       )}
     </BottomBar>
   );
@@ -257,43 +272,51 @@ export function DayPress({
   words: string;
 }) {
   return (
-    <Button
-      className={classes.barMain}
-      mt="md"
-      fullWidth
-      leftSection={<IconLock size={20} aria-hidden />}
-      disabled={off}
-      onClick={onClose}
-    >
-      {words}
-    </Button>
+    <div className={classes.press}>
+      <CloseButton off={off} onClose={onClose} words={words} />
+    </div>
   );
 }
 
-/** What the confirm says: the two sums and the gap in its colours, the note of the waiting notes that will be cancelled, and the two presses of equal size. */
-function ConfirmBody({
+/** The close's confirm: a bottom sheet on a phone, a centred window from 768 (`Dialog`); it opens with nothing of its own pressed ("Chốt sổ" is never the one in focus). It says the two sums and the gap in its colours, the note of the waiting notes that will be cancelled, and the two presses. */
+export function DayConfirm({
+  opened,
+  onClose,
+  title,
   toCollect,
   handedIn,
   waiting,
   busy,
-  onKeep,
   onConfirm,
 }: {
+  opened: boolean;
+  onClose: () => void;
+  title: string;
   /** None, with the cash, for a day with no money to collect: no sums are drawn. */
   toCollect?: number;
   handedIn?: number;
   waiting: number;
   busy: boolean;
-  onKeep: () => void;
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
+  const icons = useIconSizes();
   const look = useGapLook(
     handedIn === undefined || toCollect === undefined ? null : handedIn - toCollect,
   );
   return (
-    <div>
+    <Dialog
+      opened={opened}
+      onClose={onClose}
+      title={title}
+      sheet
+      quiet
+      acts={{
+        main: { label: t('reconcile.closeConfirm'), onClick: onConfirm, busy },
+        others: [{ label: t('reconcile.keepOpen'), onClick: onClose, disabled: busy }],
+      }}
+    >
       {handedIn !== undefined && toCollect !== undefined && (
         <div className={classes.sums}>
           <div className={classes.sum}>
@@ -304,64 +327,21 @@ function ConfirmBody({
             <span>{t('reconcile.handedShort')}</span>
             <span className={classes.sumAmount}>{money(handedIn)}</span>
           </div>
-          <div className={`${classes.sum} ${classes.sumGap}`} style={look.style}>
+          <ToneFrame tone={look.colour} className={`${classes.sum} ${classes.sumGap}`}>
             <span>{look.words}</span>
             {look.amount !== '' && <span className={classes.sumAmount}>{look.amount}</span>}
-          </div>
+          </ToneFrame>
         </div>
       )}
-      <div className={classes.warn} style={toneOf('warning')} role="note">
-        <IconAlertTriangle size={22} aria-hidden style={{ flex: 'none' }} />
+      <ToneFrame tone="warning" className={classes.warn} role="note">
+        <IconAlertTriangle size={icons.bar} aria-hidden />
         <span>
           {waiting > 0 && <b>{t('reconcile.cancelWarn', { count: waiting })} </b>}
           {waiting > 0 && `${t('reconcile.reorder')} `}
           {t('reconcile.lockedAfter')}
         </span>
-      </div>
-      <div className={classes.buttons}>
-        <Button className={classes.keep} variant="default" onClick={onKeep} disabled={busy}>
-          {t('reconcile.keepOpen')}
-        </Button>
-        <Button loading={busy} onClick={onConfirm}>
-          {t('reconcile.closeConfirm')}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** The close's confirm: a bottom sheet on a phone, a centred `sm` window from 768; it opens with nothing of its own pressed ("Chốt sổ" is never the one in focus). */
-export function DayConfirm({
-  opened,
-  onClose,
-  title,
-  ...body
-}: {
-  opened: boolean;
-  onClose: () => void;
-  title: string;
-} & Omit<Parameters<typeof ConfirmBody>[0], 'onKeep'>) {
-  const phone = useMatches(null, PHONE_QUERY);
-  if (phone)
-    return (
-      <BottomSheet opened={opened} onClose={onClose} title={title}>
-        <div style={{ padding: '0 16px 16px' }}>
-          <ConfirmBody {...body} onKeep={onClose} />
-        </div>
-      </BottomSheet>
-    );
-  return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      withinPortal={false}
-      size="sm"
-      centered
-      title={title}
-      styles={{ inner: { insetInlineStart: 0 } }}
-    >
-      <ConfirmBody {...body} onKeep={onClose} />
-    </Modal>
+      </ToneFrame>
+    </Dialog>
   );
 }
 

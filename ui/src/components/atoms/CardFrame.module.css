@@ -1,0 +1,9 @@
+/* A card's frame: white, a 1 px line, corners of 14; what is drawn past its edge is cut. */
+.frame {
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--credo-border);
+  border-radius: 14px;
+  background: var(--credo-surface);
+  color: var(--credo-text);
+}

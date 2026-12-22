@@ -24,3 +24,30 @@
     min-height: var(--credo-press);
   }
 }
+
+/* A tab's count: a small pill after the name, 6 px from it on a phone; the open tab's on the brand's colour. */
+@media (--phone) {
+  .tab .section {
+    margin-inline-start: 6px;
+  }
+}
+
+.pill {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--credo-day-line);
+  color: var(--credo-day-ink);
+  font-size: var(--credo-fs-12px);
+  font-weight: var(--credo-fw-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.tab[data-active] .pill {
+  background: var(--mantine-primary-color-filled);
+  color: var(--credo-day-white);
+}

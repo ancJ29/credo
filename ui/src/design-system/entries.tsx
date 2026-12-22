@@ -35,6 +35,9 @@ import { BrandName } from '../components/atoms/BrandName';
 import { DoorButton } from '../components/atoms/DoorButton';
 import { DoorHeading } from '../components/atoms/DoorHeading';
 import { Caption } from '../components/atoms/Caption';
+import { CardFrame } from '../components/atoms/CardFrame';
+import { StepPress } from '../components/atoms/StepPress';
+import { ToneFrame } from '../components/atoms/ToneFrame';
 import { FieldLabel } from '../components/atoms/FieldLabel';
 import { FrameVersion } from '../parts/FrameVersion';
 import { HeaderLogo } from '../components/atoms/HeaderLogo';
@@ -482,6 +485,28 @@ function FieldLabelSample() {
 function CaptionSample({ italic }: { italic?: boolean }) {
   const { t } = useTranslation();
   return <Caption italic={italic}>{t('staff.colPhone')}</Caption>;
+}
+
+/** The tone box in a colour, with no colour, and the card frame and step press around the dictionary's words. */
+function ToneFrameSample({ colour }: { colour?: 'success' | 'danger' }) {
+  const { t } = useTranslation();
+  return (
+    <ToneFrame {...(colour === undefined ? {} : { tone: colour })}>{t('staff.colPhone')}</ToneFrame>
+  );
+}
+
+function CardFrameSample() {
+  const { t } = useTranslation();
+  return <CardFrame label={t('staff.colPhone')}>{t('staff.colPhone')}</CardFrame>;
+}
+
+function StepPressSample() {
+  const { t } = useTranslation();
+  return (
+    <StepPress label={t('orders.dayBefore')} onClick={() => undefined}>
+      {'‹'}
+    </StepPress>
+  );
 }
 
 /** The detail field with a value, and with none. */
@@ -1623,6 +1648,47 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'ToneFrame',
+    kind: 'Layout',
+    description:
+      "A box in a status colour's three values (`--tone-bg`, `--tone-edge`, `--tone-ink`), which the stylesheet of the `className` given reads; given none, or a name that is not a colour, it sets none and the stylesheet's own fallback shows; its `data` marks are kept on the box for a reader of the page.",
+    props:
+      "tone?: FlowColour · className?: string · role?: 'status' | 'note' · data?: Record<`data-${string}`, string> · children: ReactNode",
+    useWhen: ['A line or a note is drawn in one status colour (a gap, a closed day, a warning).'],
+    dontUseWhen: ['A badge or a button of a status: that is StatusBadge or ActionButton.'],
+    instead: 'StatusBadge',
+    states: [
+      { name: 'Success', node: <ToneFrameSample colour="success" /> },
+      { name: 'Danger', node: <ToneFrameSample colour="danger" /> },
+      { name: 'No colour', node: <ToneFrameSample /> },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'CardFrame',
+    kind: 'Layout',
+    description:
+      'The frame of a card of rows: a white section with a thin line and rounded corners, named for a reader of the page by its `label`.',
+    props: 'label: string · children: ReactNode',
+    useWhen: ['A card of rows or links needs its frame.'],
+    dontUseWhen: ["A record's section: that is SectionCard."],
+    instead: 'SectionCard',
+    states: [{ name: 'A card', node: <CardFrameSample /> }],
+  },
+  {
+    group: 'Atoms',
+    name: 'StepPress',
+    kind: 'Button',
+    description:
+      "A square press with an icon alone (the day control's back and forward), named for a screen reader by its `label`; its size is the `--day-h` its parent sets.",
+    props: 'label: string · onClick: () => void · children: ReactNode',
+    useWhen: ['The day control moves a day back or forward.'],
+    dontUseWhen: ['Any act with words: that is ActionButton.'],
+    instead: 'ActionButton',
+    states: [{ name: 'A press', node: <StepPressSample /> }],
+  },
+  {
+    group: 'Atoms',
     name: 'BrandName',
     kind: 'Text',
     description:
@@ -1881,7 +1947,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with white words and an icon, never a status\'s pale badge. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
     props: "kind: 'late' | 'urgent'",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
@@ -2386,7 +2452,7 @@ export const ENTRIES: Entry[] = [
     name: 'OpenableRow',
     kind: 'Lists',
     description:
-      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). The row says only whether it is open; the screen holds that.",
+      "A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). On a phone, open draws what it holds as a full-screen step instead (the row's name its title, `Done` at its foot closing it), nothing saved by it; from 768 it stays under the row. The row says only whether it is open; the screen holds that.",
     props:
       "name: string · /** A department's colour slot (1 to 9): its name is drawn in the colour the department has on every other screen. */ · slot?: number · note?: string · mark?: string · tick?: Tick · open: boolean · onToggle: () => void · openLabel: string · children?: ReactNode",
     useWhen: [
@@ -3405,7 +3471,7 @@ export const ENTRIES: Entry[] = [
     name: 'PageTabs',
     kind: 'Navigation',
     description:
-      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. It holds nothing: the screen says which tab is open.',
+      'The tabs of one page: a line of tab names over the open tab’s panel. Only the open panel is drawn, so what a panel reads, it reads when its tab opens; names that do not fit one row wrap onto the next, each whole. On a phone the panel starts 8 px under the names, so a ruled list of rows sits close to them. A tab may carry a count, drawn as a small pill after its name (the open tab’s on the brand’s colour); without one a tab is its name alone. It holds nothing: the screen says which tab is open.',
     props: 'tabs: readonly PageTab[] · value: string · onChange: (value: string) => void',
     useWhen: ['A record’s page holds more than its profile: sign-in, permissions, history.'],
     dontUseWhen: [

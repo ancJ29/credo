@@ -1,7 +1,6 @@
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import type { DeliveryRequest, Language } from '@credo/shared';
-import { Drawer, Stack, Tabs, Text } from '@mantine/core';
-import { IconBolt, IconFilter2 } from '@tabler/icons-react';
+import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { shortDay, shownDay } from '../../day';
@@ -11,8 +10,10 @@ import { useStateWord, useStatusWords } from '../../flow';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { Tag } from '../../components/atoms/Tag';
-import { flowTone } from '../../design-system/tokens';
-import { BottomSheet } from '../../components/atoms/BottomSheet';
+import { Caption } from '../../components/atoms/Caption';
+import { PageTabs } from '../../components/organisms/PageTabs';
+import { DriverFilterBar } from '../../parts/DriverFilterBar';
+import { DriverGroup } from '../../parts/DriverGroup';
 import { useCorrectedWords } from '../../parts/CorrectedNotice';
 import {
   driverTabKeys,
@@ -125,18 +126,14 @@ export function MyDeliveriesPage(page: PageProps) {
 
   /** A group's card: its name (the late one in the danger's ink) and how many notes it holds, then its rows. */
   const group = (key: string, title: string, rows: DeliveryRequest[]) => (
-    <section key={key} className={classes.card} aria-label={title}>
-      <div className={classes.groupHead}>
-        <h3
-          className={classes.groupName}
-          style={key === 'late' ? { color: flowTone('danger')?.text } : undefined}
-        >
-          {title}
-        </h3>
-        <span className={classes.count}>{t('orders.notesOf', { n: rows.length })}</span>
-      </div>
+    <DriverGroup
+      key={key}
+      title={title}
+      count={t('orders.notesOf', { n: rows.length })}
+      late={key === 'late'}
+    >
       {rows.map(card)}
-    </section>
+    </DriverGroup>
   );
 
   const groupWords = {
@@ -170,7 +167,7 @@ export function MyDeliveriesPage(page: PageProps) {
           .filter(({ rows: held }) => held.length > 0)
           .map(({ key, title, rows: held }) => group(key, title, held))}
         {/* Until every day is read the list may be missing a request made long ago: no "none" before. */}
-        {rows.length === 0 && made.whole && <Text c="dimmed">{t('myDeliveries.tabEmpty')}</Text>}
+        {rows.length === 0 && made.whole && <Caption>{t('myDeliveries.tabEmpty')}</Caption>}
       </Stack>
     );
   };
@@ -180,109 +177,20 @@ export function MyDeliveriesPage(page: PageProps) {
       <PageHeader title={t('nav.myDeliveries')} />
       <CopyFailed failed={copies.checkFailed} />
       <Loaded status={copies.status} onRetry={copies.reload}>
-        <Tabs
+        <PageTabs
+          tabs={keys.map((tab) => ({
+            value: tab,
+            label: label(tab),
+            // Only the open tab's rows are worked out.
+            panel: tab === open ? panel(tab) : null,
+            ...(made.whole ? { count: rowsOf(tab).length } : {}),
+          }))}
           value={open}
-          onChange={(next) => setParams({ [TAB_KEY]: next as string }, { replace: true })}
-          keepMounted={false}
-        >
-          <Tabs.List className={classes.tabs}>
-            {keys.map((tab) => (
-              <Tabs.Tab
-                key={tab}
-                value={tab}
-                className={classes.tab}
-                classNames={{ tabSection: classes.section }}
-                rightSection={
-                  made.whole ? (
-                    <span className={classes.pill}>{rowsOf(tab).length}</span>
-                  ) : undefined
-                }
-              >
-                {label(tab)}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          <Tabs.Panel value={open} pt="md">
-            {panel(open)}
-          </Tabs.Panel>
-        </Tabs>
+          onChange={(next) => setParams({ [TAB_KEY]: next }, { replace: true })}
+        />
         <MadeDays {...made.line} />
       </Loaded>
       {quick.sheet}
     </Stack>
-  );
-}
-
-/** The two filters of a waiting tab: "Lọc · <day>" opening a bottom sheet of the delivery day as big radio rows (every day, late, today, tomorrow, later), and "Chỉ gấp", a toggle of the urgent alone (an amber bolt; on, an amber ground and edge). */
-function DriverFilterBar({
-  filter,
-  onChange,
-}: {
-  filter: DriverFilter;
-  onChange: (next: DriverFilter) => void;
-}) {
-  const { t } = useTranslation();
-  const [opened, setOpened] = useState(false);
-  const warning = flowTone('warning');
-  const dayWords = {
-    '': t('myDeliveries.allDays'),
-    late: t('orders.late'),
-    today: t('orders.dayToday'),
-    tomorrow: t('orders.dayTomorrow'),
-    later: t('myDeliveries.later'),
-  };
-  return (
-    <>
-      <div className={classes.filters}>
-        <button
-          type="button"
-          className={`${classes.filter} ${classes.day}`}
-          aria-haspopup="dialog"
-          onClick={() => setOpened(true)}
-        >
-          <IconFilter2 size={20} aria-hidden />
-          {t('myDeliveries.filterDay', { day: dayWords[filter.day] })}
-        </button>
-        <button
-          type="button"
-          className={filter.urgent ? `${classes.filter} ${classes.on}` : classes.filter}
-          style={{ '--warn-bg': warning?.tint, '--warn-edge': warning?.solid } as CSSProperties}
-          aria-pressed={filter.urgent}
-          onClick={() => onChange({ ...filter, urgent: !filter.urgent })}
-        >
-          <IconBolt size={20} className={classes.bolt} aria-hidden />
-          {t('myDeliveries.onlyUrgent')}
-        </button>
-      </div>
-      <BottomSheet
-        opened={opened}
-        onClose={() => setOpened(false)}
-        title={t('myDeliveries.filterTitle')}
-        closeLabel={t('parts.close')}
-      >
-        <Drawer.Body>
-          <div role="radiogroup" aria-label={t('orders.filterDay')} className={classes.choices}>
-            {(['', ...WAITING_GROUPS] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={filter.day === value}
-                className={
-                  filter.day === value ? `${classes.choice} ${classes.chosen}` : classes.choice
-                }
-                onClick={() => {
-                  onChange({ ...filter, day: value });
-                  setOpened(false);
-                }}
-              >
-                <span className={classes.radio} aria-hidden />
-                {dayWords[value]}
-              </button>
-            ))}
-          </div>
-        </Drawer.Body>
-      </BottomSheet>
-    </>
   );
 }
