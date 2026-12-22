@@ -408,7 +408,7 @@ export const GUIDELINE: {
     widths: {
       card: 'A card that stands alone in the middle of the window: the sign-in card, the loading page, the unknown-company page. `WIDTHS.card` at most, the whole width below it.',
       column:
-        'A page that is one column of text and fields: the own-password page, a settings list (the company page’s rows, the ticks, Cài đặt’s landing), a settings section’s body and the operator’s forms (the root’s password, a company’s delete, a new company, a move). `WIDTHS.column` at most.',
+        'A page that is one column of text and fields: the own-password page, a column of a settings list (the company page’s rows, the ticks, Cài đặt’s landing; two such columns side by side where the page holds them), a settings section’s body and the operator’s forms (the root’s password, a company’s delete, a new company, a move). `WIDTHS.column` at most.',
       field:
         'A field of a form of several, a day field too: the order’s driver and its send day; a lone box (the default language) and the settings file’s acts. `WIDTHS.field` at most.',
       amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
@@ -2034,6 +2034,30 @@ export const GUIDELINE: {
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuGroup.test.tsx' },
       followed: { item: 651 },
+    },
+    {
+      part: 'GroupColumns',
+      takes: [
+        {
+          prop: 'children',
+          is: 'content',
+          line: 'The groups it holds, each a label over its rows.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'One column at most `WIDTHS.column` wide, from the left; two columns of that width where the page’s own width holds two fields and a gap (the container, never the window).',
+        'The groups in their given order, the gap between them `SPACING.xl`, top-aligned: a shorter group leaves space under it, never a row out of its group.',
+      ],
+      states: [
+        {
+          name: 'Groups two to a line',
+          line: 'Three groups drawn wide: the first beside the second, the third under the first.',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/GroupColumns.test.tsx' },
+      followed: 'yes',
     },
     {
       part: 'CopyText',

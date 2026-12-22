@@ -29,6 +29,7 @@ import {
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { CheckList } from '../components/atoms/CheckList';
+import { GroupColumns } from '../components/atoms/GroupColumns';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Fold } from '../components/atoms/Fold';
@@ -580,6 +581,29 @@ function MenuGroupSample({ state: { name } }: { state: PartState }) {
 
 /** A framed group and one with no panel of its own (its rows between two hairlines from 768 too). */
 export const MenuGroupStates = platesOf('MenuGroup', (state) => <MenuGroupSample state={state} />);
+
+/** Three groups drawn wide, two to a line: the first beside the second, the third under the first, the first the taller. */
+function GroupColumnsSample() {
+  const { t } = useTranslation();
+  return (
+    <Stack w={900} maw="100%" p="md">
+      <GroupColumns>
+        {[2, 1, 1].map((rows, group) => (
+          <MenuGroup key={group} framed={false}>
+            {Array.from({ length: rows }, (_, row) => (
+              <MenuRow key={row} icon={IconSettings} to="/48b74d079/gallery/atoms/group-columns">
+                {t('nav.settings')}
+              </MenuRow>
+            ))}
+          </MenuGroup>
+        ))}
+      </GroupColumns>
+    </Stack>
+  );
+}
+
+/** The groups of a settings list, two to a line where the page is wide. */
+export const GroupColumnsStates = platesOf('GroupColumns', () => <GroupColumnsSample />);
 
 /** The "+" of a list's title row at each of its states, drawn by the part itself: one that goes to an address, one that acts when pressed. */
 function AddActSample({ state: { name } }: { state: PartState }) {

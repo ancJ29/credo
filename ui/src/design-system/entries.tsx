@@ -127,6 +127,7 @@ import {
   CopyTextStates,
   DataTableStates,
   FormMessageStates,
+  GroupColumnsStates,
   MenuGroupStates,
   MenuRowStates,
   TagStates,
@@ -1741,6 +1742,21 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'GroupColumns',
+    kind: 'Lists',
+    description:
+      "The groups of a settings list (the company page's, the root's ticks, the settings landing's), each whole in its own column: one column at most `WIDTHS.column` wide, two side by side where the page's own width holds two fields and a gap, in the order given. A shorter group leaves space under it, never a row out of its group. The groups are the page's own parts; this one holds no state.",
+    props: 'children: ReactNode',
+    useWhen: ['A settings list has several groups, each under its own label.'],
+    dontUseWhen: [
+      'The rows of one group: that is MenuGroup’s.',
+      'A list of records: that is the list page’s.',
+    ],
+    instead: 'MenuGroup',
+    states: GroupColumnsStates,
+  },
+  {
+    group: 'Atoms',
     name: 'StatusBadge',
     kind: 'Marks',
     description:
@@ -3004,7 +3020,7 @@ export const ENTRIES: Entry[] = [
     name: 'TitleRow',
     kind: 'Navigation',
     description:
-      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length; beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end, the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
+      'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length; beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end (drawn after the way back and before the title, so a reader of the screen meets them in the order the eye does), the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
     props: "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
