@@ -17,6 +17,8 @@ type Props = {
   label: string;
   /** The ticks are drawn disabled (a phone's tab until the record edits). */
   reading?: boolean;
+  /** Each box is a closed fold on a phone (a person's tab while read). */
+  fold?: boolean;
 };
 
 const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | undefined) => {
@@ -33,6 +35,7 @@ export function PermissionEditor({
   againstBase,
   label,
   reading,
+  fold,
 }: Props) {
   const { t } = useTranslation();
   const above = parent;
@@ -67,6 +70,7 @@ export function PermissionEditor({
           shown={given}
           dotted={(id) => differsFrom(layer[id], above?.(id))}
           reading={reading}
+          fold={fold}
           differs={differs}
           needs={needs}
           all={t('permissions.all', { area: box.title })}

@@ -91,6 +91,42 @@ describe('RightsBox', () => {
     expect(tick(words.customers_canDelete)).toBeTruthy();
   });
 
+  it('with `fold` on a phone is one closed ruled row: the title, the given rights’ short words as its line, the dot on its head; opened, the ticks', async () => {
+    atWidth('phone');
+    box({
+      fold: true,
+      reading: true,
+      shown: (id) => id === 'staff.canView' || id === 'staff.canCreate' || id === 'staff.canEdit',
+      dotted: (id) => id === 'staff.canView',
+    });
+
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    const head = screen.getByRole('button', { name: staff.title });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById(head.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      `${words.act.view} · ${words.act.create} · ${words.act.edit}`,
+    );
+    expect(document.querySelectorAll('[data-head-dot]')).toHaveLength(1);
+    await userEvent.click(head);
+    expect(await screen.findAllByRole('checkbox')).toHaveLength(rights(staff));
+    expect(tick(words.staff_canView).disabled).toBe(true);
+  });
+
+  it('with `fold` on a phone says "no permissions" where none is given, and no dot where none differs', () => {
+    atWidth('phone');
+    box({ fold: true, reading: true, needs: (id) => (id === 'staff.canView' ? 'x' : undefined) });
+
+    expect(screen.getByText(words.none)).toBeTruthy();
+    expect(document.querySelector('[data-head-dot]')).toBeNull();
+  });
+
+  it('draws as before without `fold`, and with it off a phone', () => {
+    box({ fold: true });
+
+    expect(screen.queryByRole('button', { name: staff.title })).toBeNull();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(rights(staff));
+  });
+
   it('draws a dot, said in words for a reader of the screen, where and only where a right is dotted', () => {
     box({ dotted: (id) => id === 'staff.canView' || id === 'staff.canCreate' });
 

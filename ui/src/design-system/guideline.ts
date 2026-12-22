@@ -2273,6 +2273,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What it does when that tick is pressed, once; the screen decides what the whole box stores. Without it, or for a box of one right, no tick is drawn.',
         },
+        {
+          prop: 'fold',
+          is: 'content',
+          line: 'Whether, on a phone, the box is one closed ruled row: its title, a grey line of the rights given in their short words (“No permissions” where none) and the orange dot on its head where a right differs; off a phone, or without it, the box is drawn as before.',
+        },
       ],
       decides: [],
       fixes: [
@@ -2315,6 +2320,10 @@ export const GUIDELINE: {
         {
           name: 'A box of one right',
           line: 'The settings’ box has no tick before its title: it would say the same thing twice.',
+        },
+        {
+          name: 'Folded on a phone',
+          line: 'A closed row: the title, the rights given as a grey line, the orange dot on its head where a right differs; a press opens the ticks, disabled.',
         },
       ],
       serves: 'A screen picks parts, never a style',
