@@ -914,7 +914,7 @@ function OneBlock() {
   const words = SAMPLES[useLanguage()];
   return (
     <Stack p="md" gap="md" maw={560}>
-      <OwnHead title={t('ownPassword.title')} />
+      <OwnHead title={t('ownPassword.title')} parent="profile" />
       <Text c="dimmed">{t('ownPassword.text')}</Text>
       <Paper withBorder p="md">
         <Stack gap="sm">
@@ -1359,8 +1359,9 @@ function MenuPage({ others }: { others: boolean }) {
         </MenuGroup>
       )}
       <MenuGroup>
-        <MenuRow to="/password">{t('user.password')}</MenuRow>
-        <MenuRow to="/passkeys">{t('user.passkey')}</MenuRow>
+        <MenuRow to="/me">{t('user.profile')}</MenuRow>
+      </MenuGroup>
+      <MenuGroup>
         <MenuRow>{t('user.signOut')}</MenuRow>
       </MenuGroup>
     </Stack>
@@ -1463,7 +1464,7 @@ function PasskeyToAdd() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <OwnHead title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} parent="passkeys" />
       <ActionRow>
         <ActionButton meaning="main" submit>
           {t('ownPasskey.submit')}
@@ -1481,7 +1482,7 @@ function PasskeyAdded() {
   const { t } = useTranslation();
   return (
     <Stack p="md" gap="lg">
-      <OwnHead title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} parent="passkeys" />
       <FormMessage kind="success">{t('ownPasskey.added')}</FormMessage>
       <Text>{t('ownPasskey.addedText')}</Text>
       <ActionRow>
@@ -1532,6 +1533,7 @@ function OwnPasskeysSample({
     <Stack p="md" gap="lg">
       <OwnHead
         title={t('ownPasskeys.title')}
+        parent="profile"
         phoneAct={<AddAct to="/passkey" label={t('ownPasskey.submit')} />}
         act={
           <ActionButton meaning={state === 'empty' ? 'main' : 'other'} to="/passkey">

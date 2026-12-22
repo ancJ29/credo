@@ -1152,6 +1152,11 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   }
   await at('office-10-passkey-removed');
 
+  // 12. One's own profile: the card the company keeps of her, her acts and her contact details.
+  await open(page, language, { path: '/me', as: 'EMP-0001' });
+  await expect(title('Nguyễn Thị Lan')).toBeVisible();
+  await at('office-12-profile');
+
   // The phone's walk: a QR code opened on a phone that is signed out.
   // The person lands on the home page, blank for now; the clock is the data set's today as the other walks have it.
   const [year, month, day] = DEMO_TODAY.split('-').map(Number) as [number, number, number];

@@ -53,7 +53,7 @@ export function OwnPasskeyPage({ api, passkeys, onSignedOut }: Props) {
 
   return (
     <Stack gap="md">
-      <OwnHead title={t('ownPasskey.title')} />
+      <OwnHead title={t('ownPasskey.title')} parent="passkeys" />
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         {loaded.data ? (
           <Adder api={api} passkeys={passkeys} onSignedOut={onSignedOut} first={loaded.data} />
