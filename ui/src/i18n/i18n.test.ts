@@ -45,6 +45,7 @@ describe('the Vietnamese dictionary', () => {
       'pager.range',
       'payments.row',
       'settings.logo',
+      'settings.rootTag',
       'settings.summaryBranding',
     ]);
   });

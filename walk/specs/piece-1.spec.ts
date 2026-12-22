@@ -301,7 +301,7 @@ async function walk(page: Page, language: Language, width: number) {
   await allDaysRead(page, words.home.nothing);
   await openSettings(page, words, width, false);
   await expect(page.getByRole('heading', { level: 2, name: words.settings.title })).toBeVisible();
-  // 23. The landing: every group as a card, at every width.
+  // 23. The landing: the sections as plain rows in four groups, at every width.
   await at('23-settings-list');
   await openGroup(page, words, width, 'branding');
   await at('3-settings');

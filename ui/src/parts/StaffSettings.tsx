@@ -36,7 +36,7 @@ import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/atoms/SettingsSection';
 import { NumberingFields } from '../components/molecules/NumberingFields';
-import { settingsAddress } from '../settingsGroups';
+import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
 import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
 import { OwnFieldsEditor } from './OwnFieldsEditor';
@@ -259,6 +259,7 @@ export function StaffForm({
   onReload,
 }: FormProps) {
   const { t } = useTranslation();
+  const sectionBack = useSectionBack();
   const [first] = useState(() => ({
     departments: draftOf(setup.departments, 0),
     positions: draftOf(setup.positions, 1000),
@@ -330,7 +331,7 @@ export function StaffForm({
         <PageHeader
           title={head?.title ?? t('settings.group.staff.name')}
           subtitle={head?.subtitle}
-          back={head?.back ?? { href: settingsAddress(), children: t('settings.title') }}
+          back={head?.back ?? sectionBack}
         />
         <CopyFailed failed={stale} />
         <SaveMessage
@@ -463,6 +464,7 @@ const countOfPeople = (people: EmployeeDoc[] | null): CountOf | null =>
 export function StaffSettings(page: PageProps) {
   const { api } = page;
   const { t } = useTranslation();
+  const sectionBack = useSectionBack();
   const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
   const copy = useStaff(page);
   const write = useSave<undefined>(page, { refusedOn400: true });
@@ -488,12 +490,7 @@ export function StaffSettings(page: PageProps) {
   return (
     <Stack gap="lg">
       {/* The form draws its own head; until the setup reads (or when it fails to), this one keeps the way back. */}
-      {!doc && (
-        <PageHeader
-          title={t('settings.group.staff.name')}
-          back={{ href: settingsAddress(), children: t('settings.title') }}
-        />
-      )}
+      {!doc && <PageHeader title={t('settings.group.staff.name')} back={sectionBack} />}
       <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
         {doc && (
           <StaffForm

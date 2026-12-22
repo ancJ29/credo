@@ -5,14 +5,15 @@ import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { MenuGroup } from '../components/atoms/MenuGroup';
+import { MenuRow } from '../components/atoms/MenuRow';
+import { Tag } from '../components/atoms/Tag';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { useMoreWay } from '../frame/moreWay';
 import { PHONE_QUERY, TOKENS, TONES, TYPE, WEIGHTS } from '../design-system/tokens';
 import {
-  GROUPS,
   type GroupId,
-  isApart,
   isSaved,
+  openGroups,
   SECTIONS,
   type SettingsGroup,
   settingsAddress,
@@ -20,6 +21,9 @@ import {
 import classes from './settings.module.css';
 import { useMatches } from '../useMatches';
 import { useIconSizes } from '../iconSizes';
+
+/** Up to this many open sections are one plain group; more are the four groups. */
+const FEW_OPEN = 4;
 
 /** One card of a landing, the whole of it a link: an icon tile, the name, what it is for and, under them, a live line of what is set now (with a swatch beside it where it has a colour) and a mark while it holds an unsaved change. `danger` draws the tile and the name in the danger tone. The root's Settings and the operator's company page draw their cards with it. */
 export function LandingCard({
@@ -108,8 +112,8 @@ export function LandingSection({ heading, children }: { heading: string; childre
   );
 }
 
-/** One group of the root's settings as a card: what is set now, with a mark while it holds an unsaved change. */
-function GroupCard({
+/** One section of the company's settings as a plain row: what is set now under its name (with a swatch before it where it has a colour), and a mark while it holds an unsaved change. */
+function GroupRow({
   group,
   config,
   unsaved,
@@ -120,18 +124,20 @@ function GroupCard({
 }) {
   const { t } = useTranslation();
   return (
-    <LandingCard
+    <MenuRow
+      even
       to={settingsAddress(group.id)}
       icon={group.icon}
-      name={t(`settings.group.${group.id}.name`)}
       line={isSaved(group) ? group.summary(config, t) : undefined}
       swatch={isSaved(group) && 'swatch' in group ? group.swatch(config) : undefined}
-      unsaved={isSaved(group) && unsaved ? t('settings.unsaved') : undefined}
-    />
+      tag={isSaved(group) && unsaved ? <Tag>{t('settings.unsaved')}</Tag> : undefined}
+    >
+      {t(`settings.group.${group.id}.name`)}
+    </MenuRow>
   );
 }
 
-/** Settings' landing: the groups that are live as cards under their headings, Company then Operations, ; at 1280 the two sit side by side as two columns, below one under the other, on a phone as plain rows. */
+/** Settings' landing, by how many sections are open for the person (`openGroups`): none, the title alone; two to four, one plain group of rows with no label; five or more, the four groups under their labels (a group with nothing open left out). The rows are plain at every width, two to a line from 768. (One open section is not drawn here: `SettingsPage` takes the person to it.) */
 export function SettingsLanding({
   config,
   unsaved,
@@ -148,30 +154,35 @@ export function SettingsLanding({
 }) {
   const { t } = useTranslation();
   const more = useMoreWay();
-  const live = (group: SettingsGroup) =>
-    shown?.[group.id] !== false && (!isApart(group) || (user !== undefined && group.allowed(user)));
+  const open = openGroups(shown, user);
+  const rows = (groups: readonly SettingsGroup[]) => (
+    <MenuGroup framed={false} columns={2}>
+      {groups.map((group) => (
+        <GroupRow
+          key={group.id}
+          group={group}
+          config={config}
+          unsaved={unsaved.includes(group.id)}
+        />
+      ))}
+    </MenuGroup>
+  );
   return (
     <Stack gap="xl">
       <PageHeader title={t('settings.title')} level="list" phoneBack={more} />
-      <div className={classes.columns}>
-        {SECTIONS.map(({ section, word }) => {
-          const groups = GROUPS.filter((group) => group.section === section).filter(live);
-          return (
-            groups.length > 0 && (
-              <LandingSection key={section} heading={t(word)}>
-                {groups.map((group) => (
-                  <GroupCard
-                    key={group.id}
-                    group={group}
-                    config={config}
-                    unsaved={unsaved.includes(group.id)}
-                  />
-                ))}
-              </LandingSection>
-            )
-          );
-        })}
-      </div>
+      {open.length >= FEW_OPEN + 1
+        ? SECTIONS.map(({ section, word }) => {
+            const groups = open.filter((group) => group.section === section);
+            return (
+              groups.length > 0 && (
+                <Stack key={section} gap="sm" component="section">
+                  <GroupHeading>{t(word)}</GroupHeading>
+                  {rows(groups)}
+                </Stack>
+              )
+            );
+          })
+        : open.length > 0 && rows(open)}
     </Stack>
   );
 }

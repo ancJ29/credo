@@ -1922,6 +1922,31 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That the row stands under a section’s words (a record’s page): it takes the section’s inset, no side padding of its own.',
         },
+        {
+          prop: 'tag',
+          is: 'content',
+          line: 'A `Tag` beside its name (Root); it wraps under a long name before the name is cut.',
+        },
+        {
+          prop: 'danger',
+          is: 'meaning',
+          line: 'That the row does what cannot be undone: its icon and its name in the danger tone.',
+        },
+        {
+          prop: 'swatch',
+          is: 'content',
+          line: 'A colour before its grey line (the company’s colour on its settings row); none with no line.',
+        },
+        {
+          prop: 'tick',
+          is: 'content',
+          line: 'A checkbox at the row’s end in the arrow’s place, the whole row its label, no grey line, never under 44 px.',
+        },
+        {
+          prop: 'even',
+          is: 'meaning',
+          line: 'That the row has the height of a row with a grey line, as every row of a settings list does; a name with no line is centred in it.',
+        },
         { prop: 'children', is: 'content', line: 'Its words.' },
       ],
       decides: [
@@ -1947,6 +1972,11 @@ export const GUIDELINE: {
           name: 'In a section',
           line: 'Its words and a grey line under them at the section’s inset, an arrow at the end, no line of its own.',
         },
+        { name: 'With a tag', line: 'A word beside its name.' },
+        { name: 'With a colour', line: 'A colour before its grey line.' },
+        { name: 'A danger', line: 'Its icon and its name in the danger tone.' },
+        { name: 'A tick', line: 'A checkbox at its end, the whole row its label.' },
+        { name: 'Even', line: 'Two rows of one height, the one with no grey line centred.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuRow.test.tsx' },
@@ -1960,6 +1990,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That its rows belong together and read as one block; false where the rows draw their own frames.',
         },
+        {
+          prop: 'columns',
+          is: 'meaning',
+          line: 'That the rows read in two columns, left to right, from 768; none is one column.',
+        },
         { prop: 'children', is: 'content', line: 'The rows it holds.' },
       ],
       decides: [],
@@ -1971,6 +2006,7 @@ export const GUIDELINE: {
       states: [
         { name: 'Framed', line: 'The rows in a bordered panel from 768.' },
         { name: 'Unframed', line: 'The rows with no panel of their own from 768.' },
+        { name: 'Two columns', line: 'The rows with no panel, two to a line from 768.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/MenuGroup.test.tsx' },

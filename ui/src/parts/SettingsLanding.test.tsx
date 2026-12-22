@@ -1,5 +1,5 @@
 import { ALL_SHOWN, STARTING_SHOWN, type TenantConfig, type UserView } from '@credo/shared';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
@@ -22,6 +22,13 @@ const config: TenantConfig = {
 };
 
 const landing = () => <SettingsLanding config={config} unsaved={[]} />;
+
+const root: UserView = { name: 'root', root: true, permissions: {} };
+const CLOSED = Object.fromEntries(Object.keys(ALL_SHOWN).map((id) => [id, false])) as Record<
+  keyof typeof ALL_SHOWN,
+  boolean
+>;
+const tenOpen = () => <SettingsLanding config={config} unsaved={[]} user={root} />;
 
 const headings = () => screen.getAllByRole('heading', { level: 3 });
 
@@ -61,27 +68,138 @@ describe('SettingsLanding', () => {
 
   it('draws each group’s heading in small grey capitals on a phone, and as a plain heading from 768', () => {
     atWidth('phone');
-    const phone = draw(landing(), 'en', '/settings');
+    const phone = draw(tenOpen(), 'en', '/settings');
     expect(headings().map((heading) => heading.getAttribute('style') ?? '')[0]).toContain(
       'text-transform: uppercase',
     );
     phone.unmount();
 
     atWidth('rows');
-    draw(landing(), 'en', '/settings');
+    draw(tenOpen(), 'en', '/settings');
 
     expect(headings()[0].getAttribute('style') ?? '').not.toContain('text-transform');
   });
 
-  it('draws the live groups’ cards under their headings, the apart ones left out for no one signed in', () => {
+  it('draws one plain group of rows with no label where no one signed in is given the four that save the settings', () => {
     draw(landing(), 'en', '/settings');
 
-    // the prices' and the stock's cards are always live, under Operations, whoever is signed in
+    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/branding',
+      '/settings/languages',
+      '/settings/prices',
+      '/settings/stock',
+    ]);
+    const rows = screen.getAllByRole('link');
+    expect(new Set(rows.map((row) => row.parentElement)).size).toBe(1);
+  });
+
+  it('draws the four groups under their labels, in order, the rows of each in two columns, where five or more are open', () => {
+    draw(tenOpen(), 'en', '/settings');
+
     expect(headings().map((heading) => heading.textContent)).toEqual([
       words.groupsCompany,
-      words.groupsOperations,
+      words.groupsPeople,
+      words.groupsOrders,
+      words.groupsProducts,
     ]);
+    const groups = headings().map((heading) => heading.closest('section')!);
+    expect(
+      groups.map((group) =>
+        within(group)
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('href')),
+      ),
+    ).toEqual([
+      ['/settings/branding', '/settings/languages'],
+      ['/settings/staff', '/settings/customers'],
+      ['/settings/orders', '/settings/deliveries', '/settings/flow'],
+      ['/settings/products', '/settings/prices', '/settings/stock'],
+    ]);
+    expect(groups.every((group) => group.querySelector('[class*="twice"]') !== null)).toBe(true);
+  });
+
+  it('leaves out a group with nothing open in it', () => {
+    draw(
+      <SettingsLanding
+        config={config}
+        unsaved={[]}
+        user={root}
+        shown={{
+          ...CLOSED,
+          branding: true,
+          languages: true,
+          staff: true,
+          customers: true,
+          products: true,
+        }}
+      />,
+      'en',
+      '/settings',
+    );
+
+    expect(headings().map((heading) => heading.textContent)).toEqual([
+      words.groupsCompany,
+      words.groupsPeople,
+      words.groupsProducts,
+    ]);
+  });
+
+  it('draws two to four open sections as one group with no label, and none open as the title alone', () => {
+    const three = draw(
+      <SettingsLanding
+        config={config}
+        unsaved={[]}
+        user={root}
+        shown={{ ...CLOSED, branding: true, orders: true, stock: true }}
+      />,
+      'en',
+      '/settings',
+    );
+    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/branding',
+      '/settings/orders',
+      '/settings/stock',
+    ]);
+    three.unmount();
+
+    draw(
+      <SettingsLanding config={config} unsaved={[]} user={root} shown={CLOSED} />,
+      'en',
+      '/settings',
+    );
+    expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
+    expect(screen.queryAllByRole('link')).toEqual([]);
+  });
+
+  it('a person who may edit the settings and is not the root meets the four that save them, as one group', () => {
+    draw(
+      <SettingsLanding
+        config={config}
+        unsaved={[]}
+        user={{ name: 'Hạnh', root: false, permissions: { 'settings.canEdit': true } }}
+      />,
+      'en',
+      '/settings',
+    );
+
+    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
     expect(screen.getAllByRole('link')).toHaveLength(4);
+  });
+
+  it('draws a row with its value under its name, the company’s colour before it, and the unsaved mark beside the name of a section holding a change', () => {
+    const { container } = draw(
+      <SettingsLanding config={config} unsaved={['branding']} />,
+      'en',
+      '/settings',
+    );
+
+    const [branding, languages] = screen.getAllByRole('link');
+    expect(branding.textContent).toContain(config.name);
+    expect(branding.textContent).toContain(words.unsaved);
+    expect(languages.textContent).not.toContain(words.unsaved);
+    expect(container.querySelector('[style*="rgb(47, 125, 109)"]')).not.toBeNull();
   });
 
   it('draws a section the root may not set no card for, each of the ten by its own tick, and every card where none is saved', () => {
@@ -122,13 +240,5 @@ describe('SettingsLanding', () => {
       );
       one.unmount();
     }
-  });
-
-  it('holds the sections in one block, so a computer draws them side by side as columns', () => {
-    draw(landing(), 'en', '/settings');
-
-    const [company, operations] = headings().map((heading) => heading.closest('section')!);
-    expect(company.parentElement?.children).toHaveLength(2);
-    expect(operations.parentElement).toBe(company.parentElement);
   });
 });

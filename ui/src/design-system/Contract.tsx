@@ -19,6 +19,7 @@ import {
   IconPlus,
   IconPower,
   IconSettings,
+  IconTrash,
   IconUsers,
   IconX,
   IconClipboardList,
@@ -483,6 +484,55 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
             {t('orders.fromOrder')}
           </MenuRow>
         </Box>
+      ) : name === 'With a tag' ? (
+        <MenuRow
+          icon={IconSettings}
+          to="/48b74d079/gallery/atoms/menu-row"
+          tag={<Tag>{t('settings.rootTag')}</Tag>}
+        >
+          {t('nav.settings')}
+        </MenuRow>
+      ) : name === 'With a colour' ? (
+        <MenuRow
+          icon={IconSettings}
+          to="/48b74d079/gallery/atoms/menu-row"
+          swatch="#3b5bdb"
+          line={t('settings.palettes.indigo')}
+        >
+          {t('settings.group.branding.name')}
+        </MenuRow>
+      ) : name === 'A danger' ? (
+        <MenuRow
+          icon={IconTrash}
+          to="/48b74d079/gallery/atoms/menu-row"
+          danger
+          line={t('operator.deletePurpose')}
+        >
+          {t('operator.deleteClientMake')}
+        </MenuRow>
+      ) : name === 'A tick' ? (
+        <>
+          <MenuRow icon={IconSettings} tick={{ on: true, onChange: NOTHING }}>
+            {t('nav.settings')}
+          </MenuRow>
+          <MenuRow icon={IconUsers} tick={{ on: false, onChange: NOTHING }}>
+            {t('nav.staff')}
+          </MenuRow>
+        </>
+      ) : name === 'Even' ? (
+        <>
+          <MenuRow
+            even
+            icon={IconSettings}
+            to="/48b74d079/gallery/atoms/menu-row"
+            line={t('settings.palettes.indigo')}
+          >
+            {t('settings.group.branding.name')}
+          </MenuRow>
+          <MenuRow even icon={IconUsers} to="/48b74d079/gallery/atoms/menu-row">
+            {t('nav.staff')}
+          </MenuRow>
+        </>
       ) : (
         <MenuRow onClick={NOTHING}>{t('user.signOut')}</MenuRow>
       )}
@@ -498,19 +548,22 @@ function MenuGroupSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   return (
     <Stack w={394} maw="100%" p="md">
-      <MenuGroup framed={name === 'Framed'}>
+      <MenuGroup framed={name === 'Framed'} columns={name === 'Two columns' ? 2 : undefined}>
         <MenuRow icon={IconSettings} to="/48b74d079/gallery/atoms/menu-group">
           {t('nav.settings')}
         </MenuRow>
         <MenuRow icon={IconUsers} to="/48b74d079/gallery/atoms/menu-group">
           {t('nav.staff')}
         </MenuRow>
+        <MenuRow icon={IconSettings} to="/48b74d079/gallery/atoms/menu-group">
+          {t('nav.settings')}
+        </MenuRow>
       </MenuGroup>
     </Stack>
   );
 }
 
-/** A framed group, and one with no panel. */
+/** A framed group, one with no panel, and one with no panel in two columns. */
 export const MenuGroupStates = platesOf('MenuGroup', (state) => <MenuGroupSample state={state} />);
 
 /** The "+" of a list's title row at each of its states, drawn by the part itself: one that goes to an address, one that acts when pressed. */

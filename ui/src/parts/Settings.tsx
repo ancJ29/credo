@@ -33,13 +33,13 @@ import {
   isApart,
   isDirty,
   type SavedGroup,
-  settingsAddress,
   withGroup,
 } from '../settingsGroups';
 import type { PageProps } from '../page';
 import { SettingsLanding } from './SettingsLanding';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { useDraft } from '../useDraft';
+import { useSectionBack } from './sectionBack';
 
 type Props = {
   /** The company's code where the page knows it. */
@@ -130,6 +130,7 @@ function SettingsForm({
   setDraft: Dispatch<SetStateAction<TenantConfig>>;
 }) {
   const { t } = useTranslation();
+  const sectionBack = useSectionBack();
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
   /** Why the file just chosen for each picture was not taken: it is told to no one. */
   const [refused, setRefused] = useState<Partial<Record<PictureKind, LogoRefusal | null>>>({
@@ -246,7 +247,7 @@ function SettingsForm({
           <found.page {...apart} />
         ) : (
           <>
-            <BackLink href={settingsAddress()}>{t('settings.title')}</BackLink>
+            {sectionBack && <BackLink href={sectionBack.href}>{sectionBack.children}</BackLink>}
             <PageState state="forbidden" title={t('forbidden.title')}>
               {t('forbidden.text')}
             </PageState>
@@ -260,7 +261,7 @@ function SettingsForm({
       <PageHeader
         title={head?.title ?? name}
         subtitle={head?.subtitle}
-        back={head?.back ?? { href: settingsAddress(), children: t('settings.title') }}
+        back={head?.back ?? sectionBack}
         actions={
           outcome === 'saved' && (
             <Text role="status" fw={WEIGHTS.label} c={TONES.success}>

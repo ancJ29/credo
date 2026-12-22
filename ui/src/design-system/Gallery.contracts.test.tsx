@@ -973,6 +973,8 @@ describe('Gallery', () => {
     expect(entry.kind).toBe(KIND_OF_PAGE);
     expect(entry.states.map((state) => state.name)).toEqual([
       'The landing',
+      'The landing, three open',
+      'The landing, ten open',
       'The basics',
       'Saved',
       'Refused',
@@ -988,10 +990,23 @@ describe('Gallery', () => {
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
-    // 0. The landing: a card a group, the one with an unsaved change marked.
+    // 0. The landing: a row a section open, the one with an unsaved change marked; four or three open as one group of rows, ten as the four groups under their labels.
     const landing = figure('The landing');
     expect(inSample(landing.getAllByRole('link'))).toHaveLength(4);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
+    expect(landing.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
+    const three = figure('The landing, three open');
+    expect(inSample(three.getAllByRole('link'))).toHaveLength(3);
+    const ten = figure('The landing, ten open');
+    expect(inSample(ten.getAllByRole('link'))).toHaveLength(10);
+    expect(ten.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(
+      [
+        settings.groupsCompany,
+        settings.groupsPeople,
+        settings.groupsOrders,
+        settings.groupsProducts,
+      ],
+    );
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(
@@ -1236,6 +1251,8 @@ describe('Gallery', () => {
     open(`${BASE}/pages/the-settings-page`);
     expect(stateNames()).toEqual([
       'The landing',
+      'The landing, three open',
+      'The landing, ten open',
       'The basics',
       'Saved',
       'Refused',

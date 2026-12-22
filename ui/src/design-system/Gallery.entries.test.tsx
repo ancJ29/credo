@@ -568,7 +568,16 @@ describe('Gallery', () => {
   it('MenuRow draws a way on with its icon, words and arrow, and an act with none', () => {
     open(`${BASE}/atoms/menu-row`);
 
-    expect(stateNames()).toEqual(['A way on', 'An act', 'In a section']);
+    expect(stateNames()).toEqual([
+      'A way on',
+      'An act',
+      'In a section',
+      'With a tag',
+      'With a colour',
+      'A danger',
+      'A tick',
+      'Even',
+    ]);
     const { vi: words } = DICTIONARIES;
     const way = within(part().getByRole('figure', { name: 'A way on' }));
     for (const name of [words.nav.settings, words.nav.staff]) {
@@ -583,6 +592,28 @@ describe('Gallery', () => {
     const link = inSection.getByRole('link', { name: new RegExp(words.orders.fromOrder) });
     expect(link.textContent).toContain('DH-261216-001');
     expect(link.querySelectorAll('svg')).toHaveLength(1);
+    // the settings list's options, each opt-in, each shown
+    const tagged = within(part().getByRole('figure', { name: 'With a tag' }));
+    expect(tagged.getByRole('link', { name: new RegExp(words.nav.settings) }).textContent).toBe(
+      `${words.nav.settings}${words.settings.rootTag}`,
+    );
+    const coloured = within(part().getByRole('figure', { name: 'With a colour' }));
+    expect(coloured.getByText(words.settings.palettes.indigo)).toBeDefined();
+    const danger = within(part().getByRole('figure', { name: 'A danger' }));
+    expect(
+      danger.getByRole('link', { name: new RegExp(words.operator.deleteClientMake) }).className,
+    ).toContain('danger');
+    const ticks = within(part().getByRole('figure', { name: 'A tick' }));
+    expect(ticks.getAllByRole('checkbox').map((box) => (box as HTMLInputElement).checked)).toEqual([
+      true,
+      false,
+    ]);
+    const even = within(part().getByRole('figure', { name: 'Even' }));
+    const evenRows = even
+      .getAllByRole('link')
+      .filter((row) => row.getAttribute('href') === '/48b74d079/gallery/atoms/menu-row');
+    expect(evenRows).toHaveLength(2);
+    expect(evenRows.every((row) => row.className.includes('even'))).toBe(true);
   });
 
   it('Tag draws its words in the brand’s tone and in each meaning’s', () => {

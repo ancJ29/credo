@@ -25,6 +25,10 @@ export const TERMS: Term[] = [
       { at: 'nav.short.customers', why: "a company's own customers, in the tab bar" },
       { at: 'settings.group.customers', why: "a company's own customers, a settings group" },
       {
+        at: 'settings.groupsPeople',
+        why: "a company's own staff and customers, a heading of its settings",
+      },
+      {
         at: 'permissions.area.customers',
         why: "a company's own customers, in a permission's heading",
       },
