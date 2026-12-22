@@ -323,7 +323,11 @@ describe('the API client', () => {
       languages: false,
       staff: true,
       customers: true,
+      orders: true,
+      deliveries: true,
       products: true,
+      prices: true,
+      flow: true,
     };
     const tag = demoId(99);
     const { calls, api } = fake(

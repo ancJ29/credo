@@ -62,7 +62,17 @@ describe('a save the BFF refuses on the settings page', () => {
 describe('a group credo hid meanwhile, found by a 403 on a save', () => {
   const hiddenNow: ConfigDoc = {
     ...doc,
-    shown: { branding: false, languages: true, staff: true, customers: true, products: true },
+    shown: {
+      branding: false,
+      languages: true,
+      staff: true,
+      customers: true,
+      orders: true,
+      deliveries: true,
+      products: true,
+      prices: true,
+      flow: true,
+    },
   };
 
   it('reads the settings again after a refused save and takes them, so the page can redraw without the group', async () => {
@@ -280,7 +290,11 @@ describe('the settings page, by the groups credo shows the company', () => {
     languages: false,
     staff: true,
     customers: true,
+    orders: true,
+    deliveries: true,
     products: true,
+    prices: true,
+    flow: true,
   };
   const at = (path: string, held: ConfigDoc) =>
     render(
@@ -332,7 +346,17 @@ describe('the settings page, by the groups credo shows the company', () => {
   it('keeps the prices’ card when none is shown: credo does not hide it', () => {
     at('/settings', {
       ...doc,
-      shown: { branding: false, languages: false, staff: false, customers: false, products: false },
+      shown: {
+        branding: false,
+        languages: false,
+        staff: false,
+        customers: false,
+        orders: false,
+        deliveries: false,
+        products: false,
+        prices: false,
+        flow: false,
+      },
     });
 
     expect(

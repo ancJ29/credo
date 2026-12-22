@@ -223,6 +223,7 @@ import {
   EVERY_SIGN_IN_METHOD,
   NO_SWITCHES,
   servedSetupOf,
+  STARTING_SHOWN,
   STARTING_SIGN_IN_METHODS,
   type StaffSwitchesReply,
   staffSwitchesReplySchema,
@@ -678,6 +679,12 @@ export function createFakeApi({
     storage.setItem(`${METHODS_KEY}.${code}`, JSON.stringify(doc));
     return doc;
   };
+  /** A company made from now on starts with Branding alone, as the BFF writes it. */
+  const keepShown = (code: string) =>
+    storage.setItem(
+      `${SHOWN_KEY}.${code}`,
+      JSON.stringify({ shown: STARTING_SHOWN, version: newVersion() }),
+    );
   /** A company's shown groups and tag: the operator's save as the tab keeps it (a value that does not
    * read is dropped), else every group, with no tag. */
   const shownOf = (code: string): ClientSettingsShownReply => {
@@ -2230,6 +2237,7 @@ export function createFakeApi({
           link: clientLinkPath(code),
         });
         keepMethods(code, STARTING_SIGN_IN_METHODS);
+        keepShown(code);
         // The owner signs in by the phone she gave, as the back end keeps it; the fake serves one
         // company, so any approved company's phone is the demo door's owner.
         const owner = phoneOfName(waiting.contactPhone);
@@ -2688,7 +2696,11 @@ export function createFakeApi({
           if (!parsed.success) throw new ApiError(400, true);
           const now = shownOf(code);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const doc = { shown: parsed.data.shown, version: newVersion() };
+          // The ticks it names over those held: a tick it leaves out keeps its value.
+          const named = Object.fromEntries(
+            Object.entries(parsed.data.shown).filter(([, on]) => on !== undefined),
+          );
+          const doc = { shown: { ...now.shown, ...named }, version: newVersion() };
           storage.setItem(`${SHOWN_KEY}.${code}`, JSON.stringify(doc));
           return { kind: 'saved', doc };
         },
@@ -4653,6 +4665,7 @@ export function createFakeApi({
           if (box !== undefined && box !== HOME_BOX) boxOf.set(code, box);
           clients.set(code, { code, name, madeAt: stamp(), link: clientLinkPath(code) });
           keepMethods(code, STARTING_SIGN_IN_METHODS);
+          keepShown(code);
           return {
             kind: 'made' as const,
             client: {

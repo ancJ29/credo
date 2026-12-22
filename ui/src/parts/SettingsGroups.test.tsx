@@ -234,7 +234,17 @@ describe('the landing', () => {
     page({
       group: null,
       apart: pageProps(ROOT),
-      shown: { branding: false, languages: false, staff: false, customers: false, products: false },
+      shown: {
+        branding: false,
+        languages: false,
+        staff: false,
+        customers: false,
+        orders: false,
+        deliveries: false,
+        products: false,
+        prices: false,
+        flow: false,
+      },
     });
 
     expect(cards().map((one) => one.getAttribute('href'))).toEqual([
