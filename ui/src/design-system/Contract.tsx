@@ -977,12 +977,13 @@ function SettingsSectionSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <Stack w={name === 'Two columns' ? 960 : 600} maw="100%">
+    <Stack w={name === 'Two columns' || name === 'Narrow head' ? 960 : 600} maw="100%">
       <SettingsSection
         title={t('settings.identity')}
         line={name === 'Title only' ? undefined : words.sectionLine}
         beside={name === 'With a line beside'}
-        split={name === 'Two columns'}
+        split={name === 'Two columns' || name === 'Narrow head'}
+        narrow={name === 'Narrow head'}
       >
         <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
       </SettingsSection>

@@ -3402,6 +3402,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That it is a phone title row’s main act: the bare icon in the brand’s colour, never filled.',
         },
+        {
+          prop: 'opens',
+          is: 'meaning',
+          line: 'That a press opens a dialog or a sheet, which a reader of the screen is told.',
+        },
       ],
       decides: [],
       fixes: [
@@ -4117,7 +4122,12 @@ export const GUIDELINE: {
         {
           prop: 'split',
           is: 'meaning',
-          line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page with no preview beside it; a page with one stacks its sections.',
+          line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page of a settings group.',
+        },
+        {
+          prop: 'narrow',
+          is: 'meaning',
+          line: 'With `split`, that the head’s column is 9 rem, not 18: a form with its preview beside it.',
         },
         {
           prop: 'id',
@@ -4139,6 +4149,10 @@ export const GUIDELINE: {
         {
           name: 'Two columns',
           line: 'The name and its line at the left, what the section holds at the right, from 1280.',
+        },
+        {
+          name: 'Narrow head',
+          line: 'The same with the head in a column of 9 rem, for a form with its preview beside it.',
         },
       ],
       serves: 'A screen picks parts, never a style',

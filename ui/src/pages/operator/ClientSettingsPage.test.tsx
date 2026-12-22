@@ -117,16 +117,16 @@ describe('the letters on a client’s logo, set by the operator', () => {
   const previewHeader = (container: HTMLElement) =>
     container.querySelector<HTMLElement>('[data-preview="header"]')!;
 
-  it('draws the box in the console’s Branding with its hint, empty for a company given none', async () => {
+  it('draws the box in the console’s Branding with no hint under it, empty for a company given none', async () => {
     open();
 
     const field = await lettersField();
 
     expect(field.value).toBe('');
-    expect(screen.getByText(words.settings.markLettersHint)).toBeTruthy();
+    expect(field.getAttribute('aria-describedby')).toBeNull();
   });
 
-  it('shows what is typed in capitals, names it in the save bar, draws it in the tiles’ note and the preview, and Save sends it', async () => {
+  it('shows what is typed in capitals, names it in the save bar, draws it in the pictures’ marks and the preview, and Save sends it', async () => {
     const { api } = open();
     const field = await lettersField();
 
@@ -188,7 +188,7 @@ describe('the letters on a client’s logo, set by the operator', () => {
     expect(screen.getAllByRole('img', { name: words.settings.iconDrawn })).toHaveLength(2);
   });
 
-  it('says the letters in the note where no picture is stored at all, the name’s letter otherwise', async () => {
+  it('draws the letters in the preview where no picture is stored at all, with no note under the pictures', async () => {
     const { api, container } = open(BRANDING, {
       override: (spied, original) => {
         spied.getClientSettings.mockImplementation(async (code) => {
@@ -198,13 +198,11 @@ describe('the letters on a client’s logo, set by the operator', () => {
       },
     });
     const field = await lettersField();
-    expect(await screen.findByText(words.settings.picturesNone)).toBeTruthy();
+    expect(screen.queryByText(/No images uploaded/)).toBeNull();
 
     await user.type(field, 'th');
 
-    expect(
-      screen.getByText(words.settings.picturesNoneLetters.replace('{{letters}}', 'TH')),
-    ).toBeTruthy();
+    expect(screen.queryByText(/No images uploaded/)).toBeNull();
     expect(previewHeader(container).querySelector('img')?.getAttribute('src')).toBe(
       drawnLogos(DEMO_CONFIG.name, DEMO_CONFIG.colour, DEMO_CODE, 'TH')[
         DEMO_CONFIG.whiteHeader ? 'logo' : 'onColour'
