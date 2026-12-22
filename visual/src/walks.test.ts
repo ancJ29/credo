@@ -557,20 +557,20 @@ describe('the walks', () => {
     expect(spec).toContain('status: 503');
   });
 
-  it('puts piece 2’s groups A, B, C and D in four walks, sixty-three screens in all, each a scene and none from the mock', () => {
+  it('puts piece 2’s groups A, B, C and D in four walks, sixty-five screens in all, each a scene and none from the mock', () => {
     const piece2 = piece2Walks();
 
     expect(piece2.map((walk) => [walk.id, walk.person, walk.part, walk.screens.length])).toEqual([
       ['admin-staff-setup', 'admin', 'setup', 2],
       ['admin-staff', 'admin', 'staff', 45],
-      ['office-staff', 'office', 'staff', 11],
+      ['office-staff', 'office', 'staff', 12],
       ['phone-sign-in', 'driver', 'staff', 6],
     ]);
     const screens = piece2.flatMap((walk) => walk.screens);
-    expect(screens).toHaveLength(64);
+    expect(screens).toHaveLength(65);
     expect(screens.filter((screen) => screen.mock !== undefined)).toEqual([]);
     expect(screens.filter((screen) => screen.scene === undefined)).toEqual([]);
-    expect(new Set(screens.map((screen) => screen.id)).size).toBe(64);
+    expect(new Set(screens.map((screen) => screen.id)).size).toBe(65);
     expect(piece2.map((walk) => walk.screens.map((screen) => screen.number))).toEqual([
       [1, 2],
       [
@@ -578,7 +578,7 @@ describe('the walks', () => {
         26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 45, 44,
       ],
       // the person's own acts, screen 11, is shot right after the add, in its tab
-      [1, 2, 11, 3, 4, 5, 6, 7, 8, 9, 10],
+      [1, 2, 11, 3, 4, 5, 6, 7, 8, 9, 10, 12],
       [1, 2, 3, 4, 5, 6],
     ]);
     expect(piece2[1].screens.filter((s) => s.path === 'wrong').map((s) => s.number)).toEqual([
@@ -749,8 +749,8 @@ describe('the walks', () => {
       'EMP-0001',
       'EMP-0005',
       'EMP-0003',
-      // the password's two and the manager's three passkey screens
-      ...Array<string>(5).fill('EMP-0001'),
+      // the password's two, the manager's three passkey screens and her own profile
+      ...Array<string>(6).fill('EMP-0001'),
       ...Array<string>(16).fill('EMP-0001'),
       // the five of a person of the warehouse, who reads and changes nothing
       ...Array<string>(5).fill('EMP-0004'),

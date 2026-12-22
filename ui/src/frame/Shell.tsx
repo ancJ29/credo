@@ -9,15 +9,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import {
-  IconChevronDown,
-  IconFingerprint,
-  IconLayoutGridAdd,
-  IconKey,
-  IconMenu2,
-  IconUserCircle,
-  IconX,
-} from '@tabler/icons-react';
+import { IconChevronDown, IconLayoutGridAdd, IconMenu2, IconX } from '@tabler/icons-react';
 import { createContext, Fragment, type ReactNode, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -39,6 +31,7 @@ import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useMatches } from '../useMatches';
 import { useIconSizes } from '../iconSizes';
 import { useTextScale } from '../textScale';
+import { type FrameLink, ownLinks } from './ownLinks';
 import { SHORT } from './shortWords';
 import { MenuSheet } from '../components/organisms/MenuSheet';
 import { type MenuPage, PAGES } from '../nav';
@@ -57,9 +50,6 @@ const BAR_PAGES = 4;
 /** The pages the phone's bar holds before More: the first four, the home page counting as one where the menu starts with it (the client's: home and three), so the bar is five tabs with More for everyone, each word at its size; the rest are rows of the More page. */
 export const barOf = <Page extends { id: string }>(pages: readonly Page[]) =>
   pages.slice(0, BAR_PAGES);
-
-/** A link of the user's own in the user's menu and in More: a page of the app (`to`), or another site (`href`, opened in a new tab). */
-type FrameLink = { label: string; icon?: MenuPage['icon']; to?: string; href?: string };
 
 /** What the frame knows for the More page, drawn inside it: the person's pages, their own links
  * (the password, the console's passkeys) and the way to sign out. */
@@ -197,20 +187,10 @@ export function Shell({
   const { pathname } = useLocation();
   const open = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const barPages = barOf(pages);
-  const own: FrameLink[] = [
-    ...(profilePath === undefined
-      ? []
-      : [{ to: profilePath, label: t('user.profile'), icon: IconUserCircle }]),
-    ...(passwordPath === undefined
-      ? []
-      : [{ to: passwordPath, label: t('user.password'), icon: IconKey }]),
-    ...(passkeyPath === undefined
-      ? []
-      : [{ to: passkeyPath, label: t('user.passkey'), icon: IconFingerprint }]),
-  ];
   // The user's menu lists every own act; More lists the profile alone where there is one, whose page holds the others.
-  const links: FrameLink[] = [...own, ...menuLinks];
-  const moreLinks = profilePath === undefined ? links : [own[0], ...menuLinks];
+  const { profile, own } = ownLinks(t, { profilePath, passwordPath, passkeyPath });
+  const links: FrameLink[] = [...profile, ...own, ...menuLinks];
+  const moreLinks = profilePath === undefined ? links : [...profile, ...menuLinks];
   /** Set only when on, so the markup of a frame with all three off is the one it always was. */
   const whiteHeader = look?.whiteHeader ? 'true' : undefined;
   const whiteMenu = look?.whiteMenu ? 'true' : undefined;
@@ -452,7 +432,16 @@ export function Shell({
       )}
       <AppShell.Main>
         <FrameContext
-          value={{ pages, links: moreLinks, languages, onLanguage, onSignOut, morePath, pathname, build }}
+          value={{
+            pages,
+            links: moreLinks,
+            languages,
+            onLanguage,
+            onSignOut,
+            morePath,
+            pathname,
+            build,
+          }}
         >
           <FootingContext.Provider value={lend}>
             <RecordPageContext.Provider value={lendRecord}>{children}</RecordPageContext.Provider>

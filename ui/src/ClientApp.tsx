@@ -13,7 +13,6 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
 import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';

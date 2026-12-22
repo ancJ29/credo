@@ -22,14 +22,15 @@ import { mayOpen } from '../../nav';
 import { type PageProps, useLoad } from '../../page';
 import { DetailColumns, FieldPair } from '../../parts/DetailCards';
 import { PageShell } from '../../parts/PageShell';
-import { mineOf, personalLines, personalTextsOf, seesPersonal, useStaff } from '../../sees';
 import {
-  codeOrNotNamed,
-  personalPhoneOf,
-  phoneOf,
-  shortNameShown,
-  unitOf,
-} from '../../staffNames';
+  hasRecord,
+  mineOf,
+  personalLines,
+  personalTextsOf,
+  seesPersonal,
+  useStaff,
+} from '../../sees';
+import { codeOrNotNamed, personalPhoneOf, phoneOf, shortNameShown, unitOf } from '../../staffNames';
 import { usePhone } from '../../usePhone';
 
 /** The unit of a person the page has no record for: none, and none said. */
@@ -48,7 +49,7 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
   const phone = usePhone();
   const navigate = useNavigate();
   // A root with no person record has no row in the copy: it is not asked for.
-  const copy = useStaff(page, { enabled: user.person !== undefined });
+  const copy = useStaff(page, { enabled: hasRecord(user) });
   const doc = mineOf(copy.data?.people ?? [], user) ?? null;
   const setup = copy.data?.setup ?? null;
   const employee = doc?.employee ?? null;
@@ -61,7 +62,7 @@ export function ProfilePage({ passkeysOn, ...page }: PageProps & { passkeysOn: b
     async () => (photoWanted ? await api.getPhoto(employee.id) : null),
     page,
   );
-  const status = user.person === undefined ? 'ready' : copy.status;
+  const status = hasRecord(user) ? copy.status : 'ready';
 
   const code = employee ? codeOrNotNamed(employee, t('staffNames.notNamed')) : '';
   const short = employee && fields?.shortName ? shortNameShown(employee) : '';

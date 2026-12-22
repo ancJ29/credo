@@ -17,13 +17,17 @@ describe('the own pages on a phone', () => {
     ['/password', words.ownPassword.title, words.user.profile, '/me'],
     ['/passkeys', words.ownPasskeys.title, words.user.profile, '/me'],
     ['/passkey', words.ownPasskey.title, words.user.passkey, '/passkeys'],
-  ])('%s has a title row with the way back to its parent, over the title', async (path, title, parent, href) => {
-    atWidth('phone');
-    openApp(path, { as: lan });
+  ])(
+    '%s has a title row with the way back to its parent, over the title',
+    async (path, title, parent, href) => {
+      atWidth('phone');
+      openApp(path, { as: lan });
 
-    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeTruthy();
-    expect(main().getByRole('link', { name: parent }).getAttribute('href')).toBe(href);
-  });
+      expect(await screen.findByRole('heading', { level: 2, name: title })).toBeTruthy();
+      // the add page also holds a button to the passkeys: the way back is the first of its links
+      expect(main().getAllByRole('link', { name: parent })[0].getAttribute('href')).toBe(href);
+    },
+  );
 
   it('a PC keeps the title alone, with no way back', async () => {
     openApp('/password', { as: lan });
