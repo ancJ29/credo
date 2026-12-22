@@ -145,7 +145,9 @@ export function registerReconciliationRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
 ) {
-  registerListCopy(app, dayCopy('closed-days', ':day'), (request) => closedDaysOf(dayOf(request)));
+  registerListCopy(app, dayCopy('closed-days', ':day'), (request) => closedDaysOf(dayOf(request)), {
+    priced: true,
+  });
 
   app.post(
     reconciliationRoutes.close(':day', ':driverId'),

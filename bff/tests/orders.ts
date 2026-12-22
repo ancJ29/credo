@@ -30,8 +30,9 @@ import { newId } from '../src/ids';
 import { type RunningCStorage } from './c-storage';
 import { staffTenant } from './staff';
 
-/** What the old "see orders" gave: to see each of the four records. */
+/** What the old "see orders" gave: to see each of the four records, and the prices in them. */
 const SEES_EVERY_RECORD = {
+  'prices.canView': true,
   'customers.canView': true,
   'products.canView': true,
   'orders.canView': true,

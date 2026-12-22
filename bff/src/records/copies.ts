@@ -4,6 +4,8 @@ import {
   copyPartsOf,
   type DayCopy,
   type HeldCopies,
+  markedVersion,
+  type PriceSight,
   recordKeys,
 } from '@credo/shared';
 import { closedDaysOf } from './closed-days';
@@ -28,12 +30,15 @@ type Versioned = {
   names: (tenantId: string) => string[];
   version: (tags: string[], build: string, setup: SetupOf) => string | Promise<string>;
   data: (storage: TenantStorage, tags: string[], setup: SetupOf) => Promise<object>;
+  /** Whether the list holds money, so that its version tells who is sent every price from who is not. */
+  priced?: true;
 };
 /** A list kept whole is one record, and its version the record's tag. */
-const whole = <R extends { id: string }>(list: WholeList<R>): Versioned => ({
+const whole = <R extends { id: string }>(list: WholeList<R>, priced?: true): Versioned => ({
   names: (tenantId) => [list.key(tenantId)],
   version: ([tag]) => tag,
   data: async (storage, [tag]) => await readWhole(storage, list, tag),
+  ...(priced ? { priced } : {}),
 });
 /** The staff's copy is put together from the list, the sign-ins (who can sign in) and the setup, so its
  * version is the tags of the list and of the sign-ins and the versions of the setup, the switches and
@@ -62,14 +67,14 @@ const LIST_FIELDS: Versioned = {
 const WHOLE = {
   staff: STAFF,
   customers: whole(CUSTOMER_LIST),
-  products: whole(PRODUCT_LIST),
+  products: whole(PRODUCT_LIST, true),
   stock: whole(STOCK_LIST),
   'list-fields': LIST_FIELDS,
 };
 const DAYS: Record<DayCopy, (day: string) => Versioned> = {
-  orders: (day) => whole(ordersOf(day)),
-  deliveries: (day) => whole(deliveriesOf(day)),
-  'closed-days': (day) => whole(closedDaysOf(day)),
+  orders: (day) => whole(ordersOf(day), true),
+  deliveries: (day) => whole(deliveriesOf(day), true),
+  'closed-days': (day) => whole(closedDaysOf(day), true),
 };
 /** What a copy is made from, by its name: a list whole, or one day of a list kept by day. */
 function versionedOf(name: CopyName): Versioned {
@@ -95,11 +100,16 @@ export async function copyNow(
   name: CopyName,
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
+  sight: PriceSight = 'prices',
 ) {
-  const { names, version, data } = versionedOf(name);
+  const { names, version, data, priced } = versionedOf(name);
   const setup = setupOnce(storage, handed);
   const tags = await storage.tags(names(storage.tenantId));
-  return { version: await version(tags, build, setup), data: () => data(storage, tags, setup) };
+  const now = await version(tags, build, setup);
+  return {
+    version: priced ? markedVersion(now, sight) : now,
+    data: () => data(storage, tags, setup),
+  };
 }
 
 /** The most text of copies one answer holds: what a Lambda may send is 6 MB, and the text is sealed and
@@ -117,6 +127,7 @@ export async function movedOf(
   held: HeldCopies,
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
+  sight: PriceSight = 'prices',
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
@@ -140,9 +151,10 @@ export async function movedOf(
       faults.set(name, version.reason);
       return [];
     }
-    return held[name] === version.value
+    const shown = versioned.priced ? markedVersion(version.value, sight) : version.value;
+    return held[name] === shown
       ? []
-      : [{ name, version: version.value, data: () => versioned.data(storage, tags, setup) }];
+      : [{ name, version: shown, data: () => versioned.data(storage, tags, setup) }];
   });
 
   const moved: CopiesReply['moved'] = {};

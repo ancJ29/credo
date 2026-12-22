@@ -18,6 +18,7 @@ import {
   newFiledId,
   orderRoutes,
   savedDeliverySchema,
+  withheldFrom,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES, OWN_STATUSES_STORIES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -83,10 +84,10 @@ async function deliveryTenant(options: Parameters<typeof ordersTenant>[1] = {}) 
   const w = await ordersTenant(cs, options);
   const tung = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
   const nam = await w.t.staff('DRV-T', { department: { 'deliveries.canDeliver': true } });
-  /** An order confirmed to a driver, and its request as the driver reads it. */
+  /** An order confirmed to a driver, and its request as the office reads it (a driver is sent no price of its lines). */
   const sentTo = async (driver = tung, over: object = {}) => {
     const sent = await w.confirmed(await w.made(over), driver);
-    const request = await w.requestDoc(sent.record.request!.id, driver.call);
+    const request = await w.requestDoc(sent.record.request!.id);
     return { order: sent, request };
   };
   /** The phone's two calls: ask where to send the photo (unless told not to), then mark delivered. The
@@ -117,10 +118,21 @@ describe('A day’s copy', () => {
     const mine = await d.sentTo();
     const other = await d.sentTo(d.nam);
 
-    for (const reader of [d.w.office, d.tung, d.nam, d.w.someone, { call: d.w.t.rootCall }]) {
-      const day = await d.w.deliveriesOn(DAY, reader.call);
-      expect(day.records).toEqual([mine.request, other.request]);
+    const stored = [mine.request, other.request];
+    for (const reader of [d.w.office, { call: d.w.t.rootCall }]) {
+      expect((await d.w.deliveriesOn(DAY, reader.call)).records).toEqual(stored);
     }
+    // who delivers is sent each delivery's total and no price of its lines, and who may neither no total either
+    for (const reader of [d.tung, d.nam]) {
+      const day = await d.w.deliveriesOn(DAY, reader.call);
+      expect(day.records).toEqual(withheldFrom(stored, 'collect'));
+      expect(day.records.map(({ record }) => record.total)).toEqual(
+        stored.map(({ record }) => record.total),
+      );
+    }
+    expect((await d.w.deliveriesOn(DAY, d.w.someone.call)).records).toEqual(
+      withheldFrom(stored, 'none'),
+    );
     expect(await d.w.deliveriesOn('2026-01-01', d.tung.call)).toEqual({ records: [] });
   });
 
@@ -165,11 +177,17 @@ describe('A day’s copy', () => {
     expect(day.records).toHaveLength(2);
 
     const url = copyRoute(dayCopy('deliveries', DAY));
+    // a driver's copy is told by a version that names what it holds, and a write's answer by the list's tags
+    const tag = (version: string) => version.split('.')[0];
     const before = (await d.tung.call.get(url)).json<{ version: string }>().version;
     const [first] = day.records;
     const reply = await d.deliver(d.tung, first.record.id, first.v);
     const after = (await d.tung.call.get(url)).json<{ version: string }>().version;
-    expect(savedDeliverySchema.parse(reply.json()).copy).toEqual({ before, after });
+    expect(before).toBe(`${tag(before)}.c`);
+    expect(savedDeliverySchema.parse(reply.json()).copy).toEqual({
+      before: tag(before),
+      after: tag(after),
+    });
   });
 });
 
@@ -184,7 +202,7 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     expect(typeof record.deliveredAt).toBe('number');
     const order = await d.w.read(DAY, done.order.record.id);
     // the answer carries the order as the act left it, so no page that holds its day draws the old one
-    expect(fulfilled).toMatchObject(order);
+    expect(fulfilled).toMatchObject(withheldFrom(order, 'collect'));
     expect(fulfilled!.copy).toMatchObject({ before: done.order.copy.after });
     expect(order.record).toMatchObject({
       state: 'fulfilled',
@@ -261,12 +279,15 @@ describe('Rows 4, 5, 6, 13 and 14: Delivered', () => {
     const now = await d.w.requestDoc(id);
     const again = await d.deliver(d.tung, id, version);
     expect(again.statusCode).toBe(200);
-    expect(again.json()).toMatchObject(now);
+    expect(again.json()).toMatchObject(withheldFrom(now, 'collect'));
     expect(await d.w.requestDoc(id)).toEqual(now);
     // over the version it is at: a conflict carrying the request as it is
     const twice = await d.deliver(d.tung, id, now.v);
     expect(twice.statusCode).toBe(409);
-    expect(deliveryDocSchema.parse(twice.json<{ current: unknown }>().current)).toEqual(now);
+    // the driver is sent the request as it is, without a price of its lines
+    expect(deliveryDocSchema.parse(twice.json<{ current: unknown }>().current)).toEqual(
+      withheldFrom(now, 'collect'),
+    );
     // the office cannot cancel it, nor its order, nor send the order again
     const cancelled = await d.w.office.call.send('POST', deliveryRoutes.cancel(id), {
       version: now.v,

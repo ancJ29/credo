@@ -1813,7 +1813,7 @@ describe('a price optional', () => {
     expect(isPriced({ ...none, price: 5 })).toBe(false);
   });
 
-  it('An order holds a total exactly when every line is priced, and a delivery only where every line is priced', () => {
+  it('An order holds a total exactly when every line is priced, and a delivery holds one with no price on its lines where its reader is sent the total alone', () => {
     const lines = [unpricedLine(1), draft.lines[0]];
     const { total: _total, ...held } = draft;
     expect(orderSchema.safeParse(draft).success).toBe(true);
@@ -1829,8 +1829,9 @@ describe('a price optional', () => {
     expect(deliveryRequestSchema.safeParse({ ...noteHeld, lines: [unpricedLine(1)] }).success).toBe(
       true,
     );
+    // a person who collects but sees no price is sent the total and no price (`withheldFrom`)
     expect(deliveryRequestSchema.safeParse({ ...note, lines: [unpricedLine(1)] }).success).toBe(
-      false,
+      true,
     );
   });
 
