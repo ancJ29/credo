@@ -2041,6 +2041,23 @@ describe('the API client', () => {
       ]);
     });
 
+    it('C: reads whether one holds a password and since when from the password’s route, and refuses an answer in no known shape and any refusal', async () => {
+      const { calls, api } = fake(
+        json({ held: true, setAt: 5 }),
+        json({ held: false, setAt: null }),
+        json({ held: 'yes', setAt: 5 }),
+        json({}, 401),
+      );
+
+      expect(await api.ownPassword()).toEqual({ held: true, setAt: 5 });
+      expect(await api.ownPassword()).toEqual({ held: false, setAt: null });
+      await expect(api.ownPassword()).rejects.toMatchObject({ status: null });
+      await expect(api.ownPassword()).rejects.toMatchObject({ status: 401 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual(
+        Array.from({ length: 4 }, () => ['GET', '/api/auth/password']),
+      );
+    });
+
     it('C: reads one’s own last acts from the route with no id, whole with a field more, and refuses an answer in no known shape and any other refusal', async () => {
       const line = { id: 'a', action: 'customer.save', at: '2026-11-28T10:00:00.000Z' };
       const { calls, api } = fake(

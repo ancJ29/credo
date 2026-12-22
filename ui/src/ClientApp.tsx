@@ -447,7 +447,7 @@ function ClientAppBody({
   const elementsOf = (who: UserView): Record<RouteId, ReactElement> => {
     const props = pageFor(who);
     return {
-      profile: <ProfilePage {...props} passkeysOn={methods?.passkey !== false} />,
+      profile: <ProfilePage {...props} methods={methods ?? null} />,
       password: <OwnPasswordPage {...props} onSession={replaced} />,
       passkey: <OwnPasskeyPage {...props} passkeys={passkeys} />,
       passkeys: <OwnPasskeysPage {...props} onSession={replaced} />,

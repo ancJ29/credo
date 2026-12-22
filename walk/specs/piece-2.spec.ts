@@ -1152,7 +1152,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   }
   await at('office-10-passkey-removed');
 
-  // 12. One's own profile: the card the company keeps of her, her contact details and her last acts. She adds a
+  // 12. One's own profile: the card the company keeps of her, her basic information, how she signs in and her last acts. She adds a
   // person first, in the same page (a new opening forgets what the fake logged), so the card holds that act.
   await open(page, language, { path: '/staff/new', as: 'EMP-0001' });
   await typed(words.addPerson.name, 'Mai Linh');

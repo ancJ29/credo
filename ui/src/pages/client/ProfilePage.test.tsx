@@ -2,7 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { OwnLine, PermissionLayer } from '@credo/shared';
-import { changePeople, changeSetup, openApp, person, type Spied } from '../../../tests/open';
+import {
+  changeCopy,
+  changePeople,
+  changeSetup,
+  openApp,
+  person,
+  type Spied,
+} from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -34,7 +41,7 @@ describe('the profile page on a phone', () => {
 
     expect(await heading(lan.name)).toBeTruthy();
     expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
-    expect(main().getByText(lan.code)).toBeTruthy();
+    expect((await main().findAllByText(lan.code)).length).toBeGreaterThan(0);
     const row = main().getByRole('group', { name: words.user.profileActs });
     expect([...row.querySelectorAll('button')].map((act) => act.textContent)).toEqual([
       words.user.password,
@@ -48,14 +55,19 @@ describe('the profile page on a phone', () => {
     expect(main().getByRole('link', { name: words.user.profile }).getAttribute('href')).toBe('/me');
   });
 
-  it('reads the phone as 0903-111-001, a number to read and no call to press, and the login email where the company keeps it', async () => {
+  it('reads the phone as 0903-111-001, a number to read and no call to press, in the basic information, and the sign-in after it, then the acts', async () => {
     atWidth('phone');
     openApp('/me', { as: lan.code });
 
     await heading(lan.name);
-    expect(
-      await main().findByRole('heading', { level: 3, name: words.person.contacts }),
-    ).toBeTruthy();
+    expect(await main().findByRole('heading', { level: 3, name: words.person.basic })).toBeTruthy();
+    await screen.findByText(words.person.passkeysCount);
+    expect(cards()).toEqual([
+      words.person.basic,
+      words.person.tab.signIn,
+      words.fields.personalCard,
+      words.user.recent,
+    ]);
     expect(main().getByText('0903-111-001')).toBeTruthy();
     expect(main().queryByRole('link', { name: /0903/ })).toBeNull();
     expect(document.querySelector('a[href^="tel:"]')).toBeNull();
@@ -66,7 +78,7 @@ describe('the profile page on a phone', () => {
     openApp('/me', { as: lan.code });
     await heading(lan.name);
 
-    await userEvent.click(main().getByRole('button', { name: words.user.passkey }));
+    await userEvent.click(await main().findByRole('button', { name: words.user.passkey }));
     expect(await heading(words.ownPasskeys.title)).toBeTruthy();
     expect(main().getByRole('link', { name: words.user.profile }).getAttribute('href')).toBe('/me');
     await userEvent.click(main().getByRole('link', { name: words.user.profile }));
@@ -85,7 +97,7 @@ describe('the profile page on a PC', () => {
     await heading(lan.name);
     expect(main().queryByRole('link', { name: words.nav.more })).toBeNull();
     for (const label of [words.user.password, words.user.passkey, words.staff.openFull]) {
-      expect(main().getAllByRole('button', { name: label }).length).toBeGreaterThan(0);
+      expect((await main().findAllByRole('button', { name: label })).length).toBeGreaterThan(0);
     }
     await waitFor(() => expect(api.getPhoto).toHaveBeenCalledWith(lan.id));
     expect(main().getByText('0903-111-001')).toBeTruthy();
@@ -165,7 +177,7 @@ describe('the profile page on a PC', () => {
 
     await heading(person('EMP-0007').name);
     expect(await screen.findByRole('group', { name: words.user.profileActs })).toBeTruthy();
-    expect(cards()).toEqual([words.user.recent]);
+    expect(cards()).toEqual([words.person.tab.signIn, words.user.recent]);
   });
 });
 
@@ -176,7 +188,7 @@ describe('the profile page of a root with no person record, or of a person the c
     expect(await heading('root')).toBeTruthy();
     expect(main().getByText(words.staff.owner)).toBeTruthy();
     expect(main().getAllByRole('button', { name: words.user.password }).length).toBeGreaterThan(0);
-    expect(cards()).toEqual([words.user.recent]);
+    expect(cards()).toEqual([words.person.tab.signIn, words.user.recent]);
     expect(screen.queryByRole('button', { name: words.staff.openFull })).toBeNull();
     // the copy is asked for her too: her acts name the people they were done to from it
     await waitFor(() => expect(api.staffCopy).toHaveBeenCalled());
@@ -195,7 +207,7 @@ describe('the profile page of a root with no person record, or of a person the c
 
     expect(await heading('Hạnh')).toBeTruthy();
     expect(await screen.findByRole('group', { name: words.user.profileActs })).toBeTruthy();
-    expect(cards()).toEqual([words.user.recent]);
+    expect(cards()).toEqual([words.person.tab.signIn, words.user.recent]);
     expect(screen.queryByRole('button', { name: words.staff.openFull })).toBeNull();
   });
 
@@ -214,7 +226,7 @@ describe('the profile page of a root with no person record, or of a person the c
     openApp('/me', { as: tung.code, override: holding(tung, { 'deliveries.canDeliver': true }) });
 
     expect(await heading(tung.name)).toBeTruthy();
-    expect(main().getByText(tung.code)).toBeTruthy();
+    expect((await main().findAllByText(tung.code)).length).toBeGreaterThan(0);
     expect(main().queryByRole('button', { name: words.staff.openFull })).toBeNull();
   });
 });
@@ -351,5 +363,180 @@ describe('the recent activity: the last acts the person did, each a link only wh
     // a person the copy lacks: the act alone
     expect(screen.getByText(words.history.did.restore)).toBeTruthy();
     expect(api.ownActs).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the basic information and the sign-in', () => {
+  const ownField = {
+    key: 'region',
+    label: { vi: 'Khu vực', en: 'Region' },
+    kind: 'text' as const,
+    options: [],
+    inList: true,
+  };
+  const key = (id: string, over: object = {}) => ({
+    id,
+    name: null,
+    addedAt: 1,
+    lastUsedAt: null,
+    current: false,
+    ...over,
+  });
+  const methodsOf =
+    (over: object = {}) =>
+    (spied: Spied) => {
+      spied.signInMethods.mockResolvedValue({
+        code: true,
+        email: true,
+        qr: false,
+        passkey: true,
+        ...over,
+      });
+    };
+  const rowOf = (label: string) => screen.getByText(label).parentElement!;
+
+  it('tells an office person their department and position, short name, phones and own field, and how they sign in: the code, the email, the password’s day and the passkeys held', async () => {
+    const { api } = openApp('/me', {
+      as: lan.code,
+      override: (spied, original) => {
+        spied.ownPasskeys.mockResolvedValue([key('a'), key('b')]);
+        spied.ownPassword.mockResolvedValue({
+          held: true,
+          setAt: Date.parse('2026-12-02T09:00:00Z'),
+        });
+        changeCopy(spied, original, (data) => ({
+          setup: {
+            ...data.setup,
+            fields: { ...data.setup.fields!, shortName: true },
+            customFields: [ownField],
+          },
+          people: data.people.map(({ employee, ...doc }) => ({
+            ...doc,
+            employee: {
+              ...employee,
+              email: 'lan@minh-phat.example',
+              shortName: 'Lan T.',
+              extra: { ...employee.extra, region: employee.code === lan.code ? 'Miền Nam' : '' },
+            },
+          })),
+        }));
+      },
+    });
+
+    await heading(lan.name);
+    await screen.findByText('lan@minh-phat.example');
+    for (const label of [words.person.department, words.person.position, words.person.shortName]) {
+      expect(await screen.findByText(label)).toBeTruthy();
+    }
+    expect(rowOf(words.person.shortName).textContent).toContain('Lan T.');
+    expect(rowOf(words.person.phone).textContent).toContain('0903-111-001');
+    await screen.findByText('Region');
+    expect(rowOf('Region').textContent).toContain('Miền Nam');
+    expect(rowOf(words.auth.username).textContent).toContain(lan.code);
+    expect(rowOf(words.person.emailTitle).textContent).toContain('lan@minh-phat.example');
+    expect(rowOf(words.person.password).textContent).toMatch(
+      /^Password(Set on 0?2\/12\/2026|Set on 2 Dec 2026)/,
+    );
+    expect(await screen.findByText('2')).toBeTruthy();
+    expect(api.ownPasskeys).toHaveBeenCalled();
+  });
+
+  it('draws an own field only where it holds a value, and no email where the company keeps none or signs in by none', async () => {
+    openApp('/me', {
+      as: lan.code,
+      override: (spied, original) => {
+        methodsOf({ email: false })(spied);
+        changeSetup(spied, original, (setup) => ({ ...setup, customFields: [ownField] }));
+        changePeople(spied, original, (employee) => ({ ...employee, email: 'x@x.example' }));
+      },
+    });
+
+    await heading(lan.name);
+    await screen.findByText(words.person.passkeysCount);
+    expect(screen.queryByText('Region')).toBeNull();
+    expect(screen.queryByText(words.person.emailTitle)).toBeNull();
+  });
+
+  it('tells a driver with no email and no passkey so, in words', async () => {
+    openApp('/me', {
+      as: tung.code,
+      override: (spied) => {
+        spied.ownPasskeys.mockResolvedValue([]);
+        holding(tung, { 'deliveries.canDeliver': true })(spied);
+      },
+    });
+
+    expect(await screen.findByText(words.ownPasskeys.none)).toBeTruthy();
+    expect(screen.queryByText(words.person.emailTitle)).toBeNull();
+  });
+
+  it('has no sign-in name where the company signs in by no code', async () => {
+    openApp('/me', { as: lan.code, override: methodsOf({ code: false }) });
+
+    await heading(lan.name);
+    await screen.findByText(words.person.password);
+    expect(screen.queryByText(words.auth.username)).toBeNull();
+  });
+
+  it('asks for no passkeys and draws no count where the company has them off, and none where the read says they are off', async () => {
+    const off = openApp('/me', { as: lan.code, override: methodsOf({ passkey: false }) });
+    await heading(lan.name);
+    await screen.findByText(words.person.password);
+    expect(screen.queryByText(words.person.passkeysCount)).toBeNull();
+    expect(off.api.ownPasskeys).not.toHaveBeenCalled();
+    off.unmount();
+
+    openApp('/me', {
+      as: lan.code,
+      override: (spied) => {
+        spied.ownPasskeys.mockRejectedValue(new ApiError(404));
+      },
+    });
+    await heading(lan.name);
+    await screen.findByText(words.person.password);
+    expect(screen.queryByText(words.person.passkeysCount)).toBeNull();
+  });
+
+  it('draws the page without the passkeys row where their read fails, and without the password row where its read fails', async () => {
+    openApp('/me', {
+      as: lan.code,
+      override: (spied) => {
+        spied.ownPasskeys.mockRejectedValue(new ApiError(500));
+        spied.ownPassword.mockRejectedValue(new ApiError(500));
+      },
+    });
+
+    expect(await heading(lan.name)).toBeTruthy();
+    expect(await screen.findByText(words.auth.username)).toBeTruthy();
+    expect(screen.queryByText(words.person.password)).toBeNull();
+    expect(screen.queryByText(words.person.passkeysCount)).toBeNull();
+  });
+
+  it('says no password yet where none is held, and only that it is set where the record has no date', async () => {
+    const none = openApp('/me', {
+      as: lan.code,
+      override: (spied) => {
+        spied.ownPassword.mockResolvedValue({ held: false, setAt: null });
+      },
+    });
+    expect(await screen.findByText(words.user.passwordNone)).toBeTruthy();
+    none.unmount();
+
+    openApp('/me', {
+      as: lan.code,
+      override: (spied) => {
+        spied.ownPassword.mockResolvedValue({ held: true, setAt: null });
+      },
+    });
+    expect(await screen.findByText(words.user.passwordHeld)).toBeTruthy();
+  });
+
+  it('gives the root with no person record a sign-in card of her name alone, the door’s hint where the company signed itself up, and no basic card', async () => {
+    openApp('/me', { override: methodsOf({ ownerPhone: true }) });
+
+    expect(await heading('root')).toBeTruthy();
+    expect(await screen.findByText(words.auth.ownerHint)).toBeTruthy();
+    expect(rowOf(words.auth.username).textContent).toContain('root');
+    expect(cards()).toEqual([words.person.tab.signIn, words.user.recent]);
   });
 });

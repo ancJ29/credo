@@ -121,6 +121,7 @@ const STALE_AFTER = {
   personHistory: NOTHING,
   personHistoryBy: NOTHING,
   ownActs: NOTHING,
+  ownPassword: NOTHING,
   signUp: NOTHING,
   listSignUps: NOTHING,
   approveSignUp: NOTHING,

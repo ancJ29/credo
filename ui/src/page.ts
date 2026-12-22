@@ -128,7 +128,11 @@ export function useLoad<T>(
   key: QueryKey,
   load: () => Promise<T>,
   page: Refusal,
-  { fresh = false, again = false }: { fresh?: boolean; again?: boolean } = {},
+  {
+    fresh = false,
+    again = false,
+    enabled = true,
+  }: { fresh?: boolean; again?: boolean; enabled?: boolean } = {},
 ): {
   status: 'loading' | 'failed' | 'ready';
   data: T | null;
@@ -151,6 +155,7 @@ export function useLoad<T>(
   );
   const query = useQuery({
     queryKey: key,
+    enabled,
     // `again` reads once more each time the window comes back into view, and never while it is away.
     ...(again ? { refetchOnWindowFocus: true } : {}),
     queryFn: async () => {

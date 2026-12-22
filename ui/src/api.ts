@@ -157,6 +157,8 @@ import {
   type OrderHistoryReply,
   orderHistoryReplySchema,
   type OwnActsReply,
+  type OwnPasswordReply,
+  ownPasswordReplySchema,
   ownActsReplySchema,
   type OwnHistoryReply,
   ownHistoryReplySchema,
@@ -812,6 +814,13 @@ export function createApi({
       const response = await send('GET', ROUTES.ownActs);
       if (!response.ok) throw new ApiError(response.status);
       return await read(response, ownActsReplySchema);
+    },
+
+    /** Whether the signed-in person holds a password and when it was set; never the password. */
+    async ownPassword(): Promise<OwnPasswordReply> {
+      const response = await send('GET', signInRoutes.password);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, ownPasswordReplySchema);
     },
 
     /** Removes every passkey of a person, for the root alone, and ends their sessions; the answer is

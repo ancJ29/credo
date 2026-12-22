@@ -15,6 +15,7 @@ export const staffCalls = {
   personHistory: down,
   personHistoryBy: down,
   ownActs: down,
+  ownPassword: down,
   checkCopies: down,
   staffCopy: down,
   customersCopy: down,

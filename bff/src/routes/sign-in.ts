@@ -4,6 +4,7 @@ import {
   isDeleted,
   type MeReplyBody,
   normaliseSignInName,
+  type OwnPasswordReply,
   phoneOfName,
   ROOT_NAME,
   ROUTES,
@@ -304,6 +305,22 @@ export function registerSignInRoutes(
         passwordAt: now(),
         generation: randomUUID(),
       });
+    },
+  );
+
+  /** Whether one holds a password and since when: the session's own record, already in hand. The date
+   * only where one is held and was kept (a record of before reads none); never the password or its hash. */
+  app.get(
+    signInRoutes.password,
+    guarded(
+      anyPerson(
+        'each person is told whether they hold a password and when it was set, never the password',
+      ),
+    ),
+    (request): OwnPasswordReply => {
+      const { passwordHash, passwordAt } = whoOf(request).signIn.user;
+      const held = passwordHash !== null;
+      return { held, setAt: held && passwordAt > 0 ? passwordAt : null };
     },
   );
 
