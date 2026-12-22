@@ -37,12 +37,19 @@ const HEALTH_TIMEOUT_MS = 3000;
 
 const statusReplySchema = z.object({
   freeBytes: z.number().int().nonnegative(),
+  // A c-storage released before the watch does not send it: the reader says it is missing, never a guess.
+  systemFreeBytes: z.number().int().nonnegative().optional(),
   lastWriteAt: z.string().nullable(),
 });
 
 /** What c-storage's `/api/status` reads: the bytes a writer can still use on the disk under its
- * database, and the time of its last write since it started, null before the first. */
-export type StorageStatus = { freeBytes: number; lastWriteAt: string | null };
+ * database and on the system disk, and the time of its last write since it started, null before
+ * the first. */
+export type StorageStatus = {
+  freeBytes: number;
+  systemFreeBytes?: number | undefined;
+  lastWriteAt: string | null;
+};
 
 const healthReplySchema = z.object({ status: z.literal('OK'), buildVersion: z.string().min(1) });
 

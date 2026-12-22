@@ -15,6 +15,8 @@
 #   In the job: APP_BUNDLE (the bundle's index.js) and APP_UI_DIR (the UI's built folder) name what the
 #   job built from the commit it runs on, before it took the role. By hand: builds <sha> (main's tip
 #   when none) in a throwaway worktree, without the AWS session; a sha main lacks is refused.
+#   On an environment that may hold real data (production) it takes a commit ridge already runs, and APP_BUNDLE and APP_UI_DIR
+#   are refused outside the GitHub job: lib.sh's real_release_guard.
 #   Until the stack holds layer four (the plan's step 15) it ends 0, saying so, and sends nothing.
 # Run from a worktree whose ops/ is origin/main's. Expected length: about 2 minutes in the job.
 set -euo pipefail
@@ -53,6 +55,7 @@ else
 fi
 git -C "$REPO_DIR" merge-base --is-ancestor "$sha" origin/main || die "$sha is not a commit of main: only main is released"
 echo "commit: $sha"
+real_release_guard "$sha"
 
 step "the stack's layer four"
 stack_load "$ENVNAME"

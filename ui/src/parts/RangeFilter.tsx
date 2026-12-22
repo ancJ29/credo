@@ -3,7 +3,7 @@ import { DaysFilter } from '../components/molecules/DaysFilter';
 import { type DayPreset, type DayRange, PRESET_WORDS, presetOf, presetRange } from '../dayPresets';
 import { DaysBox } from './DaysBox';
 
-/** A range filter of the filter bar’s popover, whole: `DaysFilter` with its range box and the presets it names against `today` (`presets`, in order). A preset pressed sets its days; the lit one pressed again clears the range (`onChange(null)`); the box with no range says `placeholder`, pressed, never typed, its calendar drawn inside the popover; a range of more than `most` days is refused with its reason. */
+/** A range filter of the filter bar’s popover, whole: `DaysFilter` with its range box and the presets it names against `today` (`presets`, in order). A preset pressed sets its days; the lit one pressed again clears the range (`onChange(null)`); the box with no range says `placeholder`, pressed, never typed, its calendar drawn inside the popover; a range of more than `most` days is refused with its reason, and the calendar offers no day before `minDate`. */
 export function RangeFilter({
   label,
   placeholder,
@@ -11,6 +11,7 @@ export function RangeFilter({
   today,
   presets,
   most,
+  minDate,
   onChange,
 }: {
   label: string;
@@ -19,6 +20,8 @@ export function RangeFilter({
   today: string;
   presets: DayPreset[];
   most: number;
+  /** The first day the calendar offers, where the list reads no further back. */
+  minDate?: string;
   onChange: (range: DayRange | null) => void;
 }) {
   const { t } = useTranslation();
@@ -33,6 +36,7 @@ export function RangeFilter({
           day={range?.day ?? null}
           to={range?.to ?? null}
           most={most}
+          minDate={minDate}
           onChange={onChange}
           popoverProps={{ withinPortal: false }}
         />
@@ -47,18 +51,20 @@ export function RangeFilter({
   );
 }
 
-/** The range box of a drawer's range section, whole: `DaysBox` (`most` days at most) over a draft kept as `day..to`, or as '' for no days; a pick is given back as the draft it makes. */
+/** The range box of a drawer's range section, whole: `DaysBox` (`most` days at most, none before `minDate`) over a draft kept as `day..to`, or as '' for no days; a pick is given back as the draft it makes. */
 export function RangeBox({
   label,
   placeholder,
   draft,
   most,
+  minDate,
   onChange,
 }: {
   label: string;
   placeholder: string;
   draft: string;
   most: number;
+  minDate?: string;
   onChange: (draft: string) => void;
 }) {
   const [day, to] = draft === '' ? [null, null] : draft.split('..');
@@ -69,6 +75,7 @@ export function RangeBox({
       day={day}
       to={to}
       most={most}
+      minDate={minDate}
       onChange={(range) => onChange(`${range.day}..${range.to}`)}
     />
   );

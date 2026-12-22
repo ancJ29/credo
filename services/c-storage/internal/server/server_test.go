@@ -625,11 +625,15 @@ func TestBuildPanicsRatherThanRunningWithoutAKey(t *testing.T) {
 func statusOf(t *testing.T, s *Server) (free uint64, at *time.Time) {
 	t.Helper()
 	var body struct {
-		FreeBytes   uint64     `json:"freeBytes"`
-		LastWriteAt *time.Time `json:"lastWriteAt"`
+		FreeBytes       uint64     `json:"freeBytes"`
+		SystemFreeBytes uint64     `json:"systemFreeBytes"`
+		LastWriteAt     *time.Time `json:"lastWriteAt"`
 	}
 	if err := json.Unmarshal([]byte(call(t, s, "GET", statusPath, "", http.StatusOK)), &body); err != nil {
 		t.Fatalf("status body: %v", err)
+	}
+	if body.SystemFreeBytes == 0 {
+		t.Errorf("status holds no free bytes of the system disk")
 	}
 	return body.FreeBytes, body.LastWriteAt
 }
@@ -651,8 +655,8 @@ func TestTheStatusHoldsTheFreeBytesAndNoWriteTimeBeforeTheFirstWrite(t *testing.
 	res := call(t, s, "GET", statusPath, "", http.StatusOK)
 	var body map[string]any
 	_ = json.Unmarshal([]byte(res), &body)
-	if len(body) != 2 || body["lastWriteAt"] != nil {
-		t.Errorf("status before any write = %s, want freeBytes and a null lastWriteAt, no more", res)
+	if len(body) != 3 || body["lastWriteAt"] != nil {
+		t.Errorf("status before any write = %s, want freeBytes, systemFreeBytes and a null lastWriteAt, no more", res)
 	}
 	if free, _ := statusOf(t, s); free == 0 {
 		t.Errorf("status = %s, want the free bytes of a disk with room", res)

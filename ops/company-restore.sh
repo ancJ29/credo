@@ -1,30 +1,42 @@
 #!/usr/bin/env bash
-# ops/company-restore.sh ridge <code>
-# Puts one demo copy on ridge back to the moment of the continuous copy's newest save, alone: the box's file is
-# restored to a NEW file beside the live one (box_restore, as ops/restore.sh does), served by a second c-storage
-# on the box's loopback for this run only, and scripts/src/ridge.ts's copy-company copies the named copy's
-# records from it onto the live store, removing what the restored file lacks. Its neighbour (another demo copy)
-# is never written by the copy: the drill proves it by a record written into each copy after the restore, the
-# named one's gone after the copy and the neighbour's kept, and the compare at 0. The drill's records and the
-# restored file are removed at the end, whatever the end. The demo copies only (scripts/src/demo/mapping.ts):
-# a client's own stack is never reached by this.
-#   In order: ridge alone, a demo copy's code, main and this commit (no connection); the stack and the tunnel;
-#   the box's disk, memory and swap, and /health naming a commit of main; the restore; the second c-storage and
-#   its forward; then the drill. Nothing is written before they have passed.
+# ops/company-restore.sh <env> <code> [--at <time>]
+# Puts one company of any environment back to a moment, alone: the box's file is restored to a NEW file beside
+# the live one (box_restore, as ops/restore.sh does; --at <time> is RFC 3339 as there, the newest copy without it),
+# served by a second c-storage on the box's loopback for this run only, and scripts/src/ridge.ts's copy-company
+# copies the named company's records from it onto the live store, removing what the restored file lacks. Its
+# neighbour (the first other company of the store) is never written by the copy, and the proof writes nothing
+# anywhere: before the copy the named company's and its neighbour's records are read and fingerprinted
+# (company-hash); after it the compare reads the named company equal to the restored file (0 differ) and the
+# neighbour's fingerprint as it was. (A neighbour whose own people write in those minutes reads as changed:
+# read its count then.) The restored file is removed at the end, whatever the end. The company's activity log
+# keeps every entry and its photos are untouched.
+#   In order: the code and the moment, no job, a terminal, main and this commit (no connection); the stack and the
+#   tunnel; the box's disk, memory and swap, /health naming a commit of main, and the two fingerprints; what goes
+#   printed and the company's code typed; the restore; the second c-storage and its forward; the copy. Nothing is
+#   written before the code is typed.
 # Until the first write a stop is a refusal, "== refused: <why>" and exit 2; from the write on, "error:" and
-# exit 1. By hand, from a terminal, in a worktree at main with pnpm install done.
+# exit 1. By hand, from a terminal, in a worktree at main with pnpm install done; GitHub's job is refused.
 # Expected length: about two minutes, plus the tunnel (and up to 3 minutes if the box's memory is below its floor and settling).
 set -euo pipefail
 
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 
-[ $# -eq 2 ] || {
-  echo "usage: ops/company-restore.sh ridge <code>" >&2
+usage() {
+  echo "usage: ops/company-restore.sh <env> <code> [--at <time>]" >&2
   exit 2
 }
+[ $# -ge 2 ] || usage
 ENVNAME=$1
 CODE=$2
+shift 2
+AT=-
+if [ $# -gt 0 ]; then
+  [ $# -eq 2 ] && [ "$1" = --at ] || usage
+  AT=$2
+  # The time goes to the box as one word, so it is nothing but an RFC 3339 time (as restore.sh reads it).
+  [[ "$AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$ ]] || usage
+fi
 STEPS=8
 # Neither the local stack's port (3181), the check's (3191), the tunnel's (3192), the deploy's (3193), the
 # operator's (3194) nor the root password's (3196).
@@ -48,19 +60,11 @@ die() {
 
 RESTORED_FILE=''
 NEIGHBOUR=''
+BEFORE_NEIGHBOUR=''
 # live_cli <ridge_cli arguments...>: a command of the product's own on the live ridge, through the tunnel
-LIVE_READY=0
 live_cli() {
   INTERNAL_ACCESS_KEY=$INTERNAL_KEY SERVICE_CODE=$SERVICE_CODE SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY C_STORAGE_URL=http://127.0.0.1:$LIVE_PORT \
     ridge_cli "$@"
-}
-# drill_clear <code>: 0 when that copy holds no drill record any more; 1 when it may still hold one (the record
-# could not be read or removed). A copy the record is already gone from needs no removal.
-drill_clear() {
-  local had
-  had=$(live_cli drill-record has "$1" 2>/dev/null) || return 1
-  if [ "$had" = no ]; then return 0; fi
-  live_cli drill-record remove "$1" >/dev/null 2>&1
 }
 # The clock time by which the second c-storage has ended by itself, once it is started; empty before.
 SERVE_ENDS=''
@@ -72,19 +76,11 @@ heartbeat() { # <clock time to give up by>
     echo "still copying ($(date '+%H:%M:%S')); the second c-storage ends by itself by $1"
   done
 }
-# cleanup_extra: whatever the end, the second c-storage is ended and the restored file removed, and the
-# drill's records are taken out of both copies. Both go through the one connection; when it is gone the call
-# fails, and a WARN line names what was left and how to clear it (ops/check.sh's form), the run's verdict kept.
+# cleanup_extra: whatever the end, the second c-storage is ended and the restored file removed. When the connection
+# is gone the call fails, and a WARN line names what was left and how to clear it (ops/check.sh's form), the run's
+# verdict kept.
 cleanup_extra() {
-  local left=''
   if [ -n "$HEARTBEAT_PID" ]; then kill "$HEARTBEAT_PID" 2>/dev/null || true; fi
-  if [ "$WRITTEN" = 1 ] && [ "$LIVE_READY" = 1 ]; then
-    if ! drill_clear "$CODE"; then left="$left $CODE"; fi
-    if [ -n "$NEIGHBOUR" ] && ! drill_clear "$NEIGHBOUR"; then left="$left $NEIGHBOUR"; fi
-  fi
-  if [ -n "$left" ]; then
-    echo "WARN a drill record may be left in:$left (the key drill-restore under the copy's prefix); the same run again, to its end, takes them out"
-  fi
   if [ -n "$RESTORED_FILE" ] && ! box_stop_restored "$RESTORED_FILE"; then
     echo "WARN the restored file $RESTORED_FILE (a whole copy of every company's records), its -wal and -shm, and /run/c-storage-restored.pid may be left on the box, and the second c-storage may still run${SERVE_ENDS:+ (it ends by itself by $SERVE_ENDS)}: on the box, sudo rm -f those three files and the pid file after it has ended"
   fi
@@ -93,12 +89,15 @@ cleanup_extra() {
 log_start company-restore "$ENVNAME"
 mkwork
 
-step "ridge alone, a demo copy, main, and this commit"
-refuse_real "$ENVNAME" "company-restore.sh holds ridge's demo copies alone: a client's own stack is the console's"
+real_ok "$ENVNAME" "it writes only the named company's records, after its code is typed"
+step "the code and the moment, no job, a terminal, main, and this commit"
+[ "${GITHUB_ACTIONS:-}" != true ] || die "the company's code is typed by a person: GitHub's job never runs this"
+# OPS_TEST_NO_TTY is ops/test.sh's alone (real_ok refuses it on an environment that may hold real data): the code is then read from the input.
+[ -t 0 ] || [ "${OPS_TEST_NO_TTY:-}" = 1 ] || die "no terminal on the input: the company's code has to be typed by you"
 checked=$(ridge_cli copy-company --check "$CODE") || die "$CODE is refused (the line above): nothing was changed"
 echo "$checked"
-NEIGHBOUR=$(sed -n 's/^checked: .* is a demo copy, \([^ ]*\) is its neighbour for the drill$/\1/p' <<<"$checked")
-[ -n "$NEIGHBOUR" ] || die "no neighbour copy was named for the drill"
+CODE=$(sed -n 's/^checked: \([^ ]*\) is a company code$/\1/p' <<<"$checked")
+[ -n "$CODE" ] || die "the code was not read back"
 main_synced
 sha=$(git -C "$REPO_DIR" rev-parse HEAD)
 git -C "$REPO_DIR" merge-base --is-ancestor "$sha" origin/main || die "$sha is not a commit of main: only main's code is run on ridge"
@@ -115,7 +114,7 @@ refuse_taken_port "$LIVE_PORT" "free it, or set COMPANY_RESTORE_LIVE_PORT"
 refuse_taken_port "$RESTORED_PORT" "free it, or set COMPANY_RESTORE_RESTORED_PORT"
 box_open "$ENVNAME" "$LIVE_PORT" || die "the box does not answer through the endpoint, or 127.0.0.1:$LIVE_PORT could not be bound"
 
-step "the box's disk, memory and swap, and /health naming a commit of main"
+step "the box's disk, memory and swap, /health naming a commit of main, and the two fingerprints"
 box_floor
 health_main_read "$LIVE_PORT"
 [ -z "$HEALTH_PROBLEM" ] || die "$HEALTH_PROBLEM: nothing was written"
@@ -123,17 +122,42 @@ ok "/health names $HEALTH_BUILD, a commit of main"
 read_keys
 box test -e /etc/c-storage/bff.env || die "the box holds no bff.env: the first app deploy makes the BFF's service (ops/app.sh $ENVNAME)"
 bff_env_read
-LIVE_READY=1
-for c in "$CODE" "$NEIGHBOUR"; do
-  live_cli drill-record has "$c" >/dev/null || die "$c is not on $ENVNAME: nothing was changed"
-done
+# Read-only: the named company's count and fingerprint, and the first other company's (none where it is alone).
+before=$(live_cli company-hash --neighbour "$CODE") || die "$CODE could not be read on $ENVNAME (the line above): nothing was changed"
+echo "$before"
+grep -q '^company ' <<<"$before" || die "no fingerprint of $CODE was read"
+BEFORE_NEIGHBOUR=$(grep '^neighbour' <<<"$before") || die "no neighbour line was read"
+NEIGHBOUR=$(sed -n 's/^neighbour \([^ :]*\):.*$/\1/p' <<<"$BEFORE_NEIGHBOUR")
+
+step "what goes, and the company's code typed"
+moment='the newest copy of the continuous copy'
+[ "$AT" = - ] || moment="the copy as of $AT"
+echo "On $ENVNAME, $CODE's records are put back to $moment:"
+echo "  - every record of $CODE written since that moment is replaced by the copy's, and a record made since is removed;"
+echo "  - $CODE's activity log keeps every entry, and its photos are untouched;"
+if [ -n "$NEIGHBOUR" ]; then
+  echo "  - no other company is written: $NEIGHBOUR's records are read before and after, and must read the same."
+else
+  echo "  - no other company is written (none is on this store)."
+fi
+echo "Type the company's code ($CODE) and press Enter to go on. Anything else stops here, with nothing changed."
+printf '> ' >&3
+TYPED=''
+if [ "${OPS_TEST_NO_TTY:-}" = 1 ]; then
+  read -r TYPED || TYPED=''
+else
+  read -r TYPED </dev/tty || TYPED=''
+fi
+echo "typed: $TYPED"
+TYPED=$(printf '%s' "$TYPED" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+[ "$TYPED" = "$CODE" ] || die "the typed code was not $CODE: nothing was changed"
 
 step "the box's file restored to a new file"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 # The name is known before the restore writes (box_restore names its file from the stamp), so a stop inside it
 # still removes the file.
 RESTORED_FILE=$RECORDS_MOUNT/restored-c$stamp.db
-got=$(box_restore - 0 "c$stamp") || die "the restore failed on the box; it touched nothing live"
+got=$(box_restore "$AT" 0 "c$stamp") || die "the restore failed on the box; it touched nothing live"
 [ "$(sed -n 's/^restored=//p' <<<"$got")" = "$RESTORED_FILE" ] || die "the restore named another file than $RESTORED_FILE"
 echo "restored: $RESTORED_FILE"
 
@@ -143,29 +167,28 @@ box_serve_restored "$RESTORED_FILE" "$BOX_RESTORED_PORT" "$SERVE_SECONDS" || die
 box_forward "$RESTORED_PORT" "$BOX_RESTORED_PORT" || die "the second forward could not be opened"
 curl -fsS -m 5 -o /dev/null "http://127.0.0.1:$RESTORED_PORT/health" || die "the second c-storage does not answer through its forward"
 ok "the restored file answers on 127.0.0.1:$RESTORED_PORT"
-drill() { live_cli drill-record "$1" "$2"; }
 
-step "a record written into the named copy and its neighbour, after the restore"
+step "the company copied back from the restored file"
 WRITTEN=1
-drill put "$CODE"
-drill put "$NEIGHBOUR"
-expect "the named copy holds its drill record" yes "$(drill has "$CODE")"
-
-step "the named copy copied back from the restored file"
 copy_ends=$(clock $(($(date +%s) + SERVE_SECONDS)))
 echo "the copy's three whole-company walks over the tunnel may take up to $((SERVE_SECONDS / 60)) minutes (the second c-storage ends by itself then), until $copy_ends; a line follows every 30 seconds"
 heartbeat "$copy_ends" &
 HEARTBEAT_PID=$!
 rc=0
 FROM_C_STORAGE_URL=http://127.0.0.1:$RESTORED_PORT FROM_INTERNAL_ACCESS_KEY=$INTERNAL_KEY FROM_SERVICE_CODE=$SERVICE_CODE FROM_SERVICE_ACCESS_KEY=$SERVICE_ACCESS_KEY \
-  live_cli copy-company "$CODE" || rc=$?
+  live_cli copy-company "$CODE" | tee "$WORK/copy.out" || rc=$?
 kill "$HEARTBEAT_PID" 2>/dev/null || true
 HEARTBEAT_PID=''
 [ "$rc" = 0 ] || die "the copy stopped (the lines above say where; the same run again goes on from the compare)"
 
 step "the verdict"
-expect "the named copy's drill record is gone" no "$(drill has "$CODE")"
-expect "the neighbour's drill record is kept" yes "$(drill has "$NEIGHBOUR")"
-drill remove "$NEIGHBOUR"
-expect "the neighbour's drill record is removed" no "$(drill has "$NEIGHBOUR")"
+# The compare reads the named company and the restored file as equal (the copy's own "after" line, which the copy
+# also holds its exit 1 on), and the neighbour as it was: nothing is written to prove either.
+expect "the named company reads equal to the restored file" yes \
+  "$(grep -qE "^$CODE after: the source holds [0-9]+ records, 0 differ on the target$" "$WORK/copy.out" && echo yes || echo no)"
+if [ -n "$NEIGHBOUR" ]; then
+  after=$(live_cli company-hash "$NEIGHBOUR" | sed 's/^company /neighbour /') || die "the neighbour $NEIGHBOUR could not be read after the copy"
+  echo "$after"
+  expect "the neighbour's records read as they were before" yes "$([ "$after" = "$BEFORE_NEIGHBOUR" ] && echo yes || echo no)"
+fi
 verdict

@@ -99,6 +99,8 @@ import {
   WRONG_DATE,
   madeOn,
   PREFIX_TAKEN,
+  priceSightOf,
+  withheldFrom,
 } from '@credo/shared';
 import {
   DEMO_RECONCILIATIONS,
@@ -2793,7 +2795,10 @@ describe('the fake Api’s customers and products', () => {
 
     for (const person of [staff, store, office]) {
       expect(await recordsIn(person, 'customers')).toEqual(DEMO_CUSTOMERS);
-      expect(await recordsIn(person, 'products')).toEqual(DEMO_PRODUCTS);
+      // the products come without a price to who holds no right to prices (the office does)
+      expect(await recordsIn(person, 'products')).toEqual(
+        withheldFrom(DEMO_PRODUCTS, priceSightOf((await person.me()).user)),
+      );
       expect(await status(person.importCustomers([row]))).toBe(403);
       expect(await status(person.importProducts([product]))).toBe(403);
     }
@@ -2805,7 +2810,13 @@ describe('the fake Api’s customers and products', () => {
           (rows?: unknown[]) => Promise<unknown>
         >;
         const rows =
-          name === 'importCustomers' ? [row] : name === 'importProducts' ? [product] : undefined;
+          name === 'importCustomers'
+            ? [row]
+            : name === 'importProducts'
+              ? [product]
+              : name.endsWith('Copy')
+                ? ('' as unknown as unknown[])
+                : undefined;
         expect(await status(cued[name](rows)), `${name} ${code}`).toBe(code);
         expect(await status(cued[name](rows)), `${name} again`).toBe('answered');
       }
@@ -5209,12 +5220,20 @@ describe('the fake Api’s deliveries', () => {
   it('A day’s copy is the same for everybody of the company, the requests made on it and the closed days for it; "no change" at the version it is at, until a write to that day', async () => {
     const yesterday = addDays(DEMO_TODAY, -1);
     for (const held of [tung, nam, as('EMP-0007'), { client: 'fake.session' }]) {
+      // each is sent the money its sight holds: a driver the total of a delivery and no price of its lines
+      const sight = priceSightOf((await fake('', held).me()).user);
       const day = await dayOf(fake('', held), yesterday);
       expect(day.records.map(({ record }) => record)).toEqual(
-        DEMO_DELIVERIES.filter((one) => madeOn(one.id) === yesterday),
+        withheldFrom(
+          DEMO_DELIVERIES.filter((one) => madeOn(one.id) === yesterday),
+          sight,
+        ),
       );
       expect(await closedOn(fake('', held), yesterday)).toEqual(
-        DEMO_RECONCILIATIONS.filter((one) => one.day === yesterday),
+        withheldFrom(
+          DEMO_RECONCILIATIONS.filter((one) => one.day === yesterday),
+          sight,
+        ),
       );
     }
     const api = fake('', tung);
@@ -5239,7 +5258,9 @@ describe('the fake Api’s deliveries', () => {
     });
     expect(Object.keys((await api.checkCopies(held)).moved)).toEqual([name]);
     const after = (await api.deliveriesCopy(made, version)).version;
-    expect(done).toMatchObject({ doc: { copy: { before: version, after } } });
+    // a driver's copy is told by a version that names its sight; a write's answer by the list's tags
+    const tag = (held: string) => held.split('.')[0];
+    expect(done).toMatchObject({ doc: { copy: { before: tag(version), after: tag(after) } } });
   });
 
   it('Delivered and a cancel pressed again after their answer was lost are the request as it is, with nothing written', async () => {

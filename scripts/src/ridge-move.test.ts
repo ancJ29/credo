@@ -121,7 +121,7 @@ describe.each(['copying', 'sweeping'] as const)(
       expect(await t.everything(t.store)).toEqual(before);
     });
 
-    it('copy-company and drill-record', async () => {
+    it('copy-company and company-hash', async () => {
       const t = await moving(form);
       const before = await t.everything(t.store);
       expect(await t.run(['copy-company', t.code], undefined, t.toTarget)).toMatchObject({
@@ -130,9 +130,9 @@ describe.each(['copying', 'sweeping'] as const)(
           `error: the source's line for ${t.code} is moving to another box: nothing was written`,
         ],
       });
-      expect(await t.run(['drill-record', 'put', t.code])).toMatchObject({
+      expect(await t.run(['company-hash', t.code])).toMatchObject({
         status: 2,
-        err: [`error: ${t.code}'s line is moving to another box: nothing was written`],
+        err: [`error: ${t.code}'s line is moving to another box: nothing was read`],
       });
       expect(await t.everything(t.store)).toEqual(before);
       expect(await t.target.listRecords(recordKeys.clientPrefix)).toEqual({

@@ -40,7 +40,7 @@ async function movingTenant(options: Parameters<typeof ordersTenant>[1] = {}) {
   /** An order sent to the driver for a day, and its delivery as the office reads it. */
   const sentFor = async (day = DAY, driver = tung) => {
     const sent = await w.confirmed(await w.made(), driver, { day });
-    return { order: sent, request: await w.requestDoc(sent.record.request!.id, driver.call) };
+    return { order: sent, request: await w.requestDoc(sent.record.request!.id) };
   };
   const move = (
     id: string,

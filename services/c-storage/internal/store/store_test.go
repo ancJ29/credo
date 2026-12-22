@@ -291,18 +291,24 @@ func TestAListThatFailsIsAnError(t *testing.T) {
 	}
 }
 
-func TestTheFreeBytesOfAClosedStoreAreAnError(t *testing.T) {
+func TestTheDisksOfAClosedStoreAreAnError(t *testing.T) {
 	db, err := sqlitedb.Open(filepath.Join(t.TempDir(), "c-storage.db"), Schema, Version, Steps)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
 	s := New(db)
-	if free, err := s.FreeBytes(context.Background()); err != nil || free == 0 {
-		t.Fatalf("free bytes of an open store = %d, %v, want a number", free, err)
+	if records, system, err := s.Disks(context.Background()); err != nil || records == 0 || system == 0 {
+		t.Fatalf("disks of an open store = %d, %d, %v, want two numbers", records, system, err)
 	}
 	db.Close()
-	if _, err := s.FreeBytes(context.Background()); err == nil {
-		t.Fatal("free bytes of a closed store succeeded")
+	if _, _, err := s.Disks(context.Background()); err == nil {
+		t.Fatal("disks of a closed store succeeded")
+	}
+}
+
+func TestADiskThatIsNotThereIsAnError(t *testing.T) {
+	if _, err := freeUnder(filepath.Join(t.TempDir(), "no-such-folder")); err == nil {
+		t.Fatal("free bytes under a folder that is not there succeeded")
 	}
 }
 

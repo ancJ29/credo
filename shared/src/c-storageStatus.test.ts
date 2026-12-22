@@ -30,6 +30,12 @@ describe('the status read', () => {
     expect(calls[0]?.headers.get('x-access-key')).toBeNull();
   });
 
+  it('gives the system disk’s free bytes where c-storage sends them', async () => {
+    const { client } = connect(json({ freeBytes: 1, systemFreeBytes: 9, lastWriteAt: null }));
+
+    expect(await client.status()).toEqual({ freeBytes: 1, systemFreeBytes: 9, lastWriteAt: null });
+  });
+
   it('reads a last write given as a time', async () => {
     const at = '2026-11-14T02:00:00Z';
     const { client } = connect(json({ freeBytes: 1, lastWriteAt: at }));

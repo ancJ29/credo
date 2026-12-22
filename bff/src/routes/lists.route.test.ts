@@ -184,8 +184,12 @@ describe.each(LISTS)('Every write to the $name asks its own right on the server'
   it('lets a person with that one right do it, without the sight of the list', async () => {
     const t = await staffTenant(cs);
     const held = await hold(t, list);
-    const adder = await t.staff('ADDER', { own: { [`${list.name}.canCreate`]: true } });
-    const changer = await t.staff('CHANGER', { own: { [`${list.name}.canEdit`]: true } });
+    const adder = await t.staff('ADDER', {
+      own: { [`${list.name}.canCreate`]: true, 'prices.canView': true },
+    });
+    const changer = await t.staff('CHANGER', {
+      own: { [`${list.name}.canEdit`]: true, 'prices.canView': true },
+    });
     const remover = await t.staff('REMOVER', { own: { [`${list.name}.canDelete`]: true } });
 
     await added(adder.call, list, list.row({ code: 'A-1' }));
@@ -562,7 +566,9 @@ describe.each(LISTS)('One of the $name is saved over the version it was read at'
   it('lets two people save two records at once', async () => {
     const t = await staffTenant(cs);
     const [a, b] = [await hold(t, list, { code: 'A-1' }), await hold(t, list, { code: 'B-1' })];
-    const clerk = await t.staff('CLERK', { own: { [`${list.name}.canEdit`]: true } });
+    const clerk = await t.staff('CLERK', {
+      own: { [`${list.name}.canEdit`]: true, 'prices.canView': true },
+    });
 
     const replies = await Promise.all([
       save(t.rootCall, a.record.id, a.v, { name: 'Root’s' }),
@@ -595,7 +601,9 @@ describe.each(LISTS)('One of the $name is saved over the version it was read at'
     const recorded = recordingActivity();
     const { t, puts } = await watched(list, { activity: recorded.client });
     const held = await hold(t, list);
-    const clerk = await t.staff('CLERK', { own: { [`${list.name}.canEdit`]: true } });
+    const clerk = await t.staff('CLERK', {
+      own: { [`${list.name}.canEdit`]: true, 'prices.canView': true },
+    });
     const first = list.saved.parse((await save(t.rootCall, held.record.id, held.v)).json());
     const written = puts.length;
 

@@ -9,8 +9,12 @@
 #          The last line says what starts the box again: the stack's schedule at 9:00 when its NightStop output reads on, and when it
 #          does not (off, or a stack made before the parameter) that nothing does: only `ops/night.sh <env> start`.
 #   start: a stopped box is started and this run waits for c-storage's /health; a running box gets no start call.
-# Every box of the stack (the home box, then each box added) in turn. Ridge alone: refuse_real, so a client's own stack is never
-# stopped by it. While the box sleeps the BFF answers 503 and the app shows its unavailable screen (nothing here changes a screen).
+# Every box of the stack (the home box, then each box added) in turn. On any environment: real_ok. `start` works anywhere. On an
+# environment that may hold real data `stop` is refused, box by box, while that box's records hold a company, one being deleted or a
+# waiting sign-up (lib.sh's store_holdings, read on the box, no key leaving it), so a real company is never put to sleep by it;
+# an empty store (production before its first client) is stopped, and its box is the parked one. Ridge is stopped as before.
+# The stack's alarm on the box reads a stopped box as down: one message to the stack's channel at the stop and one at the start.
+# While the box sleeps the BFF answers 503 and the app shows its unavailable screen (nothing here changes a screen).
 # Run from a worktree whose ops/ is origin/main's. Expected length: stop about 2 minutes, start about 2 to 3 minutes.
 # NIGHT_TRIES and NIGHT_PAUSE (the waits for the tunnel and /health after a start) are the tests'.
 set -euo pipefail
@@ -36,8 +40,8 @@ PAUSE=${NIGHT_PAUSE:-10}
 log_start night "$ENVNAME"
 mkwork
 
-step "ridge alone, main synced"
-refuse_real "$ENVNAME" "night.sh stops and starts ridge's boxes alone: a client's stack is never put to sleep by it"
+step "the environment, main synced"
+real_ok "$ENVNAME" "start is anywhere; stop is refused on a box whose records hold a company or a waiting sign-up"
 main_synced
 
 step "the stack, and each box's state"
@@ -67,6 +71,19 @@ if [ "$ACTION" = stop ]; then
       continue
     fi
     box_open "$ENVNAME" "" "$name" || die "box $name does not answer through the endpoint"
+    if [ "$REAL" = 1 ]; then
+      held=$(store_holdings) || {
+        box_close
+        red "box $name was not stopped: its records could not be read, so a company's cannot be ruled out"
+        continue
+      }
+      if [ "$held" != none ]; then
+        box_close
+        red "box $name was not stopped: its records hold ${held#holds: }, and a box with a company's records is never put to sleep by this script"
+        continue
+      fi
+      ok "box $name's records hold no company and no waiting sign-up"
+    fi
     rc=0
     out=$(box sudo bash -s <"$OPS_DIR/night-stop.sh" 2>&1) || rc=$?
     printf '%s\n' "$out"
@@ -91,6 +108,9 @@ if [ "$ACTION" = stop ]; then
     echo "the way back: ops/night.sh $ENVNAME start, or the stack's schedule at 9:00 (+07), starts it; the app shows its unavailable screen meanwhile"
   else
     echo "the way back: nothing starts it (the stack's night is off, so no schedule at 9:00): ops/night.sh $ENVNAME start; the app shows its unavailable screen meanwhile"
+  fi
+  if [ "$REAL" = 1 ] && [ "${#proved[@]}" -gt 0 ]; then
+    echo "the stack's box alarm reads a stopped box as down: one message in the environment's channel now, and one when it is started again"
   fi
 else
   step "each stopped box started, and c-storage answering"

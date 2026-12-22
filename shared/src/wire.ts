@@ -356,14 +356,20 @@ export const STAFF_COPY_TAGS = 5;
  * in the store. The staff's copy is put together, so its version is the tags and the versions of what it
  * is made from side by side, the list's first and a part not there leaving its place empty, then the
  * back end's build: `<tag>.<tag>.….<build>`. */
-const copyVersionSchema = tagSchema.or(
-  z
-    .string()
-    .regex(
-      new RegExp(`^(?:(?:${ULID.source.slice(1, -1)})?\\.){${STAFF_COPY_TAGS}}[\\w-]{1,64}$`),
-      'a version',
-    ),
-);
+const copyVersionSchema = tagSchema
+  .or(
+    // A list made for a person who is not sent every price or the copy itself: its tag, the sight's letter
+    // (`PRICE_MARKS`) and the letter of a copy read as empty (`WITHHELD_MARK`), each after a dot.
+    z.string().regex(new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.w)?$`), 'a version'),
+  )
+  .or(
+    z
+      .string()
+      .regex(
+        new RegExp(`^(?:(?:${ULID.source.slice(1, -1)})?\\.){${STAFF_COPY_TAGS}}[\\w-]{1,64}$`),
+        'a version',
+      ),
+  );
 /** What stands for the version of a list no write has made yet. */
 const NO_LIST = z.literal('');
 
