@@ -566,7 +566,14 @@ describe('Gallery', () => {
   it('the filter bar is drawn at a tablet’s width at each state its contract names, its filters change and its popover opens from “More”', async () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/molecules/filter-bar`);
-    expect(stateNames()).toEqual(['Popover', 'Many filters', 'With columns']);
+    expect(stateNames()).toEqual([
+      'Popover',
+      'Many filters',
+      'With columns',
+      'Statuses counted',
+      'More with ranges',
+      'The link',
+    ]);
     const frame = part().getByTitle<HTMLIFrameElement>('Many filters, at the tablet’s width');
     atWidth('rows');
     act(() => {
@@ -665,7 +672,7 @@ describe('Gallery', () => {
 
     it('the filter drawer draws its button beside the search box, opens on a press and applies a draft', async () => {
       open(`${BASE}/organisms/filter-drawer`);
-      expect(stateNames()).toEqual(['Bare', 'Set']);
+      expect(stateNames()).toEqual(['Bare', 'Set', 'A select section', 'A range section']);
       const unset = onPhone('Bare, at the phone’s width');
       expect(unset.getByRole('textbox', { name: words.staff.search })).toBeDefined();
       expect(unset.getByRole('button', { name: words.staff.filterButton })).toBeDefined();
@@ -1229,7 +1236,7 @@ describe('Gallery', () => {
     const { spacing, widths, icons, corners, shadows, formats } = GUIDELINE.values;
     const tables = [
       [spacing, Object.keys(SPACING), 5],
-      [widths, Object.keys(WIDTHS), 10],
+      [widths, Object.keys(WIDTHS), 11],
       [icons, Object.keys(ICON_SIZES), 5],
       [corners, Object.keys(RADII), 5],
       [shadows, ['lg', 'xl'], 2],

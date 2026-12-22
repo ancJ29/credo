@@ -423,6 +423,8 @@ export const GUIDELINE: {
         'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below `WIDTHS.reason` it takes a line of its own.',
       popover:
         'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. `WIDTHS.popover`.',
+      popoverTwo:
+        'The filter bar’s “More” where it holds ranges of days: two columns, `WIDTHS.popoverTwo` at most and never wider than the page less its margins.',
     },
     icons: {
       inline:
@@ -3420,8 +3422,19 @@ export const GUIDELINE: {
           line: 'The one button that opens it, with its badge where it has one; the part takes its press.',
         },
         { prop: 'children', is: 'content', line: 'What the popover holds.' },
+        {
+          prop: 'wide',
+          is: 'meaning',
+          line: 'That it holds two columns: it then opens as wide as the page allows less its margins, up to the table’s two-column width.',
+        },
       ],
-      decides: [{ what: 'Its width.', from: [{ table: 'WIDTHS', key: 'popover' }] }],
+      decides: [
+        { what: 'Its width.', from: [{ table: 'WIDTHS', key: 'popover' }] },
+        {
+          what: 'Its width where it holds two columns.',
+          from: [{ table: 'WIDTHS', key: 'popoverTwo' }],
+        },
+      ],
       fixes: [
         'It opens under the button, ending at the button’s end, drawn where the part stands, so a press on what it holds is no press outside.',
         'A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button.',
@@ -4976,6 +4989,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What the clear button does; given only while something narrows, and without it the button is not drawn.',
         },
+        {
+          prop: 'link',
+          is: 'content',
+          line: 'What gives the page’s address; given, the link icon is drawn from 768, after “More” and the columns’ button, and a press copies the address; without it no link is drawn.',
+        },
       ],
       decides: [
         {
@@ -4998,6 +5016,8 @@ export const GUIDELINE: {
         'Below 1200 every press in the row and the popover is at least 44 px.',
         'The clear button (a filter-off icon, named and tipped “Clear filters”) ends the row, outside “More”, and is drawn only while the list passes `clear`.',
         'The columns’ button, where the list gives it, stands after “More” and before the clear button, from 1200 alone: a tablet’s and a phone’s list is not a table.',
+        'A filter of `look` `switch` stands in “More” as its own switch with its sentence beside it and no name above it, its row 44 px below 1200 (rules 26 and 42); one of `look` `range` stands in a right column and names itself. Where “More” holds a range its popover is two columns (`ButtonPopover` `wide`), scrolling inside where it is taller than the window; with none it is one column as before.',
+        'The link icon (framed as the clear button, named and tipped “Copy link”, “Copied” for two seconds after a press) is drawn from 768, after “More” and the columns’ button and before the clear button; without `link` nothing of it is drawn.',
       ],
       states: [
         {
@@ -5012,11 +5032,94 @@ export const GUIDELINE: {
           name: 'With columns',
           line: 'The row of a PC’s table: the search, the filters and the columns’ button at its end.',
         },
+        {
+          name: 'Statuses counted',
+          line: 'The status select said by its count: “2 statuses”, one box wide whatever is chosen, its ✕ clearing them.',
+        },
+        {
+          name: 'More with ranges',
+          line: '“More” holding a switch and two ranges of days: two columns, the switch left with its sentence, the ranges right each with its presets under its box.',
+        },
+        {
+          name: 'The link',
+          line: 'The row with the link icon after “More”: a press copies the page’s address and says “Copied”.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/molecules/FilterBar.test.tsx' },
       followed: 'yes',
       used: true,
+    },
+    {
+      part: 'CountSelect',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The select’s name, for a reader of the screen.' },
+        {
+          prop: 'all',
+          is: 'content',
+          line: 'What the box says while none is chosen (“Tất cả trạng thái”).',
+        },
+        {
+          prop: 'many',
+          is: 'content',
+          line: 'What the box says for more than one choice, given their count (“3 trạng thái”).',
+        },
+        { prop: 'data', is: 'content', line: 'The choices, each its key and its words.' },
+        { prop: 'value', is: 'content', line: 'The keys chosen now.' },
+        {
+          prop: 'onChange',
+          is: 'content',
+          line: 'What it does with the keys chosen after a change.',
+        },
+        {
+          prop: 'inPopover',
+          is: 'meaning',
+          line: 'That it stands in a popover: its list is then drawn inside it.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Mantine’s `MultiSelect` with no pills: its box says `all`, the one choice’s words or `many(count)`, always in the text’s colour and never as a grey placeholder (rule 36).',
+        'A ✕ clears the choice while any is chosen.',
+        'It is as wide as its longest words, so none is cut (rule 33); its list is Mantine’s, a press below 1200 a press tall.',
+      ],
+      states: [
+        { name: 'None chosen', line: 'The “all” words, no ✕.' },
+        { name: 'One chosen', line: 'The one choice’s words and a ✕.' },
+        { name: 'Several chosen', line: 'The count’s words and a ✕, not a pill for each.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/CountSelect.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'DaysFilter',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The filter’s name, above its box.' },
+        {
+          prop: 'box',
+          is: 'content',
+          line: 'The range box the screen draws (`RangeFilter` makes it with its days, its placeholder and its limit): pressed, never typed, its calendar inside the popover.',
+        },
+        {
+          prop: 'presets',
+          is: 'content',
+          line: 'The presets under the box, each its key, its words, whether the range is it and what a press does.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'The name, the range box and under it the presets as choice pills, three a row, 44 px below 1200.',
+        'The pill of the preset the range is, lit, is the screen’s say; a press on a pill calls its own act, so a screen makes a lit one clear the range and another set its days (`RangeFilter` does).',
+      ],
+      states: [
+        { name: 'No range', line: 'The empty box and the presets, none lit.' },
+        { name: 'A preset', line: 'A week: its preset lit, its days in the box.' },
+        { name: 'Its own days', line: 'Days picked in the box: no preset lit.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/molecules/DaysFilter.test.tsx' },
+      followed: 'yes',
     },
     {
       part: 'ColumnChoice',
@@ -5129,7 +5232,7 @@ export const GUIDELINE: {
         {
           prop: 'groups',
           is: 'content',
-          line: 'The filters, one section each: its key, its name, its choices (key, words and, for a department, its colour slot: the chip then begins with a dot of that colour), the key chosen now and the key a clear sets it back to (none for a view such as a status); a filter marked multi lets several choices be on at once, its chosen and its draft their keys joined by a comma, “All” clearing them.',
+          line: 'The filters, one section each: its key, its name, its choices (key, words and, for a department, its colour slot: the chip then begins with a dot of that colour), the key chosen now and the key a clear sets it back to (none for a view such as a status); a filter marked multi lets several choices be on at once, its chosen and its draft their keys joined by a comma, “All” clearing them; a filter of kind select is drawn as a searchable select, and one of kind range as its chips (each a range of days) with the range box under them, its draft the two days joined by two dots.',
         },
         {
           prop: 'set',
@@ -5161,6 +5264,7 @@ export const GUIDELINE: {
         'The button: a filter icon (16) and its words (15), 44 px, a plain line; with filters set, the brand’s tint and line with their number (12) beside its words, never red: the list has no chip row or count line, so the tint is the narrowing’s sign.',
         'The drawer: from the bottom, as tall as its sections and never over nine tenths of the screen, drawn where it stands, never in a portal; a grab handle on top, a pull down on it closes it.',
         'A section: the filter’s name over its choices as chips that wrap, 44 px at least, “All” first where the filter has one, one chosen at a time, the chosen one filled with the company’s colour and its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’; no counts on them. The section’s name is small and grey: 14, at semibold.',
+        'A section of kind select is a searchable select with “All” first, for a list too long for chips (the customers); one of kind range is its chips, “All” first, and under them the range box, which a chip sets and the box lights the chip of; a section of no kind is drawn as it was.',
         'The choices are a draft: nothing applies until the main act; the close, a press outside, Escape and a pull down drop the draft, and the next opening starts from what is applied.',
         'The foot stays while the sections scroll: “Clear filters” and the main act side by side, the main act at the right, filled in the brand’s colour, its number live with the draft. The clear puts the draft’s filters back, never a status or a sort.',
       ],
@@ -5169,6 +5273,14 @@ export const GUIDELINE: {
         {
           name: 'Set',
           line: 'A filter set: its number in the button, and its chip filled with the company’s colour in the drawer.',
+        },
+        {
+          name: 'A select section',
+          line: 'A long list as a searchable select, “All” first.',
+        },
+        {
+          name: 'A range section',
+          line: 'A range of days as its chips and, under them, the range box.',
         },
       ],
       serves: 'A screen picks parts, never a style',

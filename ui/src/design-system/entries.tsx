@@ -1,4 +1,5 @@
 import { avatarLetters, FLOW_COLOURS, type FlowColour } from '@credo/shared';
+import { CountSelectStates, DaysFilterStates } from './FilterStates';
 import {
   Badge,
   Box,
@@ -1823,6 +1824,24 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'CountSelect',
+    kind: 'Fields',
+    description:
+      'A filter’s select that takes several choices and never grows: Mantine’s `MultiSelect` with no pills, its box saying `all` while none is chosen, the one choice’s words for one, and `many(count)` for more ("3 trạng thái"), always in the text’s colour; a ✕ clears the choice while any is chosen. It is as wide as its longest words, so none is cut. Where it stands in a popover (`inPopover`) its list draws inside it, so a press on a choice is no press outside.',
+    props:
+      'label: string · all: string · many: (count: number) => string · data: Choice[] · value: string[] · onChange: (value: string[]) => void · inPopover?: boolean',
+    useWhen: [
+      'A filter of a list’s bar that may take several choices and must stay one box wide: the statuses of the orders.',
+    ],
+    dontUseWhen: [
+      'One value to pick for one setting: that is Mantine’s Select.',
+      'Several choices a person reads and removes one by one, as pills: that is Mantine’s MultiSelect.',
+    ],
+    instead: 'FilterBar',
+    states: CountSelectStates,
+  },
+  {
+    group: 'Atoms',
     name: 'MapLink',
     kind: 'Marks',
     description:
@@ -2125,8 +2144,8 @@ export const ENTRIES: Entry[] = [
     name: 'ButtonPopover',
     kind: 'Buttons',
     description:
-      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, any one button, with its badge where it has one) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one.',
-    props: 'button: ReactNode · children: ReactNode',
+      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, any one button, with its badge where it has one) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`, never wider than the page less its margins), drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one.',
+    props: 'button: ReactNode · children: ReactNode · wide?: boolean',
     useWhen: [
       'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
     ],
@@ -2921,8 +2940,9 @@ export const ENTRIES: Entry[] = [
     name: 'FilterBar',
     kind: 'Navigation',
     description:
-      'A list’s filters on one line that never runs past the page’s margin: the search taking the free width (never narrower than its least, `SIZES.searchLeast`; where even that leaves no room, the last control wraps under the row), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `columns` (the button that chooses the table’s columns), that button after “More”, drawn from a PC’s width alone, where the list is a table; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”,. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
-    props: 'search: ReactNode · filters: BarFilter[] · columns?: ReactNode · clear?: () => void',
+      'A list’s filters on one line that never runs past the page’s margin: the search taking the free width (never narrower than its least, `SIZES.searchLeast`; where even that leaves no room, the last control wraps under the row), the filters that sit in the row at the screen’s width, then, only where filters are left over, a “More” button (a sliders icon, the word and a badge counting the left-over filters that are set) opening a popover where they stand stacked, each under its name; given `columns` (the button that chooses the table’s columns), that button after “More”, drawn from a PC’s width alone, where the list is a table; given `clear` (a list passes it only while a search or a filter narrows), an icon button “Clear filters” (a filter-off icon, 44 px below a PC) ends the row, outside “More”; given `link` (what the page’s address is), an icon button “Copy link” (a link icon, framed as “Clear filters”, drawn from 768) after “More” and the columns’ button, which copies the address and says “Copied” for two seconds. A filter may take a `look`: `switch`, a switch with its own sentence beside it and no name above it, its row a press tall below a PC; or `range`, a range of days that names itself, standing in the popover’s right column. Where “More” holds a range its popover is two columns, as wide as the page allows less its margins and scrolling inside where it is taller than the window: the filters left of it, the ranges right. Without a `look` and a `link` the bar is drawn as it was. The stylesheet decides by width which sit in the row; a change in the popover applies at once; a press outside or Escape closes it and the focus goes back to “More”; a drop-down inside it draws its list inside the popover, so a press on an option is no press outside, and an Escape on an open list closes the list first.',
+    props:
+      'search: ReactNode · filters: BarFilter[] · columns?: ReactNode · clear?: () => void · link?: () => string',
     useWhen: ['A tablet’s or a PC’s list has a search and several filters to set above its rows.'],
     dontUseWhen: [
       'A phone’s list: the filters are FilterDrawer’s.',
@@ -2930,6 +2950,23 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'FilterDrawer',
     states: FilterBarStates,
+  },
+  {
+    group: 'Molecules',
+    name: 'DaysFilter',
+    kind: 'Fields',
+    description:
+      'A filter of a range of days, for the filter bar’s popover: its name, the range box the screen draws (pressed, never typed, its calendar drawn inside the popover) and under it the presets as choice pills, three a row, the one the range is lit. A press on a pill calls its own `onPress`; the screen makes a lit preset’s press clear the range.',
+    props: 'label: string · box: ReactNode · presets: Preset[]',
+    useWhen: [
+      'A filter of the filter bar’s popover that narrows a list by a range of days: an order’s day, its delivery day.',
+    ],
+    dontUseWhen: [
+      'A phone’s list: a range is a section of FilterDrawer’s (its presets as chips, the box under them).',
+      'A day to type or a range of a form’s field: that is a date box’s.',
+    ],
+    instead: 'FilterDrawer',
+    states: DaysFilterStates,
   },
   {
     group: 'Molecules',
@@ -3047,7 +3084,7 @@ export const ENTRIES: Entry[] = [
     name: 'FilterDrawer',
     kind: 'Overlays',
     description:
-      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon at `ICON_SIZES.field` and its words in `TYPE.filterButton`, `PRESS` tall, in the brand’s tint and line with the number of filters set in a small brand-coloured count beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both `PRESS` tall. The drawer has a grab handle, its title with a close, then one section a filter, each its name (`TYPE.fieldLabelPhone`, at `WEIGHTS.emphasis`) over its choices as chips that wrap (`PRESS` tall, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
+      'A phone list’s filters as one button and the drawer it opens from the bottom: the button (a three-line filter icon at `ICON_SIZES.field` and its words in `TYPE.filterButton`, `PRESS` tall, in the brand’s tint and line with the number of filters set in a small brand-coloured count beside its words while any is set), and, given `lead` (the list’s search box), the row’s start: the box takes the row’s width and the button sits at its end (`| box button |`), both `PRESS` tall. The drawer has a grab handle, its title with a close, then one section a filter, each its name (`TYPE.fieldLabelPhone`, at `WEIGHTS.emphasis`) over its choices as chips that wrap (`PRESS` tall, one chosen at a time, the chosen one filled with the company’s colour, its words in the ink that colour takes; a department’s chip begins with a dot of its colour, the department words’ and the avatars’), and a foot that stays while the sections scroll: “Clear filters” (puts every filter that has a `reset` back to it) and the main act “Show N”, N the live count `countOf` gives the draft (where the draft keeps nobody it reads `none` and is disabled, since it would lead to an empty list). The choices are a draft until the main act applies them (`onApply`, with the key chosen of each filter) and closes the drawer; the close, a press outside, Escape and a pull down on the handle close it and drop the draft. A section whose group is of `kind` `select` draws a searchable select in place of its chips (a long list such as the customers, “All” first), and one of `kind` `range` draws its chips, each a range of days, and under them the range box, its draft the two days joined by `..`; a group of no kind draws as before. It holds the draft and nothing else: the screen says what is chosen and what applying does.',
     props:
       'words: FilterWords · groups: FilterGroup[] · /** How many filters are set now (a view that is only a default does not count). */ · set: number · /** What stands before the button in its row and takes the room left: the list’s search box. */ · lead?: ReactNode · /** How many records the filters of a draft keep. */ · countOf: (draft: Record<string, string>) => number · onApply: (draft: Record<string, string>) => void',
     useWhen: [

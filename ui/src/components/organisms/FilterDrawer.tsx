@@ -1,4 +1,4 @@
-import { Drawer } from '@mantine/core';
+import { Drawer, Select } from '@mantine/core';
 import { IconFilter2 } from '@tabler/icons-react';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { BottomSheet } from '../atoms/BottomSheet';
@@ -10,8 +10,8 @@ import { useIconSizes } from '../../iconSizes';
 // One choice of a filter: its key and its words, and, for a department, `slot` its colour slot (the pill then draws a dot in the colour of its name's words and avatars, `--credo-dept-<slot>`).
 export type FilterChoice = { value: string; label: string; slot?: number };
 
-// One filter of the drawer: its key, its name, its choices, the key of the choice applied now, and the key "Clear filters" sets it back to (none: that filter is a view, and the clear leaves it). A `multi` filter lets several choices be on at once: its `chosen` and its draft are their keys joined by a comma (none is ''), the choice whose key is '' ("All") clears them, and a press on another toggles it.
-export type FilterGroup = {
+// One filter of the drawer: its key, its name, its choices, the key of the choice applied now, and the key "Clear filters" sets it back to (none: that filter is a view, and the clear leaves it). A `multi` filter lets several choices be on at once: its `chosen` and its draft are their keys joined by a comma (none is ''), the choice whose key is '' ("All") clears them, and a press on another toggles it. Its `kind` says how its section is drawn.
+type BaseGroup = {
   key: string;
   label: string;
   choices: FilterChoice[];
@@ -19,6 +19,14 @@ export type FilterGroup = {
   reset?: string;
   multi?: boolean;
 };
+export type FilterGroup = BaseGroup &
+  (
+    | { kind?: undefined }
+    // A searchable select in place of the chips: the choices of a long list, "All" first.
+    | { kind: 'select' }
+    // The chips, each the range of days it names (`day..to`, both `YYYY-MM-DD`, "All" ('') being no range), and under them the range box `box` draws, given the draft and what sets it: the screen's own, a part the components never import.
+    | { kind: 'range'; box: (draft: string, change: (draft: string) => void) => ReactNode }
+  );
 
 // What the screen says in words: the button's, the drawer's title, the foot's clear, the main act (given the count it shows) and the close's name.
 type FilterWords = {
@@ -126,44 +134,63 @@ function Draft({
   return (
     <>
       <Drawer.Body className={classes.body}>
-        {groups.map(({ key, label, choices, multi: several }) => (
-          <section key={key} className={classes.section}>
-            <h3 id={`${id}-${key}`} className={classes.name}>
-              {label}
-            </h3>
-            <div
-              role={several === true ? 'group' : 'radiogroup'}
-              aria-labelledby={`${id}-${key}`}
-              className={classes.choices}
-            >
-              {choices.map(({ value, label: text, slot }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role={several === true ? 'checkbox' : 'radio'}
-                  aria-checked={isOn(key, value)}
-                  className={
-                    isOn(key, value) ? `${classes.choice} ${classes.chosen}` : classes.choice
-                  }
-                  onClick={() => setDraft(pressed(key, value))}
+        {groups.map((group) => {
+          const { key, label, choices, multi: several } = group;
+          return (
+            <section key={key} className={classes.section}>
+              <h3 id={`${id}-${key}`} className={classes.name}>
+                {label}
+              </h3>
+              {group.kind === 'select' ? (
+                <Select
+                  aria-labelledby={`${id}-${key}`}
+                  searchable
+                  allowDeselect={false}
+                  data={choices}
+                  value={draft[key]}
+                  onChange={(value) => setDraft({ ...draft, [key]: value as string })}
+                />
+              ) : (
+                <div
+                  role={several === true ? 'group' : 'radiogroup'}
+                  aria-labelledby={`${id}-${key}`}
+                  className={classes.choices}
                 >
-                  {slot !== undefined && (
-                    <span
-                      className={classes.dot}
-                      style={
-                        {
-                          '--dot': deptColour(slot),
-                        } as CSSProperties
+                  {choices.map(({ value, label: text, slot }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role={several === true ? 'checkbox' : 'radio'}
+                      aria-checked={isOn(key, value)}
+                      className={
+                        isOn(key, value) ? `${classes.choice} ${classes.chosen}` : classes.choice
                       }
-                      aria-hidden
-                    />
-                  )}
-                  {text}
-                </button>
-              ))}
-            </div>
-          </section>
-        ))}
+                      onClick={() => setDraft(pressed(key, value))}
+                    >
+                      {slot !== undefined && (
+                        <span
+                          className={classes.dot}
+                          style={
+                            {
+                              '--dot': deptColour(slot),
+                            } as CSSProperties
+                          }
+                          aria-hidden
+                        />
+                      )}
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {group.kind === 'range' && (
+                <div className={classes.range}>
+                  {group.box(draft[key], (next) => setDraft({ ...draft, [key]: next }))}
+                </div>
+              )}
+            </section>
+          );
+        })}
       </Drawer.Body>
       <div className={classes.foot}>
         <button
