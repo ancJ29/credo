@@ -8,7 +8,6 @@ import {
   handedInSchema,
   type Language,
 } from '@credo/shared';
-import { Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
@@ -23,6 +22,8 @@ import type { PageProps } from '../../page';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { useSave } from '../../useSave';
+import { Caption } from '../../components/atoms/Caption';
+import { Placeholder } from '../../components/atoms/Placeholder';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { CopyFailed } from '../../parts/CopyAge';
@@ -197,7 +198,7 @@ export function DriverDayPage(page: PageProps) {
       {driver === undefined ? (
         <>
           <MadeDays {...made.line} />
-          {made.whole && <Text c="dimmed">{t('reconcile.noRequests')}</Text>}
+          {made.whole && <Placeholder>{t('reconcile.noRequests')}</Placeholder>}
         </>
       ) : (
         <PageShell
@@ -269,7 +270,7 @@ export function DriverDayPage(page: PageProps) {
                   />
                 )}
                 {closed === null && made.whole && notYet && (
-                  <Text c="dimmed">{t('reconcile.notYet')}</Text>
+                  <Caption>{t('reconcile.notYet')}</Caption>
                 )}
               </>
             }
@@ -285,7 +286,7 @@ export function DriverDayPage(page: PageProps) {
                 )}
                 {deliveredCard}
                 {figures.delivered.length === 0 && made.whole && (
-                  <Text c="dimmed">{t('reconcile.noDelivered')}</Text>
+                  <Placeholder>{t('reconcile.noDelivered')}</Placeholder>
                 )}
                 {waitingCard}
               </>

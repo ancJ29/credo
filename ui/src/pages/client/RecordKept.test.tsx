@@ -39,6 +39,11 @@ const nameBox = () =>
   screen.getByRole<HTMLInputElement>('textbox', {
     name: new RegExp(`^${words.lists.columns.name}`),
   });
+/** On a phone an edited record's sections are folded: a press on the title opens the one to change. */
+const open = async (title: string, boxName: string | RegExp) => {
+  await user.click(screen.getByRole('button', { name: title }));
+  await screen.findByRole('textbox', { name: boxName });
+};
 const hasCancel = () => screen.queryByRole('button', { name: words.person.stopEdit }) !== null;
 
 /** The customer's page at a computer's width, pressed "Sửa", a digit typed after the phone number and not saved. */
@@ -80,6 +85,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     const { typed } = await typedCustomer();
 
     turnTo('phone');
+    await open(words.lists.customers.contacts, words.lists.columns.phone);
 
     expect(hasCancel()).toBe(true);
     expect(box(words.lists.columns.phone).value).toBe(typed);
@@ -199,6 +205,7 @@ describe('what was typed on a customer’s page and not saved stays when the wid
     atWidth('phone');
     openApp(`/customers/${customer.id}`, { language: 'vi' });
     await user.click(await screen.findByRole('button', { name: words.person.edit }));
+    await open(words.lists.customers.contacts, words.lists.columns.phone);
     await user.type(box(words.lists.columns.phone), '9');
     const redrawn: string[] = [];
     const watch = new MutationObserver((records) => {
@@ -254,6 +261,7 @@ describe('what was typed on a product’s page and not saved stays when the widt
     const { typed } = await typedProduct();
 
     turnTo('phone');
+    await open(words.lists.products.basic, new RegExp(`^${words.lists.columns.name}`));
 
     expect(hasCancel()).toBe(true);
     expect(nameBox().value).toBe(typed);

@@ -92,6 +92,11 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
 }
 
 /** The order's tabs: the information holds the delivery request, the products the lines. */
+/** On a phone a section of the information tab is a closed fold: a press on its title opens it (left alone where it is open). */
+const openFold = async (name: string) => {
+  const press = await screen.findByRole('button', { name });
+  if (press.getAttribute('aria-expanded') === 'false') await user.click(press);
+};
 const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
 
 describe('an order given in parts, on a phone', () => {
@@ -113,6 +118,7 @@ describe('an order given in parts, on a phone', () => {
     expect(screen.queryByRole('button', { name: vi.orders.sendAgain })).toBeNull();
     // between the parts the order lists the delivered part, a link to its delivery, and says the rest is not given: never that no request was made
     await openTab(vi.orders.tabInfo);
+    await openFold(vi.orders.sentTitle);
     expect(
       (
         await screen.findByRole('link', { name: new RegExp(`^${first.request.number}`) })
@@ -134,9 +140,10 @@ describe('an order given in parts, on a phone', () => {
     );
     expect(screen.queryByRole('button', { name: vi.orders.giveRest })).toBeNull();
     await openTab(vi.orders.tabInfo);
+    await openFold(vi.orders.sentTitle);
     // both parts are listed, the rest says nothing more
     for (const part of [first.request, rest.request])
-      expect(screen.getByRole('link', { name: new RegExp(`^${part.number}`) })).toBeTruthy();
+      expect(await screen.findByRole('link', { name: new RegExp(`^${part.number}`) })).toBeTruthy();
     expect(screen.queryByText(vi.orders.noRequest)).toBeNull();
     expect(screen.queryByText(vi.orders.restNotGiven)).toBeNull();
     expect(screen.queryByText(vi.orders.restCancelled)).toBeNull();
@@ -165,6 +172,7 @@ describe('an order given in parts, on a phone', () => {
     );
     // the delivered part stays reachable, and the order says the rest was cancelled, never that no request was made
     await openTab(vi.orders.tabInfo);
+    await openFold(vi.orders.sentTitle);
     expect((await screen.findAllByText(vi.orders.restCancelled)).length).toBeGreaterThan(0);
     expect(
       (await screen.findByRole('link', { name: new RegExp(`^${part.number}`) })).getAttribute(

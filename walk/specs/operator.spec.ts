@@ -11,7 +11,7 @@ import { DEMO_TODAY } from '@credo/shared/demo';
 import { demoImportFile } from '@credo/ui/import-demo';
 import { DICTIONARIES } from '@credo/ui/words';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { boxFigures, recordAct, required, shot, showSideMenu, WIDTHS } from '../support';
+import { boxFigures, recordAct, required, shot, showSideMenu, unfold, WIDTHS } from '../support';
 
 /**
  * The operator's walk: thirty-three screens, each in Vietnamese and in English at the three widths
@@ -303,6 +303,7 @@ async function walk(page: Page, language: Language, width: number) {
   // has them (Kho sees products, orders and delivery requests). Opened, read, left: the walk saves nothing of a company's settings.
   await open(page, language, { path: '/operator/clients/demo/staff-setup', operator: true });
   await expect(title(words.settings.group.staff.name)).toBeVisible();
+  await unfold(page, words.setup.departments);
   await page
     .getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true })
     .click();

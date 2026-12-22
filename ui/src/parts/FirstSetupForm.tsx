@@ -4,8 +4,10 @@ import { IconPlus, IconX } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { Caption } from '../components/atoms/Caption';
 import { CountBox } from '../components/atoms/CountBox';
 import { IconAction } from '../components/atoms/IconAction';
+import { Placeholder } from '../components/atoms/Placeholder';
 import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageFoot } from '../components/organisms/PageFoot';
@@ -29,6 +31,7 @@ import { useIconSizes } from '../iconSizes';
 import { useMatches } from '../useMatches';
 import { useWide } from '../useWide';
 import { usePhone } from '../usePhone';
+import classes from './FirstSetupForm.module.css';
 
 /** How the press stands: nothing yet, in the air, or failed (what she typed is still there). */
 export type Outcome = 'idle' | 'busy' | 'failed';
@@ -37,19 +40,12 @@ export type Outcome = 'idle' | 'busy' | 'failed';
 function Dot({ slot }: { slot: number | null }) {
   const press = useMatches(null, PRESS_QUERY);
   return (
-    <Box
-      aria-hidden
-      h={press ? PRESS : 'var(--input-height-sm)'}
-      style={{ flex: 'none', display: 'flex', alignItems: 'center' }}
-    >
+    <Box aria-hidden h={press ? PRESS : 'var(--input-height-sm)'} className={classes.dotBox}>
       <Box
         w="var(--mantine-spacing-xs)"
         h="var(--mantine-spacing-xs)"
-        style={{
-          borderRadius: '50%',
-          background: slot === null ? 'transparent' : deptColour(slot),
-          border: slot === null ? '1.5px dashed var(--credo-border-strong)' : undefined,
-        }}
+        bg={slot === null ? 'transparent' : deptColour(slot)}
+        className={slot === null ? `${classes.dot} ${classes.ring}` : classes.dot}
       />
     </Box>
   );
@@ -160,11 +156,11 @@ export function FirstSetupForm({
   );
 
   const removedWords = draft.removed && (
-    <Text size="sm" c="dimmed">
+    <Caption>
       {draft.removed.row.name.trim() === ''
         ? t('firstSetup.removedNoName')
         : t('firstSetup.removed', { name: draft.removed.row.name.trim() })}
-    </Text>
+    </Caption>
   );
   const undoAct = (
     <ActionButton meaning="quiet" disabled={locked} onClick={() => onDraft(undo(draft))}>
@@ -177,9 +173,8 @@ export function FirstSetupForm({
       key="undo"
       justify="space-between"
       wrap="nowrap"
-      mih={66}
       py="xs"
-      style={{ borderBottom: 'var(--credo-bar-line)' }}
+      className={`${classes.lined} ${classes.undone}`}
     >
       {removedWords}
       {undoAct}
@@ -214,24 +209,22 @@ export function FirstSetupForm({
   );
 
   const none = draft.rows.length === 0 && (
-    <Text size="sm" c="dimmed" py="sm">
-      {t('firstSetup.noDepartments')}
-    </Text>
+    <Box py="sm">
+      <Placeholder>{t('firstSetup.noDepartments')}</Placeholder>
+    </Box>
   );
 
   const stacked = withUndo(
     draft.rows,
     (row) => (
-      <Stack gap="xs" py="sm" style={{ borderBottom: 'var(--credo-bar-line)' }}>
+      <Stack gap="xs" py="sm" className={classes.lined}>
         <Group wrap="nowrap" align="flex-start" gap="xs">
           <Dot slot={dots[row.key]} />
           {nameBox(row.key, row.name)}
           {remove(row.key)}
         </Group>
         <Group justify="space-between" wrap="nowrap" pl="md">
-          <Text size="sm" c="dimmed">
-            {t('firstSetup.number')}
-          </Text>
+          <Caption>{t('firstSetup.number')}</Caption>
           {countBox(row.key, row.count)}
         </Group>
       </Stack>
@@ -324,18 +317,16 @@ export function FirstSetupForm({
             if (figures !== '') onDraft(setDigits(draft, Number(figures)));
           }}
           onBlur={() => setTypedDigits(null)}
-          w={120}
+          w={WIDTHS.digits}
         />
       </Group>
       {read.codes && (
         <Stack gap={0}>
-          <Text size="sm" c="dimmed">
-            {t('firstSetup.exampleYou', { code: read.codes.owner })}
-          </Text>
+          <Caption>{t('firstSetup.exampleYou', { code: read.codes.owner })}</Caption>
           {read.codes.first && (
-            <Text size="sm" c="dimmed">
+            <Caption>
               {t('firstSetup.exampleStaff', { first: read.codes.first, last: read.codes.last })}
-            </Text>
+            </Caption>
           )}
         </Stack>
       )}

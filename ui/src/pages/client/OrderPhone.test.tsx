@@ -65,6 +65,11 @@ const cancelIsLast = (name: string = vi.orders.cancelOrder) =>
   );
 /** A tab's press, named by its title. */
 const tab = (title: string) => screen.findByRole('tab', { name: title });
+/** On a phone a section of the information tab is a closed fold: a press on its title opens it (left alone where it is open). */
+const openFold = async (name: string) => {
+  const press = await screen.findByRole('button', { name });
+  if (press.getAttribute('aria-expanded') === 'false') await user.click(press);
+};
 const panel = () => screen.getByRole('tabpanel');
 /** The order read as the api gives it, then changed by `change`. */
 const changing = (change: (doc: OrderDoc) => OrderDoc) => (spied: Spied, original: Api) =>
@@ -144,6 +149,7 @@ describe('an order on a phone, read', () => {
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     await heading(sentToday.number);
 
+    await openFold(vi.orders.sentTitle);
     const request = await within(panel()).findByRole('link', {
       name: new RegExp(`^${sentToday.request!.number}`),
     });
@@ -632,10 +638,10 @@ describe('a draft on a phone', () => {
     await user.click(screen.getByRole('button', { name: vi.orders.saveDraft }));
 
     await waitFor(() => expect(drawn.api.saveOrder).toHaveBeenCalledOnce());
-    // the head's card and the information's customer row both name them
+    // the head's card names them, once: the information tab does not say them again
     expect(
       (await screen.findAllByRole('link', { name: new RegExp(`^${other.name}`) })).length,
-    ).toBeGreaterThan(1);
+    ).toBe(1);
     expect((await tab(vi.orders.tabInfo)).getAttribute('aria-selected')).toBe('true');
   });
 

@@ -943,8 +943,8 @@ describe('an order read', () => {
       // the legacy statuses call a confirmed order "New"
       screen.getAllByText('New').some((one) => one.closest('[data-status]')),
     ).toBe(true);
-    // the head's card and the information's customer row each name them
-    expect(screen.getAllByText(sentToday.customer.name)).toHaveLength(2);
+    // the head's card names them, once: the information tab does not say them again
+    expect(screen.getAllByText(sentToday.customer.name)).toHaveLength(1);
     // the head's customer line holds the phone with the address
     expect(document.body.textContent).toContain(sentToday.customer.extra['phone'] as string);
     const link = screen.getByRole('link', { name: new RegExp(sentToday.request!.number) });

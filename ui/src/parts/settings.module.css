@@ -4,6 +4,13 @@
   padding-top: var(--mantine-spacing-lg);
 }
 
+/* On a phone a folded section is a ruled row with its own line under it: the next folded one takes no hairline of its own and no gap (a fold after a plain section keeps the hairline). */
+.sections > [data-fold='true'] + [data-fold='true'] {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: calc(-1 * var(--mantine-spacing-lg));
+}
+
 /* A group with a preview: the form fills, and the preview stands beside it, sticky, where the page's own column is wide enough for both (45 rem: 280 px, and from 60 rem 300 px); below that it stands above the form, and on a phone it opens from the title row. The column's width is asked, never the window's: an open side menu narrows the column, and the form is never squeezed beside the preview. */
 .frame {
   container-type: inline-size;

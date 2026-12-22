@@ -34,8 +34,8 @@ import {
 } from '../rightsParent';
 import { PermissionEditor } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
-import { SettingsSection } from '../components/atoms/SettingsSection';
-import { NumberingFields } from '../components/molecules/NumberingFields';
+import { SettingsSection } from '../components/molecules/SettingsSection';
+import { NumberingFields, numberingTyped } from '../components/molecules/NumberingFields';
 import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
 import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
@@ -282,6 +282,7 @@ export function StaffForm({
   };
   const credo = staffConfig(setup).fields;
   const on = SWITCH_WORDS.filter(([key]) => credo[key]).map(([, word]) => t(word));
+  const typed = numberingTyped(fields);
   const departmentLayers = departments.map((draft) => draft.permissions);
 
   const same = sameWhateverTheKeyOrder;
@@ -387,7 +388,19 @@ export function StaffForm({
               </FormMessage>
             </SettingsSection>
           )}
-          <SettingsSection title={t('setup.departments')} split>
+          <SettingsSection
+            title={t('setup.departments')}
+            split
+            fold={{
+              line: t(
+                departments.length === 1 ? 'setup.foldDepartmentsOne' : 'setup.foldDepartments',
+                {
+                  count: departments.length,
+                },
+              ),
+              opens: namesHeldTwice(departments).length > 0,
+            }}
+          >
             <UnitList
               kind="departments"
               drafts={departments}
@@ -400,7 +413,16 @@ export function StaffForm({
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.positions')} split>
+          <SettingsSection
+            title={t('setup.positions')}
+            split
+            fold={{
+              line: t(positions.length === 1 ? 'setup.foldPositionsOne' : 'setup.foldPositions', {
+                count: positions.length,
+              }),
+              opens: namesHeldTwice(positions).length > 0,
+            }}
+          >
             <UnitList
               kind="positions"
               drafts={positions}
@@ -413,7 +435,17 @@ export function StaffForm({
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.ownTitle')} id="own" split>
+          <SettingsSection
+            title={t('setup.ownTitle')}
+            id="own"
+            split
+            fold={{
+              line: t(fields.own.length === 1 ? 'setup.foldFieldsOne' : 'setup.foldFields', {
+                count: fields.own.length,
+              }),
+              opens: outcome === 'invalidFields',
+            }}
+          >
             <OwnFieldsEditor
               fields={fields.own}
               kinds={STAFF_FIELD_KINDS}
@@ -423,7 +455,16 @@ export function StaffForm({
               onOpen={setOpen}
             />
           </SettingsSection>
-          <SettingsSection title={t('setup.numberingTitle')} split>
+          <SettingsSection
+            title={t('setup.numberingTitle')}
+            split
+            fold={{
+              line: typed.success
+                ? t('setup.numberingExample', { code: nextCode(typed.data, []) })
+                : t('setup.numberingInvalid'),
+              opens: outcome === 'invalidNumbering',
+            }}
+          >
             <NumberingFields
               value={fields}
               onChange={({ prefix, digits }) => setFields({ ...fields, prefix, digits })}

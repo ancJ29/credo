@@ -1,7 +1,7 @@
 import type { StaffSwitches, StaffSwitchesReply } from '@credo/shared';
 import { Checkbox, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { SettingsSection } from '../../components/atoms/SettingsSection';
+import { SettingsSection } from '../../components/molecules/SettingsSection';
 import { TickGroup } from '../../components/molecules/TickGroup';
 import { companyAddress, STAFF_ROW, SWITCH_WORDS } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';

@@ -3,7 +3,7 @@ import { Checkbox, Select, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { LANGUAGE_NAMES } from '../i18n';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
 

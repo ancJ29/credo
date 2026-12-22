@@ -1,0 +1,20 @@
+/* A ruled row a line: a rule above each, the name over its grey line at the start, the figure at the end. */
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: var(--mantine-spacing-sm);
+  border-top: 1px solid var(--credo-border);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.figure {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

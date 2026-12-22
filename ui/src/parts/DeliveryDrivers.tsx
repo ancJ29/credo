@@ -11,7 +11,7 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';

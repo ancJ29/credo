@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { type PageProps, refusal } from '../../page';
 import { waitWords } from '../waitWords';
 import { ActionButton } from '../../components/atoms/ActionButton';
-import { SettingsSection } from '../../components/atoms/SettingsSection';
+import { SettingsSection } from '../../components/molecules/SettingsSection';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { usePhone } from '../../usePhone';
 import { OwnHead } from '../../parts/OwnHead';

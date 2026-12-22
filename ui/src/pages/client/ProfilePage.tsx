@@ -8,7 +8,7 @@ import {
   type SignInMethodsReply,
   staffConfig,
 } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import {
   IconFingerprint,
   IconHistory,
@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ActList } from '../../components/atoms/ActList';
 import { ActionButton } from '../../components/atoms/ActionButton';
+import { Caption } from '../../components/atoms/Caption';
 import { Placeholder } from '../../components/atoms/Placeholder';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { type QuickAct, QuickActs } from '../../components/atoms/QuickActs';
@@ -30,7 +31,7 @@ import { FormMessage } from '../../components/molecules/FormMessage';
 import { DetailField } from '../../components/molecules/DetailField';
 import { RecordActs } from '../../components/molecules/RecordActs';
 import type { RecordCard } from '../../components/organisms/PageHeader';
-import { SectionCard } from '../../components/organisms/SectionCard';
+import { RecordSections, SectionCard } from '../../components/organisms/SectionCard';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { ApiError } from '../../api';
 import { dayOf } from '../../day';
@@ -171,22 +172,6 @@ export function ProfilePage({
   const basics =
     employee && setup
       ? [
-          ...(unit.department
-            ? [
-                {
-                  label: t('person.department'),
-                  node: (
-                    <UnitWords
-                      department={unit.department}
-                      slot={unit.slot}
-                      locked={unit.locked}
-                      noneHidden
-                    />
-                  ),
-                },
-              ]
-            : []),
-          { label: t('person.position'), value: unit.position ?? '' },
           { label: t('person.shortName'), value: short },
           { label: t('person.phone'), value: phoneShown(phoneOf(employee)) },
           {
@@ -197,7 +182,7 @@ export function ProfilePage({
             label: field.label[language],
             value: ownValueShown(field, employee.extra[field.key], language),
           })),
-        ].filter((fact) => ('node' in fact ? true : fact.value !== ''))
+        ].filter((fact) => fact.value !== '')
       : [];
   const mail = methods?.email !== false && fields?.email ? (employee?.email ?? '') : '';
   const signedBy = doc?.signIn.name ?? (user.root ? ROOT_NAME : '');
@@ -235,6 +220,8 @@ export function ProfilePage({
         ]
       : []),
   ];
+  // The fold's grey line is the first fact the section shows.
+  const signInLine = (methods?.code !== false && signedBy) || mail || passwordWords || undefined;
   const hint = user.root && methods?.ownerPhone === true && methods.code && signedBy;
   const personal =
     employee && fields && seesPersonal(user, fields)
@@ -278,38 +265,48 @@ export function ProfilePage({
       </Stack>
     );
   } else if (recent.status === 'loading' || copy.status === 'loading') {
-    recentBody = <Text c="dimmed">{t('common.loading')}</Text>;
+    recentBody = <Caption>{t('common.loading')}</Caption>;
   } else if (lines.length === 0) {
-    recentBody = <Text c="dimmed">{t('history.empty')}</Text>;
+    recentBody = <Caption>{t('history.empty')}</Caption>;
   } else {
     recentBody = (
       <ActList acts={rowsOf(lines, nameOf, { ref: refTo, person: mayOpen(user, 'staff') })} />
     );
   }
+  // The newest act's day is the history fold's grey line.
+  const newest = lines.reduce((best, line) => Math.max(best, Date.parse(line.at)), -Infinity);
   const recentCard = (
-    <SectionCard record icon={<IconHistory size={ICON_SIZES.inline} />} title={t('user.recent')}>
+    <SectionCard
+      record
+      fold="recent"
+      line={lines.length > 0 ? dayOf(newest, language) : ''}
+      icon={<IconHistory size={ICON_SIZES.inline} />}
+      title={t('user.recent')}
+    >
       {recentBody}
     </SectionCard>
   );
 
   const basicCard = basics.length > 0 && (
-    <SectionCard record icon={<IconUser size={ICON_SIZES.inline} />} title={t('person.basic')}>
+    <SectionCard
+      record
+      fold="basic"
+      line={basics[0]?.value}
+      icon={<IconUser size={ICON_SIZES.inline} />}
+      title={t('person.basic')}
+    >
       <FieldPair>
-        {basics.map((fact) =>
-          'node' in fact ? (
-            <DetailField key={fact.label} label={fact.label}>
-              {fact.node}
-            </DetailField>
-          ) : (
-            <DetailField key={fact.label} label={fact.label} value={fact.value} />
-          ),
-        )}
+        {basics.map((fact) => (
+          <DetailField key={fact.label} label={fact.label} value={fact.value} />
+        ))}
       </FieldPair>
     </SectionCard>
   );
   const signInCard = signIn.length > 0 && (
     <SectionCard
       record
+      fold="signIn"
+      line={signInLine}
       icon={<IconLogin size={ICON_SIZES.inline} />}
       title={t('person.tab.signIn')}
     >
@@ -319,12 +316,17 @@ export function ProfilePage({
             <DetailField key={label} label={label} value={value} />
           ))}
         </FieldPair>
-        {hint && <Text c="dimmed">{t('auth.ownerHint')}</Text>}
+        {hint && <Caption>{t('auth.ownerHint')}</Caption>}
       </Stack>
     </SectionCard>
   );
   const personalCard = personal.length > 0 && (
-    <SectionCard record icon={<IconId size={ICON_SIZES.inline} />} title={t('fields.personalCard')}>
+    <SectionCard
+      record
+      fold="personal"
+      icon={<IconId size={ICON_SIZES.inline} />}
+      title={t('fields.personalCard')}
+    >
       <Stack gap="md">
         {personal.map((pair) => (
           <FieldPair key={pair[0].label}>
@@ -350,12 +352,14 @@ export function ProfilePage({
     >
       {phone && <QuickActs label={t('user.profileActs')} acts={acts} />}
       {phone ? (
-        <Stack gap={0}>
-          {basicCard}
-          {signInCard}
-          {personalCard}
-          {recentCard}
-        </Stack>
+        <RecordSections editing={false} nothing={t('person.nothingYet')}>
+          <Stack gap={0}>
+            {basicCard}
+            {signInCard}
+            {personalCard}
+            {recentCard}
+          </Stack>
+        </RecordSections>
       ) : (
         <DetailColumns
           main={

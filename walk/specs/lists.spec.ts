@@ -161,6 +161,10 @@ async function walk(page: Page, language: Language, width: number) {
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** A record is read first at every width and its "Sửa" opens the boxes; a phone reads it folded. */
   const phone = width < WIDTHS.tablet;
+  /** An edited record's sections stay folded on a phone: a press on the title opens the one whose box is changed. */
+  const unfold = async (title: string) => {
+    if (phone) await press(title);
+  };
   /** An import is a PC's act (since 11-30): below 1200 its address shows a note and the way back, and only the PC reads, previews and saves a file. */
   const pc = width >= WIDTHS.pc;
   const pcOnlyNote = (kind: 'customers' | 'products') =>
@@ -314,6 +318,7 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByRole('heading', { level: 3, name: words.lists.products.note }),
   ).toHaveCount(0);
   await press(words.person.edit);
+  await unfold(words.lists.products.note);
   await expect(page.getByRole('textbox', { name: words.lists.products.note })).toHaveValue('');
   await at('lists-13-product-no-note');
 
@@ -321,6 +326,7 @@ async function walk(page: Page, language: Language, width: number) {
   await openCustomer(PLAIN_CUSTOMER.name);
   await expect(title(PLAIN_CUSTOMER.name)).toBeVisible();
   await press(words.person.edit);
+  await unfold(words.lists.customers.note);
   await page.getByRole('textbox', { name: words.lists.customers.note }).fill(NOTE_WRITTEN);
   await press(words.settings.save);
   await expect(page.getByRole('status')).toHaveText(words.lists.customers.saved);
@@ -331,6 +337,7 @@ async function walk(page: Page, language: Language, width: number) {
   await openCustomer(NOTED_CUSTOMER.name, 'saveCustomer:409');
   await expect(title(NOTED_CUSTOMER.name)).toBeVisible();
   await press(words.person.edit);
+  await unfold(words.lists.customers.contacts);
   await page.getByRole('textbox', { name: exactly(words.lists.columns.phone) }).fill(NEW_PHONE);
   if (FULL()) await someoneSavesFirst(page, 'customers', NOTED_CUSTOMER.code);
   await press(words.settings.save);
@@ -341,6 +348,7 @@ async function walk(page: Page, language: Language, width: number) {
   await openProduct(PLAIN_PRODUCT.name);
   await expect(title(PLAIN_PRODUCT.name)).toBeVisible();
   await press(words.person.edit);
+  await unfold(words.lists.products.unitPrice);
   await page.getByRole('textbox', { name: priceLabel }).fill(NEW_PRICE);
   await press(words.settings.save);
   await expect(page.getByRole('status')).toHaveText(words.lists.products.saved);
@@ -350,6 +358,7 @@ async function walk(page: Page, language: Language, width: number) {
   await openProduct(NOTED_PRODUCT.name, 'saveProduct:409');
   await expect(title(NOTED_PRODUCT.name)).toBeVisible();
   await press(words.person.edit);
+  await unfold(words.lists.products.unitPrice);
   await page.getByRole('textbox', { name: priceLabel }).fill(NEW_PRICE);
   if (FULL()) await someoneSavesFirst(page, 'products', NOTED_PRODUCT.code);
   await press(words.settings.save);

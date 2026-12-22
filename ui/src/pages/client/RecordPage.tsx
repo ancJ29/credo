@@ -186,6 +186,7 @@ function Record<D extends { v: string }, V>({
         />
         <RecordSections
           editing={editing}
+          foldEditing={onPhone}
           keptOpen={onPhone && !editing ? record.keptOpen : []}
           nothing={t('person.nothingYet')}
         >
