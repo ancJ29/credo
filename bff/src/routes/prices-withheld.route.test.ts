@@ -18,6 +18,7 @@ type Call = Parameters<typeof docsIn>[0];
 /** The products as a call is sent them. */
 const productsOf = async (call: Call) => (await docsIn(call, 'products')) as ProductDoc[];
 import { DAY, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
+import { newId } from '../ids';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -122,6 +123,65 @@ describe('Who may not see prices is sent none, by every copy and every answer', 
     expect(stale.statusCode).toBe(409);
     expect(hasMoney(stale.json())).toBe(false);
     expect((await w.storedOrder(answer.record.id)).total).toBe(10 * 95000 + 2 * 320000);
+  });
+
+  it('sends who sees no price the payment state of each order and no sum, in the day’s list, a write’s answer and the minute’s ask, while the office is sent the sums as ever', async () => {
+    const { w, clerk } = await pricedTenant();
+    const cashier = await w.t.staff('CASHIER', {
+      department: { ...OFFICE_RIGHTS, 'payments.canEdit': true },
+    });
+    const pay = (id: string, amount: number) =>
+      cashier.call.send('POST', orderRoutes.payments(id), {
+        id: newId(),
+        amount,
+        day: DAY,
+        method: 'cash',
+      });
+    const total = 10 * 95000 + 2 * 320000;
+    const draft = await w.made();
+    const unpaid = await w.confirmed(await w.made());
+    const partial = await w.confirmed(await w.made());
+    const paid = await w.confirmed(await w.made());
+    expect((await pay(partial.record.id, 500_000)).statusCode).toBe(200);
+    const closing = await pay(paid.record.id, total);
+    expect(closing.statusCode).toBe(200);
+
+    const states = (docs: { record: { id: string; paid?: string } }[]) =>
+      Object.fromEntries(docs.map(({ record }) => [record.id, record.paid]));
+    const expected = {
+      [draft.record.id]: undefined,
+      [unpaid.record.id]: 'unpaid',
+      [partial.record.id]: 'partial',
+      [paid.record.id]: 'paid',
+    };
+    const day = await w.ordersOn(DAY, clerk.call);
+    expect(hasMoney(day)).toBe(false);
+    expect(states(day.records)).toEqual(expected);
+    // the minute's ask sends the same
+    const ask = await clerk.call.get(copyRoute(dayCopy('orders', DAY)));
+    expect(hasMoney(ask.json())).toBe(false);
+    expect(states(ask.json<{ data: typeof day }>().data.records)).toEqual(expected);
+    // a write's answer to a cashier who sees no price: the state it makes, and no sum
+    const blind = await w.t.staff('BLIND', {
+      department: { ...NO_PRICES, 'payments.canEdit': true },
+    });
+    const part = await blind.call.send('POST', orderRoutes.payments(unpaid.record.id), {
+      id: newId(),
+      amount: 1000,
+      day: DAY,
+      method: 'cash',
+    });
+    expect(part.statusCode).toBe(200);
+    expect(hasMoney(part.json())).toBe(false);
+    expect(savedOrderSchema.parse(part.json()).record.paid).toBe('partial');
+    // the store keeps the sums, and the office is sent them and no state of its own
+    expect((await w.storedOrder(partial.record.id)).payments).toHaveLength(1);
+    expect((await w.storedOrder(partial.record.id)) as object).not.toHaveProperty('paid');
+    const office = await w.ordersOn(DAY, w.office.call);
+    expect(
+      office.records.find(({ record }) => record.id === partial.record.id)?.record,
+    ).toMatchObject({ payments: [{ amount: 500_000 }] });
+    expect(JSON.stringify(office)).not.toContain('"paid"');
   });
 
   it('sends a driver the total of a delivery and no price of its lines, under a version that says so', async () => {

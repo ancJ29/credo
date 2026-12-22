@@ -332,4 +332,16 @@ describe('the orders’ payment filter', () => {
     expect(keeps(paid('draft', 0), { payment: ['unpaid'] })).toBe(false);
     expect(keeps(paid('draft', 0), {})).toBe(true);
   });
+
+  it('keeps by the state an order was sent in place of its sums, and never an order sent with none', () => {
+    const sent = (paidState?: 'unpaid' | 'partial' | 'paid') =>
+      ({
+        state: 'draft',
+        request: null,
+        ...(paidState && { paid: paidState }),
+      }) as unknown as Order;
+    expect(keeps(sent('partial'), { payment: ['partial'] })).toBe(true);
+    expect(keeps(sent('partial'), { payment: ['unpaid', 'paid'] })).toBe(false);
+    expect(keeps(sent(), { payment: ['unpaid'] })).toBe(false);
+  });
 });

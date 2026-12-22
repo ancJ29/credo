@@ -15,7 +15,9 @@ import {
   goneProduct,
   newestOrdersFirst,
   ORDER_LIST_DAYS,
+  paymentShown,
   paymentStateOf,
+  withheldFrom,
   type OrderDoc,
   phoneShown,
   madeOn,
@@ -351,6 +353,45 @@ describe('the orders list on a phone', () => {
           .replace('{{count}}', String(rest.filter((order) => order.day === one).length)),
       ),
     ]);
+  });
+
+  it('shows who sees no price the payment state of each order, in the payment column, its filter and a phone row, with no total and no sum', async () => {
+    const noPrices = (spied: Spied, original: Api) => {
+      spied.me.mockResolvedValue({
+        user: { name: 'Kho', root: false, permissions: { 'orders.canView': true } },
+      });
+      spied.ordersCopy.mockImplementation(async (...asked) =>
+        withheldFrom(await original.ordersCopy(...asked), 'none'),
+      );
+    };
+    const stateWord = (one: (typeof DEMO_ORDERS)[number]) =>
+      paymentShown(one) ? words.payments.state[paymentStateOf(one)] : '';
+    atWidth('wide');
+    const wide = openApp('/orders', { as: LAN, override: noPrices });
+    await heading(words.nav.orders);
+    await screen.findAllByRole('row');
+    expect(rows()[0]).toEqual([
+      words.orders.number,
+      words.orders.day,
+      words.orders.customer,
+      words.orders.stateHeading,
+      words.payments.title,
+      words.orders.driver,
+    ]);
+    const column = rows()
+      .slice(1)
+      .map((row) => [row[0], row[4]]);
+    expect(column.sort()).toEqual(DEMO_ORDERS.map((one) => [one.number, stateWord(one)]).sort());
+    expect(column.some(([, word]) => word === words.payments.state.partial)).toBe(true);
+    expect(screen.getByRole('table').textContent).not.toMatch(/\d\.\d{3}/);
+    wide.unmount();
+
+    atWidth('phone');
+    openApp('/orders', { as: LAN, override: noPrices });
+    const part = DEMO_ORDERS.find((one) => paymentShown(one) && paymentStateOf(one) === 'partial')!;
+    const row = await phoneRow(part.number);
+    expect(row.textContent).toContain(words.payments.state.partial);
+    expect(row.textContent).not.toContain(money(part.total!));
   });
 
   it('an order’s row says its total and, once sent, its driver; never its day', async () => {
