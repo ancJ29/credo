@@ -237,13 +237,14 @@ function BarControl({ filter, narrow }: { filter: StaffFilter; narrow: Narrow })
   );
 }
 
-/** Where each filter sits in the bar: the status in the row; the department and the position in the row from a PC's width and in "Thêm" below it, where a tablet's row has no room; a company's own choice in "Thêm"; the rest have no place but a heading. */
+/** Where each filter sits in the bar: the status in the row; the department in the row from a PC's width and in "Thêm" below it, where a tablet's row has no room; the position and a company's own choice in "Thêm" at every width, so a PC's row stays one line with "Cột" and the clear icon on it; the rest have no place but a heading. */
 const ROW = { status: 'always', unit: 'wide', choice: 'never', text: null, formula: null } as const;
+const rowOf = ({ by, key }: StaffFilter) => (key === 'position' ? 'never' : ROW[by]);
 
 /** The bar's filters. From a PC's width (`wide`) the table's headings hold the filters of the company's own fields, and the bar none of them. */
 export const barFilters = (filters: StaffFilter[], wide: boolean, narrow: Narrow): BarFilter[] =>
   filters.flatMap((filter) => {
-    const row = ROW[filter.by];
+    const row = rowOf(filter);
     if (row === null || (wide && filter.own)) return [];
     const { key, label, set } = filter;
     return [{ key, label, set, row, control: <BarControl filter={filter} narrow={narrow} /> }];

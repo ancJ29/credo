@@ -44,6 +44,16 @@ vi.mock('../../photo', () => ({
  * `delay: 0` hands control back to the loop after every key and click, which a loaded machine
  * stretches; the events themselves, and what the page does with them, are the same. */
 const user = userEvent.setup({ delay: null });
+/** The position's select: behind "Thêm" at every width, so the popover is opened first (where it is not already). */
+const positionSelect = async () => {
+  if (!screen.queryByRole('dialog'))
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.staff.filterMore}( \\(|$)`) }),
+    );
+  return within(await screen.findByRole('dialog')).getByRole<HTMLInputElement>('combobox', {
+    name: words.staff.filterPosition,
+  });
+};
 
 const PHOTO = Object.values(DEMO_PHOTOS)[0];
 const menu = () => within(screen.getAllByRole('navigation', { name: words.nav.menu })[0]);
@@ -983,18 +993,10 @@ describe('search and filters', () => {
 
     await choose(user, screen.getByRole('combobox', { name: words.staff.filterDepartment }), 'Kho');
     expect(names()).toEqual(['Phạm Quốc Bảo', 'Lê Minh Châu']);
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.staff.filterPosition }),
-      'Quản lý',
-    );
+    await choose(user, await positionSelect(), 'Quản lý');
     expect(names()).toEqual(['Lê Minh Châu']);
     // people who left show with the status All, inside the others
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.staff.filterPosition }),
-      'Nhân viên',
-    );
+    await choose(user, await positionSelect(), 'Nhân viên');
     await choose(
       user,
       screen.getByRole('combobox', { name: words.staff.status }),
@@ -1006,11 +1008,7 @@ describe('search and filters', () => {
       screen.getByRole('combobox', { name: words.staff.filterDepartment }),
       words.staff.filterAllDepartments,
     );
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.staff.filterPosition }),
-      words.staff.filterAllPositions,
-    );
+    await choose(user, await positionSelect(), words.staff.filterAllPositions);
     await choose(
       user,
       screen.getByRole('combobox', { name: words.staff.status }),
@@ -1265,11 +1263,7 @@ describe('the list and its address', () => {
   it('A search or a filter replaces the address, so back leaves the list and does not step through its narrowings', async () => {
     appAt('/settings/staff', '/staff');
     await user.type(await screen.findByLabelText(words.staff.search), 'lan');
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.staff.filterPosition }),
-      'Quản lý',
-    );
+    await choose(user, await positionSelect(), 'Quản lý');
     await waitFor(() => expect(address()).toContain('{"q":"lan","p":"'));
 
     await user.click(screen.getByRole('button', { name: 'history back' }));
@@ -1307,7 +1301,7 @@ describe('the list and its address', () => {
     );
     const search = await screen.findByLabelText<HTMLInputElement>(words.staff.search);
     await screen.findAllByText('Nguyễn Thị Lan');
-    const position = screen.getByRole('combobox', { name: words.staff.filterPosition });
+    const position = await positionSelect();
     const manager = DEMO_STAFF_SETUP.positions[0].id;
     // the drop-down is pressed open first, as a person does; its option is then pressed in the same turn as the typing
     await user.click(position);
