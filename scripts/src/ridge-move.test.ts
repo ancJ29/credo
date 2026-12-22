@@ -30,7 +30,7 @@ const MARKS = {
 /** A service of its own holding the first demo copy's company, its line carrying `mark`, and the
  * terminal's commands run over it. `source` is the same service, handed as the copy-company's
  * source. Everything the commands could write is listed before and after by `everything`. */
-async function moving(form: keyof typeof MARKS, code: string = allCopies()[0].code) {
+async function moving(form: keyof typeof MARKS | 'none', code: string = allCopies()[0].code) {
   const tenant = await freshTenant(cs);
   const target = await freshTenant(cs);
   const first = { code, company: allCopies()[0].company };
@@ -43,7 +43,7 @@ async function moving(form: keyof typeof MARKS, code: string = allCopies()[0].co
   const line = await tenant.client.getRecord(recordKeys.client(first.code));
   await tenant.client.putRecord(
     recordKeys.client(first.code),
-    { ...(line!.data as object), move: MARKS[form] },
+    { ...(line!.data as object), move: form === 'none' ? undefined : MARKS[form] },
     line!.tag,
   );
   const env = {
@@ -93,6 +93,7 @@ async function moving(form: keyof typeof MARKS, code: string = allCopies()[0].co
     run,
     everything,
     toTarget,
+    env,
   };
 }
 
@@ -142,3 +143,80 @@ describe.each(['copying', 'sweeping'] as const)(
     });
   },
 );
+
+describe('hold-company: the restore holds a company with the move mark and lets it go', () => {
+  const marked = async (t: Awaited<ReturnType<typeof moving>>) =>
+    ((await t.store.getRecord(recordKeys.client(t.code)))!.data as { move?: unknown }).move;
+
+  it('on marks the line copying to the box restore, off removes that mark and nothing else', async () => {
+    const t = await moving('none');
+    expect(await t.run(['hold-company', t.code, 'on'])).toMatchObject({
+      status: 0,
+      out: [`${t.code} held`],
+    });
+    expect(await marked(t)).toEqual({
+      form: 'copying',
+      to: 'restore',
+      markedAt: Date.UTC(2026, 9, 30, 6, 0, 0),
+    });
+    expect(await t.run(['hold-company', t.code, 'off'])).toMatchObject({
+      status: 0,
+      out: [`${t.code} released`],
+    });
+    expect(await marked(t)).toBeUndefined();
+  });
+
+  it('off on a line with no mark, or with a move of its own, writes nothing', async () => {
+    const free = await moving('none');
+    expect(await free.run(['hold-company', free.code, 'off'])).toMatchObject({
+      status: 0,
+      out: [`${free.code} holds no restore mark`],
+    });
+    const moves = await moving('copying');
+    const before = await moves.everything(moves.store);
+    expect(await moves.run(['hold-company', moves.code, 'off'])).toMatchObject({ status: 0 });
+    expect(await moves.everything(moves.store)).toEqual(before);
+  });
+
+  it('on refuses a line that is moving, an unknown company and a wrong usage', async () => {
+    const t = await moving('sweeping');
+    const before = await t.everything(t.store);
+    expect(await t.run(['hold-company', t.code, 'on'])).toMatchObject({
+      status: 2,
+      err: [`error: ${t.code}'s line is moving to another box: nothing was written`],
+    });
+    expect(await t.everything(t.store)).toEqual(before);
+    expect(await t.run(['hold-company', 'nobody-here', 'on'])).toMatchObject({
+      status: 2,
+      err: ['error: nobody-here is not on this service'],
+    });
+    expect((await t.run(['hold-company', t.code, 'maybe'])).status).toBe(2);
+    expect((await t.run(['hold-company', t.code, 'on', 'extra'])).status).toBe(2);
+  });
+
+  it('a line changed under the mark stops with nothing written', async () => {
+    const t = await moving('none');
+    const key = recordKeys.client(t.code);
+    let raced = false;
+    const racing: typeof fetch = async (input, init) => {
+      if (!raced && init?.method !== undefined && init.method !== 'GET') {
+        raced = true;
+        const now = await t.store.getRecord(key);
+        await t.store.putRecord(key, { ...(now!.data as object), name: 'Changed' }, now!.tag);
+      }
+      return fetch(input, init);
+    };
+    const lines = { err: [] as string[] };
+    const status = await runRidge(['hold-company', t.code, 'on'], t.env, {
+      out: () => undefined,
+      show: () => undefined,
+      err: (text) => lines.err.push(text),
+      fetch: racing,
+    });
+    expect(status).toBe(1);
+    expect(lines.err).toEqual([
+      `error: ${t.code}'s line changed while it was being marked: nothing was written`,
+    ]);
+    expect(await marked(t)).toBeUndefined();
+  });
+});
