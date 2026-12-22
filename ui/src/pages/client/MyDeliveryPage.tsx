@@ -4,31 +4,28 @@ import {
   dayCopy,
   type DeliveryDoc,
   filedKindOf,
-  type FlowColour,
   type Language,
   madeOn,
   photoAddressRequestOf,
   type PhotoSource,
   PROOF_MAX,
 } from '@credo/shared';
-import { Button, Group, Radio, Stack, Text } from '@mantine/core';
+import { Radio, Stack } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconArrowLeft,
   IconCamera,
   IconCheck,
-  IconChevronDown,
-  IconChevronUp,
   IconCircleX,
   IconCopy,
   IconList,
   IconRefresh,
-  IconX,
 } from '@tabler/icons-react';
-import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
+import { Text } from '@mantine/core';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
@@ -47,18 +44,18 @@ import { useSave } from '../../useSave';
 import { beganLookup, beganRead, placeBy, wordsBy } from '../../photo';
 import { stampLines } from '../../stamp';
 import type { Picture, PlaceReading } from '../../photoTypes';
-import {
-  CAMERA_QUERY,
-  flowTone,
-  ICON_SIZES,
-  STATUS_BUTTON,
-  WIDTHS,
-} from '../../design-system/tokens';
+import { CAMERA_QUERY, ICON_SIZES, TYPE, WIDTHS } from '../../design-system/tokens';
+import { BarPress } from '../../components/atoms/BarPress';
+import { OpenPress } from '../../components/atoms/OpenPress';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import type { MenuAct } from '../../components/atoms/ActionMenu';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
+import { AmountBox } from '../../components/atoms/AmountBox';
+import { ChoiceCard } from '../../components/molecules/ChoiceCard';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { HeldPhotos } from '../../components/atoms/HeldPhotos';
+import { LineRows } from '../../components/atoms/LineRows';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
 import { SaveMessage } from '../../components/organisms/SaveMessage';
@@ -264,7 +261,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   };
   const back = (
     <Link to="/my-deliveries" className={classes.back} aria-label={t('myDeliveries.back')}>
-      <IconArrowLeft size={22} aria-hidden />
+      <IconArrowLeft size={ICON_SIZES.bar} aria-hidden />
     </Link>
   );
   const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
@@ -371,62 +368,23 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   capture="environment"
                   aria-label={t('myDeliveries.photoField')}
                   tabIndex={-1}
-                  style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+                  className={classes.file}
                   onChange={(event) => void choose(event.currentTarget.files?.[0])}
                 />
                 {problem === 'unusable' && (
                   <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
                 )}
                 {photo !== null && (
-                  <>
-                    <div className={classes.shown}>
-                      <img
-                        className={classes.photo}
-                        src={photo.picture}
-                        alt={t('myDeliveries.photoAlt')}
-                      />
-                      <button
-                        type="button"
-                        className={classes.remove}
-                        aria-label={t('myDeliveries.removePhoto')}
-                        onClick={() => remove(photo.id)}
-                      >
-                        <IconX size={20} aria-hidden />
-                      </button>
-                    </div>
-                    {photos.length > 1 && (
-                      <div className={classes.thumbs}>
-                        {photos.map(
-                          (one, at) =>
-                            one.id !== photo.id && (
-                              <div key={one.id} className={classes.thumb}>
-                                <button
-                                  type="button"
-                                  className={classes.thumbShow}
-                                  onClick={() => setChosen(one.id)}
-                                >
-                                  <img
-                                    src={one.picture}
-                                    alt={t('myDeliveries.photoThumb', { n: at + 1 })}
-                                  />
-                                </button>
-                                <button
-                                  type="button"
-                                  className={classes.thumbRemove}
-                                  aria-label={t('myDeliveries.removePhoto')}
-                                  onClick={() => remove(one.id)}
-                                >
-                                  <IconX size={16} aria-hidden />
-                                </button>
-                              </div>
-                            ),
-                        )}
-                      </div>
-                    )}
-                    <p className={classes.caption}>
-                      {`${t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })} · ${t('myDeliveries.photoReview')}`}
-                    </p>
-                  </>
+                  <HeldPhotos
+                    photos={photos}
+                    shown={photo}
+                    onShow={setChosen}
+                    onRemove={remove}
+                    alt={t('myDeliveries.photoAlt')}
+                    thumb={(n) => t('myDeliveries.photoThumb', { n })}
+                    remove={t('myDeliveries.removePhoto')}
+                    caption={`${t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })} · ${t('myDeliveries.photoReview')}`}
+                  />
                 )}
                 {movedTo !== null && (
                   <FormMessage kind="warning">
@@ -444,7 +402,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       state="cancelled"
                       colour={undefined}
                       icon={undefined}
-                      glyph={<IconAlertTriangle size={18} aria-hidden />}
+                      glyph={<IconAlertTriangle size={ICON_SIZES.button} aria-hidden />}
                       title={t('myDeliveries.unsent')}
                       line={t('myDeliveries.unsentText')}
                       role="alert"
@@ -462,36 +420,27 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               )}
             </FilledCustomer>
             {request.total !== undefined && (
-              <div className={classes.collect}>
-                <span className={classes.collectLabel}>{t('myDeliveries.collectLabel')}</span>
-                <span className={classes.collectAmount}>
-                  {request.total > 0 ? money(request.total) : t('myDeliveries.noCollect')}
-                </span>
-              </div>
+              <AmountBox
+                label={t('myDeliveries.collectLabel')}
+                amount={request.total > 0 ? money(request.total) : t('myDeliveries.noCollect')}
+              />
             )}
             {!failOpen && (
               <>
                 <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
-                <div className={classes.goods}>
-                  {request.lines.map((line) => (
-                    <div key={line.productId} className={classes.line}>
-                      <div>
-                        <span className={classes.lineName}>{line.name}</span>
-                        <span className={classes.lineCode}>
-                          {codes('products', { id: line.productId, code: line.code })}
-                        </span>
-                      </div>
-                      <span className={classes.lineQty}>
-                        {`${numberOf(line.quantity, language)} ${line.unit}`}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <LineRows
+                  rows={request.lines.map((line) => ({
+                    key: line.productId,
+                    name: line.name,
+                    line: codes('products', { id: line.productId, code: line.code }),
+                    figure: `${numberOf(line.quantity, language)} ${line.unit}`,
+                  }))}
+                />
                 {request.note !== undefined && (
-                  <div className={classes.office}>
-                    <p className={classes.officeTitle}>{t('myDeliveries.officeNote')}</p>
-                    <p className={classes.officeText}>{request.note}</p>
-                  </div>
+                  <Stack gap={2}>
+                    <Text {...TYPE.caption}>{t('myDeliveries.officeNote')}</Text>
+                    <Text>{request.note}</Text>
+                  </Stack>
                 )}
                 <DeliveryMoves
                   key={`moves:${doc!.v}`}
@@ -510,21 +459,14 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             )}
             {request.state === 'waiting' && (
               <>
-                <button
-                  type="button"
-                  className={classes.failRow}
-                  style={{ '--fail': flowTone('danger')?.solid } as CSSProperties}
-                  aria-expanded={failOpen}
-                  onClick={() => setFailOpen(!failOpen)}
+                <OpenPress
+                  stepColour="danger"
+                  icon={<IconCircleX size={ICON_SIZES.button} aria-hidden />}
+                  open={failOpen}
+                  onToggle={() => setFailOpen(!failOpen)}
                 >
-                  <IconCircleX size={18} aria-hidden />
-                  <span>{t('myDeliveries.fail')}</span>
-                  {failOpen ? (
-                    <IconChevronUp size={18} aria-hidden />
-                  ) : (
-                    <IconChevronDown size={18} aria-hidden />
-                  )}
-                </button>
+                  {t('myDeliveries.fail')}
+                </OpenPress>
                 {failOpen && (
                   <>
                     <Radio.Group
@@ -532,18 +474,15 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       value={reason}
                       onChange={setReason}
                     >
-                      <Stack gap={6}>
+                      <Stack gap="xs">
                         {reasons.map((one) => (
-                          <Radio.Card key={one} value={one} className={classes.reason}>
-                            <Group wrap="nowrap" gap="sm" align="center">
-                              <Radio.Indicator size={22} />
-                              <Text>{one}</Text>
-                            </Group>
-                          </Radio.Card>
+                          <ChoiceCard key={one} value={one} on={one === reason}>
+                            {one}
+                          </ChoiceCard>
                         ))}
                       </Stack>
                     </Radio.Group>
-                    <p className={classes.help}>{t('myDeliveries.failHelp')}</p>
+                    <Text {...TYPE.caption}>{t('myDeliveries.failHelp')}</Text>
                   </>
                 )}
                 <SaveMessage
@@ -582,53 +521,57 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {request.state !== 'waiting' ? (
               <>
                 {back}
-                <Press tone="main" to="/my-deliveries" icon={<IconList size={20} aria-hidden />}>
+                <BarPress
+                  tone="main"
+                  to="/my-deliveries"
+                  icon={<IconList size={ICON_SIZES.bar} aria-hidden />}
+                >
                   {t('myDeliveries.toList')}
-                </Press>
+                </BarPress>
               </>
             ) : failOpen ? (
               <>
                 {back}
-                <Press
+                <BarPress
                   tone="danger"
-                  icon={<IconCircleX size={20} aria-hidden />}
+                  icon={<IconCircleX size={ICON_SIZES.bar} aria-hidden />}
                   disabled={reason === '' || failing.busy}
                   onClick={() => void fail(doc!.v, reason)}
                 >
                   {t('myDeliveries.failMain')}
-                </Press>
+                </BarPress>
               </>
             ) : photos.length === 0 ? (
               <>
                 {back}
-                <Press
+                <BarPress
                   tone="main"
-                  icon={<IconCamera size={20} aria-hidden />}
+                  icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
                   onClick={takePicture}
                 >
                   {t('myDeliveries.deliver')}
-                </Press>
+                </BarPress>
               </>
             ) : (
               <>
                 {photos.length < PROOF_MAX && (
-                  <Press
+                  <BarPress
                     tone="plain"
-                    icon={<IconCamera size={20} aria-hidden />}
+                    icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
                     onClick={takePicture}
                     auto
                   >
                     {t('myDeliveries.addPhoto')}
-                  </Press>
+                  </BarPress>
                 )}
-                <Press
+                <BarPress
                   tone="success"
-                  colour={deliverColour}
+                  stepColour={deliverColour}
                   icon={
                     outcome !== null && detail !== DAY_CLOSED ? (
-                      <IconRefresh size={20} aria-hidden />
+                      <IconRefresh size={ICON_SIZES.bar} aria-hidden />
                     ) : (
-                      <IconCheck size={20} aria-hidden />
+                      <IconCheck size={ICON_SIZES.bar} aria-hidden />
                     )
                   }
                   disabled={busy}
@@ -637,60 +580,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {outcome !== null && detail !== DAY_CLOSED
                     ? t('myDeliveries.resend')
                     : deliverAct}
-                </Press>
+                </BarPress>
               </>
             )}
           </BottomBar>
         </PageShell>
       )}
     </Loaded>
-  );
-}
-
-/** A press of the bottom bar: 52 high, corners 12, words 16 at weight 700, the icon before them. `main` is the company's colour, `plain` the office's grey, `success` and `danger` the status colours' solids (`success` in the company's colour for the act where it gave one); a link where it has `to`; `auto` is as wide as its words, not the rest of the bar. */
-function Press({
-  tone,
-  colour,
-  icon,
-  children,
-  to,
-  onClick,
-  disabled,
-  auto,
-}: {
-  tone: 'main' | 'plain' | 'success' | 'danger';
-  colour?: FlowColour | undefined;
-  icon: ReactNode;
-  children: string;
-  to?: string;
-  onClick?: () => void;
-  disabled?: boolean | undefined;
-  auto?: boolean;
-}) {
-  const { plain, white } = STATUS_BUTTON;
-  const solid = tone === 'success' || tone === 'danger' ? flowTone(colour ?? tone) : undefined;
-  const style = {
-    ...(tone === 'plain'
-      ? { '--button-bg': plain.bg, '--button-hover': plain.hover, '--button-color': plain.text }
-      : solid === undefined
-        ? {}
-        : { '--button-bg': solid.solid, '--button-hover': solid.hover, '--button-color': white }),
-    ...(auto ? { width: 'auto' } : {}),
-  } as CSSProperties;
-  const shared = {
-    className: classes.press,
-    style,
-    leftSection: icon,
-    'data-tone': tone,
-    disabled,
-  } as const;
-  return to === undefined ? (
-    <Button onClick={onClick} {...shared}>
-      {children}
-    </Button>
-  ) : (
-    <Button component={Link} to={to} {...shared}>
-      {children}
-    </Button>
   );
 }

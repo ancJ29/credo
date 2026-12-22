@@ -47,7 +47,7 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
       ),
     });
     expect(within(dialog).getByText(words.lists.deleteText)).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: words.lists.deleteConfirm })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: act })).toBeTruthy();
     expect(api[call]).not.toHaveBeenCalled();
 
     await user.click(within(dialog).getByRole('button', { name: words.parts.cancel }));
@@ -63,7 +63,7 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
 
     await user.click(await press());
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: words.lists.deleteConfirm }));
+    await user.click(within(dialog).getByRole('button', { name: act }));
 
     await waitFor(() => expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, v));
     expect(
@@ -82,7 +82,7 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
     await user.click(await screen.findByRole('button', { name: words.parts.dangerZone }));
     await user.click(await screen.findByRole('button', { name: act }));
     const sheet = await screen.findByRole('dialog');
-    await user.click(within(sheet).getByRole('button', { name: words.lists.deleteConfirm }));
+    await user.click(within(sheet).getByRole('button', { name: act }));
 
     await waitFor(() => expect(api[call]).toHaveBeenCalledExactlyOnceWith(record.id, v));
   });
@@ -127,7 +127,7 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
 
       await user.click(await press());
       const dialog = await screen.findByRole('dialog');
-      await user.click(within(dialog).getByRole('button', { name: words.lists.deleteConfirm }));
+      await user.click(within(dialog).getByRole('button', { name: act }));
 
       expect(await within(dialog).findByText(said)).toBeTruthy();
       expect(api[call]).toHaveBeenCalledOnce();
@@ -150,7 +150,7 @@ describe.each(KINDS)('the $kind page’s delete', ({ kind, record, call }) => {
 
     await user.click(await press());
     const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
-      name: words.lists.deleteConfirm,
+      name: act,
     });
     await user.click(confirm);
 
@@ -181,7 +181,7 @@ describe('the products page’s delete with changes typed', () => {
     await user.click(await screen.findByRole('button', { name: words.lists.products.delete }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
-        name: words.lists.deleteConfirm,
+        name: words.lists.products.delete,
       }),
     );
 

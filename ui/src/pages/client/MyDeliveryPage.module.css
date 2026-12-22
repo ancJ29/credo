@@ -1,4 +1,4 @@
-/* The driver's one delivery (the delivery notes memo, section 4b to 4g), in the office note page's parts: its head, status box, customer card and cancel press; here the page's own blocks, the photo, the money to collect, the goods and the bottom bar's presses. */
+/* The driver's one delivery (the delivery notes memo, section 4b to 4g), in the office note page's parts: its head, status box, customer card and cancel press; here the page's own column, the file input, the goods title and the bar's back press. */
 .page {
   display: flex;
   flex-direction: column;
@@ -15,224 +15,18 @@
   margin-inline: auto;
 }
 
-.photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
-  border-radius: 12px;
-  background: var(--credo-day-line);
-}
-
-/* The photo drawn whole, with its remove press at the corner (44 square). */
-.shown {
-  position: relative;
-}
-
-.remove {
+/* The file input the bar's press opens: present for the camera, never seen. */
+.file {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--credo-day-deep);
-  color: var(--credo-day-white);
-  cursor: pointer;
-}
-
-/* The other photos beside the one drawn: square, 64 wide, each with its own remove press. */
-.thumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.thumb {
-  position: relative;
-  width: 64px;
-  height: 64px;
-}
-
-.thumbShow {
-  display: block;
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--credo-day-line);
-  cursor: pointer;
-}
-
-.thumbShow img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.thumbRemove {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--credo-day-deep);
-  color: var(--credo-day-white);
-  cursor: pointer;
-}
-
-/* A hit area of 44 around the small mark. */
-.thumbRemove::after {
-  content: '';
-  position: absolute;
-  inset: -8px;
-}
-
-.caption {
-  margin: -4px 0 0;
-  color: var(--credo-day-muted);
-  font-size: var(--credo-fs-14px);
-}
-
-/* The money to collect: a white box, a 1 px line, corners of 12; the sum at 22. */
-.collect {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--credo-border);
-  border-radius: 12px;
-  background: var(--credo-surface);
-}
-
-.collectLabel {
-  font-size: var(--credo-fs-15px);
-  font-weight: var(--credo-fw-600);
-}
-
-.collectAmount {
-  font-size: var(--credo-fs-22px);
-  font-weight: var(--credo-fw-700);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
 }
 
 .goodsTitle {
   margin: 4px 0 -4px;
   font-size: var(--credo-fs-14px);
   font-weight: var(--credo-fw-600);
-}
-
-.goods {
-  display: flex;
-  flex-direction: column;
-}
-
-.line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--credo-border);
-}
-
-.lineName {
-  display: block;
-  font-size: var(--credo-fs-15px);
-  font-weight: var(--credo-fw-600);
-  overflow-wrap: anywhere;
-}
-
-.lineCode {
-  display: block;
-  color: var(--credo-day-quiet);
-  font-size: var(--credo-fs-13px);
-}
-
-.lineQty {
-  flex: none;
-  font-size: var(--credo-fs-1rem);
-  font-weight: var(--credo-fw-700);
-  text-align: end;
-  white-space: nowrap;
-}
-
-.office {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.officeTitle {
-  margin: 0;
-  color: var(--credo-day-muted);
-  font-size: var(--credo-fs-14px);
-}
-
-.officeText {
-  margin: 0;
-  font-size: var(--credo-fs-15px);
-}
-
-/* "Không giao được": the office's cancel press (44, a 1.5 px danger edge, words 15 at 600) with a chevron at its end. */
-.failRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  height: 44px;
-  padding: 0 14px;
-  border: 1.5px solid var(--fail);
-  border-radius: 10px;
-  background: var(--credo-surface);
-  color: var(--fail);
-  font: inherit;
-  font-size: var(--credo-fs-15px);
-  font-weight: var(--credo-fw-600);
-  text-align: start;
-  cursor: pointer;
-}
-
-.failRow > span {
-  flex: 1 1 auto;
-}
-
-/* The reasons: the "Tạo phiếu giao" window's radio cards, 52 at least; the chosen one in the company's colour. */
-.reason {
-  box-sizing: border-box;
-  min-height: 52px;
-  padding: 12px 14px;
-  border: 1px solid var(--credo-border);
-  border-radius: 12px;
-  background: var(--credo-surface);
-}
-
-.reason[data-checked] {
-  border: 1.5px solid var(--mantine-primary-color-filled);
-  background: var(--credo-day-ground);
-  font-weight: var(--credo-fw-600);
-}
-
-.help {
-  margin: 0;
-  color: var(--credo-day-quiet);
-  font-size: var(--credo-fs-13px);
 }
 
 /* The bottom bar's back press: a square of the bar's height on the office's grey. */
@@ -244,18 +38,4 @@
   border-radius: 12px;
   background: var(--credo-day-chip);
   color: var(--credo-day-ink);
-}
-
-/* The bar's presses: 52 high, corners 12, words 16 at weight 700. */
-.press {
-  height: 52px;
-  border-radius: 12px;
-  font-size: var(--credo-fs-1rem);
-  font-weight: var(--credo-fw-700);
-  white-space: nowrap;
-}
-
-.press:disabled,
-.press[data-disabled] {
-  opacity: 0.45;
 }

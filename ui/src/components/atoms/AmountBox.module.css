@@ -1,0 +1,23 @@
+/* The money a person is to collect: a white box, a 1 px line, corners of 12; the sum at 22. */
+.box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--credo-border);
+  border-radius: 12px;
+  background: var(--credo-surface);
+}
+
+.label {
+  font-size: var(--credo-fs-15px);
+  font-weight: var(--credo-fw-600);
+}
+
+.amount {
+  font-size: var(--credo-fs-22px);
+  font-weight: var(--credo-fw-700);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

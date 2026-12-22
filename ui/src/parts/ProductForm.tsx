@@ -30,6 +30,7 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { mergeExtra, ownStored, ownTextsOf, refusedFields } from '../ownTexts';
 import { OwnFieldsCard } from './ownFields';
 import { SaveBar } from '../components/organisms/SaveBar';
+import { NothingYet } from './NothingYet';
 import { SectionCard } from '../components/organisms/SectionCard';
 
 /**
@@ -38,7 +39,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
  * stock and the note; the page's cards put the basic facts, the unit and price and the stock in the main column and the
  * note, the company's own fields and `danger` (the danger zone, not drawn while editing) at the side, below 992 in one
  * column in that order, and a phone's are one ruled list, its basic section left out while reading. Read, the note is the
- * text under its title, a missing one "—" from 768 and the words "Chưa có thông tin" on a phone. The save bar stands at
+ * text under its title, a missing one the words "Chưa có thông tin" at every width. The save bar stands at
  * the foot while a box differs from what the form was drawn from, counting the changes, and its undo is `onUndo`. A
  * refusal stays under its box after a try; a price is never cut or clamped by its box, the shared schemas refuse it.
  */
@@ -166,7 +167,7 @@ export function ProductForm({
 
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
-  // Read at any width, a section with nothing is left out, and the head already says the name and the code.
+  // Read at any width, a section with nothing says "Chưa có thông tin" (the head already says the name and the code).
   const lean = !editing;
 
   const basic = (
@@ -289,29 +290,30 @@ export function ProductForm({
       )}
     </SectionCard>
   );
-  const notes =
-    lean && note === '' ? null : (
-      <SectionCard
-        fold="note"
-        once
-        icon={<IconNote size={ICON_SIZES.inline} />}
-        title={t('lists.products.note')}
-        line={noteLine}
-      >
-        {editing ? (
-          <Textarea
-            aria-label={t('lists.products.note')}
-            rows={4}
-            value={note}
-            onChange={(event) => setNote(event.currentTarget.value)}
-          />
-        ) : (
-          <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{note}</Text>
-        )}
-      </SectionCard>
-    );
+  const notes = (
+    <SectionCard
+      fold="note"
+      once
+      icon={<IconNote size={ICON_SIZES.inline} />}
+      title={t('lists.products.note')}
+      line={noteLine}
+    >
+      {editing ? (
+        <Textarea
+          aria-label={t('lists.products.note')}
+          rows={4}
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      ) : note === '' ? (
+        <NothingYet />
+      ) : (
+        <Text {...(phoneWidth ? TYPE.fieldValuePhone : { size: 'sm' })}>{note}</Text>
+      )}
+    </SectionCard>
+  );
 
-  const ownCard = fields.length > 0 && !(lean && fields.every(({ key }) => !own[key])) && (
+  const ownCard = fields.length > 0 && (
     <OwnFieldsCard
       title={t('person.ownFields')}
       fields={fields}
