@@ -718,12 +718,24 @@ function OpenableRowSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const [open, setOpen] = useState(name === 'Open' || name === 'Open, refused');
+  const [checked, setChecked] = useState(true);
   return (
     <Stack w={394} maw="100%">
       <OpenableRow
         name={words.shop}
         slot={name === 'A department' ? SAMPLE_SLOT : undefined}
         note={t('setup.people', { count: 5 })}
+        {...(name === 'With a tick'
+          ? {
+              mark: t('setup.ownKindChoice'),
+              tick: {
+                label: `${t('setup.ownInList')}: ${words.shop}`,
+                words: t('setup.ownInList'),
+                checked,
+                onChange: setChecked,
+              },
+            }
+          : {})}
         open={open}
         onToggle={() => setOpen(!open)}
         openLabel={t('setup.edit', { name: words.shop })}
@@ -972,17 +984,17 @@ function QrCodeSample() {
 
 export const QrCodeStates = platesOf('QrCode', () => <QrCodeSample />);
 
-/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title, or the title at the left and the field at the right in two columns. */
+/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title, or the title at the left and the field at the right in two columns, the head's column 9 rem, or 18 rem where it is a sentence. */
 function SettingsSectionSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <Stack w={name === 'Two columns' || name === 'Narrow head' ? 960 : 600} maw="100%">
+    <Stack w={name === 'Two columns' || name === 'Wide head' ? 960 : 600} maw="100%">
       <SettingsSection
         title={t('settings.identity')}
         line={name === 'Title only' ? undefined : words.sectionLine}
-        split={name === 'Two columns' || name === 'Narrow head'}
-        narrow={name === 'Narrow head'}
+        split={name === 'Two columns' || name === 'Wide head'}
+        wide={name === 'Wide head'}
       >
         <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
       </SettingsSection>

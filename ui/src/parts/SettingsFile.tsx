@@ -35,7 +35,7 @@ import { DataTable } from '../components/molecules/DataTable';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { NoteBlock } from '../components/molecules/NoteBlock';
 import { paletteOfColour } from '../design-system/palettes';
-import { ICON_SIZES } from '../design-system/tokens';
+import { ICON_SIZES, WIDTHS } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
 import { KIND_WORDS } from './OwnFieldsEditor';
@@ -504,24 +504,23 @@ export function SettingsFile({
 }) {
   const { t } = useTranslation();
   const text = settingsFileOf(config, code);
+  const download = () =>
+    saveAs(new Blob([text], { type: 'application/json' }), settingsFileName(code));
   return (
     <Stack gap="lg" className={classes.sections}>
       <SettingsSection split title={t('settings.file.copyTitle')}>
-        <ActionRow>
-          <ActionButton
-            meaning="other"
-            onClick={() =>
-              saveAs(new Blob([text], { type: 'application/json' }), settingsFileName(code))
-            }
-          >
-            {t('settings.file.download')}
-          </ActionButton>
-          <CopyText
-            value={text}
-            label={t('settings.file.copy')}
-            about={t('settings.file.copyAbout')}
-          />
-        </ActionRow>
+        <Box maw={WIDTHS.field}>
+          <ActionRow>
+            <ActionButton meaning="other" onClick={download}>
+              {t('settings.file.download')}
+            </ActionButton>
+            <CopyText
+              value={text}
+              label={t('settings.file.copy')}
+              about={t('settings.file.copyAbout')}
+            />
+          </ActionRow>
+        </Box>
       </SettingsSection>
       <SettingsSection
         split
@@ -529,7 +528,7 @@ export function SettingsFile({
         line={t('settings.file.importLine')}
       >
         <Stack gap="md">
-          <Box visibleFrom="lg" data-testid="settings-file-field">
+          <Box visibleFrom="lg" maw={WIDTHS.field} data-testid="settings-file-field">
             <FileInput
               accept=".json,application/json"
               clearable
@@ -539,7 +538,7 @@ export function SettingsFile({
               onChange={onChoose}
             />
           </Box>
-          <Box hiddenFrom="lg" data-testid="settings-file-note">
+          <Box hiddenFrom="lg" maw={WIDTHS.field} data-testid="settings-file-note">
             <NoteBlock icon={<IconDeviceDesktop size={ICON_SIZES.bar} />}>
               {t('settings.file.pcOnly')}
             </NoteBlock>

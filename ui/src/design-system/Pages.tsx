@@ -2299,13 +2299,13 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
           }
           main={
             <Stack gap="lg">
-              <SettingsSection title={t('settings.identity')} split narrow>
+              <SettingsSection title={t('settings.identity')} split>
                 <IdentityFields
                   {...identity}
                   onChange={(field, value) => setIdentity((was) => ({ ...was, [field]: value }))}
                 />
               </SettingsSection>
-              <SettingsSection title={t('settings.pictures')} split narrow>
+              <SettingsSection title={t('settings.pictures')} split>
                 <Stack gap="xs">
                   <PictureField
                     label={t('settings.logo')}
@@ -2361,7 +2361,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
                   />
                 </Stack>
               </SettingsSection>
-              <SettingsSection title={t('settings.frame')} split narrow>
+              <SettingsSection title={t('settings.frame')} split>
                 <Stack gap="lg">
                   <Radio.Group label={t('settings.palette')} defaultValue={PALETTES[0].name}>
                     <Group mt="xs" gap="lg">

@@ -56,17 +56,18 @@ describe('what credo switches on for a company’s people', () => {
     expect(bar()).toBeNull();
   });
 
-  it('leads by a link of its own words to the company’s own fields, outside what the save bar saves', async () => {
+  it('titles its ticks by the word their row stands under on the staff page, and has no link to the custom fields (they are a section of that page)', async () => {
     const vi_ = DICTIONARIES.vi;
     open({ language: 'vi' });
     await screen.findByRole('checkbox', { name: new RegExp(`^${vi_.setup.fieldPhoto}`) });
 
-    const link = screen.getByRole('link', { name: vi_.setup.ownTitle });
-    expect(link.getAttribute('href')).toBe(`/operator/clients/${DEMO_CODE}/staff-setup#own`);
+    const section = screen
+      .getByRole('heading', { level: 3, name: vi_.setup.extraTitle })
+      .closest('section');
+    expect(section?.dataset.split).toBe('true');
+    expect(section?.querySelectorAll('input[type="checkbox"]').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: vi_.setup.ownTitle })).toBeNull();
     expect(bar()).toBeNull();
-    expect(link.closest('form')?.querySelectorAll('input[type="checkbox"]').length).toBeGreaterThan(
-      0,
-    );
   });
 
   it('shows the root’s save bar naming each tick that differs, Undo takes it away, and the mark stays four seconds after a save', async () => {

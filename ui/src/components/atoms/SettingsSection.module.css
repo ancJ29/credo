@@ -1,4 +1,4 @@
-/* A section: its head over its body, with a gap from the tokens. From 1280, where it is `split`, the head and the body are the grid's two areas side by side: the head in a fixed column of 18 rem (9 rem where `narrow`), the body in the rest of the page's width. */
+/* A section: its head over its body, with a gap from the tokens. From 1280, where it is `split`, the head and the body are the grid's two areas side by side: the head in a fixed column of 9 rem (18 rem where `wide`), the body in the rest of the page's width, at most 35 rem (`WIDTHS.column`, 560 px) unless `wide`. */
 .section {
   display: flex;
   flex-direction: column;
@@ -12,14 +12,14 @@
 @media (--from-pc) {
   .section[data-split='true'] {
     display: grid;
-    grid-template-columns: 18rem minmax(0, 1fr);
+    grid-template-columns: 9rem minmax(0, 35rem); /* The head's column; the body's most is `WIDTHS.column`. */
     grid-template-areas: 'head body';
     column-gap: var(--mantine-spacing-lg);
     align-items: start;
   }
 
-  .section[data-split='true'][data-narrow='true'] {
-    grid-template-columns: 9rem minmax(0, 1fr);
+  .section[data-split='true'][data-wide='true'] {
+    grid-template-columns: 18rem minmax(0, 1fr);
   }
 
   .section[data-split='true'] > .sectionHead {

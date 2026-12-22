@@ -408,9 +408,9 @@ export const GUIDELINE: {
     widths: {
       card: 'A card that stands alone in the middle of the window: the sign-in card, the loading page, the unknown-company page. `WIDTHS.card` at most, the whole width below it.',
       column:
-        'A page that is one column of text and fields: the own-password page. `WIDTHS.column` at most.',
+        'A page that is one column of text and fields: the own-password page, a settings section’s body and the operator’s forms (the root’s password, a company’s delete, a new company, a move). `WIDTHS.column` at most.',
       field:
-        'A field of a form of several, a day field too: the order’s driver and its send day. `WIDTHS.field` at most.',
+        'A field of a form of several, a day field too: the order’s driver and its send day; a lone box (the default language) and the settings file’s acts. `WIDTHS.field` at most.',
       amount: 'A field that holds an amount: the cash a driver takes in. `WIDTHS.amount` at most.',
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. `WIDTHS.date` at most.',
       table:
@@ -2918,7 +2918,7 @@ export const GUIDELINE: {
         {
           prop: 'tick',
           is: 'content',
-          line: 'A tick at the end with its name, the words it shows on a phone and what it does; none draws none.',
+          line: 'A tick at the end with its name, the words it shows beside it and what it does; none draws none.',
         },
         { prop: 'open', is: 'meaning', line: 'Whether the row is open: the screen holds it.' },
         { prop: 'onToggle', is: 'content', line: 'What the pencil does.' },
@@ -2950,13 +2950,17 @@ export const GUIDELINE: {
       fixes: [
         'The pencil: at the end, drawn for each row, saying whether it is open.',
         'What opens: under the row, only while it is open.',
-        'A row with a tick, on a phone: the name on a line of its own with the pencil at its end, the mark, the note and the tick on a line under it.',
+        'A row with a tick, at every width: the name on a line of its own with the pencil at its end, the mark in a light tag, the note and the tick with its words on a line under it.',
       ],
       states: [
         { name: 'Closed', line: 'The name, its note and the pencil.' },
         {
           name: 'A department',
           line: 'The name in its colour’s words, then its note and the pencil.',
+        },
+        {
+          name: 'With a tick',
+          line: 'The name and the pencil, under them the mark in a light tag and the tick with its words, at every width.',
         },
         { name: 'Open', line: 'What the screen puts under the row, under a line.' },
         {
@@ -2983,27 +2987,22 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The words shown in place of the rows when there are none.',
         },
-        {
-          prop: 'tickHead',
-          is: 'content',
-          line: 'The words over the column of the rows’ ticks, drawn from 768; a phone’s ticks carry their own.',
-        },
       ],
       decides: [
-        { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
-        { what: 'The gap between the frame and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
+        { what: 'Its lines.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'The gap between the rows and the add.', from: [{ table: 'SPACING', key: 'sm' }] },
         { what: 'The add’s icon.', from: [{ table: 'ICON_SIZES', key: 'button' }] },
         { what: 'The empty words’ look.', from: [{ table: 'TYPE', key: 'caption' }] },
       ],
       fixes: [
-        'Its rows: in the order given, a line between each, in one frame.',
-        'Its add: a quiet act with a plus, under the frame, drawn also when there are no rows, and not at all where the list is given none.',
+        'Its rows: in the order given, a hairline above the first, between each and under the last, in no frame.',
+        'Its add: a quiet act with a plus, under the rows, drawn also when there are no rows, and not at all where the list is given none.',
       ],
       states: [
-        { name: 'Full', line: 'The rows in a frame, the add under it.' },
+        { name: 'Full', line: 'The rows between hairlines, the add under it.' },
         {
           name: 'Fixed',
-          line: 'One row in a frame, no add under it: a list the person cannot grow.',
+          line: 'One row between hairlines, no add under it: a list the person cannot grow.',
         },
         { name: 'Empty', line: 'The words that say there are none, the add under them.' },
       ],
@@ -4122,12 +4121,12 @@ export const GUIDELINE: {
         {
           prop: 'split',
           is: 'meaning',
-          line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 18 rem, what it holds at the right in the rest of the page’s width. Set on every page of a settings group.',
+          line: 'That, from 1280, the section is two columns: its title and line at the left in a column of 9 rem, what it holds at the right, at most the width of a column. Set on every page of a settings group.',
         },
         {
-          prop: 'narrow',
+          prop: 'wide',
           is: 'meaning',
-          line: 'With `split`, that the head’s column is 9 rem, not 18: a form with its preview beside it.',
+          line: 'With `split`, that the head’s column is 18 rem and what it holds is not held to a width: a head that is a sentence.',
         },
         {
           prop: 'id',
@@ -4147,11 +4146,11 @@ export const GUIDELINE: {
         { name: 'With a line', line: 'The name with its line under it.' },
         {
           name: 'Two columns',
-          line: 'The name and its line at the left, what the section holds at the right, from 1280.',
+          line: 'The name and its line at the left in a column of 9 rem, what the section holds at the right in a column at most as wide as a settings column, from 1280.',
         },
         {
-          name: 'Narrow head',
-          line: 'The same with the head in a column of 9 rem, for a form with its preview beside it.',
+          name: 'Wide head',
+          line: 'The same with the head in a column of 18 rem and the body as wide as the page, for a head that is a sentence.',
         },
       ],
       serves: 'A screen picks parts, never a style',

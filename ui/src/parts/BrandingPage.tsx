@@ -100,7 +100,7 @@ export function BrandingPage({
       <div className={classes.group}>
         <div className={classes.cards}>
           <Stack gap="lg" className={classes.sections}>
-            <SettingsSection title={t('settings.identity')} split narrow>
+            <SettingsSection title={t('settings.identity')} split>
               <IdentityFields
                 name={draft.name}
                 formattedName={draft.formattedName}
@@ -114,7 +114,7 @@ export function BrandingPage({
                 onChange={(field, value) => change({ [field]: value })}
               />
             </SettingsSection>
-            <SettingsSection title={t('settings.pictures')} split narrow>
+            <SettingsSection title={t('settings.pictures')} split>
               <Stack gap="sm">
                 <div className={classes.tiles}>
                   {tile(
@@ -198,7 +198,7 @@ export function BrandingPage({
                 )}
               </Stack>
             </SettingsSection>
-            <SettingsSection title={t('settings.frame')} split narrow>
+            <SettingsSection title={t('settings.frame')} split>
               <Stack gap="md">
                 <ChangedField changed={was('colour')}>
                   <Stack gap="md">

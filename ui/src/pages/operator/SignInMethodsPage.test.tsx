@@ -46,6 +46,17 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     expect(bar()).toBeNull();
   });
 
+  it('puts its four ticks under a section titled by the way to sign in, in the head column', async () => {
+    open();
+    await code();
+
+    const section = screen
+      .getByRole('heading', { level: 3, name: words.operator.methodsSection })
+      .closest('section');
+    expect(section?.dataset.split).toBe('true');
+    expect(section?.querySelectorAll('input[type="checkbox"]')).toHaveLength(4);
+  });
+
   it('The company’s page opens from its row, titled by its name', async () => {
     openApp('/operator/clients', { operator: true });
     await pressCompanyCard(DEMO_CODE, words.operator.methodsButton);

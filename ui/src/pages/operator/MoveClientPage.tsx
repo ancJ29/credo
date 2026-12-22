@@ -15,10 +15,11 @@ import { type Passkeys } from '../../passkeys';
 import { BoxChoice } from '../../parts/BoxChoice';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE } from '../../design-system/tokens';
+import { TYPE, WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
+import { PageState } from '../../components/organisms/PageState';
 import { ClientPage } from '../../parts/ClientPage';
 import { PageShell } from '../../parts/PageShell';
 
@@ -138,76 +139,80 @@ function MoveForm({
   return (
     <PageShell
       title={t('operator.box')}
-      subtitle={t('operator.moveHere', { name: client.name, box: here })}
+      subtitle={noServer ? undefined : t('operator.moveHere', { name: client.name, box: here })}
       back={{ href: companyAddress(code), children: client.name }}
       status="ready"
     >
-      {!noServer && (
-        <FormMessage kind="warning" standing title={client.code}>
-          {t('operator.moveIntro')}
-        </FormMessage>
-      )}
-      {problem !== null && (
-        <FormMessage kind="error">
-          {problem === 'notGiven'
-            ? t('passkey.notGiven')
-            : problem === 'refused'
-              ? t('operator.moveRefused')
-              : after
-                ? t('operator.moveFailedAfter', boxes)
-                : t('operator.moveFailed')}
-        </FormMessage>
-      )}
-      {progress !== null && <FormMessage kind="info">{progress}</FormMessage>}
-      {client.move?.form === 'copying' && reply === null ? (
-        <Stack align="flex-start">
-          <Text>{t('operator.moveUnder', { box: client.move.box })}</Text>
-          <ActionRow>
-            <ActionButton meaning="other" disabled={busy} onClick={() => go({ stop: true })}>
-              {t('operator.moveStop')}
-            </ActionButton>
-            <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
-              {t('operator.moveGoOn')}
-            </ActionButton>
-          </ActionRow>
-        </Stack>
-      ) : reply !== null || sweepOn ? (
-        problem === 'failed' && (
-          <ActionRow>
-            {!after && (
-              <ActionButton meaning="other" disabled={busy} onClick={() => go({ stop: true })}>
-                {t('operator.moveStop')}
-              </ActionButton>
-            )}
-            <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
-              {t('operator.moveGoOn')}
-            </ActionButton>
-          </ActionRow>
-        )
-      ) : others.length === 0 ? (
-        <Text c="dimmed">{t('operator.moveNoBox')}</Text>
+      {noServer ? (
+        <PageState state="nothing" title={t('operator.moveNoBox')}>
+          {t('operator.moveHere', { name: client.name, box: here })}
+        </PageState>
       ) : (
-        <form onSubmit={submit}>
-          <Panel>
-            <Stack gap="lg">
-              <BoxChoice
-                label={t('operator.moveBox')}
-                boxes={others}
-                value={picked}
-                onChange={setPicked}
-              />
-              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
+        <Stack gap="lg" maw={WIDTHS.column}>
+          <FormMessage kind="warning" standing title={client.code}>
+            {t('operator.moveIntro')}
+          </FormMessage>
+          {problem !== null && (
+            <FormMessage kind="error">
+              {problem === 'notGiven'
+                ? t('passkey.notGiven')
+                : problem === 'refused'
+                  ? t('operator.moveRefused')
+                  : after
+                    ? t('operator.moveFailedAfter', boxes)
+                    : t('operator.moveFailed')}
+            </FormMessage>
+          )}
+          {progress !== null && <FormMessage kind="info">{progress}</FormMessage>}
+          {client.move?.form === 'copying' && reply === null ? (
+            <Stack align="flex-start">
+              <Text>{t('operator.moveUnder', { box: client.move.box })}</Text>
               <ActionRow>
-                <ActionButton meaning="other" to={companyAddress(code)}>
-                  {t('parts.cancel')}
+                <ActionButton meaning="other" disabled={busy} onClick={() => go({ stop: true })}>
+                  {t('operator.moveStop')}
                 </ActionButton>
-                <ActionButton meaning="main" submit busy={busy} disabled={picked === ''}>
-                  {t('operator.moveMake')}
+                <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
+                  {t('operator.moveGoOn')}
                 </ActionButton>
               </ActionRow>
             </Stack>
-          </Panel>
-        </form>
+          ) : reply !== null || sweepOn ? (
+            problem === 'failed' && (
+              <ActionRow>
+                {!after && (
+                  <ActionButton meaning="other" disabled={busy} onClick={() => go({ stop: true })}>
+                    {t('operator.moveStop')}
+                  </ActionButton>
+                )}
+                <ActionButton meaning="main" busy={busy} onClick={() => go({})}>
+                  {t('operator.moveGoOn')}
+                </ActionButton>
+              </ActionRow>
+            )
+          ) : (
+            <form onSubmit={submit}>
+              <Panel>
+                <Stack gap="lg">
+                  <BoxChoice
+                    label={t('operator.moveBox')}
+                    boxes={others}
+                    value={picked}
+                    onChange={setPicked}
+                  />
+                  <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
+                  <ActionRow>
+                    <ActionButton meaning="other" to={companyAddress(code)}>
+                      {t('parts.cancel')}
+                    </ActionButton>
+                    <ActionButton meaning="main" submit busy={busy} disabled={picked === ''}>
+                      {t('operator.moveMake')}
+                    </ActionButton>
+                  </ActionRow>
+                </Stack>
+              </Panel>
+            </form>
+          )}
+        </Stack>
       )}
     </PageShell>
   );
