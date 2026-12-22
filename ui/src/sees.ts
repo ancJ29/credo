@@ -93,6 +93,9 @@ export function useDrivers(page: PageProps) {
   return { status: copy.status, reload: copy.reload, drivers };
 }
 
+/** Whether the signed-in person has a record in the staff's list: a root made before any person has none. */
+export const hasRecord = (user: UserView) => user.person !== undefined;
+
 /** The person signed in, as the staff's copy holds them: the one row of `people` the user's own id names. */
 export const mineOf = <Row extends { employee: { id: string } }>(
   people: readonly Row[],

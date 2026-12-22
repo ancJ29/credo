@@ -14,16 +14,20 @@ beforeEach(hideByWidthNow);
 
 describe('the own pages on a phone', () => {
   it.each([
-    ['/password', words.ownPassword.title],
-    ['/passkeys', words.ownPasskeys.title],
-    ['/passkey', words.ownPasskey.title],
-  ])('%s has a title row with the way back to More, over the title', async (path, title) => {
-    atWidth('phone');
-    openApp(path, { as: lan });
+    ['/password', words.ownPassword.title, words.user.profile, '/me'],
+    ['/passkeys', words.ownPasskeys.title, words.user.profile, '/me'],
+    ['/passkey', words.ownPasskey.title, words.user.passkey, '/passkeys'],
+  ])(
+    '%s has a title row with the way back to its parent, over the title',
+    async (path, title, parent, href) => {
+      atWidth('phone');
+      openApp(path, { as: lan });
 
-    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeTruthy();
-    expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
-  });
+      expect(await screen.findByRole('heading', { level: 2, name: title })).toBeTruthy();
+      // the add page also holds a button to the passkeys: the way back is the first of its links
+      expect(main().getAllByRole('link', { name: parent })[0].getAttribute('href')).toBe(href);
+    },
+  );
 
   it('a PC keeps the title alone, with no way back', async () => {
     openApp('/password', { as: lan });
@@ -31,7 +35,7 @@ describe('the own pages on a phone', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: words.ownPassword.title }),
     ).toBeTruthy();
-    expect(main().queryByRole('link', { name: words.nav.more })).toBeNull();
+    expect(main().queryByRole('link', { name: words.user.profile })).toBeNull();
   });
 });
 

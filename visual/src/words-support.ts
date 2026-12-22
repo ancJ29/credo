@@ -123,6 +123,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-staff:office-8-passkeys': (w) => `heading: ${w.ownPasskeys.title}`,
   'office-staff:office-9-passkey-remove-asked': (w) => `button: ${w.ownPasskeys.removeConfirm}`,
   'office-staff:office-10-passkey-removed': (w) => `status: ${w.ownPasskeys.removed}`,
+  'office-staff:office-12-profile': () => `heading: Nguyễn Thị Lan`,
   'phone-sign-in:phone-1-signed-in': (w) => `heading: ${w.nav.home}`,
   'phone-sign-in:phone-2-code-used': (w) => `heading: ${w.qrSignIn.refusedTitle}`,
   'phone-sign-in:phone-3-scan': (w) => `heading: ${w.qrScan.title}`,
