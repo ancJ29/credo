@@ -107,6 +107,7 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/plain-key.sh` | works, reads only | it reads one key from the box and writes nothing; the key is shown on the terminal once and is in no log, and it refuses GitHub's job and a run without a terminal |
 | `ops/check.sh` | works, reads only | no key off the box, none of the function's keys read (only its variables' names and two non-secret values), no Bruno file, no collection, no client made or swept; every AWS read, the box's facts, `/health`, the copy's status (read on the box; its key stays there) and the bucket's listing, layer four's reads and the six reads that need no client stay |
 | `ops/restore.sh` | works, to a new file | by default it writes a new file beside the live one and touches nothing live; `--onto-live` is refused there |
+| `ops/fire-alarm.sh` | works | it writes one test line to a log stream of its own in the matching group and reads the alarm's own history; it changes nothing else (the alarm rings and its message reaches the channel) |
 | `ops/company-restore.sh` | refuses | it holds ridge's demo copies alone, and a client's own stack is never reached by it |
 | `ops/drill.sh` | refuses | it kills the store and reboots the box; ridge's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
@@ -1112,9 +1113,9 @@ The drill reads the copy for real.
    copy's record gone, the neighbour's kept and the compare at 0. The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file, the time the second c-storage ends by itself and the copies that may still hold a drill record.
 ## The watch
 
-Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, six and a seventh with the night on, and what each means.
+Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, seven and an eighth with the night on, and what each means.
 
-Six alarms on an environment, all to one topic, `Alerts`: the app's calls failing (the API's own `5xx`: a deployed page's calls are sealed in a 200, so a handled 503 or a route's 500 does not raise it, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says),
+Seven alarms on an environment, all to one topic, `Alerts`: the app's calls failing inside (`AlarmCalls` counts the back end's own `request completed` log lines answered at 500 or above, in `BffCallErrorsFilter`: a deployed page's calls are sealed in a 200, so the API's own `5xx` never sees a handled 503 or a route's 500, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says; each line of a company's call names the company by its minted `company` id, so the log says whose calls failed), the front gate refusing calls (`AlarmGate`: `ApiGateFilter` counts the access log's `429`s, calls the back end never saw),
 the back end's own errors, the back end refusing work under load (its function's `Errors` and
 `Throttles`), the box failing its health check (`StatusCheckFailed`), and `AlarmLostEntry`: one or more
 activity entries the back end could not write in five minutes (the change stands, its entry is missing from
@@ -1126,6 +1127,8 @@ normal (`AlarmSignUp` sends none), goes to the topic. With a Slack workspace ID 
 app's channel configuration, which carries the topic into your channel; with neither, the topic and the
 alarms exist and tell no one, and the output `Watch` says `alarms reach no one: no Slack channel`.
 Neither ID is a credential, and neither is written into any committed file.
+
+**Proving an alarm on an environment.** `ops/fire-alarm.sh <env> calls|gate|lost-entry` writes one test line shaped as the back end's finished call answered 503, the access log's 429 or the lost entry, into a log stream of its own in the matching group, then reads the alarm's own history every 30 seconds until it changes to ALARM (at most 8 minutes, a line each 30 seconds). An alarm already in ALARM is refused before any line is written; it turns OK by itself some 15 to 20 minutes after its last line. Its message should reach the Slack channel.
 
 1. Your Slack steps, once (from AWS's page "Tutorial: Get started with Slack"):
    1. In Slack, make a **private** channel: the alarms are yours, and the workspace may hold the
@@ -1177,7 +1180,7 @@ words to the back end's (`sign_up_words_guard`), as the lost entry's.
 
 **AWS's wording and the missing-data choice**, as `ops/env.yml` quoted them before the template was cut under the size limit:
 
-- **The calls alarm.** AWS: "The number of server-side errors captured in a given period." (5xx) AWS: "ApiId, Stage | Filters API Gateway metrics for an API stage with the specified API ID and stage ID." https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-metrics.html
+- **The calls alarm** (before the 2026-12-22 change, when it read the API's `5xx`). AWS: "The number of server-side errors captured in a given period." (5xx) https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-metrics.html Now it reads the count of the back end's own log lines (`BffCallErrorsFilter`), and `AlarmGate` the access log's `429`s; `ops/test.sh` holds both filters' words to what the back end and the stage's format write (`call_words_guard`).
 - **The back end's errors alarm.** AWS: "Errors - The number of invocations that result in a function error. Function errors include exceptions that your code throws and exceptions that the Lambda runtime throws." AWS: "FunctionName - View aggregate metrics for all versions and aliases of an Event Function." https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-view.html
 - **The back end's throttles alarm.** AWS: "Throttles - The number of invocation requests that are throttled. When all function instances are processing requests and no concurrency is available to scale up, Lambda rejects additional requests with a TooManyRequestsException error." https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html
 - **The box alarm.** AWS: "StatusCheckFailed - Reports whether the instance has passed all status checks in the last minute. This metric can be either 0 (passed) or 1 (failed)." AWS: "InstanceId - This dimension filters the data you request for the identified instance only." https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html

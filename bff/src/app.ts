@@ -304,6 +304,12 @@ export function buildApp({
     const found = await tenantOfCode(code.data, request);
     request.tenantId = found.tenantId;
     request.storage = found.storage;
+    // From here every line of the call, "request completed" included (the reply holds this same
+    // logger), names its company by the minted id: never the code, the name or a person. A logger
+    // that cannot bind (the silent one) has nothing to name it in.
+    (request.log as { setBindings?: (bindings: object) => void }).setBindings?.({
+      company: found.tenantId,
+    });
   }
 
   /** A company by its code: unknown is a 404, a box not held a 503. The public picture route reads
