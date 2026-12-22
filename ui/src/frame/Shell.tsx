@@ -56,6 +56,8 @@ export const barOf = <Page extends { id: string }>(pages: readonly Page[]) =>
 export type FrameParts = {
   pages: readonly MenuPage[];
   links: readonly FrameLink[];
+  /** The person's profile, where the app gives its page: More's first row, above the pages the bar leaves out. */
+  top?: readonly FrameLink[];
   /** The languages the company offers, and the act of a chosen one: the More page's row. */
   languages: readonly Language[];
   onLanguage: (language: Language) => void;
@@ -190,7 +192,7 @@ export function Shell({
   // The user's menu lists every own act; More lists the profile alone where there is one, whose page holds the others.
   const { profile, own } = ownLinks(t, { profilePath, passwordPath, passkeyPath });
   const links: FrameLink[] = [...profile, ...own, ...menuLinks];
-  const moreLinks = profilePath === undefined ? links : [...profile, ...menuLinks];
+  const moreLinks = profilePath === undefined ? links : menuLinks;
   /** Set only when on, so the markup of a frame with all three off is the one it always was. */
   const whiteHeader = look?.whiteHeader ? 'true' : undefined;
   const whiteMenu = look?.whiteMenu ? 'true' : undefined;
@@ -435,6 +437,7 @@ export function Shell({
           value={{
             pages,
             links: moreLinks,
+            top: profile,
             languages,
             onLanguage,
             onSignOut,

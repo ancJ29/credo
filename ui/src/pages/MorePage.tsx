@@ -34,7 +34,7 @@ export function MorePage({ home }: { home: string }) {
   const phone = usePhone();
   const textSize = useKeptTextSize();
   if (!frame) throw new Error('MorePage is drawn inside the frame');
-  const { pages, links, languages, onLanguage, onSignOut, build } = frame;
+  const { pages, links, top = [], languages, onLanguage, onSignOut, build } = frame;
   const others = pages.slice(barOf(pages).length);
 
   return (
@@ -45,8 +45,13 @@ export function MorePage({ home }: { home: string }) {
         <>
           <PageHeader title={t('nav.more')} level="list" />
           <Stack gap="md">
-            {others.length > 0 && (
+            {top.length + others.length > 0 && (
               <MenuGroup>
+                {top.map((link) => (
+                  <MenuRow key={link.to} icon={link.icon ?? IconUserCircle} to={link.to}>
+                    {link.label}
+                  </MenuRow>
+                ))}
                 {others.map(({ id, path, label, icon: Icon }) => (
                   <MenuRow key={id} icon={Icon} to={path}>
                     {t(label)}
