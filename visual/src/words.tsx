@@ -1,5 +1,6 @@
 import type { Language } from '@credo/shared';
 import { DEMO_CONFIG } from '@credo/shared/demo';
+import { loadPages } from '@credo/ui/lazy-pages';
 import { Stage } from '@credo/ui/mock';
 import { computeAccessibleName, getRole } from 'dom-accessibility-api';
 import { act, type ReactNode } from 'react';
@@ -97,6 +98,10 @@ export function drawnWords(
 }
 
 /** How often a scene is looked at. */
+// The console, Cài đặt and the imports are loaded when first opened: their code is read before the first scene
+// draws, as `ui`'s own tests do, so a scene's first read is not of a page still loading.
+await loadPages();
+
 const LOOK_EVERY = 10;
 /** What a scene is given beyond its steps' own caps, for the page's own draw under load. */
 const SCENE_SLACK = 5_000;
