@@ -1,4 +1,10 @@
-import { type IconKind, isHexColour, markLettersAreDrawn, type PictureKind } from '@credo/shared';
+import {
+  type IconKind,
+  isHexColour,
+  markLettersAreDrawn,
+  PICTURE_KINDS,
+  type PictureKind,
+} from '@credo/shared';
 import { ColorInput, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useId } from 'react';
@@ -16,7 +22,7 @@ import { markLettersOf } from '../logoSet';
 import { markLetter } from '../markLetter';
 import { LogoMaker } from './LogoMaker';
 import { PictureField } from './PictureField';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
@@ -42,17 +48,24 @@ export function BrandingPage({
   const storedIcon = (kind: IconKind) =>
     pictures[kind]?.version ? pictures[kind].address : undefined;
   /** Whether no picture of the four is stored: the logo maker then replaces nothing. */
-  const noPicture = [
+  const held = [
     pictures.logo?.address,
     pictures['logo-on-colour']?.address,
     storedIcon('tab-icon'),
     storedIcon('app-icon'),
-  ].every((address) => !address);
+  ].filter(Boolean).length;
+  const noPicture = held === 0;
+  /** How many of the three switches of the frame are on. */
+  const switchesOn = (['whiteHeader', 'whiteMenu', 'menuIcons'] as const).filter(
+    (field) => draft[field],
+  ).length;
   const { t } = useTranslation();
   const brand = isHexColour(draft.colour) ? draft.colour : config.colour;
   const letter = markLetter(draft.name, draft.markLetters);
   /** Whether the company was given letters the app draws: the tiles and the note then say them. */
   const lettered = draft.markLetters !== undefined && markLettersAreDrawn(draft.markLetters);
+  /** Whether letters were typed that the app does not draw: the box says so, and its fold opens. */
+  const lettersRefused = draft.markLetters !== undefined && !lettered;
   const iconNone = lettered
     ? t('settings.iconDrawnLetters', { letters: letter })
     : t('settings.iconDrawn');
@@ -102,7 +115,14 @@ export function BrandingPage({
       <div className={classes.group}>
         <div className={classes.cards}>
           <Stack gap="lg" className={classes.sections}>
-            <SettingsSection title={t('settings.identity')} split>
+            <SettingsSection
+              title={t('settings.identity')}
+              split
+              fold={{
+                line: t('settings.summaryBranding', { name: draft.name, colour: draft.colour }),
+                opens: draft.name.trim() === '',
+              }}
+            >
               <IdentityFields
                 name={draft.name}
                 formattedName={draft.formattedName}
@@ -116,7 +136,15 @@ export function BrandingPage({
                 onChange={(field, value) => change({ [field]: value })}
               />
             </SettingsSection>
-            <SettingsSection title={t('settings.pictures')} split>
+            <SettingsSection
+              title={t('settings.pictures')}
+              split
+              fold={{
+                line: t('settings.foldPictures', { count: held }),
+                opens:
+                  lettersRefused || PICTURE_KINDS.some((kind) => messageOf(kind) !== undefined),
+              }}
+            >
               <Stack gap="sm">
                 <div className={classes.tiles}>
                   {tile(
@@ -164,11 +192,7 @@ export function BrandingPage({
                   <ChangedField changed={was('markLetters')}>
                     <TextInput
                       label={t('settings.markLetters')}
-                      error={
-                        draft.markLetters !== undefined && !lettered
-                          ? t('settings.markLettersNone')
-                          : undefined
-                      }
+                      error={lettersRefused ? t('settings.markLettersNone') : undefined}
                       value={draft.markLetters ?? ''}
                       onChange={(event) =>
                         change({ markLetters: markLettersOf(event.currentTarget.value) })
@@ -200,7 +224,14 @@ export function BrandingPage({
                 )}
               </Stack>
             </SettingsSection>
-            <SettingsSection title={t('settings.frame')} split>
+            <SettingsSection
+              title={t('settings.frame')}
+              split
+              fold={{
+                line: t('settings.foldFrame', { colour: draft.colour, count: switchesOn }),
+                opens: !isHexColour(draft.colour),
+              }}
+            >
               <Stack gap="md">
                 <ChangedField changed={was('colour')}>
                   <Stack gap="md">

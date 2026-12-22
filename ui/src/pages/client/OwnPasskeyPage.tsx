@@ -5,7 +5,7 @@ import type { OptionsReply } from '@credo/shared';
 import { ApiError } from '../../api';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { SettingsSection } from '../../components/atoms/SettingsSection';
+import { SettingsSection } from '../../components/molecules/SettingsSection';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';

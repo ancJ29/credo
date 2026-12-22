@@ -390,9 +390,7 @@ const RAW_DRAWN: Record<string, RawCounts> = {
   'pages/operator/ServicesPage.tsx': { 'a Badge': 2 }, // open item 704: no piece cut yet
   'pages/client/OrdersPage.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/ExcelImport.tsx': { 'a Table': 2 }, // open item 704: no piece cut yet
-  'pages/client/DeliveryNote.tsx': { 'an ActionIcon': 1 }, // the customer card's round call link (an anchor of 44, in the memo's own look): IconAction draws no link, open item 704: no piece cut yet
   'pages/client/MyDeliveriesPage.tsx': { 'a Tabs': 1 }, // the driver's list (memo 4a): the office's tabs, each with a count pill, which `PageTabs`'s plain names cannot draw, open item 704: no piece cut yet
-  'pages/client/MyDeliveryPage.tsx': { 'a Button': 2 }, // the driver's bottom bar presses (memo 4b to 4g), as the day's close draws its own: a link and a button in one look, open item 704: no piece cut yet
   'pages/client/OwnPasswordPage.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };

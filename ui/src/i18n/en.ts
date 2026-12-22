@@ -177,6 +177,8 @@ export const en = {
     groupsProducts: 'Products and stock',
     rootTag: 'Root',
     unsaved: '● Unsaved',
+    foldPictures: '{{count}} of 4 images uploaded',
+    foldFrame: 'Color {{colour}} · {{count}} of 3 options on',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',
     group: {
@@ -668,6 +670,12 @@ export const en = {
     },
   },
   setup: {
+    foldDepartments: '{{count}} departments',
+    foldDepartmentsOne: '{{count}} department',
+    foldPositions: '{{count}} positions',
+    foldPositionsOne: '{{count}} position',
+    foldFields: '{{count}} fields',
+    foldFieldsOne: '{{count}} field',
     departments: 'Departments',
     positions: 'Positions',
     name: 'Name',
@@ -1744,7 +1752,7 @@ export const en = {
     orderedOnRow: 'Ordered {{day}}',
     deliverOn: 'Planned delivery day',
     deliverOnNone: 'Not chosen',
-    noteNone: 'None',
+    daysTitle: 'Days',
     deliverDateRefused:
       'The planned delivery day must be from the order date up to 60 days after the day the order is typed in. Choose it again or clear it.',
     orderDateRefused:
@@ -1792,7 +1800,6 @@ export const en = {
     tabInfo: 'Information',
     endNote: {
       sent: 'The order moves to {{word}} by itself when the driver reports it delivered.',
-      fulfilled: 'The order is delivered. No step is left.',
       cancelled: 'The order is cancelled. Its waiting delivery note is cancelled with it.',
     },
     reopenSentText:
@@ -1945,6 +1952,8 @@ export const en = {
       press: 'When “{{button}}” is pressed',
       pressAny: 'When “{{button}}” is pressed, at any step before',
       auto: 'Automatically, when',
+      how: 'When pressed',
+      howCount: '{{count}} ways',
       cause: '{{kind}} moves to “{{status}}”',
       or: 'or',
       then: '{{kind}} moves to',
@@ -2179,6 +2188,8 @@ export const en = {
     searchHint: 'Search note, order, customer, driver',
     filterTitle: 'Filter delivery notes',
     filterShow: 'Show {{count}} notes',
+    filterShowDays: 'Show notes',
+    days: 'Day',
     filterNone: 'No delivery notes',
     noMatch: 'No delivery notes found.',
     status: 'Status',

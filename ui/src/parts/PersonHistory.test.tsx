@@ -56,7 +56,9 @@ describe('the history tab of a person’s page', () => {
     openApp(at);
     await open();
 
-    expect(await screen.findByText(words.history.empty)).toBeTruthy();
+    expect((await screen.findByText(words.history.empty)).getAttribute('style')).toContain(
+      'italic',
+    );
   });
 
   it('names a company’s own field by its label in the language shown', async () => {

@@ -70,7 +70,7 @@ describe('the note of an order is read where the order and its delivery are', ()
     expect(await screen.findByText(NOTE)).toBeTruthy();
     request.unmount();
 
-    // the order's page holds it as a labelled row of its information, wide and on a phone
+    // the order's page holds it as a section of its information, wide and on a phone
     const order = openApp(`/orders/${sent.id}`, { as: LAN, language: 'vi', override: noted });
     expect(await screen.findByText(words.orders.note)).toBeTruthy();
     expect(await screen.findByText(NOTE)).toBeTruthy();
@@ -79,7 +79,8 @@ describe('the note of an order is read where the order and its delivery are', ()
     atWidth('phone');
     openApp(`/orders/${sent.id}`, { as: LAN, language: 'vi', override: noted });
     expect(await screen.findByText(words.orders.note)).toBeTruthy();
-    expect(await screen.findByText(NOTE)).toBeTruthy();
+    // a closed fold says the note as its line (and holds it inside, drawn a moment later)
+    expect((await screen.findAllByText(NOTE)).length).toBeGreaterThan(0);
   });
 
   it('as a field of each quick view', async () => {

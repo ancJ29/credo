@@ -1,33 +1,51 @@
 import type { FlowColour } from '@credo/shared';
+import { Stack, Text } from '@mantine/core';
 import type { CSSProperties, ReactNode } from 'react';
-import { flowTone } from '../../design-system/tokens';
+import { flowTone, TYPE } from '../../design-system/tokens';
+import classes from './ToneBox.module.css';
 
-/** A box in a status colour's three values (`--tone-bg`, `--tone-edge`, `--tone-ink`), which the stylesheet of the `className` given reads; given none, or a name that is not a colour, it sets none and the stylesheet's own fallback shows; its `data` marks are kept on the box for a reader of the page. */
+/** See its gallery entry. */
 export function ToneBox({
-  tone,
-  className,
-  role,
-  data,
-  children,
+  stepColour,
+  icon,
+  title,
+  line,
+  alert,
+  state,
 }: {
-  tone?: FlowColour;
-  className?: string;
-  role?: 'status' | 'note';
-  data?: Record<`data-${string}`, string>;
-  children: ReactNode;
+  stepColour: FlowColour;
+  icon: ReactNode;
+  title: string;
+  line?: string | undefined;
+  alert?: boolean;
+  state?: string;
 }) {
-  const values = tone === undefined ? undefined : flowTone(tone);
-  const style =
-    values === undefined
-      ? undefined
-      : ({
-          '--tone-bg': values.tint,
-          '--tone-edge': values.border,
-          '--tone-ink': values.text,
-        } as CSSProperties);
+  const tone = flowTone(stepColour);
   return (
-    <div className={className} style={style} role={role} {...data}>
-      {children}
+    <div
+      className={classes.box}
+      data-part="status-box"
+      data-state={state}
+      role={alert ? 'alert' : undefined}
+      style={
+        {
+          '--tone-tint': tone?.tint,
+          '--tone-text': tone?.text,
+          '--tone-border': tone?.border,
+        } as CSSProperties
+      }
+    >
+      <div className={classes.icon}>{icon}</div>
+      <Stack gap={2} className={classes.words}>
+        <Text {...TYPE.bodyStrong} inherit component="div">
+          {title}
+        </Text>
+        {line !== undefined && (
+          <Text inherit component="div">
+            {line}
+          </Text>
+        )}
+      </Stack>
     </div>
   );
 }

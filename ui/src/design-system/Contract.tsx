@@ -34,7 +34,7 @@ import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Fold } from '../components/atoms/Fold';
 import { QrCode } from '../components/atoms/QrCode';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import { NumberingFields } from '../components/molecules/NumberingFields';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { SideSwitch } from '../components/atoms/SideSwitch';
@@ -129,6 +129,7 @@ const PHONE_STATES = new Set([
   'No match, on a phone',
   'No match, on the other side, on a phone',
   'First time, on a phone',
+  'Folded, on a phone',
   'Folded on a phone',
 ]);
 
@@ -1024,7 +1025,7 @@ function QrCodeSample() {
 
 export const QrCodeStates = platesOf('QrCode', () => <QrCodeSample />);
 
-/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title, or the title at the left and the field at the right in two columns, the head's column 9 rem, or 18 rem where it is a sentence. */
+/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title, or the title at the left and the field at the right in two columns, the head's column 9 rem, or 18 rem where it is a sentence; on a phone, a fold closed at first with its line of what it holds. */
 function SettingsSectionSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
@@ -1035,6 +1036,11 @@ function SettingsSectionSample({ name }: { name: string }) {
         line={name === 'Title only' ? undefined : words.sectionLine}
         split={name === 'Two columns' || name === 'Wide head'}
         wide={name === 'Wide head'}
+        fold={
+          name === 'Folded, on a phone'
+            ? { line: t('settings.foldPictures', { count: 2 }) }
+            : undefined
+        }
       >
         <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
       </SettingsSection>

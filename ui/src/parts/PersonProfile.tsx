@@ -3,6 +3,7 @@ import {
   type Language,
   SHORT_NAME_MAX,
   type StaffSetup,
+  phoneIsValid,
   phoneShown,
   staffConfig,
   type StaffUnit,
@@ -91,6 +92,8 @@ export function PersonProfile({
       onChange={(event) => onChange({ [key]: event.currentTarget.value })}
     />
   );
+  // A section whose box a newer save of the person moved opens too: the conflict is said under that box.
+  const moved = (keys: string[]) => keys.some((key) => newer[key] !== undefined);
   const phoneBox = (key: 'phone' | 'personalPhone', label: string) => (
     <PhoneInput
       label={label}
@@ -129,6 +132,11 @@ export function PersonProfile({
   const basic = (
     <SectionCard
       fold="basic"
+      failed={
+        (tried === true && draft.name.trim() === '') ||
+        codeBox.error !== undefined ||
+        moved(['name', 'shortName', 'code', 'department', 'position'])
+      }
       icon={<IconUser size={ICON_SIZES.inline} />}
       title={t('person.basic')}
     >
@@ -136,6 +144,7 @@ export function PersonProfile({
         <TextInput
           label={t('person.name')}
           required
+          error={tried === true && draft.name.trim() === '' ? true : undefined}
           description={latest('name')}
           value={draft.name}
           onChange={(event) => onChange({ name: event.currentTarget.value })}
@@ -169,6 +178,14 @@ export function PersonProfile({
   const contact = (
     <SectionCard
       fold="contacts"
+      failed={
+        moved(['phone', 'personalPhone']) ||
+        (tried === true &&
+          ((draft.phone !== '' && !phoneIsValid(draft.phone)) ||
+            (fields.personalPhone &&
+              draft.personalPhone !== '' &&
+              !phoneIsValid(draft.personalPhone))))
+      }
       once={numbersHeld <= 1}
       icon={<IconPhone size={ICON_SIZES.inline} />}
       title={t('person.contacts')}
@@ -203,6 +220,7 @@ export function PersonProfile({
   const note = (
     <SectionCard
       fold="note"
+      failed={moved(['note'])}
       once
       icon={<IconNote size={ICON_SIZES.inline} />}
       title={t('person.note')}

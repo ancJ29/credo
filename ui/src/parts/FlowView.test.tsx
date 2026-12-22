@@ -6,7 +6,8 @@ import {
   type FlowKinds,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, isInaccessible, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
@@ -374,6 +375,48 @@ describe('FlowView', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(within(pathOf('order')).getAllByRole('listitem').length).toBeGreaterThan(3);
     expect(screen.getByText(flow.always.order.cancelled)).toBeTruthy();
+  });
+
+  it('flow-tabs#1: on a phone the kinds are two tabs named by the dictionaries, one path open at a time, and each step’s “Khi bấm” lines stand in a closed fold whose line is their count', async () => {
+    atWidth('phone');
+    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      flow.kind.order,
+      flow.kind.request,
+    ]);
+    expect(screen.queryByRole('list', { name: flow.kind.request })).toBeNull();
+    const folds = within(pathOf('order')).getAllByRole('button', { name: flow.path.how });
+    expect(folds.length).toBeGreaterThan(1);
+    expect(folds[0].getAttribute('aria-expanded')).toBe('false');
+    for (const line of within(pathOf('order')).getAllByText(/^Khi bấm “/)) {
+      expect(isInaccessible(line)).toBe(true);
+    }
+    expect(within(pathOf('order')).getAllByText(/^\d+ cách$/).length).toBe(folds.length);
+    await userEvent.click(folds[0]);
+    expect(folds[0].getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() =>
+      expect(
+        within(pathOf('order'))
+          .getAllByText(/^Khi bấm “/)
+          .some((one) => !isInaccessible(one)),
+      ).toBe(true),
+    );
+
+    await userEvent.click(screen.getByRole('tab', { name: flow.kind.request }));
+    expect(screen.getByRole('list', { name: flow.kind.request })).toBeTruthy();
+    expect(screen.queryByRole('list', { name: flow.kind.order })).toBeNull();
+  });
+
+  it('flow-tabs#2: from 768 the kinds are cards with no tabs and no fold, the “Khi bấm” lines drawn as before', () => {
+    for (const width of ['wide', 'rows'] as const) {
+      atWidth(width);
+      const { unmount } = draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+      expect(screen.queryAllByRole('tab'), width).toHaveLength(0);
+      expect(screen.queryAllByRole('button', { name: flow.path.how }), width).toHaveLength(0);
+      expect(within(pathOf('order')).getAllByText(/^Khi bấm “/).length, width).toBeGreaterThan(0);
+      unmount();
+    }
   });
 
   it('flow-ux#8: draws the cards one under another below 1200, and two a row from it', () => {

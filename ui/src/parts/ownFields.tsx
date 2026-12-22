@@ -164,6 +164,7 @@ export function OwnFieldsCard({
   return (
     <SectionCard
       fold="own"
+      failed={refused.length > 0 || fields.some((field) => newer(field.key) !== undefined)}
       once={count === 0}
       icon={<IconBuilding size={ICON_SIZES.inline} />}
       title={title}

@@ -114,7 +114,7 @@ import { PricesAsk } from '../parts/PricesAsk';
 import { PricesPage, StockPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { settingsAddress } from '../settingsGroups';
-import { SettingsSection } from '../components/atoms/SettingsSection';
+import { SettingsSection } from '../components/molecules/SettingsSection';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import {
   addDays,

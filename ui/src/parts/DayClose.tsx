@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { ToneBox } from '../components/atoms/ToneBox';
+import { ToneFrame } from '../components/atoms/ToneFrame';
 import { BottomBar } from '../components/organisms/BottomBar';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
@@ -70,14 +70,14 @@ export function ClosedBox({
 }) {
   const icons = useIconSizes();
   return (
-    <ToneBox tone="success" className={classes.closed} role="status">
+    <ToneFrame tone="success" className={classes.closed} role="status">
       <IconLock size={icons.bar} aria-hidden />
       <div>
         <div className={classes.closedTitle}>{title}</div>
         <div>{text}</div>
         {recorded !== undefined && <div>{recorded}</div>}
       </div>
-    </ToneBox>
+    </ToneFrame>
   );
 }
 
@@ -87,7 +87,7 @@ function GapBox({ gap }: { gap: number | null }) {
   const icons = useIconSizes();
   const Icon = look.icon;
   return (
-    <ToneBox
+    <ToneFrame
       tone={look.colour}
       className={classes.gap}
       data={{ 'data-gap': look.kind }}
@@ -98,7 +98,7 @@ function GapBox({ gap }: { gap: number | null }) {
       </span>
       <span className={classes.gapLabel}>{look.words}</span>
       {look.amount !== '' && <span className={classes.gapAmount}>{look.amount}</span>}
-    </ToneBox>
+    </ToneFrame>
   );
 }
 
@@ -327,20 +327,20 @@ export function DayConfirm({
             <span>{t('reconcile.handedShort')}</span>
             <span className={classes.sumAmount}>{money(handedIn)}</span>
           </div>
-          <ToneBox tone={look.colour} className={`${classes.sum} ${classes.sumGap}`}>
+          <ToneFrame tone={look.colour} className={`${classes.sum} ${classes.sumGap}`}>
             <span>{look.words}</span>
             {look.amount !== '' && <span className={classes.sumAmount}>{look.amount}</span>}
-          </ToneBox>
+          </ToneFrame>
         </div>
       )}
-      <ToneBox tone="warning" className={classes.warn} role="note">
+      <ToneFrame tone="warning" className={classes.warn} role="note">
         <IconAlertTriangle size={icons.bar} aria-hidden />
         <span>
           {waiting > 0 && <b>{t('reconcile.cancelWarn', { count: waiting })} </b>}
           {waiting > 0 && `${t('reconcile.reorder')} `}
           {t('reconcile.lockedAfter')}
         </span>
-      </ToneBox>
+      </ToneFrame>
     </Dialog>
   );
 }
