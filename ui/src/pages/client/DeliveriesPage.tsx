@@ -21,6 +21,7 @@ import { NotesDay, openDayBox } from '../../parts/NotesDay';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
 import type { PageProps } from '../../page';
+import { Caption } from '../../components/atoms/Caption';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -37,7 +38,12 @@ import { holdsTyped } from '../../listSearch';
 import { textIn } from '../../listSheet';
 import { useListState } from '../../useListState';
 import { useListNarrowing } from '../../parts/ListNarrowing';
-import { NoteFilterDrawer, noteBarFilters, noteChoices } from '../../parts/deliveryFilters';
+import {
+  NoteFilterDrawer,
+  noteBarFilters,
+  noteChoices,
+  openFilter,
+} from '../../parts/deliveryFilters';
 import { addressOf } from '../../parts/OrderParts';
 import {
   type Cell,
@@ -224,23 +230,23 @@ export function DeliveriesPage(page: PageProps) {
   return (
     <Stack gap="lg">
       {phone ? (
-        // The search row's room (8 px above) counts on the title row's own gap; with no note to search, the page's gap stays.
-        <Stack gap={barShown ? 'xs' : 'lg'}>
+        // The search row's room (8 px above) counts on the title row's own gap. The row is always drawn: "Lọc" holds the days, and the empty day's act opens it.
+        <Stack gap="xs">
           <TitleRow title={t('nav.deliveries')} />
-          {barShown && (
-            <NoteFilterDrawer
-              criteria={criteria}
-              choices={choices}
-              lead={narrowing.searchBox}
-              countOf={countWith}
-              narrow={state.narrow}
-            />
-          )}
+          <NoteFilterDrawer
+            criteria={criteria}
+            choices={choices}
+            days={{ day, to }}
+            today={page.today()}
+            lead={narrowing.searchBox}
+            countOf={countWith}
+            narrow={state.narrow}
+          />
         </Stack>
       ) : (
         <PageHeader title={t('nav.deliveries')} actions={wide ? control : undefined} />
       )}
-      {!wide && control}
+      {!wide && !phone && control}
       {!phone && barShown && narrowing.bar(filters, undefined, true)}
       <CopyFailed failed={copy.checkFailed || (!inRange && closedCopy.checkFailed)} />
       <Loaded
@@ -255,11 +261,11 @@ export function DeliveriesPage(page: PageProps) {
           // Until every day is read the day may hold requests made earlier: no "there is none" before.
           made.whole &&
           (inRange ? (
-            <Text c="dimmed">{t('orders.noRequestsDays')}</Text>
+            <Caption>{t('orders.noRequestsDays')}</Caption>
           ) : (
             <Stack gap="sm" align="flex-start">
               <Text>{t('orders.noNotes')}</Text>
-              <ActionButton meaning="other" onClick={openDayBox}>
+              <ActionButton meaning="other" onClick={phone ? openFilter : openDayBox}>
                 {t('orders.pickOtherDay')}
               </ActionButton>
             </Stack>

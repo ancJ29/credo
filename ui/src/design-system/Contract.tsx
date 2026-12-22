@@ -130,6 +130,7 @@ const PHONE_STATES = new Set([
   'No match, on the other side, on a phone',
   'First time, on a phone',
   'Folded, on a phone',
+  'Folded on a phone',
 ]);
 
 /** The plates of a part to come, one for each state its contract names, drawn by `draw`. */
@@ -1112,6 +1113,7 @@ function RightsBoxSample({ name }: { name: string }) {
       'A right that needs another': { 'customers.canView': false, 'customers.canCreate': true },
       'A position’s dash and dots': { 'staff.canEdit': true, 'staff.canCreate': false },
       'A person’s dots': { 'staff.canView': false, 'staff.canCreate': true },
+      'Folded on a phone': { 'staff.canView': false, 'staff.canCreate': true },
       'A whole box ticked': Object.fromEntries(
         PERMISSIONS.filter((id) => id.startsWith('staff.')).map((id) => [id, true]),
       ),
@@ -1137,7 +1139,7 @@ function RightsBoxSample({ name }: { name: string }) {
   const parent: ((id: PermissionId) => Parent) | null =
     name === 'A position’s dash and dots'
       ? (id) => (id === 'staff.canCreate' ? 'depends' : id === 'staff.canView')
-      : name === 'A person’s dots'
+      : name === 'A person’s dots' || name === 'Folded on a phone'
         ? (id) => id === 'staff.canView' || id === 'staff.canCreate'
         : name === 'A position’s pale dash'
           ? (id) => (id === 'staff.canCreate' ? 'depends' : false)
@@ -1152,7 +1154,7 @@ function RightsBoxSample({ name }: { name: string }) {
               : undefined
           }
           differs={t(
-            name === 'A person’s dots'
+            name === 'A person’s dots' || name === 'Folded on a phone'
               ? 'permissions.differsPerson'
               : 'permissions.differsDepartment',
           )}
@@ -1163,7 +1165,7 @@ function RightsBoxSample({ name }: { name: string }) {
         shown={(id) => shownOf(layer[id], parent?.(id))}
         dotted={(id) => differs(layer[id], parent?.(id))}
         differs={t(
-          name === 'A person’s dots'
+          name === 'A person’s dots' || name === 'Folded on a phone'
             ? 'permissions.differsPerson'
             : 'permissions.differsDepartment',
         )}
@@ -1172,7 +1174,8 @@ function RightsBoxSample({ name }: { name: string }) {
             ? t('permissions.needs', { what: t(PERMISSION_LABEL['customers.canView']) })
             : undefined
         }
-        reading={name === 'A box read only'}
+        reading={name === 'A box read only' || name === 'Folded on a phone'}
+        fold={name === 'Folded on a phone'}
         all={t('permissions.all', { area: box.title })}
         onPressAll={() =>
           setLayer((now) =>

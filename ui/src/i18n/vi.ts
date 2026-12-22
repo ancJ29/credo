@@ -647,6 +647,7 @@ export const vi: Dictionary = {
     dependsDepartment: 'Tùy phòng ban',
     needs: 'Yêu cầu quyền “{{what}}”.',
     all: '{{area}}: tất cả quyền',
+    none: 'Không có quyền',
     act: {
       view: 'Xem',
       create: 'Thêm',
@@ -864,7 +865,6 @@ export const vi: Dictionary = {
     noteCard: 'Ghi chú nội bộ',
     madeCard: 'Thông tin đăng nhập',
     title: 'Thêm nhân viên',
-    intro: 'Mã nhân viên cũng là tên đăng nhập.',
     name: 'Họ và tên',
     code: 'Mã nhân viên',
     codeInvalid: 'Mã nhân viên phải gồm 2–20 ký tự chữ, số hoặc gạch nối.',
@@ -1477,7 +1477,6 @@ export const vi: Dictionary = {
     doneInvalid: '{{count}} dòng bị bỏ qua do dữ liệu không hợp lệ.',
     deleteTitle: 'Xóa {{name}}?',
     deleteText: 'Không thể hoàn tác. Các đơn hàng đã lập vẫn giữ thông tin như lúc lập.',
-    deleteConfirm: 'Xóa',
     deleteLine: 'Xóa hẳn, không hoàn tác được',
     deleteConflict: 'Dữ liệu vừa được cập nhật từ phiên khác. Bấm lần nữa để xóa bản mới nhất.',
     deleted: 'Đã xóa {{name}}.',
@@ -1745,7 +1744,7 @@ export const vi: Dictionary = {
     orderedOnRow: 'Đặt {{day}}',
     deliverOn: 'Ngày giao dự kiến',
     deliverOnNone: 'Chưa chọn',
-    noteNone: 'Không có',
+    daysTitle: 'Ngày',
     deliverDateRefused:
       'Ngày giao dự kiến phải từ ngày đặt đến 60 ngày sau ngày nhập đơn. Hãy chọn lại hoặc xóa ngày này.',
     orderDateRefused: 'Ngày đặt phải từ 7 ngày trước đến ngày mai. Hãy chọn lại ngày đặt.',
@@ -1790,7 +1789,6 @@ export const vi: Dictionary = {
     tabInfo: 'Thông tin',
     endNote: {
       sent: 'Đơn sẽ tự chuyển sang {{word}} khi tài xế báo đã giao.',
-      fulfilled: 'Đơn đã giao xong. Không còn bước nào.',
       cancelled: 'Đơn đã hủy. Phiếu giao hàng đang chờ cũng đã hủy theo.',
     },
     reopenSentText:
@@ -2178,6 +2176,8 @@ export const vi: Dictionary = {
     searchHint: 'Tìm mã phiếu, đơn, khách hàng, tài xế',
     filterTitle: 'Lọc phiếu giao hàng',
     filterShow: 'Xem {{count}} phiếu',
+    filterShowDays: 'Xem phiếu giao',
+    days: 'Ngày',
     filterNone: 'Không có phiếu giao hàng',
     noMatch: 'Không tìm thấy phiếu giao hàng nào.',
     status: 'Trạng thái',

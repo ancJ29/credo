@@ -11,8 +11,12 @@ import {
   type FilterGroup,
 } from '../components/organisms/FilterDrawer';
 import type { DeliveryCriteria } from '../deliveryFilter';
+import { MOST_DAYS } from '../copies';
+import { DAY_PRESETS, PRESET_WORDS, presetRange } from '../dayPresets';
 import { flowRows } from '../flowView';
 import { customerChoices, driverChoices } from '../listChoices';
+import type { PlainPatch } from '../useListState';
+import { RangeBox } from './RangeFilter';
 
 /** The choices of the delivery notes' filters, each from the company's own records: its flow's statuses of the `request` kind in path order, and the drivers and customers the notes read name, by name order, the walk-in buyers as one choice. */
 export type NoteChoices = {
@@ -54,8 +58,24 @@ export function noteChoices(
   };
 }
 
-/** What the notes' filters set, as the criteria they make. */
-type Narrow = (next: Partial<DeliveryCriteria>) => void;
+/** What the notes' filters set, as the criteria they make, and, from the drawer, the days with them in the one address. */
+type Narrow = (next: Partial<DeliveryCriteria>, days?: PlainPatch) => void;
+
+/** The id of the box the drawer's button is in: the empty day's act presses it. */
+const FILTER_ID = 'notes-filter';
+
+/** Opens "Lọc" on a phone, as a press on its button does. */
+export const openFilter = () =>
+  document
+    .querySelector<HTMLButtonElement>(`#${FILTER_ID} button[aria-haspopup="dialog"]`)
+    ?.click();
+
+/** The draft's key of the days section, and the draft of a range: `day..to`. */
+const DAYS = 'days';
+const draftOf = (day: string, to: string) => `${day}..${to}`;
+
+/** What "Xem" counts when the draft names other days than the list holds: the notes of those days are not read yet, so no number is told. */
+const OTHER_DAYS = Number.POSITIVE_INFINITY;
 
 /** A filter's drop-down is drawn inside the "Thêm" popover below a PC, so its list is drawn there too. */
 const IN_BAR = { withinPortal: false };
@@ -149,23 +169,49 @@ const drafted = (draft: Record<string, string>): Partial<DeliveryCriteria> => ({
   customer: draft['customer'],
 });
 
-/** A phone's filters: the button beside the search (`lead`) and its drawer, "Trạng thái", "Tài xế" and "Khách hàng". `countOf` says how many notes a draft would keep. */
+/** A phone's filters: the button beside the search (`lead`) and its drawer, "Ngày" first (the day or the range, the presets as chips and the range box under them), then "Trạng thái", "Tài xế" and "Khách hàng". `countOf` says how many notes a draft would keep, of the days the list holds. */
 export function NoteFilterDrawer({
   criteria,
   choices,
+  days,
+  today,
   lead,
   countOf,
   narrow,
 }: {
   criteria: DeliveryCriteria;
   choices: NoteChoices;
+  days: { day: string; to: string };
+  today: string;
   lead: ReactNode;
   countOf: (choosing: Partial<DeliveryCriteria>) => number;
   narrow: Narrow;
 }) {
   const { t } = useTranslation();
   const all = { value: '', label: t('staff.pickAll') };
+  const label = t('notesBar.days');
+  const held = draftOf(days.day, days.to);
   const groups: FilterGroup[] = [
+    {
+      key: DAYS,
+      label,
+      kind: 'range',
+      choices: DAY_PRESETS.map((preset) => {
+        const { day, to } = presetRange(preset, today);
+        return { value: draftOf(day, to), label: t(PRESET_WORDS[preset]) };
+      }),
+      chosen: held,
+      reset: draftOf(today, today),
+      box: (draft, change) => (
+        <RangeBox
+          label={t('orders.sendDay')}
+          placeholder={label}
+          draft={draft}
+          most={MOST_DAYS}
+          onChange={change}
+        />
+      ),
+    },
     {
       key: 'status',
       label: t('notesBar.status'),
@@ -199,24 +245,32 @@ export function NoteFilterDrawer({
       : []),
   ];
   return (
-    <FilterDrawer
-      words={{
-        button: t('staff.filterButton'),
-        title: t('notesBar.filterTitle'),
-        clear: t('staff.filtersClear'),
-        show: (count) => t('notesBar.filterShow', { count }),
-        none: t('notesBar.filterNone'),
-        close: t('parts.close'),
-      }}
-      groups={groups}
-      set={
-        Number(criteria.status.length > 0) +
-        Number(criteria.driver !== '') +
-        Number(criteria.customer !== '')
-      }
-      lead={lead}
-      countOf={(draft) => countOf(drafted(draft))}
-      onApply={(draft) => narrow(drafted(draft))}
-    />
+    <div id={FILTER_ID}>
+      <FilterDrawer
+        words={{
+          button: t('staff.filterButton'),
+          title: t('notesBar.filterTitle'),
+          clear: t('staff.filtersClear'),
+          show: (count) =>
+            count === OTHER_DAYS
+              ? t('notesBar.filterShowDays')
+              : t('notesBar.filterShow', { count }),
+          none: t('notesBar.filterNone'),
+          close: t('parts.close'),
+        }}
+        groups={groups}
+        set={
+          Number(criteria.status.length > 0) +
+          Number(criteria.driver !== '') +
+          Number(criteria.customer !== '')
+        }
+        lead={lead}
+        countOf={(draft) => (draft[DAYS] === held ? countOf(drafted(draft)) : OTHER_DAYS)}
+        onApply={(draft) => {
+          const [day, to] = draft[DAYS].split('..');
+          narrow(drafted(draft), { day, to: to > day ? to : null });
+        }}
+      />
+    </div>
   );
 }

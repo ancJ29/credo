@@ -400,7 +400,7 @@ describe('the customers’ list, drawn as the staff list is', () => {
 
 describe('a customer’s page, read first', () => {
   it.each(WIDTHS)(
-    'at %s opens with no box, the head’s name and code not repeated and a missing value left out',
+    'at %s opens with no box, the head’s name and code not repeated and a section with nothing saying so',
     async (width) => {
       atWidth(width);
       openApp(`/customers/${first.id}`, {
@@ -417,14 +417,16 @@ describe('a customer’s page, read first', () => {
         screen.queryByRole('heading', { level: 3, name: words.lists.customers.basic }),
       ).toBeNull();
       if (width === 'phone') {
-        // folded rows: the address row holds nothing, so it is left out
+        // folded rows: the address row holds nothing and says so in its grey line
         expect(
-          screen.queryByRole('button', { name: new RegExp(`^${words.lists.customers.address}`) }),
-        ).toBeNull();
+          screen
+            .getByRole('button', { name: new RegExp(`^${words.lists.customers.address}`) })
+            .closest('section')!.textContent,
+        ).toContain(words.person.nothingYet);
       } else {
         expect(
-          screen.queryByRole('heading', { level: 3, name: words.lists.customers.address }),
-        ).toBeNull();
+          section(words.lists.customers.address).getByText(words.person.nothingYet),
+        ).toBeTruthy();
         expect(
           section(words.lists.customers.note).getByText(String(first.extra['note'])),
         ).toBeTruthy();
@@ -896,7 +898,7 @@ describe('a customer’s own fields, on their page', () => {
     expect(screen.queryByText(TAX.label.vi)).toBeNull();
   });
 
-  it('on a phone leaves a section out where no field has a value', async () => {
+  it('on a phone folds a section where no field has a value, saying so', async () => {
     atWidth('phone');
     openApp(`/customers/${first.id}`, {
       language: 'vi',
@@ -904,7 +906,10 @@ describe('a customer’s own fields, on their page', () => {
     });
 
     await screen.findByRole('heading', { level: 2, name: first.name });
-    expect(screen.queryByRole('button', { name: new RegExp(`^${ownTitle}`) })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${ownTitle}`) }).closest('section')!
+        .textContent,
+    ).toContain(words.person.nothingYet);
     expect(screen.queryByText(TAX.label.vi)).toBeNull();
   });
 

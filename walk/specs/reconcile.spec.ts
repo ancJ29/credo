@@ -226,7 +226,22 @@ async function walk(page: Page, language: Language, width: number) {
   await at('reconcile-5-closed', [closedLine]);
 
   // 6. Yesterday: every driver's day closed, one short.
-  await open(page, language, { path: `/deliveries?day=${YESTERDAY}` });
+  if (width < WIDTHS.tablet) {
+    // On a phone the day is the first section of "Lọc": the preset is a draft until the main act ("Xem phiếu giao") applies it and closes the drawer.
+    await open(page, language, { path: '/deliveries' });
+    await press(words.staff.filterButton);
+    await page
+      .getByRole('dialog')
+      .getByRole('radio', { name: words.fields.presetYesterday, exact: true })
+      .click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: words.notesBar.filterShowDays, exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } else {
+    await open(page, language, { path: `/deliveries?day=${YESTERDAY}` });
+  }
   await expect(reconcileOf('Đặng Hoài Nam')).toBeVisible();
   await allDaysRead(page);
   await at('reconcile-6-yesterday');

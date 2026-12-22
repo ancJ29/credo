@@ -645,6 +645,7 @@ export const en = {
     dependsDepartment: 'Depends on the department',
     needs: 'Requires “{{what}}”.',
     all: '{{area}}: all permissions',
+    none: 'No permissions',
     act: {
       view: 'View',
       create: 'Add',
@@ -863,7 +864,6 @@ export const en = {
     noteCard: 'Internal notes',
     madeCard: 'Sign-in credentials',
     title: 'Add staff member',
-    intro: 'The staff code is also the sign-in name.',
     name: 'Full name',
     code: 'Staff code',
     codeInvalid: 'Code must be 2–20 alphanumeric characters or hyphens.',
@@ -1483,7 +1483,6 @@ export const en = {
     doneInvalid: '{{count}} rows skipped due to invalid data format.',
     deleteTitle: 'Delete {{name}}?',
     deleteText: 'This cannot be undone. Orders already made keep the details they were made with.',
-    deleteConfirm: 'Delete',
     deleteLine: 'Deleted for good, cannot be undone',
     deleteConflict:
       'This record was just updated in another session. Press again to delete the latest version.',
@@ -1753,7 +1752,7 @@ export const en = {
     orderedOnRow: 'Ordered {{day}}',
     deliverOn: 'Planned delivery day',
     deliverOnNone: 'Not chosen',
-    noteNone: 'None',
+    daysTitle: 'Days',
     deliverDateRefused:
       'The planned delivery day must be from the order date up to 60 days after the day the order is typed in. Choose it again or clear it.',
     orderDateRefused:
@@ -1801,7 +1800,6 @@ export const en = {
     tabInfo: 'Information',
     endNote: {
       sent: 'The order moves to {{word}} by itself when the driver reports it delivered.',
-      fulfilled: 'The order is delivered. No step is left.',
       cancelled: 'The order is cancelled. Its waiting delivery note is cancelled with it.',
     },
     reopenSentText:
@@ -2188,6 +2186,8 @@ export const en = {
     searchHint: 'Search note, order, customer, driver',
     filterTitle: 'Filter delivery notes',
     filterShow: 'Show {{count}} notes',
+    filterShowDays: 'Show notes',
+    days: 'Day',
     filterNone: 'No delivery notes',
     noMatch: 'No delivery notes found.',
     status: 'Status',

@@ -247,7 +247,7 @@ describe('the products’ list, drawn as the customers’ list is', () => {
 
 describe('a product’s page, read first', () => {
   it.each(WIDTHS)(
-    'at %s opens with no box, the head’s name and code not repeated and a missing note left out',
+    'at %s opens with no box, the head’s name and code not repeated and a missing note saying so',
     async (width) => {
       atWidth(width);
       openApp(`/products/${first.id}`, { language: 'vi', override: noteOfFirst('') });
@@ -262,14 +262,14 @@ describe('a product’s page, read first', () => {
         screen.queryByRole('heading', { level: 3, name: words.lists.products.basic }),
       ).toBeNull();
       if (width === 'phone') {
-        // a section holding nothing is left out of a phone's record
+        // a section holding nothing says so in its grey line
         expect(
-          screen.queryByRole('button', { name: new RegExp(`^${words.lists.products.note}`) }),
-        ).toBeNull();
+          screen
+            .getByRole('button', { name: new RegExp(`^${words.lists.products.note}`) })
+            .closest('section')!.textContent,
+        ).toContain(words.person.nothingYet);
       } else {
-        expect(
-          screen.queryByRole('heading', { level: 3, name: words.lists.products.note }),
-        ).toBeNull();
+        expect(section(words.lists.products.note).getByText(words.person.nothingYet)).toBeTruthy();
         expect(
           section(words.lists.products.stock).getByText(
             first.stocked ? words.lists.yes : words.lists.no,
