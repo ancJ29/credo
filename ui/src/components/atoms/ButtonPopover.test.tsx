@@ -32,6 +32,18 @@ describe('ButtonPopover', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('opens as wide as two columns where it is told it is wide, never past the page less its margins, in place of the sizes table’s', async () => {
+    draw(
+      <ButtonPopover button={button} wide>
+        <p>Held</p>
+      </ButtonPopover>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open it' }));
+    const popover = await screen.findByRole('dialog');
+    expect(popover.getAttribute('style')).toContain(`min(${WIDTHS.popoverTwo}px, calc(100vw - `);
+    expect(popover.getAttribute('style')).not.toContain(`${WIDTHS.popover / 16}rem`);
+  });
+
   it('Escape from the button, a press outside and Escape inside close it, each giving the focus back to the button', async () => {
     draw(
       <>

@@ -39,3 +39,28 @@
   gap: 4px;
   width: 100%;
 }
+
+/* The link icon, from 768, before the clear button. */
+.link {
+  flex: 0 0 auto;
+}
+
+/* A switch is a press with its sentence: its row 44 px below a PC (rule 26). */
+.field[data-look='switch'] {
+  justify-content: center;
+}
+
+@media (max-width: 74.99em) {
+  .field[data-look='switch'] {
+    min-height: var(--credo-press);
+  }
+}
+
+/* "More" with ranges: the filters left, the ranges right, scrolling inside where taller than the window. */
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+}

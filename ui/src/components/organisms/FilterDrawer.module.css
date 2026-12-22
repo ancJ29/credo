@@ -72,6 +72,11 @@
   cursor: pointer;
 }
 
+/* A range's box, under its presets. */
+.range {
+  margin-top: var(--mantine-spacing-xs);
+}
+
 /* A department's dot: its badge's tone. */
 .dot {
   flex: none;
