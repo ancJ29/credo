@@ -1,4 +1,5 @@
 import { filedKindOf } from './ids';
+import { type Order, paymentShown, paymentStateOf } from './orders';
 import { can, type PermissionLayer } from './permissions';
 
 /**
@@ -58,8 +59,11 @@ function bare(record: Plain, sight: PriceSight): Plain {
   const lines = record['lines'] as Plain[] | undefined;
   if (filed === 'orders' && Array.isArray(lines)) {
     const parts = record['delivered'] as { lines: Plain[] }[] | undefined;
+    // The state the person would have read from the sums goes in their place, the sums not.
+    const order = record as Pick<Order, 'state' | 'total' | 'payments' | 'paid'>;
     return {
       ...without(record, ['total', 'payments']),
+      ...(paymentShown(order) && { paid: paymentStateOf(order) }),
       lines: barelined(lines),
       ...(parts && { delivered: parts.map((part) => ({ ...part, lines: barelined(part.lines) })) }),
     };
@@ -93,7 +97,7 @@ function walked(value: unknown, sight: PriceSight): unknown {
 /**
  * What a person of this sight is sent of `value`: every product, order, delivery and closed day in it (however
  * deep, in a copy, a write's answer or a conflict's current record) without the money their sight does not
- * hold. A product loses its price; an order its lines' prices and amounts, its total and its payments; a delivery
+ * hold. A product loses its price; an order its lines' prices and amounts, its total and its payments (the payment state `paid` goes in their place); a delivery
  * its lines' prices and amounts and, unless the sight collects, its total; a closed day, unless the sight
  * collects, what was to be collected, handed in and the difference, and each note's total. A full sight is sent
  * `value` itself; for any other it is copied, never changed.
