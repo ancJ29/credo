@@ -35,4 +35,14 @@ describe('The groups shown, as the operator sets them', () => {
       saveClientSettingsShownRequestSchema.safeParse({ shown: ALL, version: 'nope' }).success,
     ).toBe(false);
   });
+
+  it('takes the ticks it names, each other one left out, and refuses a key that is none', () => {
+    expect(
+      saveClientSettingsShownRequestSchema.parse({ shown: { flow: true }, version: null }),
+    ).toEqual({ shown: { flow: true }, version: null });
+    expect(
+      saveClientSettingsShownRequestSchema.safeParse({ shown: { nope: true }, version: null })
+        .success,
+    ).toBe(false);
+  });
 });

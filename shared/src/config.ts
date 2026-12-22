@@ -135,31 +135,62 @@ export const tenantConfigSchema = z
   .strictObject(configShape)
   .refine(languagesAreValid, languagesRule) satisfies z.ZodType<TenantConfig>;
 
-/** The groups of the root's Settings that are live, and so the ones credo may hide from a company. */
-export const SHOWN_GROUPS = ['branding', 'languages', 'staff', 'customers', 'products'] as const;
+/** The sections of the root's Settings, in the app's order: the ones credo's operator ticks for a company. */
+export const SHOWN_GROUPS = [
+  'branding',
+  'languages',
+  'staff',
+  'customers',
+  'orders',
+  'deliveries',
+  'products',
+  'prices',
+  'flow',
+] as const;
 export type ShownGroup = (typeof SHOWN_GROUPS)[number];
 
-/** Which groups of its Settings a company is shown. A group added after a company's answers were stored
- * reads as shown (`default`), so a record of fewer answers is never a fault. */
+/** Which sections of its Settings a company's root may set. A section no tick names reads as closed
+ * (`default`), so a section added later never opens by itself on a company that was given less. */
 export const settingsShownSchema = z.strictObject({
-  branding: z.boolean(),
-  languages: z.boolean(),
-  staff: z.boolean(),
-  customers: z.boolean().default(true),
-  products: z.boolean().default(true),
+  branding: z.boolean().default(false),
+  languages: z.boolean().default(false),
+  staff: z.boolean().default(false),
+  customers: z.boolean().default(false),
+  orders: z.boolean().default(false),
+  deliveries: z.boolean().default(false),
+  products: z.boolean().default(false),
+  prices: z.boolean().default(false),
+  flow: z.boolean().default(false),
 });
 export type SettingsShown = z.infer<typeof settingsShownSchema>;
 
-/** Every group shown: what a company credo has not touched is. */
+/** Every section open: what a company credo has not touched is. */
 export const ALL_SHOWN: SettingsShown = {
   branding: true,
   languages: true,
   staff: true,
   customers: true,
+  orders: true,
+  deliveries: true,
   products: true,
+  prices: true,
+  flow: true,
 };
 
-/** The groups a company is shown: those saved, or all where none were. */
+/** The sections a company made from now on starts with: Branding alone, the operator ticks the rest. */
+export const STARTING_SHOWN: SettingsShown = {
+  branding: true,
+  languages: false,
+  staff: false,
+  customers: false,
+  orders: false,
+  deliveries: false,
+  products: false,
+  prices: false,
+  flow: false,
+};
+
+/** The sections a company's root may set: those saved, or all where none were. */
 export const settingsShownOf = (shown?: SettingsShown | null): SettingsShown => shown ?? ALL_SHOWN;
 
 /** The settings' keys in the schema's order: the order a settings file writes them and lists
@@ -181,7 +212,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   formattedName: 'branding',
   description: 'branding',
   markLetters: 'branding',
-  prices: null,
+  prices: 'prices',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);
@@ -193,7 +224,11 @@ export const GROUP_FIELDS: Record<ShownGroup, readonly (keyof TenantConfig)[]> =
   languages: fieldsOf('languages'),
   staff: fieldsOf('staff'),
   customers: fieldsOf('customers'),
+  orders: fieldsOf('orders'),
+  deliveries: fieldsOf('deliveries'),
   products: fieldsOf('products'),
+  prices: fieldsOf('prices'),
+  flow: fieldsOf('flow'),
 };
 
 /** Whether a save of the settings changes a group the company is not shown: some field of that group
