@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { LANGUAGE_NAMES } from '../i18n';
 import { SettingsSection } from '../components/atoms/SettingsSection';
+import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
 /** The languages in use, each with its line (the default one cannot be turned off, and says why), and the default among those in use. */
@@ -36,6 +37,7 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
       <SettingsSection split title={t('settings.defaultLanguage')}>
         <Select
           aria-label={t('settings.defaultLanguage')}
+          maw={WIDTHS.field}
           value={draft.defaultLanguage}
           data={draft.languages.map((language) => ({
             value: language,

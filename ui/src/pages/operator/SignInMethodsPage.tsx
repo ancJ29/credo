@@ -1,6 +1,7 @@
 import { type ClientSignInMethodsReply, signInMethodsIsValid } from '@credo/shared';
 import { Checkbox, Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
+import { SettingsSection } from '../../components/atoms/SettingsSection';
 import { companyAddress, METHOD_WORDS } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
@@ -23,16 +24,18 @@ function MethodsForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSi
       {...page}
       problem={signInMethodsIsValid(ticks) ? null : t('operator.methodsNoWayIn')}
     >
-      <Stack gap="lg">
-        {METHOD_WORDS.map(([key, label]) => (
-          <Checkbox
-            key={key}
-            label={t(label)}
-            checked={ticks[key]}
-            onChange={(event) => tick(key, event.currentTarget.checked)}
-          />
-        ))}
-      </Stack>
+      <SettingsSection title={t('operator.methodsSection')} split>
+        <Stack gap="lg">
+          {METHOD_WORDS.map(([key, label]) => (
+            <Checkbox
+              key={key}
+              label={t(label)}
+              checked={ticks[key]}
+              onChange={(event) => tick(key, event.currentTarget.checked)}
+            />
+          ))}
+        </Stack>
+      </SettingsSection>
     </TicksPage>
   );
 }

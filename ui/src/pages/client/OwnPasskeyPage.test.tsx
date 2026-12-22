@@ -38,6 +38,14 @@ describe('the add-a-passkey page', () => {
     expect(sent?.response.id).toBeTruthy();
   });
 
+  it('keeps the 18 rem head and the body held to no width, as before the settings’ column', async () => {
+    openApp('/passkey', { as: person('EMP-0002').code });
+
+    const section = (await opened()).closest('section');
+    expect(section?.dataset.split).toBe('true');
+    expect(section?.dataset.wide).toBe('true');
+  });
+
   it('A passkey not given says so and keeps the button; the next press adds it on the options already held', async () => {
     const { api } = openApp('/passkey', { cue: 'passkey:notGiven' });
     await opened();

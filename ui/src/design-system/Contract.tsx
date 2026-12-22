@@ -984,17 +984,17 @@ function QrCodeSample() {
 
 export const QrCodeStates = platesOf('QrCode', () => <QrCodeSample />);
 
-/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title, or the title at the left and the field at the right in two columns. */
+/** A section of a settings page, drawn by the part itself: its title over a field, with its line under the title, or the title at the left and the field at the right in two columns, the head's column 9 rem, or 18 rem where it is a sentence. */
 function SettingsSectionSample({ name }: { name: string }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
-    <Stack w={name === 'Two columns' || name === 'Narrow head' ? 960 : 600} maw="100%">
+    <Stack w={name === 'Two columns' || name === 'Wide head' ? 960 : 600} maw="100%">
       <SettingsSection
         title={t('settings.identity')}
         line={name === 'Title only' ? undefined : words.sectionLine}
-        split={name === 'Two columns' || name === 'Narrow head'}
-        narrow={name === 'Narrow head'}
+        split={name === 'Two columns' || name === 'Wide head'}
+        wide={name === 'Wide head'}
       >
         <TextInput label={t('addPerson.shortName')} defaultValue={words.shortName} />
       </SettingsSection>

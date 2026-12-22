@@ -2,8 +2,9 @@ import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, LIST_FULL } from '@credo/shared';
 import { DEMO_CUSTOMER_FIELDS, DEMO_PRODUCT_FIELDS, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { warmFirstDraw } from '../../../tests/warm';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 import { demoImportFile } from '../../importDemo';
@@ -59,6 +60,8 @@ async function chooseAndRead(file: File) {
 }
 
 const saved: { blob: Blob; name: string }[] = [];
+
+beforeAll(() => warmFirstDraw('/customers/import', words.import.template));
 
 beforeEach(() => {
   saved.length = 0;
