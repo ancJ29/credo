@@ -256,6 +256,11 @@ The map of walks. A dash is a part of the day not built yet.
 
 Rule 6 says what a gate is. This says where each runs.
 
+**`pnpm lists`, from a worktree's root, runs the tests that hold a hand-kept list** (the words, the
+routes, the gallery's lists, the citations), in about 22 seconds, as part of the check before a piece
+lands. The tests it runs, and those left out with when each is run by name, are
+`scripts/src/lists.ts`'s.
+
 **A finished piece merges into a branch
 named `pre-merge`, never straight into `main`, and a piece's branch starts from `pre-merge`'s tip.**
 *Why:* `main` lags `pre-merge`, so a piece started from `main` would miss the work landed since.
