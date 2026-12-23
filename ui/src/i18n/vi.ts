@@ -141,6 +141,11 @@ export const vi: Dictionary = {
       on: 'Đang bật',
       off: 'Đang tắt',
     },
+    reconcile: {
+      switch: 'Đối soát và chốt sổ ngày',
+      on: 'Đang bật',
+      off: 'Đang tắt',
+    },
     save: 'Lưu thay đổi',
     saved: 'Đã lưu cài đặt thành công. Thay đổi đã được áp dụng trên mọi màn hình.',
     saveFailed: 'Không thể lưu cài đặt. Dữ liệu đã nhập vẫn được giữ nguyên; vui lòng thử lại.',
@@ -201,6 +206,7 @@ export const vi: Dictionary = {
       },
       prices: { name: 'Giá bán' },
       stock: { name: 'Tồn kho' },
+      reconcile: { name: 'Đối soát' },
       flow: {
         name: 'Trạng thái và quy tắc',
       },

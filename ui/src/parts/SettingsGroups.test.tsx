@@ -1,4 +1,4 @@
-import { NO_PICTURES, SHOWN_GROUPS, type TenantConfig, type UserView } from '@credo/shared';
+import { NO_PICTURES, SHOWN_GROUPS, type TenantConfig, type UserView, ALL_SHOWN } from '@credo/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
@@ -93,7 +93,7 @@ const cards = () => screen.getAllByRole('link');
 const typeName = (text: string) => user.type(screen.getByLabelText(new RegExp(words.name)), text);
 
 describe('the one list of groups', () => {
-  it('holds the ten groups in the human’s order and four headings, Branding, Languages, Prices and Stock ready and the six others keeping their own records', () => {
+  it('holds the eleven groups in the human’s order and four headings, Branding, Languages, Reconciliation, Prices and Stock ready and the six others keeping their own records', () => {
     expect(GROUPS.map((group) => [group.id, group.section, group.status])).toEqual([
       ['branding', 'company', 'ready'],
       ['languages', 'company', 'ready'],
@@ -101,6 +101,7 @@ describe('the one list of groups', () => {
       ['customers', 'people', 'apart'],
       ['orders', 'orders', 'apart'],
       ['deliveries', 'orders', 'apart'],
+      ['reconcile', 'orders', 'ready'],
       ['flow', 'orders', 'apart'],
       ['products', 'products', 'apart'],
       ['prices', 'products', 'ready'],
@@ -114,7 +115,7 @@ describe('the one list of groups', () => {
     ]);
   });
 
-  it('holds the same ten sections as shared’s ticks, so one added there without its entry fails here', () => {
+  it('holds the same eleven sections as shared’s ticks, so one added there without its entry fails here', () => {
     expect(GROUPS.map((group) => group.id).sort()).toEqual([...SHOWN_GROUPS].sort());
   });
 
@@ -126,10 +127,10 @@ describe('the one list of groups', () => {
       boolean
     >;
 
-    // no one signed in: the four that save the settings
-    expect(ids()).toEqual(['branding', 'languages', 'prices', 'stock']);
+    // no one signed in: the five that save the settings
+    expect(ids()).toEqual(['branding', 'languages', 'reconcile', 'prices', 'stock']);
     expect(ids(undefined, ROOT)).toEqual(GROUPS.map((group) => group.id));
-    // a person who may edit the settings and is not the root: the four, where ticked
+    // a person who may edit the settings and is not the root: the five, where ticked
     expect(
       ids(
         { ...closed, branding: true, stock: true },
@@ -183,8 +184,11 @@ describe('the one list of groups', () => {
 });
 
 describe('the landing', () => {
-  it('has one group of rows with no heading for the four sections no one signed in is given, in order, each a link to its address, in both languages', () => {
-    const { unmount } = page({ group: null });
+  /** The four that save the settings, Đối soát closed by credo. */
+  const four = { ...ALL_SHOWN, reconcile: false };
+
+  it('has one group of rows with no heading where four of the sections no one signed in is given are open, in order, each a link to its address, in both languages', () => {
+    const { unmount } = page({ group: null, shown: four });
 
     expect(screen.getByRole('heading', { level: 2, name: words.title })).toBeTruthy();
     // four are open: one plain group, the headings come with five
@@ -205,7 +209,7 @@ describe('the landing', () => {
     expect(screen.queryByRole('heading', { level: 3, name: /Coming soon|Sắp ra mắt/ })).toBeNull();
     unmount();
 
-    page({ group: null }, 'vi');
+    page({ group: null, shown: four }, 'vi');
     expect(cards()[0].textContent).toBe(
       `${wordsVi.group.branding.name}${said(wordsVi.summaryBranding, { name: 'Minh Phát', colour: '#2f7d6d' })}`,
     );
@@ -227,7 +231,7 @@ describe('the landing', () => {
   });
 
   it('marks a ready card whose group holds an unsaved change, and no other', () => {
-    page({ group: null, typed: { ...config, name: 'Typed name' } });
+    page({ group: null, shown: four, typed: { ...config, name: 'Typed name' } });
 
     expect(cards().map((card) => card.textContent?.includes(words.unsaved))).toEqual([
       true,
@@ -282,6 +286,7 @@ describe('the landing', () => {
         customers: false,
         orders: false,
         deliveries: false,
+        reconcile: false,
         products: false,
         prices: false,
         stock: false,
@@ -292,7 +297,7 @@ describe('the landing', () => {
     expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
-  it('draws those four cards again for the root where credo opens them', () => {
+  it('draws those cards again for the root where credo opens them', () => {
     page({
       group: null,
       apart: pageProps(ROOT),
@@ -303,6 +308,7 @@ describe('the landing', () => {
         customers: false,
         orders: true,
         deliveries: true,
+        reconcile: true,
         products: false,
         prices: true,
         stock: true,
@@ -313,6 +319,7 @@ describe('the landing', () => {
     expect(cards().map((one) => one.getAttribute('href'))).toEqual([
       '/settings/orders',
       '/settings/deliveries',
+      '/settings/reconcile',
       '/settings/flow',
       '/settings/prices',
       '/settings/stock',

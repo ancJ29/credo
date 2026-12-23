@@ -19,6 +19,7 @@ import {
   ORDER_DATE_REFUSED,
   DELIVER_DATE_REFUSED,
   driverDay,
+  RECONCILE_OFF,
   importEmployeesReplySchema,
   firstSetupReplySchema,
   nameStaffReplySchema,
@@ -3786,6 +3787,7 @@ describe('the groups shown in the fake', () => {
     customers: true,
     orders: true,
     deliveries: true,
+    reconcile: true,
     products: true,
     prices: true,
     stock: true,
@@ -3798,6 +3800,7 @@ describe('the groups shown in the fake', () => {
     customers: true,
     orders: true,
     deliveries: true,
+    reconcile: true,
     products: true,
     prices: true,
     stock: true,
@@ -6918,6 +6921,7 @@ describe('the fake refuses the company a change to a group credo does not show i
       customers?: boolean;
       orders?: boolean;
       deliveries?: boolean;
+      reconcile?: boolean;
       products?: boolean;
       prices?: boolean;
       stock?: boolean;
@@ -6994,6 +6998,7 @@ describe('the fake refuses the company a change to a group credo does not show i
       customers: true,
       orders: false,
       deliveries: false,
+      reconcile: false,
       products: false,
       prices: false,
       stock: false,
@@ -8778,5 +8783,41 @@ describe('the fake Api’s inventory switch', () => {
     const waiting = DEMO_SIGN_UPS[0];
     expect((await api.approveSignUp(waiting.code)).kind).toBe('approved');
     expect((await api.getClientSettings(waiting.code)).config.stock).toBe(false);
+  });
+});
+
+describe('the fake Api’s reconcile switch', () => {
+  const root = { client: 'fake.session', operator: 'fake.operator' };
+  const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id;
+  const asked = { delivered: [], waiting: [], handedIn: 0 };
+
+  it('reconcile-toggle#9: a company that turned reconciling off is refused a close, nothing written, and on again closes', async () => {
+    const api = fake('', root);
+    const read = await api.getConfig();
+    await api.saveConfig({ ...read.config, reconcile: false }, read.version);
+    const before = await api.closedDaysCopy(DEMO_TODAY, '');
+    const notes = await requestsOn(api, DEMO_TODAY);
+    const request = closeRequestFor(driverDay(notes, driver), 0);
+
+    await expect(api.closeDay(DEMO_TODAY, driver, request)).rejects.toMatchObject({
+      status: 400,
+      detail: RECONCILE_OFF,
+    });
+    expect(await api.closedDaysCopy(DEMO_TODAY, '')).toEqual(before);
+    expect(await requestsOn(api, DEMO_TODAY)).toEqual(notes);
+
+    const now = await api.getConfig();
+    await api.saveConfig({ ...now.config, reconcile: true }, now.version);
+    expect((await api.closeDay(DEMO_TODAY, driver, request)).kind).toBe('closed');
+  });
+
+  it('reconcile-toggle#9: a scene that turned it off opens with it off, a close refused', async () => {
+    const api = createFakeApi({
+      device: { authId: () => root.client, operatorAuthId: () => null },
+      cue: null,
+      reconcile: 'off',
+    });
+    expect((await api.getConfig()).config.reconcile).toBe(false);
+    expect(await status(api.closeDay(DEMO_TODAY, driver, asked))).toBe(400);
   });
 });

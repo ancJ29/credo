@@ -66,6 +66,8 @@ type SceneOptions = {
   prices?: 'off' | 'some' | 'none';
   /** The company turned inventory off. */
   stock?: 'off';
+  /** The company turned reconciling off. */
+  reconcile?: 'off';
   language: Language;
 };
 
@@ -107,6 +109,7 @@ export function sceneParts({
   bareFlow,
   prices,
   stock,
+  reconcile,
   language,
 }: SceneOptions) {
   const found = as === undefined ? null : DEMO_EMPLOYEES.find((person) => person.code === as);
@@ -135,6 +138,7 @@ export function sceneParts({
       photoLost,
       prices,
       stock,
+      reconcile,
       ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
     }),
     device,

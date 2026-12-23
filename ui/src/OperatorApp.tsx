@@ -223,6 +223,7 @@ function ConsoleBody({ api, device, passkeys, build, test, pageIsOld, outside }:
     'product-setup': <ClientListSetupPage list="products" api={pageApi} onSignedOut={refused} />,
     prices: <ClientSettingsPage group="prices" api={pageApi} onSignedOut={refused} />,
     stock: <ClientSettingsPage group="stock" api={pageApi} onSignedOut={refused} />,
+    reconcile: <ClientSettingsPage group="reconcile" api={pageApi} onSignedOut={refused} />,
     move: <MoveClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
     delete: <DeleteClientPage api={pageApi} passkeys={passkeys} onSignedOut={refused} />,
   };

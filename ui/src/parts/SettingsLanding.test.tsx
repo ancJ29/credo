@@ -89,8 +89,12 @@ describe('SettingsLanding', () => {
     expect(screen.getByRole('heading', { level: 4, name: 'Four' })).toBeTruthy();
   });
 
-  it('draws one plain group of rows with no label where no one signed in is given the four that save the settings', () => {
-    draw(landing(), 'en', '/settings');
+  it('draws one plain group of rows with no label where four of the sections that save the settings are open', () => {
+    draw(
+      <SettingsLanding config={config} unsaved={[]} shown={{ ...ALL_SHOWN, reconcile: false }} />,
+      'en',
+      '/settings',
+    );
 
     expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
@@ -122,7 +126,7 @@ describe('SettingsLanding', () => {
     ).toEqual([
       ['/settings/branding', '/settings/languages'],
       ['/settings/staff', '/settings/customers'],
-      ['/settings/orders', '/settings/deliveries', '/settings/flow'],
+      ['/settings/orders', '/settings/deliveries', '/settings/reconcile', '/settings/flow'],
       ['/settings/products', '/settings/prices', '/settings/stock'],
     ]);
     expect(
@@ -191,7 +195,7 @@ describe('SettingsLanding', () => {
     expect(screen.queryAllByRole('link')).toEqual([]);
   });
 
-  it('a person who may edit the settings and is not the root meets the four that save them, as one group', () => {
+  it('a person who may edit the settings and is not the root meets the five that save them, under their headings', () => {
     draw(
       <SettingsLanding
         config={config}
@@ -202,8 +206,12 @@ describe('SettingsLanding', () => {
       '/settings',
     );
 
-    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
-    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(headings().map((heading) => heading.textContent)).toEqual([
+      words.groupsCompany,
+      words.groupsOrders,
+      words.groupsProducts,
+    ]);
+    expect(screen.getAllByRole('link')).toHaveLength(5);
   });
 
   it('draws a row with its value under its name, the company’s colour before it, and the unsaved mark beside the name of a section holding a change', () => {
@@ -224,7 +232,7 @@ describe('SettingsLanding', () => {
     expect(container.querySelector('[style*="rgb(47, 125, 109)"]')).not.toBeNull();
   });
 
-  it('draws a section the root may not set no card for, each of the ten by its own tick, and every card where none is saved', () => {
+  it('draws a section the root may not set no card for, each of the eleven by its own tick, and every card where none is saved', () => {
     const root: UserView = { name: 'root', root: true, permissions: {} };
     const names = Object.values(words.group).map((group) => group.name);
     const cards = () => screen.queryAllByRole('link').map((link) => link.textContent ?? '');

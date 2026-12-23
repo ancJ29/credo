@@ -6,6 +6,7 @@ import {
   can,
   type Language,
   pricesOn,
+  reconcileOn,
   stockOn,
   settingsShownOf,
   type SessionReply,
@@ -438,6 +439,7 @@ function ClientAppBody({
     languages: config.languages,
     pricesRequired: pricesOn(config),
     stockKept: stockOn(config),
+    reconciles: reconcileOn(config),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }

@@ -330,8 +330,12 @@ describe('stock', () => {
   });
 
   it('is written off for a company made from now on, and nothing else with it', () => {
-    expect(STARTING_SETTINGS).toEqual({ stock: false });
-    expect(startingConfig('Acme', STARTING_SETTINGS)).toEqual({ ...base, stock: false });
+    expect(STARTING_SETTINGS.stock).toBe(false);
+    expect(startingConfig('Acme', STARTING_SETTINGS)).toEqual({
+      ...base,
+      stock: false,
+      reconcile: false,
+    });
     expect(STARTING_SHOWN.stock).toBe(false);
   });
 
@@ -354,8 +358,9 @@ describe('reconcile', () => {
     expect(reconcileOn({ ...base, reconcile: false })).toBe(false);
     expect(tenantConfigSchema.safeParse({ ...base, reconcile: false }).data?.reconcile).toBe(false);
     expect(tenantConfigSchema.safeParse({ ...base, reconcile: 'no' }).success).toBe(false);
-    // a company made from now on keeps it on too
-    expect(STARTING_SETTINGS).not.toHaveProperty('reconcile');
+    // a company made from now on starts with it off, and nothing else beyond stock's
+    expect(STARTING_SETTINGS).toEqual({ stock: false, reconcile: false });
+    expect(reconcileOn(startingConfig('Acme', STARTING_SETTINGS))).toBe(false);
     expect(STARTING_SHOWN.reconcile).toBe(false);
     expect(ALL_SHOWN.reconcile).toBe(true);
   });

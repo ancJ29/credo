@@ -34,7 +34,7 @@ function CompanyCards({ client, doc }: ClientFormProps<Records>) {
 
 /**
  * One company's settings from credo's side, at `/operator/clients/:code`, as one list in three blocks: what its
- * root may set (the count, then the ten sections in their four groups, "Root" on the ones ticked, each with what
+ * root may set (the count, then the eleven sections in their four groups, "Root" on the ones ticked, each with what
  * is set now), the operator's own rows (sign-in, the root's password, the settings file, the storage), and the
  * delete, last, in red. A record that does not read leaves its row's line out; the row still opens its page. A code
  * that is not in the list is said so, with the way back.

@@ -4,7 +4,7 @@ import { CompanyList } from '../parts/CompanyList';
 import { PALETTES } from './palettes';
 import { SAMPLES, useLanguage } from './samples';
 
-/** A company's page as the console draws it: the root may set four of the ten sections ("Root" on them), a sample company in the gallery's own words and colour, with the sign-in methods read and the server it is on. */
+/** A company's page as the console draws it: the root may set seven of the eleven sections ("Root" on them), a sample company in the gallery's own words and colour, with the sign-in methods read and the server it is on. */
 export function CompanyListSample() {
   const words = SAMPLES[useLanguage()];
   return (

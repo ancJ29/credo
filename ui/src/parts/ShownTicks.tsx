@@ -7,7 +7,7 @@ import { MenuRow } from '../components/atoms/MenuRow';
 import { GROUPS, SECTIONS } from '../settingsGroups';
 import { GroupHeading } from './SettingsLanding';
 
-/** The ten sections the company's root may set, each a tick row, in the four groups and the places the company's page draws them (two to a line where the page is wide, one column at most `WIDTHS.column` wide otherwise). The ticks are the caller's. */
+/** The eleven sections the company's root may set, each a tick row, in the four groups and the places the company's page draws them (two to a line where the page is wide, one column at most `WIDTHS.column` wide otherwise). The ticks are the caller's. */
 export function ShownTicks({
   ticks,
   onTick,

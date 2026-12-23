@@ -140,6 +140,11 @@ export const en = {
       on: 'On',
       off: 'Off',
     },
+    reconcile: {
+      switch: "Reconcile and close drivers' days",
+      on: 'On',
+      off: 'Off',
+    },
     save: 'Save changes',
     saved: 'Settings saved. Your changes are now visible across all screens.',
     saveFailed: "Couldn't save settings. Your inputs have been kept; please try again.",
@@ -201,6 +206,7 @@ export const en = {
       },
       prices: { name: 'Selling prices' },
       stock: { name: 'Inventory' },
+      reconcile: { name: 'Reconciliation' },
       flow: {
         name: 'Statuses and rules',
       },

@@ -1023,6 +1023,7 @@ describe('Settings › Staff, hidden by credo while the page is open', () => {
         customers: true,
         orders: true,
         deliveries: true,
+        reconcile: true,
         products: true,
         prices: true,
         stock: true,

@@ -3,6 +3,7 @@ import {
   isHexColour,
   markLettersAreDrawn,
   languagesAreValid,
+  reconcileOn,
   sameValue as sameShared,
   type SettingsShown,
   stockOn,
@@ -17,6 +18,7 @@ import {
   IconClipboardList,
   IconCoin,
   IconBuildingWarehouse,
+  IconCash,
   IconLanguage,
   IconTruckDelivery,
   IconUsers,
@@ -32,7 +34,7 @@ import { FlowSettings } from './parts/FlowSettings';
 import { DeliverySettings, OrderSettings } from './parts/DocumentSetupPage';
 import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
-import { PricesPage, StockPage } from './parts/PricesPage';
+import { PricesPage, ReconcilePage, StockPage } from './parts/PricesPage';
 import { StaffSettings } from './parts/StaffSettings';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
@@ -49,6 +51,7 @@ export const FIELD_WORDS = {
   defaultLanguage: 'settings.defaultLanguage',
   prices: 'settings.prices.switch',
   stock: 'settings.stock.switch',
+  reconcile: 'settings.reconcile.switch',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */
@@ -94,7 +97,7 @@ type ApartGroup = Common & {
   allowed: (user: UserView) => boolean;
 };
 
-/** The ten sections of the company's settings, in the order and the four headings the landing draws them (`SECTIONS`): the one list the landing and the routes read. */
+/** The eleven sections of the company's settings, in the order and the four headings the landing draws them (`SECTIONS`): the one list the landing and the routes read. */
 export const GROUPS = [
   {
     id: 'branding',
@@ -178,6 +181,17 @@ export const GROUPS = [
     page: DeliverySettings,
     // How a delivery request's code is made is set by the root alone, as the staff's code is.
     allowed: (user) => user.root,
+  },
+  {
+    id: 'reconcile',
+    section: 'orders',
+    operator: 'reconcile',
+    icon: IconCash,
+    status: 'ready',
+    page: ReconcilePage,
+    fields: ['reconcile'],
+    summary: (config, t) => t(reconcileOn(config) ? 'settings.reconcile.on' : 'settings.reconcile.off'),
+    problem: () => null,
   },
   {
     id: 'flow',

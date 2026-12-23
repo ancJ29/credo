@@ -28,9 +28,16 @@ export function useHomeMine(page: PageProps, shown: boolean): HomeMineRead | und
 export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undefined {
   const carried = useCarried(page, { enabled: shown });
   const day = page.today();
-  const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true, enabled: shown });
+  // A company that does not reconcile is asked for no close, and one held from before is not drawn.
+  const reconciles = page.reconciles !== false;
+  const closedCopy = useCopy(dayCopy('closed-days', day), page, {
+    every: true,
+    enabled: shown && reconciles,
+  });
   const figures = carriedToday(carried, day);
-  const closed = closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record;
+  const closed = reconciles
+    ? closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record
+    : undefined;
   const nothing = figures.left === 0 && figures.delivered === 0;
   return shown
     ? { carried, day, figures, closed, nothing, empty: carried.made.whole && nothing }

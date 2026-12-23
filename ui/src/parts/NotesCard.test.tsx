@@ -87,4 +87,19 @@ describe('a driver’s card on the notes list', () => {
     card();
     expect(screen.getByText(words.orders.notesOf.replace('{{n}}', '3'))).toBeTruthy();
   });
+
+  it('reconcile-toggle#8: draws the close row unless the company does not reconcile: left out, the markup is the markup with it on', () => {
+    for (const wide of [false, true]) {
+      const plain = card({ wide });
+      const before = plain.container.innerHTML.replace(/mantine-[a-z0-9]+/g, '');
+      plain.unmount();
+      const on = card({ wide, reconciles: true });
+      expect(on.container.innerHTML.replace(/mantine-[a-z0-9]+/g, '')).toBe(before);
+      on.unmount();
+      const off = card({ wide, reconciles: false });
+      expect(screen.queryByRole('link', { name: /Đối soát/ })).toBeNull();
+      expect(screen.getByRole('heading', { level: 3 })).toBeTruthy();
+      off.unmount();
+    }
+  });
 });

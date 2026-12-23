@@ -16,7 +16,7 @@ import {
 import type { TFunction } from 'i18next';
 import type { SettingsGroup } from './settingsGroups';
 
-/** The row above the ten sections: which of them the company's root may set. Its page is the ticks. */
+/** The row above the eleven sections: which of them the company's root may set. Its page is the ticks. */
 export const ROOT_ROW = { id: 'settings-shown', icon: IconEye, name: 'operator.shown' } as const;
 
 /** The staff record's items: no row of the company's page, the one row inside Nhân viên that opens them. */
@@ -44,7 +44,7 @@ export const DELETE_ROW = {
   purpose: 'operator.deletePurpose',
 } as const;
 
-/** The last part of the address of every page of a company's settings: the ten sections' (each entry of `GROUPS` names its own), the ticks, the operator's own rows, the delete, and the staff record's items (opened from Nhân viên, no row of the company page). */
+/** The last part of the address of every page of a company's settings: the eleven sections' (each entry of `GROUPS` names its own), the ticks, the operator's own rows, the delete, and the staff record's items (opened from Nhân viên, no row of the company page). */
 export type CompanyGroupId =
   | SettingsGroup['operator']
   | typeof ROOT_ROW.id

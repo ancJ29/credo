@@ -90,6 +90,7 @@ describe('the reminders on the staff list', () => {
             customers: false,
             orders: false,
             deliveries: false,
+            reconcile: false,
             products: false,
             prices: false,
             stock: false,

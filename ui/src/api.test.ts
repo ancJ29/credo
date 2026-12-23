@@ -325,6 +325,7 @@ describe('the API client', () => {
       customers: true,
       orders: true,
       deliveries: true,
+      reconcile: true,
       products: true,
       prices: true,
       stock: true,

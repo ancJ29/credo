@@ -46,6 +46,7 @@ import {
   type StaffSetup,
   staffConfig,
   STARTING_SHOWN,
+  ALL_SHOWN,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { deliveriesAddress } from '../pages/client/DeliveriesPage';
@@ -111,7 +112,7 @@ import { CancelPanel, CustomerBlock, LinesTable, MovePanel, SendForm } from '../
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
-import { PricesPage, StockPage } from '../parts/PricesPage';
+import { PricesPage, ReconcilePage, StockPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { settingsAddress } from '../settingsGroups';
 import { SettingsSection } from '../components/molecules/SettingsSection';
@@ -2415,8 +2416,8 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   );
 }
 
-/** The settings landing as the page draws it, by how many sections are open: four (the company's own two and the two switches, one group of rows with no label), three (the root's ticks leave Branding, Languages and Prices) or ten (the root's: the four groups under their labels), one row with an unsaved change. */
-function SettingsLandingSample({ open = 'four' }: { open?: 'three' | 'four' | 'ten' }) {
+/** The settings landing as the page draws it, by how many sections are open: four (the company's own two and two of the switches, reconciling closed by credo: one group of rows with no label), three (the root's ticks leave Branding, Languages and Prices) or eleven (the root's: the four groups under their labels), one row with an unsaved change. */
+function SettingsLandingSample({ open = 'four' }: { open?: 'three' | 'four' | 'eleven' }) {
   const words = SAMPLES[useLanguage()];
   return (
     <Stack p="md">
@@ -2434,15 +2435,27 @@ function SettingsLandingSample({ open = 'four' }: { open?: 'three' | 'four' | 't
           prices: false,
         }}
         unsaved={['languages']}
-        user={open === 'ten' ? { name: 'root', root: true, permissions: {} } : undefined}
-        shown={open === 'three' ? { ...STARTING_SHOWN, languages: true, prices: true } : undefined}
+        user={open === 'eleven' ? { name: 'root', root: true, permissions: {} } : undefined}
+        shown={
+          open === 'three'
+            ? { ...STARTING_SHOWN, languages: true, prices: true }
+            : open === 'four'
+              ? { ...ALL_SHOWN, reconcile: false }
+              : undefined
+        }
       />
     </Stack>
   );
 }
 
-/** The page of one switch, prices' or stock's: on, and off with its change marked. */
-function SwitchPageSample({ field, off }: { field: 'prices' | 'stock'; off: boolean }) {
+/** The page of one switch, prices', stock's or reconciling's: on, and off with its change marked. */
+function SwitchPageSample({
+  field,
+  off,
+}: {
+  field: 'prices' | 'stock' | 'reconcile';
+  off: boolean;
+}) {
   const words = SAMPLES[useLanguage()];
   const config: TenantConfig = {
     name: words.shop,
@@ -2456,7 +2469,7 @@ function SwitchPageSample({ field, off }: { field: 'prices' | 'stock'; off: bool
     description: '',
   };
   const [draft, setDraft] = useState<TenantConfig>({ ...config, [field]: !off });
-  const Page = field === 'prices' ? PricesPage : StockPage;
+  const Page = { prices: PricesPage, stock: StockPage, reconcile: ReconcilePage }[field];
   return (
     <Stack p="md" maw={960}>
       <Page
@@ -2499,7 +2512,7 @@ export const SettingsPageStates = [
   { name: 'The landing', node: <SettingsLandingSample /> },
   { name: 'The console’s company page', node: <CompanyListSample /> },
   { name: 'The landing, three open', node: <SettingsLandingSample open="three" /> },
-  { name: 'The landing, ten open', node: <SettingsLandingSample open="ten" /> },
+  { name: 'The landing, eleven open', node: <SettingsLandingSample open="eleven" /> },
   { name: 'The basics', node: <SettingsPage state="basics" /> },
   { name: 'Saved', node: <SettingsPage state="saved" /> },
   { name: 'On a phone', node: <SettingsPage state="basics" />, phone: true as const },
@@ -2511,6 +2524,8 @@ export const SettingsPageStates = [
   { name: 'The prices, optional and edited', node: <SwitchPageSample field="prices" off /> },
   { name: 'The stock, on', node: <SwitchPageSample field="stock" off={false} /> },
   { name: 'The stock, off and edited', node: <SwitchPageSample field="stock" off /> },
+  { name: 'Reconciling, on', node: <SwitchPageSample field="reconcile" off={false} /> },
+  { name: 'Reconciling, off and edited', node: <SwitchPageSample field="reconcile" off /> },
   { name: 'The prices question', node: <PricesAskSample /> },
   {
     name: 'The customers’ own fields',

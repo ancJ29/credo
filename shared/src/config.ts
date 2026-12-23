@@ -41,7 +41,8 @@ export const pricesOn = (config: Pick<TenantConfig, 'prices'>) => config.prices 
  * The one reader of `stock`. It is not `keepsStock` of `flow-goods.ts`, which says whether a company's statuses hold goods. */
 export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !== false;
 
-/** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none. The one reader of `reconcile`. */
+/** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none, so a company made before the choice works as it did
+ * (a company made from now on is written off, `STARTING_SETTINGS`). The one reader of `reconcile`. */
 export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.reconcile !== false;
 
 export const isHexColour = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
@@ -78,9 +79,9 @@ export function startingConfig(name: string, settings: Partial<TenantConfig> = {
   };
 }
 
-/** The settings a company made from now on is written with besides the defaults: it keeps no inventory until its root turns it on.
- * Scripts' makings (the demo, the data set, a copy) give none, so a company made so reads it on. */
-export const STARTING_SETTINGS: Partial<TenantConfig> = { stock: false };
+/** The settings a company made from now on is written with besides the defaults: it keeps no inventory and reconciles no
+ * driver's day until it turns each on. Scripts' makings (the demo, the data set, a copy) give none, so a company made so reads both on. */
+export const STARTING_SETTINGS: Partial<TenantConfig> = { stock: false, reconcile: false };
 
 export const MAX_LOGO_BYTES = 200 * 1024;
 

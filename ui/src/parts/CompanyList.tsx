@@ -63,7 +63,7 @@ function Rows({ label, children }: { label?: string; children: ReactNode }) {
   );
 }
 
-/** One of the ten sections as a row: what is set now (the section's own live line, with its swatch), and "Root" where the root may set it while not all ten are set. */
+/** One of the eleven sections as a row: what is set now (the section's own live line, with its swatch), and "Root" where the root may set it while not all eleven are set. */
 function SectionRow({
   group,
   code,
@@ -110,7 +110,7 @@ function lineOf(
   }
 }
 
-/** A company's settings as one list in three blocks: what its root may set (the count, then the ten sections in their four groups, "Root" on the ones ticked while not all ten are, each with what is set now), the operator's own rows (sign-in, the root's password, the settings file, the storage), and the delete, last, in red. A record that is null leaves its rows' lines out; every row still opens its page. */
+/** A company's settings as one list in three blocks: what its root may set (the count, then the eleven sections in their four groups, "Root" on the ones ticked while not all eleven are, each with what is set now), the operator's own rows (sign-in, the root's password, the settings file, the storage), and the delete, last, in red. A record that is null leaves its rows' lines out; every row still opens its page. */
 export function CompanyList({
   client,
   methods,

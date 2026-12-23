@@ -21,6 +21,17 @@ import classes from './DayDeliveries.module.css';
 export const deliveryPath = ({ id }: { id: string }, own = false) =>
   `/${own ? 'my-deliveries' : 'deliveries'}/${id}`;
 
+/** The keys the delivery notes list's address holds its days under, and the address of the page: the page reads the keys, and every
+ * page that links back writes the address. One day is `?day=`, as every old link writes it; a range adds `to`, written
+ * only when it is after `day`. They are plain keys and not rule 15's `?f=`: the page has no search, status, sort or
+ * page to keep, and a second plain key leaves every old link and scene path as it is. */
+export const DAY_KEY = 'day';
+export const TO_KEY = 'to';
+export const deliveriesAddress = (day: string, to?: string) =>
+  to !== undefined && to > day
+    ? `/deliveries?${DAY_KEY}=${day}&${TO_KEY}=${to}`
+    : `/deliveries?${DAY_KEY}=${day}`;
+
 /** A driver's day, where its close is: the page of that driver's notes of a delivery day. */
 export const driverDayPath = (day: string, driverId: string) =>
   `/deliveries/${day}/drivers/${driverId}`;
