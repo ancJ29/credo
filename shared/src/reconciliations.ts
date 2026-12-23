@@ -112,8 +112,9 @@ export const closeDayRequestSchema = z.strictObject({
   waiting: z.array(filedIdSchema('deliveries')).max(REQUESTS_MAX),
   /** The cash: given when some delivered note holds a total, left out when none does. */
   handedIn: handedInSchema.optional(),
-  /** The sum to collect the page drew beside the cash, compared with the day's and never stored: a payment since moved it. */
-  shown: z.number().int().min(0).max(TOTAL_MAX).optional(),
+  /** The sum to collect the page drew beside the cash, compared with the day's and never stored: a payment since moved it.
+   * No most of its own: a day that adds up past `TOTAL_MAX` sends that sum, and the server refuses the day with its own reason. */
+  shown: z.number().int().min(0).optional(),
 });
 export type CloseDayRequest = z.infer<typeof closeDayRequestSchema>;
 

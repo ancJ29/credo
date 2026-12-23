@@ -465,7 +465,12 @@ describe('Rows 4, 11 and 12: the close', () => {
     ];
     await d.w.t.client.putRecord(key, { records: heavier }, stored.tag);
     const heavy = await d.asked(d.tung, 0);
-    expect((await d.close(d.tung, heavy)).statusCode).toBe(400);
+    const refused = await d.close(d.tung, heavy);
+    expect(refused.statusCode).toBe(400);
+    // the route's own refusal, not the body's: the sum the page drew is let through to be compared
+    expect(refused.json<{ details: string }>().details).toBe(
+      'a day that adds up to the most or less',
+    );
     expect((await d.w.requestDoc(waiting.request.record.id)).record.state).toBe('waiting');
     expect(await d.listed()).toEqual([]);
   });
