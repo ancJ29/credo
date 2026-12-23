@@ -271,9 +271,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const unfocus = async () => {
     // On a phone a field's form is a full-screen step standing over the page: its own heading is the one a person sees.
     const step = page.getByRole('dialog');
-    const heading = (await step.count())
-      ? step.getByRole('heading').first()
-      : page.getByRole('heading', { level: 2 }).first();
+    const heading =
+      width < WIDTHS.tablet && (await step.count())
+        ? step.getByRole('heading').first()
+        : page.getByRole('heading', { level: 2 }).first();
     await heading.click();
   };
   /** The same inside a dialog standing over the page: its own heading. */
