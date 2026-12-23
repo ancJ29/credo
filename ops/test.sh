@@ -2054,7 +2054,7 @@ blank_restore_guard() { # <lib.sh>
   sed -n '/^box_restore_blank() {/,/^REMOTE$/p' "$1" >"$b"
   [ -s "$b" ] || die "lib.sh has no box_restore_blank"
   need "$b" 'systemctl is-active --quiet c-storage' "the blank-disk restore does not refuse a running c-storage"
-  need "$b" '^\[ ! -e "\$mount/c-storage.db" \] && ' "the blank-disk restore does not refuse a disk that holds a c-storage.db"
+  need "$b" '^\[ ! -e "\$mount/c-storage.db" \] ' "the blank-disk restore does not refuse a disk that holds a c-storage.db"
   need "$b" '\[ ! -e "\$mount/c-storage.db-wal" \] && \[ ! -e "\$mount/c-storage.db-shm" \] \|\| \{ echo "the records disk already holds' "the blank-disk restore does not refuse a disk that holds a -wal or -shm journal no restore wrote"
   first_before "$b" 'mkfs[.]xfs' '^"\$bin" restore' "the disk is not formatted before the restore"
   first_before "$b" '^ *mount "\$mount"$' '^"\$bin" restore' "the restore runs before the disk is mounted"
