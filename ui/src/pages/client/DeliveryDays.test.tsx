@@ -6,6 +6,7 @@ import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { openApp } from '../../../tests/open';
+import { encodeState } from '../../../tests/address';
 import { boxDays, pickDays } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
@@ -102,6 +103,42 @@ describe('the delivery requests of a range of days', () => {
     ).toBeGreaterThan(0);
     expect(screen.queryByText(words.reconcile.open)).toBeNull();
     expect(screen.queryByText(/^Bring back/)).toBeNull();
+  });
+
+  it('On a phone one day stands under a heading written as a range’s, with its count, today and another day alike, over the empty day’s words and the “no match” words too; from 768 there is none', async () => {
+    atWidth('phone');
+    const headings = () =>
+      screen.queryAllByRole('heading', { level: 3 }).map((one) => one.textContent);
+    for (const day of [DEMO_TODAY, addDays(DEMO_TODAY, -1), addDays(DEMO_TODAY, 40)]) {
+      const count = DEMO_DELIVERIES.filter((one) => one.day === day).length;
+      const drawn = openApp(deliveriesAddress(day), { as: LAN });
+      await wholeLine();
+      await waitFor(() => expect(headings()[0]).toBe(`${shownDay(day, 'en')} · ${count}`));
+      drawn.unmount();
+    }
+    const none = openApp(`/deliveries?day=${DEMO_TODAY}&f=${encodeState({ q: 'zzzz' })}`, {
+      as: LAN,
+    });
+    expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
+    await waitFor(() => expect(headings()).toEqual([`${shownDay(DEMO_TODAY, 'en')} · 0`]));
+    none.unmount();
+
+    atWidth('wide');
+    openApp(deliveriesAddress(DEMO_TODAY), { as: LAN });
+    await wholeLine();
+    await screen.findAllByRole('table');
+    expect(headings()).not.toContainEqual(expect.stringContaining(shownDay(DEMO_TODAY, 'en')));
+  });
+
+  it('On a phone one day’s heading says its date alone until every day is read', async () => {
+    atWidth('phone');
+    openApp(deliveriesAddress(DEMO_TODAY), {
+      as: LAN,
+      override: (spied) => holdRequests(spied, []),
+    });
+    expect(
+      await screen.findByRole('heading', { level: 3, name: shownDay(DEMO_TODAY, 'en') }),
+    ).toBeTruthy();
   });
 
   it('takes `day` and `to` from the address, writes them at a pick and drops `to` for one day', async () => {

@@ -15,7 +15,7 @@ const isDefault = (config: FlowConfig) => sameValue(config, DEFAULT_FLOW);
 /**
  * A company's statuses, read only: each kind of the flow as a numbered path (`FlowPath`), two cards a row from
  * 1200 and one under another below it, a phone's card being the record's register row; on a phone the
- * kinds are the tabs of one page (`PageTabs`), one card open at a time, named by the dictionaries. The rules stand at the
+ * kinds are the tabs of one page (`PageTabs`), one card open at a time, named by the dictionaries and so with no heading of its own. The rules stand at the
  * step that starts them and the goods at the step that holds them, so the page lists none apart. It knows no kind
  * or status by name: it walks the kinds the engine is told of and the config it is given. `keys` shows each
  * status's key beside its word, for the one who writes the file; `departments` lets a status say whose turn it is;
@@ -43,6 +43,7 @@ export function FlowView({
       config={stockKept ? config : withoutGoods(config)}
       keys={keys}
       departments={departments}
+      tabbed={phone}
     />
   );
   return (

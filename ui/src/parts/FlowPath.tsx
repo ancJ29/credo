@@ -72,6 +72,7 @@ export function FlowPath({
   name,
   fill,
   departments = [],
+  tabbed = false,
 }: {
   kind: string;
   config: FlowConfig;
@@ -82,6 +83,8 @@ export function FlowPath({
   fill?: PathFill;
   /** The company's departments: a status that names one draws "whose turn" in its colour; none where the page knows none. */
   departments?: readonly TurnDepartment[];
+  /** On a phone under the tab that already names the kind: the card draws no heading of its own. */
+  tabbed?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -115,8 +118,8 @@ export function FlowPath({
       step.how.buttons.length +
       (step.how.buttons.length === 0 && step.led && actOf(step) !== undefined ? 1 : 0) +
       (step.how.rules.length > 0 ? 1 : 0);
-    // on a phone the lines sit behind a fold of their own, its line their count; nothing where there are none
-    return phone && count > 0 ? (
+    // on a phone two ways or more sit behind a fold of their own, its line their count; one way is drawn itself
+    return phone && count > 1 ? (
       <Fold ruled title={t('flow.path.how')} line={t('flow.path.howCount', { count })}>
         <Stack gap="xs" pb="xs">
           {lines}
@@ -348,6 +351,8 @@ export function FlowPath({
       title={t(`flow.kind.${kind}`, { defaultValue: kind })}
       icon={flowKindIcon(kind, icons.field)}
       record={phone}
+      fold={tabbed || undefined}
+      bare={tabbed}
     >
       {fill?.head}
       <ol className={classes.path} aria-label={t(`flow.kind.${kind}`, { defaultValue: kind })}>

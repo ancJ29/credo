@@ -10,6 +10,7 @@ import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { ApiError } from '../../api';
 import { DAYS_A_BATCH } from '../../copies';
+import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -70,7 +71,12 @@ describe('the office’s deliveries while the days are read five at a time', () 
     });
 
     const groups = await screen.findAllByRole('heading', { level: 3 });
-    expect(groups.map((one) => one.textContent)).toEqual(['Võ Thanh Tùng', 'Đặng Hoài Nam']);
+    // the day's heading says its date alone until every day is read
+    expect(groups.map((one) => one.textContent)).toEqual([
+      shownDay(DEMO_TODAY, 'en'),
+      'Võ Thanh Tùng',
+      'Đặng Hoài Nam',
+    ]);
     // no count beside a name, and no sum on the close row, until every day is read
     const COUNT = /^\d+ notes/;
     expect(screen.queryByText(COUNT)).toBeNull();
@@ -84,7 +90,11 @@ describe('the office’s deliveries while the days are read five at a time', () 
       DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === code).length;
     expect(
       (await screen.findAllByRole('heading', { level: 3 })).map((one) => one.textContent),
-    ).toEqual(['Võ Thanh Tùng', 'Đặng Hoài Nam']);
+    ).toEqual([
+      `${shownDay(DEMO_TODAY, 'en')} · ${DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY).length}`,
+      'Võ Thanh Tùng',
+      'Đặng Hoài Nam',
+    ]);
     for (const [name, code] of [
       ['Võ Thanh Tùng', 'EMP-0005'],
       ['Đặng Hoài Nam', 'EMP-0006'],

@@ -97,14 +97,19 @@ describe('the order page’s tabs', () => {
     expect(within(field).getByText(shownDay(sent.request!.day, 'vi'))).toBeTruthy();
   });
 
-  it('says the order’s own date and the customer’s code in the information, the customer’s name, phone and address once (the head’s), and no note nor none word where none is written, phone and wide', async () => {
+  it('says the order’s own date in the information, no block of the customer’s code alone, the customer’s name, phone and address once (the head’s), and no note nor none word where none is written, phone and wide', async () => {
     for (const width of ['wide', 'phone'] as const) {
       atWidth(width);
       const view = openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi' });
       await screen.findByRole('tab', { name: words.orders.tabInfo });
-      for (const label of [words.orders.daysTitle, words.orders.day, words.orders.customer]) {
+      for (const label of [words.orders.daysTitle, words.orders.day]) {
         expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
       }
+      // the block would say the code alone: it is not drawn, and the box that held it is left empty
+      const information = within(screen.getByRole('tabpanel'));
+      expect(information.queryByText(words.orders.customer)).toBeNull();
+      expect(screen.queryByText(/^KH-/)).toBeNull();
+      expect(document.querySelector('[class*="customer"]:empty')).not.toBeNull();
       expect(screen.queryByText(words.orders.note)).toBeNull();
       expect(screen.queryByText('Không có')).toBeNull();
       // the head says the name, the phone and the address: the tab keeps no row of them

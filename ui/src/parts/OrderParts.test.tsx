@@ -192,10 +192,21 @@ describe('the customer block', () => {
     expect(screen.getByText(words.walkIn)).toBeTruthy();
   });
 
-  it('labelled and headed, leaves out the name and what the head says again, and keeps the code, the walk-in tag and what the head lacks', () => {
+  it('labelled and headed, draws nothing where all it would say is the code, and keeps the code beside what the head lacks or a map, and the walk-in tag', () => {
     const lists = DICTIONARIES.en.lists.columns;
     const head = { phone: '0903 111 001', address: '12 Nguyễn Trãi' };
     const same = draw(
+      <CustomerBlock
+        labelled
+        headed={head}
+        customer={kept({ phone: head.phone, address: head.address })}
+      />,
+    );
+    expect(screen.queryByText(words.customer)).toBeNull();
+    expect(screen.queryByText('KH-0001')).toBeNull();
+    same.unmount();
+
+    const mapped = draw(
       <CustomerBlock
         labelled
         headed={head}
@@ -204,11 +215,11 @@ describe('the customer block', () => {
     );
     expect(screen.getByText(words.customer)).toBeTruthy();
     expect(screen.getByText('KH-0001')).toBeTruthy();
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
     expect(screen.queryByText('Chị Lan')).toBeNull();
     expect(screen.queryByText(lists.phone)).toBeNull();
     expect(screen.queryByText(lists.address)).toBeNull();
-    expect(screen.getByRole('link', { name: DICTIONARIES.en.places.view })).toBeTruthy();
-    same.unmount();
+    mapped.unmount();
 
     const lacking = draw(
       <CustomerBlock

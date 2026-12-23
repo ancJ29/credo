@@ -13,6 +13,7 @@ import { deliveriesAddress } from './DeliveriesPage';
 import { changeRequests, wholeLine } from '../../../tests/deliveries';
 import { openApp, person } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
+import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;
@@ -60,7 +61,12 @@ describe('the office’s tables on a phone', () => {
     // the count, like a sum, waits for every day to be read
     await wholeLine();
     const groups = await screen.findAllByRole('heading', { level: 3 });
-    expect(groups.map((one) => one.textContent)).toEqual([TUNG.name, NAM.name]);
+    // the day's own heading stands over the drivers'
+    expect(groups.map((one) => one.textContent)).toEqual([
+      `${shownDay(DEMO_TODAY, 'en')} · ${today.length}`,
+      TUNG.name,
+      NAM.name,
+    ]);
     // the count stands beside the name, not in it
     for (const who of [TUNG, NAM]) {
       const card = screen.getByRole('region', { name: who.name });

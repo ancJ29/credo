@@ -29,6 +29,7 @@ import { MenuRow } from '../components/atoms/MenuRow';
 import { usePhone } from '../usePhone';
 import { seesPrices } from '../sees';
 import { type CodesNow, useCodesNow } from '../codeNow';
+import classes from './OrderView.module.css';
 
 /** The phone's goods of an order read, as the register drew them: a ruled list, each line marked where its price moved. */
 function GoodsRow({
@@ -220,7 +221,10 @@ export function OrderView({
   const info = (
     <RecordSections editing={false}>
       <Stack gap={phone ? 0 : 'md'}>
-        <Box pb={phone ? 'md' : undefined}>{customer}</Box>
+        {/* The block may draw nothing: its room then goes with it (the rule in the stylesheet). */}
+        <Box className={classes.customer} pb={phone ? 'md' : undefined}>
+          {customer}
+        </Box>
         <SectionCard fold plain title={t('orders.daysTitle')} line={daysLine}>
           <Stack gap="xs">
             <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
