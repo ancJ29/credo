@@ -2049,8 +2049,10 @@ describe('the close counts what is left after payments by hand', () => {
       if (when === 'count') await d.sentTo();
       const orders = d.w.t.keys.orders(DAY);
       const body = await d.asked(d.tung, total);
-      f.at(when === 'count' ? 'after' : 'before', when === 'count' ? d.keys.deliveries : orders, () =>
-        d.pay(done.order, 1000),
+      f.at(
+        when === 'count' ? 'after' : 'before',
+        when === 'count' ? d.keys.deliveries : orders,
+        () => d.pay(done.order, 1000),
       );
 
       const refused = await d.close(d.tung, body);

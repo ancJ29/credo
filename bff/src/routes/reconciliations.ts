@@ -235,8 +235,7 @@ export function registerReconciliationRoutes(
       // did not name, or another sum than it drew, closes nothing.
       const named = new Set(body.waiting);
       /** Whether the sum the page drew is not the day's: a payment landed since. A page of before sends none. */
-      const redrawn = (toCollect: number) =>
-        body.shown !== undefined && body.shown !== toCollect;
+      const redrawn = (toCollect: number) => body.shown !== undefined && body.shown !== toCollect;
       if (
         already ||
         !sameIds(body.delivered, seen.shown.delivered) ||

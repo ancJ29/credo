@@ -1198,7 +1198,10 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
         }),
       );
       for (const changed of sharedOut(order, notes, closed)) {
-        Object.assign(notes.find(({ id }) => id === changed.id)!, changed);
+        Object.assign(
+          notes.find(({ id }) => id === changed.id)!,
+          changed,
+        );
       }
     });
 })();

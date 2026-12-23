@@ -98,7 +98,8 @@ describe('the delivery requests of a range of days', () => {
       screen.getAllByText(
         (_, element) =>
           element?.tagName === 'SPAN' &&
-          element.textContent === `${one.number} · ${money(toCollectOf(one)!)} · ${one.driver.name}`,
+          element.textContent ===
+            `${one.number} · ${money(toCollectOf(one)!)} · ${one.driver.name}`,
       ).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText(words.reconcile.open)).toBeNull();

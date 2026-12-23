@@ -285,9 +285,9 @@ describe('What a driver collects after payments by hand', () => {
   it('counts by hand what no close recorded and no one cancelled', () => {
     expect(byHandOf({})).toBe(0);
     const from = { id: note(1, 1).id, number: 'GH-261220-001' };
-    expect(
-      byHandOf({ payments: [payment(), payment({ id: 'c', from }), cancelled(7)] }),
-    ).toBe(500_000);
+    expect(byHandOf({ payments: [payment(), payment({ id: 'c', from }), cancelled(7)] })).toBe(
+      500_000,
+    );
   });
 
   it('lowers the oldest note first: prepaid in part, whole, and past the notes made', () => {
@@ -325,9 +325,9 @@ describe('What a driver collects after payments by hand', () => {
     expect(figures(after(more, [one, two]))).toEqual([200, 100]);
     // closed at 0: no payment, the closed day alone says it stands
     const zero = note(1, 500, { collect: 0 });
-    expect(
-      figures(after({ payments: [cancelled(500)] }, [zero, two], new Set([zero.id]))),
-    ).toEqual([0, 500]);
+    expect(figures(after({ payments: [cancelled(500)] }, [zero, two], new Set([zero.id])))).toEqual(
+      [0, 500],
+    );
     // the close payment cancelled: the note stays, the money by hand covers it first
     const undone = {
       payments: [payment({ id: '0', amount: 700 }), { ...closePay, cancelled: { at: 3, by: BY } }],
