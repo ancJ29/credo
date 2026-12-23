@@ -26,6 +26,7 @@ export function BoxChoice({ label, boxes, value, onChange }: Props) {
             value={item.name}
             on={value === item.name}
             disabled={item.freeBytes === null}
+            small
           >
             {item.freeBytes === null
               ? t('operator.boxDown', { name: item.name })

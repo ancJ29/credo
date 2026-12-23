@@ -152,9 +152,9 @@ const refuseSignUp = (request: APIRequestContext) =>
 const linked = async (page: Page, rel: string) =>
   (await page.locator(`head link[rel="${rel}"]`).getAttribute('href'))!;
 
-/** A picture field of the settings page by its label: the label's box (`FieldLabel` in the tile's name) and the tile above it. */
+/** A picture field of the settings page by its label: the label's own tile (the label's parent: each picture is a tile of its own). */
 const fieldOf = (page: Page, label: string) =>
-  page.getByText(label, { exact: true }).locator('xpath=../..');
+  page.getByText(label, { exact: true }).locator('xpath=..');
 
 /** Settings opened the way a person does at this width: the side menu on a PC and a tablet, "more" in the bar of a phone, whose menu is the bar. `menuOpened` says the walk has already opened the side menu on this page (nothing closes it: the app keeps it open across pages, and the walk never reloads), so the header's button must offer to hide it; the first press of Settings says it has not (a tablet starts closed, a PC open). */
 async function openSettings(
@@ -371,6 +371,9 @@ async function walk(page: Page, language: Language, width: number) {
     page.getByRole('group', { name: words.setup.edit.replace('{{name}}', 'Kho'), exact: true }),
   ).toHaveCount(0);
   await at('27-settings-position');
+
+  // The position's step (a phone's full screen) is shut with its "Done" before the bar's "More" is pressed.
+  await leaveStep(page, words.parts.done);
 
   // 28. Statuses and rules: the order's and the delivery request's paths, read; nothing is edited.
   await openGroup(page, words, width, 'flow');

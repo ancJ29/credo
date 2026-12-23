@@ -2727,8 +2727,8 @@ export const ENTRIES: Entry[] = [
     name: 'ChoiceCard',
     kind: 'Fields',
     description:
-      "One choice of a group of radio cards: a card of at least 56 px holding the radio's circle and the choice's words, which wrap at any letter. The chosen one is framed in the brand's colour, its words weightier, on a pale ground. It stands inside a `Radio.Group`, which holds the value and the change. Given `disabled` the card is dimmed and cannot be picked.",
-    props: 'value: string · on: boolean · children: string · disabled?: boolean',
+      "One choice of a group of radio cards: a card of at least 56 px holding the radio's circle and the choice's words, which wrap at any letter. The chosen one is framed in the brand's colour, its words weightier, on a pale ground. It stands inside a `Radio.Group`, which holds the value and the change. Given `disabled` the card is dimmed and cannot be picked. Given `small` its words are 14 px, for a short line that holds figures and must stay on one line on a phone (a box's free disk and companies).",
+    props: 'value: string · on: boolean · children: string · disabled?: boolean · small?: boolean',
     useWhen: [
       'A question with a few long answers, each a sentence or an address, where one is picked.',
     ],
