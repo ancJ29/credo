@@ -328,11 +328,17 @@ export type ChangedAll<P extends readonly Part<{ id: string }, unknown>[]> = {
  *
  * A call whose answer was lost is looked for in every list it wrote: it landed where each holds a version
  * made for it (or no longer the record taken out), else the failure stands.
+ *
+ * The store checks the tags of the lists written alone. With `unwrittenStand`, for an act whose writes rest on a list
+ * it may leave as it was, that list must still be at the tag it was read at when the write is about to be made: its
+ * tag is asked, and where it moved the try counts as one the store refused. A write landing after the tags are asked
+ * is noticed only where it also moves a list this one writes.
  */
 export async function changeAll<const P extends readonly Part<{ id: string }, unknown>[]>(
   { storage, log }: Asking,
   parts: P,
   fresh: () => void = () => undefined,
+  { unwrittenStand = false }: { unwrittenStand?: boolean } = {},
 ): Promise<ChangedAll<P>> {
   const keys = parts.map(({ key }) => key(storage.tenantId));
   if (new Set(keys).size !== keys.length) throw new Error('a list is named twice in one write');
@@ -379,18 +385,26 @@ export async function changeAll<const P extends readonly Part<{ id: string }, un
         data: plan.next,
         ifTag: reads[at].tag,
       }));
-      const put = await storage.putRecords(writes).catch(async (error: unknown) => {
-        if (error instanceof CStorageError && error.status === 413) {
-          throw new HttpError(413, 'The list is full', { details: LIST_FULL });
-        }
-        const now = await Promise.all(written.map(({ plan }) => plan.stands()));
-        if (now.some((tag) => tag === null)) throw error;
-        // Another write may have come after this one, so no copy is told it has reached these tags.
-        written.forEach(({ plan }, n) => {
-          plan.done.copy = { before: now[n]!, after: now[n]! };
-        });
-        return 'landed' as const;
-      });
+      const unwritten = unwrittenStand ? plans.flatMap((plan, at) => (plan.next ? [] : [at])) : [];
+      const stale =
+        unwritten.length > 0 &&
+        (await storage.tags(unwritten.map((at) => keys[at]))).some(
+          (tag, n) => tag !== (reads[unwritten[n]].tag ?? ''),
+        );
+      const put = stale
+        ? ('moved' as const)
+        : await storage.putRecords(writes).catch(async (error: unknown) => {
+            if (error instanceof CStorageError && error.status === 413) {
+              throw new HttpError(413, 'The list is full', { details: LIST_FULL });
+            }
+            const now = await Promise.all(written.map(({ plan }) => plan.stands()));
+            if (now.some((tag) => tag === null)) throw error;
+            // Another write may have come after this one, so no copy is told it has reached these tags.
+            written.forEach(({ plan }, n) => {
+              plan.done.copy = { before: now[n]!, after: now[n]! };
+            });
+            return 'landed' as const;
+          });
       if (put !== 'moved') {
         if (put !== 'landed')
           written.forEach(({ plan }, n) => (plan.done.copy.after = put.tags[n]));
