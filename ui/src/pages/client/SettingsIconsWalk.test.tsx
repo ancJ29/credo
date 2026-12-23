@@ -22,8 +22,7 @@ describe('the walk’s 18th scene, replayed on the real router and the fake', ()
   it('the root chooses both icons, each is saved at once, and the fields, the preview and the head wear them', async () => {
     openApp('/settings/branding', { language: 'en' });
     // the walk's finders: each field by its label, its status, the preview's two pictures, the head's links
-    const fieldOf = async (label: string) =>
-      (await screen.findByText(label)).parentElement!.parentElement!;
+    const fieldOf = async (label: string) => (await screen.findByText(label)).parentElement!;
     const file = (name: string) => new File(['x'], name, { type: 'image/png' });
 
     const tab = await fieldOf(words.tabIcon);

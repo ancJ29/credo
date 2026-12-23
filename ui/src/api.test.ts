@@ -2060,7 +2060,11 @@ describe('the API client', () => {
 
     it('C: reads one’s own photo from the route with no id, and refuses an answer in no known shape and any refusal', async () => {
       const photo = 'data:image/png;base64,AAAA';
-      const { calls, api } = fake(json({ photo, version: 'p1' }), json({ photo: 7 }), json({}, 403));
+      const { calls, api } = fake(
+        json({ photo, version: 'p1' }),
+        json({ photo: 7 }),
+        json({}, 403),
+      );
 
       expect(await api.ownPhoto()).toEqual({ photo, version: 'p1' });
       await expect(api.ownPhoto()).rejects.toMatchObject({ status: null });
