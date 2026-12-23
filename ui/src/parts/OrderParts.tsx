@@ -87,7 +87,7 @@ export function CustomerBlock({
   to?: string | undefined;
   /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them. */
   labelled?: boolean;
-  /** With `labelled`: what the page's head already says of this customer (their name, phone and address as the head draws them). Given, the name and any phone or address the head says again are left out, and the row of the customer holds only what the head lacks (their code, or the walk-in mark). */
+  /** With `labelled`: what the page's head already says of this customer (their name, phone and address as the head draws them). Given, the name and any phone or address the head says again are left out, and the row of the customer holds only what the head lacks (their code, or the walk-in mark). Where the block would then say the code alone, nothing is drawn. */
   headed?: { phone: string; address: string };
 }) {
   const { t } = useTranslation();
@@ -96,6 +96,10 @@ export function CustomerBlock({
   const mapUrl = address === '' ? '' : mapUrlOf({ customer });
   if (labelled) {
     const walkIn = isWalkIn(customer);
+    const phoneRow = phone !== '' && phone !== headed?.phone;
+    const addressRow = address !== '' && address !== headed?.address;
+    // The head names the customer and opens them: a block of their code alone says nothing more.
+    if (headed !== undefined && !walkIn && !phoneRow && !addressRow && mapUrl === '') return null;
     return (
       <Stack gap="xs">
         {(headed === undefined || walkIn || code !== '') && (
@@ -106,14 +110,12 @@ export function CustomerBlock({
             </Stack>
           </DetailField>
         )}
-        {phone !== '' && phone !== headed?.phone && (
+        {phoneRow && (
           <DetailField label={t('lists.columns.phone')}>
             <PhoneText phone={phone} />
           </DetailField>
         )}
-        {address !== '' && address !== headed?.address && (
-          <DetailField label={t('lists.columns.address')} value={address} />
-        )}
+        {addressRow && <DetailField label={t('lists.columns.address')} value={address} />}
         {mapUrl !== '' && <MapLink url={mapUrl} />}
       </Stack>
     );

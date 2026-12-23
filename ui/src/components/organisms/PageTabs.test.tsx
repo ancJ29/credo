@@ -39,6 +39,12 @@ describe('PageTabs', () => {
       'Three',
     ]);
     expect(screen.getByRole('tab', { name: 'Three' }).querySelector('[class*="pill"]')).toBeNull();
+    // only a counted tab keeps less room on a phone; one without a count keeps its look
+    expect(screen.getAllByRole('tab').map((tab) => tab.className.includes('counted'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 
   it('says which tab was pressed and holds nothing itself, then draws the panel the screen opens', async () => {

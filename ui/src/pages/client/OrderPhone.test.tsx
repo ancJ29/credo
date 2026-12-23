@@ -131,12 +131,12 @@ describe('an order on a phone, read', () => {
     expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
   });
 
-  it('opens the information tab to the customer’s details and the request, the products tab to the lines and the total', async () => {
+  it('opens the information tab to the request, with no block of the customer’s code alone, the products tab to the lines and the total', async () => {
     atWidth('phone');
     openApp(at(sentToday), { as: LAN, language: 'vi' });
     await heading(sentToday.number);
 
-    expect(within(panel()).getByText(customerOf(sentToday).code)).toBeTruthy();
+    expect(within(panel()).queryByText(customerOf(sentToday).code)).toBeNull();
     expect(within(panel()).getByText(vi.orders.sentTitle)).toBeTruthy();
     await user.click(await tab(vi.orders.lines));
     expect((await tab(vi.orders.lines)).getAttribute('aria-selected')).toBe('true');

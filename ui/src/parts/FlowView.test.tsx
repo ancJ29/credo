@@ -377,42 +377,51 @@ describe('FlowView', () => {
     expect(screen.getByText(flow.always.order.cancelled)).toBeTruthy();
   });
 
-  it('flow-tabs#1: on a phone the kinds are two tabs named by the dictionaries, one path open at a time, and each step’s “Khi bấm” lines stand in a closed fold whose line is their count', async () => {
+  it('flow-tabs#1: on a phone the kinds are two tabs named by the dictionaries, one path open at a time with no heading of its own; a step with two ways or more holds them in a closed fold whose line is their count', async () => {
     atWidth('phone');
-    draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
+    draw(<FlowView config={BARE_FLOW} />, 'vi');
 
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       flow.kind.order,
       flow.kind.request,
     ]);
+    // the tab names the kind: the card says it no second time, and the list keeps it as its name
+    expect(screen.queryByRole('heading', { name: flow.kind.order })).toBeNull();
     expect(screen.queryByRole('list', { name: flow.kind.request })).toBeNull();
-    const folds = within(pathOf('order')).getAllByRole('button', { name: flow.path.how });
-    expect(folds.length).toBeGreaterThan(1);
-    expect(folds[0].getAttribute('aria-expanded')).toBe('false');
-    for (const line of within(pathOf('order')).getAllByText(/^Khi bấm “/)) {
-      expect(isInaccessible(line)).toBe(true);
-    }
-    expect(within(pathOf('order')).getAllByText(/^\d+ cách$/).length).toBe(folds.length);
-    await userEvent.click(folds[0]);
-    expect(folds[0].getAttribute('aria-expanded')).toBe('true');
-    await waitFor(() =>
-      expect(
-        within(pathOf('order'))
-          .getAllByText(/^Khi bấm “/)
-          .some((one) => !isInaccessible(one)),
-      ).toBe(true),
-    );
+    const confirmed = stepOf(pathOf('order'), states.confirmed);
+    const fold = confirmed.getByRole('button', { name: flow.path.how });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(confirmed.getByText(flow.path.howCount.replace('{{count}}', '2'))).toBeTruthy();
+    const pressed = `Khi bấm “${flow.button.order.confirm}”`;
+    expect(isInaccessible(confirmed.getByText(pressed))).toBe(true);
+    await userEvent.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(isInaccessible(confirmed.getByText(pressed))).toBe(false));
 
     await userEvent.click(screen.getByRole('tab', { name: flow.kind.request }));
     expect(screen.getByRole('list', { name: flow.kind.request })).toBeTruthy();
     expect(screen.queryByRole('list', { name: flow.kind.order })).toBeNull();
+    expect(screen.queryByRole('heading', { name: flow.kind.request })).toBeNull();
   });
 
-  it('flow-tabs#2: from 768 the kinds are cards with no tabs and no fold, the “Khi bấm” lines drawn as before', () => {
+  it('flow-tabs#3: on a phone a step with exactly one way says it in its own line, a press or a rule alike, with no fold', () => {
+    atWidth('phone');
+    draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+
+    const way = stepOf(pathOf('order'), 'Mới');
+    expect(way.queryByRole('button', { name: flow.path.how })).toBeNull();
+    expect(isInaccessible(way.getByText('Khi bấm “Mới”'))).toBe(false);
+    const delivered = stepOf(pathOf('order'), 'Đã giao');
+    expect(delivered.queryByRole('button', { name: flow.path.how })).toBeNull();
+    expect(isInaccessible(delivered.getByText(/Tự động, khi/))).toBe(false);
+  });
+
+  it('flow-tabs#2: from 768 the kinds are cards with their headings, no tabs and no fold, the “Khi bấm” lines drawn as before', () => {
     for (const width of ['wide', 'rows'] as const) {
       atWidth(width);
       const { unmount } = draw(<FlowView config={DEMO_OWN_STATUSES} />, 'vi');
       expect(screen.queryAllByRole('tab'), width).toHaveLength(0);
+      expect(screen.getByRole('heading', { name: flow.kind.order }), width).toBeTruthy();
       expect(screen.queryAllByRole('button', { name: flow.path.how }), width).toHaveLength(0);
       expect(within(pathOf('order')).getAllByText(/^Khi bấm “/).length, width).toBeGreaterThan(0);
       unmount();

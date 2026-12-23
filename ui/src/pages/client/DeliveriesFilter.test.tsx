@@ -28,8 +28,11 @@ function Where() {
 }
 const address = () => screen.getByLabelText('address').textContent ?? '';
 const open = (path: string) => openApp(path, { as: LAN, beside: <Where /> });
+/** The drivers' names on the cards; a phone's day heading, which starts with its date, is left out. */
 const cards = async () =>
-  (await screen.findAllByRole('heading', { level: 3 })).map((one) => one.textContent);
+  (await screen.findAllByRole('heading', { level: 3 }))
+    .map((one) => one.textContent)
+    .filter((words) => !/^\d/.test(words));
 const count = (driver: string) =>
   screen.getByRole('region', { name: driver }).querySelector('[class*="count"]')?.textContent;
 const combo = (name: string) => screen.getByRole('combobox', { name });

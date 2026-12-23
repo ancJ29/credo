@@ -29,7 +29,7 @@ import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { useMatches } from '../../useMatches';
-import { WIDE_QUERY } from '../../design-system/tokens';
+import { TYPE, WIDE_QUERY } from '../../design-system/tokens';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useStateWord, useStatusWords } from '../../flow';
@@ -83,7 +83,7 @@ const withTotal = (before: readonly Cell[], collects: boolean): Cell[] => [
  * is picked. A range is drawn by day, oldest first, each request naming its driver, with no cash to bring back and no
  * close: those belong to one day. One day is one group for each driver,
  * each request with its number, customer, address, order number, total and state; the office opens
- * one to read it. On a phone the group's first row is the driver's day (the cash to bring back, or
+ * one to read it. On a phone one day stands under its own heading, written as a range's day heading is, and the group's first row is the driver's day (the cash to bring back, or
  * that it is reconciled and the gap) and each request a row with its total and state. */
 export function DeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
@@ -228,6 +228,99 @@ export function DeliveriesPage(page: PageProps) {
     />
   );
 
+  /** A day's heading on a phone: its date, and how many notes it shows once every day is read. */
+  const headingOf = (one: string, count: number) =>
+    made.whole ? `${shownDay(one, language)} · ${count}` : shownDay(one, language);
+  const notes =
+    rows.length === 0 ? (
+      // Until every day is read the day may hold requests made earlier: no "there is none" before.
+      made.whole &&
+      (inRange ? (
+        <Caption>{t('orders.noRequestsDays')}</Caption>
+      ) : (
+        <Stack gap="sm" align="flex-start">
+          <Text>{t('orders.noNotes')}</Text>
+          <ActionButton meaning="other" onClick={phone ? openFilter : openDayBox}>
+            {t('orders.pickOtherDay')}
+          </ActionButton>
+        </Stack>
+      ))
+    ) : kept.length === 0 ? (
+      narrowing.noMatch
+    ) : inRange ? (
+      phone ? (
+        <GroupedList
+          groups={keptDayRows.map(({ day: one, rows: mine }) => ({
+            key: one,
+            title: headingOf(one, mine.length),
+            rows: mine.map((request) =>
+              rowOf(
+                request,
+                [
+                  collects && request.total !== undefined ? money(request.total) : undefined,
+                  request.driver.name,
+                ],
+                { state: true },
+              ),
+            ),
+          }))}
+        />
+      ) : (
+        keptDayRows.map(({ day: one, rows: mine }) => (
+          <SectionCard key={one} record title={shownDay(one, language)}>
+            <DeliveryTable
+              requests={mine}
+              word={wordOf}
+              colour={colourOf}
+              icon={iconOf}
+              today={page.today()}
+              cells={withTotal(['driver', 'customer', 'address', 'order'], collects)}
+              label={shownDay(one, language)}
+              onQuick={quick.open}
+              pills
+            />
+          </SectionCard>
+        ))
+      )
+    ) : (
+      <Stack gap="md">
+        {drivers.map((driver) => {
+          const mine = sortedNotes(
+            kept.filter((row) => row.driver.id === driver.id),
+            page.today(),
+          );
+          const figures = driverDay(rows, driver.id);
+          // The one rule for a driver's sum: some delivered note holds a total (`driverDay`).
+          const driverCollects = seesSum && figures.collects;
+          const closed = closedDays.find((one) => one.driver.id === driver.id);
+          return (
+            <NotesCard
+              key={driver.id}
+              driver={driver}
+              notes={mine}
+              count={rows.filter((row) => row.driver.id === driver.id).length}
+              day={day}
+              today={page.today()}
+              whole={made.whole}
+              wide={wide}
+              collects={driverCollects}
+              // A closed day's sum is the one it was closed on: a delivery made beside it is not in it.
+              toCollect={closed?.toCollect ?? figures.toCollect}
+              delivered={figures.delivered.length}
+              closed={closed}
+              reconciles={page.reconciles}
+              language={language}
+              cells={withTotal(['customer', 'address', 'order'], driverCollects)}
+              word={wordOf}
+              colour={colourOf}
+              icon={iconOf}
+              onQuick={quick.open}
+            />
+          );
+        })}
+      </Stack>
+    );
+
   return (
     <Stack gap="lg">
       {phone ? (
@@ -258,95 +351,16 @@ export function DeliveriesPage(page: PageProps) {
         }}
       >
         <MadeDays {...made.line} />
-        {rows.length === 0 ? (
-          // Until every day is read the day may hold requests made earlier: no "there is none" before.
-          made.whole &&
-          (inRange ? (
-            <Caption>{t('orders.noRequestsDays')}</Caption>
-          ) : (
-            <Stack gap="sm" align="flex-start">
-              <Text>{t('orders.noNotes')}</Text>
-              <ActionButton meaning="other" onClick={phone ? openFilter : openDayBox}>
-                {t('orders.pickOtherDay')}
-              </ActionButton>
-            </Stack>
-          ))
-        ) : kept.length === 0 ? (
-          narrowing.noMatch
-        ) : inRange ? (
-          phone ? (
-            <GroupedList
-              groups={keptDayRows.map(({ day: one, rows: mine }) => ({
-                key: one,
-                title: made.whole
-                  ? `${shownDay(one, language)} · ${mine.length}`
-                  : shownDay(one, language),
-                rows: mine.map((request) =>
-                  rowOf(
-                    request,
-                    [
-                      collects && request.total !== undefined ? money(request.total) : undefined,
-                      request.driver.name,
-                    ],
-                    { state: true },
-                  ),
-                ),
-              }))}
-            />
-          ) : (
-            keptDayRows.map(({ day: one, rows: mine }) => (
-              <SectionCard key={one} record title={shownDay(one, language)}>
-                <DeliveryTable
-                  requests={mine}
-                  word={wordOf}
-                  colour={colourOf}
-                  icon={iconOf}
-                  today={page.today()}
-                  cells={withTotal(['driver', 'customer', 'address', 'order'], collects)}
-                  label={shownDay(one, language)}
-                  onQuick={quick.open}
-                  pills
-                />
-              </SectionCard>
-            ))
-          )
-        ) : (
-          <Stack gap="md">
-            {drivers.map((driver) => {
-              const mine = sortedNotes(
-                kept.filter((row) => row.driver.id === driver.id),
-                page.today(),
-              );
-              const figures = driverDay(rows, driver.id);
-              // The one rule for a driver's sum: some delivered note holds a total (`driverDay`).
-              const driverCollects = seesSum && figures.collects;
-              const closed = closedDays.find((one) => one.driver.id === driver.id);
-              return (
-                <NotesCard
-                  key={driver.id}
-                  driver={driver}
-                  notes={mine}
-                  count={rows.filter((row) => row.driver.id === driver.id).length}
-                  day={day}
-                  today={page.today()}
-                  whole={made.whole}
-                  wide={wide}
-                  collects={driverCollects}
-                  // A closed day's sum is the one it was closed on: a delivery made beside it is not in it.
-                  toCollect={closed?.toCollect ?? figures.toCollect}
-                  delivered={figures.delivered.length}
-                  closed={closed}
-                  reconciles={page.reconciles}
-                  language={language}
-                  cells={withTotal(['customer', 'address', 'order'], driverCollects)}
-                  word={wordOf}
-                  colour={colourOf}
-                  icon={iconOf}
-                  onQuick={quick.open}
-                />
-              );
-            })}
+        {phone && !inRange ? (
+          // A phone has no day box in sight, so one day is headed as each day of a range is, over its notes or the words said in their place.
+          <Stack gap="xs">
+            <Text component="h3" m={0} {...TYPE.groupLabel}>
+              {headingOf(day, kept.length)}
+            </Text>
+            {notes}
           </Stack>
+        ) : (
+          notes
         )}
       </Loaded>
       {quick.sheet}
