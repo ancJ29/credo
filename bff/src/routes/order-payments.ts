@@ -24,8 +24,9 @@ import { filedIdOf, paramsOf, type Deps } from './request';
 
 /** A payment's write of an order, with the money shared over its delivery notes again (`sharedOut`), in the order's
  * own write: the order and the notes that change, all of them or none. `step` answers the order as it stands after,
- * or none where nothing is written. A note the order names from a list that was not read (the order moved since) is a
- * 409. */
+ * or none where nothing is written. A note the order names that the lists read do not hold (from a day not read, or given
+ * since its list was read) is a 409, and a list that moved is read again first. A list whose notes do not change must
+ * stand too (`unwrittenStand`): every write that moves a note's money writes the order, so these two see it. */
 async function paymentWrite(
   request: FastifyRequest,
   id: string,
@@ -44,11 +45,13 @@ async function paymentWrite(
         if (next === undefined) return { answer: found };
         const ids = noteIdsOf(next);
         if (ids.some((noteId) => !days.includes(madeOn(noteId)!))) throw conflict(found);
-        const notes = ids.flatMap((noteId) =>
-          lookup(deliveriesOf(madeOn(noteId)!)).records.flatMap(({ record }) =>
-            record.id === noteId ? [record] : [],
-          ),
-        );
+        const notes = ids.map((noteId) => {
+          const note = lookup(deliveriesOf(madeOn(noteId)!)).records.find(
+            ({ record }) => record.id === noteId,
+          );
+          if (!note) throw conflict(found);
+          return note.record;
+        });
         changed = sharedOut(next, notes, closed);
         return { put: [next], answer: found };
       }),
@@ -62,6 +65,7 @@ async function paymentWrite(
     () => {
       changed = [];
     },
+    { unwrittenStand: true },
   );
   return saved;
 }

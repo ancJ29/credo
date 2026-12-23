@@ -533,6 +533,88 @@ describe('two lists changed together', () => {
   });
 });
 
+describe('two lists of which one may be left as it was, where the lists read must stand', () => {
+  /** Writes the second list only; what the first held as this act read it is its answer. */
+  const act = (c: ReturnType<typeof company>, asked: string[], unwrittenStand?: boolean) =>
+    changeAll(
+      c.asking,
+      [
+        part(THINGS, (list) => {
+          asked.push(list.records.map(({ record }) => record.text).join());
+          return { answer: list.records.length };
+        }),
+        part(OTHERS, () => ({ put: [thing('z', 'ours')], answer: null })),
+      ],
+      undefined,
+      unwrittenStand === undefined ? {} : { unwrittenStand },
+    );
+  /** Another person's save of the first list, after this act has read it, `times` times. */
+  const moving = (c: ReturnType<typeof company>, times: number) => {
+    let reads = 0;
+    c.at.after = async () => {
+      reads += 1;
+      // each try reads two lists
+      if (reads % 2 === 1 && reads < times * 2) await c.theirs(thing(`t${reads}`, 'theirs'));
+    };
+  };
+  const written = async (c: ReturnType<typeof company>) =>
+    (await readWhole(tenantStorage(c.store, c.id), OTHERS)).records.length;
+
+  it('asks the tag of the list left as it was before the write, and writes where it stands', async () => {
+    const c = company();
+    const [first] = await act(c, [], true);
+    expect(first.answer).toBe(0);
+    expect(c.asked).toEqual(['get', 'get', 'tags', 'puts']);
+  });
+
+  it('reads again and asks every step again where the list left as it was moved since it was read', async () => {
+    const c = company();
+    moving(c, 1);
+    const asked: string[] = [];
+
+    const [first] = await act(c, asked, true);
+
+    expect(asked).toEqual(['', 'theirs']);
+    expect(first.answer).toBe(1);
+    expect(await written(c)).toBe(1);
+    expect(c.lines).toEqual([expect.objectContaining({ tries: 2 })]);
+  });
+
+  it('gives up after its tries as a 503 where that list moves at each, with nothing written', async () => {
+    const c = company();
+    moving(c, ATTEMPTS);
+    const asked: string[] = [];
+
+    expect(await status(act(c, asked, true))).toBe(503);
+
+    expect(asked).toHaveLength(ATTEMPTS);
+    expect(await written(c)).toBe(0);
+  });
+
+  it('asks no tags of a caller that does not say so, which writes over a list moved since it was read', async () => {
+    for (const option of [undefined, false]) {
+      const c = company();
+      moving(c, 1);
+
+      await act(c, [], option);
+
+      expect(c.asked.filter((one) => one === 'tags')).toEqual([]);
+      expect(await written(c)).toBe(1);
+    }
+  });
+
+  it('asks no tags where every list read is written', async () => {
+    const c = company();
+    await changeAll(
+      c.asking,
+      [part(THINGS, () => ({ put: [thing('a')], answer: null }))],
+      undefined,
+      { unwrittenStand: true },
+    );
+    expect(c.asked).toEqual(['get', 'puts']);
+  });
+});
+
 describe('a list read for a copy', () => {
   it('is not asked of the store where no write has made it, and is empty where it went after its version was read', async () => {
     const { store, id } = company();
