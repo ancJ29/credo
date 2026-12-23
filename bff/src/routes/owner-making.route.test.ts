@@ -104,7 +104,10 @@ describe('The operator’s create makes her the first person', () => {
     expect((await partOf(t.client, c.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
     expect(STARTING_SWITCHES).toMatchObject({ avatar: true, address: false });
     expect((await partOf(t.client, c.id, 'settings-shown'))?.record).toEqual(STARTING_SHOWN);
-    expect((await partOf(t.client, c.id, 'config'))?.record).toMatchObject({ stock: false });
+    expect((await partOf(t.client, c.id, 'config'))?.record).toMatchObject({
+      stock: false,
+      reconcile: false,
+    });
   });
 
   it('starts a company made with the base layer alone with every item off and no first setup asked', async () => {

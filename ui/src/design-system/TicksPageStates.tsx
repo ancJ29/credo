@@ -69,7 +69,7 @@ function Ticks({ state }: { state: 'changed' | 'saved' | 'failed' }) {
   );
 }
 
-/** The ten sections the company's root may set as the operator's ticks page draws them: tick rows in the four groups, one of them just changed. */
+/** The eleven sections the company's root may set as the operator's ticks page draws them: tick rows in the four groups, one of them just changed. */
 function Sections() {
   const { t } = useTranslation();
   const [ticks, setTicks] = useState<SettingsShown>({ ...ALL_SHOWN, flow: false });
@@ -90,10 +90,10 @@ function Sections() {
   );
 }
 
-/** The ticks page's four states: ticks changed (the bar), saved (the mark, no bar), a save that failed (the message, the bar still there), and the ten sections the root may set as tick rows in four groups. */
+/** The ticks page's four states: ticks changed (the bar), saved (the mark, no bar), a save that failed (the message, the bar still there), and the eleven sections the root may set as tick rows in four groups. */
 export const TicksPageStates = [
   { name: 'Ticks changed', node: <Ticks state="changed" /> },
   { name: 'Saved', node: <Ticks state="saved" /> },
   { name: 'A save that failed', node: <Ticks state="failed" /> },
-  { name: 'The ten sections', node: <Sections /> },
+  { name: 'The eleven sections', node: <Sections /> },
 ];

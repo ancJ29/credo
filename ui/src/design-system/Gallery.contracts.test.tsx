@@ -939,7 +939,7 @@ describe('Gallery', () => {
       'Ticks changed',
       'Saved',
       'A save that failed',
-      'The ten sections',
+      'The eleven sections',
     ]);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
@@ -973,9 +973,9 @@ describe('Gallery', () => {
     const failed = figure('A save that failed');
     expect(failed.getByRole('alert').textContent).toBe(DICTIONARIES.en.operator.switchesFailed);
     expect(failed.getByTestId('save-bar')).toBeDefined();
-    // The ten sections: a tick row each, one off and just changed; pressing a row ticks it.
-    const sections = figure('The ten sections');
-    expect(sections.getAllByRole('checkbox')).toHaveLength(10);
+    // The eleven sections: a tick row each, one off and just changed; pressing a row ticks it.
+    const sections = figure('The eleven sections');
+    expect(sections.getAllByRole('checkbox')).toHaveLength(11);
     const flow = sections.getByRole<HTMLInputElement>('checkbox', {
       name: DICTIONARIES.en.settings.group.flow.name,
     });
@@ -994,7 +994,7 @@ describe('Gallery', () => {
       'The landing',
       'The console’s company page',
       'The landing, three open',
-      'The landing, ten open',
+      'The landing, eleven open',
       'The basics',
       'Saved',
       'On a phone',
@@ -1006,6 +1006,8 @@ describe('Gallery', () => {
       'The prices, optional and edited',
       'The stock, on',
       'The stock, off and edited',
+      'Reconciling, on',
+      'Reconciling, off and edited',
       'The prices question',
       'The customers’ own fields',
       'The products’ own fields',
@@ -1017,7 +1019,7 @@ describe('Gallery', () => {
     expect(inSample(landing.getAllByRole('link'))).toHaveLength(4);
     expect(landing.getAllByText(settings.unsaved)).toHaveLength(1);
     expect(landing.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
-    // The console's company page: three blocks, the ten sections under their four groups with "Root" on the six the root may set.
+    // The console's company page: three blocks, the eleven sections under their four groups with "Root" on the seven the root may set.
     const company = figure('The console’s company page');
     expect(
       company.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
@@ -1036,19 +1038,19 @@ describe('Gallery', () => {
       DICTIONARIES.en.operator.sectionSignIn,
       DICTIONARIES.en.operator.sectionStorage,
     ]);
-    expect(company.getAllByText(settings.rootTag)).toHaveLength(6);
+    expect(company.getAllByText(settings.rootTag)).toHaveLength(7);
     const three = figure('The landing, three open');
     expect(inSample(three.getAllByRole('link'))).toHaveLength(3);
-    const ten = figure('The landing, ten open');
-    expect(inSample(ten.getAllByRole('link'))).toHaveLength(10);
-    expect(ten.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(
-      [
-        settings.groupsCompany,
-        settings.groupsPeople,
-        settings.groupsOrders,
-        settings.groupsProducts,
-      ],
-    );
+    const eleven = figure('The landing, eleven open');
+    expect(inSample(eleven.getAllByRole('link'))).toHaveLength(11);
+    expect(
+      eleven.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([
+      settings.groupsCompany,
+      settings.groupsPeople,
+      settings.groupsOrders,
+      settings.groupsProducts,
+    ]);
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(
@@ -1077,6 +1079,13 @@ describe('Gallery', () => {
     expect(unkept.getByText(settings.edited)).toBeDefined();
     await user.click(unkept.getByRole('switch'));
     expect(unkept.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    // reconciling's page: the same one switch
+    const reconciled = figure('Reconciling, on');
+    expect(reconciled.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    const unreconciled = figure('Reconciling, off and edited');
+    expect(unreconciled.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    await user.click(unreconciled.getByRole('switch'));
+    expect(unreconciled.getByRole<HTMLInputElement>('switch').checked).toBe(true);
     // the prices question: opened by a press, answered (kept at once) and closed by "Cancel"
     const asking = figure('The prices question');
     const ask = settings.prices;
@@ -1302,7 +1311,7 @@ describe('Gallery', () => {
       'The landing',
       'The console’s company page',
       'The landing, three open',
-      'The landing, ten open',
+      'The landing, eleven open',
       'The basics',
       'Saved',
       'On a phone',
@@ -1314,6 +1323,8 @@ describe('Gallery', () => {
       'The prices, optional and edited',
       'The stock, on',
       'The stock, off and edited',
+      'Reconciling, on',
+      'Reconciling, off and edited',
       'The prices question',
       'The customers’ own fields',
       'The products’ own fields',

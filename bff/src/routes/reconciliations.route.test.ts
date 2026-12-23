@@ -9,6 +9,7 @@ import {
   madeOn,
   newFiledId,
   orderRoutes,
+  RECONCILE_OFF,
   reconciliationRoutes,
   reconciliationSchema,
   ROUTES,
@@ -1893,5 +1894,61 @@ describe('the close records the cash', () => {
 
     expect(reply.statusCode).toBe(200);
     expect(recorded.entries).toEqual([]);
+  });
+});
+
+describe('A company that turned reconciling off', () => {
+  /** The company's switch as its root saved it. */
+  const switchTo = (d: Awaited<ReturnType<typeof dayEnd>>, reconcile: boolean) =>
+    putPart(d.w.t.client, d.w.t.id, 'config', { ...startingConfig('Acme'), reconcile });
+
+  it('reconcile-toggle#1: refuses a close, 400 reconcile-off: nothing cancelled, no payment, no closed day, no entry; a person without the right is still 403; on again, the close closes', async () => {
+    const recorded = recordingActivity();
+    const d = await dayEnd({ activity: recorded.client });
+    const done = await d.deliver();
+    const waiting = await d.sentTo();
+    const body = await d.asked(d.tung, 0);
+    const paidBefore = (await d.w.read(DAY, done.order.record.id)).record;
+    await switchTo(d, false);
+    recorded.entries.length = 0;
+
+    const reply = await d.close(d.tung, body);
+
+    expect(reply.statusCode).toBe(400);
+    expect(reply.json<{ details: string }>().details).toBe(RECONCILE_OFF);
+    expect((await d.close(d.tung, body, d.w.viewer.call)).statusCode).toBe(403);
+    expect((await d.w.requestDoc(waiting.request.record.id)).record.state).toBe('waiting');
+    expect((await d.w.read(DAY, done.order.record.id)).record).toEqual(paidBefore);
+    expect(await d.listed()).toEqual([]);
+    // the refused presses are entered as refused, with nothing saved and no entry beside them
+    expect(recorded.entries.map(({ action, memo }) => [action, memo])).toEqual([
+      ['reconciliation.close', expect.objectContaining({ outcome: 'refused' })],
+      ['reconciliation.close', expect.objectContaining({ outcome: 'refused' })],
+    ]);
+
+    await switchTo(d, true);
+
+    expect((await d.close(d.tung, body)).statusCode).toBe(200);
+    expect(await d.listed()).toHaveLength(1);
+  });
+
+  it('reconcile-toggle#1: a day closed before the switch went off stays closed: a send to its driver is day-closed, and its copy is served off and on', async () => {
+    const d = await dayEnd();
+    await d.deliver();
+    const record = await d.closed(d.tung, 7);
+    const draft = await d.w.made();
+
+    await switchTo(d, false);
+
+    const refused = await d.w.office.call.send(
+      'POST',
+      orderRoutes.confirm(draft.record.id),
+      d.w.sendBody(draft, d.tung),
+    );
+    expect(refused.statusCode).toBe(400);
+    expect(JSON.stringify(refused.json())).toContain(DAY_CLOSED);
+    expect(await d.listed()).toEqual([record]);
+    await switchTo(d, true);
+    expect(await d.listed()).toEqual([record]);
   });
 });

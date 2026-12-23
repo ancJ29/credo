@@ -1,11 +1,19 @@
-import { CREDO_COLOUR, configDocSchema, ROUTES, type TenantConfig } from '@credo/shared';
+import {
+  CREDO_COLOUR,
+  configDocSchema,
+  reconcileOn,
+  ROUTES,
+  settingsShownOf,
+  type TenantConfig,
+} from '@credo/shared';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /**
  * The settings area of `pnpm seed`: sets what the kind says of the company's own settings where the company
  * has not chosen them. Prices (whether a price is required) are set where none was chosen; the colour where it
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
- * is saved). What the company chose stays, said in one line. A second run sets nothing. With
+ * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
+ * days where the root may set that section (else one line says it stays off). What the company chose stays, said in one line. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
  */
 export async function seedSettings({
@@ -36,6 +44,17 @@ export async function seedSettings({
     }
   } else if (doc.config.colour.toLowerCase() !== colour.toLowerCase()) {
     out(`settings: the colour left as the company chose it (${doc.config.colour})`);
+  }
+  // A company made from now on starts with Đối soát off; a kind whose office closes the days turns it on.
+  if (kind.reconcile && !reconcileOn(doc.config)) {
+    if (settingsShownOf(doc.shown).reconcile) {
+      sets.reconcile = true;
+      said.push('Đối soát on');
+    } else {
+      out(
+        'settings: Đối soát left off: the root may not set it (tick it in the console, then run again)',
+      );
+    }
   }
   if (said.length === 0) {
     out('settings: nothing to set');

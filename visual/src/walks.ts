@@ -1117,8 +1117,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page in three blocks, its groups two columns on a computer and one on a phone: what its root may set (the count, then the ten sections in four groups, “Root” on the ones ticked while not all ten are), the operator’s own rows, and the delete last in red',
-          vi: 'Trang của một công ty có ba khối, các nhóm xếp hai cột trên máy tính và một cột trên điện thoại: những gì tài khoản root được phép cài đặt (số lượng, rồi mười mục trong bốn nhóm, mục nào được phép thì có nhãn “Root” khi chưa đủ cả mười), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
+          en: 'A company’s page in three blocks, its groups two columns on a computer and one on a phone: what its root may set (the count, then the eleven sections in four groups, “Root” on the ones ticked while not all eleven are), the operator’s own rows, and the delete last in red',
+          vi: 'Trang của một công ty có ba khối, các nhóm xếp hai cột trên máy tính và một cột trên điện thoại: những gì tài khoản root được phép cài đặt (số lượng, rồi mười một mục trong bốn nhóm, mục nào được phép thì có nhãn “Root” khi chưa đủ cả mười một), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
         },
         question:
           'Does it read as one list, what the root may set first, then the operator’s own rows, with the delete last and in red?',

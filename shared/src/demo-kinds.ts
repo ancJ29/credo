@@ -73,6 +73,8 @@ export type DemoKind = {
   };
   /** Its own steps; none, a kind that keeps credo's. */
   flow: DemoFlow | null;
+  /** The office closes its drivers' days (Cài đặt › Đối soát): a company made from now on starts with it off, and the seed turns it on for a kind that says so. */
+  reconcile?: true;
 };
 
 /** Every right named off that a new company's layer ticks and a department may not need: the company's
@@ -98,6 +100,7 @@ const DEMO: DemoKind = {
   key: 'demo',
   words: "demo: the demo's Minh Phát (three departments, 38 people, six customers, seven products)",
   settings: { colour: DEMO_CONFIG.colour, prices: true },
+  reconcile: true,
   staff: {
     base: NO_COMMON,
     departments: DEMO_STAFF_SETUP.departments.map(unit),
@@ -290,6 +293,7 @@ const CLOTH: DemoKind = {
   words:
     'cloth: Quần áo sỉ Thanh Hằng (a wholesale cloth shop: Nhân viên and Giao hàng, no prices)',
   settings: { colour: '#484dae', prices: false },
+  reconcile: true,
   staff: {
     base: NO_COMMON,
     departments: [
@@ -1789,6 +1793,7 @@ const FLOWERS: DemoKind = {
   words:
     'flowers: Tiệm hoa Mộc Lan (a flower shop: Nhân viên and Giao hàng, prices on, drivers collect the cash)',
   settings: { colour: '#863b70', prices: true },
+  reconcile: true,
   staff: {
     base: NO_COMMON,
     departments: [
@@ -1968,6 +1973,7 @@ const HARDWARE: DemoKind = {
   words:
     'hardware: Vật tư Kim khí Tân Phát (a hardware shop: Kinh doanh, Kế toán, Kho and Giao hàng, prices on, stock kept)',
   settings: { colour: '#854a00', prices: true },
+  reconcile: true,
   staff: {
     base: NO_COMMON,
     departments: [

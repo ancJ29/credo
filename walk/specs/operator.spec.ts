@@ -277,7 +277,7 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 25 to 28. What credo sets in the root's place, each page opened at its own address and read before it is
   // shot, none saved: the company's Branding, its Languages, its departments and positions with the people
-  // counted in each, and the ten sections its root may set in Settings, ticked as the data set has them.
+  // counted in each, and the eleven sections its root may set in Settings, ticked as the data set has them.
   await open(page, language, { path: '/operator/clients/demo/branding', operator: true });
   await expect(title(words.settings.group.branding.name)).toBeVisible();
   await at('op-25-client-branding');
@@ -299,6 +299,7 @@ async function walk(page: Page, language: Language, width: number) {
     words.settings.group.customers.name,
     words.settings.group.orders.name,
     words.settings.group.deliveries.name,
+    words.settings.group.reconcile.name,
     words.settings.group.products.name,
     words.settings.group.prices.name,
     words.settings.group.stock.name,

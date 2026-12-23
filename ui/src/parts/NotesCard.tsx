@@ -41,7 +41,7 @@ export function sortedNotes(notes: readonly DeliveryRequest[], today: string): D
 
 /**
  * One driver's card on the delivery notes list: the driver's circle and name with how many notes they hold (and, from
- * 1200, how many are delivered), the day's close row inside it (a link to the close: open, grey, with the sum to bring
+ * 1200, how many are delivered), the day's close row inside it where the company reconciles (a link to the close: open, grey, with the sum to bring
  * back; closed, green, with the time and whether the cash matched), then the notes: a phone's row is the customer over
  * the number (the marks before it) and the total over the badge, a tablet's the same on one line, and from 1200 a table.
  */
@@ -57,6 +57,7 @@ export function NotesCard({
   toCollect,
   delivered,
   closed,
+  reconciles = true,
   language,
   cells,
   word,
@@ -80,6 +81,8 @@ export function NotesCard({
   toCollect: number;
   delivered: number;
   closed: Reconciliation | undefined;
+  /** The company reconciles: off, the card holds no close row and no close pill. */
+  reconciles?: boolean;
   language: Language;
   cells: readonly Cell[];
   word: (note: DeliveryRequest) => string | undefined;
@@ -92,7 +95,7 @@ export function NotesCard({
   const icons = useIconSizes();
   const gap = closed?.difference;
   const tone = flowTone('success');
-  const close = (
+  const close = reconciles && (
     <Link
       to={driverDayPath(day, driver.id)}
       className={classes.close}

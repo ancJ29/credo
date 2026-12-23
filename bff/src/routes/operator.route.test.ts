@@ -302,8 +302,9 @@ describe('A new client starts with its name, credo’s colour, no logo and Vietn
       defaultLanguage: 'vi',
       formattedName: '',
       description: '',
-      // a company made from now on keeps no inventory until its root turns it on
+      // a company made from now on keeps no inventory and reconciles no day until it turns each on
       stock: false,
+      reconcile: false,
     });
 
     const { body } = await signIn(app, { name: 'root', password: reply.password });

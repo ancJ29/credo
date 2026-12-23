@@ -229,6 +229,8 @@ import {
   STARTING_SHOWN,
   stockKept,
   stockOn,
+  RECONCILE_OFF,
+  reconcileOn,
   withoutGoods,
   STARTING_SIGN_IN_METHODS,
   type StaffSwitchesReply,
@@ -475,6 +477,8 @@ type Options = {
   prices?: 'off' | 'some' | 'none';
   /** A company that turned inventory off: no product's stock is kept, whatever its tick. */
   stock?: 'off';
+  /** A company that turned reconciling off: a close is refused. */
+  reconcile?: 'off';
   /** Where the operator's saved staff switches are kept, so a save in the console reaches the
    * company's app in the same tab; the fake's own memory when none is given. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -574,6 +578,7 @@ export function createFakeApi({
   flow = DEFAULT_FLOW,
   prices: pricesAsked,
   stock: stockAsked,
+  reconcile: reconcileAsked,
   storage: tabStorage = memoryStore(),
 }: Options): Api {
   // A company opened as new is made now: what the tab kept of the demo company (its switches, sign-in
@@ -595,6 +600,7 @@ export function createFakeApi({
   let config: TenantConfig = fresh ? startingConfig(FRESH_COMPANY) : structuredClone(DEMO_CONFIG);
   if (pricesAsked !== undefined) config = { ...config, prices: false };
   if (stockAsked !== undefined) config = { ...config, stock: false };
+  if (reconcileAsked !== undefined) config = { ...config, reconcile: false };
   let version = 1;
   /** The company's pictures, each as the data URL itself, with the tick it was last saved at. */
   const held: Record<PictureKind, { picture: string | null; tick: number }> = {
@@ -1762,6 +1768,7 @@ export function createFakeApi({
   };
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
     mayOnly('deliveries.canEdit');
+    if (!reconcileOn(config)) throw new ApiError(400, true, null, RECONCILE_OFF);
     const lists = madeDaysFor(day, addDays(DEMO_TODAY, 1)).map(dayAt);
     const asked = dueOn(day);
     const driver = asked.find((one) => one.driver.id === driverId)?.driver;

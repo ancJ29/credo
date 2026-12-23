@@ -39,8 +39,8 @@ function ClientSettingsForm({
 }
 
 /**
- * One group of a client's settings (its brand, its languages, its prices or its stock) as its root sees them, at
- * `/operator/clients/:code/branding`, `…/languages`, `…/prices` and `…/stock`: the root's own page over the client's
+ * One group of a client's settings (its brand, its languages, its prices, its stock or its reconciling) as its root sees them, at
+ * `/operator/clients/:code/branding`, `…/languages`, `…/prices`, `…/stock` and `…/reconcile`: the root's own page over the client's
  * stored settings, saved by the operator in the root's place, without signing in as it. A code that
  * is not in the list is said so, with the way back.
  */

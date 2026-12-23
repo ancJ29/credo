@@ -10,7 +10,7 @@ import {
 } from '@credo/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { together, useCopy } from '../../copies';
 import { personWords, useCodesNow } from '../../codeNow';
 import { seesCollect } from '../../sees';
@@ -36,20 +36,26 @@ import {
   MoneyCard,
   NoteCard,
 } from '../../parts/DayClose';
-import { deliveryPath } from '../../parts/DayDeliveries';
+import { deliveriesAddress, deliveryPath } from '../../parts/DayDeliveries';
 import { MadeDays } from '../../parts/MadeDays';
 import { PageShell } from '../../parts/PageShell';
 import { useStatusWords } from '../../flow';
-import { deliveriesAddress } from './DeliveriesPage';
 
 /** What the page says of a try to close that was answered: nothing, a day closed, or a day that moved
  * under the page (another set of requests, or closed already); a failure that kept the cash is the save's. */
 type Answer = 'closed' | 'moved' | null;
 
+/** A driver's day where the company reconciles; elsewhere there is no such page, and its address goes to the day's notes list. */
+export function DriverDayPage(page: PageProps) {
+  const { day = '' } = useParams();
+  if (page.reconciles === false) return <Navigate to={deliveriesAddress(day)} replace />;
+  return <DriverDay {...page} />;
+}
+
 /** One driver's day, for the office to settle: the requests the driver delivered with the sum to
  * collect, those still waiting apart, the cash handed in and the difference at once. Close the day
  * asks first, then closes it for good; a closed day reads Closed, with who closed it. */
-export function DriverDayPage(page: PageProps) {
+function DriverDay(page: PageProps) {
   const { api } = page;
   const { day = '', driverId = '' } = useParams();
   const { t, i18n } = useTranslation();

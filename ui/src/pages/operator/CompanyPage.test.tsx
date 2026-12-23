@@ -19,6 +19,7 @@ const NO_SHOWN = {
   customers: false,
   orders: false,
   deliveries: false,
+  reconcile: false,
   products: false,
   prices: false,
   stock: false,
@@ -47,7 +48,7 @@ describe('one company’s settings, for the operator', () => {
     ).toBe('/operator/clients');
   });
 
-  it('draws three blocks from 768, each with its head, the ten sections under their four groups, the operator’s two groups and the delete, every row linking to its page in the order of the list', async () => {
+  it('draws three blocks from 768, each with its head, the eleven sections under their four groups, the operator’s two groups and the delete, every row linking to its page in the order of the list', async () => {
     open();
     await row(words.operator.methodsButton);
 
@@ -79,6 +80,7 @@ describe('one company’s settings, for the operator', () => {
         'customer-setup',
         'order-setup',
         'delivery-setup',
+        'reconcile',
         'flow',
         'product-setup',
         'prices',
@@ -112,13 +114,13 @@ describe('one company’s settings, for the operator', () => {
     ]);
   });
 
-  it('says “Root” on each section the root may set while not all ten are set, and on none where all ten are or the read says none', async () => {
+  it('says “Root” on each section the root may set while not all eleven are set, and on none where all eleven are or the read says none', async () => {
     const first = open();
     await row(words.operator.methodsButton);
     expect(screen.queryByText(words.settings.rootTag)).toBeNull();
     first.unmount();
 
-    const nine = open({
+    const most = open({
       override: (api) =>
         api.getSettingsShown.mockResolvedValue({
           shown: { ...ALL_SHOWN, flow: false },
@@ -126,8 +128,8 @@ describe('one company’s settings, for the operator', () => {
         }),
     });
     await row(words.operator.methodsButton);
-    expect(await screen.findAllByText(words.settings.rootTag)).toHaveLength(9);
-    nine.unmount();
+    expect(await screen.findAllByText(words.settings.rootTag)).toHaveLength(10);
+    most.unmount();
 
     open({
       override: (api) =>
@@ -178,10 +180,10 @@ describe('one company’s settings, for the operator', () => {
     );
   });
 
-  it('says on the root row how many of the ten sections the root may set, with their names while they are one or two, and the count alone from three', async () => {
+  it('says on the root row how many of the eleven sections the root may set, with their names while they are one or two, and the count alone from three', async () => {
     const first = open();
     expect((await row(words.operator.shown)).textContent).toContain(
-      words.operator.shownCount.replace('{{on}}', '10').replace('{{all}}', '10'),
+      words.operator.shownCount.replace('{{on}}', '11').replace('{{all}}', '11'),
     );
     first.unmount();
 
@@ -193,7 +195,7 @@ describe('one company’s settings, for the operator', () => {
         }),
     });
     expect((await row(words.operator.shown)).textContent).toContain(
-      `${words.operator.shownCount.replace('{{on}}', '1').replace('{{all}}', '10')} · ${words.settings.group.branding.name}`,
+      `${words.operator.shownCount.replace('{{on}}', '1').replace('{{all}}', '11')} · ${words.settings.group.branding.name}`,
     );
     second.unmount();
 
@@ -201,7 +203,7 @@ describe('one company’s settings, for the operator', () => {
       override: (api) => api.getSettingsShown.mockResolvedValue({ shown: NO_SHOWN, version: null }),
     });
     expect((await row(words.operator.shown)).textContent).toContain(
-      words.operator.shownCount.replace('{{on}}', '0').replace('{{all}}', '10'),
+      words.operator.shownCount.replace('{{on}}', '0').replace('{{all}}', '11'),
     );
   });
 

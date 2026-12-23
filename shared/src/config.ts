@@ -25,6 +25,8 @@ export type TenantConfig = {
   prices?: boolean;
   /** Whether the company manages inventory (`true`) or keeps none (`false`); absent until the company chose. Read through `stockOn`. */
   stock?: boolean;
+  /** Whether the company's office reconciles and closes its drivers' days (`true`) or not (`false`); absent until the company chose. Read through `reconcileOn`. */
+  reconcile?: boolean;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
@@ -38,6 +40,10 @@ export const pricesOn = (config: Pick<TenantConfig, 'prices'>) => config.prices 
 /** Whether the company manages inventory: its choice, and on while it made none, so a company made before the choice works as it did.
  * The one reader of `stock`. It is not `keepsStock` of `flow-goods.ts`, which says whether a company's statuses hold goods. */
 export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !== false;
+
+/** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none, so a company made before the choice works as it did
+ * (a company made from now on is written off, `STARTING_SETTINGS`). The one reader of `reconcile`. */
+export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.reconcile !== false;
 
 export const isHexColour = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
@@ -73,9 +79,9 @@ export function startingConfig(name: string, settings: Partial<TenantConfig> = {
   };
 }
 
-/** The settings a company made from now on is written with besides the defaults: it keeps no inventory until its root turns it on.
- * Scripts' makings (the demo, the data set, a copy) give none, so a company made so reads it on. */
-export const STARTING_SETTINGS: Partial<TenantConfig> = { stock: false };
+/** The settings a company made from now on is written with besides the defaults: it keeps no inventory and reconciles no
+ * driver's day until it turns each on. Scripts' makings (the demo, the data set, a copy) give none, so a company made so reads both on. */
+export const STARTING_SETTINGS: Partial<TenantConfig> = { stock: false, reconcile: false };
 
 export const MAX_LOGO_BYTES = 200 * 1024;
 
@@ -135,6 +141,7 @@ const configShape = {
     .optional(),
   prices: z.boolean().optional(),
   stock: z.boolean().optional(),
+  reconcile: z.boolean().optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -154,6 +161,7 @@ export const SHOWN_GROUPS = [
   'customers',
   'orders',
   'deliveries',
+  'reconcile',
   'products',
   'prices',
   'stock',
@@ -170,6 +178,7 @@ export const settingsShownSchema = z.strictObject({
   customers: z.boolean().default(false),
   orders: z.boolean().default(false),
   deliveries: z.boolean().default(false),
+  reconcile: z.boolean().default(false),
   products: z.boolean().default(false),
   prices: z.boolean().default(false),
   stock: z.boolean().default(false),
@@ -185,6 +194,7 @@ export const ALL_SHOWN: SettingsShown = {
   customers: true,
   orders: true,
   deliveries: true,
+  reconcile: true,
   products: true,
   prices: true,
   stock: true,
@@ -199,6 +209,7 @@ export const STARTING_SHOWN: SettingsShown = {
   customers: false,
   orders: false,
   deliveries: false,
+  reconcile: false,
   products: false,
   prices: false,
   stock: false,
@@ -229,6 +240,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   markLetters: 'branding',
   prices: 'prices',
   stock: 'stock',
+  reconcile: 'reconcile',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);
@@ -242,6 +254,7 @@ export const GROUP_FIELDS: Record<ShownGroup, readonly (keyof TenantConfig)[]> =
   customers: fieldsOf('customers'),
   orders: fieldsOf('orders'),
   deliveries: fieldsOf('deliveries'),
+  reconcile: fieldsOf('reconcile'),
   products: fieldsOf('products'),
   prices: fieldsOf('prices'),
   stock: fieldsOf('stock'),

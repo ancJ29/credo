@@ -47,21 +47,15 @@ import {
 import { addressOf } from '../../parts/OrderParts';
 import {
   type Cell,
+  DAY_KEY,
+  deliveriesAddress,
   DeliveryTable,
+  TO_KEY,
   useDeliveryQuick,
   useDeliveryRow,
 } from '../../parts/DayDeliveries';
 
-/** The keys the page's address holds its days under, and the address of the page: the page reads the keys, and every
- * page that links back writes the address. One day is `?day=`, as every old link writes it; a range adds `to`, written
- * only when it is after `day`. They are plain keys and not rule 15's `?f=`: the page has no search, status, sort or
- * page to keep, and a second plain key leaves every old link and scene path as it is. */
-const DAY_KEY = 'day';
-const TO_KEY = 'to';
-export const deliveriesAddress = (day: string, to?: string) =>
-  to !== undefined && to > day
-    ? `/deliveries?${DAY_KEY}=${day}&${TO_KEY}=${to}`
-    : `/deliveries?${DAY_KEY}=${day}`;
+export { deliveriesAddress };
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -114,12 +108,19 @@ export function DeliveriesPage(page: PageProps) {
   const codes = useCodesNow(page, ['customers', 'products', 'staff']);
   const copy = useDeliveriesFor(page, day, codes, to);
   const { made } = copy;
-  // The days' closes belong to one day: a range reads none (a copy not enabled stays loading, so it is left out of what the page waits for).
-  const closedCopy = useCopy(dayCopy('closed-days', day), page, { every: true, enabled: !inRange });
+  // The days' closes belong to one day of a company that reconciles: a range, and a company that does not, read none (a copy not enabled stays loading, so it is left out of what the page waits for).
+  const readsCloses = !inRange && page.reconciles !== false;
+  const closedCopy = useCopy(dayCopy('closed-days', day), page, {
+    every: true,
+    enabled: readsCloses,
+  });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
   // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.
   const collects = seesSum && rows.some((row) => row.total !== undefined);
-  const closedDays = closedCopy.data?.records.map(({ record }) => record) ?? [];
+  // A copy held from before the company stopped reconciling is not drawn.
+  const closedDays = readsCloses
+    ? (closedCopy.data?.records.map(({ record }) => record) ?? [])
+    : [];
   const dayRows = [...new Set(rows.map((row) => row.day))].map((one) => ({
     day: one,
     rows: rows.filter((row) => row.day === one),
@@ -248,12 +249,12 @@ export function DeliveriesPage(page: PageProps) {
       )}
       {!wide && !phone && control}
       {!phone && barShown && narrowing.bar(filters, undefined, true)}
-      <CopyFailed failed={copy.checkFailed || (!inRange && closedCopy.checkFailed)} />
+      <CopyFailed failed={copy.checkFailed || (readsCloses && closedCopy.checkFailed)} />
       <Loaded
-        status={inRange ? copy.status : together(copy.status, closedCopy.status)}
+        status={readsCloses ? together(copy.status, closedCopy.status) : copy.status}
         onRetry={() => {
           copy.reload();
-          if (!inRange) closedCopy.reload();
+          if (readsCloses) closedCopy.reload();
         }}
       >
         <MadeDays {...made.line} />
@@ -335,6 +336,7 @@ export function DeliveriesPage(page: PageProps) {
                   toCollect={closed?.toCollect ?? figures.toCollect}
                   delivered={figures.delivered.length}
                   closed={closed}
+                  reconciles={page.reconciles}
                   language={language}
                   cells={withTotal(['customer', 'address', 'order'], driverCollects)}
                   word={wordOf}

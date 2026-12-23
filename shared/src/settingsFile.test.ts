@@ -49,6 +49,7 @@ const shown: SettingsShown = {
   customers: true,
   orders: false,
   deliveries: true,
+  reconcile: true,
   products: true,
   prices: false,
   stock: true,
@@ -168,6 +169,20 @@ describe('the settings file', () => {
     expect(settingsAfterFile({ ...config, stock: true }, { ...config, stock: false }).stock).toBe(
       true,
     );
+  });
+
+  it('reconcile-toggle#4: carries the reconcile choice where the company made one, and leaves the company’s own where a file names none', () => {
+    const off = JSON.parse(
+      settingsFileOf({ settings: { ...config, reconcile: false } }, 'minh-phat'),
+    ) as Parsed;
+    expect(off.settings.reconcile).toBe(false);
+    expect(settingsAfterFile(config, { ...config, reconcile: false })).toEqual({
+      ...config,
+      reconcile: false,
+    });
+    expect(
+      settingsAfterFile({ ...config, reconcile: true }, { ...config, reconcile: false }).reconcile,
+    ).toBe(true);
   });
 
   it('a copy holds the settings alone, whatever else the record given to it holds', () => {
@@ -408,6 +423,7 @@ describe('the client’s whole file, version 4', () => {
         stock: true,
         prices: false,
         products: true,
+        reconcile: true,
         deliveries: true,
         orders: false,
         customers: true,
@@ -446,6 +462,7 @@ describe('the client’s whole file, version 4', () => {
       'customers',
       'orders',
       'deliveries',
+      'reconcile',
       'products',
       'prices',
       'stock',

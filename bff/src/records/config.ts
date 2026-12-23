@@ -5,6 +5,7 @@ import {
   pictureAddress,
   type Pictures,
   pricesOn,
+  reconcileOn,
   stockOn,
   type TenantConfig,
 } from '@credo/shared';
@@ -24,6 +25,13 @@ export async function readPricesRequired(storage: TenantStorage): Promise<boolea
 export async function readStockOn(storage: TenantStorage): Promise<boolean> {
   const config = (await readSettings(storage))?.part('config')?.record;
   return config === undefined || stockOn(config);
+}
+
+/** Whether the company's office reconciles drivers' days (`reconcileOn` of its settings): one read of the settings record. A
+ * company holding no settings is read as one that does. */
+export async function readReconcileOn(storage: TenantStorage): Promise<boolean> {
+  const config = (await readSettings(storage))?.part('config')?.record;
+  return config === undefined || reconcileOn(config);
 }
 
 /** The settings as they stand, with each picture named: one read of the settings record gives the
@@ -64,6 +72,7 @@ export async function readConfig(storage: TenantStorage, code: string): Promise<
             customers: shown.customers,
             orders: shown.orders,
             deliveries: shown.deliveries,
+            reconcile: shown.reconcile,
             products: shown.products,
             prices: shown.prices,
             stock: shown.stock,

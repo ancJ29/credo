@@ -16,7 +16,7 @@ import { seesCollect, seesPrices, useDeliveriesFor } from '../sees';
 import { useTurns } from '../turns';
 import { MadeDays } from './MadeDays';
 import { CopyFailed } from './CopyAge';
-import { driverDayPath } from './DayDeliveries';
+import { deliveriesAddress, driverDayPath } from './DayDeliveries';
 import { HomeBlock, type HomeRow } from './HomeBlock';
 
 /** The days before today whose drivers' closes the home looks for. */
@@ -114,7 +114,12 @@ export function useHomeToday(page: PageProps, shown = true) {
   const { made } = copy;
   const records = copy.data?.records.map(({ record }) => record) ?? [];
   const days = Array.from({ length: DAYS_BACK + 1 }, (_, back) => addDays(day, back - DAYS_BACK));
-  const closes = useCopies(shown ? days.map((one) => dayCopy('closed-days', one)) : [], page);
+  // A company that does not reconcile is asked for no close, so no day reads closed or left open.
+  const reconciles = page.reconciles !== false;
+  const closes = useCopies(
+    shown && reconciles ? days.map((one) => dayCopy('closed-days', one)) : [],
+    page,
+  );
   const closedOn = days.map((one, at) => ({
     day: one,
     closed: closes.held[at]?.records.map(({ record }) => record),
@@ -128,6 +133,7 @@ export function useHomeToday(page: PageProps, shown = true) {
     made,
     todays,
     open,
+    reconciles,
     failed: copy.checkFailed || closes.heldFailed,
     empty: made.whole && todays.length === 0 && open.length === 0,
   };
@@ -136,14 +142,14 @@ export type HomeTodayRead = NonNullable<ReturnType<typeof useHomeToday>>;
 
 /**
  * "Giao hàng hôm nay" on the home: a row a driver who holds a note of today (how many notes and how many delivered, the cash to
- * bring back or "Đã chốt sổ" once the day is closed), each opening that driver's day; under it "Chưa chốt sổ", a row for each
+ * bring back or "Đã chốt sổ" once the day is closed), each opening that driver's day (the day's notes list where the company does not reconcile, which reads no close); under it "Chưa chốt sổ", a row for each
  * driver and day of the six days before that delivered something and was never closed. No count and no sum is drawn before every
  * day is read.
  */
 export function HomeToday({ today }: { today: HomeTodayRead }) {
   const { t } = useTranslation();
   const money = useMoney();
-  const { collects, day, made, todays, open, failed } = today;
+  const { collects, day, made, todays, open, reconciles, failed } = today;
   const failure = <CopyFailed failed={failed} />;
   if (todays.length === 0 && open.length === 0) {
     return made.whole ? null : (
@@ -163,7 +169,7 @@ export function HomeToday({ today }: { today: HomeTodayRead }) {
       ) : collects && held && made.whole ? (
         money(toCollect)
       ) : undefined,
-      to: driverDayPath(day, driver.id),
+      to: reconciles ? driverDayPath(day, driver.id) : deliveriesAddress(day),
     }),
   );
   const rowsOpen: HomeRow[] = open.map(({ day: one, driver, toCollect, collects: held }) => ({
