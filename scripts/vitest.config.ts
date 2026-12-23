@@ -38,6 +38,9 @@ export default defineConfig({
       // operator.sh hands on. ops/test.sh runs ops/operator.sh whole under a pseudo-terminal and
       // reads the operator's link on it and nowhere else; runRidge is tested in src/ridge.test.ts.
       //
+      // elsewhere: lists-main.ts only binds src/lists.ts's runLists to vitest and the terminal; src/lists.test.ts
+      // runs runLists on a stand-in, and `pnpm lists` is the entry run.
+      //
       // elsewhere: walks-main.ts only reads stdin and binds src/walks.ts's walksCommand to the
       // process; src/walks.test.ts runs walksCommand with the same arguments, and walk/run.sh's
       // tests (src/walk-run.*.test.ts) run the entry as a process.
@@ -93,6 +96,7 @@ export default defineConfig({
         'src/measure-main.ts',
         'src/close-measure-main.ts',
         'src/words-main.ts',
+        'src/lists-main.ts',
         'src/seed-main.ts',
         'src/seed-support.ts',
         'src/demo/apply-support.ts',
