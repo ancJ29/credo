@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { toCollectOf } from '@credo/shared';
 import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { useMoney } from '../../number';
+import { useCollectWords } from '../../number';
 import { useStateWord, useStatusWords } from '../../flow';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { NoteMark } from '../../components/atoms/NoteMark';
@@ -44,7 +45,7 @@ const TAB_KEY = 'tab';
 /** The signed-in driver's own requests as tabs by where each stands (each status of the waiting stage, "Đã giao", "Không giao"), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect. */
 export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
-  const money = useMoney();
+  const collectWords = useCollectWords();
   const day = page.today();
   const { all, made, ...copies } = useCarried(page);
   // A phone's press goes to the page at once.
@@ -88,7 +89,7 @@ export function MyDeliveriesPage(page: PageProps) {
         <span className={classes.top}>
           <span className={classes.customer}>{request.customer.name}</span>
           {request.total !== undefined && (
-            <span className={classes.amount}>{money(request.total)}</span>
+            <span className={classes.amount}>{collectWords(toCollectOf(request))}</span>
           )}
         </span>
         {address !== '' && <span className={classes.address}>{address}</span>}

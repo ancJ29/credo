@@ -168,7 +168,7 @@ describe('the delivery notes of a company that typed no price', () => {
 
     await screen.findAllByText(waiting.number);
     // the heading of the total column is drawn for the driver whose delivered note holds one (`driverDay`’s rule)
-    expect(screen.getAllByText(words.orders.total).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(words.orders.collectTotal).length).toBeGreaterThan(0);
   });
 
   it('draws a phone’s office list with no sum on a note', async () => {

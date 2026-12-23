@@ -1,4 +1,5 @@
 import type { Language } from '@credo/shared';
+import { toCollectOf } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -26,6 +27,13 @@ export function WaitingForMe({ page, searching }: { page: PageProps; searching: 
 function Waiting({ page }: { page: PageProps }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  /** A row's last words: what there is to collect, or that there is nothing. */
+  const collectLine = (amount: number | undefined) =>
+    amount === undefined
+      ? ''
+      : amount > 0
+        ? t('orders.collect', { total: money(amount) })
+        : t('myDeliveries.noCollect');
   const navigate = useNavigate();
   const day = page.today();
   const { earlier, today, made, ...copies } = useCarried(page);
@@ -67,7 +75,7 @@ function Waiting({ page }: { page: PageProps }) {
                       }),
                     ]),
                 one.number,
-                one.total === undefined ? '' : t('orders.collect', { total: money(one.total) }),
+                collectLine(toCollectOf(one)),
               ]
                 .filter((part) => part !== '')
                 .join(' · '),

@@ -1167,7 +1167,7 @@ export const noteIdsOf = (order: Pick<Order, 'delivered' | 'request'>) => [
 
 /** What a note has the driver collect: what payments left of it, else its total; none where it holds no total. The one reader of `collect`. */
 export const toCollectOf = (note: Pick<DeliveryRequest, 'total' | 'collect'>) =>
-  note.collect ?? note.total;
+  note.total === undefined ? undefined : (note.collect ?? note.total);
 
 /** The note with this much to collect, held within 0 and its total: `collect` is stored only below the total. */
 export function withToCollect<T extends Pick<DeliveryRequest, 'total' | 'collect'>>(

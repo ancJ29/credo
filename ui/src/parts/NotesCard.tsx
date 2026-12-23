@@ -1,9 +1,10 @@
-import type {
-  DeliveryRequest,
-  FlowColour,
-  FlowIcon,
-  Language,
-  Reconciliation,
+import {
+  type DeliveryRequest,
+  type FlowColour,
+  type FlowIcon,
+  type Language,
+  type Reconciliation,
+  toCollectOf,
 } from '@credo/shared';
 import type { CSSProperties } from 'react';
 import { IconChevronRight, IconLock, IconSquarePlus } from '@tabler/icons-react';
@@ -16,7 +17,7 @@ import { flowTone, STATUS_BUTTON } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { minuteOf } from '../day';
-import { useMoney } from '../number';
+import { useCollectWords, useMoney } from '../number';
 import { type Cell, DeliveryTable, deliveryPath, driverDayPath } from './DayDeliveries';
 import classes from './NotesCard.module.css';
 
@@ -92,6 +93,7 @@ export function NotesCard({
 }) {
   const { t } = useTranslation();
   const money = useMoney();
+  const collectWords = useCollectWords();
   const icons = useIconSizes();
   const gap = closed?.difference;
   const tone = flowTone('success');
@@ -182,7 +184,7 @@ export function NotesCard({
               <span className={classes.code}>{note.number}</span>
             </span>
             {collects && note.total !== undefined && (
-              <span className={classes.total}>{money(note.total)}</span>
+              <span className={classes.total}>{collectWords(toCollectOf(note))}</span>
             )}
             <span className={classes.state}>
               <StatusBadge

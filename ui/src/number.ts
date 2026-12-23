@@ -43,6 +43,18 @@ export function useMoney() {
   );
 }
 
+/** What a note has the driver collect, in words (`toCollectOf` gives the amount): its money, "no money" at 0, none where
+ * the note holds no total. */
+export function useCollectWords() {
+  const { t } = useTranslation();
+  const money = useMoney();
+  return useCallback(
+    (amount: number | undefined) =>
+      amount === undefined ? undefined : amount > 0 ? money(amount) : t('myDeliveries.noCollect'),
+    [money, t],
+  );
+}
+
 /** The thousands mark and the decimal mark the language writes a number with: the one rule of `@credo/shared`'s `numberMarks`. */
 export const marksOf = numberMarks;
 

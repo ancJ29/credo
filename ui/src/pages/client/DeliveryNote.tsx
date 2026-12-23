@@ -32,7 +32,7 @@ import { TitleRow } from '../../components/molecules/TitleRow';
 import { ToneBox } from '../../components/atoms/ToneBox';
 import { flowIconNode, ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { dayOf, minuteOf, shownDay } from '../../day';
-import { useMoney, numberOf } from '../../number';
+import { useCollectWords, useMoney, numberOf } from '../../number';
 import { textIn } from '../../listSheet';
 import { type PageProps, useLoad } from '../../page';
 import { DayBox } from '../../parts/DayBox';
@@ -324,21 +324,21 @@ export function NoteInfo({
   note,
   move,
 }: {
-  /** The note's total: none where a line holds no price, and then there is nothing to collect. */
+  /** What there is to collect (`toCollectOf`): none where a line holds no price, and then there is nothing to say. */
   total: number | undefined;
   collects: boolean;
   note: string | undefined;
   move: ReactNode;
 }) {
   const { t } = useTranslation();
-  const money = useMoney();
+  const collectWords = useCollectWords();
   return (
     <Stack gap="md">
       {collects && total !== undefined && (
         <Group justify="space-between" wrap="nowrap" align="baseline">
           <Text {...TYPE.caption}>{t('orders.collectTotal')}</Text>
           <Text {...TYPE.credential} className={classes.figure}>
-            {money(total)}
+            {collectWords(total)}
           </Text>
         </Group>
       )}

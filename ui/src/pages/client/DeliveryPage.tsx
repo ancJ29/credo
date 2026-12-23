@@ -11,6 +11,7 @@ import {
   madeOn,
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
+  toCollectOf,
 } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
 import { IconCopy, IconPhone } from '@tabler/icons-react';
@@ -180,7 +181,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const info: PageTab = {
       value: 'info',
       label: t('orders.tabInfo'),
-      panel: <NoteInfo total={one.total} collects={collects} note={one.note} move={move_} />,
+      panel: <NoteInfo total={toCollectOf(one)} collects={collects} note={one.note} move={move_} />,
     };
     const lines: PageTab = {
       value: 'lines',

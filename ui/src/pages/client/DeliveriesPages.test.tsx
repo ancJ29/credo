@@ -7,6 +7,7 @@ import {
   phoneShown,
   SEND_AHEAD_DAYS,
   statusWord,
+  toCollectOf,
 } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
@@ -104,7 +105,7 @@ describe('the delivery requests', () => {
         words.orders.customer,
         words.orders.addressHeading,
         words.orders.orderNumber,
-        words.orders.total,
+        words.orders.collectTotal,
         words.orders.stateHeading,
       ],
       ...mine.map((one) => [
@@ -112,7 +113,7 @@ describe('the delivery requests', () => {
         one.customer.name,
         one.customer.extra['address'],
         one.order.number,
-        money(one.total!),
+        money(toCollectOf(one)!),
         {
           waiting: flowWord('request', 'waiting'),
           delivered: words.orders.state.delivered,
@@ -262,7 +263,7 @@ describe('a delivery request opened', () => {
     ).toBeTruthy();
     // the money to collect, in the first tab
     expect(screen.getByText(words.orders.collectTotal)).toBeTruthy();
-    expect(screen.getByText(money(waiting.total!))).toBeTruthy();
+    expect(screen.getByText(money(toCollectOf(waiting)!))).toBeTruthy();
     // the lines, in their tab: a row a line, its quantity, unit and price under its name, its amount at the end, then the total
     await userEvent.click(screen.getByRole('tab', { name: words.orders.lines }));
     const rows = waiting.lines.map((line) => noteRow(line).textContent);
@@ -373,7 +374,7 @@ describe('a delivery request opened on a phone', () => {
     expect(
       screen.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
     ).toBe('true');
-    expect(screen.getByText(money(waiting.total!))).toBeTruthy();
+    expect(screen.getByText(money(toCollectOf(waiting)!))).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: words.orders.lines }));
     expect(screen.getByText(waiting.lines[0].name, { exact: false })).toBeTruthy();
     // No proof of a request not delivered, and the cancel is the page's last press (no danger zone).

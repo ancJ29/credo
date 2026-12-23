@@ -1,4 +1,4 @@
-import { addDays, customerIdOf, ORDER_LIST_DAYS } from '@credo/shared';
+import { addDays, customerIdOf, ORDER_LIST_DAYS, toCollectOf } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,7 +57,7 @@ describe('for you to deliver, first in the orders', () => {
     expect(rows[0].textContent).toContain(waitingOnes[0].customer.name);
     expect(rows[0].textContent).toContain(waitingOnes[0].number);
     expect(rows[0].textContent.replace(/\s/g, ' ')).toContain(
-      collect(waitingOnes[0].total!).replace(/\s/g, ' '),
+      collect(toCollectOf(waitingOnes[0])!).replace(/\s/g, ' '),
     );
     await user.click(rows[0]);
 
@@ -141,7 +141,7 @@ describe('a delivery of an earlier day still waiting', () => {
     const rows = within(group).getAllByRole('button');
     expect(rows).toHaveLength(waitingOnes.length);
     expect(rows[0].textContent).toContain(
-      `${since(stillWaiting)} · ${stillWaiting.number} · ${collect(stillWaiting.total!)}`.replace(
+      `${since(stillWaiting)} · ${stillWaiting.number} · ${collect(toCollectOf(stillWaiting)!)}`.replace(
         /\s/g,
         ' ',
       ),

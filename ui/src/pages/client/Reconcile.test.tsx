@@ -345,6 +345,7 @@ describe('closing the day', () => {
       delivered: [delivered.id],
       waiting: [waiting.id],
       handedIn: 47_380_000,
+      shown: 47_400_000,
     });
     expect(await screen.findByText(words.reconcile.closedNow)).toBeTruthy();
     const closed = await closedBox();
@@ -428,10 +429,10 @@ describe('a day that moved, a close that failed', () => {
     expect(screen.queryByText(words.reconcile.waitingHead.split(' · ')[0])).toBeNull();
     const delivered = await cardOf(deliveredHead(2));
     expect(within(delivered).getAllByRole('link')).toHaveLength(2);
-    expect(screen.getAllByText('51,180,000 VND').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('49,290,000 VND').length).toBeGreaterThan(0);
     // the cash typed is kept, and now it is short of the new sum
     expect((await cashField()).value).toBe(cashIn('47,400,000'));
-    expect(gapBox().textContent).toBe(gapSays('short', 3_780_000));
+    expect(gapBox().textContent).toBe(gapSays('short', 1_890_000));
 
     await userEvent.click(await closeButton());
     const ask = await screen.findByRole('dialog');
