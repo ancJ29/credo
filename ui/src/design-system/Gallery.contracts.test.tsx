@@ -1634,6 +1634,15 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['All ticked', 'Some ticked', 'None ticked']);
   });
 
+  it('the tick list answers a press in its plates: a tick changes', async () => {
+    open(`${BASE}/atoms/tick-list`);
+    const plain = within(part().getAllByRole('figure')[0]);
+    const box = plain.getAllByRole<HTMLInputElement>('checkbox')[1];
+    const was = box.checked;
+    await user.click(box);
+    expect(box.checked).toBe(!was);
+  });
+
   describe('the search box over the side list', () => {
     const pagesOf = (word: string) =>
       ENTRIES.filter((each) =>

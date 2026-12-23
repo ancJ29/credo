@@ -506,7 +506,7 @@ function CardFrameSample() {
 function StepPressSample() {
   const { t } = useTranslation();
   return (
-    <StepPress label={t('orders.dayBefore')} onClick={() => undefined}>
+    <StepPress label={t('orders.dayBefore')} onClick={NOTHING}>
       {'‹'}
     </StepPress>
   );
