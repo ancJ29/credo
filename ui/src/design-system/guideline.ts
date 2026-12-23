@@ -5220,7 +5220,7 @@ export const GUIDELINE: {
       fixes: [
         'A card a kind, in the order the engine declares them, its steps numbered from 1 in the path’s order and ending with the kind’s first end; every other end is an exit under a dashed line, a × and no number.',
         'At a step, in grey: how a record gets there (the buttons that land there, and every rule that leads there), what it does to the other kind (an arrow, the kind’s icon, a badge), and what the code always does there; the goods only as a small framed word where they are set aside or taken out.',
-        'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing says at each step where a press moves it, and draws no such line.',
+        'A stage whose steps may all be pressed to each other says it once at the card’s foot, with the steps’ numbers; a stage with a way missing draws no such line: each step’s marks after “Chuyển được sang” say once where it leads, and a step that leads nowhere says no button moves it.',
         'Where a step names its button, the line that tells how a record gets there says the name; at a stage’s own step it says it in place of credo’s words, and a company that confirms first reads “Xác nhận đơn” there.',
         'A step’s name is its badge: in the colour the company gave it (one of its thirteen), else its stage’s; the company’s word stands where it gave one, today’s word where it gave none.',
         'From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time with no heading of its own, a step with one way says it in a line and a step with two or more holds them in a closed fold, “How it gets here”, whose line counts them; never a sideways scroll.',
@@ -5242,7 +5242,7 @@ export const GUIDELINE: {
         { name: 'With the keys', line: 'The same with each status’s key beside its word.' },
         {
           name: 'A way missing in a stage',
-          line: 'No line at the foot for that stage; the steps that may not be pressed back say where a press moves them.',
+          line: 'No line at the foot for that stage; each step’s marks say where it leads, and the steps that may not be pressed back hold no mark for the step before.',
         },
         {
           name: 'Colours given to its own statuses',

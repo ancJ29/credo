@@ -1954,7 +1954,6 @@ export const vi: Dictionary = {
       then: '{{kind}} chuyển sang',
       free: 'Các bước {{steps}} chuyển qua lại được với nhau.',
       and: 'và',
-      goes: 'Chuyển được sang: {{names}}',
       goesTo: 'Chuyển được sang',
       goesNone: 'Không có nút chuyển sang bước khác',
     },
