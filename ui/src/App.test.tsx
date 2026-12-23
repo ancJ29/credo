@@ -606,6 +606,19 @@ describe('the app', () => {
     );
   });
 
+  it('The user menu at a PC leaves out the password of a person who holds none, as the profile does', async () => {
+    setup({ ownPassword: () => Promise.resolve({ held: false, setAt: null }) }, signedIn);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'root' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        words.user.profile,
+        words.user.passkey,
+        words.user.signOut,
+      ]),
+    );
+  });
+
   it('At a PC the menu toggle’s state is kept on the device', async () => {
     const { device } = setup({}, signedIn);
     await screen.findByRole('heading', { level: 2, name: words.nav.home });

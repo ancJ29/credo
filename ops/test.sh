@@ -2054,7 +2054,8 @@ blank_restore_guard() { # <lib.sh>
   sed -n '/^box_restore_blank() {/,/^REMOTE$/p' "$1" >"$b"
   [ -s "$b" ] || die "lib.sh has no box_restore_blank"
   need "$b" 'systemctl is-active --quiet c-storage' "the blank-disk restore does not refuse a running c-storage"
-  need "$b" '^\[ ! -e "\$mount/c-storage.db" \] \|\| \{ echo "the records disk already holds c-storage.db' "the blank-disk restore does not refuse a disk that holds a c-storage.db"
+  need "$b" '^\[ ! -e "\$mount/c-storage.db" \] && ' "the blank-disk restore does not refuse a disk that holds a c-storage.db"
+  need "$b" '\[ ! -e "\$mount/c-storage.db-wal" \] && \[ ! -e "\$mount/c-storage.db-shm" \] \|\| \{ echo "the records disk already holds' "the blank-disk restore does not refuse a disk that holds a -wal or -shm journal no restore wrote"
   first_before "$b" 'mkfs[.]xfs' '^"\$bin" restore' "the disk is not formatted before the restore"
   first_before "$b" '^ *mount "\$mount"$' '^"\$bin" restore' "the restore runs before the disk is mounted"
   first_before "$b" 'systemctl is-active --quiet c-storage' 'mkfs[.]xfs' "a running c-storage is looked for after the disk is formatted"
@@ -2063,14 +2064,14 @@ blank_restore_guard() { # <lib.sh>
   need "$b" '^if \[ ! -e "\$envf" \]; then envf=/opt/c-storage/copy.env.new; fi$' "the blank-disk restore does not fall back to the release's copy.env.new on a box no release has finished on"
   need "$b" '^if \[ ! -x "\$bin" \]; then bin=/opt/c-storage/litestream.new; chmod 0755 "\$bin"; fi$' "the blank-disk restore does not fall back to the release's litestream.new on a box no release has finished on"
   need "$b" '^for f in "\$mount/c-storage.db" "\$mount/c-storage.db-wal" "\$mount/c-storage.db-shm"; do$' "the blank-disk restore does not go over the database file and its -wal and -shm files"
-  need "$b" '^  if \[ -e "\$f" \]; then chown --reference="\$mount" "\$f"; fi$' "the blank-disk restore leaves the restored file as root made it, not owned as the records folder is"
+  need "$b" '^  if \[ -e "\$f" \]; then chown -h --reference="\$mount" "\$f"; fi$' "the blank-disk restore leaves the restored file as root made it, not owned as the records folder is, or follows a link"
   [ "$(grep -cE '(^|[ ;])(rm|shred|unlink) ' "$b")" = 0 ] || die "the blank-disk restore deletes a file"
 }
 passes "the blank-disk restore looks for a running c-storage first, formats only a disk with no filesystem, mounts, and restores onto the records path, refusing a disk that holds a c-storage.db" \
   blank_restore_guard "$OPS_DIR/lib.sh"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a blank-disk restore that leaves the file root's, whatever owns the folder, is refused" "owned as the records folder is" \
-  blank_restore_guard "$(mutated lib-blank-own.sh '/chown --reference="$mount"/d' "$OPS_DIR/lib.sh")"
+  blank_restore_guard "$(mutated lib-blank-own.sh '/chown -h --reference="$mount"/d' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a restore that needs the installed copy.env on a replacement box (only the .new files are there) is refused" "copy.env.new" \
   blank_restore_guard "$(mutated lib-blank-new.sh '/^if \[ ! -e "$envf" \]; then envf=/d' "$OPS_DIR/lib.sh")"
@@ -2117,7 +2118,13 @@ refuses "  a restore that formats any disk is refused" "not XFS" \
   blank_restore_guard "$(mutated lib-blank-fs.sh 's#\[ -z "$type" \] || \[ "$type" = xfs \] || ##' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a restore that goes ahead over a c-storage.db on the disk is refused" "holds a c-storage.db" \
-  blank_restore_guard "$(mutated lib-blank-file.sh '/^\[ ! -e "$mount\/c-storage.db" \] || /d' "$OPS_DIR/lib.sh")"
+  blank_restore_guard "$(mutated lib-blank-file.sh '/^\[ ! -e "$mount\/c-storage.db" \] && /d' "$OPS_DIR/lib.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a restore that leaves out the -wal and -shm journals of its refusal is refused" "-wal or -shm journal" \
+  blank_restore_guard "$(mutated lib-blank-wal.sh 's# \&\& \[ ! -e "$mount/c-storage.db-wal" \] \&\& \[ ! -e "$mount/c-storage.db-shm" \]##' "$OPS_DIR/lib.sh")"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  an ownership loop that follows a link (chown without -h) is refused" "follows a link" \
+  blank_restore_guard "$(mutated lib-blank-link.sh 's#chown -h --reference="$mount"#chown --reference="$mount"#' "$OPS_DIR/lib.sh")"
 
 echo "== the activity log's copy: its settings, its unit, the release's refusal on an empty folder, the check's limits and its restore (campaign hardening, piece log-copy)"
 # the settings file: one database, the log's file, the records' rules, the box's own path beside the records'
@@ -2421,10 +2428,10 @@ lr_owner() { # <lib.sh> <folder> → the chown the blank restore made, "none" wh
   if [ -e "$2/chown.calls" ]; then sed "s#$2#DIR#g" "$2/chown.calls" | tr '\n' ' '; else echo none; fi
 }
 check "  the file takes its folder's owner, so a kept folder of the unit's user does not leave a file of root's it cannot open" \
-  "--reference=DIR/data DIR/data/audit-backbone.db " "$(lr_owner "$OPS_DIR/lib.sh" "$WORK/lro1")"
+  "-h --reference=DIR/data DIR/data/audit-backbone.db " "$(lr_owner "$OPS_DIR/lib.sh" "$WORK/lro1")"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 check "  and a restore that leaves the file as root made it is caught" \
-  "none" "$(lr_owner "$(mutated lib-logrown.sh '/^box_restore_log() {/,/^REMOTE$/s#chown --reference="$dir" "$f"#true#' "$OPS_DIR/lib.sh")" "$WORK/lro2")"
+  "none" "$(lr_owner "$(mutated lib-logrown.sh '/^box_restore_log() {/,/^REMOTE$/s#chown -h --reference="$dir" "$f"#true#' "$OPS_DIR/lib.sh")" "$WORK/lro2")"
 lr4=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr4" - S4 blank live)
 check "  a folder that already holds audit-backbone.db is refused, and the file is left as it was" \
   "1|the log's folder already holds audit-backbone.db: this restore is for a folder without one the live log" \

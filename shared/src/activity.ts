@@ -456,7 +456,8 @@ function changedNames(
 }
 
 /** Whether the person's page shows an act to this viewer, on either side of the history: the photo, email, QR and
- * passkey acts only while the company keeps that item, and the QR and passkey acts to the root alone,
+ * passkey acts only while the company keeps that item, and the QR and passkey acts to the root alone (or, given
+ * `ownTarget`, an act on the viewer's own record: one's own passkey acts are shown to the person too),
  * as the page shows those panels. */
 function shown(
   action: ActionId,
