@@ -119,7 +119,7 @@ async function recordCash(
           );
           for (const { record } of list.records) {
             if (!ids.has(record.id)) continue;
-            if (unmoved && byHandOf(record) !== (unmoved.sums.get(record.id) ?? 0)) {
+            if (unmoved && byHandOf(record) !== unmoved.sums.get(record.id)) {
               throw unmoved.moved();
             }
             const mine = notes.filter(({ order }) => order.id === record.id);
@@ -215,10 +215,12 @@ export function registerReconciliationRoutes(
         // from the closed day's own figures, never today's notes.
         const paid = await recordCash(
           request,
-          seen.figures.delivered.flatMap((note) => {
-            const kept = already.requests.find((one) => one.id === note.id);
-            return kept ? [{ ...note, total: kept.total, collect: kept.collect }] : [];
-          }),
+          seen.figures.delivered
+            .filter(({ id }) => already.requests.some((one) => one.id === id))
+            .map((note) => {
+              const { total, collect } = already.requests.find((one) => one.id === note.id)!;
+              return { ...note, total, collect };
+            }),
           day,
           already.closedBy,
           already.closedAt,

@@ -268,7 +268,8 @@ export function registerOrderStatusRoutes(
                     touch: notedAs(
                       withToCollect(
                         { ...live, lines, total, corrected },
-                        (total ?? 0) - freeOf(found.record, [], new Set()),
+                        // with no total nothing is kept, whatever the figure
+                        total! - freeOf(found.record, [], new Set()),
                       ),
                       next.note ?? '',
                     ),

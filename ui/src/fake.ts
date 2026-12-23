@@ -1344,7 +1344,7 @@ export function createFakeApi({
   });
   /** An order's delivery notes and the ids a closed day names among them, what the money is shared over. */
   const notesOf = (order: Pick<Order, 'delivered' | 'request'>) => {
-    const notes = noteIdsOf(order).flatMap((id) => dayAt(madeOn(id)!).at(id)?.record ?? []);
+    const notes = noteIdsOf(order).map((id) => dayAt(madeOn(id)!).at(id)!.record);
     const closed = new Set(
       notes
         .filter(({ id, day, driver }) =>
@@ -1816,10 +1816,12 @@ export function createFakeApi({
       // pressed again: the cash of the notes it covers that no payment holds yet is recorded now, from the
       // closed day's own figures
       recordCash(
-        asked.flatMap((note) => {
-          const kept = already.requests.find((one) => one.id === note.id);
-          return kept ? [{ ...note, total: kept.total, collect: kept.collect }] : [];
-        }),
+        asked
+          .filter(({ id }) => already.requests.some((one) => one.id === id))
+          .map((note) => {
+            const { total, collect } = already.requests.find((one) => one.id === note.id)!;
+            return { ...note, total, collect };
+          }),
         day,
         already.closedBy,
         already.closedAt,
@@ -4030,7 +4032,8 @@ export function createFakeApi({
                       touch: notedAs(
                         withToCollect(
                           { ...withoutTotal(live), lines, ...held, corrected },
-                          (total ?? 0) - freeOf(found.record, [], new Set()),
+                          // with no total nothing is kept, whatever the figure
+                          total! - freeOf(found.record, [], new Set()),
                         ),
                         next.note ?? '',
                       ),

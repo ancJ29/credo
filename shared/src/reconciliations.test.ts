@@ -99,6 +99,7 @@ describe('a driver’s day', () => {
         number: `GH-000${90 + index}`,
         state: 'delivered' as const,
         total: 10_000 + index,
+        collect: undefined,
       }));
     const waiting: DeliveryRequest = {
       ...today[0],

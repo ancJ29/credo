@@ -42,7 +42,7 @@ async function paymentWrite(
         const found = mustFind(list, id);
         const next = step(found);
         if (next === undefined) return { answer: found };
-        const ids = noteIdsOf(next).filter((noteId) => madeOn(noteId) !== null);
+        const ids = noteIdsOf(next);
         if (ids.some((noteId) => !days.includes(madeOn(noteId)!))) throw conflict(found);
         const notes = ids.flatMap((noteId) =>
           lookup(deliveriesOf(madeOn(noteId)!)).records.flatMap(({ record }) =>

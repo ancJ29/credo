@@ -278,7 +278,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
                         ? undefined
                         : t('reconcile.cashRecorded', {
                             // a note with nothing left to collect recorded no payment
-                            n: closed.requests.filter((one) => (toCollectOf(one) ?? 0) > 0).length,
+                            n: closed.requests.filter((one) => toCollectOf(one)! > 0).length,
                           })
                     }
                   />
@@ -321,7 +321,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
               <>
                 {outside.map(
                   (one) =>
-                    (toCollectOf(one) ?? 0) > 0 && (
+                    toCollectOf(one)! > 0 && (
                       <FormMessage key={one.id} kind="warning">
                         {t('reconcile.outside', {
                           number: one.number,

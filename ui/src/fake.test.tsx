@@ -6590,7 +6590,8 @@ describe('the fake Api’s days settled', () => {
 
     // the delivered note paid in part: the close asks for and records the rest
     const before = await askFor(api, tung.id, 0);
-    await pay(done, 400_000);
+    const part = newId();
+    await pay(done, 400_000, part);
     expect(await api.closeDay(DEMO_TODAY, tung.id, before)).toEqual({ kind: 'moved' });
     const ask = await askFor(api, tung.id, 0);
     expect(ask.shown).toBe(before.shown! - 400_000);
@@ -6602,6 +6603,9 @@ describe('the fake Api’s days settled', () => {
     expect(await api.closeDay(DEMO_TODAY, tung.id, ask)).toEqual(closed);
     const { payments } = (await orderAt(api, done.order.day, done.order.id)).record;
     expect(payments?.map((one) => one.amount)).toEqual([400_000, done.total! - 400_000]);
+    // cancelled after the close: the closed note keeps its figure
+    await api.cancelPayment(done.order.id, part, {});
+    expect((await noteNow(done.id)).collect).toBe(done.total! - 400_000);
   });
 
   it('The fake’s two calls answer as the BFF does: a day’s closed days by driver code, and a close that cancels what waits, frees its orders, and writes the closed day once, as the person or the root who closed it', async () => {

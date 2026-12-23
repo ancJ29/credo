@@ -87,6 +87,23 @@ describe('for you to deliver, first in the orders', () => {
     expect(rows[0].textContent).not.toContain(words.orders.collect.split(':')[0]);
   });
 
+  it('says there is nothing to collect on a note paid whole', async () => {
+    openApp('/orders', {
+      as: TUNG,
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) => ({ ...request, collect: 0 })),
+    });
+
+    const group = await screen.findByRole(
+      'region',
+      { name: `${words.myDeliveries.toDo} · ${waitingOnes.length}` },
+      { timeout: 5000 },
+    );
+    const [first] = within(group).getAllByRole('button');
+    expect(first.textContent).toContain(words.myDeliveries.noCollect);
+  });
+
   it('is gone once everything is delivered, while something is typed in the search, and for anyone who may not open My deliveries', async () => {
     const searching = openApp('/orders', { as: TUNG, language: 'vi' });
     await screen.findByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) });

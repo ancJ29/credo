@@ -4,6 +4,7 @@ import {
   cancelPaymentRequestSchema,
   type DeliveryRequest,
   freeOf,
+  noteIdsOf,
   sharedOut,
   toCollectOf,
   withToCollect,
@@ -339,6 +340,22 @@ describe('What a driver collects after payments by hand', () => {
     const stored = [note(1, 500), note(2, 500)];
     expect(figures(stored)).toEqual([500, 500]);
     expect(figures(after(paid(500, 100), stored))).toEqual([0, 400]);
+  });
+
+  it('names an order’s notes: the parts delivered and the live one, each once', () => {
+    const part = (id: string) => ({ id }) as NonNullable<Order['delivered']>[number];
+    const request = { id: 'b' } as NonNullable<Order['request']>;
+    expect(noteIdsOf({ delivered: [part('a'), part('b')], request })).toEqual(['a', 'b']);
+    expect(noteIdsOf({ request: null })).toEqual([]);
+  });
+
+  it('takes an order with no payment, and two notes made at once in number order', () => {
+    const notes = [note(2, 500, { madeAt: 1 }), note(1, 500, { madeAt: 1 })];
+    expect(freeOf({}, notes, NONE)).toBe(0);
+    expect(sharedOut({}, notes, NONE)).toEqual([]);
+    // named by a closed day with nothing recorded: the note was spared its total
+    expect(freeOf({}, [notes[0]], new Set([notes[0].id]))).toBe(-500);
+    expect(figures(after(paid(500), notes))).toEqual([500, 0]);
   });
 
   it('leaves a note with no total alone', () => {

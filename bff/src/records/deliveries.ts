@@ -33,11 +33,11 @@ export async function findRequest(storage: TenantStorage, id: string) {
 }
 
 /** An order's delivery notes read now, what a payment or a give shares the money over: the made-days of their lists, the
- * notes, and the ids a closed day names (read for the delivered ones alone, only they can be closed). A link that says
- * no day names no note. */
+ * notes, and the ids a closed day names (read for the delivered ones alone, only they can be closed). An order's links
+ * are parsed as filed ids, so each says its day. */
 export async function notesOf(storage: TenantStorage, order: Pick<Order, 'delivered' | 'request'>) {
   const ids = noteIdsOf(order);
-  const days = [...new Set(ids.flatMap((id) => madeOn(id) ?? []))];
+  const days = [...new Set(ids.map((id) => madeOn(id)!))];
   const lists = await Promise.all(days.map((day) => readWhole(storage, deliveriesOf(day))));
   const notes = lists
     .flatMap(({ records }) => records.map(({ record }) => record))
