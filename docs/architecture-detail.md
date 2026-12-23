@@ -363,8 +363,8 @@ bucket ([`ops/app.sh`](../ops/app.sh)), then [`ops/check.sh`](../ops/check.sh) v
 third-party code builds *before* the AWS role is assumed (`ci.yml`'s comment "The app's builds and installs run third-party code"), and the role names the one function
 (`Bff.Arn`) and reaches the environment's boxes by their `Env` tag, so a box added needs no change, and may start them and never stop
 (`ops/env.yml`'s `DeployRole`). Three other workflows:
-[`walk.yml`](../.github/workflows/walk.yml) runs the day's final walk on GitHub's runners, on a push of `exp-walk` alone,
-and deploys nothing,
+[`walk.yml`](../.github/workflows/walk.yml) runs the day's final walk on GitHub's runners, on a push of `candidate` alone
+(made by the check queue's runner, [`ops/candidate.sh`](../ops/candidate.sh), which also presses `ci` on that branch), and deploys nothing,
 [`walks.yml`](../.github/workflows/walks.yml) deploys the walks page to Cloudflare Pages, behind a password box the page
 itself draws, and [`docs.yml`](../.github/workflows/docs.yml) builds the docs site and, from `main`, deploys it
 to its own Pages project — the only deploy targets that are not AWS.
@@ -400,7 +400,7 @@ behind them are [QA](conventions/qa.md) and the whole list of gate commands is
    pixel raw against base images** committed beside each spec. The walk's own commands, flags and bases are [`walk/CLAUDE.md`](../walk/CLAUDE.md)'s. Between two passes one tolerance holds: a picture with at
    most 1,000 pixels differing reads the same (`scripts/src/walks.ts`'s `PASS_TOLERANCE_PIXELS`); against the bases
    nothing is tolerated. The verdict runs on GitHub's runners: [`walk.yml`](../.github/workflows/walk.yml) starts on a
-   push of `exp-walk` alone, against Linux bases (the `-linux` names) written only by a green run there
+   push of `candidate` alone, against Linux bases (the `-linux` names) written only by a green run there
    (`walk/run.sh`'s header names `--gh-build`, `--gh-shard` and `--gh-join --write`). On a Mac the verdict, `--write`
    and `--steady` refuse; the small loops stay (`--fake-look`, `--only`, `--checks`, `--bytes`), comparing a run's own
    passes. A walk needs a real browser, so it never runs in the agent's sandbox, where Chromium cannot start;

@@ -1,5 +1,5 @@
 # walk
-Stack: Playwright on Chromium · Gate: `pnpm check` from the root typechecks and lints this package and runs no spec; the real check is the `walk` workflow on GitHub (`.github/workflows/walk.yml`, started by a push of `exp-walk`), and `walk/run.sh <walk> --fake-look` or `--only` for the small loops on the Mac · Ship: none
+Stack: Playwright on Chromium · Gate: `pnpm check` from the root typechecks and lints this package and runs no spec; the real check is the `walk` workflow on GitHub (`.github/workflows/walk.yml`, started by a push of `candidate`, the check queue's `candidate` item), and `walk/run.sh <walk> --fake-look` or `--only` for the small loops on the Mac · Ship: none
 
 The browser walks: one spec per walk, each screen shot in two languages at three widths, on the fake
 and on a stack, the pictures counted raw against the committed bases and, up to 1,000 px a picture, against each other.

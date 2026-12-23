@@ -1,7 +1,7 @@
 # The day's final walk on GitHub's runners (worktrees/plans/walk-on-github.md in the orch worktree): the twelve walks, every
 # pass on a runner of its own, counted raw against each other and against the committed bases (Linux's, named -linux). It starts on
-# a push of exp-walk alone, made by the human; nothing else starts it, and it deploys nothing. No secret, no environment: its jobs
-# read the repository and write artifacts. A newer push replaces a run still going. A red here is a defect to fix, never a run to
+# a push of candidate alone, made by the check queue's runner (ops/candidate.sh); nothing else starts it, and it deploys nothing. No
+# secret, no environment: its jobs read the repository and write artifacts. A newer push replaces a run still going. A red here is a defect to fix, never a run to
 # repeat; every red of the one run is in the verdict job's list.
 #   build    the stack, the services walk's stack and the fake, once; the passes packed into at most 12 shards
 #   shard    one runner a shard, one pass at a time
@@ -11,7 +11,7 @@ name: walk
 on:
   push:
     branches:
-      - exp-walk
+      - candidate
 
 permissions:
   contents: read

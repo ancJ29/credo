@@ -3232,6 +3232,51 @@ passes "  and in the walks workflow" cache_guards "$REPO_DIR/.github/workflows/w
 passes "  and in the docs workflow" cache_guards "$REPO_DIR/.github/workflows/docs.yml"
 passes "  and in the walk workflow" cache_guards "$REPO_DIR/.github/workflows/walk.yml"
 passes ".node-version is one exact Node 26 release" node_pin_guard "$REPO_DIR/.node-version"
+echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there)"
+# candidate_walk_guard <walk.yml>: its pushes and permissions, and no secret or environment, comment lines aside
+candidate_walk_guard() {
+  tojson "$1" >"$WORK/cand-walk.json"
+  must "$WORK/cand-walk.json" "walk.yml does not start on a push of candidate alone" '.on == {"push":{"branches":["candidate"]}}'
+  must "$WORK/cand-walk.json" "walk.yml asks more than contents: read" \
+    '.permissions == {"contents":"read"} and ([.jobs[] | .permissions // {"contents":"read"}] | all(. == {"contents":"read"}))'
+  must "$WORK/cand-walk.json" "a walk.yml job names an environment" '[.jobs[] | has("environment")] | any | not'
+  ! grep -v '^ *#' "$1" | grep -qw 'secrets' || die "walk.yml names a secret"
+}
+# candidate_ci_guard <ci.yml>: candidate's pushes are ignored, the press stays, and the deploy is main's alone
+candidate_ci_guard() {
+  tojson "$1" >"$WORK/cand-ci.json"
+  must "$WORK/cand-ci.json" "ci.yml does not ignore pushes of candidate alone" '.on.push."branches-ignore" == ["candidate"]'
+  must "$WORK/cand-ci.json" "ci.yml lost its press (workflow_dispatch)" '.on | has("workflow_dispatch")'
+  must "$WORK/cand-ci.json" "ci.yml's deploy lost its main guard" '.jobs.deploy.if | contains("github.ref == '\''refs/heads/main'\''")'
+}
+candidate_docs_guard() { # <docs.yml>
+  tojson "$1" >"$WORK/cand-docs.json"
+  must "$WORK/cand-docs.json" "docs.yml does not ignore pushes of candidate alone" '.on.push."branches-ignore" == ["candidate"]'
+}
+CAND_WALK=$REPO_DIR/.github/workflows/walk.yml
+CAND_CI=$REPO_DIR/.github/workflows/ci.yml
+CAND_DOCS=$REPO_DIR/.github/workflows/docs.yml
+passes "walk.yml starts on candidate alone, asks contents: read, names no secret or environment" candidate_walk_guard "$CAND_WALK"
+passes "ci.yml ignores candidate, keeps its press and its deploy's main guard" candidate_ci_guard "$CAND_CI"
+passes "docs.yml ignores candidate" candidate_docs_guard "$CAND_DOCS"
+sed 's/^      - candidate$/      - candidate\n      - main/' "$CAND_WALK" >"$WORK/walk-twobranches.yml"
+refuses "  a walk that also starts on main is refused" "a push of candidate alone" candidate_walk_guard "$WORK/walk-twobranches.yml"
+awk '/^on:$/ {print; print "  workflow_dispatch:"; next} 1' "$CAND_WALK" >"$WORK/walk-press.yml"
+refuses "  and one with a press beside it" "a push of candidate alone" candidate_walk_guard "$WORK/walk-press.yml"
+sed 's/^  contents: read$/  contents: write/' "$CAND_WALK" >"$WORK/walk-write.yml"
+refuses "  a walk that writes the repository is refused" "more than contents: read" candidate_walk_guard "$WORK/walk-write.yml"
+awk '$0 == "  shard:" {print; print "    environment: walks"; next} 1' "$CAND_WALK" >"$WORK/walk-env.yml"
+refuses "  a walk job in an environment is refused" "names an environment" candidate_walk_guard "$WORK/walk-env.yml"
+awk '$0 == "  shard:" {print; print "    secrets: inherit"; next} 1' "$CAND_WALK" >"$WORK/walk-secret.yml"
+refuses "  a walk that names a secret is refused" "names a secret" candidate_walk_guard "$WORK/walk-secret.yml"
+sed 's/branches-ignore: \["candidate"\]/branches-ignore: ["other"]/' "$CAND_CI" >"$WORK/ci-nocand.yml"
+refuses "  a ci.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_ci_guard "$WORK/ci-nocand.yml"
+sed '/^  workflow_dispatch:$/d' "$CAND_CI" >"$WORK/ci-cand-nopress.yml"
+refuses "  and one with no press" "lost its press" candidate_ci_guard "$WORK/ci-cand-nopress.yml"
+sed "s# && github.ref == 'refs/heads/main'##" "$CAND_CI" >"$WORK/ci-cand-noguard.yml"
+refuses "  and one whose deploy takes any branch" "lost its main guard" candidate_ci_guard "$WORK/ci-cand-noguard.yml"
+sed 's/branches-ignore: \["candidate"\]/branches-ignore: []/' "$CAND_DOCS" >"$WORK/docs-nocand.yml"
+refuses "  a docs.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_docs_guard "$WORK/docs-nocand.yml"
 printf '26\n' >"$WORK/node-version-loose"
 refuses "  a loose .node-version, whose cache key would never change with the release, is refused" "exact 26.x.y" node_pin_guard "$WORK/node-version-loose"
 awk '$0 == "  app-ui:" {f = 1} f && !d && /^      - name: Restore the pnpm store$/ {skip = 7; d = 1} skip > 0 {skip--; next} 1' "$WORKFLOW" >"$WORK/wf-nostore.yml"
