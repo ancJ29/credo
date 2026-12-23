@@ -340,12 +340,13 @@ export const storedStaffSetupSchema = staffSetupSchema.omit({ fields: true });
 export type StoredStaffSetup = z.infer<typeof storedStaffSetupSchema>;
 
 /** A new company's setup: no department, no position, and the layer every person has with every right
- * ticked, so a person given no department can do all but the owner's own acts. */
+ * ticked but `payments.canEdit`, so a person given no department can do all but the owner's own acts
+ * and record or cancel payments, until the owner gives that. */
 export function baseSetup(): StoredStaffSetup {
   return {
     departments: [],
     positions: [],
-    base: Object.fromEntries(PERMISSIONS.map((right) => [right, true])),
+    base: Object.fromEntries(PERMISSIONS.map((right) => [right, right !== 'payments.canEdit'])),
     extra: {},
   };
 }

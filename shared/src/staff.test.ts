@@ -51,7 +51,7 @@ import {
   type StaffSwitches,
   staffSwitchesSchema,
 } from './fields';
-import { PERMISSIONS } from './permissions';
+import { PERMISSIONS, can, resolvePermissions } from './permissions';
 import { copyQuerySchema, copyRoute } from './wire';
 
 const ID = demoId(1);
@@ -871,13 +871,21 @@ describe('what the store keeps of the staff', () => {
 });
 
 describe('The layer a new company starts with, and how it is stored', () => {
-  it('is no department, no position, every right ticked, and a valid setup', () => {
+  it('is no department, no position, every right ticked but recording payments, and a valid setup', () => {
     const made = baseSetup();
     expect(staffSetupSchema.safeParse(made).success).toBe(true);
     expect(made.departments).toEqual([]);
     expect(made.positions).toEqual([]);
     expect(Object.keys(made.base ?? {})).toEqual([...PERMISSIONS]);
-    expect(Object.values(made.base ?? {}).every(Boolean)).toBe(true);
+    expect(PERMISSIONS.filter((right) => !made.base?.[right])).toEqual(['payments.canEdit']);
+  });
+
+  it('lets a person in no department do all but record payments, and the owner that too', () => {
+    const permissions = resolvePermissions([baseSetup().base!]);
+    expect(PERMISSIONS.filter((right) => !can({ root: false, permissions }, right))).toEqual([
+      'payments.canEdit',
+    ]);
+    expect(can({ root: true, permissions }, 'payments.canEdit')).toBe(true);
   });
 
   it('keeps the stored layer through a save that sends none', () => {

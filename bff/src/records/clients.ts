@@ -92,7 +92,7 @@ type NewClient = {
   methods?: SignInMethods;
   /** What the company keeps of a person besides the name and the code; none given is every item off. */
   switches?: StaffSwitches;
-  /** Whether the company starts with the layer every person has, every right ticked, no department
+  /** Whether the company starts with the layer every person has (`baseSetup`), no department
    * and no position, written as its staff setup: the operator's create and a sign-up's approval
    * say so, the data set, the demo and the terminal's making do not. */
   base?: boolean;

@@ -55,7 +55,9 @@ describe('a new company adds a person by the name alone, on a phone', () => {
     const { setup } = await api.getStaffSetup();
     expect(setup.departments).toEqual([]);
     expect(setup.positions).toEqual([]);
-    expect(Object.values(setup.base ?? {}).every(Boolean)).toBe(true);
+    expect(Object.entries(setup.base ?? {}).filter(([, on]) => !on)).toEqual([
+      ['payments.canEdit', false],
+    ]);
     expect(setup.extra).toEqual({});
 
     await user.type(await nameBox(), 'Tuấn');

@@ -34,7 +34,10 @@ const unit = (name: string, permissions: PermissionLayer = {}) => ({
   extra: {},
 });
 
-/** A company made as the operator makes one: the layer stored, every right ticked, no department. */
+/** What `baseSetup` stores: every right ticked but recording payments. */
+const STARTING = { ...ALL, 'payments.canEdit': false };
+
+/** A company made as the operator makes one: the starting layer stored, no department. */
 async function newCompany() {
   const t = await staffTenant(cs);
   const setup = baseSetup();
@@ -78,23 +81,23 @@ describe('A company that exists holds no layer and everybody keeps the rights th
   });
 });
 
-describe('A new company has the layer, and a person in no department holds every right but the owner’s acts', () => {
+describe('A new company has the layer, and a person in no department holds every right but payments and the owner’s acts', () => {
   it('is stored whole, a field of the setup, and served as it is', async () => {
     const t = await newCompany();
-    expect(await storedRaw(t)).toMatchObject({ base: ALL, extra: {} });
+    expect(await storedRaw(t)).toMatchObject({ base: STARTING, extra: {} });
     const read = await served(t.rootCall);
-    expect(read.setup.base).toEqual(ALL);
+    expect(read.setup.base).toEqual(STARTING);
     expect(read.setup.extra).toEqual({});
     expect(read.setup.departments).toEqual([]);
     expect(read.setup.positions).toEqual([]);
   });
 
-  it('gives a person added by name alone every right, a place in the drivers’ list, and none of the owner’s acts', async () => {
+  it('gives a person added by name alone every right but payments, a place in the drivers’ list, and none of the owner’s acts', async () => {
     const t = await newCompany();
     const reply = await added(t.rootCall, { code: 'TUAN' });
     expect(reply.employee.employee.department).toBeNull();
     const session = await signIn(t.app, { name: 'TUAN', password: reply.password as string });
-    expect(await meOf(t, session.body.authId)).toEqual(ALL);
+    expect(await meOf(t, session.body.authId)).toEqual(STARTING);
     const member = t.as(session.body.authId);
     expect(await personCalls.drivers(member)).toContain('TUAN');
     const id = reply.employee.employee.id;
@@ -137,7 +140,7 @@ describe('A new company has the layer, and a person in no department holds every
     const p = await permissionsOf(t, 'POS', inPos.password as string);
     expect(p['customers.canView']).toBe(false);
     expect(p['orders.canView']).toBe(true);
-    expect(await permissionsOf(t, 'NONE', without.password as string)).toEqual(ALL);
+    expect(await permissionsOf(t, 'NONE', without.password as string)).toEqual(STARTING);
     // the person's own refusal comes last
     const doc = await personCalls.doc(t.rootCall, without.employee.employee.id);
     const own = await t.rootCall.send('PUT', `/api/employees/${without.employee.employee.id}`, {
@@ -157,8 +160,8 @@ describe('A save that does not speak of the layer keeps it, and no save gives on
   it('keeps the stored layer through a save that does not speak of it', async () => {
     const t = await newCompany();
     await t.setup({ departments: [unit('Kho')] });
-    expect((await served(t.rootCall)).setup.base).toEqual(ALL);
-    expect((await storedRaw(t)).base).toEqual(ALL);
+    expect((await served(t.rootCall)).setup.base).toEqual(STARTING);
+    expect((await storedRaw(t)).base).toEqual(STARTING);
   });
 
   it('gives a company without one none, however it is sent', async () => {

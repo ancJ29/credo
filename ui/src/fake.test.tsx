@@ -1,6 +1,7 @@
 import { firstMade } from '../tests/made';
 import { driversIn, employeesOf, personOf, versionOf } from '../tests/staff';
 import {
+  baseSetup,
   type FlowConfig,
   PARTS_MAX,
   stockReplySchema,
@@ -7186,7 +7187,7 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     const api = fresh();
     const read = await api.getStaffSetup();
     expect(read.setup.departments).toEqual([]);
-    expect(read.setup.base).toEqual(Object.fromEntries(PERMISSIONS.map((id) => [id, true])));
+    expect(read.setup.base).toEqual(baseSetup().base);
     expect(read.setup.extra).toEqual({});
 
     const saved = await api.saveStaffSetup(
@@ -7198,13 +7199,14 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     expect(saved.doc.setup.extra).toEqual({ note: 'kept' });
   });
 
-  it('gives a person added with no department every right and a place in the drivers’ list', async () => {
+  it('gives a person added with no department every right but payments, and a place in the drivers’ list', async () => {
     const api = fresh();
     const added = await api.addEmployee({ name: 'Tuấn', extra: {} });
     if (added.kind !== 'added') throw new Error('not added');
     expect(added.reply.employee.employee.department).toBeNull();
     const session = await api.signIn(added.reply.employee.signIn.name, added.reply.password ?? '');
     expect(session.user.permissions['deliveries.canDeliver']).toBe(true);
+    expect(session.user.permissions['payments.canEdit']).toBe(false);
     expect((await driversIn(api)).map(({ name }) => name)).toContain('Tuấn');
   });
 });

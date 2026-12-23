@@ -1,7 +1,7 @@
 import {
+  baseSetup,
   DEVICE_HEADER,
   CREDO_COLOUR,
-  PERMISSIONS,
   resolvePermissions,
   type CStorageClient,
   CStorageError,
@@ -181,7 +181,7 @@ describe('The operator makes a client from a code and the company’s name, and 
     });
     const index = storedClientSchema.parse((await t.client.getRecord('client.acme'))?.data);
     expect(index.name).toBe('Acme Trading');
-    // the company starts with the layer every person has, every right ticked, and no department
+    // the company starts with the layer every person has, payments off, and no department
     const stored = (await partOf(t.client, index.id, 'staff-setup'))?.record as {
       departments: unknown[];
       positions: unknown[];
@@ -189,7 +189,7 @@ describe('The operator makes a client from a code and the company’s name, and 
     };
     expect(stored.departments).toEqual([]);
     expect(stored.positions).toEqual([]);
-    expect(stored.base).toEqual(Object.fromEntries(PERMISSIONS.map((id) => [id, true])));
+    expect(stored.base).toEqual(baseSetup().base);
     // the company's root may set Branding alone until the operator ticks more, in the same settings record
     expect((await partOf(t.client, index.id, 'settings-shown'))?.record).toEqual(STARTING_SHOWN);
     expect(Object.entries(STARTING_SHOWN).filter(([, on]) => on)).toEqual([['branding', true]]);
