@@ -2,6 +2,7 @@ import {
   cancelPaymentRequestSchema,
   type DeliveryRequest,
   madeOn,
+  noteIdsOf,
   type Order,
   orderRoutes,
   paymentProblem,
@@ -16,7 +17,7 @@ import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { actorOf } from '../records/actor';
-import { deliveriesOf, noteIdsOf, notesOf } from '../records/deliveries';
+import { deliveriesOf, notesOf } from '../records/deliveries';
 import { findFiled, listOf } from '../records/filed';
 import { changeAll, type Doc, mustFind, part, type Step } from '../records/whole';
 import { filedIdOf, paramsOf, type Deps } from './request';

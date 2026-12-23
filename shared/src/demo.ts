@@ -19,6 +19,8 @@ import {
   requestOrderOf,
   type RequestState,
   serverDay,
+  noteIdsOf,
+  sharedOut,
   withPayment,
   totalOf,
 } from './orders';
@@ -1160,8 +1162,8 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
 
 /** The orders as the stack leaves them after its seed: the cash of every delivered note of a closed day recorded as a
  * payment on its order (what a close records, by the closer at the close's time), and the first three confirmed orders
- * paid by hand by the root, by transfer, two in part and the third whole (`scripts/src/generator.ts`' `payByHand`), so
- * that every payment state is on the lists of the fake as on the stack's. Their ids are the data set's own. */
+ * paid by hand by the root, by transfer, two in part and the third whole (`scripts/src/generator.ts`' `payByHand`), what
+ * their notes have to collect lowered by it, so that every payment state is on the lists of the fake as on the stack's. Their ids are the data set's own. */
 (() => {
   let made = 0;
   const newId = () => demoId(6000 + made++);
@@ -1179,6 +1181,11 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
     .slice(0, 3)
     .forEach((order, at) => {
       const takenAt = order.madeAt + 60_000;
+      // shared over its delivery notes as the route shares it (`sharedOut`)
+      const notes = DEMO_DELIVERIES.filter(({ id }) => noteIdsOf(order).includes(id));
+      const closed = new Set(
+        DEMO_RECONCILIATIONS.flatMap(({ requests }) => requests.map(({ id }) => id)),
+      );
       Object.assign(
         order,
         withPayment(order, {
@@ -1190,6 +1197,9 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
           at: takenAt,
         }),
       );
+      for (const changed of sharedOut(order, notes, closed)) {
+        Object.assign(notes.find(({ id }) => id === changed.id)!, changed);
+      }
     });
 })();
 

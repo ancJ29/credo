@@ -3,6 +3,7 @@ import {
   type DeliveryRequest,
   madeDaysFor,
   madeOn,
+  noteIdsOf,
   type Order,
   recordKeys,
   REQUEST_KIND,
@@ -30,14 +31,6 @@ export async function findRequest(storage: TenantStorage, id: string) {
   const { records } = await readWhole(storage, deliveriesOf(day));
   return records.find(({ record }) => record.id === id);
 }
-
-/** The delivery notes an order names: the parts delivered and the live one, each once. */
-export const noteIdsOf = (order: Pick<Order, 'delivered' | 'request'>) => [
-  ...new Set([
-    ...(order.delivered ?? []).map(({ id }) => id),
-    ...(order.request ? [order.request.id] : []),
-  ]),
-];
 
 /** An order's delivery notes read now, what a payment or a give shares the money over: the made-days of their lists, the
  * notes, and the ids a closed day names (read for the delivered ones alone, only they can be closed). A link that says

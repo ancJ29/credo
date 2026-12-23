@@ -1157,6 +1157,14 @@ export const cancelPaymentRequestSchema = z.strictObject({
 });
 export type CancelPaymentRequest = z.infer<typeof cancelPaymentRequestSchema>;
 
+/** The delivery notes an order names: the parts delivered and the live one, each once. */
+export const noteIdsOf = (order: Pick<Order, 'delivered' | 'request'>) => [
+  ...new Set([
+    ...(order.delivered ?? []).map(({ id }) => id),
+    ...(order.request ? [order.request.id] : []),
+  ]),
+];
+
 /** What a note has the driver collect: what payments left of it, else its total; none where it holds no total. The one reader of `collect`. */
 export const toCollectOf = (note: Pick<DeliveryRequest, 'total' | 'collect'>) =>
   note.collect ?? note.total;
