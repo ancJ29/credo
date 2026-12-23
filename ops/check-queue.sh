@@ -529,7 +529,8 @@ mode_lands() {
   done
   valid_id "$id" || usage_refuse "the id '$(show "$id")' is not cmd- and six hex characters"
   [ -n "$R_WORKTREE" ] || usage_refuse "--lands needs --worktree"
-  export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false
+  export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false \
+    GIT_CONFIG_KEY_1=advice.graftFileDeprecated GIT_CONFIG_VALUE_1=false
   v="$Q/done/$id.verdict"
   [ -f "$v" ] || lands_no "there is no verdict of $id in $Q/done"
   [ "$(sed -n 's/^check: //p' "$v" | head -n 1)" = candidate ] || lands_no "$id is not a candidate"

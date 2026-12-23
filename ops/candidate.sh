@@ -28,7 +28,8 @@ set -uo pipefail
 LC_ALL=C
 export LC_ALL GIT_OPTIONAL_LOCKS=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null GH_HOST=github.com
 # every git call of this script, the push too: no commit-graph file of the shared repository (it can name other parents and trees)
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false
+# (the second setting: git's hint about the graft file named above, which is /dev/null)
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false GIT_CONFIG_KEY_1=advice.graftFileDeprecated GIT_CONFIG_VALUE_1=false
 unset GH_REPO
 
 # shellcheck source=lib.sh
