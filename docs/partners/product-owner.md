@@ -100,6 +100,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 
 **Decided, and waits its turn**
 
+- An order paid before its delivery: the driver is still shown the full total, and the day's close records it again, so the order reads "Thu thừa" (overpaid) and the office cancels the double. The driver will collect only what is left.
 - A list of every order not yet delivered waits for the order and delivery screens' round.
 - Marking a delivery delivered before its day is allowed for now, to be settled.
 - Before the first real company: production itself, not set up yet. Alarms, copies kept 30 days and putting one company back are built.
