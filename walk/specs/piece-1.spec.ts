@@ -444,13 +444,19 @@ async function walk(page: Page, language: Language, width: number) {
   // 14. The formatted name and the description typed: their preview, and the preview's header and
   // card, show them before the save.
   await unfold(page, words.settings.identity);
-  await page.getByRole('button', { name: words.settings.formattedNameAdvanced }).click();
+  // The fold is pressed only where it is shut (a press on an open one would shut it, and a fill would
+  // pass while it closes, in its 200 ms exit); it is read open before the first fill and again after the
+  // last, so a fold that shuts while a person types stays red.
+  const advanced = page.getByRole('button', { name: words.settings.formattedNameAdvanced });
+  if ((await advanced.getAttribute('aria-expanded')) !== 'true') await advanced.click();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
   await page.getByLabel(words.settings.formattedName, { exact: true }).fill(NEW_FORMATTED);
   await page.getByLabel(words.settings.description, { exact: true }).fill(NEW_DESCRIPTION);
   await page.getByRole('heading', { level: 2 }).click();
   await inPreview(page, words, width, () =>
     expect(page.locator('[data-preview="card"]')).toContainText(NEW_DESCRIPTION),
   );
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
   await at('14-formatted-typed');
 
   // 15. Saved: the header shows the formatted name, read by the plain one.
