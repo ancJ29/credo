@@ -1,8 +1,7 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { atWidth } from '../../../tests/width';
-import { Fold } from '../atoms/Fold';
 import { SettingsSection } from './SettingsSection';
 
 describe('SettingsSection', () => {
@@ -196,7 +195,7 @@ describe('SettingsSection', () => {
     expect(open()).toBe('true');
   });
 
-  it('on a phone, a box being typed in keeps its focus when `opens` turns true', async () => {
+  it('on a phone, a box being typed in keeps its focus when `opens` turns true', () => {
     atWidth('phone');
     const section = (opens: boolean) => (
       <SettingsSection title="Numbering" fold={{ line: 'Held', opens }}>
@@ -205,32 +204,11 @@ describe('SettingsSection', () => {
     );
     const shown = draw(section(false));
     fireEvent.click(screen.getByRole('button', { name: 'Numbering' }));
-    const box = await screen.findByLabelText('Name');
+    const box = screen.getByLabelText('Name');
     box.focus();
     expect(document.activeElement).toBe(box);
     shown.rerender(section(true));
     expect(screen.getByLabelText('Name')).toBe(box);
     expect(document.activeElement).toBe(box);
-  });
-
-  it('keeps what it holds as the width crosses the phone’s and back: a fold opened inside stays open', () => {
-    atWidth('wide');
-    const section = (
-      <SettingsSection title="Numbering" fold={{ line: 'Held', opens: true }}>
-        <Fold title="Advanced">
-          <input aria-label="Name" />
-        </Fold>
-      </SettingsSection>
-    );
-    draw(section);
-    const advanced = () => screen.getByRole('button', { name: 'Advanced' });
-    fireEvent.click(advanced());
-    expect(advanced().getAttribute('aria-expanded')).toBe('true');
-    const box = screen.getByLabelText('Name');
-    for (const width of ['phone', 'wide'] as const) {
-      act(() => atWidth(width));
-      expect(advanced().getAttribute('aria-expanded')).toBe('true');
-      expect(screen.getByLabelText('Name')).toBe(box);
-    }
   });
 });

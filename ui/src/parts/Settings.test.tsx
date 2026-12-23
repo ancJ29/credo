@@ -1136,8 +1136,7 @@ describe('Settings, Branding as the B mock draws it', () => {
   it('on a phone the drawer says the preview holds unsaved changes', async () => {
     await onPhone(async () => {
       draw(<Settings {...props()} />);
-      await userEvent.click(screen.getByRole('button', { name: words.identity }));
-      await user.type(await screen.findByLabelText(labelled(words.name)), 'x');
+      await user.type(screen.getByLabelText(labelled(words.name)), 'x');
 
       await userEvent.click(screen.getByRole('button', { name: words.preview }));
       expect(await screen.findByText(words.previewChanged)).toBeTruthy();
