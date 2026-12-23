@@ -3,11 +3,13 @@
 # test's own temp folder (a bare repo with pre-merge, wip-x, wip-y, orch and a non-wip worktree, a stand-in
 # ops/gate.sh in each that prints the gate's [n/5] lines and ends as the file <root>/gate-mode says, and stand-ins for ops/test.sh,
 # walk/run.sh, pnpm and make for the other menu items, each ending as its own mode file says; stand-ins for uptime
-# and caffeinate first on PATH; its own queue, gate lock and shared lock): the real <credo root>/.check-queue, .gate-lock,
+# and caffeinate first on PATH; for the candidate item, stand-ins for gh and for `git push` alone (every other git is the
+# real one), so nothing leaves this machine, and a HOME of its own; its own queue, gate lock and shared lock): the real <credo root>/.check-queue, .gate-lock,
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 100 seconds (80 before the demo watcher cases, measured 2026-12-01; the full file 2026-12-05), 183 checks; CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds.
+# Expected length: about 170 seconds, 245 checks (measured 2026-12-23 in the sandbox; about 100 before the candidate cases).
+# CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds; CQ_TEST_ONLY=candidate the candidate cases, about 90.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -53,7 +55,7 @@ CQ=$R/pre-merge/ops/check-queue.sh
 mkdir -p "$R" "$T/seed/ops"
 git init -q --bare "$R/.bare"
 echo 'gitdir: ./.bare' >"$R/.git"
-cp "$OPS_DIR/check-queue.sh" "$OPS_DIR/lib.sh" "$OPS_DIR/logged.sh" "$OPS_DIR/c-storage.service" "$OPS_DIR/audit-backbone.service" "$T/seed/ops/"
+cp "$OPS_DIR/check-queue.sh" "$OPS_DIR/candidate.sh" "$OPS_DIR/lib.sh" "$OPS_DIR/logged.sh" "$OPS_DIR/c-storage.service" "$OPS_DIR/audit-backbone.service" "$T/seed/ops/"
 cat >"$T/seed/ops/gate.sh" <<'GATE'
 #!/usr/bin/env bash
 # the stand-in gate: what it prints and how it ends is the file <credo root>/gate-mode
@@ -173,6 +175,9 @@ case $mode in
 esac
 WALK
 echo "pinned a" >"$T/seed/visual/src/resolved.pinned.txt"
+mkdir -p "$T/seed/.github/workflows" "$T/seed/walk/specs/a.spec.ts-snapshots"
+echo "name: ci" >"$T/seed/.github/workflows/ci.yml"
+echo "one picture" >"$T/seed/walk/specs/a.spec.ts-snapshots/one-linux.png"
 echo "// test" >"$T/seed/visual/src/resolved.test.ts"
 echo "check:" >"$T/seed/services/c-storage/Makefile"
 echo "check:" >"$T/seed/services/audit-backbone/Makefile"
@@ -243,7 +248,105 @@ fi
 if [ -n "\$pid" ] && [ -f "$T/psdir/\$pid" ]; then cat "$T/psdir/\$pid"; exit 0; fi
 exec /bin/ps "\$@"
 PS
-chmod +x "$T/bin/uptime" "$T/bin/caffeinate" "$T/bin/pnpm" "$T/bin/make" "$T/bin/ps"
+# git: `push` alone is a stand-in (every other call is the real git): it records its arguments and what it could see, and keeps
+# "GitHub's candidate" in <T>/remote-candidate. gh: GitHub's side of the candidate item, its answers chosen by <T>/gh-mode.
+# on a Mac /usr/bin/git is a shim that looks git up again for every new HOME (slow, and noisy where its cache cannot be written)
+REAL_GIT=$(xcrun -f git 2>/dev/null || command -v git)
+cat >"$T/bin/git" <<GIT
+#!/bin/sh
+case " \$* " in *" push "*) ;; *) exec "$REAL_GIT" "\$@" ;; esac
+gd='' last=''
+for a in "\$@"; do
+  case "\$a" in --git-dir=*) gd=\${a#--git-dir=} ;; esac
+  last=\$a
+done
+sha=\${last%%:*}
+{
+  echo push-call
+  for a in "\$@"; do echo "arg \$a"; done
+  echo "ssh \${GIT_SSH_COMMAND:-unset}"
+  echo "global \${GIT_CONFIG_GLOBAL:-unset} system \${GIT_CONFIG_SYSTEM:-unset}"
+  echo "url-settings \$("$REAL_GIT" --git-dir="\$gd" config --get-regexp '^url\\.' | wc -l | tr -d ' ')"
+  echo "object \$("$REAL_GIT" --git-dir="\$gd" cat-file -t "\$sha" 2>/dev/null)"
+} >>"$T/push.calls"
+[ ! -f "$T/push-fail" ] || { echo "fatal: refused by the stand-in"; exit 128; }
+echo "\$sha" >"$T/remote-candidate"
+mkdir -p "$T/walk-of"
+: >"$T/walk-of/\$sha"
+echo "pushed"
+GIT
+cat >"$T/bin/gh" <<'GH'
+#!/usr/bin/env bash
+T=@T@
+R=$T/credo
+mode=$(cat "$T/gh-mode" 2>/dev/null || echo green)
+echo "gh $*" >>"$T/gh.calls"
+there=$(cat "$T/remote-candidate" 2>/dev/null)
+arg_after() { local f=$1 p='' a; shift; for a in "$@"; do [ "$p" != "$f" ] || { echo "$a"; return; }; p=$a; done; }
+sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1; else sha256sum | cut -d' ' -f1; fi; }
+job() { # <name> <conclusion> <steps>
+  printf '{"name":"%s","status":"completed","conclusion":"%s","startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:12:00Z","steps":%s}' "$1" "$2" "$3"
+}
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  api\ *) [ -n "$there" ] && echo "$there" || exit 1 ;;
+  "workflow run")
+    mkdir -p "$T/ci-of"
+    : >"$T/ci-of/$there"
+    ;;
+  "run list")
+    sha=$(arg_after --commit "$@")
+    out='[]'
+    case $(arg_after --event "$@") in
+      push) [ ! -e "$T/walk-of/$sha" ] || out='[{"databaseId":111,"workflowName":"walk","headBranch":"candidate"}]' ;;
+      workflow_dispatch) [ "$mode" = noci ] || [ ! -e "$T/ci-of/$sha" ] || out='[{"databaseId":222,"workflowName":"ci","headBranch":"candidate"}]' ;;
+    esac
+    printf '%s' "$out" | jq -r "$(arg_after --jq "$@")"
+    ;;
+  "run view")
+    id=$5
+    case " $* " in *" --log-failed "*) echo "the failed step of $id"; exit 0 ;; esac
+    conc=success steps='[{}]'
+    case $id:$mode in
+      111:walkred) conc=failure ;;
+      111:cancelled) conc=cancelled ;;
+      222:cired) conc=failure ;;
+      222:nostep) conc=failure steps='[]' ;;
+    esac
+    if [ "$id" = 111 ]; then jobs="$(job build success "$steps"),$(job verdict "$conc" "$steps")"
+    else jobs="$(job check success "$steps"),$(job app-ui "$conc" "$steps"),$(job deploy skipped '[]')"; fi
+    status=completed
+    if [ "$mode" = slow ]; then status=in_progress conc=''; fi
+    printf '{"databaseId":%s,"headSha":"%s","headBranch":"candidate","status":"%s","conclusion":"%s","url":"u","jobs":[%s]}
+' "$id" "$there" "$status" "$conc" "$jobs"
+    ;;
+  "run download")
+    dir=$(arg_after -D "$@")
+    case $(arg_after -n "$@") in
+      walk-verdict) mkdir -p "$dir"; echo "== verdict: the stand-in's" >"$dir/join.log" ;;
+      walk-bases)
+        [ "$mode" != nobases ] || exit 1
+        mkdir -p "$dir"
+        echo "$there" >"$dir/run.txt"
+        git --git-dir="$R/.bare" ls-tree -r --name-only "$there" -- walk/specs | grep -- '-snapshots/' | while IFS= read -r f; do
+          if [ "$mode" = moved ]; then s=$(echo moved | sum); else s=$(git --git-dir="$R/.bare" cat-file blob "$there:$f" | sum); fi
+          echo "$s  $f"
+        done >"$dir/bases.sha256"
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  *) exit 1 ;;
+esac
+GH
+sed -i.bak "s|^T=@T@\$|T=$T|" "$T/bin/gh" && rm -f "$T/bin/gh.bak"
+chmod +x "$T/bin/uptime" "$T/bin/caffeinate" "$T/bin/pnpm" "$T/bin/make" "$T/bin/ps" "$T/bin/git" "$T/bin/gh"
+# the runner reads the human's git settings at its start (it unsets every GIT_ variable): a HOME of the test's own
+mkdir -p "$T/home"
+printf '[core]\n\tsshCommand = ssh -i held-key\n' >"$T/home/.gitconfig"
+export HOME=$T/home
+unset XDG_CONFIG_HOME
+git -C "$R" config remote.origin.url git@github.com:o/r.git
 export PATH=$T/bin:$PATH
 sleep 120 &
 LIVE=$!
@@ -421,6 +524,268 @@ rm -rf "$R/.local-env"
 gate_mode green
 
 }
+# candidate_cases: the candidate item on the stand-ins for gh and git push; CQ_TEST_ONLY=candidate runs it alone
+candidate_cases() {
+local WZ=$R/wip-z c out rc T0 B BASE KEY LOGF CPID n
+echo "== candidate: a branch, address or ref given as a value is refused by the writer; nothing is queued or pushed"
+rm -rf "$Q"
+git -C "$R" worktree add -q -b z wip-z pre-merge
+BASE=$(git -C "$WZ" rev-parse HEAD)
+pushes() { local p; p=$(count '^push-call' "$T/push.calls"); echo "${p:-0}"; }
+refused "candidate with a branch" "unknown parameter: --branch" --id cmd-a00001 --check candidate --branch main --worktree "$WZ" --commit "$BASE"
+refused "candidate with an address" "unknown parameter: --address" --id cmd-a00001 --check candidate --address git@github.com:x/y.git --worktree "$WZ" --commit "$BASE"
+refused "candidate with a ref" "unknown parameter: --ref" --id cmd-a00001 --check candidate --ref main --worktree "$WZ" --commit "$BASE"
+refused "a ref as the commit" "is not 7 to 40 lowercase hex" --id cmd-a00001 --check candidate --worktree "$WZ" --commit refs/heads/main
+refused "a key of another item" "a key the candidate check does not use (pkg)" --id cmd-a00001 --check candidate --pkg ui --worktree "$WZ" --commit "$BASE"
+check "  no push was called" 0 "$(pushes)"
+
+cstart() { start_runner QUEUE_CAND_TICK=1 QUEUE_CAND_TRIES=2; }
+gh_mode() { echo "$1" >"$T/gh-mode"; }
+cask() { # <worktree> [<commit>]: a candidate request; ID
+  local o
+  N_ID=$((N_ID + 1))
+  ID=$(printf 'cmd-%06x' $((0xaa0000 + N_ID)))
+  o=$(bash "$CQ" --request --id "$ID" --check candidate --worktree "$1" --commit "${2:-$(git -C "$1" rev-parse HEAD)}" --by test 2>&1) ||
+    { echo "  FAIL cask: the writer refused: $o"; fail=1; }
+}
+crun() { cask "$@"; await_verdict "$ID" 40 || true; } # <worktree> [<commit>]
+fresh() { git -C "$WZ" commit -q --allow-empty -m "${1:-next}" ${2:+-m "$2"}; } # a new tip on wip-z
+back() { git -C "$WZ" reset -q --hard "$BASE"; }
+clog() { ls "$R"/logs/*-"$1-candidate"-logged.log 2>/dev/null | head -n 1; }
+cpid() { sed -n 's/^== candidate.sh pid \([0-9]*\)$/\1/p' "$(clog "$1")" 2>/dev/null | head -n 1; }
+waiting() { grep -q '^== waiting for the runs' "$(clog "$1")" 2>/dev/null; }
+refusal() { # <name> <text of the why> <worktree> [<commit>]: refused by the runner, and no push was called
+  local name=$1 text=$2 before
+  shift 2
+  before=$(pushes)
+  crun "$@"
+  check "$name: refused, no push was called" "refused 1 $before" "$(field "$ID" verdict) $(field "$ID" why | grep -c -- "$text") $(pushes)"
+}
+
+echo "== candidate: the runner's start says where it may push; the commit's rules, each refusal with no push called"
+rm -f "$T/push.calls" "$T/gh.calls" "$T/remote-candidate"
+gh_mode green
+cstart
+check "the start prints the address, the branch, the ssh command and the workflow files" "1 1" \
+  "$(grep -c '^== candidate: may push to git@github.com:o/r.git, the branch candidate and no other; ssh: ssh -i held-key$' "$ROUT") $(grep -c "^== candidate: the workflow files are main's\$" "$ROUT")"
+fresh
+refusal "a commit that is not the tip" "is neither the tip of .* nor an empty commit on it" "$WZ" "$BASE"
+printf 'format=1\nid=cmd-c10001\ncheck=candidate\nworktree=%s\ncommit=zzzzzzz\nby=t\nasked=2026-11-30 12:00:00\n' "$WZ" >"$Q/requests/20261130-140000-cmd-c10001.req"
+await_verdict cmd-c10001 20 || true
+check "a hand-written commit that is not hex: refused, no push was called" "refused 1 0" "$(field cmd-c10001 verdict) $(field cmd-c10001 why | grep -c 'is not 7 to 40 lowercase hex') $(pushes)"
+git -C "$R" worktree add -q --detach wip-o pre-merge
+git -C "$R/wip-o" checkout -q --orphan o
+git -C "$R/wip-o" commit -q -m "no main in it"
+refusal "a commit without main" "main is not in" "$R/wip-o"
+c=$(printf '100644 blob %s\tx\n' "$(echo x | git -C "$WZ" hash-object -w --stdin)" | git -C "$WZ" mktree)
+c=$(git -C "$WZ" commit-tree "$c" -p "$(git -C "$WZ" rev-parse HEAD)" -m "not empty")
+refusal "an 'empty' commit with changed files" "is not empty" "$WZ" "$c"
+c=$(git -C "$WZ" commit-tree "$(git -C "$WZ" rev-parse 'HEAD^{tree}')" -p "$(git -C "$WZ" rev-parse HEAD)" -p "$BASE" -m two)
+refusal "a commit of two parents" "is neither the tip of .* nor an empty commit on it" "$WZ" "$c"
+echo x >"$WZ/stray.txt"
+refusal "a dirty tree" "is not clean (first paths: stray.txt" "$WZ"
+rm -f "$WZ/stray.txt"
+echo "on: push" >>"$WZ/.github/workflows/ci.yml"
+git -C "$WZ" commit -q -am "a workflow"
+refusal "a changed .github" "is not that of the commit the runner was started at (workflows/ci.yml" "$WZ"
+back
+# built here, so this file holds no key shape of its own
+KEY="AKIA$(printf 'Q%.0s' $(seq 1 16))"
+echo "key = $KEY" >"$WZ/planted.txt"
+git -C "$WZ" add planted.txt
+git -C "$WZ" commit -q -m planted
+refusal "a planted key" "a key shape in the lines added since main, in: planted.txt" "$WZ"
+check "  the line is never printed" 0 "$(cat "$(vf "$ID")" "$(clog "$ID")" "$ROUT" | grep -c "$KEY")"
+git -C "$WZ" rm -q planted.txt
+git -C "$WZ" commit -q -m "removed again"
+refusal "  and one removed again in a later commit, which the push would still publish" "in: planted.txt" "$WZ"
+back
+fresh "a message with $KEY"
+refusal "a key in a commit message" "a key shape in a commit message" "$WZ"
+back
+stop_runner
+
+echo "== candidate: what the start refuses for its runner: a rewriting setting, another shape of address, a second address setting, an ssh command of the repository's own"
+start_refusal() { # <name> <text> <git config args to set> ; the caller unsets
+  cstart
+  refusal "$1" "$2" "$WZ"
+  check "  and the start says so" 1 "$(grep -c "^== candidate: refused for this runner: .*$2" "$ROUT")"
+  stop_runner
+}
+git -C "$R" config url.git@evil.example:.insteadOf git@github.com:
+start_refusal "an insteadOf" "a setting rewrites addresses"
+git -C "$R" config --unset url.git@evil.example:.insteadOf
+git -C "$R" config url.git@evil.example:.pushInsteadOf git@github.com:
+start_refusal "a pushInsteadOf" "a setting rewrites addresses"
+git -C "$R" config --unset url.git@evil.example:.pushInsteadOf
+git -C "$R" config remote.origin.url https://github.com/o/r.git
+start_refusal "an address of another shape" "does not read git@github.com:<owner>/<repository>.git"
+git -C "$R" config remote.origin.url git@github.com:o/r.git
+git -C "$R" config remote.origin.pushurl git@github.com:o/other.git
+start_refusal "a pushurl" "origin has a pushurl"
+git -C "$R" config --unset remote.origin.pushurl
+git -C "$R" config core.sshCommand "sh -c false"
+start_refusal "an ssh command in the repository's own config" "set in the repository's own configuration"
+git -C "$R" config --unset core.sshCommand
+echo "# pre-merge alone" >>"$R/pre-merge/.github/workflows/ci.yml"
+git -C "$R/pre-merge" commit -q -am "a workflow on pre-merge"
+cstart
+check "workflow files that differ from main's are named at the start" 1 "$(grep -c "^== candidate: the workflow files differ from main's in 1 files: .github/workflows/ci.yml\$" "$ROUT")"
+stop_runner
+git -C "$R/pre-merge" reset -q --hard HEAD~1
+
+echo "== candidate: a whole green run: the push's exact arguments, the held values though the config changes, ci pressed, both read, saved"
+cstart
+git -C "$R" config url.git@evil.example:.insteadOf git@github.com:
+git -C "$R" config core.sshCommand "sh -c false"
+git -C "$R" config remote.origin.url git@github.com:o/changed.git
+rm -f "$T/push.calls" "$T/gh.calls"
+fresh green
+# an empty commit on the tip, holding main: the branch does not move
+c=$(git -C "$WZ" commit-tree "$(git -C "$WZ" rev-parse 'HEAD^{tree}')" -p "$(git -C "$WZ" rev-parse HEAD)" -m "again, please")
+crun "$WZ" "$c"
+git -C "$R" config --unset url.git@evil.example:.insteadOf
+git -C "$R" config --unset core.sshCommand
+git -C "$R" config remote.origin.url git@github.com:o/r.git
+GREEN=$ID
+check "green, exit 0, lands yes" "green 0 yes" "$(field "$ID" verdict) $(field "$ID" exit) $(field "$ID" lands)"
+check "  one push, its arguments exactly these after its own git folder" "1 1 push --force --no-verify --no-follow-tags --no-recurse-submodules git@github.com:o/r.git $c:refs/heads/candidate" \
+  "$(pushes) $(grep -c '^arg --git-dir=.*/push.git$' "$T/push.calls") $(sed -n 's/^arg //p' "$T/push.calls" | tail -n +2 | tr '\n' ' ' | sed 's/ $//')"
+check "  the ssh command of the start, no global or system config, no url setting seen, the object there" "1 1 1 1" \
+  "$(grep -c '^ssh ssh -i held-key$' "$T/push.calls") $(grep -c '^global /dev/null system /dev/null$' "$T/push.calls") $(grep -c '^url-settings 0$' "$T/push.calls") $(grep -c '^object commit$' "$T/push.calls")"
+check "  ci started once, on candidate, all literal; gh asked for the start's repository" "1 1 0" \
+  "$(grep -c '^gh workflow run' "$T/gh.calls") $(grep -cx 'gh workflow run ci.yml --ref candidate -R o/r' "$T/gh.calls") $(grep -c 'changed' "$T/gh.calls")"
+check "  the verdict's lines: walk, ci, saved, code tree" "run 111, success, 12 min|run 222, success, 12 min|1 1" \
+  "$(field "$ID" walk)|$(field "$ID" ci)|$(field "$ID" code-tree | grep -c '^[0-9a-f]\{40\}$') $(field "$ID" saved | grep -c "^$R/logs/[0-9-]*-$ID-candidate\$")"
+check "  saved: each run's jobs, the walk's verdict and bases" "4" \
+  "$(cd "$(field "$ID" saved)" && ls walk-jobs.json ci-jobs.json walk-verdict/join.log walk-bases/bases.sha256 2>/dev/null | wc -l | tr -d ' ')"
+T0=$(git -C "$WZ" rev-parse HEAD)
+rc=0
+out=$(bash "$CQ" --lands "$GREEN" --worktree "$WZ" 2>&1) || rc=$?
+check "--lands on the tip, no picture moved: yes, exit 0" "0 1" "$rc $(grep -c "^== lands: yes: main may move to $T0 (1 base pictures" <<<"$out")"
+
+echo "== candidate: the same commit asked again: read, not pushed, ci not pressed again"
+n=$(pushes)
+crun "$WZ" "$c"
+check "green, no further push, no further press" "green $n 1 1" \
+  "$(field "$ID" verdict) $(pushes) $(grep -c '^gh workflow run' "$T/gh.calls") $(grep -c 'nothing is pushed, its runs are read' "$(clog "$ID")")"
+
+echo "== candidate: red is red: the walk, ci, a run never listed, no step run, a cancel on GitHub, the bases unread, a failed push"
+red_case() { # <mode> <name> <text of the why>
+  gh_mode "$1"
+  fresh "$1"
+  crun "$WZ"
+  check "$2: red, lands no" "red no 1" "$(field "$ID" verdict) $(field "$ID" lands) $(field "$ID" why | grep -c -- "$3")"
+}
+red_case walkred "the walk red" "walk: run 111, failure, 12 min; red jobs: verdict"
+check "  its failed steps' log is saved" 1 "$([ -s "$(field "$ID" saved)/walk-failed-steps.log" ] && echo 1 || echo 0)"
+red_case cired "ci red" "ci: run 222, failure, 12 min; red jobs: app-ui"
+red_case noci "ci never listed" "ci: never listed"
+red_case nostep "GitHub ran no step" "GitHub ran no step"
+red_case cancelled "a run cancelled" "walk: run 111, cancelled"
+red_case nobases "the bases unread" "the walk's bases could not be read"
+: >"$T/push-fail"
+red_case green "a push that fails" "the push to candidate failed"
+rm -f "$T/push-fail"
+rc=0
+out=$(bash "$CQ" --lands "$ID" --worktree "$WZ" 2>&1) || rc=$?
+check "--lands of a red: no, exit 1" "1 1" "$rc $(grep -c "^== lands: no: $ID is not green\$" <<<"$out")"
+
+echo "== candidate: a part (Walk-only:) starts the walk alone and never lands"
+gh_mode green
+rm -f "$T/gh.calls"
+fresh part "Walk-only: services"
+crun "$WZ"
+check "green, lands no, ci not run and not pressed" "green no 1 0" \
+  "$(field "$ID" verdict) $(field "$ID" lands) $(field "$ID" ci | grep -c '^not run (a part') $(grep -c '^gh workflow run' "$T/gh.calls")"
+rc=0
+out=$(bash "$CQ" --lands "$ID" --worktree "$WZ" 2>&1) || rc=$?
+check "  --lands says no" "1 1" "$rc $(grep -c '^== lands: no: .* says lands: no' <<<"$out")"
+
+echo "== candidate: the lane takes no lock: it ends while both are held by others; a local gate runs and ends while the lane waits"
+hold "$R/.gate-lock" held-gate
+hold "$SHARED" held-shared
+fresh nolock
+crun "$WZ"
+check "green with both locks held by others" "green 1 1" "$(field "$ID" verdict) $(grep -c id=held-gate "$R/.gate-lock/owner") $(grep -c id=held-shared "$SHARED/owner")"
+unhold "$R/.gate-lock"
+unhold "$SHARED"
+gh_mode slow
+gate_mode green
+fresh slow
+cask "$WZ"
+n=$ID
+await 20 waiting "$n" || true
+check "while the lane waits, neither lock is held" free "$(locks_free)"
+ask "$WX" ui
+await_verdict "$ID" 20 || true
+check "  a local gate ran to green, and the candidate is still running" "green 1 none" \
+  "$(field "$ID" verdict) $([ -f "$Q/running/$n.req" ] && echo 1 || echo 0) $([ -f "$(vf "$n")" ] && echo there || echo none)"
+
+echo "== candidate: cancel, stop and Ctrl-C leave no process"
+CPID=$(cpid "$n")
+bash "$CQ" --cancel "$n" >/dev/null
+await_verdict "$n" 30 || true
+check "cancelled: stopped, lands no, candidate.sh gone" "stopped no 1 gone" \
+  "$(field "$n" verdict) $(field "$n" lands) $(field "$n" why | grep -c '^cancelled by a request') $(sleep 0.5; [ -n "$CPID" ] && ! kill -0 "$CPID" 2>/dev/null && echo gone || echo "there:$CPID")"
+fresh stop
+cask "$WZ"
+n=$ID
+await 20 waiting "$n" || true
+bash "$CQ" --stop >/dev/null
+sleep 1.5
+check "--stop waits for the candidate in hand" "alive 1" "$(kill -0 "$RPID" 2>/dev/null && echo alive || echo gone) $(grep -c '^== waiting for the candidate in hand' "$ROUT")"
+gh_mode green
+reap "$RPID" 30 "the runner's end after the candidate"
+check "  it ends green, then the runner, exit 0" "green 0" "$(field "$n" verdict) $RRC"
+gh_mode slow
+cstart
+fresh intr
+cask "$WZ"
+n=$ID
+await 20 waiting "$n" || true
+CPID=$(cpid "$n")
+# as a terminal's Ctrl-C: to the runner's whole group
+kill -INT -- "-$RPID"
+reap "$RPID" 45 "the runner's end"
+check "Ctrl-C: the runner exits 130, the verdict is stopped and not red, candidate.sh gone, locks free" "130 stopped gone free" \
+  "$RRC $(field "$n" verdict) $(sleep 0.5; [ -n "$CPID" ] && ! kill -0 "$CPID" 2>/dev/null && echo gone || echo "there:$CPID") $(locks_free)"
+
+echo "== --lands where pictures moved: no on the commit GitHub ran, yes with exactly its pictures, no with a code line or a picture over"
+back
+gh_mode moved
+cstart
+fresh moved
+crun "$WZ"
+B=$ID
+stop_runner
+check "green, lands yes" "green yes" "$(field "$B" verdict) $(field "$B" lands)"
+lands() { rc=0; out=$(bash "$CQ" --lands "$B" --worktree "$WZ" 2>&1) || rc=$?; } # rc, out
+lands
+check "on the commit GitHub ran: no, the pictures named" "1 1" "$rc $(grep -c '^== lands: no: the base pictures are not GitHub.s: .*one-linux.png' <<<"$out")"
+echo moved >"$WZ/walk/specs/a.spec.ts-snapshots/one-linux.png"
+git -C "$WZ" commit -q -am "walk: bases"
+lands
+check "with GitHub's pictures on top: yes" "0 1" "$rc $(grep -c '^== lands: yes:' <<<"$out")"
+echo "more" >"$WZ/walk/specs/a.spec.ts-snapshots/two-linux.png"
+git -C "$WZ" add -A
+git -C "$WZ" commit -q -m "a picture over"
+lands
+check "with a picture over: no" "1 1" "$rc $(grep -c '^== lands: no: the base pictures are not' <<<"$out")"
+git -C "$WZ" reset -q --hard HEAD~1
+echo "// one line" >>"$WZ/walk/run.sh"
+lands
+check "with a tree not clean: no" "1 1" "$rc $(grep -c 'is not clean' <<<"$out")"
+git -C "$WZ" commit -q -am "one code line"
+lands
+check "with one code line more: no" "1 1" "$rc $(grep -c '^== lands: no: the code is not what GitHub ran' <<<"$out")"
+rc=0
+out=$(bash "$CQ" --lands cmd-ffffff --worktree "$WZ" 2>&1) || rc=$?
+check "of an id with no verdict: no, exit 1" "1 1" "$rc $(grep -c '^== lands: no: there is no verdict' <<<"$out")"
+back
+gh_mode green
+}
+
 finish_up() {
 echo "== nothing of the test reached the real thing, and no process is left"
 LEFT=0
@@ -447,6 +812,11 @@ refused() { # <name> <text> <args...>
 }
 WX=$R/wip-x
 SHA=$(git -C "$WX" rev-parse HEAD)
+if [ "${CQ_TEST_ONLY:-}" = candidate ]; then
+  candidate_cases
+  finish_up
+  exit 0
+fi
 refused "an unknown check" "not on the menu" --id cmd-a00001 --check walk --pkg ui --worktree "$WX" --commit "$SHA"
 refused "a package off the list" "is not one of" --id cmd-a00001 --check gate --pkg nope --worktree "$WX" --commit "$SHA"
 refused "orch" "is not <credo root>/pre-merge or" --id cmd-a00001 --check gate --pkg ui --worktree "$R/orch" --commit "$SHA"
@@ -611,12 +981,12 @@ STARTED_BEFORE=$(cat "$R"/logs/*-check-queue-runner.log 2>/dev/null | grep -c '^
 start_runner RESOLVED_WRITE=1 GATE_LOCK=/nonexistent/lock CI=1 WALK_OS=x LOGGED_TICK=99 OPS_LOG_DIR="$T/elsewhere" QUEUE_LIMIT_S=30 QUEUE_WAIT_S=6
 SHORT=$(git -C "$R/pre-merge" rev-parse HEAD | cut -c1-10)
 COPY=$Q/runner-$SHORT
-check "the copy is made from the tip: its five files, a record, read-only" "5 1 0" \
+check "the copy is made from the tip: its six files, a record, read-only" "6 1 0" \
   "$(ls "$COPY"/ops | wc -l | tr -d ' ') $([ -f "$COPY/SUMS" ] && echo 1 || echo 0) $(find "$COPY/ops" -type f -perm -u+w | wc -l | tr -d ' ')"
-check "  the copy equals the committed files" 0 "$(for f in check-queue.sh lib.sh logged.sh c-storage.service audit-backbone.service; do git -C "$R/pre-merge" show "HEAD:ops/$f" | cmp -s - "$COPY/ops/$f" || echo diff; done | wc -l | tr -d ' ')"
-check "  the record holds five checksums" 1 "$(grep -c '^\([0-9a-f]\{64\} \)\{4\}[0-9a-f]\{64\}  ' "$COPY/SUMS")"
+check "  the copy equals the committed files" 0 "$(for f in check-queue.sh lib.sh logged.sh candidate.sh c-storage.service audit-backbone.service; do git -C "$R/pre-merge" show "HEAD:ops/$f" | cmp -s - "$COPY/ops/$f" || echo diff; done | wc -l | tr -d ' ')"
+check "  the record holds six checksums" 1 "$(grep -c '^\([0-9a-f]\{64\} \)\{5\}[0-9a-f]\{64\}  ' "$COPY/SUMS")"
 check "  the start lines: runner and copy, node, pnpm, go, queue, life" "1 1 1 1 1 1" \
-  "$(grep -c "^== runner $SHORT, run from the copy $COPY;" "$ROUT") $(grep -c '^== node: ' "$ROUT") $(grep -c '^== pnpm: ' "$ROUT") $(grep -c '^== go: ' "$ROUT") $(grep -c "^== queue: $Q;" "$ROUT") $(grep -c '^== life: ends at [0-2][0-9]:[0-5][0-9] at the latest, after 4 hours with no request' "$ROUT")"
+  "$(grep -c "^== runner $SHORT, run from the copy $COPY;" "$ROUT") $(grep -c '^== node: ' "$ROUT") $(grep -c '^== pnpm: ' "$ROUT") $(grep -c '^== go: ' "$ROUT") $(grep -c "^== queue: $Q;" "$ROUT") $(grep -c '^== life: ends at [0-2][0-9]:[0-5][0-9] at the latest, after 16 hours with no request' "$ROUT")"
 check "  the runner's own log is in the credo root's logs/" 1 \
   "$(($(cat "$R"/logs/*-check-queue-runner.log 2>/dev/null | grep -c '^== check-queue runner started' || true) - STARTED_BEFORE))"
 sleep 2
@@ -1045,4 +1415,5 @@ stop_runner
 check "the runner ends on its stop, both locks free" "0 free" "$RRC $(locks_free)"
 
 demo_cases
+candidate_cases
 finish_up

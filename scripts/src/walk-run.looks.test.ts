@@ -289,7 +289,7 @@ describe('walk/run.sh on a machine that is not the bases’ platform', () => {
   }
   const gone =
     "== refused: the bases are linux's \\(GitHub's runners\\) and this machine is darwin";
-  const push = ": the walk's verdict runs on GitHub, a push of exp-walk";
+  const push = ": the walk's verdict runs on GitHub, a push of candidate";
 
   it('a verdict run and --write each refuse with exit 2, the line naming the push', () => {
     const l = based();

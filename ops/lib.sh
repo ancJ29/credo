@@ -870,10 +870,11 @@ lock_release_mine() {
 # gated tree only there, and the gate does not read a picture.
 CODE_TREE_SKIP=$'\twalk/specs/([^\t]*/)?[^/\t]*-snapshots/'
 
-# code_tree_id <worktree>: the id of HEAD's code tree (git's hash of the listing without the bases); exit 1 when git cannot list it
+# code_tree_id <worktree> [<commit>]: the id of the commit's (HEAD's) code tree (git's hash of the listing without the bases);
+# exit 1 when git cannot list it
 code_tree_id() {
   local listing
-  listing=$(git -C "$1" ls-tree -r HEAD 2>/dev/null) || return 1
+  listing=$(git -C "$1" ls-tree -r "${2:-HEAD}" 2>/dev/null) || return 1
   [ -n "$listing" ] || return 1
   printf '%s\n' "$listing" | { grep -v -E "$CODE_TREE_SKIP" || true; } | git -C "$1" hash-object --stdin
 }

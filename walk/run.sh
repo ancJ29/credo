@@ -12,12 +12,12 @@
 # THE BASES ARE GITHUB'S, NOT THIS MAC'S: a base picture is named <screen>-<language>-<width><the table's seventh column>-linux.png
 # (BASES_OS, below), taken on GitHub's runners and written only by a green run there (--gh-join --write). On a machine that is not
 # that platform the verdict (no mode), --write and --steady refuse at once, exit 2: "== refused: the bases are linux's (GitHub's
-# runners) and this machine is darwin: the walk's verdict runs on GitHub, a push of exp-walk". The small loops run as they did,
+# runners) and this machine is darwin: the walk's verdict runs on GitHub, a push of candidate". The small loops run as they did,
 # --fake-look and --only, each saying in one line that the bases are not compared on this machine: they compare their own passes
 # (fake to full-1, full-1 to full-2), skip the compare against the bases, and the look has its tests and no pairs. --checks and
 # --bytes stay. WALK_OS stands in for the machine's platform (`uname -s`, lower case) in the stand-in tests only.
 #
-# THE DAY'S WALK ON GITHUB (the session makes an empty commit on pre-merge's tip as exp-walk; the human pushes it): about 13 minutes
+# THE DAY'S WALK ON GITHUB (the check queue's runner pushes the commit to GitHub's branch candidate: ops/candidate.sh): about 13 minutes
 # on the clock and about 80 runner minutes, estimated from the 11-26 measures (a job's setup 43 to 62 s with its caches restored;
 # piece 2's stack pass 452 to 540 s with its build, its fake 212 to 222 s). Three jobs, which run only on a runner (GITHUB_ACTIONS=true on
 # linux; each checks Node against .node-version, pnpm and Playwright as the Mac does, and reads no strays, load, gate lock or claim):
@@ -37,7 +37,7 @@
 #             into the checkout under the -linux names, the -darwin ones gone, and <folder>/bases holds what a commit needs: the changed
 #             and new bases with their paths, removed.txt, bases.sha256 (every base of the tree, from the repo root) and run.txt.
 #             It keeps no steady record: nothing on a runner outlives the run.
-# `main` being in the tree is the session's check before the push: a runner's shallow checkout has no main.
+# `main` being in the tree is ops/candidate.sh's check before the push: a runner's shallow checkout has no main.
 #
 # AFTER A RED, ONLY THE FAILED TESTS RUN AGAIN ON GITHUB (a part of the walk, never the verdict). The input is the pushed commit's
 # message, in lines of two forms (a push has no input field, and a hand-started run's inputs need the workflow on main):
@@ -316,7 +316,7 @@ gh_refuse() {
 }
 gh_on_runner() { # <mode>
   { [ "${GITHUB_ACTIONS:-}" = true ] && [ "$this_os" = linux ]; } ||
-    gh_refuse "$1 runs on a GitHub runner only (GITHUB_ACTIONS=true on linux), and this is $this_os${GITHUB_ACTIONS:+ with GITHUB_ACTIONS=$GITHUB_ACTIONS}: the walk's verdict is a push of exp-walk"
+    gh_refuse "$1 runs on a GitHub runner only (GITHUB_ACTIONS=true on linux), and this is $this_os${GITHUB_ACTIONS:+ with GITHUB_ACTIONS=$GITHUB_ACTIONS}: the walk's verdict is a push of candidate"
 }
 sha256_of() { # <file>
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -1033,7 +1033,7 @@ main() {
   # The bases are another platform's: a verdict, --steady or --write here would count every pixel of text. The small loops (--fake-look,
   # --only), --checks and --bytes stay.
   if ! bases_here && [ -z "$look$only$checks_only$bytes_from" ]; then
-    refuse "the bases are $BASES_OS's (GitHub's runners) and this machine is $this_os: the walk's verdict runs on GitHub, a push of exp-walk"
+    refuse "the bases are $BASES_OS's (GitHub's runners) and this machine is $this_os: the walk's verdict runs on GitHub, a push of candidate"
   fi
 
   local sha

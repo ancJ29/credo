@@ -1,0 +1,379 @@
+#!/usr/bin/env bash
+# usage: bash <runner's copy>/ops/candidate.sh   (no argument: every value comes from ops/check-queue.sh's runner, by environment)
+# ops/candidate.sh: the check queue's `candidate` item. It pushes one named commit to GitHub's branch `candidate`, starts `ci` on
+# it (the push itself starts `walk`), waits for both and saves their results. It is run ONLY by the runner, from its frozen,
+# checksummed copy (<credo root>/.check-queue/runner-<commit>/ops/), never from a worktree: it refuses from anywhere else.
+# THE LIMITS ON THE PUSH (the plan candidate-branch, "The limits on the push"):
+#   One command, written once, in push_candidate below:
+#     git push --force --no-verify --no-follow-tags --no-recurse-submodules <address> <40 hex>:refs/heads/candidate
+#   The branch is a literal. The only value that comes from a request is the commit, which git itself has resolved to 40 hex
+#   characters. It runs in an empty git folder made for it, with no global or system git configuration, so no setting of the
+#   shared repository (writable from the sandbox) can change the address or the ssh command; both are the ones the runner read
+#   at its start. The one other write to GitHub is `gh workflow run ci.yml --ref candidate`, all literal.
+#   Read just before the push: the commit is the tip of the worktree, or one empty commit on that tip (the same tree, that tip
+#   its only parent); the tree is clean; `main` is in it; its .github is the one of the commit the runner was started at; and
+#   the lines and messages added since `main` hold no key shape (a line holding EXAMPLE is left out).
+# A commit GitHub's `candidate` already is: nothing is pushed, the runs that are there are read.
+# `Walk-only:` lines in the commit's message make it a part: the walk alone, `ci` not started, never a verdict to land.
+# THE ENVIRONMENT (the runner's): CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT (where
+# the results are saved) CAND_RESULT (a key=value file the runner reads). For the tests only: CAND_TICK (30), CAND_TRIES (6),
+# CAND_LIMIT_S (2700).
+# WHAT IT CHANGES: on GitHub, the branch `candidate` and the runs it starts; nothing else. Locally, CAND_OUT and CAND_RESULT.
+# EXIT: 0 both runs ended green and were read (a part: the walk); 1 a run is red, cancelled, missing or unread; 2 refused
+# before the push (a `== refused:` line).
+# shellcheck disable=SC2153 # the CAND_ values come by the environment, from the runner
+set -uo pipefail
+LC_ALL=C
+export LC_ALL GIT_OPTIONAL_LOCKS=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null GH_HOST=github.com
+unset GH_REPO
+
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+SHAPES='(AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}|[Bb]earer +[A-Za-z0-9._~+/=-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY'
+TICK=${CAND_TICK:-30}
+FIND_TRIES=${CAND_TRIES:-6}
+LIMIT=${CAND_LIMIT_S:-2700}
+TMPD=''
+
+# mask any 12-digit number (an account id); twice, so two close together are both caught
+mask12() { sed -E -e 's/(^|[^0-9])[0-9]{12}([^0-9]|$)/\1************\2/g' -e 's/(^|[^0-9])[0-9]{12}([^0-9]|$)/\1************\2/g'; }
+say() { printf '%s\n' "$*" | mask12; }
+# result <key> <value>: one line of the file the runner reads
+result() { printf '%s=%s\n' "$1" "$2" >>"$CAND_RESULT"; }
+refuse() {
+  say "== refused: $*"
+  exit 2
+}
+unread() {
+  result why "$*"
+  say "== verdict: red: $*"
+  exit 1
+}
+
+# bounded <seconds> <command> [args]: the command's exit, or 128+signal when the time ran out (TERM, then a kill 15 seconds
+# later; not INT, which the lane's children ignore); macOS has no timeout command, so perl.
+bounded() {
+  perl -e '
+    $| = 1;
+    my $secs = shift @ARGV;
+    my $pid = fork();
+    die "== bound: cannot fork: $!\n" unless defined $pid;
+    if ($pid == 0) { exec { $ARGV[0] } @ARGV; die "== bound: cannot run $ARGV[0]: $!\n"; }
+    $SIG{ALRM} = sub {
+      print STDERR "== bound: $ARGV[0] still running after $secs s: ending it\n";
+      kill "TERM", $pid;
+      $SIG{ALRM} = sub { kill "KILL", $pid; };
+      alarm 15;
+    };
+    alarm $secs;
+    waitpid($pid, 0);
+    my $st = $?;
+    alarm 0;
+    exit($st & 127 ? 128 + ($st & 127) : $st >> 8);
+  ' "$@"
+}
+
+# every read of the shared repository: no hooks, no fsmonitor, no signature program, no external diff
+g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false -c diff.noprefix=false -c diff.mnemonicPrefix=false -C "$CAND_WORKTREE" "$@"; }
+
+is_full_id() {
+  case $1 in *[!0-9a-f]*) return 1 ;; esac
+  [ "${#1}" = 40 ]
+}
+
+# ---------------------------------------------------------------- the refusals before the push
+own_copy() {
+  case $OPS_DIR in
+    "$CAND_ROOT"/.check-queue/runner-*/ops) ;;
+    *) refuse "candidate.sh runs only from the runner's frozen copy, not from $OPS_DIR" ;;
+  esac
+}
+
+values() {
+  local v
+  for v in CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT CAND_RESULT; do
+    [ -n "${!v:-}" ] || refuse "$v is not set: the check queue's runner starts this, no one else"
+  done
+  [[ $CAND_ADDRESS =~ ^git@github\.com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$ ]] || refuse "the address is not git@github.com:<owner>/<repository>.git"
+  case $CAND_COMMIT in '' | *[!0-9a-f]*) refuse "the commit is not hex characters" ;; esac
+  SLUG=${CAND_ADDRESS#git@github.com:}
+  SLUG=${SLUG%.git}
+}
+
+# commit_rules: sets SHA (40 hex) or refuses
+commit_rules() {
+  local tip parents dirty main
+  SHA=$(g rev-parse --verify --quiet "$CAND_COMMIT^{commit}") || refuse "the commit $CAND_COMMIT is not in the repository"
+  is_full_id "$SHA" || refuse "git did not resolve $CAND_COMMIT to 40 hex characters"
+  case $SHA in "$CAND_COMMIT"*) ;; *) refuse "$CAND_COMMIT names no commit of its own (a branch or tag of that name?)" ;; esac
+  tip=$(g rev-parse --verify --quiet 'HEAD^{commit}') || refuse "the tip of $CAND_WORKTREE could not be read"
+  dirty=$(g status --porcelain 2>/dev/null | cut -c4- | head -n 5 | tr '\n' ' ') || refuse "the tree of $CAND_WORKTREE could not be read"
+  [ -z "$dirty" ] || refuse "the tree of $CAND_WORKTREE is not clean (first paths: $dirty): commit or discard, then ask again"
+  if [ "$SHA" != "$tip" ]; then
+    parents=$(g rev-list --parents -n 1 "$SHA") || refuse "the parents of $SHA could not be read"
+    [ "$parents" = "$SHA $tip" ] ||
+      refuse "$SHA is neither the tip of $CAND_WORKTREE nor an empty commit on it (that tip its only parent)"
+    [ "$(g rev-parse "$SHA^{tree}")" = "$(g rev-parse "$tip^{tree}")" ] ||
+      refuse "$SHA is on the tip of $CAND_WORKTREE but is not empty: its tree differs from the tip's"
+  fi
+  main=$(g rev-parse --verify --quiet 'refs/heads/main^{commit}') || refuse "there is no branch main"
+  g merge-base --is-ancestor "$main" "$SHA" 2>/dev/null || refuse "main is not in $SHA"
+  MAIN=$main
+}
+
+workflow_rule() {
+  local tree names
+  tree=$(g rev-parse --verify --quiet "$SHA:.github") || refuse "$SHA holds no .github"
+  [ "$tree" = "$CAND_GITHUB_TREE" ] && return 0
+  names=$(g diff-tree -r --name-only --no-renames "$CAND_GITHUB_TREE" "$tree" 2>/dev/null | head -n 5 | tr '\n' ' ')
+  refuse "the .github of $SHA is not that of the commit the runner was started at (${names:-unread}): restart the runner"
+}
+
+# secret_search: the lines and the messages added since main; a hit names the file, never the line
+secret_search() {
+  local lines=$TMPD/added.lines names
+  g log --format=%B "$MAIN..$SHA" >"$TMPD/messages" 2>"$TMPD/err" || refuse "the messages since main could not be read"
+  grep -a -v 'EXAMPLE' "$TMPD/messages" >"$TMPD/messages.read"
+  if grep -a -q -E "$SHAPES" "$TMPD/messages.read"; then
+    refuse "a key shape in a commit message added since main (the line is not printed)"
+  fi
+  g log -p --format= --text --diff-merges=first-parent --no-ext-diff --no-textconv --no-color --no-renames --src-prefix=a/ --dst-prefix=b/ \
+    "$MAIN..$SHA" >"$TMPD/patch" 2>"$TMPD/err" || refuse "the lines added since main could not be read"
+  tr -d '\000' <"$TMPD/patch" | awk '
+    /^diff --git / { head = 1; file = "?"; next }
+    head && /^\+\+\+ / { file = substr($0, 5); sub(/^b\//, "", file); next }
+    head && /^@@/ { head = 0; next }
+    !head && /^\+/ && !index($0, "EXAMPLE") { print file "\t" substr($0, 2) }
+  ' >"$lines" || refuse "the lines added since main could not be read"
+  names=$(grep -a -E "$(printf '\t').*($SHAPES)" "$lines" | cut -f1 | sort -u | head -n 5 | tr '\n' ' ')
+  [ -z "$names" ] || refuse "a key shape in the lines added since main, in: $names(the lines are not printed)"
+}
+
+# ---------------------------------------------------------------- the push: the one command
+push_candidate() {
+  local objects gitdir=$TMPD/push.git rc=0
+  objects=$(g rev-parse --path-format=absolute --git-common-dir)/objects
+  # an empty git folder of its own: only its configuration is read, and the commit's objects come from the shared repository
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 git init -q --bare --template= "$gitdir" ||
+    unread "the push's own git folder could not be made"
+  say "== pushing $SHA to the branch candidate ($(date '+%H:%M:%S'), at most 5 minutes)"
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_SSH_COMMAND="$CAND_SSH" \
+    GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects" GIT_TERMINAL_PROMPT=0 \
+    bounded 300 git --git-dir="$gitdir" push --force --no-verify --no-follow-tags --no-recurse-submodules "$CAND_ADDRESS" "$SHA:refs/heads/candidate" \
+    >"$TMPD/push.log" 2>&1 || rc=$?
+  mask12 <"$TMPD/push.log"
+  [ "$rc" = 0 ] || unread "the push to candidate failed (exit $rc; see the lines above)"
+}
+
+# ---------------------------------------------------------------- the runs
+# find_run <workflow> <event>: sets FOUND to the newest run's id for SHA on candidate, or empty; 1 when the list could not be read
+find_run() {
+  local out
+  FOUND=''
+  out=$(bounded 60 gh run list -R "$SLUG" --commit "$SHA" --event "$2" --limit 20 --json databaseId,workflowName,headBranch \
+    --jq "[.[] | select(.workflowName==\"$1\" and .headBranch==\"candidate\")][0].databaseId // empty" 2>>"$TMPD/gh.err") || return 1
+  case $out in *[!0-9]*) return 1 ;; esac
+  FOUND=$out
+}
+
+press_ci() {
+  local i=0
+  while ! find_run ci workflow_dispatch; do
+    i=$((i + 1))
+    [ "$i" -lt "$FIND_TRIES" ] || { say "== the list of ci runs could not be read: ci is not pressed"; return 0; }
+    sleep "$TICK"
+  done
+  if [ -n "$FOUND" ]; then
+    say "== a ci run for this commit exists already ($FOUND): not pressed again"
+    return 0
+  fi
+  say "== starting ci on candidate ($(date '+%H:%M:%S'))"
+  bounded 60 gh workflow run ci.yml --ref candidate -R "$SLUG" >"$TMPD/press.log" 2>&1 || say "== ci could not be started: $(head -n 3 "$TMPD/press.log" | tr '\n' ' ')"
+}
+
+WALK_ID='' CI_ID=''
+find_runs() {
+  local i=0
+  while :; do
+    [ -n "$WALK_ID" ] || { find_run walk push && WALK_ID=$FOUND; }
+    [ "$PART" = yes ] || [ -n "$CI_ID" ] || { find_run ci workflow_dispatch && CI_ID=$FOUND; }
+    [ -n "$WALK_ID" ] && { [ "$PART" = yes ] || [ -n "$CI_ID" ]; } && return 0
+    i=$((i + 1))
+    [ "$i" -lt "$FIND_TRIES" ] || return 0
+    say "== not every run is listed for this commit yet ($(date '+%H:%M:%S'), look $i of $FIND_TRIES)"
+    sleep "$TICK"
+  done
+}
+
+# run_ended <workflow>: whether its view file says completed
+run_ended() { [ "$(jq -r '.status // ""' "$TMPD/$1.view" 2>/dev/null)" = completed ]; }
+
+wait_runs() {
+  local start deadline wf id fails_walk=0 fails_ci=0 line pending fails
+  start=$(date +%s)
+  deadline=$((start + LIMIT))
+  say "== waiting for the runs: at most $((LIMIT / 60)) minutes, until $(clock "$deadline"); a line every ${TICK}s"
+  while :; do
+    pending=no
+    line=''
+    for wf in walk ci; do
+      if [ $wf = walk ]; then id=$WALK_ID fails=$fails_walk; else id=$CI_ID fails=$fails_ci; fi
+      [ -n "$id" ] || continue
+      run_ended $wf && continue
+      [ "$fails" -lt 5 ] || continue
+      if bounded 60 gh run view -R "$SLUG" "$id" --json status,conclusion,jobs >"$TMPD/$wf.tmp" 2>>"$TMPD/gh.err" &&
+        jq -e .status "$TMPD/$wf.tmp" >/dev/null 2>&1; then
+        mv "$TMPD/$wf.tmp" "$TMPD/$wf.view"
+        fails=0
+        line="$line $wf $(jq -r '"\(.status)/\(.conclusion // "-"), \([.jobs[] | select(.status=="completed")] | length) of \(.jobs | length) jobs done"' "$TMPD/$wf.view");"
+      else
+        fails=$((fails + 1))
+        line="$line $wf unread ($fails in a row);"
+      fi
+      if [ $wf = walk ]; then fails_walk=$fails; else fails_ci=$fails; fi
+      run_ended $wf || [ "$fails" -ge 5 ] || pending=yes
+    done
+    [ -z "$line" ] || say "== $(date '+%H:%M:%S')$line"
+    [ "$pending" = yes ] || return 0
+    [ "$(date +%s)" -lt "$deadline" ] || { say "== the runs were still going at the limit; GitHub goes on: ask again for the same commit to read them"; return 0; }
+    sleep "$TICK"
+  done
+}
+
+# fetch <run id> <artifact> <folder>: bound, a line after; 0 when files came
+fetch() {
+  say "== artifact $2: downloading ($(date '+%H:%M:%S'), at most 180 seconds)"
+  if bounded 180 gh run download -R "$SLUG" "$1" -n "$2" -D "$3" >>"$TMPD/gh.err" 2>&1 && [ -n "$(find "$3" -type f 2>/dev/null | head -n 1)" ]; then
+    return 0
+  fi
+  say "== artifact $2: not saved"
+  return 1
+}
+
+save_run() { # <workflow> <id>
+  local wf=$1 id=$2
+  bounded 60 gh run view -R "$SLUG" "$id" --json databaseId,headSha,headBranch,status,conclusion,createdAt,startedAt,updatedAt,url,jobs \
+    >"$CAND_OUT/$wf-jobs.json" 2>>"$TMPD/gh.err" || rm -f "$CAND_OUT/$wf-jobs.json"
+  if run_ended "$wf" && [ "$(jq -r .conclusion "$TMPD/$wf.view")" != success ]; then
+    say "== the failed steps' log of $wf: downloading ($(date '+%H:%M:%S'), at most 5 minutes)"
+    bounded 300 gh run view -R "$SLUG" "$id" --log-failed 2>>"$TMPD/gh.err" | mask12 >"$CAND_OUT/$wf-failed-steps.log" ||
+      say "== the failed steps' log of $wf could not be read"
+  fi
+}
+
+save() {
+  [ -z "$CI_ID" ] || save_run ci "$CI_ID"
+  [ -n "$WALK_ID" ] || return 0
+  save_run walk "$WALK_ID"
+  run_ended walk || return 0
+  fetch "$WALK_ID" walk-verdict "$CAND_OUT/walk-verdict" || true
+  bounded 300 gh run download -R "$SLUG" "$WALK_ID" --pattern 'walk-trace-*' -D "$CAND_OUT/traces" >>"$TMPD/gh.err" 2>&1 ||
+    say "== artifacts walk-trace-*: none saved (no test failed, or the download failed)"
+  if [ "$PART" = no ] && [ "$(jq -r .conclusion "$TMPD/walk.view")" = success ]; then
+    fetch "$WALK_ID" walk-bases "$CAND_OUT/walk-bases" || true
+  fi
+}
+
+# judge <workflow> <id>: sets R_TEXT (the verdict's line), R_RED (red jobs) and R_OK (yes only for a run that ended success,
+# read whole, for this commit, with every job but deploy a success and at least one step run)
+judge() {
+  local wf=$1 id=$2 f=$CAND_OUT/$1-jobs.json conc mins steps
+  R_OK=no R_RED=''
+  if [ -z "$id" ]; then R_TEXT="never listed"; return 0; fi
+  if ! run_ended "$wf"; then R_TEXT="run $id, not ended or unread"; return 0; fi
+  if ! jq -e '.jobs' "$f" >/dev/null 2>&1; then R_TEXT="run $id, its jobs unread"; return 0; fi
+  conc=$(jq -r '.conclusion // "unknown"' "$f")
+  mins=$(jq -r '[.jobs[] | select((.startedAt // "") != "" and (.startedAt | startswith("0001") | not)) | .startedAt | fromdate] as $s | [.jobs[] | select((.completedAt // "") != "" and (.completedAt | startswith("0001") | not)) | .completedAt | fromdate] as $e | if ($s | length) > 0 and ($e | length) > 0 then ((($e | max) - ($s | min)) / 60 * 10 | round / 10 | tostring) else "?" end' "$f" 2>/dev/null)
+  steps=$(jq '[.jobs[].steps // [] | length] | add // 0' "$f" 2>/dev/null)
+  R_RED=$(jq -r '[.jobs[] | select(.name != "deploy" and .conclusion != "success") | .name] | join(", ")' "$f" 2>/dev/null)
+  R_TEXT="run $id, $conc, ${mins:-?} min"
+  if [ "$(jq -r .headSha "$f")" != "$SHA" ]; then R_TEXT="run $id is not of this commit"; return 0; fi
+  if [ "${steps:-0}" = 0 ]; then R_TEXT="$R_TEXT, GitHub ran no step"; return 0; fi
+  [ "$conc" = success ] && [ -z "$R_RED" ] && R_OK=yes
+  return 0
+}
+
+verdict() {
+  local why='' walk_ok count n pat
+  judge walk "$WALK_ID"
+  walk_ok=$R_OK
+  result walk "$R_TEXT${R_RED:+; red jobs: $R_RED}"
+  [ "$R_OK" = yes ] || why="walk: $R_TEXT${R_RED:+; red jobs: $R_RED}"
+  if [ "$PART" = no ]; then
+    judge ci "$CI_ID"
+    result ci "$R_TEXT${R_RED:+; red jobs: $R_RED}"
+    [ "$R_OK" = yes ] || why="$why${why:+; }ci: $R_TEXT${R_RED:+; red jobs: $R_RED}"
+  else
+    result ci "not run (a part: the walk alone)"
+  fi
+  if [ "$walk_ok" = yes ] && [ ! -f "$CAND_OUT/walk-verdict/join.log" ]; then
+    why="$why${why:+; }the walk's verdict artifact could not be read"
+  fi
+  if [ "$walk_ok" = yes ] && [ "$PART" = no ]; then
+    if [ ! -f "$CAND_OUT/walk-bases/bases.sha256" ]; then
+      why="$why${why:+; }the walk's bases could not be read"
+    elif [ "$(cat "$CAND_OUT/walk-bases/run.txt" 2>/dev/null)" != "$SHA" ]; then
+      why="$why${why:+; }the walk's bases are not of this commit"
+    fi
+  fi
+  count=0
+  for pat in "$CAND_OUT/walk-verdict/join.log" "$CAND_OUT/walk-failed-steps.log" "$CAND_OUT/ci-failed-steps.log"; do
+    [ -f "$pat" ] || continue
+    n=$(grep -a -c -E "$SHAPES" "$pat" || true)
+    count=$((count + ${n:-0}))
+  done
+  if [ "$count" -gt 0 ]; then
+    say "== !!! POSSIBLE SECRET: $count line(s) in what was saved match a key shape; read them before sharing"
+  else
+    say "== secret search of what was saved: 0 matching lines"
+  fi
+  if [ -z "$why" ]; then
+    result green yes
+    say "== verdict: green"
+    return 0
+  fi
+  result why "$why"
+  say "== verdict: red: $why"
+  return 1
+}
+
+main() {
+  CAND_ROOT=${CAND_ROOT:-}
+  values
+  own_copy
+  : >"$CAND_RESULT" || refuse "cannot write $CAND_RESULT"
+  say "== candidate.sh pid $$"
+  local tool
+  for tool in gh jq perl; do command -v $tool >/dev/null 2>&1 || refuse "$tool is not installed"; done
+  TMPD=$(mktemp -d "${TMPDIR:-/tmp}/credo-candidate.XXXXXX") || refuse "cannot make a temp folder"
+  trap 'rm -rf "$TMPD"' EXIT
+  trap 'exit 143' TERM
+  # gh is run from a folder outside the repository, so it reads no repository's configuration
+  cd "$TMPD" || refuse "cannot enter $TMPD"
+  bounded 60 gh auth status >/dev/null 2>&1 || refuse "gh is not signed in (run: gh auth status)"
+  commit_rules
+  workflow_rule
+  secret_search
+  result commit "$SHA"
+  PART=no
+  g log -1 --format=%B "$SHA" >"$TMPD/msg" || refuse "the message of $SHA could not be read"
+  ! grep -a -q '^Walk-only: ' "$TMPD/msg" || PART=yes
+  result whole "$([ $PART = no ] && echo yes || echo no)"
+  mkdir -p "$CAND_OUT" || refuse "cannot make $CAND_OUT"
+
+  local there
+  there=$(bounded 60 gh api "repos/$SLUG/git/ref/heads/candidate" --jq .object.sha 2>>"$TMPD/gh.err") || there=''
+  if [ "$there" = "$SHA" ]; then
+    say "== candidate is $SHA already: nothing is pushed, its runs are read"
+  else
+    push_candidate
+    say "== pushed at $(date '+%H:%M:%S')"
+  fi
+  [ "$PART" = yes ] || press_ci
+  find_runs
+  wait_runs
+  save
+  verdict
+}
+main "$@"
