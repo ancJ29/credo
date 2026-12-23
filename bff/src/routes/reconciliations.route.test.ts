@@ -1952,3 +1952,116 @@ describe('A company that turned reconciling off', () => {
     expect(await d.listed()).toEqual([record]);
   });
 });
+
+describe('the close counts what is left after payments by hand', () => {
+  /** A day's end with a cashier who records payments, and the close's cash as the page would ask it. */
+  async function paidDay(options: Parameters<typeof dayEnd>[0] = {}) {
+    const d = await dayEnd(options);
+    const cashier = await d.w.t.staff('CASHIER', {
+      department: { 'orders.canView': true, 'prices.canView': true, 'payments.canEdit': true },
+    });
+    const pay = async (order: { record: { id: string } }, amount: number, id = newId()) => {
+      const reply = await cashier.call.send('POST', orderRoutes.payments(order.record.id), {
+        id,
+        amount,
+        day: DAY,
+        method: 'transfer',
+      });
+      expect(reply.statusCode).toBe(200);
+      return id;
+    };
+    const unpay = async (order: { record: { id: string } }, id: string) =>
+      expect(
+        (await cashier.call.send('POST', orderRoutes.paymentCancel(order.record.id, id), {}))
+          .statusCode,
+      ).toBe(200);
+    const taken = async (order: { record: { id: string } }) =>
+      (await d.w.storedOrder(order.record.id)).payments ?? [];
+    return { ...d, pay, unpay, taken };
+  }
+
+  it('closes a part-prepaid note for what is left and a whole-prepaid one for nothing, never past the order’s total', async () => {
+    const d = await paidDay();
+    const part = await d.deliver();
+    const whole = await d.deliver();
+    const total = part.request.record.total!;
+    await d.pay(part.order, total - 1000);
+    await d.pay(whole.order, total);
+
+    const body = await d.asked(d.tung, 1000);
+    expect(body.shown).toBe(1000);
+    const record = reconciliationSchema.parse((await d.close(d.tung, body)).json());
+
+    expect(record).toMatchObject({ toCollect: 1000, difference: 0 });
+    expect(record.requests.map(({ collect }) => collect)).toEqual([1000, 0]);
+    expect((await d.taken(part.order)).map(({ amount }) => amount)).toEqual([total - 1000, 1000]);
+    expect((await d.taken(whole.order)).map(({ amount }) => amount)).toEqual([total]);
+  });
+
+  it('pressed again records from the closed day’s own figures, never today’s notes: after a later payment and after a cancel', async () => {
+    const d = await paidDay();
+    const done = await d.deliver();
+    const total = done.request.record.total!;
+    const first = await d.pay(done.order, 1000);
+    const body = await d.asked(d.tung, total - 1000);
+    const closed = await d.close(d.tung, body);
+    expect(closed.statusCode).toBe(200);
+
+    // the payment by hand cancelled after the close: the closed day stands, the order reads what is left
+    await d.unpay(done.order, first);
+    const again = await d.close(d.tung, body);
+    expect(again.json()).toEqual(closed.json());
+    expect((await d.taken(done.order)).filter((one) => !one.cancelled)).toMatchObject([
+      { amount: total - 1000 },
+    ]);
+    expect((await d.w.requestDoc(done.request.record.id)).record.collect).toBe(total - 1000);
+
+    // a later payment moves no note and the press again adds nothing
+    await d.pay(done.order, 500);
+    expect((await d.close(d.tung, body)).statusCode).toBe(200);
+    expect(await d.taken(done.order)).toHaveLength(3);
+    expect((await d.w.requestDoc(done.request.record.id)).record.collect).toBe(total - 1000);
+  });
+
+  it('refuses a close whose sum a payment moved before the press, then closes with the new figures; a page that sends none is not compared', async () => {
+    const d = await paidDay();
+    const done = await d.deliver();
+    const total = done.request.record.total!;
+    const body = await d.asked(d.tung, total);
+    await d.pay(done.order, 1000);
+
+    const refused = await d.close(d.tung, body);
+
+    expect(refused.statusCode).toBe(409);
+    expect(await d.listed()).toEqual([]);
+    expect(await d.taken(done.order)).toHaveLength(1);
+    const { shown: _none, ...old } = body;
+    expect((await d.close(d.tung, old)).statusCode).toBe(200);
+    expect((await d.listed())[0]).toMatchObject({ toCollect: total - 1000, difference: 1000 });
+  });
+
+  it('refuses a close a payment lands in, between the cancels and the count or between the count and the record, then closes', async () => {
+    for (const when of ['count', 'record'] as const) {
+      const f = flaky();
+      const d = await paidDay({ wrap: f.wrap });
+      const done = await d.deliver();
+      const total = done.request.record.total!;
+      if (when === 'count') await d.sentTo();
+      const orders = d.w.t.keys.orders(DAY);
+      const body = await d.asked(d.tung, total);
+      f.at(when === 'count' ? 'after' : 'before', when === 'count' ? d.keys.deliveries : orders, () =>
+        d.pay(done.order, 1000),
+      );
+
+      const refused = await d.close(d.tung, body);
+      f.plan.afterPut = undefined;
+      f.plan.beforePut = undefined;
+
+      expect(refused.statusCode, when).toBe(409);
+      expect(await d.listed(), when).toEqual([]);
+      expect(await d.taken(done.order), when).toHaveLength(1);
+      const closed = await d.closed(d.tung, total - 1000);
+      expect(closed, when).toMatchObject({ toCollect: total - 1000, difference: 0 });
+    }
+  });
+});
