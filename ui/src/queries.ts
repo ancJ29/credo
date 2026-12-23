@@ -25,6 +25,7 @@ export function makeQueryClient() {
  * page makes puts its answer into the copy, and the copy is checked by its own rules. */
 const PEOPLE_READS: QueryKey[] = [
   ['employee-photo'],
+  ['own-photo'],
   ['employee-passkeys'],
   ['import-staff'],
   ['staff-setup'],

@@ -1428,12 +1428,23 @@ describe('the fake Api', () => {
     expect(await status(fake('').ownPassword())).toBe(401);
   });
 
-  it('The fake tells a person with no password as not held, with no date, until they set one', async () => {
+  it('The fake tells a person with no password as not held, refuses their change as the server does, and holds one once the root gives it', async () => {
     const none = DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0007')!;
-    const api = fake('', { client: `fake.session.${none.id}` });
+    const held: { client?: string } = { client: `fake.session.${none.id}` };
+    const api = fake('', held);
 
     expect(await api.ownPassword()).toEqual({ held: false, setAt: null });
-    await api.changePassword('Old-password-1!', 'New-password-2@');
+    expect(await api.changePassword('Old-password-1!', 'New-password-2@')).toEqual({
+      kind: 'wrong',
+    });
+    expect(await api.ownPassword()).toEqual({ held: false, setAt: null });
+    await expect(api.changePassword('Old-password-1!', 'short')).rejects.toMatchObject({
+      status: 400,
+    });
+
+    held.client = 'fake.session';
+    await api.setPassword(none.id, null);
+    held.client = `fake.session.${none.id}`;
     expect((await api.ownPassword()).held).toBe(true);
   });
 

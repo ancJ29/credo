@@ -12,7 +12,7 @@ import {
   type UserView,
 } from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
-import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
+import { Fragment, type ComponentProps, type ReactElement, Suspense, lazy, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
@@ -35,7 +35,7 @@ import { FirstSetupPage } from './pages/client/FirstSetupPage';
 import { StaffNamesPage } from './pages/client/StaffNamesPage';
 import { ListPage } from './pages/client/ListPage';
 import { lazyPage } from './lazyPage';
-import { type PageProps, refusal } from './page';
+import { type PageProps, refusal, useLoad } from './page';
 import { makeQueryClient } from './queries';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
 import { openCamera, readPlace, shrinkToProof } from './photo';
@@ -193,6 +193,18 @@ function CopiesAsk({
 }) {
   useCopiesAsk(page, onUser, onBuild);
   return null;
+}
+
+/** The frame of a signed-in person: the user's menu lists the password's page only where the person holds a password (the own password read, as the profile's), since that page asks for the current one. */
+function OwnShell({
+  page,
+  passwordPath,
+  ...rest
+}: ComponentProps<typeof Shell> & { page: PageProps; passwordPath: string }) {
+  const password = useLoad(['own-password'], () => page.api.ownPassword(), page);
+  return (
+    <Shell {...rest} passwordPath={password.data?.held === false ? undefined : passwordPath} />
+  );
 }
 
 /** What a person's kept lists are held by: their id, which a rename leaves and no other person shares; the
@@ -538,7 +550,8 @@ function ClientAppBody({
         <ErrorBoundary reloadOnly>
           {behind && <Refusal />}
           <CopiesAsk page={pageFor(user)} onUser={told(user)} onBuild={noteBuild} />
-          <Shell
+          <OwnShell
+            page={pageFor(user)}
             brand={brand}
             look={config}
             user={user.name}
@@ -561,7 +574,7 @@ function ClientAppBody({
                 </Suspense>
               </ErrorBoundary>
             </FirstSetupHold>
-          </Shell>
+          </OwnShell>
         </ErrorBoundary>
       ) : (
         <ErrorBoundary>

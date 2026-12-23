@@ -1326,7 +1326,7 @@ if [ "$where" = blank ]; then
   # root-owned file inside a kept folder stays root's and the unit cannot open it. The file (and any companion) takes
   # its folder's owner: root's in a folder just made (systemd then re-owns it), the user's in a kept one.
   for f in "$target" "$target-wal" "$target-shm"; do
-    if [ -e "$f" ]; then chown --reference="$dir" "$f"; fi
+    if [ -e "$f" ]; then chown -h --reference="$dir" "$f"; fi
   done
 elif [ -e "$db" ]; then
   chown --reference="$db" "$target"
@@ -1376,7 +1376,7 @@ if ! mountpoint -q "$mount"; then
   mount "$mount"
 fi
 mountpoint -q "$mount" || { echo "the records disk is not mounted at $mount" >&2; exit 1; }
-[ ! -e "$mount/c-storage.db" ] || { echo "the records disk already holds c-storage.db: this restore is for a disk without one" >&2; exit 1; }
+[ ! -e "$mount/c-storage.db" ] && [ ! -e "$mount/c-storage.db-wal" ] && [ ! -e "$mount/c-storage.db-shm" ] || { echo "the records disk already holds c-storage.db (or its -wal or -shm): this restore is for a disk without one" >&2; exit 1; }
 # On a replacement box no release has finished, so the address and the binary are still the release's .new files
 # (it sends them, then stops at the records step that refuses): fall back to them.
 envf=/etc/c-storage/copy.env
@@ -1395,7 +1395,7 @@ chmod 600 "$mount/c-storage.db"
 # as the log's restore: the file and its companions take the owner of the records folder (the disk's root), so a kept
 # folder that is the unit's user's does not leave a root-owned file that systemd's start would not re-own
 for f in "$mount/c-storage.db" "$mount/c-storage.db-wal" "$mount/c-storage.db-shm"; do
-  if [ -e "$f" ]; then chown --reference="$mount" "$f"; fi
+  if [ -e "$f" ]; then chown -h --reference="$mount" "$f"; fi
 done
 echo "restored=$mount/c-storage.db"
 REMOTE

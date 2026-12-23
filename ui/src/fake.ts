@@ -1195,6 +1195,9 @@ export function createFakeApi({
   const ownLists = new Map<string, Held[]>();
   /** When each person changed their password in this session, by handle. */
   const passwordSetAt = new Map<string, number>();
+  /** Whether the signed-in handle holds a password: the root, a person who set one, and the people held with one. A person who holds none is refused a change, as the server refuses it (it asks for the current one). */
+  const passwordHeld = (handle: string) =>
+    isRoot() || passwordSetAt.has(handle) || ready.has(handle.slice(STAFF_HANDLE.length));
   const ownList = (handle: string) => {
     let held = ownLists.get(handle);
     if (!held) {
@@ -3050,17 +3053,13 @@ export function createFakeApi({
 
     // What the signed-in person did, the last ten, read as the BFF reads them: their own actor, every
     // record's code kept (the page links only what they may open).
-    // The people are held with a password set a week before the data set's day; their own change sets now.
+    // The people who are ready are held with a password set a week before the data set's day, and their own change sets now; a person still without one reads none, and the root's `setPassword` gives one (the fake's change refuses them, as the server does).
     ownPassword: () =>
       call('ownPassword', () => {
         const handle = device.authId();
         if (!handle) throw signedOut();
         // A person with no password (a new one, before the first) reads none and no date.
-        const held =
-          isRoot() ||
-          passwordSetAt.has(handle) ||
-          ready.has(handle.slice(STAFF_HANDLE.length));
-        return held
+        return passwordHeld(handle)
           ? {
               held: true,
               setAt: passwordSetAt.get(handle) ?? Date.parse(`${DEMO_TODAY}T09:00:00Z`) - WEEK,
@@ -4517,6 +4516,8 @@ export function createFakeApi({
           const handle = device.authId();
           if (!handle) throw signedOut();
           if (!passwordIsValid(password)) throw new ApiError(400);
+          // As the server: a person who holds no password has none to give as the current one.
+          if (!passwordHeld(handle)) return { kind: 'wrong' as const };
           closeInviteOf(handle);
           passwordSetAt.set(handle, stamp());
           ownAct('employee.password');
