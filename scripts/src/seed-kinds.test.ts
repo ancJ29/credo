@@ -1,12 +1,14 @@
-import { PERMISSIONS, startingConfig } from '@credo/shared';
+import { baseSetup, PERMISSIONS, startingConfig } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { app, emptySetup, run, unit } from './seed-support';
 
 const [DEMO, CLOTH] = DEMO_KINDS;
 const EVERY_RIGHT = Object.fromEntries(PERMISSIONS.map((right) => [right, true]));
-/** A company as the console makes it: no department, every right ticked in the common layer. */
-const made = () => app({ setup: { ...emptySetup(), base: EVERY_RIGHT }, version: 'v1' });
+/** A company made before 2026-12-23: no department, every right ticked in the common layer. */
+const madeBefore = () => app({ setup: { ...emptySetup(), base: EVERY_RIGHT }, version: 'v1' });
+/** A company as the console makes it: the layer of `baseSetup`, recording payments off. */
+const made = () => app({ setup: { ...emptySetup(), base: baseSetup().base }, version: 'v1' });
 const KIND = ['--kind', 'cloth'];
 
 describe('seed: the settings area', () => {
@@ -145,12 +147,12 @@ describe('seed: the settings area', () => {
 describe('seed: the common rights (Quyền chung)', () => {
   const AREAS = [...KIND, '--areas', 'staff'];
 
-  it('are set to the kind’s where every right is still ticked, and a person given the driver’s department holds one right', async () => {
+  it('are set to the kind’s where they are a new company’s, and a person given the driver’s department holds one right', async () => {
     const state = made();
     const { status, out } = await run(state, {}, AREAS);
     expect(status).toBe(0);
     expect(out).toContain(
-      'setup: the common rights (Quyền chung) set to the kind’s (they ticked every right)',
+      'setup: the common rights (Quyền chung) set to the kind’s (they were as a new company starts)',
     );
     expect(state.setup.base).toEqual({ 'prices.canView': false });
     expect(state.setup.departments.map((one) => one.name)).toEqual(['Nhân viên', 'Giao hàng']);
@@ -166,8 +168,24 @@ describe('seed: the common rights (Quyền chung)', () => {
     expect(state.calls.filter((call) => call === 'PUT /api/staff-setup')).toHaveLength(1);
   });
 
+  it('are set to the kind’s where every right is still ticked (a company made before)', async () => {
+    const state = madeBefore();
+    const { out } = await run(state, {}, AREAS);
+    expect(out).toContain(
+      'setup: the common rights (Quyền chung) set to the kind’s (they were as a new company starts)',
+    );
+    expect(state.setup.base).toEqual({ 'prices.canView': false });
+  });
+
+  it('are set where a new company’s layer was saved as its ticked rights alone', async () => {
+    const { 'payments.canEdit': _payment, ...saved } = EVERY_RIGHT;
+    const state = app({ setup: { ...emptySetup(), base: saved }, version: 'v1' });
+    await run(state, {}, AREAS);
+    expect(state.setup.base).toEqual({ 'prices.canView': false });
+  });
+
   it('--check says it would set them and writes nothing', async () => {
-    const state = made();
+    const state = madeBefore();
     const { out } = await run(state, {}, [...AREAS, '--check']);
     expect(out).toContain('would set the common rights (Quyền chung) to the kind’s');
     expect(state.calls).not.toContain('PUT /api/staff-setup');
@@ -197,7 +215,7 @@ describe('seed: the common rights (Quyền chung)', () => {
     const { 'prices.canView': _price, 'payments.canEdit': _payment, ...older } = EVERY_RIGHT;
     const old = app({ setup: { ...full, base: older }, version: 'v1' });
     expect((await run(old, {}, AREAS)).out).toContain(
-      'setup: the common rights (Quyền chung) set to the kind’s (they ticked every right)',
+      'setup: the common rights (Quyền chung) set to the kind’s (they were as a new company starts)',
     );
     // a layer that lacks an older right is changed: left as it is
     const { 'orders.canView': _view, ...lacking } = EVERY_RIGHT;
