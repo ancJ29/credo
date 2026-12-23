@@ -7,10 +7,13 @@ import {
   gapOf,
   handedInSchema,
   type Language,
+  RECONCILE_OFF,
 } from '@credo/shared';
+import { Box } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useLocation, useParams } from 'react-router';
+import { ApiError } from '../../api';
 import { together, useCopy } from '../../copies';
 import { personWords, useCodesNow } from '../../codeNow';
 import { seesCollect } from '../../sees';
@@ -45,17 +48,40 @@ import { useStatusWords } from '../../flow';
  * under the page (another set of requests, or closed already); a failure that kept the cash is the save's. */
 type Answer = 'closed' | 'moved' | null;
 
-/** A driver's day where the company reconciles; elsewhere there is no such page, and its address goes to the day's notes list. */
+/** A driver's day where the company reconciles; elsewhere there is no such page, and its address goes to the day's notes list.
+ * A close refused because the switch went off under the open app reads the settings again, and the list then says why. */
 export function DriverDayPage(page: PageProps) {
   const { day = '' } = useParams();
-  if (page.reconciles === false) return <Navigate to={deliveriesAddress(day)} replace />;
-  return <DriverDay {...page} />;
+  const [refused, setRefused] = useState(false);
+  if (page.reconciles === false) {
+    const state = refused ? { reconcileOff: true } : undefined;
+    return <Navigate to={deliveriesAddress(day)} replace state={state} />;
+  }
+  const onOff = async () => {
+    setRefused(true);
+    await page.readSettings?.();
+  };
+  return <DriverDay {...page} onOff={onOff} />;
+}
+
+/** The one line of the day's list a person was sent to by a close refused `reconcile-off`; nothing on any other visit. */
+export function ReconcileOffLine() {
+  const { t } = useTranslation();
+  const state = useLocation().state as { reconcileOff?: boolean } | null;
+  if (!state?.reconcileOff) return null;
+  return (
+    <Box mb="md">
+      <FormMessage kind="warning">
+        {`${t('settings.reconcile.switch')}: ${t('settings.reconcile.off')}`}
+      </FormMessage>
+    </Box>
+  );
 }
 
 /** One driver's day, for the office to settle: the requests the driver delivered with the sum to
  * collect, those still waiting apart, the cash handed in and the difference at once. Close the day
  * asks first, then closes it for good; a closed day reads Closed, with who closed it. */
-function DriverDay(page: PageProps) {
+function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
   const { api } = page;
   const { day = '', driverId = '' } = useParams();
   const { t, i18n } = useTranslation();
@@ -113,7 +139,14 @@ function DriverDay(page: PageProps) {
 
   async function close(amount: number | undefined) {
     setAnswer(null);
-    const result = await run(() => api.closeDay(day, driverId, closeRequestFor(figures, amount)));
+    const result = await run(() =>
+      api
+        .closeDay(day, driverId, closeRequestFor(figures, amount))
+        .catch(async (error: unknown) => {
+          if (error instanceof ApiError && error.detail === RECONCILE_OFF) await page.onOff();
+          throw error;
+        }),
+    );
     setAsking(false);
     if (result === null) return;
     // Either way the day is read again before it is said: Closed, or the figures as they now are.

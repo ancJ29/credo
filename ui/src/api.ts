@@ -1825,7 +1825,8 @@ export function createApi({
     ): Promise<CloseDayResult> {
       const response = await send('POST', reconciliationRoutes.close(day, driverId), request);
       if (response.status === 409) return { kind: 'moved' };
-      if (!response.ok) throw new ApiError(response.status);
+      // The refusal keeps its mark: a company that stopped reconciling is said so.
+      if (!response.ok) throw await marked(response);
       return { kind: 'closed', reconciliation: await read(response, closedDaySchema) };
     },
 

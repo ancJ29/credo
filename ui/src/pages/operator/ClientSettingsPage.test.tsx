@@ -45,7 +45,7 @@ describe('a client’s Branding, set by the operator in its root’s place', () 
     expect((await nameField()).value).toBe(DEMO_CONFIG.name);
   });
 
-  it('draws no “Root” tag beside the title while the root may set all ten sections', async () => {
+  it('draws no “Root” tag beside the title while the root may set all eleven sections', async () => {
     const { api } = open();
 
     expect(

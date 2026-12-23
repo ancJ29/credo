@@ -8821,3 +8821,19 @@ describe('the fake Api’s reconcile switch', () => {
     expect(await status(api.closeDay(DEMO_TODAY, driver, asked))).toBe(400);
   });
 });
+
+describe('the fake Api’s company as it is made', () => {
+  it('starts with stock and reconciling off, as the server writes one, and keeps them on once its root turns them on', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+      firstSetup: 'open',
+    });
+    const made = await api.getConfig();
+    expect(made.config.stock).toBe(false);
+    expect(made.config.reconcile).toBe(false);
+
+    await api.saveConfig({ ...made.config, stock: true, reconcile: true }, made.version);
+    expect((await api.getConfig()).config).toMatchObject({ stock: true, reconcile: true });
+  });
+});

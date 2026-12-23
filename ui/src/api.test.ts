@@ -2741,6 +2741,13 @@ describe('the API client', () => {
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual(ask);
     });
 
+    it('keeps the mark of a close the server refused, so the page can tell a company that stopped reconciling', async () => {
+      const { api } = fake(json({ error: 'Bad request', details: 'reconcile-off' }, 400));
+      await expect(
+        api.closeDay(request.day, request.driver.id, { delivered: [], waiting: [] }),
+      ).rejects.toMatchObject({ status: 400, detail: 'reconcile-off' });
+    });
+
     it('delivers a request over the version read once its photo was sent (a 409 being a conflict, with the request as it is now; one that holds none is an error) and reads its photo’s address', async () => {
       const url = 'https://photos.example/a?sig=1';
       const { calls, api } = fake(

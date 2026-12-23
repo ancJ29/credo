@@ -163,7 +163,7 @@ describe('one company’s settings, for the operator', () => {
     expect((await row(words.settings.group.languages.name)).textContent).toContain(
       `${words.settings.summaryDefault.replace('{{name}}', LANGUAGE_NAMES.vi)}, ${LANGUAGE_NAMES.en}`,
     );
-    // the sections that save no settings of their own say their name alone (all ten set: no tag)
+    // the sections that save no settings of their own say their name alone (all eleven set: no tag)
     expect((await row(words.settings.group.staff.name)).textContent).toBe(
       words.settings.group.staff.name,
     );

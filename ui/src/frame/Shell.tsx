@@ -10,7 +10,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { IconChevronDown, IconLayoutGridAdd, IconMenu2, IconX } from '@tabler/icons-react';
-import { createContext, Fragment, type ReactNode, useCallback, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { Brand } from '../brand';
@@ -31,6 +31,7 @@ import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 import { useMatches } from '../useMatches';
 import { useIconSizes } from '../iconSizes';
 import { useTextScale } from '../textScale';
+import { useLent } from './useLent';
 import { type FrameLink, ownLinks } from './ownLinks';
 import { SHORT } from './shortWords';
 import { MenuSheet } from '../components/organisms/MenuSheet';
@@ -85,6 +86,8 @@ type Props = {
   onSignOut: () => void;
   /** Starts with the user's menu open, for a mock of it. */
   userMenuOpen?: boolean;
+  /** Told when the user's menu, or the phone's sheet of it, opens and closes. */
+  onUserMenu?: (open: boolean) => void;
   /** Starts with the language menu open, for a mock of it. */
   languageMenuOpen?: boolean;
   /** Where a person's own profile page is; the user's menu lists it first, and More lists it in place of the password and the passkeys, which the page holds. */
@@ -167,6 +170,7 @@ export function Shell({
   onLanguage,
   onSignOut,
   userMenuOpen,
+  onUserMenu,
   languageMenuOpen,
   profilePath,
   passwordPath,
@@ -209,20 +213,15 @@ export function Shell({
   const [textSize, setTextSize] = useTextSize();
   const press = useMatches(null, PRESS_QUERY);
   const [sheetOpen, setSheetOpen] = useState(!!userMenuOpen);
+  const openSheet = (open: boolean) => {
+    setSheetOpen(open);
+    onUserMenu?.(open);
+  };
   // A page that pins a foot of its own tells the frame while it is drawn, and a phone's bar is left out under it for as long.
-  const [feet, setFeet] = useState(0);
-  const lend = useCallback(() => {
-    setFeet((held) => held + 1);
-    return () => setFeet((held) => held - 1);
-  }, []);
-  const ownFoot = feet > 0;
+  const [ownFoot, lend] = useLent();
   // A record's page on a phone draws its own dock: the app bar and the bottom bar are left out under it for as long.
-  const [records, setRecords] = useState(0);
-  const lendRecord = useCallback(() => {
-    setRecords((held) => held + 1);
-    return () => setRecords((held) => held - 1);
-  }, []);
-  const bare = phone && records > 0;
+  const [recordOpen, lendRecord] = useLent();
+  const bare = phone && recordOpen;
   // A phone's header holds the mark alone: a long name would push the brand out.
   const userMark = (
     <>
@@ -326,7 +325,7 @@ export function Shell({
                   className={head(classes.user, 'user')}
                   aria-label={user}
                   aria-haspopup="dialog"
-                  onClick={() => setSheetOpen(true)}
+                  onClick={() => openSheet(true)}
                 >
                   {userMark}
                 </UnstyledButton>
@@ -335,6 +334,7 @@ export function Shell({
                   position="bottom-end"
                   withinPortal={false}
                   defaultOpened={userMenuOpen}
+                  onChange={onUserMenu}
                   classNames={{ dropdown: classes.dropdown }}
                 >
                   <Menu.Target>
@@ -378,7 +378,7 @@ export function Shell({
       {phone && (
         <MenuSheet
           opened={sheetOpen}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => openSheet(false)}
           title={user}
           acts={[
             ...links.flatMap(({ to, label }) => (to === undefined ? [] : [{ to, label }])),

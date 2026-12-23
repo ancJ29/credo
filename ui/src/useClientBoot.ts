@@ -156,6 +156,12 @@ export function useClientBoot({
   // Once at boot: a kept narrowing never read again would stay in the browser for good.
   useEffect(() => device.sweepLists(), [device]);
 
+  /** The settings read again, where a refusal says they moved under the open app; a read that fails leaves what is held. */
+  const readSettings = useCallback(
+    () => pageApi.getConfig().then(setDoc, () => undefined),
+    [pageApi],
+  );
+
   /** What the settings read found, taken in: the company open, or the screen of the address. */
   const settle = useCallback(
     (found: Found) => {
@@ -284,6 +290,7 @@ export function useClientBoot({
     qr,
     qrStatus,
     queries,
+    readSettings,
     retry,
     scanRemember,
     setAsked,

@@ -619,6 +619,40 @@ describe('the app', () => {
     );
   });
 
+  it('The own password is read only as the user menu opens, at each opening, and the password’s row waits for the answer', async () => {
+    let answer: (reply: { held: boolean; setAt: null }) => void = () => undefined;
+    const ownPassword = vi.fn(
+      () => new Promise<{ held: boolean; setAt: null }>((resolve) => (answer = resolve)),
+    );
+    setup({ ownPassword }, signedIn);
+
+    const user = await screen.findByRole('button', { name: 'root' });
+    await screen.findByRole('heading', { level: 2, name: words.nav.home });
+    expect(ownPassword).not.toHaveBeenCalled();
+    await userEvent.click(user);
+    await waitFor(() => expect(ownPassword).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('menuitem', { name: words.user.password })).toBeNull();
+
+    answer({ held: true, setAt: null });
+    expect(await screen.findByRole('menuitem', { name: words.user.password })).toBeTruthy();
+
+    await userEvent.click(user);
+    await userEvent.click(user);
+    await waitFor(() => expect(ownPassword).toHaveBeenCalledTimes(2));
+  });
+
+  it('The phone’s sheet reads the own password as it opens and offers the password once answered', async () => {
+    atWidth('phone');
+    const ownPassword = vi.fn(() => Promise.resolve({ held: true, setAt: null }));
+    setup({ ownPassword }, signedIn);
+
+    const user = await screen.findByRole('button', { name: 'root' });
+    expect(ownPassword).not.toHaveBeenCalled();
+    await userEvent.click(user);
+    expect(await screen.findByRole('link', { name: words.user.password })).toBeTruthy();
+    expect(ownPassword).toHaveBeenCalledTimes(1);
+  });
+
   it('At a PC the menu toggle’s state is kept on the device', async () => {
     const { device } = setup({}, signedIn);
     await screen.findByRole('heading', { level: 2, name: words.nav.home });
@@ -635,6 +669,7 @@ describe('the app', () => {
     setup({}, signedIn);
 
     await userEvent.click(await screen.findByRole('button', { name: 'root' }));
+    await screen.findByRole('menuitem', { name: words.user.password });
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       words.user.profile,
       words.user.password,

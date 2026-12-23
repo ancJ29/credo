@@ -565,6 +565,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Languages and the default one | the language row, every dictionary key, number and day formats | `ui/src/useClientBoot.ts` |
 | Prices required or optional (`prices`) | whether a price box is required, the first-choice ask; money shows where a price is typed and a sum only where every line is known; the person's right still decides who sees it | `ui/src/parts/PricesAsk.tsx`, `ui/src/sees.ts` |
 | Stock on or off (`stock`) | the product tick, the stock column, a product's figures, an order line's goods | `ui/src/parts/ProductStock.tsx`, `ui/src/parts/KindSheet.tsx` |
+| Reconciling on or off (`reconcile`) | the close of a driver's day and the closed days | `ui/src/pages/client/DriverDayPage.tsx` |
 | Which settings groups the company is shown (`shared/src/settings-shown.ts`) | the landing's rows and each group's page | `ui/src/companySections.ts`, `ui/src/settingsGroups.ts` |
 | The statuses map (`shared/src/flow-config.ts`, `shared/src/flow-setting.ts`) | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowEditor.tsx` |
 | The staff setup (departments, positions, which personal items, its own fields) | the staff list's columns, a person's page, the quick view, the add dialog, the import | `ui/src/sees.ts`, `ui/src/parts/staffTable.tsx` |
@@ -576,10 +577,10 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 product tick, the stock column, an order line's goods). The price setting only decides whether a price is required
 (`pricesRequired`); money shows where it was typed (the human, 2026-12-20: "some tenant don't want to share pricing
 information… easy to use config so they can disable pricing management right the first time"). A company's own value is a record's `extra`, never a column added to the code.
-**The baseline is every setting at its default** (a price or a stock that was never chosen counts as on; a new company starts with stock off); a setting moved from its default adds or removes what it names, and nothing else moves. **Where config cannot say a need at all, the tier above holds: that client's own page, at the human's call (C32); ask the human, never branch.**
+**The baseline is every setting at its default** (a price, stock or reconciling that was never chosen counts as on; a new company starts with stock and reconciling off); a setting moved from its default adds or removes what it names, and nothing else moves. **Where config cannot say a need at all, the tier above holds: that client's own page, at the human's call (C32); ask the human, never branch.**
 
 **How a screen reads them.** Settings reach a screen as `PageProps` (`ui/src/page.ts`), built by `ui/src/ClientApp.tsx` and
-`ui/src/useClientBoot.ts`; the readers are `pricesOn` and `stockOn` in `shared/src/config.ts`. A right is `can(page.user, '<area>.<right>')` from
+`ui/src/useClientBoot.ts`; the readers are `pricesOn`, `stockOn` and `reconcileOn` in `shared/src/config.ts`. A right is `can(page.user, '<area>.<right>')` from
 `shared/src/permissions.ts`, with the helpers of `ui/src/sees.ts`. A step's word, colour and icon come from `useStatusWords` in
 `ui/src/flow.ts`. Data is read through `useCopy` and `useLoad` (`ui/src/copies.ts`, `ui/src/queries.ts`), never a call of a screen's own.
 

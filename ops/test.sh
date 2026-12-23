@@ -2338,7 +2338,8 @@ log_restore_guard() { # <lib.sh> <restore.sh>
   need "$b" '^args=\(-o "\$target"\)$' "the log's restore does not write to its target"
   [ "$(grep -c -- '-o "\$db"' "$b")" = 0 ] || die "the log's restore writes to the live path"
   need "$b" 'systemctl is-active --quiet audit-backbone' "the log's restore onto an empty folder does not refuse a running log"
-  need "$b" '^  \[ ! -e "\$db" \] \|\| \{ echo "the log.s folder already holds audit-backbone.db' "the log's restore onto an empty folder does not refuse a folder that holds the file"
+  need "$b" '^  \[ ! -e "\$db" \] ' "the log's restore onto an empty folder does not refuse a folder that holds the file"
+  need "$b" '\[ ! -e "\$db-wal" \] && \[ ! -e "\$db-shm" \] \|\| \{ echo "the log.s folder already holds audit-backbone.db' "the log's restore onto an empty folder does not refuse a folder that holds a -wal or -shm journal no restore wrote"
   first_before "$b" 'systemctl is-active --quiet audit-backbone' '^"\$bin" restore' "the log is looked for after the restore has written"
   need "$b" '^  if \[ "\$free" -lt \$\(\(used \* 2\)\) \]; then$' "the log's restore does not look at the free space before it writes"
   first_before "$b" '^  if \[ "\$free" -lt ' '^"\$bin" restore' "the log's restore looks at the free space after it has written"
@@ -2353,6 +2354,9 @@ passes "the log's restore uses the log's own Litestream and the address the rele
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a log restore that writes to the live path is refused" "does not write to its target" \
   log_restore_guard "$(mutated lib-logrlive.sh '/^box_restore_log() {/,/^REMOTE$/s#^args=(-o "\$target")$#args=(-o "$db")#' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
+# shellcheck disable=SC2016 # sed programs, in single quotes
+refuses "  a log restore that leaves the -wal and -shm journals out of its refusal is refused" "-wal or -shm journal" \
+  log_restore_guard "$(mutated lib-logrwal.sh '/^box_restore_log() {/,/^REMOTE$/s# \&\& \[ ! -e "$db-wal" \] \&\& \[ ! -e "$db-shm" \]##' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a log restore from an address of its own is refused" "address the release wrote" \
   log_restore_guard "$(mutated lib-lograddr.sh '/^box_restore_log() {/,/^REMOTE$/s#"$COPY_URL"$#"s3://elsewhere/Box/activity"#' "$OPS_DIR/lib.sh")" "$OPS_DIR/restore.sh"
@@ -2372,7 +2376,7 @@ refuses "  a restore script that lets --log run onto the live file is refused" "
   log_restore_guard "$OPS_DIR/lib.sh" "$(mutated restore-loglive.sh '/^\[ "$LOG_FILE$ONTO_LIVE" != 11 \] || usage$/d' "$OPS_DIR/restore.sh")"
 # the box's script, run on a folder of the test's own with a Litestream that copies a file of the test's own: what it writes, prints and refuses
 # (systemctl and chown are the box's; the folders stand for /etc/audit-backbone, /opt/audit-backbone and /var/lib/private/audit-backbone)
-log_restore_run() { # <lib.sh> <folder> <at or -> <stamp> <new|blank> [live|none|running|noenv] → "<exit>|<its lines, joined>"
+log_restore_run() { # <lib.sh> <folder> <at or -> <stamp> <new|blank> [live|none|running|noenv|wal|shm] → "<exit>|<its lines, joined>"
   local lib=$1 dir=$2 at=$3 stamp=$4 where=$5 mode=${6:-live} rc=0 out
   rm -rf "${dir:?}"
   mkdir -p "$dir/bin" "$dir/etc" "$dir/opt" "$dir/data"
@@ -2395,13 +2399,14 @@ c.commit()
   case $mode in
     live) printf 'the live log' >"$dir/data/audit-backbone.db" ;;
     running) : >"$dir/running" ;;
+    wal | shm) printf 'a leftover journal' >"$dir/data/audit-backbone.db-$mode" ;;
     noenv)
       mv "$dir/etc/copy.env" "$dir/opt/copy.env.new"
       mv "$dir/opt/litestream" "$dir/opt/litestream.new"
       chmod 0644 "$dir/opt/litestream.new"
       ;;
   esac
-  if [ "$where" = blank ]; then rm -rf "$dir/data"; fi
+  if [ "$where" = blank ] && [ "$mode" != wal ] && [ "$mode" != shm ]; then rm -rf "$dir/data"; fi
   if [ "$where" = blank ] && [ "$mode" = live ]; then
     mkdir -p "$dir/data"
     printf 'the live log' >"$dir/data/audit-backbone.db"
@@ -2434,8 +2439,14 @@ check "  and a restore that leaves the file as root made it is caught" \
   "none" "$(lr_owner "$(mutated lib-logrown.sh '/^box_restore_log() {/,/^REMOTE$/s#chown -h --reference="$dir" "$f"#true#' "$OPS_DIR/lib.sh")" "$WORK/lro2")"
 lr4=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr4" - S4 blank live)
 check "  a folder that already holds audit-backbone.db is refused, and the file is left as it was" \
-  "1|the log's folder already holds audit-backbone.db: this restore is for a folder without one the live log" \
+  "1|the log's folder already holds audit-backbone.db (or its -wal or -shm): this restore is for a folder without one the live log" \
   "$lr4 $(cat "$WORK/lr4/data/audit-backbone.db")"
+for journal in wal shm; do
+  lrj=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr-$journal" - S7 blank "$journal")
+  check "  a folder that holds a leftover -$journal alone is refused, nothing restored and the journal left as it was" \
+    "1|the log's folder already holds audit-backbone.db (or its -wal or -shm): this restore is for a folder without one gone a leftover journal" \
+    "$lrj $([ -e "$WORK/lr-$journal/data/audit-backbone.db" ] && echo there || echo gone) $(cat "$WORK/lr-$journal/data/audit-backbone.db-$journal")"
+done
 lr5=$(log_restore_run "$OPS_DIR/lib.sh" "$WORK/lr5" - S5 blank running)
 check "  a log that is running is refused, and nothing is restored" \
   "1|the activity log is running: a restore onto an empty folder runs before its first start gone" \
