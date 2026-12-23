@@ -457,6 +457,14 @@ async function walk(page: Page, language: Language, width: number) {
     expect(page.locator('[data-preview="card"]')).toContainText(NEW_DESCRIPTION),
   );
   await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  // The capture's 1 px instant crosses the phone width, where SettingsSection draws another tree and
+  // an opened inner fold may come back shut; so each picture below is drawn with it shut, in every pass.
+  // (One tree at every width is a later, when the section's looks next change.)
+  const shutAdvanced = async (): Promise<void> => {
+    if ((await advanced.getAttribute('aria-expanded')) === 'true') await advanced.click();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  };
+  await shutAdvanced();
   await at('14-formatted-typed');
 
   // 15. Saved: the header shows the formatted name, read by the plain one.
@@ -464,6 +472,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true })).toBeVisible();
   await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
+  await shutAdvanced();
   await at('15-formatted-saved');
 
   // 21. The logo for the coloured header chosen: saved at once, and the header and the preview's
@@ -480,6 +489,7 @@ async function walk(page: Page, language: Language, width: number) {
   await inPreview(page, words, width, () =>
     expect(page.locator('[data-preview="header"] img')).toHaveAttribute('src', /logo-on-colour/),
   );
+  await shutAdvanced();
   await at('21-logo-on-colour');
 
   // 22. Both icons chosen: each made by the browser and saved at once; the fields and the preview's
@@ -523,6 +533,7 @@ async function walk(page: Page, language: Language, width: number) {
     'href',
     new RegExp(`/app-icon\\?v=${appTag}&size=192$`),
   );
+  await shutAdvanced();
   await at('22-icons');
 
   // 16. Signed out: the card shows the formatted name and the description. Signing in again
