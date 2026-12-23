@@ -1965,7 +1965,6 @@ export const en = {
       then: '{{kind}} moves to',
       free: 'You can move back and forth between steps {{steps}}.',
       and: 'and',
-      goes: 'Can move to: {{names}}',
       goesTo: 'Can move to',
       goesNone: 'No button moves it to another step',
     },

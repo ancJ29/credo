@@ -64,11 +64,12 @@ export function DriverDayPage(page: PageProps) {
   return <DriverDay {...page} onOff={onOff} />;
 }
 
-/** The one line of the day's list a person was sent to by a close refused `reconcile-off`; nothing on any other visit. */
-export function ReconcileOffLine() {
+/** The one line of the day's list a person was sent to by a close refused `reconcile-off`, while the company's Đối soát
+ * reads off (the address's history keeps the refusal past a reload and Back); nothing on any other visit. */
+export function ReconcileOffLine({ reconciles }: Pick<PageProps, 'reconciles'>) {
   const { t } = useTranslation();
   const state = useLocation().state as { reconcileOff?: boolean } | null;
-  if (!state?.reconcileOff) return null;
+  if (reconciles !== false || !state?.reconcileOff) return null;
   return (
     <Box mb="md">
       <FormMessage kind="warning">

@@ -204,15 +204,6 @@ export function FlowPath({
     </>
   );
 
-  const goes = (step: FlowStep) =>
-    fill !== undefined || step.goes === null ? null : (
-      <Text {...TYPE.caption}>
-        {step.goes.length === 0
-          ? t('flow.path.goesNone')
-          : t('flow.path.goes', { names: step.goes.map((to) => nameIn(kind, to)).join(', ') })}
-      </Text>
-    );
-
   // the steps a step leads to: the company's ways from it, and the forward steps its stage's buttons land on; never an exit
   const everyStep = [...steps, ...exits];
   const targets = (step: FlowStep) => {
@@ -282,6 +273,12 @@ export function FlowPath({
     );
   };
 
+  // said where a stage has a way missing and the step leads nowhere; where it leads somewhere, `to`'s marks say it
+  const nowhere = (step: FlowStep) =>
+    fill !== undefined || step.goes === null || targets(step).length > 0 ? null : (
+      <Text {...TYPE.caption}>{t('flow.path.goesNone')}</Text>
+    );
+
   const one = (step: FlowStep, last: boolean, apart = false) => {
     const panel = fill?.panel(step) ?? null;
     const after = fill?.after(step) ?? null;
@@ -332,7 +329,7 @@ export function FlowPath({
               {how(step)}
               {to(step)}
               {does(step)}
-              {goes(step)}
+              {nowhere(step)}
               {panel}
             </div>
           </div>

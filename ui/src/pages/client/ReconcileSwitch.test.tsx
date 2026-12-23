@@ -162,6 +162,31 @@ describe('The root turns reconciling off and on again in Cài đặt › Đối 
     expect(off.api.closedDaysCopy).not.toHaveBeenCalled();
   });
 
+  it('the line of a refused close, kept in the address’s history, is drawn only while reconciling reads off', async () => {
+    atWidth('wide');
+    openApp('/deliveries', {
+      language: 'vi',
+      beside: (
+        <>
+          <Link to="/settings/reconcile">settings</Link>
+          <Link to="/deliveries" state={{ reconcileOff: true }}>
+            kept
+          </Link>
+        </>
+      ),
+    });
+    await card(TUNG.name);
+
+    // on: a reload or Back brings the state again, and nothing is said of it
+    await press('kept');
+    await card(TUNG.name);
+    expect(screen.queryByText(offLine)).toBeNull();
+
+    await turn();
+    await press('kept');
+    expect(await screen.findByText(offLine)).toBeTruthy();
+  }, 30_000);
+
   it('a close refused because reconciling went off under the open app reads the settings again, goes to the day’s list and says why', async () => {
     atWidth('wide');
     const drawn = openApp(`/deliveries/${DEMO_TODAY}/drivers/${TUNG.id}`, { language: 'vi' });

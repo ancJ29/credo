@@ -465,7 +465,7 @@ function ClientAppBody({
       order: <OrderPage {...props} />,
       deliveries: (
         <>
-          <ReconcileOffLine />
+          <ReconcileOffLine reconciles={props.reconciles} />
           <DeliveriesPage {...props} />
         </>
       ),

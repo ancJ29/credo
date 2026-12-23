@@ -34,6 +34,13 @@ const stepItem = (list: HTMLElement, name: string) => {
   return found!;
 };
 const stepOf = (list: HTMLElement, name: string) => within(stepItem(list, name));
+/** The names in the marks a step draws after “Chuyển được sang”; none where it draws no marks. */
+const marksOf = (item: HTMLElement) => {
+  const label = within(item).queryByText(flow.path.goesTo);
+  return label === null
+    ? []
+    : [...label.parentElement!.querySelectorAll('[data-status]')].map((one) => one.textContent);
+};
 /** A badge's ground, the tint of its colour's fixed values (the design's table), as the badge writes it. */
 const tintOf = (colour: FlowColour) => `--badge-bg: ${flowTone(colour)!.tint}`;
 
@@ -253,9 +260,7 @@ describe('FlowView', () => {
     ).toBeNull();
     expect(stepOf(orders, 'Đã giao').getByText(/Tự động, khi/).textContent).toContain('“Đã giao”');
     // the four steps of one stage each lead to the next one only; the last leads nowhere
-    expect(
-      stepOf(orders, 'Có hàng').getByText(`${flow.path.goes.replace('{{names}}', 'Đã gửi')}`),
-    ).toBeTruthy();
+    expect(marksOf(stepItem(orders, 'Có hàng'))).toEqual(['Đã gửi']);
     expect(stepOf(orders, 'Đã gửi').getByText(flow.path.goesNone)).toBeTruthy();
   });
 
@@ -309,10 +314,26 @@ describe('FlowView', () => {
     draw(<FlowView config={limited} />, 'vi');
     expect(screen.queryByText(new RegExp(flow.path.free.replace('{{steps}}', '2.*')))).toBeNull();
     const prepared = stepOf(pathOf('order'), 'Đã soạn hàng');
-    expect(
-      prepared.getByText(new RegExp(`^${flow.path.goes.replace('{{names}}', '')}`)),
-    ).toBeTruthy();
+    expect(prepared.getByText(flow.path.goesTo)).toBeTruthy();
     expect(prepared.queryByText(/Đã xác nhận/)).toBeNull();
+  });
+
+  it('flow-goes: a step says “Chuyển được sang” once, with its marks, at every width; a step with no way says so instead', () => {
+    for (const width of ['wide', 'rows', 'phone'] as const) {
+      atWidth(width);
+      const { unmount } = draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+      for (const item of within(pathOf('order')).getAllByRole('listitem')) {
+        const said = item.textContent?.split(flow.path.goesTo).length;
+        expect(said, `${width} ${item.textContent}`).toBeLessThanOrEqual(2);
+      }
+      const way = stepItem(pathOf('order'), 'Có hàng');
+      expect(way.textContent?.split(flow.path.goesTo), width).toHaveLength(2);
+      expect(within(way).queryByText(flow.path.goesNone), width).toBeNull();
+      const last = stepItem(pathOf('order'), 'Đã gửi');
+      expect(within(last).getByText(flow.path.goesNone), width).toBeTruthy();
+      expect(marksOf(last), width).toEqual([]);
+      unmount();
+    }
   });
 
   it('flow-ux#6: a step that no press moves anywhere says so', () => {
@@ -529,5 +550,32 @@ describe('FlowPath', () => {
         request: { deliver: dictionary.myDeliveries.send, cancel: dictionary.orders.cancelRequest },
       });
     }
+  });
+
+  it('flow-goes: a step whose button lands further on, in a stage with no way of the company’s, says where it goes and not also that no button moves it', () => {
+    const toy: FlowKinds = {
+      parcel: {
+        starts: ['packed'],
+        ends: ['sent'],
+        stands: { packed: null, sent: null },
+        buttons: { post: { from: ['packed'], to: 'sent' } },
+        link: { kind: 'parcel', idOf: () => null, live: () => false },
+      },
+    };
+    const config = {
+      kinds: {
+        parcel: {
+          statuses: [{ key: 'checked', stage: 'packed', word: { vi: 'checked', en: 'checked' } }],
+          moves: [],
+        },
+      },
+      rules: [],
+    };
+    draw(<FlowPath kind="parcel" kinds={toy} config={config} />, 'vi');
+    const list = screen.getByRole('list', { name: 'parcel' });
+    expect(marksOf(stepItem(list, 'packed'))).toEqual(['sent']);
+    expect(within(stepItem(list, 'packed')).queryByText(flow.path.goesNone)).toBeNull();
+    // the company’s own step has no way at all
+    expect(within(stepItem(list, 'checked')).getByText(flow.path.goesNone)).toBeTruthy();
   });
 });
