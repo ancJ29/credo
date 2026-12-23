@@ -1,5 +1,8 @@
 import {
   type ActivityEntry,
+  type CStorageClient,
+  CStorageError,
+  deliveryRoutes,
   newFiledId,
   orderRoutes,
   savedOrderSchema,
@@ -9,7 +12,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { DAY, logTo, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
+import { DAY, deliverWithPhoto, logTo, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -202,5 +205,196 @@ describe('A payment cancelled', () => {
     expect((await cancel(one.id, { reason: '  ' })).statusCode).toBe(400);
     expect((await cancel(one.id, {}, w.office.call)).statusCode).toBe(403);
     expect((await w.storedOrder(sent.record.id)).payments?.[0]).not.toHaveProperty('cancelled');
+  });
+});
+
+/** A client whose writes a plan fails or whose first write of a key has another act land just before it. */
+function flaky() {
+  const plan: {
+    on?: (key: string) => 'throw' | null;
+    beforePut?: (key: string) => Promise<void>;
+  } = {};
+  const wrap = (client: CStorageClient): CStorageClient => ({
+    ...client,
+    async putRecords(writes) {
+      for (const { key } of writes) await plan.beforePut?.(key);
+      if (writes.some(({ key }) => plan.on?.(key) === 'throw')) {
+        throw new CStorageError(503, 'down');
+      }
+      return await client.putRecords(writes);
+    },
+  });
+  return { plan, wrap };
+}
+
+/** A cashier's tenant with two drivers who sign in, and what an order given in parts takes: 10 cement, 2 sand,
+ * 950.000 and 640.000. */
+async function driven(options: Parameters<typeof ordersTenant>[1] = {}) {
+  const w = await ordersTenant(cs, options);
+  const cashier = await w.t.staff('CASHIER', {
+    department: { ...OFFICE_RIGHTS, 'payments.canEdit': true },
+  });
+  const tung = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+  const nam = await w.t.staff('DRV-T', { department: { 'deliveries.canDeliver': true } });
+  const pay = (id: string, amount: number, paymentId = newId()) =>
+    cashier.call.send('POST', orderRoutes.payments(id), {
+      id: paymentId,
+      amount,
+      day: DAY,
+      method: 'transfer',
+    });
+  const unpay = (id: string, paymentId: string) =>
+    cashier.call.send('POST', orderRoutes.paymentCancel(id, paymentId), {});
+  const note = async (id: string) => (await w.requestDoc(id)).record;
+  const deliver = async (id: string, driver = tung) => {
+    const held = await w.requestDoc(id, driver.call);
+    expect((await deliverWithPhoto(driver.call, id, held.v)).statusCode).toBe(200);
+  };
+  /** A confirmed order with no delivery yet. */
+  const unsent = async () => {
+    const draft = await w.made();
+    return w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v }),
+    );
+  };
+  /** The order given to a driver, the lines asked or the whole rest. */
+  const give = async (id: string, driver = tung, over: object = {}) => {
+    const { v } = await w.read(DAY, id);
+    return w.orderDoc(
+      await w.office.call.send(
+        'POST',
+        orderRoutes.send(id),
+        w.sendBody({ v, record: { day: DAY } }, driver, over),
+      ),
+    ).record.request!.id;
+  };
+  const cementOnly = { lines: [{ productId: w.ids.cement, quantity: 10 }] };
+  return { w, cashier, tung, nam, pay, unpay, note, deliver, unsent, give, cementOnly };
+}
+
+describe('What a payment leaves a driver to collect', () => {
+  it('lowers a later give by what was taken before it, and none where nothing was taken', async () => {
+    const d = await driven();
+    const plain = await d.unsent();
+    const nothing = await d.note(await d.give(plain.record.id));
+    expect(nothing).not.toHaveProperty('collect');
+
+    const order = await d.unsent();
+    expect((await d.pay(order.record.id, 590_000)).statusCode).toBe(200);
+    const id = await d.give(order.record.id);
+
+    expect(await d.note(id)).toMatchObject({ total: 1_590_000, collect: 1_000_000 });
+  });
+
+  it('lowers the waiting note in the payment’s own write, to nothing when paid whole, and a cancel brings it back', async () => {
+    const d = await driven();
+    const order = await d.unsent();
+    const id = await d.give(order.record.id);
+    const before = await d.w.requestDoc(id);
+    const first = newId();
+
+    await d.pay(order.record.id, 590_000, first);
+    expect(await d.note(id)).toMatchObject({ collect: 1_000_000 });
+    expect((await d.w.requestDoc(id)).v).not.toBe(before.v);
+    // pressed again: nothing more moves
+    const held = await d.w.requestDoc(id);
+    expect((await d.pay(order.record.id, 590_000, first)).statusCode).toBe(200);
+    expect((await d.w.requestDoc(id)).v).toBe(held.v);
+
+    const second = newId();
+    await d.pay(order.record.id, 1_000_000, second);
+    expect(await d.note(id)).toMatchObject({ collect: 0 });
+
+    await d.unpay(order.record.id, second);
+    expect(await d.note(id)).toMatchObject({ collect: 1_000_000 });
+    await d.unpay(order.record.id, first);
+    expect(await d.note(id)).not.toHaveProperty('collect');
+  });
+
+  it('lowers a delivered note that no one has closed, so the driver hands in less', async () => {
+    const d = await driven();
+    const order = await d.unsent();
+    const id = await d.give(order.record.id);
+    await d.deliver(id);
+
+    await d.pay(order.record.id, 590_000);
+
+    expect(await d.note(id)).toMatchObject({ state: 'delivered', collect: 1_000_000 });
+  });
+
+  it('keeps the money of a cancelled delivery for the next give, the cancelled note as it was', async () => {
+    const d = await driven();
+    const order = await d.unsent();
+    const id = await d.give(order.record.id);
+    await d.pay(order.record.id, 590_000);
+    const held = await d.w.requestDoc(id);
+    expect(
+      (
+        await d.w.office.call.send('POST', deliveryRoutes.cancel(id), {
+          version: held.v,
+          reason: 'đổi ý',
+        })
+      ).statusCode,
+    ).toBe(200);
+
+    const again = await d.give(order.record.id, d.nam);
+
+    expect(await d.note(again)).toMatchObject({ collect: 1_000_000 });
+    expect((await d.note(id)).collect).toBe(1_000_000);
+  });
+
+  it('shares over two deliveries on two days with two drivers, the goods already received first', async () => {
+    const d = await driven();
+    const order = await d.unsent();
+    const { id } = order.record;
+    const first = await d.give(id, d.tung, d.cementOnly);
+    await d.pay(id, 500_000);
+    expect(await d.note(first)).toMatchObject({ total: 950_000, collect: 450_000 });
+    await d.deliver(first);
+    const second = await d.give(id, d.nam, { day: addDays(DAY, 1) });
+    expect(await d.note(second)).not.toHaveProperty('collect');
+
+    const more = newId();
+    await d.pay(id, 700_000, more);
+    expect(await d.note(first)).toMatchObject({ collect: 0 });
+    expect(await d.note(second)).toMatchObject({ total: 640_000, collect: 390_000 });
+
+    // cancelled: the newest is raised first, then the one before
+    await d.unpay(id, more);
+    expect(await d.note(second)).not.toHaveProperty('collect');
+    expect(await d.note(first)).toMatchObject({ collect: 450_000 });
+  });
+
+  it('writes the order and its notes together or neither', async () => {
+    const f = flaky();
+    const d = await driven({ wrap: f.wrap });
+    const order = await d.unsent();
+    const id = await d.give(order.record.id);
+    f.plan.on = (key) => (key === d.w.t.keys.deliveries(DAY) ? 'throw' : null);
+
+    const reply = await d.pay(order.record.id, 590_000);
+    f.plan.on = undefined;
+
+    expect(reply.statusCode).toBe(503);
+    expect(await d.note(id)).not.toHaveProperty('collect');
+    expect(await d.w.storedOrder(order.record.id)).not.toHaveProperty('payments');
+  });
+
+  it('refuses with a 409 where the order was given meanwhile, to a note of a day it did not read', async () => {
+    const f = flaky();
+    const d = await driven({ wrap: f.wrap });
+    const order = await d.unsent();
+    let given: string | undefined;
+    f.plan.beforePut = async (key) => {
+      if (given !== undefined || key !== d.w.t.keys.orders(DAY)) return;
+      given = '';
+      given = await d.give(order.record.id);
+    };
+
+    const reply = await d.pay(order.record.id, 590_000);
+
+    expect(reply.statusCode).toBe(409);
+    expect(await d.note(given!)).not.toHaveProperty('collect');
+    expect(await d.w.storedOrder(order.record.id)).not.toHaveProperty('payments');
   });
 });

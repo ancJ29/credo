@@ -3,11 +3,13 @@ import {
   type DeliveryRequest,
   madeDaysFor,
   madeOn,
+  type Order,
   recordKeys,
   REQUEST_KIND,
   serverDay,
   storedDeliveriesSchema,
 } from '@credo/shared';
+import { closedDayOf } from './closed-days';
 import type { TenantStorage } from './records';
 import { READ_TOGETHER, readWhole, type Whole, type WholeList } from './whole';
 
@@ -27,6 +29,32 @@ export async function findRequest(storage: TenantStorage, id: string) {
   if (day === null) return undefined;
   const { records } = await readWhole(storage, deliveriesOf(day));
   return records.find(({ record }) => record.id === id);
+}
+
+/** The delivery notes an order names: the parts delivered and the live one, each once. */
+export const noteIdsOf = (order: Pick<Order, 'delivered' | 'request'>) => [
+  ...new Set([
+    ...(order.delivered ?? []).map(({ id }) => id),
+    ...(order.request ? [order.request.id] : []),
+  ]),
+];
+
+/** An order's delivery notes read now, what a payment or a give shares the money over: the made-days of their lists, the
+ * notes, and the ids a closed day names (read for the delivered ones alone, only they can be closed). A link that says
+ * no day names no note. */
+export async function notesOf(storage: TenantStorage, order: Pick<Order, 'delivered' | 'request'>) {
+  const ids = noteIdsOf(order);
+  const days = [...new Set(ids.flatMap((id) => madeOn(id) ?? []))];
+  const lists = await Promise.all(days.map((day) => readWhole(storage, deliveriesOf(day))));
+  const notes = lists
+    .flatMap(({ records }) => records.map(({ record }) => record))
+    .filter((one) => ids.includes(one.id));
+  const closed = new Set<string>();
+  for (const note of notes.filter((one) => one.state === 'delivered')) {
+    const day = await closedDayOf(storage, note.day, note.driver.id);
+    if (day?.requests.some(({ id }) => id === note.id)) closed.add(note.id);
+  }
+  return { days, notes, closed };
 }
 
 /** The newest day a delivery may have been made on, as the server reads it: its own date and one day (a

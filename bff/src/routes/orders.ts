@@ -45,6 +45,9 @@ import {
   sendOrderRequestSchema,
   withPlace,
   serverDay,
+  byHandOf,
+  freeOf,
+  withToCollect,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -52,7 +55,7 @@ import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
-import { findRequest } from '../records/deliveries';
+import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
 import { readPricesRequired } from '../records/config';
 import { readFlow } from '../records/flow';
@@ -400,6 +403,12 @@ export function registerOrderRoutes(
     }
     // the status the order stands at as it is given, which a part delivered brings it back to
     const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, flow, 'order', order);
+    // What was taken by hand and no earlier part holds lowers what this one has to collect; read after the order,
+    // which the write holds at this version, and only where something was taken by hand.
+    const free =
+      byHandOf(order) > 0
+        ? await notesOf(storage, order).then(({ notes, closed }) => freeOf(order, notes, closed))
+        : 0;
     // a give keeps goods that were asked back as they stand: they count again only once the warehouse receives them
     const { dropped: _dropped, ...rest } = order;
     // The order and its request are one write: both stand, or neither, and a list moved since is read
@@ -420,7 +429,7 @@ export function registerOrderRoutes(
         }
         // The request's number is drawn here, from the list as this try read it: a list moved by another
         // confirm is read again and the number drawn again.
-        const made: DeliveryRequest = {
+        const whole: DeliveryRequest = {
           id: body.id,
           number: dayCode(
             numbering,
@@ -439,6 +448,7 @@ export function registerOrderRoutes(
           ...(order.note === undefined ? {} : { note: order.note }),
           extra: {},
         };
+        const made = withToCollect(whole, (whole.total ?? 0) - free);
         const link = {
           id: made.id,
           number: made.number,
