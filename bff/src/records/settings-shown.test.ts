@@ -13,6 +13,7 @@ const SHOWN = {
   customers: true,
   orders: false,
   deliveries: true,
+  reconcile: true,
   products: true,
   prices: false,
   stock: false,

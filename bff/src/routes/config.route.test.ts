@@ -518,6 +518,23 @@ describe('A change to a group the company is not shown is refused, whoever sends
     expect(configDocSchema.parse(read.json()).shown?.stock).toBe(true);
   });
 
+  it('reconcile-toggle#2: refuses a changed reconcile switch while Đối soát is hidden, passes it as stored, and saves it where the section is shown', async () => {
+    const t = await hidden({ reconcile: false });
+
+    const refused = await t.save({ ...company, reconcile: false }, t.first.version);
+
+    expect(refused.statusCode).toBe(403);
+    const asStored = await t.save({ ...company, name: 'Renamed' }, t.first.version);
+    expect(asStored.statusCode).toBe(200);
+    expect(configDocSchema.parse(asStored.json()).config.reconcile).toBeUndefined();
+    const opened = await hidden({ reconcile: true });
+    const saved = await opened.save({ ...company, reconcile: false }, opened.first.version);
+    expect(saved.statusCode).toBe(200);
+    expect(configDocSchema.parse(saved.json()).config.reconcile).toBe(false);
+    const read = await opened.app.inject({ method: 'GET', url: '/api/config' });
+    expect(configDocSchema.parse(read.json()).shown?.reconcile).toBe(true);
+  });
+
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {
     const t = await hidden({ languages: false });
 

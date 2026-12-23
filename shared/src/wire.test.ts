@@ -137,19 +137,21 @@ describe('the wire contract', () => {
       customers: false,
       orders: false,
       deliveries: true,
+      reconcile: true,
       products: false,
       prices: false,
       stock: true,
       flow: true,
     };
     expect(configDocSchema.parse({ config, version: 'tag', shown }).shown).toEqual(shown);
-    // A reply that names three sections reads with the other seven closed.
+    // A reply that names three sections reads with the other eight closed.
     const three = { branding: false, languages: true, staff: true };
     expect(configDocSchema.parse({ config, version: 'tag', shown: three }).shown).toEqual({
       ...three,
       customers: false,
       orders: false,
       deliveries: false,
+      reconcile: false,
       products: false,
       prices: false,
       stock: false,

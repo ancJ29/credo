@@ -10,6 +10,7 @@ import {
   madeOn,
   type Order,
   type Reconciliation,
+  RECONCILE_OFF,
   reconciliationRoutes,
   sameIds,
   stamped,
@@ -22,6 +23,7 @@ import type { Entry } from '../audit';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { newId } from '../ids';
 import { closedDayOf, closedDaysOf } from '../records/closed-days';
+import { readReconcileOn } from '../records/config';
 import { deliveriesFor, deliveriesOf, latestMadeDay, waitingToCancel } from '../records/deliveries';
 import { readFlow } from '../records/flow';
 import { type Actor, actorOf } from '../records/actor';
@@ -159,6 +161,9 @@ export function registerReconciliationRoutes(
       const { driverId } = paramsOf(request);
       if (!idSchema.safeParse(driverId).success) throw notFound();
       const { storage } = request;
+      // A company that turned reconciling off closes no day: nothing is read or written.
+      if (!(await readReconcileOn(storage)))
+        throw new HttpError(400, 'Bad request', { details: RECONCILE_OFF });
       // The closer is read before the write: a person whose record has gone since the sign-in closes nothing.
       const closer = await actorOf(request);
       /** What the day holds for the driver, as a 409 shows it to the page. */

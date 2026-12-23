@@ -55,6 +55,9 @@ export const closerSchema = z.strictObject({
   name: nameSchema,
 });
 
+/** Why a close is refused for a company that turned reconciling off (`reconcileOn`). */
+export const RECONCILE_OFF = 'reconcile-off';
+
 /** A driver's day closed, one a driver a day, final; its `id` is the driver's, the record's place in the
  * day's list of closed days: the delivered requests it covers, what they
  * were to collect, the cash handed in and the difference (handed in minus to collect, below 0 short,

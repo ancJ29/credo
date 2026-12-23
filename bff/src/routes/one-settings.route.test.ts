@@ -337,7 +337,7 @@ describe('The calls open to anyone name their fields one by one and carry no oth
     ]);
     const doc = configDocSchema.parse(page.json());
     expect(doc.config).toEqual(startingConfig('Acme'));
-    // The part was stored with three answers: each section added since reads as closed, and all ten are named.
+    // The part was stored with three answers: each section added since reads as closed, and all eleven are named.
     expect(page.json<{ shown: object }>().shown).toEqual({
       branding: true,
       languages: true,
@@ -345,6 +345,7 @@ describe('The calls open to anyone name their fields one by one and carry no oth
       customers: false,
       orders: false,
       deliveries: false,
+      reconcile: false,
       products: false,
       prices: false,
       stock: false,

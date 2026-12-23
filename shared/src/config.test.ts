@@ -21,6 +21,7 @@ import {
   pricesOn,
   STARTING_SETTINGS,
   STARTING_SHOWN,
+  reconcileOn,
   stockOn,
   startingConfig,
   CREDO_COLOUR,
@@ -184,22 +185,23 @@ describe('the company’s pictures', () => {
 });
 
 describe('The groups of its Settings a company is shown', () => {
-  const nine = [
+  const eleven = [
     'branding',
     'languages',
     'staff',
     'customers',
     'orders',
     'deliveries',
+    'reconcile',
     'products',
     'prices',
     'stock',
     'flow',
   ];
 
-  it('name the ten sections, and all are shown where none were saved', () => {
-    expect([...SHOWN_GROUPS]).toEqual(nine);
-    expect(Object.keys(ALL_SHOWN)).toEqual(nine);
+  it('name the eleven sections, and all are shown where none were saved', () => {
+    expect([...SHOWN_GROUPS]).toEqual(eleven);
+    expect(Object.keys(ALL_SHOWN)).toEqual(eleven);
     expect(Object.values(ALL_SHOWN).every(Boolean)).toBe(true);
     expect(settingsShownOf()).toEqual(ALL_SHOWN);
     expect(settingsShownOf(null)).toEqual(ALL_SHOWN);
@@ -208,7 +210,7 @@ describe('The groups of its Settings a company is shown', () => {
   });
 
   it('start a new company with Branding alone', () => {
-    expect(Object.keys(STARTING_SHOWN)).toEqual(nine);
+    expect(Object.keys(STARTING_SHOWN)).toEqual(eleven);
     expect(Object.entries(STARTING_SHOWN).filter(([, on]) => on)).toEqual([['branding', true]]);
   });
 
@@ -221,7 +223,7 @@ describe('The groups of its Settings a company is shown', () => {
     expect(settingsShownSchema.parse(before)).toEqual(after);
     expect(storedOf(settingsShownSchema).parse(before)).toEqual(after);
     expect(settingsShownSchema.parse({})).toEqual(
-      Object.fromEntries(nine.map((group) => [group, false])),
+      Object.fromEntries(eleven.map((group) => [group, false])),
     );
   });
 });
@@ -247,6 +249,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
     expect(GROUP_FIELDS.stock).toEqual(['stock']);
+    expect(GROUP_FIELDS.reconcile).toEqual(['reconcile']);
     expect(GROUP_FIELDS.flow).toEqual([]);
   });
 
@@ -265,6 +268,7 @@ describe('A save that changes a group the company is not shown', () => {
       'markLetters',
       'prices',
       'stock',
+      'reconcile',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(
@@ -278,6 +282,7 @@ describe('A save that changes a group the company is not shown', () => {
         ...GROUP_FIELDS.products,
         ...GROUP_FIELDS.prices,
         ...GROUP_FIELDS.stock,
+        ...GROUP_FIELDS.reconcile,
         ...GROUP_FIELDS.flow,
       ].sort(),
     ).toEqual([...grouped].sort());
@@ -334,6 +339,31 @@ describe('stock', () => {
     expect(changesHiddenGroup(noStock, stored, { ...stored, stock: false })).toBe(true);
     expect(changesHiddenGroup(noStock, stored, { ...stored })).toBe(false);
     expect(changesHiddenGroup(noStock, stored, { ...stored, prices: false })).toBe(false);
+  });
+});
+
+describe('reconcile', () => {
+  const base = startingConfig('Acme');
+  const noReconcile = { ...ALL_SHOWN, reconcile: false };
+  const stored = { ...base, reconcile: true };
+
+  it('reconcile-toggle#3: reads the switch as on until the company chose off: absent is on', () => {
+    expect(base).not.toHaveProperty('reconcile');
+    expect(reconcileOn(base)).toBe(true);
+    expect(reconcileOn({ ...base, reconcile: true })).toBe(true);
+    expect(reconcileOn({ ...base, reconcile: false })).toBe(false);
+    expect(tenantConfigSchema.safeParse({ ...base, reconcile: false }).data?.reconcile).toBe(false);
+    expect(tenantConfigSchema.safeParse({ ...base, reconcile: 'no' }).success).toBe(false);
+    // a company made from now on keeps it on too
+    expect(STARTING_SETTINGS).not.toHaveProperty('reconcile');
+    expect(STARTING_SHOWN.reconcile).toBe(false);
+    expect(ALL_SHOWN.reconcile).toBe(true);
+  });
+
+  it('refuses the switch changed while Đối soát is closed, and passes it as stored', () => {
+    expect(changesHiddenGroup(noReconcile, stored, { ...stored, reconcile: false })).toBe(true);
+    expect(changesHiddenGroup(noReconcile, stored, { ...stored })).toBe(false);
+    expect(changesHiddenGroup(noReconcile, stored, { ...stored, prices: false })).toBe(false);
   });
 });
 
