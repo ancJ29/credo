@@ -12,6 +12,7 @@ import {
   type StaffUnit,
   type StaffSetup,
   addEmployeeReplySchema,
+  baseSetup,
 } from '@credo/shared';
 import type { DemoPerson, DemoUnit } from '@credo/shared/demo-kinds';
 import { holdsOwn, ownLine } from './seed-own';
@@ -38,18 +39,22 @@ const LEFT_OUT: Record<Left, string> = {
  * name them, so it may lack them and still be the starting layer. */
 const LATER_RIGHTS: readonly string[] = ['prices.canView', 'payments.canEdit'];
 
-/** Whether a company's common rights (Quyền chung) are still the starting layer: what a new company is made with ticks every
- * right, and the settings page stores a layer as its ticked rights alone, so a layer is untouched only where it ticks every
- * right of `PERMISSIONS`; the rights of `LATER_RIGHTS` may be missing (an older company), and no other. */
+/** Whether a layer ticks every right of `PERMISSIONS`, as a company made before 2026-12-23 started: the rights of
+ * `LATER_RIGHTS` may be missing (an older company), and no other. */
 const ticksEverything = (base: Record<string, boolean | undefined>) =>
   PERMISSIONS.every(
     (right) => base[right] === true || (LATER_RIGHTS.includes(right) && base[right] === undefined),
   );
 
+/** Whether a company's common rights (Quyền chung) are still a starting layer, the earlier one (every right) or the one a
+ * company is made with now (`baseSetup`); the settings page stores a layer as its ticked rights alone. */
+const isStartingLayer = (base: Record<string, boolean | undefined>) =>
+  ticksEverything(base) || sameLayer(base, baseSetup().base!);
+
 /**
  * The staff area of `pnpm seed`: adds the kind's departments, positions and people to the company
  * the run is signed in to, and only what the company does not hold: the company's common rights (Quyền chung), set to
- * the kind's where every right is still ticked (a person given no department would hold them all), left as they are
+ * the kind's where they are still a starting layer (a person given no department would hold nearly every right), left as they are
  * where somebody changed them (said in one line); a department or position
  * missing by name, a person missing by code (a code the app says is taken, by a person who left, counts as held), and only where
  * the company's people are the kind's own: a company holding a person the kind does not name keeps its own, and none of the
@@ -84,7 +89,7 @@ export async function seedStaff({
   const fresh = (part: 'departments' | 'positions') =>
     kind.staff[part].filter((unit) => unitLink(setup[part], unit.name) === undefined);
   const [newDepartments, newPositions] = [fresh('departments'), fresh('positions')];
-  const emptied = setup.base !== undefined && ticksEverything(setup.base);
+  const emptied = setup.base !== undefined && isStartingLayer(setup.base);
   if (setup.base !== undefined && !emptied && !sameLayer(setup.base, kind.staff.base)) {
     out('setup: the common rights (Quyền chung) were changed by the company; left as they are');
   }
@@ -112,7 +117,9 @@ export async function seedStaff({
     );
     setup = saved.setup;
     if (emptied)
-      out('setup: the common rights (Quyền chung) set to the kind’s (they ticked every right)');
+      out(
+        'setup: the common rights (Quyền chung) set to the kind’s (they were as a new company starts)',
+      );
     for (const unit of newDepartments) out(`setup: added the department ${unit.name}`);
     for (const unit of newPositions) out(`setup: added the position ${unit.name}`);
   }

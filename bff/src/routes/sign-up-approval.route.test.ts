@@ -1,5 +1,5 @@
 import {
-  PERMISSIONS,
+  baseSetup,
   STARTING_SHOWN,
   STARTING_SWITCHES,
   staffSetupSchema,
@@ -194,11 +194,11 @@ describe('an approval makes the company with a first password made by the rule, 
     );
     const root = (await t.client.getRecord(keys.user('root')))?.data as { passwordHash: string };
     expect(await verifyPassword(password, root.passwordHash)).toBe(true);
-    // The company starts with the layer every person has, every right ticked, and no department.
+    // The company starts with the layer every person has, payments off, and no department.
     const group = staffSetupSchema.parse((await partOf(t.client, line.id, 'staff-setup'))?.record);
     expect(group.departments).toEqual([]);
     expect(group.positions).toEqual([]);
-    expect(group.base).toEqual(Object.fromEntries(PERMISSIONS.map((right) => [right, true])));
+    expect(group.base).toEqual(baseSetup().base);
     // The picture of a person is on, the rest of the switches off.
     expect((await partOf(t.client, line.id, 'staff-switches'))?.record).toEqual(STARTING_SWITCHES);
     // Its root may set Branding alone, as a company the console makes.

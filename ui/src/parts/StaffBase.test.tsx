@@ -19,6 +19,9 @@ const save = () => screen.getByRole('button', { name: words.settings.save });
 const ORDERS = words.permissions.orders_canView;
 const CUSTOMERS = words.permissions.customers_canView;
 const STAFF = words.permissions.staff_canView;
+const PAYMENTS = words.permissions.payments_canEdit;
+/** The boxes of a form left unticked. */
+const unticked = (boxes: HTMLInputElement[]) => boxes.filter((box) => !box.checked);
 
 /** The page once the setup is read. */
 const ready = async () => {
@@ -41,7 +44,7 @@ const dotted = (box: HTMLElement) =>
 const company = { empty: true, noStaff: true, language: 'vi' } as const;
 
 describe('Settings › Staff, where the company holds the layer everybody has', () => {
-  it('draws it first, as one closed row that opens the same boxes, every right ticked', async () => {
+  it('draws it first, as one closed row that opens the same boxes, every right ticked but recording payments', async () => {
     openApp(PATH, company);
     await ready();
 
@@ -55,7 +58,7 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     const ticks = base.getAllByRole<HTMLInputElement>('checkbox');
     // every right of the catalogue, and the tick before each box of more than one right
     expect(ticks).toHaveLength(RIGHT_TICKS);
-    expect(ticks.every((box) => box.checked)).toBe(true);
+    expect(unticked(ticks)).toEqual([tick(base, PAYMENTS)]);
     // the layer has nothing above it: no dot, no key
     expect(base.queryByText(words.permissions.differsBase)).toBeNull();
   });
@@ -74,7 +77,9 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
       const sent = api.saveStaffSetup.mock.calls[0]?.[0];
       expect(sent?.base).toEqual(
         Object.fromEntries(
-          PERMISSIONS.filter((id) => id !== 'orders.canView').map((id) => [id, true]),
+          PERMISSIONS.filter((id) => id !== 'orders.canView' && id !== 'payments.canEdit').map(
+            (id) => [id, true],
+          ),
         ),
       );
       expect(sent?.departments).toEqual([]);
@@ -155,7 +160,9 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     await ready();
     await user.click(screen.getByRole('button', { name: words.setup.add }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
-    expect(fresh.getAllByRole<HTMLInputElement>('checkbox').every((box) => box.checked)).toBe(true);
+    expect(unticked(fresh.getAllByRole<HTMLInputElement>('checkbox'))).toEqual([
+      tick(fresh, PAYMENTS),
+    ]);
     await user.click(tick(await opened(words.setup.baseRow), STAFF));
     expect(tick(await opened(words.setup.newDepartment), STAFF).checked).toBe(false);
     await user.click(tick(await opened(words.setup.baseRow), STAFF));

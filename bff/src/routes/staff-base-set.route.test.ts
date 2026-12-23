@@ -33,7 +33,7 @@ const unit = (name: string, permissions: PermissionLayer = {}) => ({
 });
 const without = (id: (typeof PERMISSIONS)[number]) => ({ ...ALL, [id]: false });
 
-/** A company made as the operator makes one: the layer stored, every right ticked, no department. */
+/** A company made as the operator makes one: the starting layer stored, no department. */
 async function newCompany() {
   const t = await staffTenant(cs);
   const setup = baseSetup();
@@ -83,7 +83,7 @@ describe('Only who may save the setup today may change the layer', () => {
     );
     const reply = await saveAs(t, { base: without('orders.canView') }, colleague.call);
     expect(reply.statusCode).toBe(403);
-    expect((await stored(t)).base).toEqual(ALL);
+    expect((await stored(t)).base).toEqual(baseSetup().base);
   });
 
   it('lets credo’s operator change a client’s layer on its page, and nobody signed out', async () => {
@@ -105,7 +105,7 @@ describe('Only who may save the setup today may change the layer', () => {
         payload: body,
       });
     expect((await put({})).statusCode).toBe(401);
-    expect((await stored(t)).base).toEqual(ALL);
+    expect((await stored(t)).base).toEqual(baseSetup().base);
     const done = await put(withAuth(op.authId));
     expect(done.statusCode).toBe(200);
     expect(clientStaffSetupReplySchema.parse(done.json()).setup.base).toEqual(
