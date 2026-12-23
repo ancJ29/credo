@@ -161,7 +161,7 @@ const PASSKEY_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[]
   'operator-passkeys:pk-5-link-dead': (w) => [`alert: ${w.passkey.dead}`],
   'operator-passkeys:pk-6-sign-in-ended': (w) => [
     `dialog: ${w.passkey.endedTitle}`,
-    `dialog: ${w.passkey.endedText}`,
+    `form: ${w.passkey.endedText}`,
     `button: ${w.passkey.endedButton}`,
   ],
 };

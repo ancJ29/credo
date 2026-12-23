@@ -55,4 +55,22 @@ describe('ChoiceCard', () => {
     );
     expect(screen.getByRole('radio', { name: 'Not offered' })).toHaveProperty('disabled', true);
   });
+
+  it('draws its words at 14 px given small, and at 16 px left out', () => {
+    render(
+      <MantineProvider env="test">
+        <Radio.Group aria-label="Sizes" value="a" onChange={() => undefined}>
+          <ChoiceCard value="a" on small>
+            Short line
+          </ChoiceCard>
+          <ChoiceCard value="b" on={false}>
+            Long line
+          </ChoiceCard>
+        </Radio.Group>
+      </MantineProvider>,
+    );
+    const size = (text: string) => screen.getByText(text).getAttribute('style');
+    expect(size('Short line')).toContain('--mantine-font-size-sm');
+    expect(size('Long line')).toContain('--mantine-font-size-md');
+  });
 });

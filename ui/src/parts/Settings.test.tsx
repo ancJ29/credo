@@ -54,8 +54,8 @@ const checked = () =>
   screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.checked);
 
 const save = () => screen.getByRole('button', { name: words.save });
-/** A picture field by its label: the block the label, the picture and the buttons sit in. */
-const field = (label: string) => screen.getByText(label).parentElement!.parentElement!;
+/** A picture tile by its label: the row the picture, the label, the buttons and the message sit in. */
+const field = (label: string) => screen.getByText(label).parentElement!;
 
 describe('Settings under another screen’s head', () => {
   const head = {

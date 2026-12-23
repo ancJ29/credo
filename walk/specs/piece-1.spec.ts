@@ -152,9 +152,9 @@ const refuseSignUp = (request: APIRequestContext) =>
 const linked = async (page: Page, rel: string) =>
   (await page.locator(`head link[rel="${rel}"]`).getAttribute('href'))!;
 
-/** A picture field of the settings page by its label: the label's box (`FieldLabel` in the tile's name) and the tile above it. */
+/** A picture field of the settings page by its label: the label's own tile (the label's parent: each picture is a tile of its own). */
 const fieldOf = (page: Page, label: string) =>
-  page.getByText(label, { exact: true }).locator('xpath=../..');
+  page.getByText(label, { exact: true }).locator('xpath=..');
 
 /** Settings opened the way a person does at this width: the side menu on a PC and a tablet, "more" in the bar of a phone, whose menu is the bar. `menuOpened` says the walk has already opened the side menu on this page (nothing closes it: the app keeps it open across pages, and the walk never reloads), so the header's button must offer to hide it; the first press of Settings says it has not (a tablet starts closed, a PC open). */
 async function openSettings(
@@ -372,6 +372,9 @@ async function walk(page: Page, language: Language, width: number) {
   ).toHaveCount(0);
   await at('27-settings-position');
 
+  // The position's step (a phone's full screen) is shut with its "Done" before the bar's "More" is pressed.
+  await leaveStep(page, words.parts.done);
+
   // 28. Statuses and rules: the order's and the delivery request's paths, read; nothing is edited.
   await openGroup(page, words, width, 'flow');
   await expect(page.getByRole('list', { name: words.flow.kind.order, exact: true })).toBeVisible();
@@ -441,13 +444,27 @@ async function walk(page: Page, language: Language, width: number) {
   // 14. The formatted name and the description typed: their preview, and the preview's header and
   // card, show them before the save.
   await unfold(page, words.settings.identity);
-  await page.getByRole('button', { name: words.settings.formattedNameAdvanced }).click();
+  // The fold is pressed only where it is shut (a press on an open one would shut it, and a fill would
+  // pass while it closes, in its 200 ms exit); it is read open before the first fill and again after the
+  // last, so a fold that shuts while a person types stays red.
+  const advanced = page.getByRole('button', { name: words.settings.formattedNameAdvanced });
+  if ((await advanced.getAttribute('aria-expanded')) !== 'true') await advanced.click();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
   await page.getByLabel(words.settings.formattedName, { exact: true }).fill(NEW_FORMATTED);
   await page.getByLabel(words.settings.description, { exact: true }).fill(NEW_DESCRIPTION);
   await page.getByRole('heading', { level: 2 }).click();
   await inPreview(page, words, width, () =>
     expect(page.locator('[data-preview="card"]')).toContainText(NEW_DESCRIPTION),
   );
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  // The capture's 1 px instant crosses the phone width, where SettingsSection draws another tree and
+  // an opened inner fold may come back shut; so each picture below is drawn with it shut, in every pass.
+  // (One tree at every width is a later, when the section's looks next change.)
+  const shutAdvanced = async (): Promise<void> => {
+    if ((await advanced.getAttribute('aria-expanded')) === 'true') await advanced.click();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  };
+  await shutAdvanced();
   await at('14-formatted-typed');
 
   // 15. Saved: the header shows the formatted name, read by the plain one.
@@ -455,6 +472,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('status')).toHaveText(branded);
   await expect(page.getByRole('heading', { level: 1, name: NEW_NAME, exact: true })).toBeVisible();
   await expect(page.locator('header [aria-hidden="true"] b')).toBeVisible();
+  await shutAdvanced();
   await at('15-formatted-saved');
 
   // 21. The logo for the coloured header chosen: saved at once, and the header and the preview's
@@ -471,6 +489,7 @@ async function walk(page: Page, language: Language, width: number) {
   await inPreview(page, words, width, () =>
     expect(page.locator('[data-preview="header"] img')).toHaveAttribute('src', /logo-on-colour/),
   );
+  await shutAdvanced();
   await at('21-logo-on-colour');
 
   // 22. Both icons chosen: each made by the browser and saved at once; the fields and the preview's
@@ -514,6 +533,7 @@ async function walk(page: Page, language: Language, width: number) {
     'href',
     new RegExp(`/app-icon\\?v=${appTag}&size=192$`),
   );
+  await shutAdvanced();
   await at('22-icons');
 
   // 16. Signed out: the card shows the formatted name and the description. Signing in again
