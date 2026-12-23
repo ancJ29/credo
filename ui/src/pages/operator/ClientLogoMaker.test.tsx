@@ -46,7 +46,7 @@ describe('the logo maker on a client’s Branding in the console', () => {
     expect(api.setClientPicture.mock.calls[0][2]).toBe(svgUrl(set.logo));
     expect(api.setClientPicture.mock.calls[2][2]).toBe(pngOfSide(64));
     expect(api.setClientPicture.mock.calls[3][4]).toBe(pngOfSide(192));
-    const field = (await screen.findByText(words.logoOnColour)).parentElement!.parentElement!;
+    const field = (await screen.findByText(words.logoOnColour)).parentElement!;
     expect(field.querySelector('img')!.getAttribute('src')).toBe(svgUrl(set.onColour));
   });
 

@@ -74,13 +74,11 @@ describe('a customer’s addresses: the main one with its map link, and the othe
     expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  it('leaves the address card out for a customer with no address, with no link', async () => {
+  it('draws the address card with its empty line for a customer with no address, with no link', async () => {
     open(({ address: _a, mapUrl: _m, addresses: _l, ...rest }) => rest);
     await heading();
 
-    expect(
-      screen.queryByRole('heading', { level: 3, name: words.lists.customers.address }),
-    ).toBeNull();
+    expect(addressCard().getByText(words.person.nothingYet)).toBeTruthy();
     expect(screen.queryByRole('link', { name: words.places.view })).toBeNull();
   });
 

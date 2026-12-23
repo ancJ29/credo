@@ -110,8 +110,7 @@ describe('a client’s Branding, set by the operator in its root’s place', () 
 
   it('saves a logo at once through the operator’s call, and the tile says it is saved', async () => {
     const { api } = open();
-    const logo = (await screen.findByText(words.settings.logoOnColour)).parentElement!
-      .parentElement!;
+    const logo = (await screen.findByText(words.settings.logoOnColour)).parentElement!;
     const content = '<svg xmlns="http://www.w3.org/2000/svg"/>';
     const file = new File([content], 'light.svg', { type: 'image/svg+xml' });
 

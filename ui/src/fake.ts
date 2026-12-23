@@ -3057,9 +3057,7 @@ export function createFakeApi({
         if (!handle) throw signedOut();
         // A person with no password (a new one, before the first) reads none and no date.
         const held =
-          isRoot() ||
-          passwordSetAt.has(handle) ||
-          ready.has(handle.slice(STAFF_HANDLE.length));
+          isRoot() || passwordSetAt.has(handle) || ready.has(handle.slice(STAFF_HANDLE.length));
         return held
           ? {
               held: true,

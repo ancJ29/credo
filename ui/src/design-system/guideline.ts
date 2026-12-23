@@ -4697,6 +4697,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'A choice that is not on offer: its words dimmed, its circle greyed, and a press does nothing. Left out, the card is as it was.',
         },
+        {
+          prop: 'small',
+          is: 'meaning',
+          line: 'A short line that holds figures and stays on one line on a phone: its words at 14 px. Left out, the card is as it was.',
+        },
       ],
       decides: [
         { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
@@ -4710,6 +4715,7 @@ export const GUIDELINE: {
           line: 'Two cards, the first framed in the brand’s colour on a pale ground.',
         },
         { name: 'Long words', line: 'A long answer wraps inside its card and the card grows.' },
+        { name: 'Small words', line: 'Two cards with a short line at 14 px, each on one line.' },
         {
           name: 'One not offered',
           line: 'The second card dimmed, and a press on it does nothing.',

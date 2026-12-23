@@ -562,6 +562,7 @@ describe('the app', () => {
 
     atWidth('phone');
     setup(alone, signedIn, '/settings');
+    await userEvent.click(await screen.findByRole('button', { name: words.settings.identity }));
     await screen.findByLabelText(labelled(words.settings.name));
     expect(main().getByRole('link', { name: words.nav.more }).getAttribute('href')).toBe('/more');
   });
