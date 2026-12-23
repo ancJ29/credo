@@ -89,17 +89,17 @@ function SegmentedPick() {
 }
 
 /** The question's two cards, in the order form's place choice and the prices question: one is chosen, a press moves the choice. */
-function ChoiceCards({ long, off }: { long?: boolean; off?: boolean }) {
+function ChoiceCards({ long, off, small }: { long?: boolean; off?: boolean; small?: boolean }) {
   const { t } = useTranslation();
   const [value, setValue] = useState<string | null>('yes');
   const words = long ? t('orders.placeNew').repeat(6) : t('orders.placeNew');
   return (
     <Radio.Group aria-label={t('orders.place')} value={value} onChange={setValue}>
       <Stack gap={6}>
-        <ChoiceCard value="yes" on={value === 'yes'}>
+        <ChoiceCard value="yes" on={value === 'yes'} small={small}>
           {t('orders.placeNew')}
         </ChoiceCard>
-        <ChoiceCard value="no" on={value === 'no'} disabled={off}>
+        <ChoiceCard value="no" on={value === 'no'} disabled={off} small={small}>
           {words}
         </ChoiceCard>
       </Stack>
@@ -107,9 +107,10 @@ function ChoiceCards({ long, off }: { long?: boolean; off?: boolean }) {
   );
 }
 
-/** The choice cards: the first chosen, the other not; and a long word that wraps inside the card. */
+/** The choice cards: the first chosen, the other not; a long word that wraps inside the card, and small words. */
 export const ChoiceCardStates: { name: string; node: ReactNode }[] = [
   { name: 'One chosen', node: <ChoiceCards /> },
   { name: 'Long words', node: <ChoiceCards long /> },
+  { name: 'Small words', node: <ChoiceCards small /> },
   { name: 'One not offered', node: <ChoiceCards off /> },
 ];
