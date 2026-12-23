@@ -8,8 +8,8 @@
 # /tmp/claude-<uid>/test-run.lock and logs/ are never read or written. The ticks are one second (QUEUE_TICK, QUEUE_POLL).
 # Every process it starts ends inside it: each runner is stopped or ends by itself, the stand-in gates' sleeps end with
 # their group, and the end checks that none is left. ops/test.sh runs it as one section; it also runs alone.
-# Expected length: about 170 seconds, 245 checks (measured 2026-12-23 in the sandbox; about 100 before the candidate cases).
-# CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds; CQ_TEST_ONLY=candidate the candidate cases, about 90.
+# Expected length: about 180 seconds, 274 checks (measured 2026-12-23 in the sandbox; about 100 before the candidate cases).
+# CQ_TEST_ONLY=demo runs the demo watcher cases alone, about 20 seconds; CQ_TEST_ONLY=candidate the candidate cases, about 130.
 # shellcheck disable=SC2012,SC2030,SC2031,SC2059 # file names the test itself made; the subshells set their own queue folder; put's format is the test's own
 set -uo pipefail
 OPS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -254,7 +254,20 @@ PS
 REAL_GIT=$(xcrun -f git 2>/dev/null || command -v git)
 cat >"$T/bin/git" <<GIT
 #!/bin/sh
-case " \$* " in *" push "*) ;; *) exec "$REAL_GIT" "\$@" ;; esac
+case " \$* " in
+  *" push "*) ;;
+  *" ls-tree "*walk/specs*)
+    [ -f "$T/lands-race" ] || exec "$REAL_GIT" "\$@"
+    wt=\$(cat "$T/lands-race")
+    rm -f "$T/lands-race"
+    "$REAL_GIT" "\$@"
+    echo x >"\$wt/raced.txt"
+    "$REAL_GIT" -C "\$wt" add raced.txt
+    "$REAL_GIT" -C "\$wt" commit -q -m "made while the sums were read"
+    exit 0
+    ;;
+  *) exec "$REAL_GIT" "\$@" ;;
+esac
 gd='' last=''
 for a in "\$@"; do
   case "\$a" in --git-dir=*) gd=\${a#--git-dir=} ;; esac
@@ -289,7 +302,13 @@ job() { # <name> <conclusion> <steps>
 }
 case "$1 $2" in
   "auth status") exit 0 ;;
-  api\ *) [ -n "$there" ] && echo "$there" || exit 1 ;;
+  api\ *)
+    case $2 in
+      repos/o/r/git/ref/heads/main) [ -s "$T/gh-main" ] && cat "$T/gh-main" || exit 1 ;;
+      repos/o/r/git/ref/heads/candidate) [ -n "$there" ] && echo "$there" || exit 1 ;;
+      *) exit 1 ;;
+    esac
+    ;;
   "workflow run")
     mkdir -p "$T/ci-of"
     : >"$T/ci-of/$there"
@@ -298,7 +317,11 @@ case "$1 $2" in
     sha=$(arg_after --commit "$@")
     out='[]'
     case $(arg_after --event "$@") in
-      push) [ ! -e "$T/walk-of/$sha" ] || out='[{"databaseId":111,"workflowName":"walk","headBranch":"candidate"}]' ;;
+      push)
+        branch=candidate
+        [ "$mode" != otherbranch ] || branch=main
+        [ ! -e "$T/walk-of/$sha" ] || out='[{"databaseId":111,"workflowName":"walk","headBranch":"'$branch'"}]'
+        ;;
       workflow_dispatch) [ "$mode" = noci ] || [ ! -e "$T/ci-of/$sha" ] || out='[{"databaseId":222,"workflowName":"ci","headBranch":"candidate"}]' ;;
     esac
     printf '%s' "$out" | jq -r "$(arg_after --jq "$@")"
@@ -315,19 +338,28 @@ case "$1 $2" in
     esac
     if [ "$id" = 111 ]; then jobs="$(job build success "$steps"),$(job verdict "$conc" "$steps")"
     else jobs="$(job check success "$steps"),$(job app-ui "$conc" "$steps"),$(job deploy skipped '[]')"; fi
+    case $id:$mode in
+      222:redjob) jobs="$(job check success "$steps"),$(job app-ui failure "$steps")" ;;
+      222:skipjob) jobs="$(job check success "$steps"),$(job app-ui skipped '[]')" ;;
+    esac
+    head=$there
+    [ "$mode" != otherhead ] || head=0123456789012345678901234567890123456789
     status=completed
     if [ "$mode" = slow ]; then status=in_progress conc=''; fi
     printf '{"databaseId":%s,"headSha":"%s","headBranch":"candidate","status":"%s","conclusion":"%s","url":"u","jobs":[%s]}
-' "$id" "$there" "$status" "$conc" "$jobs"
+' "$id" "$head" "$status" "$conc" "$jobs"
     ;;
   "run download")
     dir=$(arg_after -D "$@")
     case $(arg_after -n "$@") in
-      walk-verdict) mkdir -p "$dir"; echo "== verdict: the stand-in's" >"$dir/join.log" ;;
+      walk-verdict)
+        mkdir -p "$dir"
+        if [ "$mode" = nojoin ]; then echo x >"$dir/results.txt"; else echo "== verdict: the stand-in's" >"$dir/join.log"; fi
+        ;;
       walk-bases)
         [ "$mode" != nobases ] || exit 1
         mkdir -p "$dir"
-        echo "$there" >"$dir/run.txt"
+        if [ "$mode" = otherbases ]; then echo 0123456789012345678901234567890123456789; else echo "$there"; fi >"$dir/run.txt"
         git --git-dir="$R/.bare" ls-tree -r --name-only "$there" -- walk/specs | grep -- '-snapshots/' | while IFS= read -r f; do
           if [ "$mode" = moved ]; then s=$(echo moved | sum); else s=$(git --git-dir="$R/.bare" cat-file blob "$there:$f" | sum); fi
           echo "$s  $f"
@@ -347,6 +379,7 @@ printf '[core]\n\tsshCommand = ssh -i held-key\n' >"$T/home/.gitconfig"
 export HOME=$T/home
 unset XDG_CONFIG_HOME
 git -C "$R" config remote.origin.url git@github.com:o/r.git
+git -C "$R/pre-merge" rev-parse HEAD >"$T/gh-main"
 export PATH=$T/bin:$PATH
 sleep 120 &
 LIVE=$!
@@ -603,6 +636,65 @@ back
 fresh "a message with $KEY"
 refusal "a key in a commit message" "a key shape in a commit message" "$WZ"
 back
+# plant <line>: a commit on wip-z adding a file that holds the line
+plant() {
+  printf '%s\n' "$1" >"$WZ/planted.txt"
+  git -C "$WZ" add planted.txt
+  git -C "$WZ" commit -q -m planted
+}
+echo "== candidate: GitHub's own main is where the search starts, whatever the local main says"
+plant "key = $KEY"
+git -C "$R/main" reset -q --hard "$(git -C "$WZ" rev-parse HEAD)"
+refusal "a key under a local main moved forward over it" "in: planted.txt" "$WZ"
+git -C "$R/main" reset -q --hard "$BASE"
+back
+mv "$T/gh-main" "$T/gh-main.away"
+refusal "GitHub's main unread" "GitHub's main could not be read" "$WZ"
+echo "not-an-id" >"$T/gh-main"
+refusal "GitHub's main not 40 hex" "GitHub's main could not be read" "$WZ"
+git -C "$WZ" commit-tree "$(git -C "$WZ" rev-parse 'HEAD^{tree}')" -m "elsewhere" >"$T/gh-main"
+refusal "GitHub's main not under the commit" "GitHub's main .* is not in" "$WZ"
+mv "$T/gh-main.away" "$T/gh-main"
+echo "== candidate: the search does not obey the shared repository's configuration"
+fresh "a message with $KEY"
+git -C "$R" config i18n.logOutputEncoding UTF-16
+refusal "a key in a message, the log's encoding set to UTF-16" "a key shape in a commit message" "$WZ"
+git -C "$R" config --unset i18n.logOutputEncoding
+back
+# a root commit of its own adds the key, the next removes the file, then merged: only the root commit's own lines hold it
+git -C "$R" worktree add -q --detach wip-r pre-merge
+git -C "$R/wip-r" checkout -q --orphan r
+git -C "$R/wip-r" rm -q -rf .
+printf 'key = %s\n' "$KEY" >"$R/wip-r/rooted.txt"
+git -C "$R/wip-r" add rooted.txt
+git -C "$R/wip-r" commit -q -m "a root"
+git -C "$R/wip-r" rm -q rooted.txt
+git -C "$R/wip-r" commit -q -m "removed"
+git -C "$WZ" merge -q --no-edit --allow-unrelated-histories r
+git -C "$R" config log.showRoot false
+refusal "a key in a merged root commit, log.showRoot off" "in: rooted.txt" "$WZ"
+git -C "$R" config --unset log.showRoot
+back
+echo "== candidate: each key shape is refused; prose and an EXAMPLE line are not"
+L40=$(printf 'a%.0s' $(seq 1 36))
+L22=$(printf 'b%.0s' $(seq 1 22))
+shape() { # <name> <line>
+  plant "$2"
+  refusal "a key shape: $1" "in: planted.txt" "$WZ"
+  back
+}
+shape "an AWS key id" "id $KEY"
+shape "a bearer token with a digit" "Authorization: Bearer $(printf 'abcdefg%s' 1)"
+shape "a bearer token of 20 characters" "Authorization: Bearer $(printf 'q%.0s' $(seq 1 20))"
+shape "a GitHub token" "t ghp_$L40"
+shape "a fine-grained GitHub token" "t github_pat_$L22"
+shape "a private key" "-----BEGIN $(printf 'RSA') PRIVATE KEY-----"
+shape "a Slack webhook" "https://hooks.slack$(printf '.com')/services/T000/B000/xxxx"
+gh_mode green
+plant "Bearer authentication is used; key = ${KEY} (an EXAMPLE)"
+crun "$WZ"
+check "prose after Bearer, and a line holding EXAMPLE: green" "green" "$(field "$ID" verdict)"
+back
 stop_runner
 
 echo "== candidate: what the start refuses for its runner: a rewriting setting, another shape of address, a second address setting, an ssh command of the repository's own"
@@ -624,6 +716,9 @@ git -C "$R" config remote.origin.url git@github.com:o/r.git
 git -C "$R" config remote.origin.pushurl git@github.com:o/other.git
 start_refusal "a pushurl" "origin has a pushurl"
 git -C "$R" config --unset remote.origin.pushurl
+git -C "$R" config --add remote.origin.url git@github.com:o/other.git
+start_refusal "a second address" "origin has more than one address"
+git -C "$R" config --unset remote.origin.url o/other
 git -C "$R" config core.sshCommand "sh -c false"
 start_refusal "an ssh command in the repository's own config" "set in the repository's own configuration"
 git -C "$R" config --unset core.sshCommand
@@ -683,6 +778,13 @@ red_case cired "ci red" "ci: run 222, failure, 12 min; red jobs: app-ui"
 red_case noci "ci never listed" "ci: never listed"
 red_case nostep "GitHub ran no step" "GitHub ran no step"
 red_case cancelled "a run cancelled" "walk: run 111, cancelled"
+check "  the why says how to ask again" 1 "$(field "$ID" why | grep -c 'ask again with a new empty commit on the tip')"
+red_case otherhead "a run of another commit" "walk: run 111 is not of this commit"
+red_case redjob "a red job under a run that says success" "ci: run 222, success, 12 min; red jobs: app-ui"
+red_case skipjob "a skipped job under a run that says success" "ci: run 222, success, 12 min; red jobs: app-ui"
+red_case nojoin "the walk's verdict without its join.log" "the walk's verdict artifact could not be read"
+red_case otherbases "bases of another commit" "the walk's bases are not of this commit"
+red_case otherbranch "a walk run of another branch" "walk: never listed"
 red_case nobases "the bases unread" "the walk's bases could not be read"
 : >"$T/push-fail"
 red_case green "a push that fails" "the push to candidate failed"
@@ -751,6 +853,24 @@ reap "$RPID" 45 "the runner's end"
 check "Ctrl-C: the runner exits 130, the verdict is stopped and not red, candidate.sh gone, locks free" "130 stopped gone free" \
   "$RRC $(field "$n" verdict) $(sleep 0.5; [ -n "$CPID" ] && ! kill -0 "$CPID" 2>/dev/null && echo gone || echo "there:$CPID") $(locks_free)"
 
+echo "== candidate: a copy changed under the runner stops the lane's run; a lane that is gone ends the runner"
+gh_mode green
+cstart
+fresh copy
+COPY=$Q/runner-$(git -C "$R/pre-merge" rev-parse HEAD | cut -c1-10)
+chmod u+w "$COPY/ops/candidate.sh"
+echo '# changed under the runner' >>"$COPY/ops/candidate.sh"
+n=$(pushes)
+crun "$WZ"
+reap "$RPID" 20 "the runner's end"
+check "the changed copy: stopped, no push, the runner ends, exit 1" "stopped 1 $n 1"   "$(field "$ID" verdict) $(field "$ID" why | grep -c "the runner's own copy changed under it") $(pushes) $RRC"
+cstart
+CPID=$(sed -n 's/^== the candidate lane is pid \([0-9]*\)$/\1/p' "$ROUT")
+[ -z "$CPID" ] || kill -KILL "$CPID" 2>/dev/null
+reap "$RPID" 15 "the runner's end once its lane is gone"
+check "a lane that is gone: the runner ends by itself, exit 1, saying so" "1 1 gone" \
+  "$RRC $(grep -c '^== verdict: the runner ended: the candidate lane is gone' "$ROUT") $([ -d "$Q/runner.lock" ] && echo there || echo gone)"
+
 echo "== --lands where pictures moved: no on the commit GitHub ran, yes with exactly its pictures, no with a code line or a picture over"
 back
 gh_mode moved
@@ -767,6 +887,32 @@ echo moved >"$WZ/walk/specs/a.spec.ts-snapshots/one-linux.png"
 git -C "$WZ" commit -q -am "walk: bases"
 lands
 check "with GitHub's pictures on top: yes" "0 1" "$rc $(grep -c '^== lands: yes:' <<<"$out")"
+GOOD=$(git -C "$WZ" rev-parse HEAD)
+PIC=walk/specs/a.spec.ts-snapshots/one-linux.png
+echo "$WZ" >"$T/lands-race"
+lands
+check "a commit made while the sums are read: the line names the commit that was read, not the new one" "0 1 moved" \
+  "$rc $(grep -c "^== lands: yes: main may move to $GOOD " <<<"$out") $([ "$(git -C "$WZ" rev-parse HEAD)" != "$GOOD" ] && echo moved || echo same)"
+git -C "$WZ" reset -q --hard "$GOOD"
+chmod +x "$WZ/$PIC"
+git -C "$WZ" commit -q -am "executable"
+lands
+check "a picture committed as 100755: no" "1 1" "$rc $(grep -c '^== lands: no: .*not a plain file' <<<"$out")"
+git -C "$WZ" reset -q --hard "$GOOD"
+echo moved >"$T/outside.png"
+ln -sf "$T/outside.png" "$WZ/$PIC"
+git -C "$WZ" commit -q -am "a link"
+lands
+check "a picture that is a link to a file outside: no" "1 1" "$rc $(grep -c '^== lands: no: .*not a plain file' <<<"$out")"
+git -C "$WZ" reset -q --hard "$GOOD"
+echo other >"$WZ/$PIC"
+git -C "$WZ" commit -q -am "another picture"
+echo moved >"$WZ/$PIC"
+git -C "$WZ" update-index --assume-unchanged "$PIC"
+lands
+check "a committed picture hidden by assume-unchanged: no" "1 1" "$rc $(grep -c '^== lands: no: the base pictures are not' <<<"$out")"
+git -C "$WZ" update-index --no-assume-unchanged "$PIC"
+git -C "$WZ" reset -q --hard "$GOOD"
 echo "more" >"$WZ/walk/specs/a.spec.ts-snapshots/two-linux.png"
 git -C "$WZ" add -A
 git -C "$WZ" commit -q -m "a picture over"

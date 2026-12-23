@@ -10,9 +10,11 @@
 #   characters. It runs in an empty git folder made for it, with no global or system git configuration, so no setting of the
 #   shared repository (writable from the sandbox) can change the address or the ssh command; both are the ones the runner read
 #   at its start. The one other write to GitHub is `gh workflow run ci.yml --ref candidate`, all literal.
+#   The commit's rules and the key search read the shared repository's objects from that same empty folder, with no commit-graph,
+#   and the search starts from GitHub's own main (read by gh), never from the local branch, which the sandbox can move.
 #   Read just before the push: the commit is the tip of the worktree, or one empty commit on that tip (the same tree, that tip
 #   its only parent); the tree is clean; `main` is in it; its .github is the one of the commit the runner was started at; and
-#   the lines and messages added since `main` hold no key shape (a line holding EXAMPLE is left out).
+#   the lines and messages added since GitHub's `main` hold no key shape (a line holding EXAMPLE is left out).
 # A commit GitHub's `candidate` already is: nothing is pushed, the runs that are there are read.
 # `Walk-only:` lines in the commit's message make it a part: the walk alone, `ci` not started, never a verdict to land.
 # THE ENVIRONMENT (the runner's): CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT (where
@@ -25,12 +27,15 @@
 set -uo pipefail
 LC_ALL=C
 export LC_ALL GIT_OPTIONAL_LOCKS=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null GH_HOST=github.com
+# every git call of this script, the push too: no commit-graph file of the shared repository (it can name other parents and trees)
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false
 unset GH_REPO
 
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-SHAPES='(AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}|[Bb]earer +[A-Za-z0-9._~+/=-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY'
+# Perl's expression (has_key below). A Bearer token holds a digit or runs 20 characters, so "Bearer authentication" is prose.
+SHAPES='(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}|[Bb]earer +(?=[A-Za-z0-9._~+/=-]{8})(?:(?=[A-Za-z._~+/=-]*[0-9])|(?=[A-Za-z0-9._~+/=-]{20}))|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|BEGIN [A-Z ]*PRIVATE KEY|hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_+-]{8,}'
 TICK=${CAND_TICK:-30}
 FIND_TRIES=${CAND_TRIES:-6}
 LIMIT=${CAND_LIMIT_S:-2700}
@@ -74,8 +79,32 @@ bounded() {
   ' "$@"
 }
 
-# every read of the shared repository: no hooks, no fsmonitor, no signature program, no external diff
+# has_key [<file>]: prints the lines that hold a key shape; exit 0 when there is one, 1 when none, 2 when it could not be read
+has_key() {
+  SHAPES=$SHAPES perl -e '
+    my $re = qr/$ENV{SHAPES}/;
+    my $found = 1;
+    my $in = *STDIN;
+    if (@ARGV) { open($in, "<", $ARGV[0]) or exit 2; }
+    binmode $in;
+    while (my $line = <$in>) { if ($line =~ $re) { print $line; $found = 0; } }
+    exit $found;
+  ' "$@"
+}
+
+# every read of the shared repository's worktree: no hooks, no fsmonitor, no signature program, no external diff
 g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false -c diff.noprefix=false -c diff.mnemonicPrefix=false -C "$CAND_WORKTREE" "$@"; }
+
+# The empty git folder: only its own configuration is read, the objects come from the shared repository's. The commit's rules,
+# the key search and the push all run in it, with no global or system configuration.
+GITDIR='' OBJECTS=''
+quiet_env() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALTERNATE_OBJECT_DIRECTORIES="$OBJECTS" "$@"; }
+iso() { quiet_env git --git-dir="$GITDIR" -c core.commitGraph=false "$@"; }
+make_gitdir() {
+  OBJECTS=$(g rev-parse --path-format=absolute --git-common-dir)/objects
+  GITDIR=$TMPD/push.git
+  quiet_env git init -q --bare --template= "$GITDIR" || refuse "the push's own git folder could not be made"
+}
 
 is_full_id() {
   case $1 in *[!0-9a-f]*) return 1 ;; esac
@@ -118,8 +147,11 @@ commit_rules() {
       refuse "$SHA is on the tip of $CAND_WORKTREE but is not empty: its tree differs from the tip's"
   fi
   main=$(g rev-parse --verify --quiet 'refs/heads/main^{commit}') || refuse "there is no branch main"
-  g merge-base --is-ancestor "$main" "$SHA" 2>/dev/null || refuse "main is not in $SHA"
-  MAIN=$main
+  iso merge-base --is-ancestor "$main" "$SHA" 2>/dev/null || refuse "main is not in $SHA"
+  # the search starts where GitHub's main is: what is not there yet is what the push would publish
+  MAIN=$(bounded 60 gh api "repos/$SLUG/git/ref/heads/main" --jq .object.sha 2>>"$TMPD/gh.err") || MAIN=''
+  is_full_id "$MAIN" || refuse "GitHub's main could not be read"
+  iso merge-base --is-ancestor "$MAIN" "$SHA" 2>/dev/null || refuse "GitHub's main ($MAIN) is not in $SHA, or is not in the repository here"
 }
 
 workflow_rule() {
@@ -130,15 +162,18 @@ workflow_rule() {
   refuse "the .github of $SHA is not that of the commit the runner was started at (${names:-unread}): restart the runner"
 }
 
-# secret_search: the lines and the messages added since main; a hit names the file, never the line
+# secret_search: the lines and the commits added since GitHub's main; a hit names the file, never the line. The commits are read
+# raw (cat-file), so no setting or encoding header changes what is searched
 secret_search() {
   local lines=$TMPD/added.lines names
-  g log --format=%B "$MAIN..$SHA" >"$TMPD/messages" 2>"$TMPD/err" || refuse "the messages since main could not be read"
-  grep -a -v 'EXAMPLE' "$TMPD/messages" >"$TMPD/messages.read"
-  if grep -a -q -E "$SHAPES" "$TMPD/messages.read"; then
-    refuse "a key shape in a commit message added since main (the line is not printed)"
-  fi
-  g log -p --format= --text --diff-merges=first-parent --no-ext-diff --no-textconv --no-color --no-renames --src-prefix=a/ --dst-prefix=b/ \
+  iso rev-list "$MAIN..$SHA" >"$TMPD/range" 2>"$TMPD/err" || refuse "the commits since main could not be listed"
+  iso cat-file --batch <"$TMPD/range" >"$TMPD/commits" 2>"$TMPD/err" || refuse "the messages since main could not be read"
+  tr -d '\000' <"$TMPD/commits" | { grep -a -v 'EXAMPLE' || true; } >"$TMPD/messages" || refuse "the messages since main could not be read"
+  local rc=0
+  has_key "$TMPD/messages" >/dev/null || rc=$?
+  [ "$rc" != 0 ] || refuse "a key shape in a commit message added since main (the line is not printed)"
+  [ "$rc" = 1 ] || refuse "the messages since main could not be searched"
+  iso log -p --format= --text --diff-merges=first-parent --no-ext-diff --no-textconv --no-color --no-renames --src-prefix=a/ --dst-prefix=b/ \
     "$MAIN..$SHA" >"$TMPD/patch" 2>"$TMPD/err" || refuse "the lines added since main could not be read"
   tr -d '\000' <"$TMPD/patch" | awk '
     /^diff --git / { head = 1; file = "?"; next }
@@ -146,21 +181,19 @@ secret_search() {
     head && /^@@/ { head = 0; next }
     !head && /^\+/ && !index($0, "EXAMPLE") { print file "\t" substr($0, 2) }
   ' >"$lines" || refuse "the lines added since main could not be read"
-  names=$(grep -a -E "$(printf '\t').*($SHAPES)" "$lines" | cut -f1 | sort -u | head -n 5 | tr '\n' ' ')
+  rc=0
+  has_key "$lines" >"$TMPD/hits" || rc=$?
+  [ "$rc" -lt 2 ] || refuse "the lines added since main could not be searched"
+  names=$(cut -f1 "$TMPD/hits" | sort -u | head -n 5 | tr '\n' ' ')
   [ -z "$names" ] || refuse "a key shape in the lines added since main, in: $names(the lines are not printed)"
 }
 
 # ---------------------------------------------------------------- the push: the one command
 push_candidate() {
-  local objects gitdir=$TMPD/push.git rc=0
-  objects=$(g rev-parse --path-format=absolute --git-common-dir)/objects
-  # an empty git folder of its own: only its configuration is read, and the commit's objects come from the shared repository
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 git init -q --bare --template= "$gitdir" ||
-    unread "the push's own git folder could not be made"
+  local rc=0
   say "== pushing $SHA to the branch candidate ($(date '+%H:%M:%S'), at most 5 minutes)"
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_SSH_COMMAND="$CAND_SSH" \
-    GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects" GIT_TERMINAL_PROMPT=0 \
-    bounded 300 git --git-dir="$gitdir" push --force --no-verify --no-follow-tags --no-recurse-submodules "$CAND_ADDRESS" "$SHA:refs/heads/candidate" \
+  GIT_SSH_COMMAND="$CAND_SSH" GIT_TERMINAL_PROMPT=0 quiet_env \
+    bounded 300 git --git-dir="$GITDIR" push --force --no-verify --no-follow-tags --no-recurse-submodules "$CAND_ADDRESS" "$SHA:refs/heads/candidate" \
     >"$TMPD/push.log" 2>&1 || rc=$?
   mask12 <"$TMPD/push.log"
   [ "$rc" = 0 ] || unread "the push to candidate failed (exit $rc; see the lines above)"
@@ -279,11 +312,12 @@ save() {
 # read whole, for this commit, with every job but deploy a success and at least one step run)
 judge() {
   local wf=$1 id=$2 f=$CAND_OUT/$1-jobs.json conc mins steps
-  R_OK=no R_RED=''
+  R_OK=no R_RED='' R_CONC=''
   if [ -z "$id" ]; then R_TEXT="never listed"; return 0; fi
   if ! run_ended "$wf"; then R_TEXT="run $id, not ended or unread"; return 0; fi
   if ! jq -e '.jobs' "$f" >/dev/null 2>&1; then R_TEXT="run $id, its jobs unread"; return 0; fi
   conc=$(jq -r '.conclusion // "unknown"' "$f")
+  R_CONC=$conc
   mins=$(jq -r '[.jobs[] | select((.startedAt // "") != "" and (.startedAt | startswith("0001") | not)) | .startedAt | fromdate] as $s | [.jobs[] | select((.completedAt // "") != "" and (.completedAt | startswith("0001") | not)) | .completedAt | fromdate] as $e | if ($s | length) > 0 and ($e | length) > 0 then ((($e | max) - ($s | min)) / 60 * 10 | round / 10 | tostring) else "?" end' "$f" 2>/dev/null)
   steps=$(jq '[.jobs[].steps // [] | length] | add // 0' "$f" 2>/dev/null)
   R_RED=$(jq -r '[.jobs[] | select(.name != "deploy" and .conclusion != "success") | .name] | join(", ")' "$f" 2>/dev/null)
@@ -295,13 +329,15 @@ judge() {
 }
 
 verdict() {
-  local why='' walk_ok count n pat
+  local why='' walk_ok count n pat cancelled=no
   judge walk "$WALK_ID"
   walk_ok=$R_OK
+  [ "$R_CONC" != cancelled ] || cancelled=yes
   result walk "$R_TEXT${R_RED:+; red jobs: $R_RED}"
   [ "$R_OK" = yes ] || why="walk: $R_TEXT${R_RED:+; red jobs: $R_RED}"
   if [ "$PART" = no ]; then
     judge ci "$CI_ID"
+    [ "$R_CONC" != cancelled ] || cancelled=yes
     result ci "$R_TEXT${R_RED:+; red jobs: $R_RED}"
     [ "$R_OK" = yes ] || why="$why${why:+; }ci: $R_TEXT${R_RED:+; red jobs: $R_RED}"
   else
@@ -320,7 +356,7 @@ verdict() {
   count=0
   for pat in "$CAND_OUT/walk-verdict/join.log" "$CAND_OUT/walk-failed-steps.log" "$CAND_OUT/ci-failed-steps.log"; do
     [ -f "$pat" ] || continue
-    n=$(grep -a -c -E "$SHAPES" "$pat" || true)
+    n=$(has_key "$pat" | wc -l | tr -d ' ')
     count=$((count + ${n:-0}))
   done
   if [ "$count" -gt 0 ]; then
@@ -333,6 +369,7 @@ verdict() {
     say "== verdict: green"
     return 0
   fi
+  [ $cancelled = no ] || why="$why; a cancelled run is not started again for the same commit: ask again with a new empty commit on the tip"
   result why "$why"
   say "== verdict: red: $why"
   return 1
@@ -352,12 +389,13 @@ main() {
   # gh is run from a folder outside the repository, so it reads no repository's configuration
   cd "$TMPD" || refuse "cannot enter $TMPD"
   bounded 60 gh auth status >/dev/null 2>&1 || refuse "gh is not signed in (run: gh auth status)"
+  make_gitdir
   commit_rules
   workflow_rule
   secret_search
   result commit "$SHA"
   PART=no
-  g log -1 --format=%B "$SHA" >"$TMPD/msg" || refuse "the message of $SHA could not be read"
+  iso cat-file commit "$SHA" 2>/dev/null | sed '1,/^$/d' >"$TMPD/msg" || refuse "the message of $SHA could not be read"
   ! grep -a -q '^Walk-only: ' "$TMPD/msg" || PART=yes
   result whole "$([ $PART = no ] && echo yes || echo no)"
   mkdir -p "$CAND_OUT" || refuse "cannot make $CAND_OUT"
@@ -376,4 +414,4 @@ main() {
   save
   verdict
 }
-main "$@"
+main "$@"; exit $?

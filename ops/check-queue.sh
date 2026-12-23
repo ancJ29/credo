@@ -514,7 +514,7 @@ lands_no() {
   exit 1
 }
 mode_lands() {
-  local id=$1 v saved sums tree_now want_tree dirty head sha_cmd have want
+  local id=$1 v saved sums tree_now want_tree dirty head have want odd
   shift
   R_WORKTREE=''
   while [ $# -gt 0 ]; do
@@ -529,7 +529,7 @@ mode_lands() {
   done
   valid_id "$id" || usage_refuse "the id '$(show "$id")' is not cmd- and six hex characters"
   [ -n "$R_WORKTREE" ] || usage_refuse "--lands needs --worktree"
-  export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
+  export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false
   v="$Q/done/$id.verdict"
   [ -f "$v" ] || lands_no "there is no verdict of $id in $Q/done"
   [ "$(sed -n 's/^check: //p' "$v" | head -n 1)" = candidate ] || lands_no "$id is not a candidate"
@@ -540,22 +540,37 @@ mode_lands() {
   validate_worktree || lands_no "$BAD"
   dirty=$(git_safe -C "$R_WORKTREE" status --porcelain 2>/dev/null) || lands_no "the tree of $R_WORKTREE could not be read"
   [ -z "$dirty" ] || lands_no "the tree of $R_WORKTREE is not clean"
-  git_safe -C "$R_WORKTREE" merge-base --is-ancestor refs/heads/main HEAD 2>/dev/null || lands_no "main is not in $R_WORKTREE's commit"
-  tree_now=$(code_tree_id "$R_WORKTREE") || lands_no "the code tree of $R_WORKTREE could not be read"
+  # the commit, resolved once: every read below and the line printed are of this one, whatever is committed meanwhile
+  head=$(git_safe -C "$R_WORKTREE" rev-parse --verify --quiet 'HEAD^{commit}') || lands_no "the commit of $R_WORKTREE could not be read"
+  git_safe -C "$R_WORKTREE" merge-base --is-ancestor refs/heads/main "$head" 2>/dev/null || lands_no "main is not in $R_WORKTREE's commit"
+  tree_now=$(code_tree_id "$R_WORKTREE" "$head") || lands_no "the code tree of $R_WORKTREE could not be read"
   [ -n "$tree_now" ] && [ "$tree_now" = "$want_tree" ] || lands_no "the code is not what GitHub ran: more than base pictures differs from $id's commit"
   sums="$saved/walk-bases/bases.sha256"
   [ -s "$sums" ] || lands_no "the sums of GitHub's base pictures are not there ($sums)"
-  if command -v shasum >/dev/null 2>&1; then sha_cmd='shasum -a 256'; else sha_cmd=sha256sum; fi
   mkwork
   trap 'rm -rf "$WORK"' EXIT
-  git_safe -C "$R_WORKTREE" -c core.quotePath=false ls-tree -r --name-only HEAD -- walk/specs >"$WORK/names" 2>/dev/null ||
+  git_safe -C "$R_WORKTREE" -c core.quotePath=false ls-tree -r "$head" -- walk/specs >"$WORK/entries" 2>/dev/null ||
     lands_no "the pictures of $R_WORKTREE could not be listed"
-  { grep -- '-snapshots/' "$WORK/names" || true; } | tr '\n' '\0' >"$WORK/pictures"
-  : >"$WORK/have"
-  if [ -s "$WORK/pictures" ]; then
-    # shellcheck disable=SC2086 # the command and its flag, split on purpose
-    (cd "$R_WORKTREE" && xargs -0 $sha_cmd <"$WORK/pictures") >"$WORK/have" 2>/dev/null || lands_no "a picture of $R_WORKTREE could not be read"
-  fi
+  { grep -- '-snapshots/' "$WORK/entries" || true; } >"$WORK/pictures"
+  # a picture is a plain file: a link or an executable is another thing than what GitHub's run wrote
+  odd=$({ grep -v '^100644 blob ' "$WORK/pictures" || true; } | head -n 3 | cut -f2 | tr '\n' ' ')
+  [ -z "$odd" ] || lands_no "not a plain file in the snapshot folders: $odd"
+  # the committed bytes, never the worktree's: one cat-file for them all, each blob summed as it comes, in the list's order
+  awk '{ print $3 }' "$WORK/pictures" >"$WORK/ids"
+  cut -f2 "$WORK/pictures" >"$WORK/names"
+  git_safe -C "$R_WORKTREE" cat-file --batch <"$WORK/ids" 2>/dev/null | perl -MDigest::SHA=sha256_hex -e '
+    open(my $names, "<", $ARGV[0]) or die;
+    binmode STDIN;
+    while (defined(my $head = <STDIN>)) {
+      my ($size) = $head =~ /^[0-9a-f]+ blob ([0-9]+)$/ or die "not a blob";
+      my $data = "";
+      (read(STDIN, $data, $size) // -1) == $size or die "cut short";
+      read(STDIN, my $end, 1) == 1 or die "cut short";
+      defined(my $name = <$names>) or die "no name";
+      print sha256_hex($data), "  ", $name;
+    }
+    die "names left over" if defined <$names>;
+  ' "$WORK/names" >"$WORK/have" 2>/dev/null || lands_no "a picture of $R_WORKTREE could not be read"
   LC_ALL=C sort "$WORK/have" >"$WORK/have.sorted"
   LC_ALL=C sort "$sums" >"$WORK/want.sorted"
   if ! cmp -s "$WORK/have.sorted" "$WORK/want.sorted"; then
@@ -563,7 +578,6 @@ mode_lands() {
     want=$(comm -13 "$WORK/have.sorted" "$WORK/want.sorted" | wc -l | tr -d ' ')
     lands_no "the base pictures are not GitHub's: $have of this commit not as GitHub's, $want of GitHub's not here ($(comm -3 "$WORK/have.sorted" "$WORK/want.sorted" | head -n 3 | awk '{ print $2 }' | tr '\n' ' '))"
   fi
-  head=$(git_safe -C "$R_WORKTREE" rev-parse HEAD)
   echo "== lands: yes: main may move to $head ($(wc -l <"$sums" | tr -d ' ') base pictures as GitHub's)"
   exit 0
 }
@@ -1402,6 +1416,7 @@ start_copy() {
   mkdir -p "$LANE_WORK"
   lane "$$" 3>&- &
   LANE_PID=$!
+  echo "== the candidate lane is pid $LANE_PID"
   last_work=$now
   beat_next=$now
   while :; do
@@ -1409,6 +1424,12 @@ start_copy() {
     if [ -e "$Q/stop" ]; then : >"$LANE_WORK/stop"; rm -f "$Q/stop"; end_why="a stop was asked"; break; fi
     if [ -s "$LANE_WORK/stopwhy" ]; then STOP_WHY=$(head -n 1 "$LANE_WORK/stopwhy") END_RC=1; fi
     if [ -n "$STOP_WHY" ]; then end_why=$STOP_WHY; break; fi
+    # the lane leaves by itself only for a stop: gone otherwise, its requests would wait for ever
+    if ! kill -0 "$LANE_PID" 2>/dev/null && [ ! -e "$Q/stop" ]; then
+      end_why="the candidate lane is gone (its request in hand, if any, has no verdict): start the runner again"
+      END_RC=1 LANE_PID=''
+      break
+    fi
     if [ $((now - START)) -ge "$life" ]; then end_why="its life of $(span_words "$life") is over"; break; fi
     drop_cancelled local
     n=$(queue_next local)

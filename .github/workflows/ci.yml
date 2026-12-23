@@ -879,7 +879,7 @@ jobs:
         timeout-minutes: 4
         run: bash ops/lock-test.sh
       - name: The check queue's own tests
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: bash ops/check-queue-test.sh
       - name: The guards
         timeout-minutes: 15
