@@ -1,5 +1,6 @@
 import { Title } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { PHONE_QUERY, TYPE, WEIGHTS } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { Caption } from '../atoms/Caption';
@@ -28,32 +29,53 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
-  if (phone && fold && title !== undefined) {
+  // What the section holds is drawn once, into a box of its own that is carried to where the width puts it (inside the phone's fold, or under the head), so the two trees never remount it as the width crosses the phone's: a fold opened inside keeps its state.
+  const [held] = useState(() => {
+    const box = document.createElement('div');
+    box.className = String(classes.body);
+    return box;
+  });
+  const folded = phone && fold !== undefined && title !== undefined;
+  // A stable reference per place, so the box is carried when a place is drawn and not on each draw (a move would drop a focus held inside).
+  const carry = useCallback(
+    (into: HTMLElement | null) => {
+      if (into) into.appendChild(held);
+    },
+    [held],
+  );
+  const kept = createPortal(children, held);
+  if (folded) {
     return (
-      <section id={id} className={classes.section} data-fold="true">
-        <Fold title={title} line={fold.line} titleProps={TYPE.rowTitle} ruled reveal={fold.opens}>
-          {children}
-        </Fold>
-      </section>
+      <>
+        {kept}
+        <section id={id} className={classes.section} data-fold="true">
+          <Fold title={title} line={fold.line} titleProps={TYPE.rowTitle} ruled reveal={fold.opens}>
+            <div ref={carry} />
+          </Fold>
+        </section>
+      </>
     );
   }
   // A page whose own title says it gives none, and the section draws only its line and what it holds.
   return (
-    <section
-      id={id}
-      className={classes.section}
-      data-split={split ? 'true' : undefined}
-      data-wide={split && wide ? 'true' : undefined}
-    >
-      <div className={classes.sectionHead}>
-        {title !== undefined && (
-          <Title order={3} fz="md" fw={WEIGHTS.title}>
-            {title}
-          </Title>
-        )}
-        {line && <Caption>{line}</Caption>}
-      </div>
-      <div className={classes.body}>{children}</div>
-    </section>
+    <>
+      {kept}
+      <section
+        ref={carry}
+        id={id}
+        className={classes.section}
+        data-split={split ? 'true' : undefined}
+        data-wide={split && wide ? 'true' : undefined}
+      >
+        <div className={classes.sectionHead}>
+          {title !== undefined && (
+            <Title order={3} fz="md" fw={WEIGHTS.title}>
+              {title}
+            </Title>
+          )}
+          {line && <Caption>{line}</Caption>}
+        </div>
+      </section>
+    </>
   );
 }
