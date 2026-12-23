@@ -123,6 +123,13 @@ describe('a driver’s day', () => {
     expect(closeDayRequestSchema.safeParse(asked).success).toBe(true);
     // with no cash there is no sum to compare
     expect(closeRequestFor(day)).not.toHaveProperty('shown');
+    // the sum of a day past the most parses, for the server to refuse with its own reason
+    expect(closeDayRequestSchema.safeParse({ ...asked, shown: 2 * TOTAL_MAX }).success).toBe(true);
+    for (const shown of [-1, 30_003.5]) {
+      expect(closeDayRequestSchema.safeParse({ ...asked, shown }).success, String(shown)).toBe(
+        false,
+      );
+    }
   });
 
   it('A day sums what each note has to collect, and records that sum: none for a note with nothing left', () => {
