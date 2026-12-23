@@ -5,6 +5,7 @@ import {
   deliveryRoutes,
   newFiledId,
   orderRoutes,
+  reconciliationRoutes,
   savedOrderSchema,
   addDays,
   type OrderDoc,
@@ -227,6 +228,33 @@ function flaky() {
   return { plan, wrap };
 }
 
+/** A client where another act lands between the two reads of a write: after its delivery list is read and before its
+ * order is. Only reads made side by side are those two. */
+function between() {
+  const plan: { orders?: string; deliveries?: string; other?: () => Promise<unknown> } = {};
+  const beside: Promise<unknown>[] = [];
+  const wrap = (client: CStorageClient): CStorageClient => ({
+    ...client,
+    async getRecord(key) {
+      if (plan.other && key === plan.orders) {
+        beside.length = 0;
+        await Promise.resolve();
+        const { other } = plan;
+        if (beside.length > 0) {
+          plan.other = undefined;
+          await Promise.all(beside);
+          await other();
+        }
+        return await client.getRecord(key);
+      }
+      const read = client.getRecord(key);
+      if (plan.other && key === plan.deliveries) beside.push(read);
+      return await read;
+    },
+  });
+  return { plan, wrap };
+}
+
 /** A cashier's tenant with two drivers who sign in, and what an order given in parts takes: 10 cement, 2 sand,
  * 950.000 and 640.000. */
 async function driven(options: Parameters<typeof ordersTenant>[1] = {}) {
@@ -363,6 +391,53 @@ describe('What a payment leaves a driver to collect', () => {
     await d.unpay(id, more);
     expect(await d.note(second)).not.toHaveProperty('collect');
     expect(await d.note(first)).toMatchObject({ collect: 450_000 });
+  });
+
+  it('reads the notes again where a payment was cancelled between the read of the notes and the read of the order', async () => {
+    const b = between();
+    const d = await driven({ wrap: b.wrap });
+    const order = await d.unsent();
+    const { id } = order.record;
+    const note = await d.give(id);
+    const first = newId();
+    expect((await d.pay(id, 500_000, first)).statusCode).toBe(200);
+    let cancelled: number | undefined;
+    Object.assign(b.plan, {
+      orders: d.w.t.keys.orders(DAY),
+      deliveries: d.w.t.keys.deliveries(DAY),
+      other: async () => void (cancelled = (await d.unpay(id, first)).statusCode),
+    });
+
+    const reply = await d.pay(id, 500_000);
+
+    expect([cancelled, reply.statusCode]).toEqual([200, 200]);
+    expect(await d.note(note)).toMatchObject({ total: 1_590_000, collect: 1_090_000 });
+  });
+
+  it('reads the notes again where the order was given between the read of the notes and the read of the order', async () => {
+    const b = between();
+    const d = await driven({ wrap: b.wrap });
+    const order = await d.unsent();
+    const { id } = order.record;
+    const first = await d.give(id, d.tung, d.cementOnly);
+    await d.deliver(first);
+    const closed = await d.w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, d.tung.employee.id),
+      { delivered: [first], waiting: [], handedIn: 950_000 },
+    );
+    expect(closed.statusCode).toBe(200);
+    let second: string | undefined;
+    Object.assign(b.plan, {
+      orders: d.w.t.keys.orders(DAY),
+      deliveries: d.w.t.keys.deliveries(DAY),
+      other: async () => void (second = await d.give(id, d.nam)),
+    });
+
+    const reply = await d.pay(id, 500_000);
+
+    expect(reply.statusCode).toBe(200);
+    expect(await d.note(second!)).toMatchObject({ total: 640_000, collect: 140_000 });
   });
 
   it('writes the order and its notes together or neither', async () => {
