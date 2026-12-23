@@ -1294,7 +1294,7 @@ if [ ! -x "$bin" ]; then bin=/opt/audit-backbone/litestream.new; fi
 if [ ! -x "$bin" ]; then chmod 0755 "$bin"; fi
 if [ "$where" = blank ]; then
   if systemctl is-active --quiet audit-backbone; then echo "the activity log is running: a restore onto an empty folder runs before its first start" >&2; exit 1; fi
-  [ ! -e "$db" ] || { echo "the log's folder already holds audit-backbone.db: this restore is for a folder without one" >&2; exit 1; }
+  [ ! -e "$db" ] && [ ! -e "$db-wal" ] && [ ! -e "$db-shm" ] || { echo "the log's folder already holds audit-backbone.db (or its -wal or -shm): this restore is for a folder without one" >&2; exit 1; }
   install -d -m 0700 "$dir"
   target=$db
 else

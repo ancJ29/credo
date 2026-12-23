@@ -189,7 +189,7 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
     version: SETTINGS_FILE_VERSION,
     company,
   };
-  // The schema is strict, so the ten settings are taken first and the rest of the record is left behind.
+  // The schema is strict, so the settings are taken first and the rest of the record is left behind.
   if (parts.settings) file.settings = tenantConfigSchema.parse(take(SETTINGS, parts.settings));
   for (const part of ['shown', 'signInMethods', 'staffSwitches'] as const) {
     const held = parts[part];

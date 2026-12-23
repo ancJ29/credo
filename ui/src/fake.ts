@@ -597,7 +597,9 @@ export function createFakeApi({
   const fresh = firstSetupAsked !== undefined;
   const noStaff = noStaffAsked || fresh;
   const empty = emptyAsked || fresh;
-  let config: TenantConfig = fresh ? startingConfig(FRESH_COMPANY) : structuredClone(DEMO_CONFIG);
+  let config: TenantConfig = fresh
+    ? startingConfig(FRESH_COMPANY, STARTING_SETTINGS)
+    : structuredClone(DEMO_CONFIG);
   if (pricesAsked !== undefined) config = { ...config, prices: false };
   if (stockAsked !== undefined) config = { ...config, stock: false };
   if (reconcileAsked !== undefined) config = { ...config, reconcile: false };

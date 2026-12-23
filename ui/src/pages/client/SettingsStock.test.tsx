@@ -54,14 +54,19 @@ describe('Settings › Tồn kho', () => {
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
   });
 
-  it('reads a company that chose off as off, and a company that chose nothing as on', async () => {
+  it('reads a company that chose off as off, as a company made now is, and a company that chose nothing as on', async () => {
     atWidth('wide');
     const off = openApp('/settings/stock', { language: 'vi', stock: 'off' });
     const box = await screen.findByRole('switch', { name: words.settings.stock.switch });
     expect((box as HTMLInputElement).checked).toBe(false);
     off.unmount();
 
-    openApp('/settings/stock', { language: 'vi', firstSetup: 'off' });
+    const made = openApp('/settings/stock', { language: 'vi', firstSetup: 'off' });
+    const starting = await screen.findByRole('switch', { name: words.settings.stock.switch });
+    expect((starting as HTMLInputElement).checked).toBe(false);
+    made.unmount();
+
+    openApp('/settings/stock', { language: 'vi' });
     const none = await screen.findByRole('switch', { name: words.settings.stock.switch });
     expect((none as HTMLInputElement).checked).toBe(true);
   });

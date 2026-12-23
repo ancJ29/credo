@@ -76,6 +76,7 @@ Each product holds two figures. **"Trong kho"** is what stands in the warehouse,
 - **What the driver collects.** The order's total, in cash, where it has one. Credo records no payment per customer.
 - **The day's close.** For one driver and day, credo adds up what the delivered requests were to collect. The office types the cash handed in; the difference shows as short, exact or over. A day with no priced note has no cash to count; a day with some counts those alone.
 - **Why it is final.** A closed day cannot change, so its figure stands for the cash; nothing more goes to that driver that day.
+- **With "Đối soát" off** (a setting; a new company starts so) there is no close: cash is recorded on each order by a person who holds the payments right, which is off until the owner gives it.
 
 ## 8. Rules worth knowing by heart
 

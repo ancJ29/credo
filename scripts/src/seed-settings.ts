@@ -13,7 +13,7 @@ import { type SeedCtx, Stop } from './seed-prompt';
  * has not chosen them. Prices (whether a price is required) are set where none was chosen; the colour where it
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
  * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
- * days where the root may set that section (else one line says it stays off). What the company chose stays, said in one line. A second run sets nothing. With
+ * days where the root may set that section (else one line says it stays off). What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
  */
 export async function seedSettings({

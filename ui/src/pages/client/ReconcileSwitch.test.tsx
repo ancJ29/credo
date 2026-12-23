@@ -27,6 +27,9 @@ const turn = async () => {
   await screen.findByRole('status');
 };
 
+/** The line of the day's list after a close refused because the switch went off. */
+const offLine = `${words.settings.reconcile.switch}: ${words.settings.reconcile.off}`;
+
 beforeEach(hideByWidthNow);
 
 describe('The root turns reconciling off and on again in Cài đặt › Đối soát', () => {
@@ -82,6 +85,7 @@ describe('The root turns reconciling off and on again in Cài đặt › Đối 
       await press('driverDay');
       await card(TUNG.name);
       expect(screen.queryByRole('heading', { name: words.reconcile.open })).toBeNull();
+      expect(screen.queryByText(offLine)).toBeNull();
       expect(drawn.api.closedDaysCopy.mock.calls.length).toBe(asked);
 
       // on again: the row is back, and the day closed before reads closed
@@ -156,5 +160,40 @@ describe('The root turns reconciling off and on again in Cài đặt › Đối 
     await user.click(retry);
     await card(TUNG.name);
     expect(off.api.closedDaysCopy).not.toHaveBeenCalled();
+  });
+
+  it('a close refused because reconciling went off under the open app reads the settings again, goes to the day’s list and says why', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/deliveries/${DEMO_TODAY}/drivers/${TUNG.id}`, { language: 'vi' });
+    await user.type(await screen.findByLabelText(words.reconcile.cash), '47400000');
+    // turned off elsewhere: this app holds the settings it opened with
+    const doc = await drawn.api.getConfig();
+    await drawn.api.saveConfig({ ...doc.config, reconcile: false }, doc.version);
+    const read = drawn.api.getConfig.mock.calls.length;
+
+    await user.click(screen.getByRole('button', { name: words.reconcile.close }));
+    await user.click(await screen.findByRole('button', { name: words.reconcile.closeConfirm }));
+
+    expect(await screen.findByText(offLine)).toBeTruthy();
+    await card(TUNG.name);
+    expect(screen.queryByRole('heading', { name: words.reconcile.open })).toBeNull();
+    expect(closeOf(TUNG.name)).toBeNull();
+    expect(drawn.api.getConfig.mock.calls.length).toBe(read + 1);
+  });
+
+  it('a close refused so whose settings cannot be read again keeps the page, saying the close failed', async () => {
+    atWidth('wide');
+    const drawn = openApp(`/deliveries/${DEMO_TODAY}/drivers/${TUNG.id}`, { language: 'vi' });
+    await user.type(await screen.findByLabelText(words.reconcile.cash), '47400000');
+    const doc = await drawn.api.getConfig();
+    await drawn.api.saveConfig({ ...doc.config, reconcile: false }, doc.version);
+    drawn.api.getConfig.mockRejectedValueOnce(new ApiError(503));
+
+    await user.click(screen.getByRole('button', { name: words.reconcile.close }));
+    await user.click(await screen.findByRole('button', { name: words.reconcile.closeConfirm }));
+
+    expect(await screen.findByText(words.reconcile.failed)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: words.reconcile.open })).toBeTruthy();
+    expect(screen.queryByText(offLine)).toBeNull();
   });
 });
