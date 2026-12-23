@@ -25,10 +25,10 @@
   }
 }
 
-/* A tab's count: a small pill after the name, 6 px from it on a phone; the open tab's on the brand's colour. */
+/* A tab's count: a small pill after the name, 4 px from it on a phone; the open tab's on the brand's colour. */
 @media (--phone) {
   .tab .section {
-    margin-inline-start: 6px;
+    margin-inline-start: 4px;
   }
 }
 
@@ -50,4 +50,15 @@
 .tab[data-active] .pill {
   background: var(--mantine-primary-color-filled);
   color: var(--credo-day-white);
+}
+
+/* On a phone a tab with a count keeps 4 px each side and in its pill (after `.tab`'s 8 px, so it wins): the driver's three names, each with a two-digit count, stand in the one row of 358 px at 390. */
+@media (--phone) {
+  .counted {
+    padding-inline: 4px;
+  }
+
+  .counted .pill {
+    padding-inline: 4px;
+  }
 }

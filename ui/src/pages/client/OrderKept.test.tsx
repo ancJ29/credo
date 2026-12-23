@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { changeCodes } from '../../../tests/codes';
+import { changeRequests } from '../../../tests/deliveries';
 import { openApp, type Spied } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
 import { boxDay, typeDay } from '../../../tests/typeDay';
@@ -312,15 +313,26 @@ describe('an old order shows the codes of today, and the kept ones where todayâ€
   const sentBuyer = buyerOf(sent);
   const product = sent.lines[0];
   const now = { customer: 'KH-7001', product: 'SP-7001' };
+  /** The information draws the customer's block, and so their code, only where it says more than the head: here the delivery's copy holds a map link. */
+  const mapped = (spied: Spied, original: Api) =>
+    changeRequests(spied, original, (request) => ({
+      ...request,
+      customer: {
+        ...request.customer,
+        extra: { ...request.customer.extra, mapUrl: 'https://maps.app.goo.gl/abc' },
+      },
+    }));
   /** The goods are the page's second tab; the first holds the customer. */
   const openLines = async () =>
     user.click(await screen.findByRole('tab', { name: words.orders.lines }));
   const moved = {
-    override: (spied: Spied, original: Api) =>
+    override: (spied: Spied, original: Api) => {
+      mapped(spied, original);
       changeCodes(spied, original, {
         customers: { [sentBuyer.id]: now.customer },
         products: { [product.productId]: now.product },
-      }),
+      });
+    },
   };
 
   it('reads the customerâ€™s and the goodsâ€™ code as they are now, never the ones written', async () => {
@@ -339,7 +351,8 @@ describe('an old order shows the codes of today, and the kept ones where todayâ€
     openApp(at(sent), {
       as: LAN,
       language: 'vi',
-      override: (spied) => {
+      override: (spied, original) => {
+        mapped(spied, original);
         spied.customersCopy.mockImplementation(() => new Promise(() => undefined));
         spied.productsCopy.mockImplementation(() => new Promise(() => undefined));
       },
@@ -355,7 +368,8 @@ describe('an old order shows the codes of today, and the kept ones where todayâ€
     openApp(at(sent), {
       as: LAN,
       language: 'vi',
-      override: (spied) => {
+      override: (spied, original) => {
+        mapped(spied, original);
         spied.customersCopy.mockRejectedValue(new ApiError(500));
         spied.productsCopy.mockRejectedValue(new ApiError(500));
       },
@@ -371,7 +385,8 @@ describe('an old order shows the codes of today, and the kept ones where todayâ€
     openApp(at(sent), {
       as: LAN,
       language: 'vi',
-      override: (spied, original) =>
+      override: (spied, original) => {
+        mapped(spied, original);
         spied.customersCopy.mockImplementation(async (version) => {
           const read = await original.customersCopy(version);
           if (!read.changed) return read;
@@ -382,7 +397,8 @@ describe('an old order shows the codes of today, and the kept ones where todayâ€
               at === 0 ? { ...doc, record: { ...doc.record, code: sentBuyer.code } } : doc,
             );
           return { ...read, data: { ...read.data, records } };
-        }),
+        });
+      },
     });
 
     const shown = await screen.findAllByText(sentBuyer.code);

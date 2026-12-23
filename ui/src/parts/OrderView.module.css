@@ -1,0 +1,4 @@
+/* The customer's block where it says nothing (`CustomerBlock`): no room and no gap are kept for it. */
+.customer:empty {
+  display: none;
+}
