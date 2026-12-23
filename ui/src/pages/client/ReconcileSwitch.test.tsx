@@ -65,7 +65,9 @@ describe('The root turns reconciling off and on again in Cài đặt › Đối 
       await press('yesterday');
       await card(NAM.name);
       expect(closeOf(NAM.name)).toBeNull();
-      expect(screen.queryByText(words.reconcile.rowClosedAt.split(' {{')[0], { exact: false })).toBeNull();
+      expect(
+        screen.queryByText(words.reconcile.rowClosedAt.split(' {{')[0], { exact: false }),
+      ).toBeNull();
 
       await press('home');
       const row = (await screen.findByText(TUNG.name)).closest<HTMLElement>('a, button')!;
@@ -116,7 +118,7 @@ describe('The root turns reconciling off and on again in Cài đặt › Đối 
                 ...reply.data,
                 records: reply.data.records.map((doc) => ({
                   ...doc,
-                  record: { ...doc.record, state: 'delivered' as const, deliveredAt: 0 },
+                  record: { ...doc.record, state: 'delivered', deliveredAt: 0 },
                 })),
               },
             };
@@ -125,7 +127,7 @@ describe('The root turns reconciling off and on again in Cài đặt › Đối 
         changed: true,
         version: 'v1',
         data: { records: [{ v: 'c', record: closed }] },
-      } as never);
+      });
     };
     const off = openApp('/home', {
       as: TUNG.code,

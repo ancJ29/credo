@@ -1,4 +1,10 @@
-import { NO_PICTURES, SHOWN_GROUPS, type TenantConfig, type UserView, ALL_SHOWN } from '@credo/shared';
+import {
+  NO_PICTURES,
+  SHOWN_GROUPS,
+  type TenantConfig,
+  type UserView,
+  ALL_SHOWN,
+} from '@credo/shared';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';

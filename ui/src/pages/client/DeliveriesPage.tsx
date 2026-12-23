@@ -118,7 +118,9 @@ export function DeliveriesPage(page: PageProps) {
   // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.
   const collects = seesSum && rows.some((row) => row.total !== undefined);
   // A copy held from before the company stopped reconciling is not drawn.
-  const closedDays = readsCloses ? (closedCopy.data?.records.map(({ record }) => record) ?? []) : [];
+  const closedDays = readsCloses
+    ? (closedCopy.data?.records.map(({ record }) => record) ?? [])
+    : [];
   const dayRows = [...new Set(rows.map((row) => row.day))].map((one) => ({
     day: one,
     rows: rows.filter((row) => row.day === one),

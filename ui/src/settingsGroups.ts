@@ -190,7 +190,8 @@ export const GROUPS = [
     status: 'ready',
     page: ReconcilePage,
     fields: ['reconcile'],
-    summary: (config, t) => t(reconcileOn(config) ? 'settings.reconcile.on' : 'settings.reconcile.off'),
+    summary: (config, t) =>
+      t(reconcileOn(config) ? 'settings.reconcile.on' : 'settings.reconcile.off'),
     problem: () => null,
   },
   {

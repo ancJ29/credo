@@ -1043,14 +1043,14 @@ describe('Gallery', () => {
     expect(inSample(three.getAllByRole('link'))).toHaveLength(3);
     const eleven = figure('The landing, eleven open');
     expect(inSample(eleven.getAllByRole('link'))).toHaveLength(11);
-    expect(eleven.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(
-      [
-        settings.groupsCompany,
-        settings.groupsPeople,
-        settings.groupsOrders,
-        settings.groupsProducts,
-      ],
-    );
+    expect(
+      eleven.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([
+      settings.groupsCompany,
+      settings.groupsPeople,
+      settings.groupsOrders,
+      settings.groupsProducts,
+    ]);
     // a colour of the company's own: none of the six checked, its tag beside the heading
     const own = figure('A colour of its own');
     expect(
