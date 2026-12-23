@@ -1,4 +1,5 @@
 import {
+  byHandOf,
   CLOSED_DAY_KIND,
   closeDayRequestSchema,
   dayCopy,
@@ -29,7 +30,7 @@ import { readFlow } from '../records/flow';
 import { type Actor, actorOf } from '../records/actor';
 import { flowAct, madeDayBatches, stampOf } from '../records/flow-act';
 import { orderDaysOf, ordersOf } from '../records/orders';
-import { change, changeAll, part } from '../records/whole';
+import { change, changeAll, part, readWhole } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, type Deps, paramsOf } from './request';
 
@@ -80,9 +81,21 @@ function enterCancels(
   entry.beside([...cancelBesides(first, cancelled, moved), ...paid]);
 }
 
+/** What was taken by hand against each of these notes' orders, read now: a close compares it as it records the cash, so
+ * that no payment taken since the count, which lowered a note the sum was made from, is recorded over. */
+async function byHandBy(storage: Parameters<typeof readWhole>[0], notes: DeliveryRequest[]) {
+  const sums = new Map<string, number>();
+  for (const orderDay of new Set(notes.map(({ order }) => order.day))) {
+    const { records } = await readWhole(storage, ordersOf(orderDay));
+    for (const { record } of records) sums.set(record.id, byHandOf(record));
+  }
+  return sums;
+}
+
 /** The cash of the delivered notes recorded as payments on their orders, each note once: the order lists of the notes'
  * orders are written in batches of `WRITES_PER_CALL` lists, and an order already holding a payment from a note (cancelled or
- * not) is skipped, so a close cut half way and pressed again records each once. Answers the entries it makes, one for
+ * not) is skipped, so a close cut half way and pressed again records each once. Where `unmoved` is given, an order whose
+ * sum taken by hand is not the one it names refuses the write (`moved`). Answers the entries it makes, one for
  * each order that took a payment. */
 async function recordCash(
   request: Parameters<typeof changeAll>[0],
@@ -90,6 +103,7 @@ async function recordCash(
   day: string,
   closer: Actor,
   at: number,
+  unmoved?: { sums: Map<string, number>; moved: () => HttpError },
 ): Promise<Beside[]> {
   const days = [...new Set(notes.map(({ order }) => order.day))];
   const entries: Beside[] = [];
@@ -105,6 +119,9 @@ async function recordCash(
           );
           for (const { record } of list.records) {
             if (!ids.has(record.id)) continue;
+            if (unmoved && byHandOf(record) !== unmoved.sums.get(record.id)) {
+              throw unmoved.moved();
+            }
             const mine = notes.filter(({ order }) => order.id === record.id);
             const after = withClosePayments(record, mine, day, closer, at, newId);
             if (after === record) continue;
@@ -138,8 +155,10 @@ async function recordCash(
  * 1. Cancel the driver's waiting requests and free their orders, one write of every list, each request
  *    only if it still waits for this day and driver. 2. Count: the day is read again, after the cancels, and the sum is made from that read alone:
  *    the delivered requests must still be those named and none may wait, else 409 with the new figures
- *    (a cancelled or delivered request never changes again, so the sum then stands still). Record: each delivered
- *    note's total is recorded as a cash payment on its order (a note whose payment the order holds is skipped).
+ *    (a cancelled or delivered request never changes again, so the sum then moves only with a payment taken by hand:
+ *    the sum the page drew (`shown`) and the orders' sums taken by hand, read before the count, refuse with a 409 a
+ *    close a payment moved). Record: what each delivered note has to collect (`toCollectOf`) is recorded as a cash
+ *    payment on its order (a note whose payment the order holds, or with nothing left, records none).
  *    3. Close: the closed day is written last and once, in its own record. A stop after step 1 or the record leaves the day
  *    open, the waiting requests cancelled and their orders able to be sent again, and pressing again closes it, recording
  *    what is missing. */
@@ -192,10 +211,16 @@ export function registerReconciliationRoutes(
       const seen = figuresOf(first);
       const already = (await closedDayOf(storage, day, driverId)) ?? null;
       if (already && standing(already)) {
-        // Pressed again: the cash of the notes it covers that no payment holds yet is recorded now, as the close did.
+        // Pressed again: the cash of the notes it covers that no payment holds yet is recorded now, as the close did,
+        // from the closed day's own figures, never today's notes.
         const paid = await recordCash(
           request,
-          seen.figures.delivered.filter(({ id }) => already.requests.some((one) => one.id === id)),
+          seen.figures.delivered
+            .filter(({ id }) => already.requests.some((one) => one.id === id))
+            .map((note) => {
+              const { total, collect } = already.requests.find((one) => one.id === note.id)!;
+              return { ...note, total, collect };
+            }),
           day,
           already.closedBy,
           already.closedAt,
@@ -209,12 +234,15 @@ export function registerReconciliationRoutes(
         return already;
       }
       // A day closed otherwise, another set of delivered requests than the page showed, or a waiting one it
-      // did not name, closes nothing.
+      // did not name, or another sum than it drew, closes nothing.
       const named = new Set(body.waiting);
+      /** Whether the sum the page drew is not the day's: a payment landed since. A page of before sends none. */
+      const redrawn = (toCollect: number) => body.shown !== undefined && body.shown !== toCollect;
       if (
         already ||
         !sameIds(body.delivered, seen.shown.delivered) ||
-        seen.shown.waiting.some((id) => !named.has(id))
+        seen.shown.waiting.some((id) => !named.has(id)) ||
+        redrawn(seen.figures.toCollect)
       ) {
         throw conflict({ ...seen.shown, reconciliation: already });
       }
@@ -286,15 +314,24 @@ export function registerReconciliationRoutes(
         // replaces what was said before, never twice.
         if (cancelled.length > 0) enterCancels(entry, first, cancelled, moved, passed);
       }
-      // 2. Count, from a read made after the cancels.
+      // 2. Count, from a read made after the cancels; what was taken by hand is read before it.
+      const sums = await byHandBy(storage, seen.figures.delivered);
       const counted = figuresOf(await deliveriesFor(storage, day, latestMadeDay(dateNow())));
-      if (!sameIds(body.delivered, counted.shown.delivered) || counted.shown.waiting.length > 0) {
-        throw conflict({ ...counted.shown, reconciliation: null });
+      const movedSince = () => conflict({ ...counted.shown, reconciliation: null });
+      if (
+        !sameIds(body.delivered, counted.shown.delivered) ||
+        counted.shown.waiting.length > 0 ||
+        redrawn(counted.figures.toCollect)
+      ) {
+        throw movedSince();
       }
 
-      // Record the cash: each delivered note's total as a payment on its order, before the closed day is written, so a
+      // Record the cash: what each delivered note has to collect as a payment on its order, before the closed day is written, so a
       // stop here leaves the day open and pressing again records what is missing.
-      const paid = await recordCash(request, counted.figures.delivered, day, closer, now());
+      const paid = await recordCash(request, counted.figures.delivered, day, closer, now(), {
+        sums,
+        moved: movedSince,
+      });
       if (paid.length > 0) enterCancels(entry, first, cancelled, moved, passed, paid);
 
       // 3. Close: written last and once; a close that landed meanwhile stands.
@@ -310,7 +347,12 @@ export function registerReconciliationRoutes(
         id: driverId,
         day,
         driver,
-        requests: counted.figures.delivered.map(({ id, number, total }) => ({ id, number, total })),
+        requests: counted.figures.delivered.map(({ id, number, total, collect }) => ({
+          id,
+          number,
+          total,
+          collect,
+        })),
         ...cash,
         closedBy: closer,
         closedAt: now(),

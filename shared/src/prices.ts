@@ -70,7 +70,7 @@ function bare(record: Plain, sight: PriceSight): Plain {
   }
   if (filed === 'deliveries' && Array.isArray(lines)) {
     return {
-      ...(sight === 'collect' ? record : without(record, ['total'])),
+      ...(sight === 'collect' ? record : without(record, ['total', 'collect'])),
       lines: barelined(lines),
     };
   }
@@ -78,7 +78,7 @@ function bare(record: Plain, sight: PriceSight): Plain {
   if (Array.isArray(requests) && 'closedBy' in record && sight === 'none') {
     return {
       ...without(record, ['toCollect', 'handedIn', 'difference']),
-      requests: requests.map((one) => without(one, ['total'])),
+      requests: requests.map((one) => without(one, ['total', 'collect'])),
     };
   }
   if ('stocked' in record && 'unit' in record && 'code' in record)
@@ -98,8 +98,8 @@ function walked(value: unknown, sight: PriceSight): unknown {
  * What a person of this sight is sent of `value`: every product, order, delivery and closed day in it (however
  * deep, in a copy, a write's answer or a conflict's current record) without the money their sight does not
  * hold. A product loses its price; an order its lines' prices and amounts, its total and its payments (the payment state `paid` goes in their place); a delivery
- * its lines' prices and amounts and, unless the sight collects, its total; a closed day, unless the sight
- * collects, what was to be collected, handed in and the difference, and each note's total. A full sight is sent
+ * its lines' prices and amounts and, unless the sight collects, its total and what is left to collect; a closed day, unless the sight
+ * collects, what was to be collected, handed in and the difference, and each note's two figures. A full sight is sent
  * `value` itself; for any other it is copied, never changed.
  */
 export function withheldFrom<T>(value: T, sight: PriceSight): T {

@@ -8,7 +8,7 @@ import {
   demoId,
 } from './demo';
 import { newFiledId } from './ids';
-import { addDays, type DeliveryRequest, REQUEST_KIND, TOTAL_MAX } from './orders';
+import { addDays, type DeliveryRequest, REQUEST_KIND, toCollectOf, TOTAL_MAX } from './orders';
 import {
   closeDayRequestSchema,
   closeRequestFor,
@@ -99,6 +99,7 @@ describe('a driver’s day', () => {
         number: `GH-000${90 + index}`,
         state: 'delivered' as const,
         total: 10_000 + index,
+        collect: undefined,
       }));
     const waiting: DeliveryRequest = {
       ...today[0],
@@ -114,10 +115,32 @@ describe('a driver’s day', () => {
       delivered: day.delivered.map((one) => one.id),
       waiting: [waiting.id],
       handedIn: 30_000,
+      // the sum the page drew, sent with the cash, compared and never stored
+      shown: 30_003,
     });
     // a sum typed beside them is refused: the app makes it
     expect(closeDayRequestSchema.safeParse({ ...asked, toCollect: 30_003 }).success).toBe(false);
     expect(closeDayRequestSchema.safeParse(asked).success).toBe(true);
+    // with no cash there is no sum to compare
+    expect(closeRequestFor(day)).not.toHaveProperty('shown');
+  });
+
+  it('A day sums what each note has to collect, and records that sum: none for a note with nothing left', () => {
+    const note = {
+      ...today.find((one) => one.state === 'delivered')!,
+      total: 500,
+      collect: 200,
+    };
+    const paid = { ...note, id: demoId(995), number: 'GH-00995', collect: 0 };
+    const day = driverDay([note, paid], note.driver.id);
+    expect(day.toCollect).toBe(200);
+    expect(day.collects).toBe(true);
+    const closer = { id: null, code: null, name: 'root' };
+    const order = { total: 1000 } as (typeof DEMO_ORDERS)[number];
+    const done = withClosePayments(order, [paid, note], '2026-12-20', closer, 5, () => 'x');
+    expect(done.payments).toHaveLength(1);
+    expect(done.payments![0]).toMatchObject({ amount: 200, from: { id: note.id } });
+    expect(withClosePayments(order, [paid], '2026-12-20', closer, 5, () => 'x')).toBe(order);
   });
 
   it('A driver’s day is summed in one place, whoever asks: another driver’s requests never enter it, and a day past TOTAL_MAX cannot close', () => {
@@ -224,6 +247,19 @@ describe('a closed day', () => {
     expect(reconciliationSchema.safeParse({ ...DEMO_RECONCILIATIONS[0], note: 'x' }).success).toBe(
       false,
     );
+  });
+
+  it('A delivery note and a closed day stored with no sum left to collect read as they did', () => {
+    const note = stamped(REQUEST_KIND, DEMO_DELIVERIES[0]);
+    const list = { records: [{ v: demoId(1), record: note }] };
+    const read = storedDeliveriesSchema.parse(list).records[0].record;
+    expect(read).not.toHaveProperty('collect');
+    expect(toCollectOf(read)).toBe(read.total);
+    const day = DEMO_RECONCILIATIONS.find((one) => one.requests.length > 0)!;
+    const stored = { records: [{ v: demoId(2), record: stamped(CLOSED_DAY_KIND, day) }] };
+    const [kept] = storedClosedDaysSchema.parse(stored).records[0].record.requests;
+    expect(kept).not.toHaveProperty('collect');
+    expect(toCollectOf(kept)).toBe(kept.total);
   });
 
   it('A closed day of the form before its own id is read as the newest form: its id is its driver’s', () => {

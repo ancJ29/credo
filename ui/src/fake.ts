@@ -82,6 +82,11 @@ import {
   cancelPaymentRequestSchema,
   paymentProblem,
   withPayment,
+  byHandOf,
+  freeOf,
+  noteIdsOf,
+  sharedOut,
+  withToCollect,
   withPaymentCancelled,
   withClosePayments,
   type Payment,
@@ -1337,6 +1342,24 @@ export function createFakeApi({
     ...structuredClone(list.at(id)!),
     copy: list.unmoved(),
   });
+  /** An order's delivery notes and the ids a closed day names among them, what the money is shared over. */
+  const notesOf = (order: Pick<Order, 'delivered' | 'request'>) => {
+    const notes = noteIdsOf(order).map((id) => dayAt(madeOn(id)!).at(id)!.record);
+    const closed = new Set(
+      notes
+        .filter(({ id, day, driver }) =>
+          closedFor(day, driver.id)?.requests.some((one) => one.id === id),
+        )
+        .map(({ id }) => id),
+    );
+    return { notes, closed };
+  };
+  /** An order saved after a payment or its cancel, with the delivery notes it changes, as the BFF writes them together. */
+  const putShared = (list: WholeList<Order>, next: Order) => {
+    const { notes, closed } = notesOf(next);
+    for (const note of sharedOut(next, notes, closed)) putIn(dayAt(madeOn(note.id)!), note);
+    return putIn(list, next);
+  };
   /** A request as a cancel and as its driver's Delivered leave it. */
   const cancelled = (found: DeliveryRequest, reason?: string): DeliveryRequest => ({
     ...found,
@@ -1600,7 +1623,10 @@ export function createFakeApi({
     const taken = dayAt(madeOn(request.id)!).at(request.id);
     if (taken) throw new ApiError(409, true);
     const madeDay = madeOn(request.id)!;
-    const made: DeliveryRequest = {
+    // what was taken by hand and no earlier part holds lowers what this one has to collect
+    const { notes, closed } = notesOf(found);
+    const free = byHandOf(found) > 0 ? freeOf(found, notes, closed) : 0;
+    const whole: DeliveryRequest = {
       id: request.id,
       number: dayCode(
         documentSetups.deliveries.setup.numbering,
@@ -1619,6 +1645,7 @@ export function createFakeApi({
       ...(found.note === undefined ? {} : { note: found.note }),
       extra: {},
     };
+    const made = withToCollect(whole, (whole.total ?? 0) - free);
     // the status the order stands at as it is given, which a part delivered brings it back to
     const from = confirming
       ? 'confirmed'
@@ -1786,9 +1813,15 @@ export function createFakeApi({
         already.requests.map((one) => one.id),
       )
     ) {
-      // pressed again: the cash of the notes it covers that no payment holds yet is recorded now
+      // pressed again: the cash of the notes it covers that no payment holds yet is recorded now, from the
+      // closed day's own figures
       recordCash(
-        asked.filter(({ id }) => already.requests.some((one) => one.id === id)),
+        asked
+          .filter(({ id }) => already.requests.some((one) => one.id === id))
+          .map((note) => {
+            const { total, collect } = already.requests.find((one) => one.id === note.id)!;
+            return { ...note, total, collect };
+          }),
         day,
         already.closedBy,
         already.closedAt,
@@ -1802,7 +1835,9 @@ export function createFakeApi({
         request.delivered,
         seen.delivered.map((one) => one.id),
       ) ||
-      seen.waiting.some((one) => !request.waiting.includes(one.id))
+      seen.waiting.some((one) => !request.waiting.includes(one.id)) ||
+      // the sum the page drew is not the day's: a payment landed since
+      (request.shown !== undefined && request.shown !== seen.toCollect)
     ) {
       return { kind: 'moved' };
     }
@@ -1829,7 +1864,12 @@ export function createFakeApi({
       id: driverId,
       day,
       driver,
-      requests: now.delivered.map(({ id, number, total }) => ({ id, number, total })),
+      requests: now.delivered.map(({ id, number, total, collect }) => ({
+        id,
+        number,
+        total,
+        collect,
+      })),
       ...(request.handedIn === undefined
         ? {}
         : {
@@ -3988,8 +4028,13 @@ export function createFakeApi({
                     {
                       kind: 'request' as const,
                       id: live.id,
+                      // what is left to collect is worked out again from the new total
                       touch: notedAs(
-                        { ...withoutTotal(live), lines, ...held, corrected },
+                        withToCollect(
+                          { ...withoutTotal(live), lines, ...held, corrected },
+                          // with no total nothing is kept, whatever the figure
+                          total! - freeOf(found.record, [], new Set()),
+                        ),
                         next.note ?? '',
                       ),
                     },
@@ -4104,7 +4149,7 @@ export function createFakeApi({
             at: correctedNow().at,
             ...(note === undefined ? {} : { note }),
           });
-          const saved = putIn(list, next);
+          const saved = putShared(list, next);
           enter('order.payment', id, found.record, next);
           return { kind: 'done', doc: { ...saved, request: null } };
         },
@@ -4169,7 +4214,7 @@ export function createFakeApi({
             by: stockBy(),
             ...(request.reason === undefined ? {} : { reason: request.reason }),
           });
-          const saved = putIn(list, next);
+          const saved = putShared(list, next);
           enter('order.paymentCancel', id, found.record, next);
           return { kind: 'done', doc: { ...saved, request: null } };
         },

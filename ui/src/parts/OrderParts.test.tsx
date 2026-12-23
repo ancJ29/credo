@@ -10,6 +10,7 @@ import {
   CancelPanel,
   CustomerBlock,
   linesLine,
+  LinesTable,
   MovePanel,
   noRequestOf,
   outsideLine,
@@ -372,5 +373,29 @@ describe('how an order left with no company delivery', () => {
     expect(
       noRequestOf(say, { ...order, state: 'cancelled', cancelReason: 'Đổi ý', ...counter }),
     ).toBe(vi.cancelledWhy.replace('{{reason}}', 'Đổi ý'));
+  });
+});
+
+describe('the lines’ total', () => {
+  const table = (total: number, zero?: string) =>
+    draw(
+      <LinesTable
+        lines={DEMO_ORDERS[0].lines}
+        total={total}
+        codes={() => ''}
+        {...(zero === undefined ? {} : { zero })}
+      />,
+    );
+
+  it('is drawn as before without the words for nothing, and reads them only at 0', () => {
+    const plain = table(5);
+    const before = plain.container.innerHTML;
+    plain.unmount();
+    const given = table(5, 'Nothing');
+    expect(given.container.innerHTML).toBe(before);
+    given.unmount();
+
+    table(0, 'Nothing');
+    expect(screen.getAllByText('Nothing').length).toBeGreaterThan(0);
   });
 });

@@ -10,6 +10,7 @@ import {
   type Order,
   PAYMENTS_MAX,
   type Payment,
+  toCollectOf,
   TOTAL_MAX,
   withPayment,
 } from './orders';
@@ -45,6 +46,8 @@ const closedRequestSchema = z.strictObject({
   number: documentNumberSchema,
   /** None for a note that held no total (its order was not wholly priced). */
   total: z.number().int().min(1).max(TOTAL_MAX).optional(),
+  /** What payments left to collect of it when the day closed, as the note held it (`toCollectOf`). */
+  collect: z.number().int().min(0).max(TOTAL_MAX).optional(),
 });
 
 /** Who closed a day: a person (id, code and name), or the root, which holds no person (no id, no
@@ -109,6 +112,8 @@ export const closeDayRequestSchema = z.strictObject({
   waiting: z.array(filedIdSchema('deliveries')).max(REQUESTS_MAX),
   /** The cash: given when some delivered note holds a total, left out when none does. */
   handedIn: handedInSchema.optional(),
+  /** The sum to collect the page drew beside the cash, compared with the day's and never stored: a payment since moved it. */
+  shown: z.number().int().min(0).max(TOTAL_MAX).optional(),
 });
 export type CloseDayRequest = z.infer<typeof closeDayRequestSchema>;
 
@@ -121,7 +126,7 @@ export function driverDay(requests: readonly DeliveryRequest[], driverId: string
     .sort((a, b) => numberOrder(a.number, b.number));
   const delivered = mine.filter((one) => one.state === 'delivered');
   const waiting = mine.filter((one) => one.state === 'waiting');
-  const toCollect = delivered.reduce((sum, one) => sum + (one.total ?? 0), 0);
+  const toCollect = delivered.reduce((sum, one) => sum + (toCollectOf(one) ?? 0), 0);
   /** Whether some delivered note holds a total: only then is there money to collect and cash to count. */
   const collects = delivered.some((one) => one.total !== undefined);
   return { delivered, waiting, toCollect, collects, tooLarge: toCollect > TOTAL_MAX };
@@ -135,23 +140,23 @@ export const gapOf = (toCollect: number, handedIn: number) => handedIn - toColle
 export const closeRequestFor = (day: DriverDay, handedIn?: number): CloseDayRequest => ({
   delivered: day.delivered.map((one) => one.id),
   waiting: day.waiting.map((one) => one.id),
-  ...(handedIn === undefined ? {} : { handedIn }),
+  ...(handedIn === undefined ? {} : { handedIn, shown: day.toCollect }),
 });
 
 /** Whether two lists name the same requests, whatever the order. */
 export const sameIds = (a: readonly string[], b: readonly string[]) =>
   [...a].sort().join() === [...b].sort().join();
 
-/** The payment a close records for a delivered note: its total in cash, on the driver's day, by the closer, from the note. The one place a close's payment is made; `id` is the payment's own. */
+/** The payment a close records for a delivered note: what it had to collect (`toCollectOf`) in cash, on the driver's day, by the closer, from the note. The one place a close's payment is made; `id` is the payment's own. */
 export const closePaymentOf = (
-  note: Pick<DeliveryRequest, 'id' | 'number'> & { total: number },
+  note: Pick<DeliveryRequest, 'id' | 'number' | 'collect'> & { total: number },
   day: string,
   closer: Payment['by'],
   at: number,
   id: string,
 ): Payment => ({
   id,
-  amount: note.total,
+  amount: toCollectOf(note)!,
   day,
   method: 'cash',
   by: closer,
@@ -159,10 +164,10 @@ export const closePaymentOf = (
   from: { id: note.id, number: note.number },
 });
 
-/** The order with the cash of each of these notes recorded as a payment, the one place a close writes them: a note whose payment the order holds already (cancelled or not) is skipped, so a close pressed again records each once and a payment the office cancelled stays cancelled; an order holding the most payments takes no more. The order itself where nothing was added. */
+/** The order with the cash of each of these notes recorded as a payment, the one place a close writes them: a note whose payment the order holds already (cancelled or not) is skipped, so a close pressed again records each once and a payment the office cancelled stays cancelled; an order holding the most payments takes no more, and a note with nothing left to collect records none. The order itself where nothing was added. */
 export function withClosePayments(
   order: Order,
-  notes: readonly Pick<DeliveryRequest, 'id' | 'number' | 'total'>[],
+  notes: readonly Pick<DeliveryRequest, 'id' | 'number' | 'total' | 'collect'>[],
   day: string,
   closer: Payment['by'],
   at: number,
@@ -171,7 +176,7 @@ export function withClosePayments(
   let next = order;
   for (const note of notes) {
     const held = next.payments ?? [];
-    if (note.total === undefined) continue;
+    if (note.total === undefined || toCollectOf(note) === 0) continue;
     if (held.some(({ from }) => from?.id === note.id) || held.length >= PAYMENTS_MAX) continue;
     next = withPayment(
       next,

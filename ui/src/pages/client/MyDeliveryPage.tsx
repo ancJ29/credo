@@ -9,6 +9,7 @@ import {
   photoAddressRequestOf,
   type PhotoSource,
   PROOF_MAX,
+  toCollectOf,
 } from '@credo/shared';
 import { Radio, Stack } from '@mantine/core';
 import {
@@ -37,7 +38,7 @@ import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
 import { CustomerCard, NoteHead, StatusBox } from './DeliveryNote';
-import { numberOf, useMoney } from '../../number';
+import { numberOf, useCollectWords } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
@@ -103,7 +104,7 @@ export function MyDeliveryPage(page: PageProps) {
 function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
-  const money = useMoney();
+  const collectWords = useCollectWords();
   const client = useQueryClient();
   const copy = useDelivery(page, { id }, { own: true });
   const phone = usePhone();
@@ -422,7 +423,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {request.total !== undefined && (
               <AmountBox
                 label={t('myDeliveries.collectLabel')}
-                amount={request.total > 0 ? money(request.total) : t('myDeliveries.noCollect')}
+                amount={collectWords(toCollectOf(request))!}
               />
             )}
             {!failOpen && (

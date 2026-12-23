@@ -208,6 +208,16 @@ describe('what a person is sent of a record’s money', () => {
     expect(deliveryRequestSchema.safeParse(none).success).toBe(true);
   });
 
+  it('sends what is left to collect to who is sent the total, and takes it from who is not, on a note and on a closed day’s', () => {
+    const lowered = { ...delivery, collect: 100000 };
+    expect(withheldFrom(lowered, 'collect').collect).toBe(100000);
+    expect(withheldFrom(lowered, 'none')).not.toHaveProperty('collect');
+    const day = { ...closed, requests: [{ ...closed.requests[0], collect: 0 }] };
+    expect(withheldFrom(day, 'collect').requests[0].collect).toBe(0);
+    expect(withheldFrom(day, 'none').requests[0]).not.toHaveProperty('collect');
+    expect(reconciliationSchema.safeParse(withheldFrom(day, 'none')).success).toBe(true);
+  });
+
   it('keeps a closed day’s sums for who collects and takes them, with each note’s total, from who does not', () => {
     expect(withheldFrom(closed, 'collect')).toEqual(closed);
     const none = withheldFrom(closed, 'none');

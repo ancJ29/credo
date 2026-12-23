@@ -38,6 +38,8 @@ import {
   thousandthsOf,
   urgentOrderRequestSchema,
   withReturn,
+  freeOf,
+  withToCollect,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
@@ -262,7 +264,15 @@ export function registerOrderStatusRoutes(
                   {
                     kind: 'request' as const,
                     id: live.id,
-                    touch: notedAs({ ...live, lines, total, corrected }, next.note ?? ''),
+                    // what is left to collect is worked out again from the new total: it has no earlier part
+                    touch: notedAs(
+                      withToCollect(
+                        { ...live, lines, total, corrected },
+                        // with no total nothing is kept, whatever the figure
+                        total! - freeOf(found.record, [], new Set()),
+                      ),
+                      next.note ?? '',
+                    ),
                   },
                 ]
               : []),

@@ -7,6 +7,7 @@ import {
   isWalkIn,
   type Language,
   phoneShown,
+  toCollectOf,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useEffect } from 'react';
@@ -19,7 +20,7 @@ import { seesCollect, seesPrices, useDeliveriesFor, useStaff } from '../../sees'
 import { NotesCard, sortedNotes } from '../../parts/NotesCard';
 import { NotesDay, openDayBox } from '../../parts/NotesDay';
 import { Loaded } from '../../frame/Loaded';
-import { useMoney } from '../../number';
+import { useCollectWords } from '../../number';
 import type { PageProps } from '../../page';
 import { Caption } from '../../components/atoms/Caption';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -87,7 +88,7 @@ const withTotal = (before: readonly Cell[], collects: boolean): Cell[] => [
  * that it is reconciled and the gap) and each request a row with its total and state. */
 export function DeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
-  const money = useMoney();
+  const collectWords = useCollectWords();
   // The sum a delivery collects is drawn to whoever delivers or sees prices.
   const seesSum = seesCollect(page.user);
   const [params, setParams] = useSearchParams();
@@ -256,10 +257,7 @@ export function DeliveriesPage(page: PageProps) {
             rows: mine.map((request) =>
               rowOf(
                 request,
-                [
-                  collects && request.total !== undefined ? money(request.total) : undefined,
-                  request.driver.name,
-                ],
+                [collects ? collectWords(toCollectOf(request)) : undefined, request.driver.name],
                 { state: true },
               ),
             ),

@@ -1,4 +1,4 @@
-import { dayCopy, type Language, type Reconciliation } from '@credo/shared';
+import { dayCopy, type Language, type Reconciliation, toCollectOf } from '@credo/shared';
 import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -9,7 +9,7 @@ import { textIn } from '../listSheet';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { minuteOf } from '../day';
 import { carriedToday } from '../home';
-import { useMoney } from '../number';
+import { useCollectWords, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { carries, useCarried } from '../sees';
 import { CallAndMap } from './CallAndMap';
@@ -82,6 +82,7 @@ export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
 export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  const collectWords = useCollectWords();
   const { carried, day, figures, closed } = mine;
   const { made } = carried;
   const language = i18n.language as Language;
@@ -93,7 +94,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
       key: one.id,
       name: one.customer.name,
       line: one.number,
-      side: one.total === undefined ? undefined : money(one.total),
+      side: collectWords(toCollectOf(one)),
       to: deliveryPath(one, true),
     })),
     ...(delivered > 0 && left > 0
@@ -138,7 +139,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
             {next.total !== undefined && (
               <div className={classes.collect}>
                 <span>{t('myDeliveries.collectLabel')}</span>
-                <span>{next.total > 0 ? money(next.total) : t('myDeliveries.noCollect')}</span>
+                <span>{collectWords(toCollectOf(next))}</span>
               </div>
             )}
             <ActionButton meaning="main" wide to={deliveryPath(next, true)}>

@@ -1,4 +1,4 @@
-import { addDays } from '@credo/shared';
+import { addDays, toCollectOf } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -52,7 +52,7 @@ describe('the delivery requests of a range of days', () => {
       words.orders.customer,
       words.orders.addressHeading,
       words.orders.orderNumber,
-      words.orders.total,
+      words.orders.collectTotal,
       words.orders.stateHeading,
     ]);
     const mine = week
@@ -68,7 +68,7 @@ describe('the delivery requests of a range of days', () => {
         mine[0].customer.name,
         mine[0].customer.extra['address'],
         mine[0].order.number,
-        money(mine[0].total!),
+        money(toCollectOf(mine[0])!),
       ],
     );
     // the days read are the range's window, and no closed day is asked for
@@ -98,7 +98,8 @@ describe('the delivery requests of a range of days', () => {
       screen.getAllByText(
         (_, element) =>
           element?.tagName === 'SPAN' &&
-          element.textContent === `${one.number} · ${money(one.total!)} · ${one.driver.name}`,
+          element.textContent ===
+            `${one.number} · ${money(toCollectOf(one)!)} · ${one.driver.name}`,
       ).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText(words.reconcile.open)).toBeNull();

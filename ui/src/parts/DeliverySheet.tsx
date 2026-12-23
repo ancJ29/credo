@@ -1,5 +1,5 @@
 import type { DeliveryRequest, FlowColour, FlowIcon, Language } from '@credo/shared';
-import { isWalkIn, phoneShown } from '@credo/shared';
+import { isWalkIn, phoneShown, toCollectOf } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
@@ -82,8 +82,9 @@ export function DeliverySheet({
           body: (
             <LinesTable
               lines={request.lines}
-              total={request.total}
+              total={toCollectOf(request)}
               totalLabel={t('orders.collectTotal')}
+              zero={t('myDeliveries.noCollect')}
               codes={codes}
               prices={prices}
               totalShown={collects}

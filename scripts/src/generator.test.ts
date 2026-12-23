@@ -676,6 +676,7 @@ describe('the demo generator', () => {
         driver: request.driver.code,
         order: request.order.number,
         total: request.total,
+        collect: request.collect,
         madeAt: request.madeAt,
         deliveredAt: request.deliveredAt,
       });
@@ -711,6 +712,7 @@ describe('the demo generator', () => {
         delivered: [note.id],
         waiting: [],
         handedIn: note.total,
+        shown: note.total,
       });
       // the same note with no total, or only cancelled: no cash is sent, and none is asked
       const unpriced = { ...note, total: undefined };

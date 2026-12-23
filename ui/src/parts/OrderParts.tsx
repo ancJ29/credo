@@ -193,6 +193,7 @@ export function useLineRow(prices = true) {
 export function LinesTable({
   lines,
   total,
+  zero,
   rows,
   totalLabel,
   codes,
@@ -203,6 +204,8 @@ export function LinesTable({
   lines: readonly OrderLine[];
   /** The order's or delivery's total: none where a line holds no price. */
   total: number | undefined;
+  /** The words drawn in place of a total of 0; left out, the money. */
+  zero?: string;
   rows?: boolean;
   totalLabel?: string;
   /** What to say under a line, by product: how much of it was delivered. */
@@ -232,7 +235,7 @@ export function LinesTable({
       totalShown={totalShown && total !== undefined}
       total={{
         label: totalLabel ?? t('orders.total'),
-        amount: total === undefined ? '' : money(total),
+        amount: total === undefined ? '' : total === 0 && zero !== undefined ? zero : money(total),
       }}
     />
   );

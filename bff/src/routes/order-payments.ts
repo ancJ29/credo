@@ -1,20 +1,70 @@
 import {
   cancelPaymentRequestSchema,
+  type DeliveryRequest,
+  madeOn,
+  noteIdsOf,
+  type Order,
   orderRoutes,
   paymentProblem,
   paymentRequestSchema,
   serverDay,
+  sharedOut,
   withPayment,
   withPaymentCancelled,
 } from '@credo/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { actorOf } from '../records/actor';
-import { listOf } from '../records/filed';
-import { change, mustFind } from '../records/whole';
+import { deliveriesOf, notesOf } from '../records/deliveries';
+import { findFiled, listOf } from '../records/filed';
+import { changeAll, type Doc, mustFind, part, type Step } from '../records/whole';
 import { filedIdOf, paramsOf, type Deps } from './request';
+
+/** A payment's write of an order, with the money shared over its delivery notes again (`sharedOut`), in the order's
+ * own write: the order and the notes that change, all of them or none. `step` answers the order as it stands after,
+ * or none where nothing is written. A note the order names from a list that was not read (the order moved since) is a
+ * 409. */
+async function paymentWrite(
+  request: FastifyRequest,
+  id: string,
+  step: (found: Doc<Order>) => Order | undefined,
+) {
+  const { storage } = request;
+  const held = await findFiled(storage, 'orders', id);
+  const { days, closed } = await notesOf(storage, held.record);
+  let changed: DeliveryRequest[] = [];
+  const [saved] = await changeAll(
+    request,
+    [
+      part(listOf('orders', id), (list, lookup): Step<Order, Doc<Order>> => {
+        const found = mustFind(list, id);
+        const next = step(found);
+        if (next === undefined) return { answer: found };
+        const ids = noteIdsOf(next);
+        if (ids.some((noteId) => !days.includes(madeOn(noteId)!))) throw conflict(found);
+        const notes = ids.flatMap((noteId) =>
+          lookup(deliveriesOf(madeOn(noteId)!)).records.flatMap(({ record }) =>
+            record.id === noteId ? [record] : [],
+          ),
+        );
+        changed = sharedOut(next, notes, closed);
+        return { put: [next], answer: found };
+      }),
+      ...days.map((day) =>
+        part(deliveriesOf(day), () => ({
+          put: changed.filter((note) => madeOn(note.id) === day),
+          answer: undefined,
+        })),
+      ),
+    ],
+    () => {
+      changed = [];
+    },
+  );
+  return saved;
+}
 
 /** The payments taken against an order, two routes beside the order's others (`order-status.ts`): a payment recorded and one
  * cancelled, by whoever holds `payments.canEdit`. Each names its payment by id, never by the order's version, so two people
@@ -36,23 +86,19 @@ export function registerOrderPaymentRoutes(
       const by = await actorOf(request);
       const at = now();
       const today = serverDay(dateNow());
-      const saved = await change(request, listOf('orders', id), (list) => {
-        const found = mustFind(list, id);
-        if ((found.record.payments ?? []).some((one) => one.id === body.id)) {
-          return { answer: found };
-        }
+      const saved = await paymentWrite(request, id, (found) => {
+        if ((found.record.payments ?? []).some((one) => one.id === body.id)) return undefined;
         const problem = paymentProblem(found.record, body, today);
         if (problem === 'not-open') throw conflict(found);
         if (problem) throw new HttpError(400, 'Bad request', { details: `payment-${problem}` });
         const { id: paymentId, note, ...rest } = body;
-        const next = withPayment(found.record, {
+        return withPayment(found.record, {
           ...rest,
           id: paymentId,
           by,
           at,
           ...(note === undefined ? {} : { note }),
         });
-        return { put: [next], answer: found };
       });
       return { ...entered(request, entry, saved), request: null };
     },
@@ -70,17 +116,15 @@ export function registerOrderPaymentRoutes(
       const { paymentId } = paramsOf(request);
       const by = await actorOf(request);
       const at = now();
-      const saved = await change(request, listOf('orders', id), (list) => {
-        const found = mustFind(list, id);
+      const saved = await paymentWrite(request, id, (found) => {
         const held = (found.record.payments ?? []).find((one) => one.id === paymentId);
         if (!held) throw new HttpError(404, 'Not found');
-        if (held.cancelled) return { answer: found };
-        const next = withPaymentCancelled(found.record, paymentId, {
+        if (held.cancelled) return undefined;
+        return withPaymentCancelled(found.record, paymentId, {
           at,
           by,
           ...(body.reason === undefined ? {} : { reason: body.reason }),
         });
-        return { put: [next], answer: found };
       });
       return { ...entered(request, entry, saved), request: null };
     },

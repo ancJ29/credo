@@ -584,6 +584,8 @@ export const deliveryRequestSchema = z
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
     /** The order's total as it was given: held where every line is priced, and sent without them to a person who collects but sees no price (`withheldFrom`). */
     total: z.number().int().min(1).max(TOTAL_MAX).optional(),
+    /** What is left to collect where payments taken by hand lowered it: written only below `total`, absent is `total`. Read through `toCollectOf`, written by `withToCollect`. */
+    collect: z.number().int().min(0).max(TOTAL_MAX).optional(),
     madeAt: z.number(),
     deliveredAt: z.number().optional(),
     /** Why it was cancelled: its own cancel's, or its order's. */
@@ -1154,6 +1156,80 @@ export const cancelPaymentRequestSchema = z.strictObject({
   reason: cancelReasonSchema.optional(),
 });
 export type CancelPaymentRequest = z.infer<typeof cancelPaymentRequestSchema>;
+
+/** The delivery notes an order names: the parts delivered and the live one, each once. */
+export const noteIdsOf = (order: Pick<Order, 'delivered' | 'request'>) => [
+  ...new Set([
+    ...(order.delivered ?? []).map(({ id }) => id),
+    ...(order.request ? [order.request.id] : []),
+  ]),
+];
+
+/** What a note has the driver collect: what payments left of it, else its total; none where it holds no total. The one reader of `collect`. */
+export const toCollectOf = (note: Pick<DeliveryRequest, 'total' | 'collect'>) =>
+  note.total === undefined ? undefined : (note.collect ?? note.total);
+
+/** The note with this much to collect, held within 0 and its total: `collect` is stored only below the total. */
+export function withToCollect<T extends Pick<DeliveryRequest, 'total' | 'collect'>>(
+  note: T,
+  amount: number,
+): T {
+  const { collect: _was, ...rest } = note;
+  const { total } = note;
+  if (total === undefined || amount >= total) return rest as T;
+  return { ...rest, collect: Math.max(0, amount) } as T;
+}
+
+/** What was taken by hand: the payments not cancelled that no close recorded. */
+export const byHandOf = (order: Pick<Order, 'payments'>) =>
+  paidOf({ payments: (order.payments ?? []).filter((one) => one.from === undefined) });
+
+type CollectNote = Pick<DeliveryRequest, 'id' | 'number' | 'total' | 'collect' | 'madeAt'>;
+
+/** Whether a note's figure never moves again: a payment was recorded from it (cancelled or not), or a closed day names it. */
+const settled = (
+  order: Pick<Order, 'payments'>,
+  { id }: Pick<DeliveryRequest, 'id'>,
+  closed: ReadonlySet<string>,
+) => closed.has(id) || (order.payments ?? []).some((one) => one.from?.id === id);
+
+/** The money taken by hand that no note holds yet, `notes` being the order's delivered and waiting ones and `closed` the ids a closed day names: by hand, less what each settled note was spared (its total less its close's live payment) and what each open one is (its total less `toCollectOf`). Below 0 where notes were spared money no longer held. */
+export function freeOf(
+  order: Pick<Order, 'payments'>,
+  notes: readonly CollectNote[],
+  closed: ReadonlySet<string>,
+): number {
+  let free = byHandOf(order);
+  for (const note of notes) {
+    if (note.total === undefined) continue;
+    const taken = settled(order, note, closed)
+      ? paidOf({ payments: (order.payments ?? []).filter((one) => one.from?.id === note.id) })
+      : toCollectOf(note)!;
+    free -= note.total - taken;
+  }
+  return free;
+}
+
+/** The open notes a payment or its cancel changes, each as it stands after: money free lowers the oldest first (the goods
+ * already received), money short raises the newest first, each within 0 and its total. Only the difference moves, so a
+ * figure a driver already went by is left where it can be. */
+export function sharedOut<T extends CollectNote>(
+  order: Pick<Order, 'payments'>,
+  notes: readonly T[],
+  closed: ReadonlySet<string>,
+): T[] {
+  let free = freeOf(order, notes, closed);
+  const open = notes
+    .filter((note) => note.total !== undefined && !settled(order, note, closed))
+    .sort((a, b) => a.madeAt - b.madeAt || numberOrder(a.number, b.number));
+  if (free < 0) open.reverse();
+  return open.flatMap((note) => {
+    const now = toCollectOf(note)!;
+    const next = Math.min(note.total!, Math.max(0, now - free));
+    free -= now - next;
+    return next === now ? [] : [withToCollect(note, next)];
+  });
+}
 
 /** Why an order refuses a payment, or none: `not-open` (a draft or cancelled order, or one with no total: a 409), `too-many` (the order holds
  * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` and `day-behind` (the day is not today or up to

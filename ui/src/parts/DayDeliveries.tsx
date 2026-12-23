@@ -1,4 +1,5 @@
 import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
+import { toCollectOf } from '@credo/shared';
 import { Anchor, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import { DataTable } from '../components/molecules/DataTable';
 import type { CodesNow } from '../codeNow';
 import { lineParts } from '../lineParts';
-import { useMoney } from '../number';
+import { useCollectWords, useMoney } from '../number';
 import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
@@ -125,7 +126,7 @@ const CELLS = {
   customer: { heading: 'orders.customer', oneLine: false, number: false },
   address: { heading: 'orders.addressHeading', oneLine: false, number: false },
   order: { heading: 'orders.orderNumber', oneLine: true, number: false },
-  total: { heading: 'orders.total', oneLine: true, number: true },
+  total: { heading: 'orders.collectTotal', oneLine: true, number: true },
   state: { heading: 'orders.stateHeading', oneLine: true, number: false },
 } as const;
 export type Cell = keyof typeof CELLS;
@@ -163,6 +164,7 @@ export function DeliveryTable({
 }) {
   const { t } = useTranslation();
   const money = useMoney();
+  const collectWords = useCollectWords();
   const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
     driver: request.driver.name,
     customer: request.customer.name,
@@ -177,7 +179,7 @@ export function DeliveryTable({
       </>
     ),
     order: request.order.number,
-    total: request.total === undefined ? '' : money(request.total),
+    total: collectWords(toCollectOf(request)) ?? '',
     state: (
       <Marked
         request={request}

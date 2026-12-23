@@ -8,6 +8,7 @@ import {
   handedInSchema,
   type Language,
   RECONCILE_OFF,
+  toCollectOf,
 } from '@credo/shared';
 import { Box } from '@mantine/core';
 import { useState } from 'react';
@@ -20,7 +21,7 @@ import { seesCollect } from '../../sees';
 import { useDeliveriesFor } from '../../sees';
 import { dayOf, minuteOf, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { useMoney } from '../../number';
+import { useCollectWords, useMoney } from '../../number';
 import type { PageProps } from '../../page';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
@@ -88,6 +89,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const money = useMoney();
+  const collectWords = useCollectWords();
   const codes = useCodesNow(page, ['customers', 'products', 'staff']);
   const copy = useDeliveriesFor(page, day, codes);
   /** How far the days are read: every sum, count and "none" below, and the cash box and the close, wait for all of them. */
@@ -209,7 +211,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
         name: one.customer.name,
         number: one.number,
         to: deliveryPath(one),
-        right: collects && one.total !== undefined ? money(one.total) : '',
+        right: (collects ? collectWords(toCollectOf(one)) : undefined) ?? '',
       }))}
     />
   );
@@ -275,7 +277,8 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
                       closed.handedIn === undefined
                         ? undefined
                         : t('reconcile.cashRecorded', {
-                            n: closed.requests.filter((one) => one.total !== undefined).length,
+                            // a note with nothing left to collect recorded no payment
+                            n: closed.requests.filter((one) => toCollectOf(one)! > 0).length,
                           })
                     }
                   />
@@ -318,9 +321,12 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
               <>
                 {outside.map(
                   (one) =>
-                    one.total !== undefined && (
+                    toCollectOf(one)! > 0 && (
                       <FormMessage key={one.id} kind="warning">
-                        {t('reconcile.outside', { number: one.number, total: money(one.total) })}
+                        {t('reconcile.outside', {
+                          number: one.number,
+                          total: money(toCollectOf(one)!),
+                        })}
                       </FormMessage>
                     ),
                 )}

@@ -12,7 +12,7 @@ import {
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { DAY, deliverWithPhoto, logTo, ordersTenant } from '../../tests/orders';
+import { DAY, deliverWithPhoto, logTo, OFFICE_RIGHTS, ordersTenant } from '../../tests/orders';
 
 const SOME_TIME = expect.any(Number) as number;
 const SOME_NAME = expect.any(String) as string;
@@ -91,6 +91,34 @@ describe('A confirmed order put right before its goods are set aside', () => {
     const again = await d.correct(id, saved.v, { note: '' });
     expect(again.statusCode).toBe(200);
     expect((await d.w.requestDoc(order.request!.id)).record).not.toHaveProperty('note');
+  });
+
+  it('works out again what is left to collect from the new total: all of it below what was taken, and the rest above', async () => {
+    const d = await correctingTenant();
+    const cashier = await d.w.t.staff('CASHIER', {
+      department: { ...OFFICE_RIGHTS, 'payments.canEdit': true },
+    });
+    const { id, order } = await d.given();
+    const paid = await cashier.call.send('POST', orderRoutes.payments(id), {
+      id: newId(),
+      amount: 500_000,
+      day: DAY,
+      method: 'transfer',
+    });
+    expect(paid.statusCode).toBe(200);
+    const note = order.request!.id;
+    expect((await d.w.requestDoc(note)).record.collect).toBe(order.total! - 500_000);
+
+    // 4 cement and the fee: 430.000, below the 500.000 taken
+    expect((await d.correct(id, await d.orderV(id))).statusCode).toBe(200);
+    expect((await d.w.requestDoc(note)).record).toMatchObject({ total: 430_000, collect: 0 });
+
+    const more = { lines: [{ productId: d.w.ids.cement, quantity: 10 }] };
+    expect((await d.correct(id, await d.orderV(id), more)).statusCode).toBe(200);
+    expect((await d.w.requestDoc(note)).record).toMatchObject({
+      total: 950_000,
+      collect: 450_000,
+    });
   });
 
   it('is judged against the order as it stands: a stale version, a bad line, a rest, goods set aside, a part given, a delivery started or delivered, and a cancelled order are refused', async () => {

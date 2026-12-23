@@ -6536,6 +6536,78 @@ describe('the fake Api’s days settled', () => {
     ).toMatchObject({ kind: 'conflict', current: { record: { state: 'cancelled' } } });
   });
 
+  it('The fake leaves a driver what payments by hand did not take, as the BFF does: at the payment, the next give and a correction, and at the close', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const mine = (await requestsOn(api, DEMO_TODAY)).filter((one) => one.driver.id === tung.id);
+    const done = mine.find((one) => one.state === 'delivered')!;
+    // an order of its own, given today: the data set's waiting ones are paid by hand
+    const [customer] = await recordsIn(api, 'customers');
+    const [product] = await recordsIn(api, 'products');
+    const draft = await api.createOrder({
+      id: newFiledId('orders', DEMO_TODAY, newId()),
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 20 }],
+      extra: {},
+    });
+    if (draft.kind !== 'done') throw new Error('the order was made');
+    const sent = await api.confirmOrder(draft.doc.record.id, {
+      id: deliveryId(),
+      version: draft.doc.v,
+      driverId: tung.id,
+      day: DEMO_TODAY,
+    });
+    if (sent.kind !== 'done') throw new Error('the order was given');
+    const next = sent.doc.request!.record;
+    const pay = (note: typeof done, amount: number, id = newId()) =>
+      api.recordPayment(note.order.id, { id, amount, day: DEMO_TODAY, method: 'transfer' });
+    const noteNow = async (id: string) => (await deliveryAt(api, DEMO_TODAY, id)).record;
+
+    const held = newId();
+    await pay(next, next.total! - 1000, held);
+    expect(await noteNow(next.id)).toMatchObject({ collect: 1000 });
+    // a correction works the figure out again from the new total
+    const order = await orderAt(api, next.order.day, next.order.id);
+    const lines = order.record.lines.map(({ productId, quantity }) => ({ productId, quantity }));
+    lines[0].quantity += 1;
+    const corrected = await api.correctOrder(next.order.id, { version: order.v, lines });
+    expect(corrected.kind).toBe('done');
+    const after = await noteNow(next.id);
+    expect(after.collect).toBe(after.total! - (next.total! - 1000));
+    // cancelled, what was taken lowers the next delivery
+    const version = await versionAt(api, DEMO_TODAY, next.id);
+    await api.cancelDelivery(next.id, { version });
+    const freed = await orderAt(api, next.order.day, next.order.id);
+    const again = deliveryId();
+    await api.sendOrder(next.order.id, {
+      id: again,
+      version: freed.v,
+      driverId: tung.id,
+      day: DEMO_TODAY,
+    });
+    expect((await noteNow(again)).collect).toBe(after.collect);
+    await api.cancelPayment(next.order.id, held, {});
+    expect(await noteNow(again)).not.toHaveProperty('collect');
+
+    // the delivered note paid in part: the close asks for and records the rest
+    const before = await askFor(api, tung.id, 0);
+    const part = newId();
+    await pay(done, 400_000, part);
+    expect(await api.closeDay(DEMO_TODAY, tung.id, before)).toEqual({ kind: 'moved' });
+    const ask = await askFor(api, tung.id, 0);
+    expect(ask.shown).toBe(before.shown! - 400_000);
+    const closed = await api.closeDay(DEMO_TODAY, tung.id, ask);
+    expect(closed).toMatchObject({ reconciliation: { toCollect: ask.shown } });
+    expect(closed.kind === 'closed' && closed.reconciliation.requests[0].collect).toBe(
+      done.total! - 400_000,
+    );
+    expect(await api.closeDay(DEMO_TODAY, tung.id, ask)).toEqual(closed);
+    const { payments } = (await orderAt(api, done.order.day, done.order.id)).record;
+    expect(payments?.map((one) => one.amount)).toEqual([400_000, done.total! - 400_000]);
+    // cancelled after the close: the closed note keeps its figure
+    await api.cancelPayment(done.order.id, part, {});
+    expect((await noteNow(done.id)).collect).toBe(done.total! - 400_000);
+  });
+
   it('The fake’s two calls answer as the BFF does: a day’s closed days by driver code, and a close that cancels what waits, frees its orders, and writes the closed day once, as the person or the root who closed it', async () => {
     const api = fake('', office);
 

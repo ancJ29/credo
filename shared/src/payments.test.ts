@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  byHandOf,
   cancelPaymentRequestSchema,
+  type DeliveryRequest,
+  freeOf,
+  noteIdsOf,
+  sharedOut,
+  toCollectOf,
+  withToCollect,
   leftOf,
   mayTakePayment,
   ORDER_BEHIND_DAYS,
@@ -239,5 +246,137 @@ describe('An order’s payments', () => {
       payments: Array.from({ length: PAYMENTS_MAX }, (_, at) => payment({ id: `${at}` })),
     } as Order;
     expect(withClosePayments(full, [note], '2026-12-20', BY, 9, next)).toBe(full);
+  });
+});
+
+describe('What a driver collects after payments by hand', () => {
+  const note = (n: number, total: number | undefined, patch = {}) =>
+    ({
+      id: `D20261220${ID.slice(0, -1)}${n}`,
+      number: `GH-261220-00${n}`,
+      madeAt: n,
+      total,
+      ...patch,
+    }) as DeliveryRequest;
+  const NONE = new Set<string>();
+  /** The notes as a payment or its cancel leaves them. */
+  const after = (
+    order: Pick<Order, 'payments'>,
+    notes: DeliveryRequest[],
+    closed: ReadonlySet<string> = NONE,
+  ) => {
+    const changed = sharedOut(order, notes, closed);
+    return notes.map((one) => changed.find(({ id }) => id === one.id) ?? one);
+  };
+  const figures = (notes: DeliveryRequest[]) => notes.map(toCollectOf);
+  const paid = (...amounts: number[]) => ({
+    payments: amounts.map((amount, at) => payment({ id: `${at}`, amount })),
+  });
+  const cancelled = (amount: number, id = 'x') =>
+    payment({ id, amount, cancelled: { at: 2, by: BY } });
+
+  it('stores the figure only below the total, within 0 and it, and none for a note with no total', () => {
+    expect(withToCollect(note(1, 500), 200)).toHaveProperty('collect', 200);
+    expect(withToCollect(note(1, 500), -5)).toHaveProperty('collect', 0);
+    expect(withToCollect(note(1, 500, { collect: 0 }), 500)).not.toHaveProperty('collect');
+    expect(withToCollect(note(1, 500, { collect: 0 }), 900)).not.toHaveProperty('collect');
+    expect(withToCollect(note(1, undefined), 0)).not.toHaveProperty('collect');
+  });
+
+  it('counts by hand what no close recorded and no one cancelled', () => {
+    expect(byHandOf({})).toBe(0);
+    const from = { id: note(1, 1).id, number: 'GH-261220-001' };
+    expect(byHandOf({ payments: [payment(), payment({ id: 'c', from }), cancelled(7)] })).toBe(
+      500_000,
+    );
+  });
+
+  it('lowers the oldest note first: prepaid in part, whole, and past the notes made', () => {
+    const notes = [note(2, 500), note(1, 500)];
+    expect(figures(after(paid(500), notes))).toEqual([500, 0]);
+    expect(figures(after(paid(700), notes))).toEqual([300, 0]);
+    expect(figures(after(paid(1000), notes))).toEqual([0, 0]);
+    // money past the notes made waits for the next give
+    expect(freeOf(paid(700), after(paid(700), [note(1, 500)]), NONE)).toBe(200);
+  });
+
+  it('gives 500 then 700 as two payments the same figures as one, and a cancel brings them back', () => {
+    const notes = [note(1, 500), note(2, 500)];
+    const first = after(paid(500), notes);
+    const second = after(paid(500, 200), first);
+    expect(figures(second)).toEqual([0, 300]);
+    // the newest is raised first
+    const back = after({ payments: [payment({ id: '0', amount: 500 }), cancelled(200)] }, second);
+    expect(figures(back)).toEqual([0, 500]);
+    const all = after({ payments: [cancelled(500), cancelled(200, 'y')] }, back);
+    expect(figures(all)).toEqual([500, 500]);
+    expect(all[0]).not.toHaveProperty('collect');
+  });
+
+  it('never moves a settled note: one with a close payment, one closed at 0 and one whose close payment was cancelled', () => {
+    const one = note(1, 500, { collect: 200 });
+    const two = note(2, 500);
+    const from = { id: one.id, number: one.number };
+    const closePay = payment({ id: 'c', amount: 200, from });
+    const order = { payments: [payment({ id: '0', amount: 300 }), closePay] };
+    expect(freeOf(order, [one, two], NONE)).toBe(0);
+    expect(figures(after(order, [one, two]))).toEqual([200, 500]);
+    // more taken lowers only the open one
+    const more = { payments: [...order.payments, payment({ id: '1', amount: 400 })] };
+    expect(figures(after(more, [one, two]))).toEqual([200, 100]);
+    // closed at 0: no payment, the closed day alone says it stands
+    const zero = note(1, 500, { collect: 0 });
+    expect(figures(after({ payments: [cancelled(500)] }, [zero, two], new Set([zero.id])))).toEqual(
+      [0, 500],
+    );
+    // the close payment cancelled: the note stays, the money by hand covers it first
+    const undone = {
+      payments: [payment({ id: '0', amount: 700 }), { ...closePay, cancelled: { at: 3, by: BY } }],
+    };
+    expect(figures(after(undone, [one, note(2, 500, { collect: 100 })]))).toEqual([200, 300]);
+  });
+
+  it('takes a stored note with no figure on a prepaid order as collecting its total, until the next payment puts it right', () => {
+    const stored = [note(1, 500), note(2, 500)];
+    expect(figures(stored)).toEqual([500, 500]);
+    expect(figures(after(paid(500, 100), stored))).toEqual([0, 400]);
+  });
+
+  it('names an order’s notes: the parts delivered and the live one, each once', () => {
+    const part = (id: string) => ({ id }) as NonNullable<Order['delivered']>[number];
+    const request = { id: 'b' } as NonNullable<Order['request']>;
+    expect(noteIdsOf({ delivered: [part('a'), part('b')], request })).toEqual(['a', 'b']);
+    expect(noteIdsOf({ request: null })).toEqual([]);
+  });
+
+  it('takes an order with no payment, and two notes made at once in number order', () => {
+    const notes = [note(2, 500, { madeAt: 1 }), note(1, 500, { madeAt: 1 })];
+    expect(freeOf({}, notes, NONE)).toBe(0);
+    expect(sharedOut({}, notes, NONE)).toEqual([]);
+    // named by a closed day with nothing recorded: the note was spared its total
+    expect(freeOf({}, [notes[0]], new Set([notes[0].id]))).toBe(-500);
+    expect(figures(after(paid(500), notes))).toEqual([500, 0]);
+  });
+
+  it('leaves a note with no total alone', () => {
+    expect(freeOf(paid(5), [note(1, undefined)], NONE)).toBe(5);
+    expect(sharedOut(paid(5), [note(1, undefined)], NONE)).toEqual([]);
+  });
+
+  it('never lets what the notes collect and what was taken pass the order’s total', () => {
+    const total = 1000;
+    const notes = [note(1, 400), note(2, 300), note(3, 300)];
+    let held = notes;
+    let payments: Payment[] = [];
+    const step = (next: Payment[]) => {
+      payments = next;
+      held = after({ payments }, held);
+      const collect = held.reduce((sum, one) => sum + toCollectOf(one)!, 0);
+      expect(paidOf({ payments }) + collect).toBeLessThanOrEqual(total);
+    };
+    step([payment({ id: 'a', amount: 450 })]);
+    step([...payments, payment({ id: 'b', amount: 550 })]);
+    step([{ ...payments[0], cancelled: { at: 2, by: BY } }, payments[1]]);
+    step([...payments, payment({ id: 'c', amount: 100 })]);
   });
 });

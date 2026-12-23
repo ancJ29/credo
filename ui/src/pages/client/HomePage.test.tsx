@@ -270,7 +270,7 @@ describe('the driver’s home', () => {
       })),
     });
     await home();
-    expect(await screen.findByText(words.myDeliveries.noCollect)).toBeTruthy();
+    expect(await screen.findAllByText(words.myDeliveries.noCollect)).not.toEqual([]);
     expect(screen.getByText(words.orders.urgent)).toBeTruthy();
   });
 
