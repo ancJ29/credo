@@ -13,15 +13,19 @@ import { Radio, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { useTranslation } from 'react-i18next';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { useFlow, usePressActs } from '../flow';
 import type { PageProps } from '../page';
+import { usePresses } from '../presses';
 import { type Outcome, useSave } from '../useSave';
 import { StepSays } from './StepSays';
 
 /** The window of "Giao ngoài": how the order leaves with no company delivery, none chosen first (the counter finishes the order with no way back, so a slip never finishes one); for a carrier its name and, if it has one, its code. */
 function OutsideDialog({
   doc,
+  ways,
+  forbidden,
   busy,
   outcome,
   onSend,
@@ -29,6 +33,9 @@ function OutsideDialog({
   onClose,
 }: {
   doc: OrderDoc;
+  /** The ways this person may press. */
+  ways: { counter: boolean; carrier: boolean };
+  forbidden: string;
   busy: boolean;
   outcome: Outcome<OrderDoc>;
   onSend: (outside: Outside) => void;
@@ -76,12 +83,16 @@ function OutsideDialog({
       <Stack gap="sm">
         <Radio.Group label={t('orders.outsideHow')} value={how} onChange={setHow}>
           <Stack gap="xs" mt="xs">
-            <ChoiceCard value="counter" on={how === 'counter'}>
-              {t('orders.outsideCounter')}
-            </ChoiceCard>
-            <ChoiceCard value="carrier" on={how === 'carrier'}>
-              {t('orders.outsideCarrier')}
-            </ChoiceCard>
+            {ways.counter && (
+              <ChoiceCard value="counter" on={how === 'counter'}>
+                {t('orders.outsideCounter')}
+              </ChoiceCard>
+            )}
+            {ways.carrier && (
+              <ChoiceCard value="carrier" on={how === 'carrier'}>
+                {t('orders.outsideCarrier')}
+              </ChoiceCard>
+            )}
           </Stack>
         </Radio.Group>
         {how === 'counter' && <Text>{t('orders.outsideCounterNote')}</Text>}
@@ -105,7 +116,7 @@ function OutsideDialog({
         <StepSays
           save={{ outcome }}
           failed={t('orders.outsideFailed')}
-          forbidden={t('orders.outsideForbidden')}
+          forbidden={forbidden}
           onTheirs={onTheirs}
         />
       </Stack>
@@ -115,24 +126,34 @@ function OutsideDialog({
 
 /** What the order's page holds of "Giao ngoài": the row's two acts (`go` opens the window, on a confirmed order with no
  * delivery; `done` confirms an order sent with a carrier delivered), the window, and what the last press left (`says`, drawn
- * under the head) and whether one is under way. Both are for whoever may edit orders. */
+ * under the head) and whether one is under way. Each is for whoever may press the step it lands on (`usePresses`). */
 export function useOutside(
   page: PageProps,
   doc: OrderDoc | null,
-  editor: boolean,
   onDone: (saved: SavedOrder) => void,
   onTheirs: (current: OrderDoc) => void,
 ) {
   const { t } = useTranslation();
-  const going = useSave<OrderDoc>(page);
-  const finishing = useSave<OrderDoc>(page);
+  const presses = usePresses(page);
+  const going = useSave<OrderDoc>(presses.page);
+  const finishing = useSave<OrderDoc>(presses.page);
   const [asking, setAsking] = useState(false);
   const actOf = usePressActs(page);
   const officeMay = officeDelivers(useFlow(page));
-  const offered = editor && doc !== null && mayGoOutside(doc.record) ? doc : null;
-  const awaiting = editor && doc !== null && awaitsOutside(doc.record) ? doc : null;
+  const ways = {
+    counter: presses.may({ press: 'outside', how: 'counter' }),
+    carrier: presses.may({ press: 'outside', how: 'carrier' }),
+  };
+  const offered =
+    (ways.counter || ways.carrier) && doc !== null && mayGoOutside(doc.record) ? doc : null;
+  const awaiting =
+    doc !== null && awaitsOutside(doc.record) && presses.may({ press: 'outsideDone' }) ? doc : null;
   // a company that lets the office mark a waiting note delivered, in its driver's place
-  const byOffice = editor && officeMay && doc !== null && awaitsOffice(doc.record) ? doc : null;
+  const byOffice =
+    officeMay && doc !== null && awaitsOffice(doc.record) && presses.may({ press: 'delivered' })
+      ? doc
+      : null;
+  const forbidden = t(presses.on ? 'orders.pressForbidden' : 'orders.outsideForbidden');
   const close = () => {
     setAsking(false);
     going.clear();
@@ -175,6 +196,8 @@ export function useOutside(
       asking && offered ? (
         <OutsideDialog
           doc={offered}
+          ways={ways}
+          forbidden={forbidden}
           busy={going.busy}
           outcome={going.outcome}
           onSend={(outside) =>
@@ -192,12 +215,18 @@ export function useOutside(
         />
       ) : null,
     says: (
-      <StepSays
-        save={finishing}
-        failed={t('orders.outsideFailed')}
-        forbidden={t('orders.outsideForbidden')}
-        onTheirs={onTheirs}
-      />
+      <>
+        <StepSays
+          save={finishing}
+          failed={t('orders.outsideFailed')}
+          forbidden={forbidden}
+          onTheirs={onTheirs}
+        />
+        {/* the refusal that took the window's press away with it */}
+        {presses.on && asking && !offered && going.outcome?.kind === 'forbidden' && (
+          <FormMessage kind="error">{forbidden}</FormMessage>
+        )}
+      </>
     ),
   };
 }

@@ -22,6 +22,7 @@ import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
 import { newId } from '../../ids';
 import { beforeState, type NotMoved, useNotMoved } from '../../useBefore';
+import { usePresses } from '../../presses';
 import { useRecordEdit } from '../../useRecordEdit';
 import { type PageProps, refusal } from '../../page';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -75,6 +76,7 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
   const navigate = useNavigate();
   const client = useQueryClient();
   const record = useRecordEdit<SavedOrder>(page, null);
+  const presses = usePresses(page);
   /** The add's own id, made at the first press from this device's date and sent at every press after it: a press again after a lost
    * answer, midnight between, is the same order, found on its first day. Dropped when the BFF refuses it, so the next press
    * makes it anew from the date as it stands then (a device whose date was wrong and is set right). */
@@ -113,7 +115,7 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
                 notMoved: 'refused' as const,
               };
         } catch (error) {
-          const how = refusal(error, page);
+          const how = refusal(error, presses.page);
           return {
             kind: 'done' as const,
             doc: result.doc,
@@ -196,12 +198,14 @@ function CarriedOrder({ page, id, day }: { page: PageProps; id: string; day: str
  * message is gone for good. */
 function NotMovedSays({ page, id, why }: { page: PageProps; id: string; why: NotMoved }) {
   const { t } = useTranslation();
+  const presses = usePresses(page);
   const { doc } = useOrder(page, id);
   const [gone, setGone] = useState(false);
   if (!gone && doc !== null && doc.record.state !== 'draft') setGone(true);
   return gone ? null : (
     <FormMessage kind="warning">
-      {t('orders.savedNotMoved')} {t(NOT_MOVED_WORDS[why])}
+      {t('orders.savedNotMoved')}{' '}
+      {t(why === 'forbidden' && presses.on ? 'orders.pressForbidden' : NOT_MOVED_WORDS[why])}
     </FormMessage>
   );
 }

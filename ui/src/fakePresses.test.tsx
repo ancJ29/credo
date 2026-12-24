@@ -21,7 +21,7 @@ import {
 } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { createFakeApi, fakeParts } from './fake';
+import { createFakeApi, fakeParts, parseCue } from './fake';
 
 const person = (code: string) => DEMO_EMPLOYEES.find((one) => one.code === code)!;
 const handleOf = (code: string) => `fake.session.${person(code).id}`;
@@ -337,6 +337,18 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     await expect(api.getPresses()).rejects.toMatchObject({ status: 403 });
     await expect(api.savePresses({ presses: {}, version: null })).rejects.toMatchObject({
       status: 403,
+    });
+  });
+
+  it('answers a save of the lists over a cue as a conflict holding them', async () => {
+    const api = createFakeApi({
+      device: { authId: () => ROOT, operatorAuthId: () => null },
+      cue: parseCue('savePresses:409'),
+    });
+
+    expect(await api.savePresses({ presses: {}, version: null })).toEqual({
+      kind: 'conflict',
+      current: { presses: {}, version: null },
     });
   });
 

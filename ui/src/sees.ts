@@ -12,6 +12,8 @@ import {
   type Language,
   PERSONAL_ITEMS,
   type PersonalItem,
+  type Presses,
+  type PressWho,
   type StaffFields,
   type StaffSetup,
   staffConfig,
@@ -108,22 +110,25 @@ export const mineOf = <Row extends { employee: { id: string } }>(
 export const carries = (user: UserView, request: Pick<DeliveryRequest, 'driver'>) =>
   request.driver.id === user.person;
 
+/** Who a press of this person is judged for (`mayPress`): their rights, their own id and their department's. */
+export const pressWho = (user: UserView, department?: string | null): PressWho => ({
+  root: user.root,
+  permissions: user.permissions,
+  employeeId: user.person,
+  department,
+});
+
 /** The statuses this person may move a record to from where it stands, by the company's map: the engine's
- * `movesFrom`, given who the person is (their rights and, for a delivery, whether it is their own). */
+ * `movesFrom`, given who the person is (their rights and, for a delivery, whether it is their own) and, where
+ * the company limits who presses a step, its lists and the person's department. */
 export const movesFor = (
   user: UserView,
   flow: FlowConfig,
   kind: string,
   record: FlowRecord,
   language: Language,
-) =>
-  movesFrom(
-    flow,
-    kind,
-    record,
-    { root: user.root, permissions: user.permissions, employeeId: user.person },
-    language,
-  );
+  { presses, department }: { presses?: Presses; department?: string | null } = {},
+) => movesFrom(flow, kind, record, pressWho(user, department), language, presses);
 
 /** A delivery request's place in a list drawn by delivery day: by its driver's code as it is shown (today's, the kept one where that is not read), then by number. */
 export const byDriverThenNumber = (codes: CodesNow) => (a: DeliveryRequest, b: DeliveryRequest) =>

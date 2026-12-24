@@ -1,9 +1,6 @@
 import {
   can,
   correctable,
-  FLOW_KINDS,
-  statusOf,
-  statusTurn,
   orderDayOf,
   phoneShown,
   type EmployeeDoc,
@@ -105,7 +102,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     doc,
     done,
     editor,
-    canceller,
+    presses,
     words,
     stateWord,
     turns,
@@ -154,7 +151,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
   const mayMoveDay = editor && !!copy.live;
   const call = doc ? orderCallHref(doc) : undefined;
-  const reopen = useReopenAct(page, doc, editor);
+  const reopen = useReopenAct(page, doc);
   // "Chuyển về nháp" is a menu act at every width, after the copy.
   const reopenActs = reopen
     ? [
@@ -236,21 +233,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       (doc.record.state === 'confirmed' &&
         doc.record.request !== null &&
         opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
-      (editor &&
-        (doc.record.state === 'draft' ||
-          (doc.record.state === 'confirmed' &&
-            doc.record.request === null &&
-            doc.record.outside === undefined &&
-            !confirmFirst))));
+      (doc.record.state === 'draft' && presses.may({ press: 'confirm', given: !confirmFirst })) ||
+      (doc.record.state === 'confirmed' &&
+        doc.record.request === null &&
+        doc.record.outside === undefined &&
+        !confirmFirst &&
+        presses.may({ press: 'send' })));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
-  // the department whose turn the order's status is reads the mark away; anybody where no turn is set
-  const mayRead =
-    doc !== null &&
-    (statusTurn(words.flow, 'order', statusOf(FLOW_KINDS, words.flow, 'order', doc.record)) ===
-      undefined ||
-      turns.isMine(doc.record));
+  // who the order's next step names reads the mark away, else the department whose turn its status is; anybody where neither is set
+  const mayRead = doc !== null && turns.reads(doc.record);
   const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -267,8 +260,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       plain={correcting}
       filled={!otherMain && !backMain && !seenMain}
       confirmFirst={confirmFirst}
-      mayEdit={editor}
-      mayCancel={canceller}
       urgent={phone ? undefined : urgent.act}
       outside={outside}
       asking={asking}
@@ -293,8 +284,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       asking={asking}
       onAsk={setAsking}
       confirmFirst={confirmFirst}
-      mayEdit={editor}
-      mayCancel={canceller}
       onDone={stored}
       onTheirs={onTheirs}
     />
@@ -398,7 +387,11 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               detail={record.detail}
               onReload={() => record.theirs && onTheirs(record.theirs)}
             />
-            {steps.refusal && <FormMessage kind="error">{t(steps.refusal)}</FormMessage>}
+            {steps.refusal && (
+              <FormMessage kind="error">
+                {t(presses.on ? 'orders.pressForbidden' : steps.refusal)}
+              </FormMessage>
+            )}
             {urgent.says}
             {doc.record.state === 'confirmed' && doc.record.request && (
               <OpenToDeliver

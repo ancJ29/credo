@@ -1,5 +1,4 @@
 import {
-  can,
   FLOW_KINDS,
   type Language,
   mayReopen,
@@ -11,7 +10,7 @@ import {
   restOf,
   type SavedOrder,
 } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
@@ -38,7 +37,7 @@ import { IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
-import { movesFor } from '../sees';
+import { usePresses } from '../presses';
 import { OrderMoves } from './StatusMoves';
 import { CancelAsk, hasParts, neverGiven, orderReasons } from './OrderParts';
 import {
@@ -161,10 +160,14 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
     },
   };
 }
-/** Whether the order page's main press on a draft is the plain confirm, which this person may make: the company confirms first and the person may change orders. The page and a new order's "Lưu" read it alike. */
+/** Whether the order page's main press on a draft is the plain confirm, which this person may make: the company confirms first and the person may confirm (`usePresses`). The page and a new order's "Lưu" read it alike. */
 export function useConfirmsAlone(page: PageProps): boolean {
   const words = useStatusWords(page);
-  return can(page.user, 'orders.canEdit') && words.flow.kinds['order']?.confirmFirst === true;
+  const presses = usePresses(page);
+  return (
+    presses.may({ press: 'confirm', given: false }) &&
+    words.flow.kinds['order']?.confirmFirst === true
+  );
 }
 
 export type Steps = ReturnType<typeof useSteps>;
@@ -173,12 +176,12 @@ export type Steps = ReturnType<typeof useSteps>;
 export function useReopenAct(
   page: PageProps,
   doc: OrderDoc | null,
-  mayEdit: boolean,
 ): { word: string; icon: ReactNode } | undefined {
   const { t } = useTranslation();
   const actOf = usePressActs(page);
   const iconOf = usePressIcons(page);
-  if (doc === null || !mayEdit || !mayReopen(doc.record)) return undefined;
+  const presses = usePresses(page);
+  if (doc === null || !presses.may({ press: 'reopen' }) || !mayReopen(doc.record)) return undefined;
   return {
     word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
     // The reopen brings an order to `draft`, a stage's own status: `statusIcon` always has an icon for it (`STAGE_LOOKS`).
@@ -189,7 +192,7 @@ export function useReopenAct(
 /** The window of a press that asks first: the give's, the cancel's or the reopen's; none is closed. */
 export type Asking = 'give' | 'cancel' | 'reopen' | null;
 
-/** An order's status buttons in one row, where the legacy app puts them: the main act filled (the confirm of a draft, the give of a confirmed order whose delivery is gone, else the company's next move), the company's moves, the give again or of the rest, and last the take-away in red (the rest's cancel, or the order's), each for whoever may. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
+/** An order's status buttons in one row, where the legacy app puts them: the main act filled (the confirm of a draft, the give of a confirmed order whose delivery is gone, else the company's next move), the company's moves, the give again or of the rest, and last the take-away in red (the rest's cancel, or the order's), each for whoever may press its step (`usePresses`), and above them whose turn it is where the next step's list leaves the reader out. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
 export function OrderStatusRow({
   page,
   doc,
@@ -197,8 +200,6 @@ export function OrderStatusRow({
   choice,
   unsaved,
   confirmFirst,
-  mayEdit,
-  mayCancel,
   urgent,
   outside,
   plain = false,
@@ -221,10 +222,6 @@ export function OrderStatusRow({
   unsaved: boolean;
   /** The company confirms first: a draft is confirmed with no driver and day. */
   confirmFirst: boolean;
-  /** Whoever changes orders: the confirm and the give are drawn only then. */
-  mayEdit: boolean;
-  /** Whoever cancels orders: the cancel is drawn only then. */
-  mayCancel: boolean;
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
   /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
@@ -243,6 +240,7 @@ export function OrderStatusRow({
   const colourOf = usePressColours(page);
   const iconOf = usePressIcons(page);
   const flow = useFlow(page);
+  const presses = usePresses(page);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
   const rest = restOf(order);
@@ -252,12 +250,8 @@ export function OrderStatusRow({
   // where a company confirms first, a confirmed order's filled button is its next step while it has one, the give plain beside it
   const steps1 = confirmFirst && !confirming;
   const hasNext =
-    nextMoveFor(
-      flow,
-      'order',
-      order,
-      movesFor(page.user, flow, 'order', order, i18n.language as Language),
-    ) !== undefined;
+    nextMoveFor(flow, 'order', order, presses.moves('order', order, i18n.language as Language)) !==
+    undefined;
   const giveMain = !plain && (!steps1 || (filled && !hasNext));
   // a confirmed order never given is given as a first send reads: "Giao đơn này"
   const first = confirming || neverGiven(order);
@@ -266,7 +260,7 @@ export function OrderStatusRow({
   const giveAct = useGiveAct(page);
   const confirmColour = colourOf('order', 'confirm');
   const gives =
-    mayEdit &&
+    presses.may(confirming ? { press: 'confirm', given: !alone } : { press: 'send' }) &&
     (confirming ||
       (order.state === 'confirmed' && order.request === null && order.outside === undefined));
   // the confirm of a draft says the act the company named for it, a first give the act of the step it lands on; the rest are credo's words
@@ -300,7 +294,7 @@ export function OrderStatusRow({
       ]
     : [];
   // a confirmed order whose goods have not left goes back to draft, before the take-away
-  const reopens = mayEdit && mayReopen(order);
+  const reopens = presses.may({ press: 'reopen' }) && mayReopen(order);
   const reopenAct = actOf('order', 'reopen');
   const reopenWord = reopenAct ?? t('flow.button.order.reopen');
   if (outside?.go) {
@@ -325,6 +319,7 @@ export function OrderStatusRow({
   if (urgent !== undefined) {
     acts.push({ key: 'urgent', word: urgent.word, symbol: urgent.icon, onPress: urgent.onPress });
   }
+  const mayCancel = presses.may({ press: 'cancel' });
   const takeRest = mayCancel && resting && order.request === null && order.returning !== true;
   // the engine's cancel is drawn only where it can be pressed: never on an order already delivered or cancelled
   const takeOrder =
@@ -388,8 +383,10 @@ export function OrderStatusRow({
       </Stack>
     );
   }
+  const turn = presses.turnOf(order);
   return (
     <Stack gap={8}>
+      {turn !== null && <Text>{turn}</Text>}
       <OrderMoves
         page={page}
         doc={doc}

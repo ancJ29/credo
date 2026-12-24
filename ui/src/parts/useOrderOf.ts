@@ -17,6 +17,7 @@ import { heldDays } from '../deliveryMarks';
 import { useStateWord, useStatusWords } from '../flow';
 import { useUrgent } from './OrderUrgent';
 import { useOutside } from './OrderOutside';
+import { usePresses } from '../presses';
 import { useTurns } from '../turns';
 import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
@@ -38,7 +39,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   // What a step left, with the order as the step left it: its message names the status reached then.
   const [done, setDone] = useState<{ what: Done; record: OrderDoc['record'] } | null>(null);
   const editor = can(page.user, 'orders.canEdit');
-  const canceller = can(page.user, 'orders.canDelete');
+  const presses = usePresses(page);
   const words = useStatusWords(page);
   const stateWord = useStateWord();
   const turns = useTurns(page, words.flow);
@@ -89,7 +90,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
   // since the card or dialog that shows it is drawn by the window's width, which can change under a
   // person's hand; it starts fresh when the order does (a new version, a write's answer or a newer one).
-  const steps = useSteps(page, onDoc);
+  const steps = useSteps(presses.page, onDoc);
   const choice = useSendChoice(page, doc ? orderDayOf(doc.record) : '', doc?.record.deliverOn);
   const stepsOf = doc ? `${doc.record.id}:${doc.v}` : '';
   const [stepsFor, setStepsFor] = useState(stepsOf);
@@ -113,7 +114,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     record.restart();
   };
   const urgent = useUrgent(page, doc, typed, (saved) => putOrder(client, saved), onTheirs);
-  const outside = useOutside(page, doc, editor, (saved) => putOrder(client, saved), onTheirs);
+  const outside = useOutside(page, doc, (saved) => putOrder(client, saved), onTheirs);
   const save = (request: SaveOrderRequest, changed: string[]) =>
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
       () => page.api.saveOrder(id, request),
@@ -135,7 +136,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     doc,
     done,
     editor,
-    canceller,
+    presses,
     words,
     stateWord,
     turns,

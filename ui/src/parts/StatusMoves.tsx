@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { MoveRow, type RowAct } from '../components/molecules/MoveRow';
 import { nextMoveFor, useFlow, useStateWord } from '../flow';
 import type { PageProps } from '../page';
-import { movesFor } from '../sees';
+import { usePresses } from '../presses';
 import { useSave } from '../useSave';
 import { StepSays } from './StepSays';
 
@@ -58,19 +58,32 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   const { t, i18n } = useTranslation();
   const flow = useFlow(page);
   const stateWord = useStateWord();
-  const save = useSave<Doc>(page);
-  const { user } = page;
+  const presses = usePresses(page);
+  const save = useSave<Doc>(presses.page);
   // every button names an act: the step's own, or “Chuyển sang” and its name, never the name alone
-  const moves = movesFor(user, flow, kind, doc.record, i18n.language as Language).map(
-    ({ key, word, act, actColour, icon }) => ({
+  const moves = presses
+    .moves(kind, doc.record, i18n.language as Language)
+    .map(({ key, word, act, actColour, icon }) => ({
       key,
       word: act ?? t('orders.nextTo', { status: word ?? stateWord(key) }),
       colour: actColour,
       icon,
-    }),
-  );
+    }));
   const next = filled ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
   const refused = save.detail?.startsWith(REFUSED);
+  const says = (
+    <>
+      <StepSays
+        save={save}
+        failed={refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed')}
+        forbidden={t(presses.on ? 'orders.pressForbidden' : 'orders.statusMoveForbidden')}
+        onTheirs={onTheirs}
+      />
+      {below}
+    </>
+  );
+  // where a refusal took the last button away with it, what it said stays
+  if (presses.on && moves.length === 0 && (acts?.length ?? 0) === 0) return says;
   return (
     <MoveRow
       label={t('orders.statusMoves')}
@@ -84,17 +97,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       onMove={(status) => {
         void save.run(() => move(status)).then((done) => done && onDone(done.doc));
       }}
-      says={
-        <>
-          <StepSays
-            save={save}
-            failed={refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed')}
-            forbidden={t('orders.statusMoveForbidden')}
-            onTheirs={onTheirs}
-          />
-          {below}
-        </>
-      }
+      says={says}
     />
   );
 }

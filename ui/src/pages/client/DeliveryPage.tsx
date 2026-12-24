@@ -47,6 +47,7 @@ import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageTabs, type PageTab } from '../../components/organisms/PageTabs';
 import { seesCollect, seesPrices, useDelivery, useStaff } from '../../sees';
+import { usePresses } from '../../presses';
 import { callHref, phoneOf } from '../../staffNames';
 import { staffPathFor } from '../../parts/personPaths';
 import { useCodesNow } from '../../codeNow';
@@ -81,7 +82,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const wide = useMatches(null, WIDE_QUERY);
   // A pull from the page's top reads the request again with what is drawn kept, while the page is read.
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
-  const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
+  const presses = usePresses(page);
+  const { busy, outcome, run, clear } = useSave<DeliveryDoc>(presses.page);
   const [cancelled, setCancelled] = useState(false);
   const [asking, setAsking] = useState(false);
   // The tab the person opened; until one is, a note with a proof tab opens it and any other its information.
@@ -116,7 +118,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   }
 
   const mayCancel =
-    request?.state === 'waiting' && can(page.user, 'deliveries.canDelete') && doc !== null;
+    request?.state === 'waiting' && presses.may({ press: 'cancelNote' }) && doc !== null;
 
   /** The page of a note read, in one column or, from 1200, the head's column beside the tabs. */
   function layout(note: DeliveryDoc, one: DeliveryRequest) {
@@ -223,7 +225,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         <StepSays
           save={{ outcome }}
           failed={t('orders.cancelFailed')}
-          forbidden={t('orders.cancelRequestForbidden')}
+          forbidden={t(presses.on ? 'orders.pressForbidden' : 'orders.cancelRequestForbidden')}
           onTheirs={showTheirs}
         />
         {dayMove.says}
