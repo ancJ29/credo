@@ -13,6 +13,7 @@ import {
   type SaveOrderRequest,
 } from '@credo/shared';
 import { textIn } from '../listSheet';
+import type { TypedQuantity } from '../number';
 
 /** The state machine of the order form: what its boxes hold, what is worked out from them, and the
  * request a save sends. Pure, so the form draws and this decides. */
@@ -62,6 +63,15 @@ export function joined(lines: Lines, productId: string, quantity: number): Lines
     ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
     : [...lines, { productId, quantity: grown }];
 }
+
+/** The add row as a save finds it: a product chosen and not yet pressed into the list is a line when the order is saved;
+ * a name typed and never chosen, and a text that is no quantity, hold the save. A quantity left empty counts as one. */
+export const rowInHand = (productId: string, productText: string, typed: TypedQuantity) => ({
+  inHand: productId !== '',
+  badProduct: productId === '' && productText.trim() !== '',
+  badQuantity: typed.kind === 'bad',
+  quantity: typed.kind === 'quantity' ? typed.value : 1,
+});
 
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 

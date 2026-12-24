@@ -232,15 +232,18 @@ export function OrdersPage(page: PageProps) {
   const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);
   const yoursLeft = yours.length - yoursShown.length;
   const yoursTitle = `${t('orders.yourTurn')} · ${yours.length}`;
+  /** How many of the found each day holds, the urgent ones aside (their group counts them): every width says the day's count, not the page's. */
+  const dayCounts = new Map<string, number>();
+  for (const order of restFound) dayCounts.set(order.day, (dayCounts.get(order.day) ?? 0) + 1);
   /** A day's head: "Hôm nay · 19/12/2026 · 11 đơn", yesterday's "Hôm qua", any other the date alone, then the count. */
-  const dayHead = (day: string, count: number) => {
+  const dayHead = (day: string) => {
     const named =
       day === today
         ? `${t('orders.dayToday')} · ${shownDay(day, language)}`
         : day === addDays(today, -1)
           ? `${t('orders.dayYesterday')} · ${shownDay(day, language)}`
           : shownDay(day, language);
-    return t('orders.dayHead', { day: named, count });
+    return t('orders.dayHead', { day: named, count: dayCounts.get(day)! });
   };
   /** A phone row's total with the order's payment state after it ("1.500.000 · Đã thu 1 phần"), the state only on an order delivered and not fully paid (the one that asks for an act); the state alone where the person sees no prices; none where nothing is drawn. */
   const totalWords = (order: Order) =>
@@ -261,7 +264,7 @@ export function OrdersPage(page: PageProps) {
     for (const order of restRows) days.set(order.day, [...(days.get(order.day) ?? []), order]);
     const groups = [...days].map(([day, orders]) => ({
       key: day,
-      title: dayHead(day, orders.length),
+      title: dayHead(day),
       rows: orders,
     }));
     const rowOf = (order: Order, withDriver: boolean) => ({
@@ -396,11 +399,7 @@ export function OrdersPage(page: PageProps) {
                 ? {
                     band: urgent
                       ? t('orders.urgentGroup', { count: urgentFound.length })
-                      : dayHead(
-                          order.day,
-                          pageRows.filter((one) => !orderIsUrgent(one) && one.day === order.day)
-                            .length,
-                        ),
+                      : dayHead(order.day),
                   }
                 : {}),
               ...(urgent ? { ground: ORDER_ROWS.urgent.bg } : {}),
