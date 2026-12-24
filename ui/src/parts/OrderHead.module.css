@@ -118,25 +118,6 @@
   color: var(--credo-order-muted);
 }
 
-.note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--credo-px-10);
-  padding: var(--credo-px-12) var(--credo-px-14);
-  border-radius: var(--credo-px-12);
-  font-size: var(--mantine-font-size-sm);
-  line-height: 1.4;
-  background: var(--tone-bg);
-  color: var(--tone-ink);
-  border: var(--credo-px-1) solid var(--tone-edge);
-}
-
-.noteIcon {
-  flex: none;
-  display: flex;
-  margin-top: var(--credo-px-1);
-}
-
 .buttons {
   min-width: 0;
 }

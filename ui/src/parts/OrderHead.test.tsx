@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
-import { initialsOf, OrderHead, StatusNote } from './OrderHead';
+import { initialsOf, OrderHead } from './OrderHead';
 
 const head = (over: Partial<Parameters<typeof OrderHead>[0]> = {}) => (
   <OrderHead
@@ -32,26 +32,6 @@ describe('initialsOf', () => {
     expect(initialsOf('24/7 Phát')).toBe('P');
     expect(initialsOf('  ')).toBe('');
     expect(initialsOf('')).toBe('');
-  });
-});
-
-describe('StatusNote', () => {
-  it('says its words as a note, with the status’s icon where it has one', () => {
-    draw(
-      <StatusNote colour="info" icon="file-plus">
-        Đơn đã giao
-      </StatusNote>,
-    );
-
-    const note = screen.getByRole('note');
-    expect(note.textContent).toBe('Đơn đã giao');
-    expect(note.querySelector('svg')).not.toBeNull();
-  });
-
-  it('draws no icon where it has none', () => {
-    draw(<StatusNote colour="success">Xong</StatusNote>);
-
-    expect(screen.getByRole('note').querySelector('svg')).toBeNull();
   });
 });
 

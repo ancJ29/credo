@@ -1804,10 +1804,6 @@ export const en = {
     keep: 'Keep order',
     reopenText: 'The order goes back to draft, to change and give again.',
     tabInfo: 'Information',
-    endNote: {
-      sent: 'The order moves to {{word}} by itself when the driver reports it delivered.',
-      cancelled: 'The order is cancelled. Its waiting delivery note is cancelled with it.',
-    },
     reopenSentText:
       'The order goes back to draft, to change and give again. The waiting delivery {{number}} is cancelled; its driver no longer sees it.',
     keepAsIs: 'Keep it as it is',
