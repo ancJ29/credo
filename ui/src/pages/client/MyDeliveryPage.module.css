@@ -25,7 +25,7 @@
 
 .goodsTitle {
   margin: var(--credo-px-4) 0 calc(-1 * var(--credo-px-4));
-  font-size: var(--credo-fs-14px);
+  font-size: var(--credo-fs-0_875rem);
   font-weight: var(--credo-fw-600);
 }
 

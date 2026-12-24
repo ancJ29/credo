@@ -42,7 +42,7 @@
   border-radius: 11px;
   background: var(--credo-day-line);
   color: var(--credo-day-ink);
-  font-size: var(--credo-fs-12px);
+  font-size: var(--credo-fs-0_75rem);
   font-weight: var(--credo-fw-700);
   font-variant-numeric: tabular-nums;
 }

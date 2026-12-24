@@ -6,10 +6,13 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { themeOf } from '../../design-system/appTheme';
 import { GUIDELINE } from '../../design-system/guideline';
-import { STATUS_BUTTON, TONES } from '../../design-system/tokens';
+import { PRESS, scaledPx, STATUS_BUTTON, TONES } from '../../design-system/tokens';
+import { keepTextSize } from '../../textScale';
 import { atWidth, backToWide } from '../../../tests/width';
 import { ActionButton } from './ActionButton';
 import { ActionRow } from './ActionRow';
+import { NoteMark } from './NoteMark';
+import { StatusBadge } from './StatusBadge';
 
 const draw = (node: React.ReactNode) =>
   render(
@@ -164,11 +167,41 @@ describe('ActionButton', () => {
       </>,
     );
     const main = screen.getByRole('button', { name: 'Main' }).getAttribute('style') ?? '';
-    expect(main).toContain('--button-height: 48px');
+    expect(main).toContain(`--button-height: ${scaledPx(48)}`);
     expect(main).toContain('width: 100%');
     expect(screen.getByRole('button', { name: 'Other' }).getAttribute('style') ?? '').toContain(
-      '--button-height: 44px',
+      `--button-height: ${PRESS}`,
     );
+    backToWide();
+  });
+
+  it('at the largest text size on a phone a status button, a badge and a note’s mark grow their words, heights and icons', () => {
+    atWidth('phone');
+    keepTextSize('larger');
+    const { container } = draw(
+      <>
+        <ActionButton meaning="main" actColour="info" actIcon="truck">
+          Main
+        </ActionButton>
+        <StatusBadge status="delivered" stepIcon="check" />
+        <NoteMark kind="late" />
+      </>,
+    );
+    const button = screen.getByRole('button', { name: 'Main' });
+    const style = button.getAttribute('style') ?? '';
+    expect(style).toContain(`--button-fz: ${scaledPx(15)}`);
+    expect(style).toContain(`--button-padding-x: ${scaledPx(12)}`);
+    // the phone's button icon, 24, grown by 1.3
+    expect(button.querySelector('svg')?.getAttribute('width')).toBe('31');
+    const badge = container.querySelector<HTMLElement>('[data-status="delivered"]')!;
+    expect(badge.getAttribute('style')).toContain(`--badge-height: ${scaledPx(26)}`);
+    expect(badge.getAttribute('style')).toContain(`--badge-fz: ${scaledPx(13)}`);
+    expect(badge.querySelector('svg')?.getAttribute('width')).toBe('20');
+    const mark = container.querySelector<HTMLElement>('[data-mark="late"]')!;
+    expect(mark.style.getPropertyValue('--mark-fz')).toBe(scaledPx(11));
+    expect(mark.style.getPropertyValue('--mark-height')).toBe(scaledPx(20));
+    expect(mark.querySelector('svg')?.getAttribute('width')).toBe('16');
+    keepTextSize('normal');
     backToWide();
   });
 
@@ -325,6 +358,7 @@ describe('ActionButton', () => {
       'actColour:content',
       'actIcon:meaning',
       'opens:meaning',
+      'expanded:meaning',
     ]);
   });
 

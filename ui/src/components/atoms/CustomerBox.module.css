@@ -27,7 +27,7 @@
   border-radius: 50%;
   background: var(--credo-brand-tint);
   color: var(--credo-on-brand-tint);
-  font-size: var(--credo-fs-14px);
+  font-size: var(--credo-fs-0_875rem);
   font-weight: var(--credo-fw-700);
 }
 

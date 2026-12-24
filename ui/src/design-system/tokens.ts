@@ -1,5 +1,6 @@
 import {
   BREAK_QUERIES,
+  BREAKS,
   colourValues,
   type FlowColour,
   type FlowIcon,
@@ -73,8 +74,7 @@ export const PHONE_QUERY = BREAK_QUERIES.phone;
 export const STAMP_BAND = { ground: '#111111', ink: '#ffffff' } as const;
 
 /** A phone by its device, not its width turned: a touch screen whose shorter side is below `sm` (a phone held sideways, or shown as a desktop site, is still one; a tablet is not). The delivery photo is taken with the app's own camera where it matches. */
-export const CAMERA_QUERY =
-  '(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 767px)';
+export const CAMERA_QUERY = `(pointer: coarse) and (max-width: ${BREAKS.tablet - 1}px), (pointer: coarse) and (max-height: ${BREAKS.tablet - 1}px)`;
 
 /** Where the pointer can hover: a PC, not a phone or a tablet held by touch. A tooltip shows only where it does. */
 export const HOVER_QUERY = '(hover: hover)';
@@ -387,35 +387,42 @@ export const flowIconNode = (icon: FlowIcon, size = 12): ReactNode =>
     ? createElement(FLOW_ICON_PARTS[icon], { size, stroke: 2, 'aria-hidden': true })
     : undefined;
 
+/** The design's fixed greys, each written once and named for what it draws: the dark words, the hairline and pressed ground, the quiet words, the pale ground and the chip's ground. */
+const GREYS = {
+  ink: '#1b2330',
+  line: '#e3e7ec',
+  quiet: '#5b6472',
+  ground: '#f4f6f9',
+  chip: '#eef1f5',
+} as const;
+
 /** A status button's grounds that carry no status colour: white (the filled one's words, the outline one's ground) and the plain look's ground, pressed ground and words ("Giao đơn này"). */
 export const STATUS_BUTTON = {
   white: '#ffffff',
-  plain: { bg: '#eef1f5', hover: '#e3e7ec', text: '#1b2330' },
+  plain: { bg: GREYS.chip, hover: GREYS.line, text: GREYS.ink },
 } as const;
 
 /**
  * The two marks of a delivery note (the design agent's memo, section 0): a solid pill, not a status.
  * `late` ("Trễ", the clock) is a true amber `ground` with dark words (8:1; the warning's own solid read as brown, D6) and `urgent` ("Gấp", the bolt) the danger's red solid with white words (5.12:1), read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
- * (words 11, icon 12); padding is before-icon then after-word.
+ * (words 11, icon 12), each grown by the text size; padding is before the icon and after the word.
  */
 export const NOTE_MARKS = {
-  late: { ground: '#f5a623', ink: '#1b2330' },
+  late: { ground: '#f5a623', ink: GREYS.ink },
   urgent: { colour: 'danger', ink: '#ffffff' },
-  size: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
+  size: { height: 20, radius: 10, before: 5, after: 7, text: 11, icon: 12, gap: 3 },
 } as const;
 
 /** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding. */
 export const BOTTOM_BAR = {
   bg: '#ffffff',
-  line: '#e3e7ec',
-  padding: '12px 16px 20px',
+  line: GREYS.line,
+  /** The room above the presses, at their sides and below them. */
+  padding: { top: 12, side: 16, bottom: 20 },
   /** The back press's square, and the gap to the main press. */
   back: 52,
   gap: 12,
 } as const;
-
-/** The ground of a chosen choice card (`ChoiceCard`): a fixed value, like the status colours. */
-export const CHOICE_CARD = { chosen: '#f2f6fb' } as const;
 
 /** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the ground of the saved address's card, and the type of its fields' titles, a part's name and its unit. */
 export const SEND_WINDOW = {
@@ -430,8 +437,8 @@ export const SEND_WINDOW = {
 
 /** The phone's orders list (the design agent's memo, section 7): the ink of the chosen chip and of the words under a row's name, and the ground of a day's head. Fixed values, like the status colours. */
 export const ORDER_ROWS = {
-  chosen: { bg: '#1b2330', text: '#ffffff' },
-  muted: '#5b6472',
+  chosen: { bg: GREYS.ink, text: '#ffffff' },
+  muted: GREYS.quiet,
   head: '#f6f7f9',
   /** An order a person marked urgent and not finished: its row's ground, Mantine's red.1 (#ffe3e3); the list's usual ink (13:1) and muted grey (4.94:1) read on it as on white. */
   urgent: { bg: 'var(--mantine-color-red-1)' },
@@ -474,12 +481,15 @@ const SIZE_VALUES: Record<string, string> = Object.fromEntries(
     `${SIZES[name]}px`,
   ]),
 );
+/** The one column's width in rem, as the sheets that hold a page to it read it (`--credo-size-column`). */
+const COLUMN = `${WIDTHS.column / 16}rem`;
 
 /** The frame's sizes, weights, lines and shadows that Mantine has no slot for, written as
  * `--credo-<name>` variables by the theme's resolver beside the colours. */
 export const FRAME_VALUES = {
   ...PIXEL_VALUES,
   ...SIZE_VALUES,
+  'size-column': COLUMN,
   /** The press: 44 px, grown by the text size (`PRESS` reads it). */
   press: `calc(${PRESS_PX}px * var(${SCALE_VAR}, 1))`,
   /** A field and a full-width button on a phone: 48 px, grown by the text size (`SIZES.field`). */
@@ -498,45 +508,40 @@ export const FRAME_VALUES = {
   'avatar-size': '0.6875rem',
   /** The order page's head and the colour picker: the fixed inks and grounds of the design (`ORDER_ROWS`, `STATUS_BUTTON`) and the two sizes no Mantine size is. */
   'order-muted': ORDER_ROWS.muted,
-  'order-card': '#f4f6f9',
+  'order-card': GREYS.ground,
   'order-initials-bg': STATUS_BUTTON.plain.hover,
   'order-initials-text': '#414851',
   'on-chip': STATUS_BUTTON.white,
   ring: ORDER_ROWS.chosen.bg,
   'head-size': '1.375rem',
   'initials-size': '0.9375rem',
-  /** The delivery notes' own sizes and weights, as the memo's pages write them (the driver's phone, the day's close, the note's mark): `--credo-fs-<size>` and `--credo-fw-<weight>`, for a stylesheet's `font-size` and `font-weight`. */
+  /** The delivery notes' own sizes and weights, as the memo's pages write them (the driver's phone, the day's close, the note's mark): `--credo-fs-<size>` and `--credo-fw-<weight>`, for a stylesheet's `font-size` and `font-weight`. A size is in rem, so a phone's text size grows it. */
+  'fs-0_75rem': '0.75rem',
   'fs-0_8125rem': '0.8125rem',
   'fs-0_875rem': '0.875rem',
   'fs-0_9375rem': '0.9375rem',
   'fs-1_0625rem': '1.0625rem',
+  'fs-1_125rem': '1.125rem',
   'fs-1_1875rem': '1.1875rem',
   'fs-1_25rem': '1.25rem',
   'fs-1_3125rem': '1.3125rem',
   'fs-1_375rem': '1.375rem',
   'fs-1_75rem': '1.75rem',
-  'fs-12px': '12px',
-  'fs-13px': '13px',
-  'fs-14px': '14px',
-  'fs-15px': '15px',
-  'fs-17px': '17px',
-  'fs-18px': '18px',
   'fs-1rem': '1rem',
-  'fs-22px': '22px',
   'fw-400': '400',
   'fw-600': '600',
   'fw-700': '700',
   'fw-800': '800',
   /** The day's close (the delivery notes memo, section 5): its inks, lines and grounds, and the back press of a full-screen dialog's bar. */
-  'day-line': '#e3e7ec',
-  'day-ink': '#1b2330',
+  'day-line': GREYS.line,
+  'day-ink': GREYS.ink,
   'day-deep': '#0f1620',
   'day-muted': '#4a5361',
-  'day-quiet': '#5b6472',
+  'day-quiet': GREYS.quiet,
   'day-edge': '#8a93a0',
   'day-late': '#8a0013',
-  'day-ground': '#f4f6f9',
-  'day-chip': '#eef1f5',
+  'day-ground': GREYS.ground,
+  'day-chip': GREYS.chip,
   'day-white': '#ffffff',
   'day-card-edge': '#c9d1da',
   /** The phone bar's line above, with no shadow. */
