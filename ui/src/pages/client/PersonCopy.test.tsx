@@ -130,11 +130,10 @@ describe('a person’s page over the staff copy', () => {
       state: { list: '?q=lan' },
     });
     expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
-    expect(
-      within(screen.getByRole('main'))
-        .getByRole('link', { name: words.staff.title })
-        .getAttribute('href'),
-    ).toBe('/staff?q=lan');
+    const back = screen
+      .getAllByRole('link', { name: words.staff.title })
+      .find((link) => link.classList.contains('mantine-Anchor-root'));
+    expect(back?.getAttribute('href')).toBe('/staff?q=lan');
     expect(first.api.staffCopy).toHaveBeenCalledOnce();
   });
 
