@@ -168,9 +168,9 @@
 .optionFace {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--credo-px-6);
   min-height: var(--credo-press);
-  padding: 0 var(--mantine-spacing-sm);
+  padding: 0 var(--credo-px-6);
   border: var(--credo-px-1) solid var(--credo-border);
   border-radius: var(--mantine-radius-md);
   background: var(--mantine-color-body);
