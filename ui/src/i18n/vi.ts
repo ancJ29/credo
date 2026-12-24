@@ -1962,7 +1962,6 @@ export const vi: Dictionary = {
         cancelled: 'Đơn hàng có thể giao lại.',
       },
     },
-    alwaysOther: 'Khi {{kind}} đến {{stage}}, Credo tự làm thêm một việc.',
     button: {
       order: { confirm: 'Tạo phiếu giao', reopen: 'Chuyển về nháp', cancel: 'Hủy đơn hàng' },
       request: { deliver: 'Báo đã giao', cancel: 'Hủy phiếu giao hàng' },

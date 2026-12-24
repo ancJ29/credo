@@ -537,6 +537,23 @@ describe('FlowPath', () => {
     expect(within(stepItem(list, 'sent')).queryByText(flow.path.goesTo)).toBeNull();
   });
 
+  it('says nothing of what the code does at a stage that has no sentence of its own', () => {
+    const toy: FlowKinds = {
+      parcel: {
+        starts: ['packed'],
+        ends: ['sent'],
+        stands: { packed: null, sent: null },
+        buttons: { post: { from: ['packed'], to: 'sent' } },
+        link: { kind: 'parcel', idOf: () => null, live: () => false },
+        enter: { sent: () => null },
+      } as unknown as FlowKinds[string],
+    };
+    draw(<FlowPath kind="parcel" kinds={toy} config={{ kinds: {}, rules: [] }} />, 'vi');
+    const list = screen.getByRole('list', { name: 'parcel' });
+    expect(stepItem(list, 'sent').textContent).not.toContain('Credo');
+    expect(stepItem(list, 'sent').textContent).not.toContain('always');
+  });
+
   it('words-details#1: each button the page names is worded as the button the screen draws, in both languages', () => {
     for (const language of ['vi', 'en'] as const) {
       const dictionary = DICTIONARIES[language];

@@ -173,41 +173,37 @@ export function FlowPath({
     );
   };
 
-  const does = (step: FlowStep) => (
-    <>
-      {step.then
-        .filter(({ kind: other }) => Object.hasOwn(kinds, other))
-        .map(({ kind: other, status }) => (
-          <Text
-            key={`${other}/${status}`}
-            component="div"
-            {...TYPE.caption}
-            className={classes.line}
-          >
-            <span className={classes.inline}>
-              → <KindIcon kind={other} />
-              {t('flow.path.then', { kind: ofWord(other) })}
-            </span>
-            <StatusBadge
-              status={stageOf(kinds, config, other, status) as Status}
-              word={nameIn(other, status)}
-              stepColour={stepColour(kinds, config, other, status)}
-              stepIcon={statusIcon(config, other, status)}
-            />
-          </Text>
-        ))}
-      {step.always !== null && (
-        <Text {...TYPE.caption}>
-          {t(`flow.always.${kind}.${step.always}`, {
-            defaultValue: t('flow.alwaysOther', {
-              kind: ofWord(kind),
-              stage: stateWord(step.always),
-            }),
-          })}
-        </Text>
-      )}
-    </>
-  );
+  const does = (step: FlowStep) => {
+    // a stage with no sentence of its own says nothing
+    const sentence =
+      step.always === null ? '' : t(`flow.always.${kind}.${step.always}`, { defaultValue: '' });
+    return (
+      <>
+        {step.then
+          .filter(({ kind: other }) => Object.hasOwn(kinds, other))
+          .map(({ kind: other, status }) => (
+            <Text
+              key={`${other}/${status}`}
+              component="div"
+              {...TYPE.caption}
+              className={classes.line}
+            >
+              <span className={classes.inline}>
+                → <KindIcon kind={other} />
+                {t('flow.path.then', { kind: ofWord(other) })}
+              </span>
+              <StatusBadge
+                status={stageOf(kinds, config, other, status) as Status}
+                word={nameIn(other, status)}
+                stepColour={stepColour(kinds, config, other, status)}
+                stepIcon={statusIcon(config, other, status)}
+              />
+            </Text>
+          ))}
+        {sentence !== '' && <Text {...TYPE.caption}>{sentence}</Text>}
+      </>
+    );
+  };
 
   // the steps a step leads to: the company's ways from it, and the forward steps its stage's buttons land on; never an exit
   const everyStep = [...steps, ...exits];

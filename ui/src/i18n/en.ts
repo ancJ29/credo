@@ -1973,7 +1973,6 @@ export const en = {
         cancelled: 'The order can be delivered again.',
       },
     },
-    alwaysOther: 'When {{kind}} reaches {{stage}}, Credo does one more thing by itself.',
     button: {
       order: { confirm: 'Create delivery note', reopen: 'Back to draft', cancel: 'Cancel order' },
       request: { deliver: 'Mark as delivered', cancel: 'Cancel delivery note' },
