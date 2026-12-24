@@ -58,7 +58,7 @@ import {
 } from './OrderParts';
 
 /** What the page tells after a step that went through. */
-export type Done = 'confirmed' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened';
+export type Done = 'given' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened';
 
 /** The steps an order's page takes, one at a time: what a step that sends or cancels asks of the api, and what the page says when it goes through. Held by the page, since the page draws the steps' card or dialog by its width and a failed step's message and its busy must outlive that. */
 export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done) => void) {
@@ -79,7 +79,10 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   const made = useRef<{ id: string; over: string } | null>(null);
   const send =
     (doc: OrderDoc, confirming: boolean) =>
-    (driverId: string, day: string, lines?: SendLines, place?: SendPlace) =>
+    (driverId: string, day: string, lines?: SendLines, place?: SendPlace) => {
+      // "again" only where the order had a note before this press (a live one is not sent over): a dropped one or a
+      // delivered part. Read on the order as it stands now, never on the answer.
+      const again = doc.record.dropped !== undefined || hasParts(doc.record);
       void run(
         sending.run,
         async () => {
@@ -105,8 +108,9 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
           if (result.kind === 'conflict') made.current = null;
           return result;
         },
-        confirming ? 'confirmed' : 'sent',
+        again ? 'sent' : 'given',
       );
+    };
   /** A draft confirmed with no driver and no day, for a company that confirms first. */
   const confirmAlone = (doc: OrderDoc) => () =>
     void run(

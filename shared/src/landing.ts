@@ -3,7 +3,7 @@ import { type Language } from './config';
 /** The first labels of a host that is the landing's: `app.<env>.cr3do.dev` and `www.<env>.cr3do.dev` on
  * ridge, `app.localhost:<port>` and `www.localhost:<port>` on a Mac; `www` is `app`'s twin, the same pages.
  * The CloudFront function of `ops/env.yml` is this rule's twin on the CDN; it can import nothing, so its
- * comment names this constant. */
+ * note in `ops/README.md` ("UiRewrite") names this constant. */
 export const LANDING_LABELS: readonly string[] = ['app', 'www'];
 
 /** The folder of the build that holds the landing's pages, and the file that lists their slugs. */

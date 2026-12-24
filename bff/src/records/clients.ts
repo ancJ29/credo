@@ -112,6 +112,16 @@ type NewClient = {
   owner?: { name: string; phone?: string };
 };
 
+/** What a new company starts with, however it is made: by the operator's create or by a sign-up's approval. */
+export const STARTING_COMPANY = {
+  methods: STARTING_SIGN_IN_METHODS,
+  base: true,
+  shown: STARTING_SHOWN,
+  settings: STARTING_SETTINGS,
+  switches: STARTING_SWITCHES,
+  firstSetup: true,
+} satisfies Partial<NewClient>;
+
 /** The records a company is made of, written in the one order: the settings, the root under the hash
  * `rootHash` makes, then the code's index, last and only if none. `ownRequest` is the approval of the
  * sign-up that waits on the code, which then does not hold it against itself. */
@@ -227,17 +237,8 @@ export async function createClientFromSignUp(
   storage: CStorageClient,
   client: NewClient,
 ): Promise<{ id: string; password: string } | 'taken'> {
-  // Only the approval of a sign-up makes a company this way: it starts with code + password alone.
-  const started = {
-    ...client,
-    methods: STARTING_SIGN_IN_METHODS,
-    base: true,
-    shown: STARTING_SHOWN,
-    settings: STARTING_SETTINGS,
-    switches: STARTING_SWITCHES,
-    firstSetup: true,
-  };
-  return madeWithPassword(storage, started, true);
+  // Only the approval of a sign-up makes a company this way.
+  return madeWithPassword(storage, { ...client, ...STARTING_COMPANY }, true);
 }
 
 /**

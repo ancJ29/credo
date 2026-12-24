@@ -161,10 +161,9 @@ async function accountOf(storage: TenantStorage, typed: string) {
 }
 
 /**
- * A company's person signs in (by a name and a password, a QR code's link or the key a sign-up left
- * on its owner's phone), reads who they are, changes their own password and signs out; and what the
- * door may know before any of it. Each way in ends in `signInAs`. The passkeys' are a file of their
- * own (`own-passkeys.ts`).
+ * A company's person signs in (by a name and a password, or a QR code's link), reads who they are,
+ * changes their own password and signs out; and what the door may know before any of it. Each way in
+ * ends in `signInAs`. The passkeys' are a file of their own (`own-passkeys.ts`).
  */
 export function registerSignInRoutes(
   app: FastifyInstance,

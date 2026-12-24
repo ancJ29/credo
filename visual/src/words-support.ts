@@ -164,7 +164,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
     `combobox "${w.orders.driver}" = "${DRIVER_SHOWN}" placeholder "${w.orders.chooseDriver}"`,
   // the draft is confirmed alone, then given: the message of a give, with the request the give made
   'office-orders:orders-4-confirmed': (w) =>
-    `status: ${w.orders.done.sent.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
+    `status: ${w.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
   'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
   'office-orders:orders-6-request': (w) =>
     `heading: ${w.orders.requestHead.replace('{{number}}', WAITING.number)}`,

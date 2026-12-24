@@ -99,6 +99,19 @@ describe('OrderPhoneList', () => {
     expect(screen.getAllByRole('region')).toHaveLength(2);
   });
 
+  it('draws the payment words on a line of their own under the total, and a row without them as before', () => {
+    draw(
+      <OrderPhoneList
+        groups={[{ key: 'g', title: 'Day', rows: [row('a', { payment: 'Not paid' }), row('b')] }]}
+      />,
+    );
+    const [owing, other] = screen.getAllByRole('link');
+    const right = (link: HTMLElement) =>
+      [...link.lastElementChild!.children].map((one) => one.textContent);
+    expect(right(owing)).toEqual(['1,000 VND', 'Not paid', 'New']);
+    expect(right(other)).toEqual(['1,000 VND', 'New']);
+  });
+
   it('draws no total where the person sees no prices', () => {
     draw(
       <OrderPhoneList

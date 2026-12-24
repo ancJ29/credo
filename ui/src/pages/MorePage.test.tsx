@@ -64,6 +64,16 @@ describe('MorePage', () => {
     expect(onSignOut).toHaveBeenCalledOnce();
   });
 
+  it('draws its groups as plain rows, none in a panel of its own', () => {
+    more({ menuLinks: [{ to: '/mine', label: 'Mine' }] });
+
+    const rows = [
+      ...main().getAllByRole('link'),
+      main().getByRole('button', { name: words.user.signOut }),
+    ];
+    for (const row of rows) expect(row.parentElement?.className).not.toContain('framed');
+  });
+
   it('says the running version at its foot when the shell is given a build, and nothing when it is not', async () => {
     const commit = '6165041c0ffee0123456789abcdef0123456789a';
     more();

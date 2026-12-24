@@ -1826,9 +1826,9 @@ export const vi: Dictionary = {
     notGiven: 'Chưa chọn người giao và ngày giao.',
     heldDays: 'Giữ {{count}} ngày',
     done: {
-      confirmedAlone: 'Đã xác nhận đơn. Chọn người giao và ngày khi hàng sẵn sàng.',
+      confirmedAlone: 'Đơn đã chuyển sang {{step}}.',
       saved: 'Đã lưu đơn hàng.',
-      confirmed: 'Đã xác nhận đơn hàng. Đã tạo phiếu giao hàng {{number}}',
+      given: 'Đã tạo phiếu giao hàng {{number}}.',
       sent: 'Đã gửi lại thành công. Đã tạo phiếu giao hàng {{number}}',
       cancelled: 'Đã hủy đơn hàng.',
       reopened: 'Đã chuyển đơn về nháp.',

@@ -22,19 +22,25 @@ export function clockHeldAt(held: number | undefined, now: () => number) {
   return held === undefined ? now : () => held;
 }
 
+/** The client of the BFF's own c-storage, as its environment names it: the app's, and the watch's on
+ * Lambda, which hands no `fetch` since no call's budget bounds it. */
+export function storageClientOf(config: BffEnv, fetch?: typeof globalThis.fetch) {
+  return createCStorageClient({
+    baseUrl: config.C_STORAGE_URL,
+    internalAccessKey: config.INTERNAL_ACCESS_KEY,
+    serviceCode: config.SERVICE_CODE,
+    accessKey: config.SERVICE_ACCESS_KEY,
+    ...(fetch ? { fetch } : {}),
+  });
+}
+
 /** The BFF's app on its c-storage: the one build a listener and a Lambda share. */
 export function buildBff(
   config: BffEnv,
   { now = Date.now, logger = true, deadline: budget }: BffOptions = {},
 ) {
   const deadline = createDeadline(budget);
-  const storage = createCStorageClient({
-    baseUrl: config.C_STORAGE_URL,
-    internalAccessKey: config.INTERNAL_ACCESS_KEY,
-    serviceCode: config.SERVICE_CODE,
-    accessKey: config.SERVICE_ACCESS_KEY,
-    fetch: deadline.fetch,
-  });
+  const storage = storageClientOf(config, deadline.fetch);
   const boxes = Object.fromEntries(
     Object.entries(config.STORAGE_BOXES ?? {}).map(([name, box]) => [
       name,

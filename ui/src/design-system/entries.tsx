@@ -3551,7 +3551,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The app’s own camera over the whole screen, for a photo that must be taken now and never picked from the phone’s roll: the live picture whole (never cropped) on a dark ground, “Đóng” at the top, one line of what the camera is doing (opening, live, refused or none) and, at the foot, one round shutter of 72 px. Where the camera is refused or there is none, the shutter goes and one press leads on to the phone’s own camera app. It stops the stream on the shot, on Close and when it is left. `contained` keeps it inside the box it stands in, as here.',
     props:
-      'camera: (() => Promise<Feed>) | undefined · onShot: (frame: HTMLVideoElement) => void · onClose: () => void · onFile: () => void · contained?: boolean',
+      'camera: Camera | undefined · onShot: (frame: HTMLVideoElement) => void · onClose: () => void · onFile: () => void · contained?: boolean',
     useWhen: ['A photo is to be taken live on a phone, with no way to an old picture.'],
     dontUseWhen: [
       'A picture is chosen from a file, as a person’s photo or the logo: that is under Photos and codes.',

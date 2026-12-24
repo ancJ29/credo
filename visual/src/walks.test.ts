@@ -119,13 +119,13 @@ describe('the walks', () => {
     expect(read('specs/piece-1.spec.ts')).toContain("const SIGN_UP_CODE = 'gach-men-phu-quy';");
   });
 
-  it('puts the operator’s walk after piece 1’s: thirty-five screens, numbered 1 to 35, each a scene and none from the mock, the failures on the wrong path', () => {
+  it('puts the operator’s walk after piece 1’s: thirty-seven screens, numbered 1 to 37, each a scene and none from the mock, the failures on the wrong path', () => {
     const walk = WALKS[1];
 
     expect(walk.id).toBe('operator-setup');
     expect(walk.screens.map((screen) => screen.number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 30, 31, 32, 33, 34, 35,
+      27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
     ]);
     expect(walk.screens.filter((s) => s.path === 'wrong').map((s) => s.id)).toEqual([
       'op-4-code-taken',

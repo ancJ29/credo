@@ -1099,7 +1099,7 @@ describe('confirming an order', () => {
     });
     const number = DEMO_NEXT_REQUEST_NUMBER;
     expect((await screen.findByRole('status')).textContent).toBe(
-      words.orders.done.confirmed.replace('{{number}}', number),
+      words.orders.done.given.replace('{{number}}', number),
     );
     expect(
       screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
@@ -1606,8 +1606,9 @@ describe('cancelling and sending again', () => {
 
     const number = DEMO_NEXT_REQUEST_NUMBER;
     expect(drawn.api.sendOrder).toHaveBeenCalledOnce();
+    // the data set's order holds no dropped note and no part: this is its first, so nothing says "again"
     expect((await screen.findByRole('status')).textContent).toBe(
-      words.orders.done.sent.replace('{{number}}', number),
+      words.orders.done.given.replace('{{number}}', number),
     );
     expect(screen.getByRole('link', { name: new RegExp(number) })).toBeTruthy();
     // the old request keeps its own number

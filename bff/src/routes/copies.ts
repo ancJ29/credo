@@ -6,16 +6,14 @@ import {
   copyQuerySchema,
   copyRoute,
   copySentTo,
-  markedVersion,
   PAGE_FORMS_HEADER,
   priceSightOf,
   WITHHELD_DATA,
-  withheldVersion,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { parse } from '../errors';
 import { anyPerson, guarded, whoOf } from '../guard';
-import { movedOf } from '../records/copies';
+import { movedOf, toldVersion } from '../records/copies';
 import { readWhole, versionOfList, type Whole, type WholeList } from '../records/whole';
 import { userViewOf } from './request';
 
@@ -58,10 +56,12 @@ export function registerListCopy<R extends { id: string }>(
     const list = listOf(request);
     const tag = await versionOfList(request.storage, list);
     const who = whoOf(request);
-    const version = priced ? markedVersion(tag, priceSightOf(who)) : tag;
-    if (!copySentTo(name, who)) {
-      return { version: withheldVersion(version), data: () => Promise.resolve(WITHHELD_DATA) };
-    }
+    const { version, withheld } = toldVersion(tag, {
+      priced,
+      sight: priceSightOf(who),
+      sent: copySentTo(name, who),
+    });
+    if (withheld) return { version, data: () => Promise.resolve(WITHHELD_DATA) };
     return { version, data: async () => await readWhole(request.storage, list, tag) };
   });
 }

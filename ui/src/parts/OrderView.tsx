@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { shownDay } from '../day';
 import { useMoney } from '../number';
 import {
+  CustomerFrame,
   LinesTable,
   hasParts,
   noRequestOf,
@@ -139,8 +140,21 @@ export function OrderView({
     outside === undefined &&
     (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
+  // On a phone the customer's block is a closed fold, drawn only where the block holds something.
   const customer = (
-    <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled headed />
+    <CustomerFrame.Provider
+      value={
+        phone
+          ? (block, line) => (
+              <SectionCard fold plain title={t('orders.customer')} line={line}>
+                {block}
+              </SectionCard>
+            )
+          : null
+      }
+    >
+      <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled headed />
+    </CustomerFrame.Provider>
   );
   // A delivered order says so in its request row, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
@@ -222,9 +236,7 @@ export function OrderView({
     <RecordSections editing={false}>
       <Stack gap={phone ? 0 : 'md'}>
         {/* The block may draw nothing: its room then goes with it (the rule in the stylesheet). */}
-        <Box className={classes.customer} pb={phone ? 'md' : undefined}>
-          {customer}
-        </Box>
+        <Box className={classes.customer}>{customer}</Box>
         <SectionCard fold plain title={t('orders.daysTitle')} line={daysLine}>
           <Stack gap="xs">
             <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />

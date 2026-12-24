@@ -8,16 +8,18 @@ import {
   HOME_BOX,
   ROUTES,
   type ServicesReply,
-  STARTING_SIGN_IN_METHODS,
-  STARTING_SETTINGS,
-  STARTING_SHOWN,
-  STARTING_SWITCHES,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { declare, operatorOf } from '../audit';
 import { guarded, operatorOn, operatorOnly } from '../guard';
 import { HttpError, parse } from '../errors';
-import { companiesByBox, createClient, listClients, ROOT_NAME } from '../records/clients';
+import {
+  companiesByBox,
+  createClient,
+  listClients,
+  ROOT_NAME,
+  STARTING_COMPANY,
+} from '../records/clients';
 import type { OperatorDeps } from './client-setting';
 
 type Deps = Pick<OperatorDeps, 'storage'> & {
@@ -87,12 +89,7 @@ export function registerClientRoutes(
         name: body.name,
         madeAt: now(),
         box: { name: box, storage: held },
-        methods: STARTING_SIGN_IN_METHODS,
-        base: true,
-        shown: STARTING_SHOWN,
-        settings: STARTING_SETTINGS,
-        switches: STARTING_SWITCHES,
-        firstSetup: true,
+        ...STARTING_COMPANY,
         owner: { name: body.ownerName },
       });
       if (made === 'taken') throw new HttpError(409, 'That code is taken');

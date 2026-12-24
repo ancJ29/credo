@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
+import { WIDTHS } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
 
 const user = userEvent.setup({ delay: null });
@@ -23,6 +24,12 @@ async function typeName(name: string) {
 }
 
 describe('adding an operator', () => {
+  it('keeps its form in the forms’ column, not the page’s width', async () => {
+    open();
+    const column = (await nameBox()).closest<HTMLElement>('[style*="max-width"]');
+    expect(column?.style.maxWidth).toContain(`${WIDTHS.column / 16}rem`);
+  });
+
   it('a name and a fresh touch made for this act add one, and the join link is shown once with a copy button', async () => {
     const { api } = open();
     await typeName('  Thu Hà ');

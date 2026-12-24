@@ -30,9 +30,5 @@ export const WITHHELD_MARK = 'w';
 export const withheldVersion = (version: string) =>
   version === '' ? version : `${version}.${WITHHELD_MARK}`;
 
-/** The copy's version as told to this person: marked where it is read as empty for them, else as it is. */
-export const versionSentTo = (name: CopyName, version: string, user: Viewer) =>
-  copySentTo(name, user) ? version : withheldVersion(version);
-
 /** What a copy not sent to a person holds instead: a list with no record. */
 export const WITHHELD_DATA: { records: never[] } = { records: [] };

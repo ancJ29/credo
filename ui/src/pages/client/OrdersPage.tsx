@@ -245,16 +245,11 @@ export function OrdersPage(page: PageProps) {
           : shownDay(day, language);
     return t('orders.dayHead', { day: named, count: dayCounts.get(day)! });
   };
-  /** A phone row's total with the order's payment state after it ("1.500.000 · Đã thu 1 phần"), the state only on an order delivered and not fully paid (the one that asks for an act); the state alone where the person sees no prices; none where nothing is drawn. */
-  const totalWords = (order: Order) =>
-    [
-      prices && order.total !== undefined ? money(order.total) : undefined,
-      order.state === 'fulfilled' && paymentStateShown(order) && paymentStateOf(order) !== 'paid'
-        ? t(`payments.state.${paymentStateOf(order)}`)
-        : undefined,
-    ]
-      .filter((part) => part !== undefined)
-      .join(' · ') || undefined;
+  /** A phone row's payment words, under its total: only on an order delivered and not fully paid (the one that asks for an act). */
+  const paymentWords = (order: Order) =>
+    order.state === 'fulfilled' && paymentStateShown(order) && paymentStateOf(order) !== 'paid'
+      ? t(`payments.state.${paymentStateOf(order)}`)
+      : undefined;
   /** The orders found as one group a day, in the list's order (newest first), cut to the first rows a phone shows; a row says its customer over its number and driver, its total over its status (the day is the group's). */
   const dayGroups = (): OrderGroup[] => {
     // A phone draws the first `rowsShown` rows of everything found; a tablet the rows of the page it is on.
@@ -279,7 +274,8 @@ export function OrdersPage(page: PageProps) {
           ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
           : undefined,
       ].filter((part): part is string => part !== undefined && part !== ''),
-      total: totalWords(order),
+      total: prices && order.total !== undefined ? money(order.total) : undefined,
+      payment: paymentWords(order),
       badge: marked(order),
       urgent: orderIsUrgent(order),
     });

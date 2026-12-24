@@ -134,7 +134,7 @@ describe('Settings › Staff', () => {
     const row = await opened('Kho');
     const remove = row.getByRole('button', { name: `${words.setup.remove} Kho` });
     expect((remove as HTMLButtonElement).disabled).toBe(true);
-    expect(remove.getAttribute('data-meaning')).toBe('danger');
+    expect(remove.getAttribute('data-meaning')).toBe('quietDanger');
     expect(row.getByText(words.setup.stillPeople.replace('{{count}}', String(kho)))).toBeTruthy();
     expect(screen.queryByRole('button', { name: edit('Kho') })).not.toBeNull();
 
@@ -310,6 +310,19 @@ describe('Settings › Staff', () => {
     ).toBeTruthy();
     // the root cannot change them: no tick for them is on the page
     expect(screen.queryByRole('checkbox', { name: words.setup.fieldStartDate })).toBeNull();
+  });
+
+  it('on a phone is a closed fold, its line the names that are on, the sentence inside with no box', async () => {
+    atWidth('phone');
+    openApp(PATH);
+    const head = await screen.findByRole('button', { name: words.setup.extraTitle });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(head.textContent).toContain(`${words.setup.fieldShortName} · ${words.setup.fieldPhoto}`);
+    await user.click(head);
+    const sentence = await screen.findByText(
+      new RegExp(words.setup.switchesOn.split('{{items}}')[0]),
+    );
+    expect(sentence.closest('[role="note"], [role="alert"], [role="status"]')).toBeNull();
   });
 
   it('says that credo turned on none where it has, in Vietnamese', async () => {
