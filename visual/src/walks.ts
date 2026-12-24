@@ -1375,6 +1375,36 @@ export const WALKS: Walk[] = [
         question:
           'Would you know this is the form the company’s root sees, saved in the root’s place?',
       },
+      {
+        id: 'op-36-client-order-setup',
+        number: 36,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/order-setup',
+          operator: true,
+          steps: [{ see: 'documents.ordersTitle' }],
+        },
+        sentence: {
+          en: 'A company’s order codes, set from credo’s console in its root’s place: the form its root sees, with the first code of the day under it',
+          vi: 'Mã đơn hàng của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản root: cùng biểu mẫu mà tài khoản root thấy, bên dưới là mã đầu tiên trong ngày',
+        },
+        question: 'Would you know what the next order’s code of this company looks like?',
+      },
+      {
+        id: 'op-37-client-delivery-setup',
+        number: 37,
+        path: 'main',
+        scene: {
+          path: '/operator/clients/demo/delivery-setup',
+          operator: true,
+          steps: [{ see: 'drivers.title' }],
+        },
+        sentence: {
+          en: 'A company’s delivery note codes and, under them, the departments whose people may be named a driver, set from credo’s console',
+          vi: 'Mã phiếu giao hàng của một công ty và, bên dưới, các phòng ban có người được chỉ định làm tài xế, đặt từ bảng điều khiển của Credo',
+        },
+        question: 'Would you know which departments of this company deliver?',
+      },
     ],
   },
 

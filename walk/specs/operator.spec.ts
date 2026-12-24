@@ -337,6 +337,19 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByRole('heading', { level: 3, name: words.lists.ownTitle })).toBeVisible();
   await at('op-35-client-customer-setup');
 
+  // 36 and 37. The company's order codes and its delivery note codes with the drivers' departments, read, none saved.
+  await open(page, language, { path: '/operator/clients/demo/order-setup', operator: true });
+  await expect(
+    page.getByRole('heading', { name: words.documents.ordersTitle, exact: true }),
+  ).toBeVisible();
+  await at('op-36-client-order-setup');
+
+  await open(page, language, { path: '/operator/clients/demo/delivery-setup', operator: true });
+  await expect(
+    page.getByRole('heading', { name: words.drivers.title, exact: true }),
+  ).toBeVisible();
+  await at('op-37-client-delivery-setup');
+
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
   await open(page, language, { path: '/operator/clients/demo/staff', operator: true });
   await expect(page.getByRole('checkbox', { name: words.setup.fieldPhoto })).toBeChecked();
