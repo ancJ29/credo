@@ -1,6 +1,6 @@
 # The local copy: how `pnpm local up` works
 
-> Written 2026-12-24 for a person who runs the demo on their own Mac. This is the minimum: what is still to write is listed at the end. The commands themselves are in the [quick start](../quick-start.md); this page says what they do.
+> Written 2026-12-24 for a person who runs the demo on their own Mac. The commands themselves are in the [quick start](../quick-start.md); this page says what they do.
 
 ## At a glance
 
@@ -30,9 +30,97 @@ All of it sits in one folder, `.local-env`, beside the worktrees. There is **one
 | `data` | The records, the record of changes, and each part's log |
 | `build` | The built storage and screens the copy runs from |
 | `handle.json` | What is running, and the keys that open the data. Private: never share or print it |
-| The keeper's own log | Read this first when the copy does not come up |
+| The keeper's own log | Why the copy did not come up again after a `stop` ([which log to read](#when-something-fails-what-to-read)) |
 
 You open http://localhost:3180. The other parts sit on the ports up to 3185 ([the list](../quick-start.md#two-things-worth-knowing)).
+
+## One call through the parts
+
+What happens when a person presses Save on a customer:
+
+```mermaid
+sequenceDiagram
+  participant browser as the browser
+  participant front as the front door<br/>port 3180
+  participant server as the server<br/>port 3182
+  participant storage as the storage<br/>port 3181
+  participant changes as the record of changes<br/>port 3184
+  browser->>front: save this customer
+  front->>server: the same call, with the front door's key added
+  server->>storage: which company, which person, what is held now?
+  storage-->>server: the records
+  Note over server: may this person do it?<br/>is it still the version they opened?
+  server->>storage: write the change
+  storage-->>server: written
+  server->>changes: who changed what, and when
+  changes-->>server: noted
+  server-->>front: saved
+  front-->>browser: saved
+```
+
+Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bff/src/app.ts) and [`lists.ts`](../../bff/src/routes/lists.ts).
+
+- **The server holds every rule.** The front door hands out the screens and passes calls on; the storage keeps what it is given.
+- **A change is saved even when the record of changes does not answer.** The person sees "saved"; the missing note is a line in the server's log.
+- **A delivery photo takes another road.** The server gives the browser a short-lived address, and the browser sends the photo straight to the photo store.
+
+## Which command to use
+
+| You want to | Use | What you get | When it ends |
+| --- | --- | --- | --- |
+| Show or try the app over several days | `pnpm local up` | The whole app at one fixed address, one demo company with orders around today | `stop` keeps the data, `down` deletes it |
+| Try something once on clean data | `pnpm stack` | The whole app at a new address each time. Its demo orders sit in one fixed week, so today's pages are empty | Ctrl-C deletes everything |
+| See companies that look busy up to yesterday | `pnpm demo` | As `pnpm stack`, plus six invented companies: two businesses, a copy of each for three partners | Ctrl-C deletes everything |
+| Look at the screens only | `pnpm fake` | The screens over invented data, with no server and no storage. Any password signs `root` in, and nothing is really saved | Ctrl-C ends it |
+
+**When unsure, use `pnpm local`.** The other three hold your terminal until Ctrl-C and pick free ports, so they can run beside the local copy. Nothing done in one shows in another.
+
+## Fill a company with a kind of shop
+
+`pnpm seed` signs in to a company as its root and adds what a kind of shop has: settings, staff, customers, products, first stock and steps. It adds no orders. The kinds are `demo`, `cloth`, `flowers` and `hardware` ([what each holds](../operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)).
+
+**Start from a new, empty company.** The demo company, and any company made by `pnpm local seed`, already holds people, customers and products of its own, so another kind's are not added to it.
+
+1. Open http://localhost:3180/operator and press the sign-in button. No device is asked.
+2. In Clients, add a client ("Thêm công ty"). Keep its code and the root's password, which is shown once.
+3. Open the company's page, then "Tài khoản root được phép cài đặt" (what the root account may set). Tick Staff, Customers, Products, Selling prices, and Statuses and rules. A new company starts with these closed, and `pnpm seed` stops without them.
+4. On the same list, tick Reconciliation ("Đối soát", closing the drivers' days) too. Without it the rest is filled and that one setting stays off.
+5. For `hardware` only: on the company's page, open Inventory ("Tồn kho") and turn it on. Without it no first stock is recorded.
+6. Run this, with the kind you want in place of `hardware`:
+
+```sh
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed --kind hardware
+```
+
+It shows a list of what to add, all ticked: press Enter. Then it asks three things: the app's address (`http://localhost:3180`), the company's code, and the root's password, which does not show as you type. You will see one line for each thing added.
+
+Running it again adds only what is missing. To see what it would add without adding it, put `--check` at the end.
+
+## When something fails, what to read
+
+**Read the terminal first: a command that fails says why there.** The logs are for what goes wrong later, while the copy runs. In `.local-env/data`, each is named after its part: `bff` is the server, `c-storage` the storage, `audit` the record of changes.
+
+| What you see | What to read |
+| --- | --- |
+| `up` refuses | The terminal: it names what is in the way. Nothing was started |
+| `up` says "did not come up", the first time or after `down` | The terminal only: it says why, with the end of the failing part's log when a part ended by itself. The folder is then removed, logs included |
+| `up` says "did not come up" after `stop` | The terminal, then the keeper's own log. The data is kept |
+| The address does not open | `pnpm local status`, then the keeper's own log |
+| The screens open, but nothing loads or signs in | `pnpm local status`, then the log of the part marked `DOWN` |
+| One action fails, the rest works | The server's log, its last lines; then the storage's log at the same time |
+| A change was saved but its history does not show it | The server's log, for "audit entry lost"; then the log of the record of changes |
+| `up --watch`: a change to a screen does not show | The terminal where the watcher runs |
+| `pnpm seed` stops | Its own last line; if the app failed, the server's log |
+
+The server writes two lines for every call, so its log is long. This prints only its latest warnings and errors:
+
+```sh
+grep -hE '"level":(40|50)' "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.local-env/data/bff"* | tail -n 5
+```
+
+You will see up to five long lines, the newest last; the words after `"msg"` say what happened. Nothing printed means the server logged no fault.
+
+**Read, or copy, a log before `down`: it deletes them all.** `stop` keeps them, but the next `up` starts the keeper's own log afresh. `pnpm stack` and `pnpm demo` delete their logs as they end, and `pnpm fake` has none.
 
 ## What each command keeps
 
@@ -52,10 +140,3 @@ You open http://localhost:3180. The other parts sit on the ports up to 3185 ([th
 - **A part that dies is not started again.** `pnpm local status` shows it as `DOWN`; run `stop`, then `up`.
 - **The root's password is always the same here; the other demo people's are not printed.** Sign in as the root and set one when you need to sign in as a driver, for example.
 - **The demo's orders sit around the day the copy was made.** They run about a week ahead, so an older copy has none for today: `down`, then `up`.
-
-## Still to write
-
-- A picture of one call through the parts, from the browser to the storage.
-- How `pnpm local`, `pnpm stack`, `pnpm demo` and `pnpm fake` differ, and when to use which.
-- How to fill a company with a kind of shop (`pnpm seed`).
-- What to read in each log when something fails.
