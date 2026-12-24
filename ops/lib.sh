@@ -230,10 +230,14 @@ main_synced() {
 # (docs/plans/2026-11-12-safe-scripts.md, "What production means to a script"). A production stack must
 # never be named like one of these.
 INVENTED_ENVS="ridge"
-# ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (ridge's is ci.yml's
-# aws-region; ops/test.sh holds the two together). A name not listed (the network and GitHub stacks, the tests' names)
-# takes CREDO_REGION.
+# ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (the deploy job's
+# aws-region is this list's, given by ops/deploy-gate.sh). A name not listed (the network and GitHub stacks, the tests'
+# names) takes CREDO_REGION.
 ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"
+# DEPLOY_ENVS: the environments GitHub deploys, each from its own branch deploy/<name> (.github/workflows/deploy.yml),
+# space-separated, this list's one home. A name here has a Region in ENV_REGIONS and a GitHub environment of the same name.
+# ENV_REGIONS cannot be this list: it names production, which is released by hand.
+DEPLOY_ENVS="ridge"
 # DESTROY_BY_HAND: the logical ids in env.yml that a stack delete keeps (a Retain or Snapshot policy) or
 # cannot empty (a bucket), this list's one home. ops/destroy.sh deletes each by hand, and stops before its
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.
@@ -278,6 +282,23 @@ env_region_of() {
     fi
   done
   return 1
+}
+
+# deploy_env_of <ref>: the environment a deploy from this ref reaches, printed; dies unless the ref is the branch
+# deploy/<name>, one plain name that DEPLOY_ENVS lists and ENV_REGIONS gives a Region.
+deploy_env_of() {
+  local name
+  case $1 in
+    refs/heads/deploy/*) name=${1#refs/heads/deploy/} ;;
+    *) die "a deploy runs from a branch deploy/<environment>, not from '$1'" ;;
+  esac
+  [[ $name =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "'$1' names no environment: after deploy/ comes one plain name"
+  case " $DEPLOY_ENVS " in
+    *" $name "*) ;;
+    *) die "'$name' is not deployed from GitHub: ops/lib.sh's DEPLOY_ENVS lists $DEPLOY_ENVS" ;;
+  esac
+  env_region_of "$name" >/dev/null || die "'$name' has no Region in ops/lib.sh's ENV_REGIONS"
+  printf '%s\n' "$name"
 }
 
 # settle_region <env>: a listed environment takes its Region (CREDO_REGION and the two AWS variables), so no later run of a
