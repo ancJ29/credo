@@ -18,6 +18,17 @@ describe('PageHeader', () => {
     expect(screen.getByRole('heading', { name: 'Staff', level: 2 })).toBeDefined();
   });
 
+  it('an act at the title’s own line has the chip after the title where there is a status', () => {
+    const first = draw(<PageHeader title="Order" headAct={<button>More</button>} />);
+    expect(document.querySelector('[data-status]')).toBeNull();
+    first.unmount();
+
+    draw(<PageHeader title="Order" status="inactive" headAct={<button>More</button>} />);
+    const chip = document.querySelector('[data-status="inactive"]')!;
+    expect(chip.parentElement).toBe(screen.getByRole('heading', { name: 'Order' }).parentElement);
+    expect(screen.getByRole('button', { name: 'More' })).toBeTruthy();
+  });
+
   it('draws what acts on the page beside it', () => {
     render(
       <MantineProvider env="test">
