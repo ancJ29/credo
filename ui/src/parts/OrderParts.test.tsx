@@ -60,9 +60,7 @@ describe('the cancel panel without reasons draws and acts as it did, and with th
     expect(main.hasAttribute('disabled')).toBe(true);
     await user.click(within(sheet).getByRole('radio', { name: words.reasonOther }));
     expect(
-      within(sheet)
-        .getByRole('textbox', { name: words.reasonTyped })
-        .getAttribute('maxlength'),
+      within(sheet).getByRole('textbox', { name: words.reasonTyped }).getAttribute('maxlength'),
     ).toBe(String(CANCEL_REASON_MAX));
     await user.type(
       within(sheet).getByRole('textbox', { name: words.reasonTyped }),

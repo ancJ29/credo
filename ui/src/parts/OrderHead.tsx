@@ -6,7 +6,7 @@ import { BackLink } from '../components/atoms/BackLink';
 import { PersonName } from '../components/atoms/PersonName';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { TitleRow } from '../components/molecules/TitleRow';
-import { flowIconNode, WIDE_QUERY } from '../design-system/tokens';
+import { WIDE_QUERY } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';

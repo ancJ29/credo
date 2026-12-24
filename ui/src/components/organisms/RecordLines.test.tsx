@@ -272,7 +272,9 @@ describe('RecordLines', () => {
       expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(headed);
       const [first, , foot] = screen.getAllByRole('row').slice(1);
       expect(within(first).getAllByRole('cell')[0].textContent).toBe('Sticky ricebox');
-      const cells = within(foot).getAllByRole('cell').map((one) => one.textContent);
+      const cells = within(foot)
+        .getAllByRole('cell')
+        .map((one) => one.textContent);
       expect(cells).toHaveLength(headed.length);
       expect(cells.indexOf(label)).toBe(prices ? 2 : 0);
       expect(cells[cells.indexOf(label) + 1]).toBe(total.amount);

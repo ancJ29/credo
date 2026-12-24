@@ -1,6 +1,6 @@
 import { addDays, type OrderDoc } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
@@ -108,7 +108,10 @@ describe('an order’s delivery block', () => {
   });
 
   it('says on its folded line that no note is made, for a confirmed order with none', async () => {
-    await drawn(sent.id, as(sent.id, (record) => ({ ...record, request: null, confirmedOn: DEMO_TODAY })));
+    await drawn(
+      sent.id,
+      as(sent.id, (record) => ({ ...record, request: null, confirmedOn: DEMO_TODAY })),
+    );
 
     expect(lineOf(block()!)).toBe(words.orders.noRequest);
   });
@@ -133,8 +136,8 @@ describe('the window that moves the delivery’s day', () => {
 
       expect(window_.queryByRole('heading', { level: 3 })).toBeNull();
       expect(window_.getAllByText(words.orders.moveDay)).toHaveLength(1);
-      // the focus trap settles a moment after the window opens
-      await new Promise((done) => setTimeout(done, 100));
+      // the window's focus settles a moment after it opens
+      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
       expect(document.activeElement).not.toBe(box);
       expect(screen.queryByRole('table', { name: /./ })).toBeNull();
       expect(document.querySelector('.mantine-DateInput-calendarHeader')).toBeNull();
@@ -157,6 +160,12 @@ describe('the window that moves the delivery’s day', () => {
     await user.type(box, '{Enter}');
     expect(api.moveDelivery).not.toHaveBeenCalled();
     typeDay(box, addDays(sent.request!.day, 2));
+    // a key that is not Enter, and Enter anywhere but in the box (the press answers its own), ask nothing
+    fireEvent.keyDown(box, { key: 'Tab' });
+    fireEvent.keyDown(screen.getByRole('button', { name: words.orders.moveDaySubmit }), {
+      key: 'Enter',
+    });
+    expect(api.moveDelivery).not.toHaveBeenCalled();
     await user.type(box, '{Enter}');
 
     await waitFor(() => expect(api.moveDelivery).toHaveBeenCalledOnce());

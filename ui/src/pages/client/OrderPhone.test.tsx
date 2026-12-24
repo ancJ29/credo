@@ -1,5 +1,5 @@
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { addDays, isWalkIn, type OrderDoc } from '@credo/shared';
+import { addDays, isWalkIn, type OrderDoc, phoneShown } from '@credo/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -110,7 +110,7 @@ describe('an order on a phone, read', () => {
     // a company that sets nothing names a confirmed order's first status "Mới"
     expect(head).toContain('Mới');
     expect(head).toContain(sentToday.customer.name);
-    expect(head).toContain(sentToday.customer.extra['phone'] as string);
+    expect(head).toContain(phoneShown(sentToday.customer.extra['phone'] as string));
     expect(head).not.toContain(customerOf(sentToday).code);
   });
 
@@ -164,12 +164,14 @@ describe('an order on a phone, read', () => {
     ).toBeTruthy();
   });
 
-  it('says in its information tab that an unsent order has no request, and has no step', async () => {
+  it('draws no delivery block in the information of a cancelled order that never had a note, and has no step', async () => {
     atWidth('phone');
     openApp(at(cancelled), { as: LAN, language: 'vi' });
     await heading(cancelled.number);
 
-    expect(await within(panel()).findByText(vi.orders.noRequest)).toBeTruthy();
+    expect(await within(panel()).findByText(vi.orders.daysTitle)).toBeTruthy();
+    expect(within(panel()).queryByText(vi.orders.sentTitle)).toBeNull();
+    expect(within(panel()).queryByText(vi.orders.noRequest)).toBeNull();
     // a cancelled order has no step left
     expect(moves()).toEqual([]);
     expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
