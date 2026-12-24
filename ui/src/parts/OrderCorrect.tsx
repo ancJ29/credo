@@ -75,10 +75,6 @@ export function OrderCorrect({
   const [open, setOpen] = useState(false);
   // Each press of the menu's item opens the form, once.
   const [seen, setSeen] = useState(pressed);
-  if (seen !== pressed) {
-    setSeen(pressed);
-    setOpen(true);
-  }
   useEffect(() => {
     onOpen(open);
     return () => onOpen(false);
@@ -88,6 +84,19 @@ export function OrderCorrect({
   const [productId, setProductId] = useState('');
   const [productText, setProductText] = useState('');
   const [quantityText, setQuantityText] = useState('');
+  // A closed form is filled from the order as it opens: what was typed before a cancel, and the last failure, are gone.
+  if (seen !== pressed) {
+    setSeen(pressed);
+    if (!open) {
+      setRows(rowsOf(doc, language));
+      setNote(doc.record.note ?? '');
+      setProductId('');
+      setProductText('');
+      setQuantityText('');
+      save.clear();
+      setOpen(true);
+    }
+  }
   const list = useMemo(
     () => products.data?.records.map(({ record }) => record) ?? [],
     [products.data],
@@ -227,7 +236,13 @@ export function OrderCorrect({
           >
             {t('orders.correctSave')}
           </ActionButton>
-          <ActionButton meaning="other" onClick={() => setOpen(false)}>
+          <ActionButton
+            meaning="other"
+            onClick={() => {
+              setOpen(false);
+              save.clear();
+            }}
+          >
             {t('person.stopEdit')}
           </ActionButton>
         </ActionRow>

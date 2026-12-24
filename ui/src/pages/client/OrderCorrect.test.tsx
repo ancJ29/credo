@@ -1,15 +1,17 @@
 import { DAY_CLOSED, madeOn, type OrderDoc, addDays } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
-import { changeOrders } from '../../../tests/orders';
+import { changeOrders, orderDocsOn } from '../../../tests/orders';
 import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
+import { CHECK_EVERY_MS } from '../../copies';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -167,6 +169,75 @@ describe('order-correct: a confirmed order put right', () => {
     await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
     expect(screen.getByRole('heading', { name: words.orders.correct })).toBeTruthy();
+  });
+
+  /** The form's own "Hủy": the status row's cancel reads the same. */
+  const stopForm = () =>
+    user.click(
+      within(document.querySelector<HTMLElement>('[data-open-form]')!).getByRole('button', {
+        name: words.person.stopEdit,
+      }),
+    );
+
+  it('opened again after "Hủy sửa", the form holds the order and not what was typed, and no old failure', async () => {
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', cue: 'correctOrder:503' });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    const box = (await screen.findAllByLabelText<HTMLInputElement>(words.orders.quantity))[0];
+    const before = box.value;
+    await user.clear(box);
+    await user.type(box, '50');
+    await user.type(screen.getByLabelText(words.orders.note), 'x');
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      named('Đá 1x2'),
+    );
+    await user.type(screen.getAllByLabelText(words.orders.quantity).at(-1)!, '3');
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    expect(await screen.findByText(words.orders.correctFailed)).toBeTruthy();
+    await stopForm();
+    expect(screen.queryByText(words.orders.correctFailed)).toBeNull();
+
+    await pressMenuAct(user, words.orders.correct);
+    const again = await screen.findAllByLabelText<HTMLInputElement>(words.orders.quantity);
+    expect(again).toHaveLength(order.lines.length + 1);
+    expect([again[0].value, again.at(-1)!.value]).toEqual([before, '']);
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(
+      order.note ?? '',
+    );
+    expect(
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product }).value,
+    ).toBe('');
+    expect(screen.queryByText(words.orders.correctFailed)).toBeNull();
+  });
+
+  it('opened after a newer order arrived, the form holds the newer lines and note', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await screen.findByLabelText(words.orders.note), 'x');
+    await stopForm();
+    // someone else puts the order right from another device
+    const [saved] = (await orderDocsOn(drawn.api, order.day)).filter(
+      (one) => one.record.id === order.id,
+    );
+    await drawn.api.correctOrder(order.id, {
+      version: saved.v,
+      lines: order.lines.map(({ productId }) => ({ productId, quantity: 11 })),
+      note: 'Sửa ở máy khác',
+    });
+    vi.setSystemTime(Date.now() + CHECK_EVERY_MS + 1000);
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    expect((await screen.findAllByText('Sửa ở máy khác')).length).toBeGreaterThan(0);
+    await pressMenuAct(user, words.orders.correct);
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(
+      'Sửa ở máy khác',
+    );
+    expect(screen.getAllByLabelText<HTMLInputElement>(words.orders.quantity)[0].value).toBe('11');
+    vi.useRealTimers();
   });
 
   it('is not offered to a person who may not edit orders, nor to an order whose goods are set aside or whose delivery has gone on', async () => {
