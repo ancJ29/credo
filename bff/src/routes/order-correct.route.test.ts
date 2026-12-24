@@ -93,6 +93,29 @@ describe('A confirmed order put right before its goods are set aside', () => {
     expect((await d.w.requestDoc(order.request!.id)).record).not.toHaveProperty('note');
   });
 
+  it('repeat-press: the same correction pressed again over the version it was read at is answered as the order stands, and writes nothing; other lines or another note are a conflict', async () => {
+    const logged: ActivityEntry[] = [];
+    const d = await correctingTenant({ activity: logTo(logged) });
+    const { id } = await d.given();
+    const read = await d.orderV(id);
+    const asked = { note: 'Gọi trước khi giao' };
+    const first = await d.correct(id, read, asked);
+    expect(first.statusCode).toBe(200);
+    const saved = savedOrderSchema.parse(first.json());
+    const delivery = await d.w.requestDoc(saved.record.request!.id);
+    const again = await d.correct(id, read, asked);
+    expect(again.statusCode).toBe(200);
+    expect(savedOrderSchema.parse(again.json())).toMatchObject({
+      v: saved.v,
+      record: saved.record,
+    });
+    expect(await d.w.requestDoc(saved.record.request!.id)).toEqual(delivery);
+    expect(logged.filter((one) => one.action === 'order.correct')).toHaveLength(1);
+    expect((await d.correct(id, read, { note: 'Khác' })).statusCode).toBe(409);
+    const other = { lines: [{ productId: d.w.ids.cement, quantity: 5 }] };
+    expect((await d.correct(id, read, other)).statusCode).toBe(409);
+  });
+
   it('works out again what is left to collect from the new total: all of it below what was taken, and the rest above', async () => {
     const d = await correctingTenant();
     const cashier = await d.w.t.staff('CASHIER', {
