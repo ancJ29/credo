@@ -5034,7 +5034,7 @@ export const GUIDELINE: {
       states: [
         {
           name: 'One row, with a call press',
-          line: 'The name and the line cut with dots, the call press at the end.',
+          line: 'The name and the line wrap, the call press at the end.',
         },
         { name: 'Whole, with its acts', line: 'The name and each line wrap, the acts under them.' },
       ],

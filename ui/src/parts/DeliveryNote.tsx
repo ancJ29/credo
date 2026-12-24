@@ -139,7 +139,7 @@ export function noteLinks(
   };
 }
 
-/** The customer's card: their circle of letters, their name (a link where the reader may open them), the phone and the address on one line that is cut with dots, and a round call button where there is a number. Given `acts` (the driver's two buttons, "Gọi khách" and "Bản đồ") it is drawn whole instead: the name wraps, the address and the phone each have their own line, the acts stand under them and there is no round call button. */
+/** The customer's card: their circle of letters, their name (a link where the reader may open them), the phone and the address on one line, and a round call button where there is a number; the name and the line wrap, never cut. Given `acts` (the driver's two buttons, "Gọi khách" and "Bản đồ") the address and the phone each have their own line, the acts stand under them and there is no round call button. */
 export function CustomerCard({
   page,
   customer,

@@ -2864,7 +2864,7 @@ export const ENTRIES: Entry[] = [
     name: 'CustomerBox',
     kind: 'Marks',
     description:
-      "A person's card on a sunken ground: their round letters, their name and under it grey lines, a press at the far end. In the short look it is one row and the words are cut with dots; given acts it is drawn whole, the words wrap and the acts stand under them.",
+      "A person's card on a sunken ground: their round letters, their name and under it grey lines, a press at the far end. Its words wrap, never cut; in the short look it is one row, and given acts they stand under them.",
     props:
       'letters: string · name: ReactNode · lines: string[] · end?: ReactNode · acts?: ReactNode',
     useWhen: ['A delivery shows its customer: their name, where and how to reach them.'],

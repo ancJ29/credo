@@ -25,16 +25,11 @@ export function CustomerBox({
           {letters}
         </div>
         <Stack gap={0} className={classes.words}>
-          <Text
-            {...TYPE.bodyStrong}
-            component="div"
-            truncate={whole ? undefined : true}
-            className={whole ? classes.wrap : undefined}
-          >
+          <Text {...TYPE.bodyStrong} component="div" className={classes.wrap}>
             {name}
           </Text>
           {lines.map((line) => (
-            <Text key={line} {...TYPE.caption} truncate={whole ? undefined : true}>
+            <Text key={line} {...TYPE.caption} className={classes.wrap}>
               {line}
             </Text>
           ))}
