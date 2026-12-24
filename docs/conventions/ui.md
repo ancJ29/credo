@@ -525,8 +525,7 @@ answered: whether they join the sets or go.
 - **Text.** One typeface, Be Vietnam Pro, bundled; the styles are the type table `TYPE` in `ui/src/design-system/tokens.ts` (a list's title, a page's
   title, a state's or a sheet's title, a row's name, a value, a row's grey line, a badge, a group label). A group head's and a
   settings list's heads are small grey capitals; **a record's card titles and field labels at 768 and 1280 are also small
-  capitals today, and are held for the partners** (decided 2026-12-22; the departure list keeps it). **A text size is in rem and grows with "Cỡ chữ", and a height that holds text grows by `--credo-scale`**; the test that
-  holds it (no `fs-` token in px, `components/` read as screens are) is still to be built. Muted words are one caption
+  capitals today, and are held for the partners** (decided 2026-12-22; the departure list keeps it). **A text size is in rem and grows with "Cỡ chữ", and a height that holds text grows by `--credo-scale`**; `ui/src/design-system/literals.test.ts` holds it (no `fs-` token in px, `components/` read as screens are). Muted words are one caption
   part (`Caption`), and no `c="dimmed"` stands in a screen (decided 2026-12-22).
 - **Space and lines.** Gaps, the page's side, a card's inside, corners and shadows are named in `tokens.ts` (`SPACING`, `RADII`,
   `WIDTHS`, `TOKENS`); rows are parted by one thin grey line; one line stands between two things and none around nothing; a card at a door (sign-in, sign-up, waiting) uses one alignment; shadows belong to what floats (a dialog, a menu, the save bar),

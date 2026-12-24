@@ -278,6 +278,59 @@ describe('The lengths in px', () => {
   });
 });
 
+/** A text size in a stylesheet that would not grow with "Cỡ chữ": one in px, or a token that holds px. */
+const fixedSizes = (css: string) => {
+  const frame: Record<string, string> = FRAME_VALUES;
+  return [...css.matchAll(/(?<![\w-])font(?:-size)?\s*:\s*([^;{}]+)/g)]
+    .map(([, value]) => value)
+    .filter(
+      (value) =>
+        PX.test(value) ||
+        [...value.matchAll(/--credo-([\w-]+)/g)].some(([, name]) => PX.test(frame[name] ?? '')),
+    );
+};
+
+/** A text size in px typed in a script: `fz="14px"`, `fontSize: '14px'`. */
+const PX_SIZE = /\b(?:fz|fontSize)['"]?\s*[=:]\s*(?:\{\s*)?["'`]\s*[0-9.]+px/;
+
+describe('The text sizes', () => {
+  it('No component, page, part or frame writes a text size in px, so that each grows with the text size', () => {
+    const all = globSync('{components,pages,parts,frame}/**/*.{css,ts,tsx}', { cwd: SRC });
+    const own = all.filter((path) => !/\.test\.tsx?$/.test(path));
+    // A glob that found nothing, or a folder moved, would quiet the check below.
+    expect(own.some((path) => path.startsWith('components/') && path.endsWith('.css'))).toBe(true);
+    const fixed = own.filter((path) => {
+      const text = readFileSync(`${SRC}/${path}`, 'utf8');
+      return path.endsWith('.css') ? fixedSizes(text).length > 0 : PX_SIZE.test(text);
+    });
+    expect(fixed).toEqual([]);
+  });
+
+  it('every `fs-` token is in rem', () => {
+    const sizes = Object.entries(FRAME_VALUES).filter(([name]) => name.startsWith('fs-'));
+    // A key list that lost its prefix would quiet the check below.
+    expect(sizes.length).toBeGreaterThan(5);
+    expect(sizes.filter(([, value]) => !/^[0-9.]+rem$/.test(value))).toEqual([]);
+  });
+
+  it('the patterns refuse a size in px by each way, and not a rem or a variable of rem', () => {
+    for (const css of [
+      'font-size: 14px;',
+      'font: 600 14px/1 sans-serif;',
+      'font-size: var(--credo-px-14);',
+    ])
+      expect(fixedSizes(css), css).toHaveLength(1);
+    for (const css of [
+      'font-size: var(--credo-fs-1rem);',
+      'font-size: inherit;',
+      'font-weight: 600;',
+    ])
+      expect(fixedSizes(css), css).toEqual([]);
+    expect(PX_SIZE.test('<Text fz="14px">')).toBe(true);
+    expect(PX_SIZE.test("{ fontSize: '0.875rem' }")).toBe(false);
+  });
+});
+
 describe('The formats', () => {
   it('No screen writes `new Intl`; a number, a day and a time are written by `number.ts` and `day.ts`', () => {
     const all = globSync('**/*.{ts,tsx}', { cwd: SRC });
