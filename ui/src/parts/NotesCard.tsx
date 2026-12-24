@@ -3,6 +3,7 @@ import {
   type FlowColour,
   type FlowIcon,
   type Language,
+  numberOrder,
   type Reconciliation,
   toCollectOf,
 } from '@credo/shared';
@@ -35,9 +36,7 @@ const lettersOf = (name: string) =>
 /** The notes of a day in the order a driver's card draws them: late first, then urgent, then the rest by number. */
 export function sortedNotes(notes: readonly DeliveryRequest[], today: string): DeliveryRequest[] {
   const rank = (note: DeliveryRequest) => (isLate(note, today) ? 0 : isUrgent(note) ? 1 : 2);
-  return [...notes].sort(
-    (a, b) => rank(a) - rank(b) || (a.number < b.number ? -1 : a.number > b.number ? 1 : 0),
-  );
+  return [...notes].sort((a, b) => rank(a) - rank(b) || numberOrder(a.number, b.number));
 }
 
 /**
