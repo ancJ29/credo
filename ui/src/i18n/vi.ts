@@ -2130,7 +2130,6 @@ export const vi: Dictionary = {
     noDelivered: 'Chưa có đơn nào giao thành công.',
     toCollect: 'Tổng tiền thu hộ',
     collect: 'Tiền cần thu',
-    totalNotes: 'Tổng {{n}} phiếu đã giao',
     handedShort: 'Tài xế nộp',
     gapEmpty: 'Nhập số tiền để so',
     gapShortLabel: 'Thiếu',

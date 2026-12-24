@@ -193,7 +193,6 @@ describe('a driver’s day opened', () => {
     ]);
     expect(within(deliveredCard).getByText(words.reconcile.collect)).toBeTruthy();
     // the sum to collect stands in the money card
-    expect(screen.getByText(words.reconcile.totalNotes.replace('{{n}}', '1'))).toBeTruthy();
     expect(screen.getAllByText(TUNG_COLLECT)).toHaveLength(2);
     // those still waiting are apart, with no total
     const waitingCard = await cardOf(waitingHead(1));
@@ -675,7 +674,6 @@ describe('a driver’s day on a phone', () => {
     expect(await cardOf(waitingHead(1))).toBeTruthy();
     expect(screen.getAllByText(words.reconcile.collect).length).toBeGreaterThan(0);
     expect(screen.getAllByText(TUNG_COLLECT).length).toBeGreaterThan(0);
-    expect(screen.getByText(words.reconcile.totalNotes.replace('{{n}}', '1'))).toBeTruthy();
     // the cash and the close stand open, the close in the bar at the foot
     expect(await cashField()).toBeTruthy();
     expect(screen.getAllByRole('button', { name: words.reconcile.close })).toHaveLength(1);

@@ -1,9 +1,10 @@
+import { TOTAL_MAX } from '@credo/shared';
 import { fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth, hideByWidthNow } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
-import { DayBar, DayConfirm } from './DayClose';
+import { DayBar, DayConfirm, MoneyCard } from './DayClose';
 
 const words = DICTIONARIES.vi;
 
@@ -56,5 +57,27 @@ describe('the close’s bar on a phone', () => {
     rerender(bar(false));
     fireEvent.click(screen.getByRole('button', { name: 'Chốt sổ ngày' }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the close’s cash box', () => {
+  const card = (cash: number | '') => (
+    <MoneyCard
+      toCollect={500_000}
+      cash={cash}
+      onCash={() => {}}
+      readOnly={false}
+      closed={null}
+      gap={null}
+    />
+  );
+
+  it('says no rule until the sum typed breaks it', () => {
+    const { rerender } = draw(card(''), 'vi');
+    expect(screen.queryByText(words.reconcile.wholeDong)).toBeNull();
+    rerender(card(480_000));
+    expect(screen.queryByText(words.reconcile.wholeDong)).toBeNull();
+    rerender(card(TOTAL_MAX + 1));
+    expect(screen.getByText(words.reconcile.wholeDong)).toBeTruthy();
   });
 });

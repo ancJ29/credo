@@ -2140,7 +2140,6 @@ export const en = {
     noDelivered: 'No completed deliveries recorded yet.',
     toCollect: 'Total to collect',
     collect: 'Amount to collect',
-    totalNotes: '{{n}} delivery notes delivered in total',
     handedShort: 'Driver remitted',
     gapEmpty: 'Enter the cash to compare',
     gapShortLabel: 'Shortfall',

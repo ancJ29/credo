@@ -293,7 +293,6 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
                 )}
                 {(closed ? closed.handedIn !== undefined : closing && cashed) && (
                   <MoneyCard
-                    count={closed ? closed.requests.length : figures.delivered.length}
                     toCollect={closed?.toCollect ?? figures.toCollect}
                     cash={cash}
                     onCash={setCash}
