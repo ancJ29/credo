@@ -12,7 +12,8 @@ describe('WaitingClient', () => {
     const { container } = draw(<WaitingClient onOpen={vi.fn()} />);
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.signUp.waitingTitle);
-    expect(screen.getByText(words.signUp.waitingText)).toBeTruthy();
+    // the words are centred as the heading is: one alignment on the card
+    expect(screen.getByText(words.signUp.waitingText).style.textAlign).toBe('center');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Credo');
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('[data-web-address]')).toBeNull();

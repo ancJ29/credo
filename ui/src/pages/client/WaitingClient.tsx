@@ -17,9 +17,10 @@ export function WaitingClient({ onOpen }: { onOpen: () => void }) {
   return (
     <DoorPage>
       <DoorCard name={CREDO_BRAND.name}>
-        <Stack gap="md">
+        {/* One alignment, the heading's: the words and the press are centred under it. */}
+        <Stack gap="md" align="center">
           <DoorHeading title={t('signUp.waitingTitle')} />
-          <Text>{t('signUp.waitingText')}</Text>
+          <Text ta="center">{t('signUp.waitingText')}</Text>
           <ActionButton meaning="quiet" onClick={onOpen}>
             {t('signUp.waitingOpen')}
           </ActionButton>
