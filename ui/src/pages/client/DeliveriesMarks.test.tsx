@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
-import { deliveriesAddress } from './DeliveriesPage';
+import { deliveriesAddress } from '../../parts/DayDeliveries';
 
 const words = DICTIONARIES.en;
 const SLOW = { timeout: 20_000 };
