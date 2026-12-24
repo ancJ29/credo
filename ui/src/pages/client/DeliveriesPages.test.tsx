@@ -4,6 +4,7 @@ import {
   DEFAULT_FLOW,
   madeOn,
   newFiledId,
+  PAGE_BEHIND,
   phoneShown,
   SEND_AHEAD_DAYS,
   statusWord,
@@ -746,6 +747,21 @@ describe('cancelling a request', () => {
     );
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.cancelFailed);
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
+  });
+
+  it('A cancel from a page too old to save says to reload, not only that it failed', async () => {
+    openApp(at(waiting), {
+      as: LAN,
+      override: (spied) => {
+        spied.cancelDelivery.mockRejectedValue(new ApiError(412, true, null, PAGE_BEHIND));
+      },
+    });
+    await heading(words.orders.requestTitle.replace('{{number}}', waiting.number));
+    await userEvent.click(await cancelButton());
+    await userEvent.click(await screen.findByRole('radio', { name: words.orders.reasonAway }));
+    await userEvent.click(screen.getByRole('button', { name: words.orders.cancelNoteConfirm }));
+    expect(await screen.findByText(words.newVersion.failed)).toBeTruthy();
+    expect(screen.queryByText(words.orders.cancelFailed)).toBeNull();
   });
 
   it('A request cancelled, the page left and opened again with the read held back, shows it cancelled', async () => {

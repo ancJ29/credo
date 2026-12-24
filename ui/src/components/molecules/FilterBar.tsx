@@ -1,7 +1,7 @@
 import { Box, Indicator, Stack, Text } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconFilterOff, IconLink } from '@tabler/icons-react';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, SIZES, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
@@ -134,15 +134,17 @@ export function FilterBar({
 function useSqueezed(gives: boolean) {
   const row = useRef<HTMLDivElement>(null);
   const [squeezed, setSqueezed] = useState(false);
+  // Measured again at every draw, since the controls may have changed; the row's own width is watched by one observer.
+  const measure = useCallback(() => setSqueezed(overflows(row.current!)), []);
+  useLayoutEffect(() => {
+    if (gives) measure();
+  });
   useLayoutEffect(() => {
     if (!gives) return;
-    const box = row.current!;
-    const measure = () => setSqueezed(overflows(box));
-    measure();
     const watch = new ResizeObserver(measure);
-    watch.observe(box);
+    watch.observe(row.current!);
     return () => watch.disconnect();
-  });
+  }, [gives, measure]);
   return { row, squeezed: gives && squeezed };
 }
 

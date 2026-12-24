@@ -237,7 +237,7 @@ export function useSendBoxes(
   };
 }
 
-/** Where a delivery goes: none known, the box and the map link's box at once (left empty, no address) with a line saying the customer has none saved; one known, a card with it and its map link and a press to type another (and one back); several, a list of cards to choose from (the first, the order's own, chosen until another is), whose last types a new one, its boxes right under the list. */
+/** Where a delivery goes: none known, the box and the map link's box at once (left empty, no address); one known, a card with it and its map link and a press to type another (and one back); several, a list of cards to choose from (the first, the order's own, chosen until another is), whose last types a new one, its boxes right under the list. */
 function PlaceBoxes({
   places,
 }: {

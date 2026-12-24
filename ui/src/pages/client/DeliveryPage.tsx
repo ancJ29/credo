@@ -35,6 +35,7 @@ import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import { CancelAsk, deliveryReasons } from '../../parts/OrderParts';
 import { ProofPhotos } from '../../parts/ProofPhotos';
+import { StepSays } from '../../parts/StepSays';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
 import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
@@ -45,7 +46,6 @@ import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageTabs, type PageTab } from '../../components/organisms/PageTabs';
-import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { seesCollect, seesPrices, useDelivery, useStaff } from '../../sees';
 import { callHref, phoneOf } from '../../staffNames';
 import { staffPathFor } from '../../parts/personPaths';
@@ -220,15 +220,11 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {t('orders.requestCancelled')}
           </FormMessage>
         )}
-        <SaveMessage
-          outcome={outcome?.kind ?? null}
-          words={{
-            failed: t('orders.cancelFailed'),
-            forbidden: t('orders.cancelRequestForbidden'),
-            conflict: t('orders.conflict'),
-            reload: t('orders.showTheirs'),
-          }}
-          onReload={() => outcome?.kind === 'conflict' && showTheirs(outcome.current!)}
+        <StepSays
+          save={{ outcome }}
+          failed={t('orders.cancelFailed')}
+          forbidden={t('orders.cancelRequestForbidden')}
+          onTheirs={showTheirs}
         />
         {dayMove.says}
       </>

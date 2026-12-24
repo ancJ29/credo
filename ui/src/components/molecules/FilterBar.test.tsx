@@ -292,6 +292,49 @@ describe('FilterBar', () => {
     row.mockRestore();
   });
 
+  it('watches the row’s width with one observer however often it is drawn, measures again when it tells, and lets it go with the bar', () => {
+    let room = 800;
+    const made: { tell: () => void; disconnect: ReturnType<typeof vi.fn> }[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        disconnect = vi.fn();
+        observe = vi.fn();
+        unobserve = vi.fn();
+        tell: () => void;
+        constructor(tell: () => void) {
+          this.tell = tell;
+          made.push(this);
+        }
+      },
+    );
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+      .mockImplementation(() => 200);
+    const row = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => room);
+    try {
+      const list = filters({ position: { gives: true } }).slice(0, 3);
+      const { rerender, unmount } = bar(list);
+      rerender(<FilterBar search={search} filters={list} />);
+      rerender(<FilterBar search={search} filters={list} />);
+      expect(made).toHaveLength(1);
+      expect(document.querySelector('[data-squeezed]')).not.toBeNull();
+
+      room = 840;
+      act(() => made[0].tell());
+      expect(document.querySelector('[data-squeezed]')).toBeNull();
+      expect(made[0].disconnect).not.toHaveBeenCalled();
+      unmount();
+      expect(made[0].disconnect).toHaveBeenCalledOnce();
+    } finally {
+      width.mockRestore();
+      row.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   const SWITCH: BarFilter = {
     key: 'late',
     label: 'Late',
