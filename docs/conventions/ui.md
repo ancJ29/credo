@@ -57,8 +57,7 @@ made exact.
     own, tabs, or a step of its own. A list pages (`PAGE_SIZE`, then "Xem thêm") or is cut by its day or range, and a long list
     inside a tab or a fold pages the same and does not count against this rule. **The measure:** a screen is the walk's 390
     viewport, 800 high, at the text size "Thường" ("Rất lớn" runs about a third longer); a bar or dock fixed at the foot does not
-    count. It is read in review. A record being edited and a settings page stay as built until the human answers points 1 and 2 of
-    section 10 (the human, 2026-12-22: "the user mainly use mobile / see what really necessary / don't use long content, but
+    count. It is read in review. A record being edited and a settings page fold too (sections 4.4 and 4.6) (the human, 2026-12-22: "the user mainly use mobile / see what really necessary / don't use long content, but
     collapsible components, tabs, etc").
 
 A new feature is built from this page, not by copying another screen; the staff list and a person's page were the first model,
@@ -150,9 +149,9 @@ the section apart, in the section's order. A sheet's own length is one screen, a
 | List | the title with "+", the search and "Lọc", the first record within a thumb's reach, each row's name whole | nothing | the status chips, only while nothing else narrows | the filters, a row's "⋯" | `ListTitleRow`, `SearchRow`, `FilterDrawer`, `GroupedList`, `ListRow`, `ActionMenu`, `Pager` |
 | Record page | the card (above), the step press, the quick acts | every section, closed, its grey line saying what it holds; the danger zone last | only where the record has more than one kind of content: facts first, at most four, short names, "Lịch sử" last, never repeating the head | "⋯" for the rest; an act that asks for something is a window; confirms | `PageShell`, `RecordSections` with `SectionCard`, `PageTabs`, `QuickActs`, `RecordActs`, `DangerZone`, `RecordDock`, `ActionMenu`, `Dialog` |
 | Add | the few asked boxes and the foot, on one screen | "Thông tin thêm"; a longer add is stages (a shared part to make first: only the order's form has them today) | none | none | `AddRecordDialog`, `Fold` |
-| Edit | as built (open: section 10, point 1) | as built | as the record's | none | `useRecordEdit`, `SaveBar` |
+| Edit | the record's sections closed, the save bar with its count | every section; a refused one opens and stays open (section 4.4) | as the record's | none | `useRecordEdit`, `SaveBar` |
 | Settings landing | menu rows as built | none | none | none | `MenuRow`, `MenuGroup` |
-| A setting's page | the title and the first box near it | as built (open: section 10, point 2) | two kinds of one thing, where the page has them (the statuses map waits on point 2) | "Xem trước" | `SettingsSection`, `PageTabs`, `Dialog` |
+| A setting's page | the title and the first box near it | every section, closed, its grey line saying what it holds; a page of one section draws it open; a row's own form is a full-screen step (section 4.6) | two kinds of one thing, where the page has them (the statuses map: a tab a kind) | "Xem trước" | `SettingsSection`, `OpenableRow`, `PageTabs`, `Dialog` |
 | Home | the one main act ("Tạo đơn hàng", where the person may create orders) and only the rows where something waits; a row opens its list, a day's delivery notes or one delivery | none | none | none | `HomeBlock` |
 | Own page ("Hồ sơ của tôi"), "Khác", the first setup | as built; the own page takes the person page's form (folds), "Khác" is its rows | the own page's sections | none | none | `PageShell`, `SectionCard`, `MenuRow` |
 | The driver's day and its close | the day's cards by state; the close as one screen | as built | by state | the filter | section 4.10 |
@@ -161,7 +160,7 @@ the section apart, in the section's order. A sheet's own length is one screen, a
 - **Folds are closed when the page opens, every one,** each with its grey line (the human, 2026-12-05). A page with one section
   draws it open, with no fold. After a save, the sections it changed stay open.
 - **What the phone leaves out holds at every width** (rule 2). How it folds is the phone's layout alone: from 768 a record's section is its card, drawn open (the add window's "Thông tin thêm" folds at every width).
-- **Muted words** are one caption part (section 5), **a shared part to make first**.
+- **Muted words** are one caption part (`Caption`, section 5).
 
 ## 4. Kinds of screen
 
@@ -215,6 +214,8 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
 - **A missing value** is a placeholder (`Placeholder`, italic, muted), never a gap.
 - **A tablet's row** keeps the first quick act, the others joining the top of its menu; a computer's table draws every quick act as an
   icon.
+- **An order's row on a phone and a tablet** shows the payment words only where they ask for an act: delivered and not fully paid
+  (decided 2026-12-23), so the customer's name stays whole.
 - **A row's menu** is a popover from 768 and a sheet on a phone (a name over its acts, the dangerous one red, a grab handle, a pull
   down closes). A phone's left swipe holds the quick acts. A press on the row opens the record's page on a phone.
 - **What a column shows is each person's choice** ("Cột"), the company's setting being where each person starts (2026-12-15); a
@@ -331,8 +332,9 @@ directly above its labels (2026-12-07), and a page's title is the name of the ro
 
 **On a phone, "thẻ và sổ"** (2026-12-05): the head is the record's card, the one bold place; under the tabs one ruled register, edge
 to edge, a thin line between rows. **Each section folds**, closed when the page opens, its folded row saying in a grey line what it
-holds; where that line already says all the row holds, it is drawn only while the row is folded, so an open row says it once. Every
-section stands open while editing, with no arrow. After a save the sections it changed stay open and the rest fold. A value's own
+holds; where that line already says all the row holds, it is drawn only while the row is folded, so an open row says it once.
+**While a record is edited its sections stay folded on a phone** (decided 2026-12-23), a press opening the one to change; a section
+whose box is refused opens and stays open. From 768 every section stands open. After a save the sections it changed stay open and the rest fold. A value's own
 act ("Đổi mã nhân viên", "Thêm email") sits at the end of its value's row, its words kept.
 
 **Empty values.** **A field with no value is left out at every width, reading** (2026-12-20); editing shows every box.
@@ -409,6 +411,9 @@ ticks them all, a dot marks a level that differs from the one above it.
   1280 (`SettingsSection`); below that the label above the box. Boxes are the width of what they hold; no framed panels; a switch
   sits at its row's end beside its sentence; a tick sits near its name; "Chọn ảnh" at the end of its row; "Xóa logo" is a red word.
   A page keeps what a person typed while a save bar is up; one save bar, the same as a record's.
+- **On a phone a settings page folds its sections** (decided 2026-12-23; `SettingsSection`'s `fold`): closed as the page opens, each
+  with a grey line of what it holds. A row's own form (a department's or a position's rights, a custom field) opens as a full-screen
+  step with "Xong" at its foot (`OpenableRow`), which closes it and saves nothing by itself. From 768 both stay in place.
 - **A live preview** sits beside its form at 1280 and folds into a drawer ("Xem trước", its words kept, never a bare eye icon) on
   a phone. On a tablet a preview that is not the form's own folds as on a phone or sits beside the form; the first box starts near the title.
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
@@ -468,7 +473,7 @@ time, by week, and draws the last answer while it reads again. How it works insi
   and the width is not a phone's.
 - **An icon alone** only where everyone reads it (add, edit, back, close, search, more, copy the link, clear); any other act keeps
   its words ("Xem trước" keeps them on a phone). The same act is icon-only at every width or none. Refresh stays a lone icon from 768.
-- **A secondary act lives in "⋯"** (a sheet on a phone) (open: a form of more than a few boxes opened from a row as a full-screen step, section 10, point 2).
+- **A secondary act lives in "⋯"** (a sheet on a phone).
 - **A camera** is a full screen: the live picture whole, one line, one round button (`CameraView`).
 
 ### 4.10 A role's screen on the move (the driver)
@@ -512,8 +517,7 @@ hex, so a company's colour changes them all.
   title, a state's or a sheet's title, a row's name, a value, a row's grey line, a badge, a group label). A group head's and a
   settings list's heads are small grey capitals; **a record's card titles and field labels at 768 and 1280 are also small
   capitals today, and are held for the partners** (decided 2026-12-22; the departure list keeps it). Muted words are one caption
-  part (a shared part to make first, rule 9), and no `c="dimmed"` stands in a screen (decided 2026-12-22; about thirty-six
-  places, the next campaign).
+  part (`Caption`), and no `c="dimmed"` stands in a screen (decided 2026-12-22).
 - **Space and lines.** Gaps, the page's side, a card's inside, corners and shadows are named in `tokens.ts` (`SPACING`, `RADII`,
   `WIDTHS`, `TOKENS`); rows are parted by one thin grey line; shadows belong to what floats (a dialog, a menu, the save bar),
   never to a card. `Stack`, `Group` and `SimpleGrid` with a named gap (`xs` to `xl`) are allowed in a screen (decided 2026-12-22). A number, a colour, a weight or a `style={{}}` is a look and belongs in a part.
@@ -674,16 +678,7 @@ Each row is credo's way, with the date it was decided where there is one; a row 
 
 ## 10. Open points
 
-These are **not rules.** Each is a difference or a gap nobody has decided; the recommendation is the page's, waiting for the
-human's word. The seven points of the first look were decided on 2026-12-22 ("basically ok", as recommended) and sit in the
-sections they touch; the layout primitives and the rem and pixel sizes were decided by the machine the same day (a screen may use
-the layout primitives; a test for rem and pixel sizes is a later piece).
-
-1. **On a phone, a record being edited keeps its sections folded,** a press opening the one to change and a changed or failed
-   section staying open. Today every section stands open while editing (section 4.4), which takes a person's edit to about 2.75
-   screens. The save bar and its count stay; from 768 nothing changes. *Recommended:* yes.
-2. **On a phone, a settings page folds its sections** the way a record's page does (closed, each with a line of what it holds), and a
-   row's own form (a department's or a position's rights, a custom field) opens as a full-screen step instead of in place. Today
-   the staff settings page is about 4.2 screens. `SettingsSection` gets the fold first, as a shared part. *Recommended:* yes.
-3. **On a phone's orders list, a row shows the payment words only where they ask for an act** (delivered and not fully paid), so
-   the name stays whole. Today every row shows them beside the amount. *Recommended:* yes.
+None today. A difference or a gap nobody has decided is written here with a recommendation, and is **not a rule** until the human
+answers; the answer then moves into the section it touches. The seven points of the first look were decided on 2026-12-22 and
+the three of the phone-first revision on 2026-12-23, all as recommended. The machine decided the layout primitives (a screen may
+use them) and the test for rem and pixel sizes on 2026-12-22.
