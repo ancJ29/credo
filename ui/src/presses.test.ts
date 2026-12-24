@@ -1,7 +1,7 @@
 import { DEFAULT_FLOW } from '@credo/shared';
 import { DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { nextPress } from './presses';
+import { named, nextPress } from './presses';
 
 const order = (state: string, over: object = {}) => ({
   id: 'o',
@@ -42,5 +42,28 @@ describe('the press an order waits on', () => {
     expect(nextPress(DEFAULT_FLOW, order('confirmed', { request: { id: 'n' } }))).toBeNull();
     expect(nextPress(DEFAULT_FLOW, order('fulfilled'))).toBeNull();
     expect(nextPress(DEFAULT_FLOW, order('cancelled'))).toBeNull();
+  });
+});
+
+describe('who a list still names', () => {
+  const unit = (id: string, name: string) => ({ id, name });
+  const one = (id: string, department: string, archived = false) => ({
+    employee: { id, name: id, shortName: id, department: { id: department }, archived },
+  });
+  const staff = {
+    setup: { departments: [unit('kho', 'Kho'), unit('ban', 'Bán hàng')] },
+    people: [one('tu', 'kho'), one('lan', 'kho', true), one('an', 'ban')],
+  } as unknown as Parameters<typeof named>[1];
+  const list = (named: object) => ({ departments: ['kho'], people: [], without: [], ...named });
+
+  it('counts a department only while a working person of it is not left out', () => {
+    expect(named(list({}), staff)).toEqual(['Kho']);
+    expect(named(list({ without: ['tu'] }), staff)).toEqual([]);
+    expect(named(list({ without: ['tu'], people: ['an'] }), staff)).toEqual(['an']);
+  });
+
+  it('names nobody left out, their own name stored or not, and no department with no person', () => {
+    expect(named(list({ departments: [], people: ['tu'], without: ['tu'] }), staff)).toEqual([]);
+    expect(named(list({ departments: ['empty'] }), staff)).toEqual([]);
   });
 });

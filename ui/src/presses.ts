@@ -43,20 +43,21 @@ export function nextPress(
 }
 
 /** The departments and the working people a list names that the staff still holds, the people of a
- * department named said by it. */
+ * department named said by it. A department counts only while a working person of it is not left out, and
+ * a person left out is not named: left out wins. */
 export function named(
   { departments, people: ids, without }: PressList,
   { setup, people }: Staff,
 ): string[] {
-  const units = setup.departments.filter(({ id }) => departments.includes(id));
-  const own = people
+  const working = people
     .map(({ employee }) => employee)
-    .filter(
-      ({ id, archived, department }) =>
-        !archived &&
-        ids.includes(id) &&
-        (!units.some((unit) => unit.id === department?.id) || without.includes(id)),
-    );
+    .filter(({ id, archived }) => !archived && !without.includes(id));
+  const units = setup.departments.filter(
+    ({ id }) => departments.includes(id) && working.some((one) => one.department?.id === id),
+  );
+  const own = working.filter(
+    ({ id, department }) => ids.includes(id) && !units.some((unit) => unit.id === department?.id),
+  );
   return [...units.map(({ name }) => name), ...own.map(shortOf)];
 }
 

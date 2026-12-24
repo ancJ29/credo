@@ -154,7 +154,6 @@ export function whoSaid(
       ({ id, archived, department }) =>
         !archived &&
         list.without.includes(id) &&
-        !list.people.includes(id) &&
         !!department &&
         list.departments.includes(department.id),
     )
