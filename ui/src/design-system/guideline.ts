@@ -5015,8 +5015,7 @@ export const GUIDELINE: {
       ],
       fixes: ['The icon sits 2 px low so it lines with the title’s first line.'],
       states: [
-        { name: 'Waiting', line: 'A tinted box with an icon and a title.' },
-        { name: 'Delivered', line: 'The same with a line under the title.' },
+        { name: 'Delivered', line: 'A tinted box with an icon, a title and a line under it.' },
         { name: 'A news that must be read', line: 'A box announced as an alert.' },
       ],
       serves: 'A screen picks parts, never a style',

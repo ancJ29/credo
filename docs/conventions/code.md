@@ -304,7 +304,7 @@ two the review measured, both past the bound, and `wc -l` gives today's size. **
 
 **C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
 screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with
-nothing red. A check is to go red on a dictionary key that `ui/src/design-system/` reads and no other source does; it is still to be built.
+nothing red. `ui/src/i18n/i18n.test.ts` goes red on a dictionary key that `ui/src/design-system/` reads and no other source does, but for the keys it lists, which only get fewer.
 
 **C21 · A behaviour gets an option of its own name; it is never inferred from another.** `[next copy · reader]`
 `scripts/src/stack.ts`'s `moreDemoPeople` fills 30 more people by its own name and is never read from `localSignIns`,

@@ -1823,7 +1823,6 @@ export const vi: Dictionary = {
     menuCall: 'Gọi tài xế',
     lineDriver: 'Tài xế {{name}}',
     lineOrder: 'Từ đơn {{name}}',
-    boxWaiting: 'Chờ tài xế giao',
     deliveredAt: 'Giao lúc {{time}} · {{day}}',
     markedDelivered: '{{name}} báo đã giao lúc {{time}} · {{day}}',
     boxCancelled: 'Lý do: {{reason}}',
