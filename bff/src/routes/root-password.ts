@@ -1,6 +1,4 @@
 import {
-  type ConfirmAct,
-  type Confirmation,
   type RootPasswordReply,
   rootPasswordRoute,
   setRootPasswordRequestSchema,
@@ -13,16 +11,11 @@ import { parse } from '../errors';
 import { hashPassword, madePassword } from '../calling/password';
 import type { OperatorDeps } from './client-setting';
 import { setRootPassword } from '../records/staff-records';
+import type { Confirmed } from './operator-auth';
 
 type Deps = OperatorDeps & {
   now: () => number;
-  /** The fresh touch for an act, or a 403. */
-  confirmed: (
-    operator: { id: string },
-    act: ConfirmAct,
-    confirm: Confirmation,
-    on?: string,
-  ) => Promise<void>;
+  confirmed: Confirmed;
 };
 
 /**

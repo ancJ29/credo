@@ -11,7 +11,6 @@ import {
   notedAs,
   type Order,
   orderOpen,
-  newFiledId,
   orderRoutes,
   receivedBackRequestSchema,
   seenRequestSchema,
@@ -31,29 +30,28 @@ import {
   returnRequestSchema,
   serverDay,
   statusOf,
-  stockAfter,
   stockKept,
   type StockChange,
-  type StockItem,
   thousandthsOf,
   urgentOrderRequestSchema,
   withReturn,
   freeOf,
   withToCollect,
+  pricesOn,
+  stockOn,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
-import { newId } from '../ids';
 import { closedDayOf } from '../records/closed-days';
-import { readPricesRequired, readStockOn } from '../records/config';
+import { readSettingOn } from '../records/config';
 import { actorOf } from '../records/actor';
 import { findFiled, listOf } from '../records/filed';
 import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { PRODUCT_LIST } from '../records/lists';
-import { STOCK_LIST, stockMovesOf } from '../records/stock';
+import { stockParts } from '../records/stock';
 import {
   change,
   changeAll,
@@ -66,7 +64,8 @@ import {
 } from '../records/whole';
 import { filedIdOf, type Deps } from './request';
 
-/** The order's move to another status, one route, beside the order routes it leaves (`orders.ts`). */
+/** The acts that move an order on once it is added (a status, outside delivery, a return and the like), beside the
+ * order routes it leaves (`orders.ts`). */
 export function registerOrderStatusRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -223,7 +222,7 @@ export function registerOrderStatusRoutes(
       const held = await findFiled(storage, 'orders', id);
       const link = held.record.request;
       const products = (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
-      const pricesRequired = await readPricesRequired(storage);
+      const pricesRequired = await readSettingOn(storage, pricesOn);
       const who = whoOf(request);
       const act = flowAct(
         await readFlow(storage),
@@ -506,10 +505,10 @@ export function registerOrderStatusRoutes(
       const body = parse(returnRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const { storage } = request;
-      const stockOn = await readStockOn(storage);
+      const keeps = await readSettingOn(storage, stockOn);
       const kept = new Set(
         (await readWhole(storage, PRODUCT_LIST)).records
-          .filter(({ record }) => stockKept(stockOn, record))
+          .filter(({ record }) => stockKept(keeps, record))
           .map(({ record }) => record.id),
       );
       const by = await actorOf(request);
@@ -517,66 +516,37 @@ export function registerOrderStatusRoutes(
       const day = serverDay(dateNow());
 
       /** What the order part left, for the parts that write the stock and its change. */
-      let saved: Order | null = null;
-      let item: StockItem[] = [];
-      const [order] = await changeAll(
-        request,
-        [
-          part(listOf('orders', id), (list) => {
-            saved = null;
-            const found = mustFind(list, id);
-            if (found.v !== body.version) throw conflict(found);
-            const problem = returnProblem(found.record, body.lines);
-            if (problem === 'not-fulfilled') throw conflict(found);
-            if (problem) throw new HttpError(400, 'Bad request', { details: `return-${problem}` });
-            saved = withReturn(found.record, { at, by, lines: body.lines });
-            return { put: [saved], answer: found };
-          }),
-          part(STOCK_LIST, (list) => {
-            item = [];
-            const changes = body.lines.flatMap(({ productId, good }): StockChange[] =>
+      let saved!: Order;
+      const [order] = await changeAll(request, [
+        part(listOf('orders', id), (list) => {
+          const found = mustFind(list, id);
+          if (found.v !== body.version) throw conflict(found);
+          const problem = returnProblem(found.record, body.lines);
+          if (problem === 'not-fulfilled') throw conflict(found);
+          if (problem) throw new HttpError(400, 'Bad request', { details: `return-${problem}` });
+          saved = withReturn(found.record, { at, by, lines: body.lines });
+          return { put: [saved], answer: found };
+        }),
+        ...stockParts(
+          { by, at, day },
+          () => ({ kind: 'return', id, number: saved.number }),
+          () => ({
+            changes: body.lines.flatMap(({ productId, good }): StockChange[] =>
               kept.has(productId) && good > 0
                 ? [
                     {
                       product: productId,
                       hand: thousandthsOf(good),
                       held: 0,
-                      order: { id, number: saved!.number },
+                      order: { id, number: saved.number },
                     },
                   ]
                 : [],
-            );
-            if (changes.length === 0) return { answer: undefined };
-            const after = stockAfter(
-              list.records.map(({ record }) => record),
-              changes,
-            );
-            item = after.items;
-            return { put: after.stock, answer: undefined };
-          }),
-          part(stockMovesOf(day), () => ({
-            put:
-              item.length > 0
-                ? [
-                    {
-                      id: newFiledId('stockMoves', day, newId()),
-                      cause: { kind: 'return' as const, id, number: saved!.number },
-                      by,
-                      at,
-                      from: null,
-                      to: null,
-                      items: item,
-                    },
-                  ]
-                : [],
+            ),
             answer: undefined,
-          })),
-        ],
-        () => {
-          saved = null;
-          item = [];
-        },
-      );
+          }),
+        ),
+      ]);
       return { ...entered(request, entry, order), request: null };
     },
   );
