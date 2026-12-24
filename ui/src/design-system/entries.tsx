@@ -1,19 +1,7 @@
 import { avatarLetters, FLOW_COLOURS, type FlowColour } from '@credo/shared';
 import { CountSelectStates, DaysFilterStates } from './FilterStates';
-import {
-  Badge,
-  Box,
-  Button,
-  Checkbox,
-  Divider,
-  Group,
-  Paper,
-  PasswordInput,
-  Stack,
-  Text,
-  TextInput,
-  useMantineTheme,
-} from '@mantine/core';
+import { Badge, Box, Button, Checkbox, Divider, Group, Paper, Stack, Text, TextInput, useMantineTheme } from '@mantine/core';
+import { PasswordBox } from '../components/atoms/PasswordBox';
 import { type ReactNode, useState } from 'react';
 import type { Language } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +40,7 @@ import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
 import { DetailField } from '../components/molecules/DetailField';
+import { PasswordBoxStates } from './PasswordStates';
 import { PhoneInputStates, PhoneTextStates } from './PhoneStates';
 import {
   CardStates,
@@ -325,7 +314,7 @@ function SignInState() {
           placeholder={t('auth.usernamePlaceholder')}
           leftSection={<IconUser size={18} />}
         />
-        <PasswordInput
+        <PasswordBox
           label={t('auth.password')}
           placeholder={t('auth.passwordPlaceholder')}
           leftSection={<IconLock size={18} />}
@@ -905,7 +894,7 @@ export const ENTRIES: Entry[] = [
       'Mantine’s own fields as the theme dresses them: text, password, number, long text, drop-down (one value, searchable or not, and a list of values), file and colour, each with a label and a hint, with an error and read-only, and the staff list’s filter bar of a search and three drop-downs. A label is semibold; a field in focus is edged 2 px in the company’s colour and one in error 2 px in red, its error said under it in red words after a small alert icon; on a phone a field is 48 px high.',
     propsHeading: 'Mantine pieces',
     props:
-      'TextInput · PasswordInput · NumberInput · Textarea · Select · MultiSelect · FileInput · ColorInput · label · description · error · readOnly',
+      'TextInput · NumberInput · Textarea · Select · MultiSelect · FileInput · ColorInput · label · description · error · readOnly',
     useWhen: [
       'A person types or picks one value: a name, a password, an amount, a note or one of a list.',
       'A list narrows by a search and drop-downs: the filter bar.',
@@ -2352,6 +2341,19 @@ export const ENTRIES: Entry[] = [
   },
   {
     group: 'Atoms',
+    name: 'PasswordBox',
+    kind: 'Fields',
+    description:
+      'The app’s one password box: what is typed is hidden until its eye is pressed, and the eye is named in the person’s language, “Show password”. Mantine’s `PasswordInput` is imported nowhere else, the theme aside.',
+    props:
+      'label: string · description?: string · error?: string · leftSection?: ReactNode · size?: \'md\' · withAsterisk?: boolean · and the input’s own value, defaultValue, onChange, placeholder, autoComplete, required, disabled, readOnly',
+    useWhen: ['Any box a secret is typed in: a sign-in’s password, a new one and its second typing.'],
+    dontUseWhen: ['A code or a name that is not secret: use a text field.'],
+    instead: 'PhoneInput',
+    states: PasswordBoxStates,
+  },
+  {
+    group: 'Atoms',
     name: 'StatusSwitch',
     kind: 'Buttons',
     description:
@@ -3089,7 +3091,7 @@ export const ENTRIES: Entry[] = [
     name: 'DangerZone',
     kind: 'Cards',
     description:
-      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title over a caption line with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act, or in the colour a row is given (its icon and title; the zone's title, triangle and fold stay red); a tablet and a PC are unchanged.",
+      "The card of a record's dangerous acts: a card in the danger tone's light tint with a danger border, its title in capitals beside a warning triangle, and each act a bold title, over a caption line where it has one, with a framed icon button at the right, named by the title; the rows are parted by a dashed line. The buttons are not red: red is a delete's last step. Given `collapsible`, on a phone the card goes: the zone is the page's last row, its title in red words with a chevron at the end (one press of 44 px, folded when the page opens), and opened each act is a whole-row press in red words (icon and title, the reason line in grey under them) as the list's ⋯ sheet draws a red act, or in the colour a row is given (its icon and title; the zone's title, triangle and fold stay red); a tablet and a PC are unchanged.",
     props: 'rows: DangerRow[] · collapsible?: boolean',
     useWhen: ['A record’s page gathers the acts that lock it out or remove it, in one place.'],
     dontUseWhen: [

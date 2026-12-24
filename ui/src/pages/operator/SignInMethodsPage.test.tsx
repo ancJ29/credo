@@ -46,13 +46,12 @@ describe('what credo’s operator sets as a company’s sign-in methods', () => 
     expect(bar()).toBeNull();
   });
 
-  it('puts its four ticks under a section titled by the way to sign in, in the head column', async () => {
+  it('puts its four ticks in one section, under no title but the page’s', async () => {
     open();
     await code();
 
-    const section = screen
-      .getByRole('heading', { level: 3, name: words.operator.methodsSection })
-      .closest('section');
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    const section = screen.getAllByRole('checkbox')[0].closest('section');
     expect(section?.dataset.split).toBe('true');
     expect(section?.querySelectorAll('input[type="checkbox"]')).toHaveLength(4);
   });

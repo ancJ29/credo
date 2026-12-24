@@ -1,5 +1,6 @@
 import type { Language } from '@credo/shared';
-import { Box, Checkbox, Divider, PasswordInput, Stack, TextInput } from '@mantine/core';
+import { Box, Checkbox, Divider, Stack, TextInput } from '@mantine/core';
+import { PasswordBox } from '../components/atoms/PasswordBox';
 import { IconKey, IconLock, IconQrcode, IconUser } from '@tabler/icons-react';
 import { type SubmitEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -132,7 +133,7 @@ export function SignIn({
                 value={username}
                 onChange={(event) => setUsername(event.currentTarget.value)}
               />
-              <PasswordInput
+              <PasswordBox
                 size="md"
                 label={t('auth.password')}
                 placeholder={t('auth.passwordPlaceholder')}

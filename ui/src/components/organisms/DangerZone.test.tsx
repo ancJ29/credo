@@ -110,4 +110,21 @@ describe('DangerZone', () => {
       `--mantine-color-${TONES.danger}`,
     );
   });
+
+  it.each([false, true])(
+    'a row with no line draws its act alone, described by nothing, on a phone %s',
+    (collapsible) => {
+      draw(
+        <DangerZone
+          collapsible={collapsible}
+          rows={[{ title: 'Delete', icon: <svg />, onAct: vi.fn() }]}
+        />,
+      );
+      const fold = screen.queryByRole('button', { name: words.dangerZone });
+      if (fold) fireEvent.click(fold);
+
+      const act = screen.getByRole('button', { name: 'Delete', hidden: true });
+      expect(act.getAttribute('aria-describedby')).toBeNull();
+    },
+  );
 });

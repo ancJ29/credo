@@ -1,5 +1,6 @@
 import { type Employee, PASSWORD_CHECKS, passwordIsValid } from '@credo/shared';
-import { PasswordInput, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
+import { PasswordBox } from '../components/atoms/PasswordBox';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckList } from '../components/atoms/CheckList';
@@ -83,13 +84,13 @@ export function PasswordDialog({
             <Text>{t('person.passwordAutoText')}</Text>
           ) : (
             <>
-              <PasswordInput
+              <PasswordBox
                 label={t('person.passwordNew')}
                 autoComplete="new-password"
                 value={typed.first}
                 onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
               />
-              <PasswordInput
+              <PasswordBox
                 label={t('person.passwordAgain')}
                 autoComplete="new-password"
                 error={mismatch ? t('person.passwordMismatch') : undefined}

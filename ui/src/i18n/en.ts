@@ -36,6 +36,7 @@ export const en = {
     usernamePlaceholder: 'Enter your username',
     password: 'Password',
     passwordPlaceholder: 'Enter your password',
+    showPassword: 'Show password',
     submit: 'Sign in',
     remember: 'Remember me',
     refused: 'Incorrect username or password.',

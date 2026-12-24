@@ -57,13 +57,19 @@ const WIDTH_RULES = [
   },
 ];
 
-// The tooltip is the app's own (`ui/src/components/atoms/Tooltip.tsx`): it draws nothing on a phone or a device that cannot hover. Mantine's is imported nowhere else.
-const TOOLTIP_RULES = [
+// The parts that are the app's own where Mantine has one: the tooltip (`ui/src/components/atoms/Tooltip.tsx`), which draws nothing on a phone or a device that cannot hover, and the password box (`PasswordBox.tsx`), whose eye is named in the person's language. Mantine's are imported nowhere else.
+const OWN_PART_RULES = [
   {
     selector:
       "ImportDeclaration[source.value='@mantine/core'] > ImportSpecifier[imported.name='Tooltip']",
     message:
       "Draw a tooltip through the app's own (`ui/src/components/atoms/Tooltip.tsx`'s `Tooltip`): Mantine's shows a bubble on a phone, where nothing hovers.",
+  },
+  {
+    selector:
+      "ImportDeclaration[source.value='@mantine/core'] > ImportSpecifier[imported.name='PasswordInput']",
+    message:
+      "Draw a password box through the app's own (`ui/src/components/atoms/PasswordBox.tsx`'s `PasswordBox`): Mantine's names its eye in English alone.",
   },
 ];
 
@@ -275,7 +281,7 @@ export default defineConfig(
         'error',
         ...COLOUR_RULES,
         ...WIDTH_RULES,
-        ...TOOLTIP_RULES,
+        ...OWN_PART_RULES,
         ...SEES_RULES,
       ],
     },
@@ -284,27 +290,36 @@ export default defineConfig(
   {
     files: ['ui/src/design-system/**/*.{ts,tsx}', 'ui/src/mock/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
-    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES, ...TOOLTIP_RULES, ...SEES_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES, ...OWN_PART_RULES, ...SEES_RULES] },
   },
   // The one place Mantine's tooltip is drawn: the app's own, which keeps the colour rules.
   {
     files: ['ui/src/components/atoms/Tooltip.tsx'],
     rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...SEES_RULES] },
   },
+  // The one place Mantine's password box is drawn, and the theme that dresses it: the other rules stay.
+  {
+    files: ['ui/src/components/atoms/PasswordBox.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...SEES_RULES] },
+  },
+  {
+    files: ['ui/src/design-system/appTheme.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...WIDTH_RULES, ...SEES_RULES] },
+  },
   // The one place a width is asked of a window: only the two width rules are off there.
   {
     files: ['ui/src/useMatches.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES, ...SEES_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...OWN_PART_RULES, ...SEES_RULES] },
   },
   // The first draw of a load (`startTextSize`) asks the page's own width before React draws, so no hook can.
   {
     files: ['ui/src/textScale.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...TOOLTIP_RULES, ...SEES_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...OWN_PART_RULES, ...SEES_RULES] },
   },
   // The files that may name what the lint above refuses elsewhere, and the one place a bordered paper or the tokens' tables are checked.
   {
     files: ['ui/src/sees.ts', 'ui/src/fake.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...TOOLTIP_RULES] },
+    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...OWN_PART_RULES] },
   },
   {
     files: ['ui/src/nav.ts'],
@@ -313,7 +328,7 @@ export default defineConfig(
         'error',
         ...COLOUR_RULES,
         ...WIDTH_RULES,
-        ...TOOLTIP_RULES,
+        ...OWN_PART_RULES,
         SEES_COPY,
         SEES_PERSONAL,
         SEES_CAN,
@@ -327,7 +342,7 @@ export default defineConfig(
         'error',
         ...COLOUR_RULES,
         ...WIDTH_RULES,
-        ...TOOLTIP_RULES,
+        ...OWN_PART_RULES,
         SEES_COPY,
         SEES_PERSONAL,
         SEES_PERSON,
@@ -341,7 +356,7 @@ export default defineConfig(
         'error',
         ...COLOUR_RULES,
         ...WIDTH_RULES,
-        ...TOOLTIP_RULES,
+        ...OWN_PART_RULES,
         ...SEES_RULES,
         BORDER_RULE,
       ],
@@ -353,7 +368,7 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         ...WIDTH_RULES,
-        ...TOOLTIP_RULES,
+        ...OWN_PART_RULES,
         ...SEES_RULES,
         TOKENS_RULE,
       ],

@@ -1,5 +1,6 @@
 import { normaliseClientCode, passwordIsValid } from '@credo/shared';
-import { Box, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Stack, Text, TextInput } from '@mantine/core';
+import { PasswordBox } from '../../components/atoms/PasswordBox';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -114,14 +115,14 @@ function RootPasswordForm({
                 value={typed.code}
                 onChange={(event) => setTyped({ ...typed, code: event.currentTarget.value })}
               />
-              <PasswordInput
+              <PasswordBox
                 label={t('person.passwordNew')}
                 description={t('person.passwordHint')}
                 autoComplete="new-password"
                 value={typed.first}
                 onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
               />
-              <PasswordInput
+              <PasswordBox
                 label={t('person.passwordAgain')}
                 autoComplete="new-password"
                 value={typed.again}

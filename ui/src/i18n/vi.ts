@@ -37,6 +37,7 @@ export const vi: Dictionary = {
     usernamePlaceholder: 'Nhập tên đăng nhập',
     password: 'Mật khẩu',
     passwordPlaceholder: 'Nhập mật khẩu',
+    showPassword: 'Hiện mật khẩu',
     submit: 'Đăng nhập',
     remember: 'Ghi nhớ đăng nhập',
     refused: 'Tên đăng nhập hoặc mật khẩu không chính xác.',

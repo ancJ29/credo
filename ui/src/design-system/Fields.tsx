@@ -1,15 +1,5 @@
-import {
-  ColorInput,
-  FileInput,
-  Group,
-  MultiSelect,
-  NumberInput,
-  PasswordInput,
-  Select,
-  Stack,
-  Textarea,
-  TextInput,
-} from '@mantine/core';
+import { ColorInput, FileInput, Group, MultiSelect, NumberInput, Select, Stack, Textarea, TextInput } from '@mantine/core';
+import { PasswordBox } from '../components/atoms/PasswordBox';
 import { IconSearch } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,7 +54,7 @@ function PasswordField() {
   const words = SAMPLES[useLanguage()];
   return threeWays(
     (extra) => (
-      <PasswordInput label={t('auth.password')} defaultValue={words.secretValue} {...extra} />
+      <PasswordBox label={t('auth.password')} defaultValue={words.secretValue} {...extra} />
     ),
     words.passwordHint,
     t('auth.refused'),

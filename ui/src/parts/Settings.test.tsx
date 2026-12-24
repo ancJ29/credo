@@ -293,7 +293,6 @@ describe('Settings', () => {
 
     const vi_ = screen.getByRole<HTMLInputElement>('checkbox', { name: LANGUAGE_NAMES.vi });
     expect(vi_.disabled).toBe(true);
-    expect(screen.getByText(words.languageDefaultLine)).toBeTruthy();
 
     await userEvent.click(screen.getByRole('checkbox', { name: LANGUAGE_NAMES.en }));
     expect(

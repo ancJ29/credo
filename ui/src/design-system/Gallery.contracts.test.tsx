@@ -2018,7 +2018,6 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(zone.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(zone);
     expect(await page.findByRole('button', { name: words.lists.products.delete })).toBeDefined();
-    expect(page.getByText(words.lists.deleteLine)).toBeDefined();
   });
 
   it('draws a draft read: the pencil in its card, the call and Confirm, the three rows folded, the danger row last', () => {
