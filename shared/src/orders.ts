@@ -218,13 +218,6 @@ export const orderLineSchema = z
   });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 
-/** A line holding its price and its amount. */
-export type PricedLine = OrderLine & { price: number; amount: number };
-
-/** Whether a line holds a price (and so its amount). */
-export const isPriced = (line: OrderLine): line is PricedLine =>
-  line.price !== undefined && line.amount !== undefined;
-
 /** The total of lines: their amounts added where every line holds one, else none. */
 export function totalOf(lines: readonly OrderLine[]): number | undefined {
   let total = 0;

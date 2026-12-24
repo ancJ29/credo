@@ -4,7 +4,6 @@ import { DEFAULT_FLOW } from './orders-flow';
 import { GOODS, type GoodsWord } from './flow-config';
 import {
   goodsAt,
-  goodsDifference,
   goodsWordIsValid,
   groupsDifference,
   keepsStock,
@@ -18,11 +17,15 @@ const LINES = [
   { item: 'b', quantity: 0.25 },
 ];
 
+/** One group of lines at a word moved to another. */
+const moved = (from: GoodsWord, before: typeof LINES, to: GoodsWord, after: typeof LINES) =>
+  groupsDifference([{ lines: before, word: from }], [{ lines: after, word: to }]);
+
 describe('the three words of goods', () => {
   it('own-stock#S1: each word to each other gives its difference per item in thousandths, a word to itself none', () => {
     for (const from of WORDS) {
       for (const to of WORDS) {
-        const items = goodsDifference(from, LINES, to, LINES);
+        const items = moved(from, LINES, to, LINES);
         if (from === to) {
           expect(items).toEqual([]);
           continue;
@@ -35,14 +38,14 @@ describe('the three words of goods', () => {
         ]);
       }
     }
-    expect(goodsDifference('free', [], 'held', [{ item: 'a', quantity: 0.001 }])).toEqual([
+    expect(moved('free', [], 'held', [{ item: 'a', quantity: 0.001 }])).toEqual([
       { item: 'a', hand: 0, held: 1 },
     ]);
   });
 
   it('own-stock#S1: lines that change with the word are the new over the new less the old over the old, and a line twice adds', () => {
     expect(
-      goodsDifference('held', [{ item: 'a', quantity: 2 }], 'out', [
+      moved('held', [{ item: 'a', quantity: 2 }], 'out', [
         { item: 'a', quantity: 1 },
         { item: 'a', quantity: 1 },
         { item: 'c', quantity: 1 },
