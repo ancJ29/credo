@@ -95,6 +95,14 @@ const lines = () => {
 /** The code the command runs from, as git would read it. */
 const CODE = { worktree: '/x/main', commit: 'c1', clean: true };
 
+/** The four processes of a standing environment, as the process list shows them. */
+const standingProcesses = () => [
+  { pid: 40, command: `node --import tsx /x/scripts/src/local-main.ts keep ${root}` },
+  { pid: 41, command: join(paths.build, 'c-storage') },
+  { pid: 43, command: join(paths.build, 'audit') },
+  { pid: 42, command: 'node --import tsx /x/bff/src/main.ts' },
+];
+
 const baseIo = (said: ReturnType<typeof lines>, over: Partial<LocalIo> = {}): LocalIo => ({
   out: said.say,
   err: said.complain,
@@ -1315,6 +1323,31 @@ describe('local up', () => {
     await expect(stat(`${paths.build}.next`)).rejects.toThrow('ENOENT');
   });
 
+  it('drops the note again at each rebuild of a watcher, though one was written since it started', async () => {
+    await left({});
+    let report!: Parameters<LocalIo['watchUi']>[1];
+    let ctrlC!: () => void;
+    const run = runLocal(
+      ['up', '--watch'],
+      baseIo(lines(), {
+        listProcesses: standingProcesses,
+        watchUi: (_, told) => {
+          report = told;
+          return Promise.resolve({ close: () => Promise.resolve() });
+        },
+        interrupted: () => new Promise<void>((resolve) => (ctrlC = resolve)),
+      }),
+    );
+    await vi.waitFor(() => expect(ctrlC).toBeDefined());
+    await writeFile(join(paths.build, 'built-from.json'), JSON.stringify(CODE));
+
+    report({ ok: true, ms: 1 });
+
+    await vi.waitFor(() => expect(note()).rejects.toThrow('ENOENT'));
+    ctrlC();
+    expect(await run).toBe(0);
+  });
+
   it('keeps the data when a stopped environment has lost its build: stop says the next up builds it', async () => {
     await left({});
     await rm(paths.build, { recursive: true, force: true });
@@ -1327,6 +1360,115 @@ describe('local up', () => {
 
     const said = lines();
     expect((await upAgain(said)).status).toBe(0);
+    expect(await records()).toBe('my rows');
+  });
+
+  it('resumes a run that was not stopped and is gone, saying so, with its data', async () => {
+    await left({});
+    const said = lines();
+
+    const { status, startedFrom } = await upAgain(said);
+
+    expect(status).toBe(0);
+    expect(said.out.slice(0, 2)).toEqual([
+      'the environment had not been stopped (a crash or a restart): it is resumed',
+      'resuming the stopped environment: its data is kept, and nothing is rebuilt since the code is the same; this may take up to 5 s, until 12:34',
+    ]);
+    expect(buildNew).not.toHaveBeenCalled();
+    // the keeper finds the handle marked, so it takes up the data and seeds nothing
+    expect(startedFrom).toEqual([{ build: 'old build', stopped: { at: '12:34' } }]);
+    expect(await records()).toBe('my rows');
+  });
+
+  it('is not stopped by other programs that hold the old numbers now', async () => {
+    await left({});
+    const said = lines();
+    const listProcesses = () => [
+      // this very `up`, under the old keeper's number
+      { pid: 40, command: `node --import tsx /x/scripts/src/local-main.ts up` },
+      { pid: 41, command: '/usr/sbin/another' },
+      { pid: 43, command: 'vim audit' },
+      { pid: 42, command: 'node server.js' },
+      // a BFF of another stack, whose number is not the handle's
+      { pid: 77, command: 'node --import tsx /x/bff/src/main.ts' },
+    ];
+
+    expect((await upAgain(said, { listProcesses })).status).toBe(0);
+  });
+
+  it.each([0, 1, 2, 3])(
+    'refuses and changes nothing while one of its own processes runs (%i)',
+    async (at) => {
+      await left({});
+      const before = await readHandle();
+      const said = lines();
+      const own = standingProcesses()[at];
+      const name = ['keeper', 'c-storage', 'the audit service', 'the BFF'][
+        [40, 41, 43, 42].indexOf(own.pid)
+      ];
+      const build = vi.fn(() => Promise.reject(new Error('must not build')));
+
+      const status = await runLocal(['up'], baseIo(said, { build, listProcesses: () => [own] }));
+
+      expect(status).toBe(2);
+      expect(said.err).toEqual([
+        'the environment was not stopped and not all of it is gone: nothing was changed',
+        `${name} (pid ${own.pid}) is still running`,
+        'run pnpm local stop, then pnpm local up; a port another program holds has to be freed first',
+      ]);
+      expect(build).not.toHaveBeenCalled();
+      expect(await readHandle()).toEqual(before);
+      expect(await records()).toBe('my rows');
+      expect(await readFile(paths.keeperLog, 'utf8')).toBe('the run before\n');
+    },
+  );
+
+  it('refuses a run that was not stopped while one of its ports is held, and names the port', async () => {
+    await left({});
+    const before = await readHandle();
+    const said = lines();
+    const stranger = createHttpServer();
+    await new Promise<void>((resolve) => stranger.listen(ports.bff, resolve));
+    try {
+      expect(await runLocal(['up'], baseIo(said))).toBe(2);
+    } finally {
+      await new Promise((resolve) => stranger.close(resolve));
+    }
+    expect(said.err[1]).toBe(`port ${ports.bff} (the BFF) is taken`);
+    expect(await readHandle()).toEqual(before);
+  });
+
+  it('refuses a run that was not stopped whose data is not whole, naming what is missing and down', async () => {
+    await left({});
+    await rm(join(paths.data, 'records.db'));
+    const before = await readHandle();
+    const said = lines();
+
+    expect(await runLocal(['up'], baseIo(said))).toBe(2);
+    expect(said.err).toEqual([
+      `the environment was not stopped, and its data is not whole: ${join(paths.data, 'records.db')} is missing`,
+      'nothing was changed; pnpm local down deletes what is left, and pnpm local up then makes a new one',
+    ]);
+    expect(await readHandle()).toEqual(before);
+    expect((await stat(join(paths.build, 'c-storage'))).isFile()).toBe(true);
+  });
+
+  it('changes nothing when the processes cannot be listed, or the handle cannot be trusted', async () => {
+    await left({});
+    const said = lines();
+    const listProcesses = () => {
+      throw new Error('no ps');
+    };
+
+    expect(await runLocal(['up'], baseIo(said, { listProcesses }))).toBe(2);
+    expect(said.err).toEqual([
+      'the processes could not be listed (no ps), so it cannot be told whether the environment still runs: nothing was changed',
+    ]);
+
+    await writeFile(paths.handle, 'not json');
+    const unread = lines();
+    expect(await runLocal(['up'], baseIo(unread))).toBe(2);
+    expect(unread.err[0]).toContain('already up');
     expect(await records()).toBe('my rows');
   });
 
@@ -1641,7 +1783,10 @@ describe('local up', () => {
     await writeFile(join(paths.build, 'built-from.json'), JSON.stringify(CODE));
     await writeHandle(paths, handleOf({ dataDir: paths.data }));
 
-    const status = await runLocal(['up', '--watch'], baseIo(said, { build, keeper, watchUi }));
+    const status = await runLocal(
+      ['up', '--watch'],
+      baseIo(said, { build, keeper, watchUi, listProcesses: standingProcesses }),
+    );
     // the screens now follow the sources, so no later `up` takes them for a commit's
     await expect(stat(join(paths.build, 'built-from.json'))).rejects.toThrow('ENOENT');
 
@@ -1662,7 +1807,10 @@ describe('local up', () => {
     await mkdir(join(paths.build, 'ui'), { recursive: true });
     await writeHandle(paths, handleOf({ dataDir: paths.data }));
 
-    const status = await runLocal(['up', '--watch'], baseIo(said));
+    const status = await runLocal(
+      ['up', '--watch'],
+      baseIo(said, { listProcesses: standingProcesses }),
+    );
 
     expect(status).toBe(1);
     expect(said.err).toEqual(['the watcher did not start: not watched here']);
@@ -1671,9 +1819,12 @@ describe('local up', () => {
   it('refuses when the environment has a handle already, before it builds anything', async () => {
     const said = lines();
     const build = vi.fn(() => Promise.reject(new Error('must not build')));
-    await writeHandle(paths, handleOf());
+    await writeHandle(paths, handleOf({ dataDir: paths.data }));
 
-    const status = await runLocal(['up'], baseIo(said, { build }));
+    const status = await runLocal(
+      ['up'],
+      baseIo(said, { build, listProcesses: standingProcesses }),
+    );
 
     expect(status).toBe(2);
     expect(build).not.toHaveBeenCalled();

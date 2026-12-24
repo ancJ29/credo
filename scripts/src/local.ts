@@ -86,8 +86,8 @@ export type Handle = StackFacts & {
      * ceremony, and never printed. Absent from a handle written before the front did. */
     operatorPasskey?: string;
   };
-  /** Set by `stop`, and by nothing else: the processes are ended on purpose and the data is kept
-   * to be resumed. A handle without it whose processes are gone is a crashed run. */
+  /** Set by `stop`, and by `up` as it takes up a crashed run: the processes are ended and the data
+   * is kept to be resumed. A handle without it whose processes are gone is a crashed run. */
   stopped?: { at: string };
 };
 
@@ -271,6 +271,34 @@ async function rebuild(io: LocalIo) {
   }
 }
 
+/** What only the environment's own c-storage, audit service and keeper carry in their command
+ * lines: the binaries built under its folder, and the keeper started for its root. */
+const ownCommands = (paths: LocalPaths) => ({
+  cStorage: (command: string) => command.includes(join(paths.build, 'c-storage')),
+  audit: (command: string) => command.includes(join(paths.build, 'audit')),
+  keeper: (command: string) => command.includes(`local-main.ts keep ${dirname(paths.dir)}`),
+});
+
+/** The BFF's command line names no environment, so it is this one's only at the handle's pid. */
+const isBff = (command: string) => command.includes('bff/src/main.ts');
+
+/** For a handle no `stop` marked: which of the environment's own processes run now, and whether all
+ * four do. Told by their command lines, since after a restart a pid may be another program's. */
+function runningOwn(io: LocalIo, handle: Handle) {
+  const own = ownCommands(io.paths);
+  const list = io.listProcesses();
+  const parts: [string, (process: (typeof list)[number]) => boolean][] = [
+    ['keeper', ({ command }) => own.keeper(command)],
+    ['c-storage', ({ command }) => own.cStorage(command)],
+    [AUDIT_NAME, ({ command }) => own.audit(command)],
+    ['the BFF', ({ pid, command }) => pid === handle.pids.bff && isBff(command)],
+  ];
+  return {
+    all: parts.every(([, is]) => list.some(is)),
+    running: parts.flatMap(([name, is]) => list.filter(is).map(({ pid }) => ({ name, pid }))),
+  };
+}
+
 /** `pnpm local up --watch`: stays in the foreground rebuilding the UI into the folder the standing
  * stack's front serves, one line a rebuild, until Ctrl-C, which ends the watcher alone. */
 async function watchFront(io: LocalIo, url: string) {
@@ -315,21 +343,55 @@ async function up(io: LocalIo, flags: string[]) {
   const watch = flags.includes('--watch');
   const { paths, ports } = io;
   const taken = await takenPorts(io);
-  // A handle that `stop` marked is not a running environment: it is data to resume, if it is intact.
-  let stopped = false;
+  const alreadyUp = () => {
+    io.err(`the environment is already up: its handle is ${paths.handle}`);
+    io.err('nothing was changed; run pnpm local status to see what is up');
+    return 2;
+  };
+  // A handle that `stop` marked is not a running environment: it is data to resume. One it did not
+  // mark is a running environment, or what a crash or a restart of the machine left of one.
+  let stopped: Handle | null = null;
+  let crashed: Handle | null = null;
   if (await exists(paths.handle)) {
     const read = readableHandle(await readFile(paths.handle, 'utf8'), paths);
-    stopped = typeof read !== 'string' && read.stopped !== undefined;
-    if (!stopped && watch && typeof read !== 'string' && (await exists(join(paths.build, 'ui')))) {
-      io.out(
-        'the environment is already up: only the watcher starts, nothing is rebuilt or restarted',
-      );
-      return await watchFront(io, read.url);
-    }
-    if (!stopped) {
-      io.err(`the environment is already up: its handle is ${paths.handle}`);
-      io.err('nothing was changed; run pnpm local status to see what is up');
-      return 2;
+    if (typeof read === 'string') return alreadyUp();
+    if (read.stopped) stopped = read;
+    else {
+      let own: ReturnType<typeof runningOwn>;
+      try {
+        own = runningOwn(io, read);
+      } catch (error) {
+        io.err(
+          `the processes could not be listed (${messageOf(error)}), so it cannot be told whether the environment still runs: nothing was changed`,
+        );
+        return 2;
+      }
+      if (watch && own.running.length > 0 && (await exists(join(paths.build, 'ui')))) {
+        io.out(
+          'the environment is already up: only the watcher starts, nothing is rebuilt or restarted',
+        );
+        return await watchFront(io, read.url);
+      }
+      if (own.all) return alreadyUp();
+      if (own.running.length > 0 || taken.length > 0) {
+        io.err('the environment was not stopped and not all of it is gone: nothing was changed');
+        for (const { name, pid } of own.running) io.err(`${name} (pid ${pid}) is still running`);
+        for (const [part, port] of taken) io.err(`port ${port} (${part}) is taken`);
+        io.err(
+          'run pnpm local stop, then pnpm local up; a port another program holds has to be freed first',
+        );
+        return 2;
+      }
+      if (!(await exists(recordsOf(paths)))) {
+        io.err(
+          `the environment was not stopped, and its data is not whole: ${recordsOf(paths)} is missing`,
+        );
+        io.err(
+          'nothing was changed; pnpm local down deletes what is left, and pnpm local up then makes a new one',
+        );
+        return 2;
+      }
+      crashed = read;
     }
   }
   if (taken.length > 0) {
@@ -337,8 +399,11 @@ async function up(io: LocalIo, flags: string[]) {
     io.err('nothing was changed; run pnpm local status to see what is up');
     return 2;
   }
-  const resuming = stopped && (await exists(recordsOf(paths)));
+  const resuming = crashed !== null || (stopped !== null && (await exists(recordsOf(paths))));
   const current = resuming && (await builtHere(io));
+  if (crashed) {
+    io.out('the environment had not been stopped (a crash or a restart): it is resumed');
+  }
   const bound = `this may take up to ${io.waitMs / 1000} s, until ${io.clock(io.waitMs)}`;
   io.out(
     !resuming
@@ -362,6 +427,8 @@ async function up(io: LocalIo, flags: string[]) {
   let handle: Handle;
   try {
     if (resuming) {
+      // The keeper takes up a handle marked stopped, so a crashed run's is marked now.
+      if (crashed) await replaceHandle(paths, { ...crashed, stopped: { at: io.clock(0) } });
       await rm(paths.keeperLog, { force: true });
     } else {
       // A folder left by a run whose removal failed holds a stale log and data: nothing stands on it.
@@ -704,20 +771,13 @@ type Ended = {
  * go is in `reasons`, what a stranger holds now in `strangers`. Never a kill. */
 async function endProcesses(io: LocalIo, handle: Handle | null): Promise<Ended> {
   const { paths } = io;
+  const own = ownCommands(paths);
   const ours: [string, number, (command: string) => boolean][] = handle
     ? [
         ['keeper', handle.keeper, (command) => command.includes('local-main.ts')],
-        [
-          'c-storage',
-          handle.pids.cStorage,
-          (command) => command.includes(join(paths.build, 'c-storage')),
-        ],
-        [
-          'the audit service',
-          handle.pids.audit,
-          (command) => command.includes(join(paths.build, 'audit')),
-        ],
-        ['the BFF', handle.pids.bff, (command) => command.includes('bff/src/main.ts')],
+        ['c-storage', handle.pids.cStorage, own.cStorage],
+        [AUDIT_NAME, handle.pids.audit, own.audit],
+        ['the BFF', handle.pids.bff, isBff],
       ]
     : [];
   const strangers = new Set<number>();
@@ -782,16 +842,14 @@ async function down(io: LocalIo) {
       return 0;
     }
     // Without a handle the processes are found by what only the environment's own can carry in
-    // their command lines: the binary built under its folder, and the keeper started for its root.
+    // their command lines.
+    const own = ownCommands(paths);
     let running: { pid: number; command: string }[];
     try {
       running = io
         .listProcesses()
         .filter(
-          ({ command }) =>
-            command.includes(join(paths.build, 'c-storage')) ||
-            command.includes(join(paths.build, 'audit')) ||
-            command.includes(`local-main.ts keep ${dirname(paths.dir)}`),
+          ({ command }) => own.cStorage(command) || own.audit(command) || own.keeper(command),
         );
     } catch (error) {
       io.err(

@@ -81,6 +81,9 @@ when the copy was built, it rebuilds nothing; if the code has changed, or it can
 builds the storage and the screens again. Its first line says which. If the records themselves are
 gone, it says that and builds a new copy instead.
 
+After a crash or a restart of the computer, step 1 alone does the same. If some part of the copy
+still runs, it changes nothing and tells you to run `pnpm local stop` first.
+
 A resumed copy reprints the `root` password and the operator's link. That link works once only
 and expires a day after it was made, so it may already be spent. The demo company's other people
 have their own passwords, and no command prints those; only a company you seed yourself (step 2)
