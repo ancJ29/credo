@@ -2811,6 +2811,7 @@ export const GUIDELINE: {
         { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },
         { prop: 'onClose', is: 'content', line: 'What it does when it is closed.' },
         { prop: 'title', is: 'content', line: 'Its title.' },
+        { prop: 'whole', is: 'content', line: 'A code inside its title, never broken across two lines.' },
         {
           prop: 'subject',
           is: 'content',
@@ -3973,6 +3974,7 @@ export const GUIDELINE: {
           line: 'The picture before the title, as the avatar; none draws none.',
         },
         { prop: 'title', is: 'content', line: 'The record’s name, which names the sheet.' },
+        { prop: 'whole', is: 'content', line: 'A code inside the title, never broken across two lines.' },
         {
           prop: 'tags',
           is: 'content',

@@ -45,6 +45,7 @@ export function DeliverySheet({
       opened
       onClose={onClose}
       title={t('orders.requestTitle', { number: request.number })}
+      whole={request.number}
       tags={
         <>
           <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />

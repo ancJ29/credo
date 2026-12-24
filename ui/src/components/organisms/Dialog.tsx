@@ -10,6 +10,7 @@ import { ActionRow } from '../atoms/ActionRow';
 import { FormMessage } from '../molecules/FormMessage';
 import { InRowOnPhone } from '../../inRowOnPhone';
 import { BottomSheet } from '../atoms/BottomSheet';
+import { Unbroken } from '../molecules/TitleRow';
 import classes from './Dialog.module.css';
 
 // One act of the foot: its words and what it does, and whether it waits or is under way. The main's `colour` (a company's pick) is worn unless the dialog is a danger.
@@ -27,11 +28,12 @@ export type DialogActs = { main: DialogAct; others?: DialogAct[]; danger?: boole
 // What a confirm says about what will happen: the tile in a tone with its icon, which starts the header, and the lines.
 export type DialogConfirm = { tone: keyof typeof TONES; icon: ReactNode; lines: string[] };
 
-/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in); given `bar` (the label of its back press, and a `draw` that sets the back press and the main act in the app's `BottomBar`, which a part of this level cannot import), on a phone's full screen the foot is that bar (a square back press that closes the dialog, then the main act filling the rest) in place of the stacked buttons, and drawn as before without it. */
+/** The dialog an act on one record opens over its page: a title (on a phone’s full screen at the page title’s size; `whole`, a code inside it, is never broken across two lines) and the subject under it, what it holds, an optional problem and a foot of acts (the main one drawn in the colour it is given, never in a danger's; on a phone’s full screen it stays fixed at the bottom under a hairline while the form scrolls), or none when it is given none and its content holds its own buttons, the main last and a danger set at the start; a confirm adds a tile at the start of the title row and the lines of what will happen under it. It is centred from 768 and fills the screen on a phone, its buttons at full width with the main on top; given `wide` it is from 768 as wide as `SIZES.dialogWide` for two columns; given `sheet` it is instead, on a phone, a bottom sheet as tall as what it holds (never over nine tenths of the screen), the page dimmed behind it, with the grab handle, the title row and the close every bottom sheet has; given `mainFirst` it opens with its main act focused in place of its first box (for a dialog whose boxes come filled in); given `bar` (the label of its back press, and a `draw` that sets the back press and the main act in the app's `BottomBar`, which a part of this level cannot import), on a phone's full screen the foot is that bar (a square back press that closes the dialog, then the main act filling the rest) in place of the stacked buttons, and drawn as before without it. */
 export function Dialog({
   opened,
   onClose,
   title,
+  whole,
   subject,
   acts,
   problem,
@@ -47,6 +49,7 @@ export function Dialog({
   opened: boolean;
   onClose: () => void;
   title: string;
+  whole?: string;
   subject?: string;
   acts?: DialogActs;
   problem?: string;
@@ -100,7 +103,7 @@ export function Dialog({
         ];
   const titled = (
     <>
-      {title}
+      {whole === undefined ? title : <Unbroken title={title} piece={whole} />}
       {subject !== undefined && (
         <Text
           span

@@ -68,6 +68,7 @@ export function OrderSheet({
       opened
       onClose={onClose}
       title={t('orders.orderTitle', { number: order.number })}
+      whole={order.number}
       tags={
         <>
           <StatusBadge status={order.state} word={word} stepColour={colour} stepIcon={icon} />

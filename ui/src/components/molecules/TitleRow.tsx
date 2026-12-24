@@ -7,8 +7,8 @@ import { BackLink } from '../atoms/BackLink';
 // A title row's way back: where it leads, its name for a reader of the screen and the parent's name drawn beside the chevron.
 export type TitleBack = { to: string; label: string; words: string };
 
-/** The title with `piece` held on one line, the rest wrapping as it does. */
-function Unbroken({ title, piece }: { title: string; piece: string }) {
+/** The title with `piece` (a record's code or number) held on one line, the rest wrapping as it does. */
+export function Unbroken({ title, piece }: { title: string; piece: string }) {
   const at = title.indexOf(piece);
   return (
     <span>
