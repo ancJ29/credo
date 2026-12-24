@@ -59,38 +59,41 @@ export function MorePage({ home }: { home: string }) {
                 ))}
               </MenuGroup>
             )}
-            <MenuGroup framed={false}>
-              {languages.length > 1 && (
-                <LanguageRow
-                  label={t('user.language')}
-                  current={i18n.language as Language}
-                  name={LANGUAGE_NAMES[i18n.language as Language]}
-                  onOpen={() => setChoosing(true)}
-                />
-              )}
-              {phone && (
-                <TextSizeChoice
-                  label={t('user.textSize')}
-                  value={textSize}
-                  data={textSizeChoices({
-                    normal: t('user.textSizes.normal'),
-                    large: t('user.textSizes.large'),
-                    larger: t('user.textSizes.larger'),
-                  })}
-                  onChange={(value) => keepTextSize(asTextSize(value))}
-                />
-              )}
-              {links.map((link) => (
-                <MenuRow
-                  key={link.to ?? link.href}
-                  icon={link.icon ?? (link.to === undefined ? IconExternalLink : IconUserCircle)}
-                  to={link.to}
-                  outside={link.href}
-                >
-                  {link.label}
-                </MenuRow>
-              ))}
-            </MenuGroup>
+            {/* A group with no row would be two lines around nothing. */}
+            {(languages.length > 1 || phone || links.length > 0) && (
+              <MenuGroup framed={false}>
+                {languages.length > 1 && (
+                  <LanguageRow
+                    label={t('user.language')}
+                    current={i18n.language as Language}
+                    name={LANGUAGE_NAMES[i18n.language as Language]}
+                    onOpen={() => setChoosing(true)}
+                  />
+                )}
+                {phone && (
+                  <TextSizeChoice
+                    label={t('user.textSize')}
+                    value={textSize}
+                    data={textSizeChoices({
+                      normal: t('user.textSizes.normal'),
+                      large: t('user.textSizes.large'),
+                      larger: t('user.textSizes.larger'),
+                    })}
+                    onChange={(value) => keepTextSize(asTextSize(value))}
+                  />
+                )}
+                {links.map((link) => (
+                  <MenuRow
+                    key={link.to ?? link.href}
+                    icon={link.icon ?? (link.to === undefined ? IconExternalLink : IconUserCircle)}
+                    to={link.to}
+                    outside={link.href}
+                  >
+                    {link.label}
+                  </MenuRow>
+                ))}
+              </MenuGroup>
+            )}
             <MenuGroup framed={false}>
               <MenuRow icon={IconLogout} onClick={onSignOut}>
                 {t('user.signOut')}

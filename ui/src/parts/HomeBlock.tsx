@@ -8,7 +8,13 @@ import { usePhone } from '../usePhone';
 import classes from './HomeBlock.module.css';
 
 /** One row of a home block: what it names, a grey line under it, a figure or a mark at its end, and the page it opens. */
-export type HomeRow = { key: string; name: string; line?: string; side?: ReactNode; to: string };
+export type HomeRow = {
+  key: string;
+  name: string;
+  line?: ReactNode;
+  side?: ReactNode;
+  to: string;
+};
 
 /**
  * A block of the home: a title over what it holds. Below 768 it is plain, edge to edge, its rows the phone's rows; from 768 a

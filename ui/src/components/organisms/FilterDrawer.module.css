@@ -95,6 +95,11 @@
   font-weight: var(--credo-weight-emphasis);
 }
 
+/* The department's dot on the chosen chip's fill: a white ring round it, so it shows whatever the two colours. */
+.chosen .dot {
+  box-shadow: 0 0 0 2px var(--mantine-color-white);
+}
+
 /* The foot stays while the sections scroll: the clear at the left, the main act at the right, side by side. */
 .foot {
   display: flex;

@@ -92,3 +92,13 @@ describe('OrderHead', () => {
     expect(screen.getByText('Khách lẻ').nextElementSibling).toBeNull();
   });
 });
+
+describe('OrderHead’s number', () => {
+  it('keeps the code inside it on one line, as a piece of its own', () => {
+    atWidth('phone');
+    draw(head({ number: 'Order DH-261219-001', code: 'DH-261219-001' }));
+
+    const title = screen.getByRole('heading', { level: 2, name: 'Order DH-261219-001' });
+    expect(within(title).getByText('DH-261219-001')).not.toBe(title);
+  });
+});

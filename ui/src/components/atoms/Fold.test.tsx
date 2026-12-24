@@ -51,6 +51,19 @@ describe('Fold', () => {
     expect(item('Contact').style.borderBottom).toBe('1px solid var(--credo-border)');
   });
 
+  it('given `last` draws no line under it: what holds it draws its own', () => {
+    draw(
+      <Fold title="More information" last>
+        <input aria-label="Inside" />
+      </Fold>,
+    );
+    const item = screen
+      .getByRole('button', { name: 'More information' })
+      .closest<HTMLElement>('.mantine-Accordion-item')!;
+    expect(item.style.borderTop).toBe('1px solid var(--credo-border)');
+    expect(item.style.borderBottom).toMatch(/^0(px)?$/);
+  });
+
   it('draws its title alone, described by nothing, where no line is given', () => {
     draw(
       <Fold title="More information">

@@ -254,12 +254,16 @@ describe('the driver’s home', () => {
         ...note,
         state: 'waiting',
         total: at === 1 ? 0 : note.total,
-        day: at === 0 ? addDays(note.day, -1) : note.day,
+        day: at < 2 ? addDays(note.day, -1) : note.day,
         order: at === 2 ? { ...note.order, urgent: true } : note.order,
       })),
     });
     await home();
-    expect(await screen.findByText(words.orders.late)).toBeTruthy();
+    // every late note says so, not only the card's: a row under it wears the mark too
+    await waitFor(() => {
+      const late = screen.getAllByRole('button').filter((row) => row.querySelector('[data-mark]'));
+      expect(late.map((row) => row.textContent).join()).toContain(words.orders.late);
+    });
     expect(screen.getAllByRole('button').length).toBeGreaterThan(2);
     // the sum of what is left stands over the card from two notes on
     expect(

@@ -71,7 +71,7 @@ function ClientStaffSetupForm({
       credoLine={false}
       lead={
         <SettingsSection title={t('setup.extraTitle')} split>
-          <MenuGroup framed={false}>
+          <MenuGroup framed={false} last>
             <MenuRow
               even
               to={companyAddress(client.code, STAFF_ROW.id)}

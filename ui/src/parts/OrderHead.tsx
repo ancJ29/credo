@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { BackLink } from '../components/atoms/BackLink';
 import { PersonName } from '../components/atoms/PersonName';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
-import { TitleRow } from '../components/molecules/TitleRow';
+import { TitleRow, Unbroken } from '../components/molecules/TitleRow';
 import { WIDE_QUERY } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import { useMatches } from '../useMatches';
@@ -31,6 +31,7 @@ export const initialsOf = (name: string) =>
  */
 export function OrderHead({
   number,
+  code,
   status,
   statusWord,
   statusColour,
@@ -44,6 +45,8 @@ export function OrderHead({
   buttons,
 }: {
   number: string;
+  /** The number's code inside `number`, never broken across two lines. */
+  code?: string;
   status: Status;
   statusWord: string | undefined;
   statusColour: FlowColour | undefined;
@@ -66,7 +69,7 @@ export function OrderHead({
     <div className={classes.left}>
       <div className={classes.title}>
         <Title order={2} className={classes.number}>
-          {number}
+          {code === undefined ? number : <Unbroken title={number} piece={code} />}
         </Title>
         {!wide && menu}
       </div>

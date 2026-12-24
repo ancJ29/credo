@@ -1267,6 +1267,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That a box inside is refused: the folded row opens, and stays as the person then leaves it.',
         },
+        {
+          prop: 'unlined',
+          is: 'meaning',
+          line: 'Whether what it holds ends in a line of its own, so a phone’s open row of a record draws none under it.',
+        },
       ],
       decides: [
         {
@@ -2066,6 +2071,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That its rows belong together and read as one block; false where the rows draw their own frames.',
         },
+        {
+          prop: 'last',
+          is: 'meaning',
+          line: 'Whether it ends a section that a hairline divides from the next, so it draws no line under itself.',
+        },
         { prop: 'children', is: 'content', line: 'The rows it holds.' },
       ],
       decides: [],
@@ -2812,6 +2822,11 @@ export const GUIDELINE: {
         { prop: 'onClose', is: 'content', line: 'What it does when it is closed.' },
         { prop: 'title', is: 'content', line: 'Its title.' },
         {
+          prop: 'whole',
+          is: 'content',
+          line: 'A code inside its title, never broken across two lines.',
+        },
+        {
           prop: 'subject',
           is: 'content',
           line: 'The line under the title, who or what it is about.',
@@ -3420,6 +3435,11 @@ export const GUIDELINE: {
           line: 'The fold is a row of a list: a thin line under it only, the next row’s line being its top.',
         },
         {
+          prop: 'last',
+          is: 'meaning',
+          line: 'Whether it is the last thing inside what draws its own line under it, so it draws none.',
+        },
+        {
           prop: 'call',
           is: 'content',
           line: 'The call of the number the line says: drawn right after the number on the line’s row, outside the press, only while the row is closed with its line.',
@@ -3973,6 +3993,11 @@ export const GUIDELINE: {
           line: 'The picture before the title, as the avatar; none draws none.',
         },
         { prop: 'title', is: 'content', line: 'The record’s name, which names the sheet.' },
+        {
+          prop: 'whole',
+          is: 'content',
+          line: 'A code inside the title, never broken across two lines.',
+        },
         {
           prop: 'tags',
           is: 'content',

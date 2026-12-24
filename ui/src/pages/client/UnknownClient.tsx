@@ -15,9 +15,10 @@ export function UnknownClient() {
   return (
     <DoorPage>
       <DoorCard name={CREDO_BRAND.name}>
-        <Stack gap="md">
+        {/* One alignment, the heading's: the words and the press are centred under it. */}
+        <Stack gap="md" align="center">
           <DoorHeading title={t('unknownClient.title')} />
-          <Text>{t('unknownClient.text')}</Text>
+          <Text ta="center">{t('unknownClient.text')}</Text>
           <ActionButton meaning="other" to="/sign-up">
             {t('signUp.title')}
           </ActionButton>

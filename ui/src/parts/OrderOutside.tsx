@@ -57,6 +57,7 @@ function OutsideDialog({
       opened
       onClose={onClose}
       title={t('orders.outsideTitle', { number: doc.record.number })}
+      whole={doc.record.number}
       subject={t('orders.sendSubject', {
         number: doc.record.number,
         name: doc.record.customer.name,

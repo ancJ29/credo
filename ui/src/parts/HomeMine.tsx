@@ -95,7 +95,15 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
     ...rest.map((one) => ({
       key: one.id,
       name: one.customer.name,
-      line: one.number,
+      // Every late one is marked, not only the card's: the number, then "Trễ".
+      line: isLate(one, day) ? (
+        <span className={classes.marks}>
+          <span>{one.number}</span>
+          <NoteMark kind="late" />
+        </span>
+      ) : (
+        one.number
+      ),
       side: collectWords(toCollectOf(one)),
       to: deliveryPath(one, true),
     })),

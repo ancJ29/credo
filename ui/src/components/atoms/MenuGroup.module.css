@@ -4,12 +4,22 @@
   border-block: 1px solid var(--credo-border);
 }
 
+/* One line between two groups, the upper one's. */
+.group + .group {
+  border-top: 0;
+}
+
+/* The last thing in a section: the hairline to the next section is the line. */
+.group.last {
+  border-bottom: 0;
+}
+
 @media (--from-tablet) {
   .group {
     margin-inline: 0;
   }
 
-  .framed {
+  .group.framed {
     border: 1px solid var(--credo-border);
     border-radius: var(--mantine-radius-md);
     overflow: hidden;

@@ -11,7 +11,8 @@ describe('UnknownClient', () => {
     draw(<UnknownClient />);
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.unknownClient.title);
-    expect(screen.getByText(words.unknownClient.text)).toBeTruthy();
+    // the words are centred as the heading is: one alignment on the card
+    expect(screen.getByText(words.unknownClient.text).style.textAlign).toBe('center');
   });
 
   it('leads to the sign-up page with one link, in credo’s own name', () => {

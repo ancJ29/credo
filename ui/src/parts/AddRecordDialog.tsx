@@ -32,6 +32,8 @@ import { marksOf } from '../number';
 import { mergeExtra, type OwnTexts, ownStored, refusedFields } from '../ownTexts';
 import type { PageProps } from '../page';
 import { beforeState } from '../useBefore';
+import { PHONE_QUERY } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
 import { useSave } from '../useSave';
 import { MapBox, mapUrlTyped } from './MapBox';
 import { OwnFieldInput } from './ownFields';
@@ -242,6 +244,7 @@ type Props = {
 export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Props) {
   const { api } = page;
   const { t, i18n } = useTranslation();
+  const phone = useMatches(null, PHONE_QUERY);
   const navigate = useNavigate();
   const client = useQueryClient();
   const entry = KINDS[kind];
@@ -357,7 +360,7 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
           onChange={(event) => change({ name: event.currentTarget.value })}
         />
         <entry.Boxes {...boxes} />
-        <Fold title={t('lists.more')} reveal={moreOpen}>
+        <Fold title={t('lists.more')} reveal={moreOpen} last={phone}>
           <Stack>
             <TextInput
               ref={codeBox}

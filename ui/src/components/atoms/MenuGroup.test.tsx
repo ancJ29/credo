@@ -31,6 +31,15 @@ describe('MenuGroup', () => {
     expect(links[0].parentElement).toBe(links[1].parentElement);
   });
 
+  it('given `last`, is marked as the last thing of its section, which draws no line under it', () => {
+    draw(
+      <MenuGroup framed={false} last>
+        <MenuRow to="/products">Products</MenuRow>
+      </MenuGroup>,
+    );
+    expect(screen.getByRole('link').parentElement?.className).toContain('last');
+  });
+
   it('draws a panel of its own where framed, the default, and none where not, the rows in one column either way', () => {
     const { unmount } = draw(
       <MenuGroup>

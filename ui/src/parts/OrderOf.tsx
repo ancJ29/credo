@@ -314,6 +314,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             head={
               <OrderHead
                 number={t('orders.orderTitle', { number: doc.record.number })}
+                code={doc.record.number}
                 status={doc.record.state}
                 statusWord={words.of('order', doc.record)}
                 statusColour={words.colourOf('order', doc.record)}

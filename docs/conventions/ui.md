@@ -256,7 +256,7 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 - **The drawer** is a bottom sheet, "Lọc nhân viên": a section a filter, its chips wrapping, "Tất cả" first, the two-sided status
   last. It works on a draft: nothing narrows until "Xem N nhân viên"; closing drops the draft. When the draft keeps nobody the act
   reads "Không có nhân viên" and is disabled. "Bỏ lọc" sits in its foot. Where records lack the filtered value, "Chưa có …" is a
-  choice that groups last. A chosen chip rings its department's dot in white (the ring is still to be drawn).
+  choice that groups last. A chosen chip rings its department's dot in white.
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
 - **Every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in the
@@ -491,7 +491,7 @@ time, by week, and draws the last answer while it reads again. How it works insi
 
 A role whose work is on the move (a driver) has its own home and its own bar, built from the same parts. A day's work is cards by
 day, a late group in red (these cards are the one exception to "a list is never bordered cards", section 4.1); the driver's
-home marks every late delivery, the rows under the big card too (still to be drawn); a delivery's page is the customer card (initials, address, phone), "Gọi khách" and "Bản đồ", the amount to
+home marks every late delivery, the rows under the big card too; a delivery's page is the customer card (initials, address, phone), "Gọi khách" and "Bản đồ", the amount to
 collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng") beside the back square; a delivery
 that cannot be made is an outlined red fold, not a main press. A phone's filter is a sheet of radios. Money is shown only to a
 person whose right allows it. The driver's screens are the model of section 3.1: one delivery is one screen, its one press fixed at the foot. Everything above about widths, presses and words holds; the screens are drawn at 390 first, the

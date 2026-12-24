@@ -555,3 +555,12 @@ describe('Dialog', () => {
     expect(outer).not.toHaveBeenCalled();
   });
 });
+
+describe('Dialog’s title', () => {
+  it('keeps the code given as `whole` on one line, as a piece of its own', () => {
+    draw(<Dialog opened onClose={() => {}} title="Order DH-261219-001" whole="DH-261219-001" />);
+
+    const title = screen.getByRole('heading', { name: 'Order DH-261219-001' });
+    expect(within(title).getByText('DH-261219-001')).not.toBe(title);
+  });
+});

@@ -91,6 +91,20 @@ describe('SectionCard', () => {
     expect(screen.getByText('Inside')).toBeTruthy();
   });
 
+  it('given `unlined`, a record’s open row on a phone draws no line under it: what it holds ends in its own', () => {
+    atWidth('phone');
+    render(
+      <MantineProvider env="test">
+        <SectionCard record unlined title="Rights">
+          <p>Inside</p>
+        </SectionCard>
+      </MantineProvider>,
+    );
+
+    const section = screen.getByRole('heading', { name: 'Rights', level: 3 }).closest('section')!;
+    expect(section.getAttribute('style') ?? '').not.toContain('border-bottom');
+  });
+
   it('a plain section keeps its small grey capitals on a phone', () => {
     atWidth('phone');
     render(
