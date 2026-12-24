@@ -73,6 +73,7 @@ export function FlowPath({
   fill,
   departments = [],
   tabbed = false,
+  under,
 }: {
   kind: string;
   config: FlowConfig;
@@ -85,6 +86,8 @@ export function FlowPath({
   departments?: readonly TurnDepartment[];
   /** On a phone under the tab that already names the kind: the card draws no heading of its own. */
   tabbed?: boolean;
+  /** A line of the page's own under what a step says (who may press it); none draws the step as without it. */
+  under?: (kind: string, step: FlowStep) => ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -331,6 +334,7 @@ export function FlowPath({
               {to(step)}
               {does(step)}
               {nowhere(step)}
+              {under?.(kind, step)}
               {panel}
             </div>
           </div>

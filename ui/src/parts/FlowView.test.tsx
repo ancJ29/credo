@@ -8,6 +8,7 @@ import {
 import { DEMO_OWN_STATUSES, DEMO_PREPARED, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { cleanup, isInaccessible, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
@@ -594,5 +595,22 @@ describe('FlowPath', () => {
     expect(within(stepItem(list, 'packed')).queryByText(flow.path.goesNone)).toBeNull();
     // the company’s own step has no way at all
     expect(within(stepItem(list, 'checked')).getByText(flow.path.goesNone)).toBeTruthy();
+  });
+});
+
+describe('the line a page adds under a step', () => {
+  it('leaves the markup as it is where none is added, and draws it under each step where one is', async () => {
+    const html = (node: ReactNode) => {
+      const drawn = draw(node);
+      const out = drawn.container.innerHTML.replace(/mantine-[a-z0-9]+/g, 'm');
+      drawn.unmount();
+      return out;
+    };
+    const bare = html(<FlowView config={DEFAULT_FLOW} />);
+
+    expect(html(<FlowView config={DEFAULT_FLOW} under={() => null} />)).toBe(bare);
+    expect(
+      html(<FlowView config={DEFAULT_FLOW} under={(kind, step) => `${kind}/${step.key}!`} />),
+    ).toContain('order/draft!');
   });
 });

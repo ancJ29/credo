@@ -1,6 +1,6 @@
 import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, sameValue, withoutGoods } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { PHONE_QUERY, TYPE } from '../design-system/tokens';
@@ -19,18 +19,20 @@ const isDefault = (config: FlowConfig) => sameValue(config, DEFAULT_FLOW);
  * step that starts them and the goods at the step that holds them, so the page lists none apart. It knows no kind
  * or status by name: it walks the kinds the engine is told of and the config it is given. `keys` shows each
  * status's key beside its word, for the one who writes the file; `departments` lets a status say whose turn it is;
- * `stockKept` false draws no goods at any step (the company keeps no stock; the config is not changed).
+ * `stockKept` false draws no goods at any step (the company keeps no stock; the config is not changed). `under` adds the page's own line under each step.
  */
 export function FlowView({
   config,
   keys,
   departments,
   stockKept = true,
+  under,
 }: {
   config: FlowConfig;
   keys?: boolean;
   departments?: readonly TurnDepartment[];
   stockKept?: boolean;
+  under?: ComponentProps<typeof FlowPath>['under'];
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
@@ -44,6 +46,7 @@ export function FlowView({
       keys={keys}
       departments={departments}
       tabbed={phone}
+      under={under}
     />
   );
   return (

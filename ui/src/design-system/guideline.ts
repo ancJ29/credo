@@ -5289,6 +5289,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'False where the company keeps no stock: no step says where the goods are; the config is not changed. None draws them as before.',
         },
+        {
+          prop: 'under',
+          is: 'content',
+          line: 'The page’s own line under what each step says (who may press it); none draws the steps as before.',
+        },
       ],
       decides: [
         {

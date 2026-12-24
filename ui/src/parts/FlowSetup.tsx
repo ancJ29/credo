@@ -7,7 +7,7 @@ import {
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
-import { type SubmitEvent, useState } from 'react';
+import { type ComponentProps, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SaveFlowResult } from '../api';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -178,6 +178,7 @@ export function FlowSetup({
   languages = BOTH,
   departments = [],
   stockKept = true,
+  under,
   page,
   save,
   put,
@@ -192,6 +193,8 @@ export function FlowSetup({
   departments?: readonly TurnDepartment[];
   /** Whether the company keeps stock; where it does not, the page names no goods and the stored table is kept as it is. Kept where the page does not know (the console). */
   stockKept?: boolean;
+  /** A line under each step of the read page; none where the page adds none (the console). */
+  under?: ComponentProps<typeof FlowView>['under'];
   page: Refusal;
   save: (request: SaveClientFlowRequest) => Promise<SaveFlowResult>;
   /** Keeps a config a save answered, or a conflict met, as the page's own. */
@@ -265,7 +268,13 @@ export function FlowSetup({
           />
         </>
       ) : (
-        <FlowView config={doc.flow} keys={keys} departments={departments} stockKept={stockKept} />
+        <FlowView
+          config={doc.flow}
+          keys={keys}
+          departments={departments}
+          stockKept={stockKept}
+          under={under}
+        />
       )}
     </Stack>
   );
