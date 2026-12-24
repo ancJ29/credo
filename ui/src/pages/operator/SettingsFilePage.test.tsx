@@ -636,6 +636,32 @@ describe('a client’s settings as a file, for the operator', () => {
       ]);
     });
 
+    it('a list for the step the file’s statuses give orders into is told, and nothing is saved', async () => {
+      open();
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              flow: {
+                ...DEMO_OWN_STATUSES,
+                kinds: {
+                  ...DEMO_OWN_STATUSES.kinds,
+                  order: { ...DEMO_OWN_STATUSES.kinds.order, given: 'on-the-way' },
+                },
+              },
+              presses: { 'order/on-the-way': ['Kho'] },
+            },
+            'hoa-sen',
+          ),
+        ),
+      );
+
+      expect(
+        await screen.findByText(file.pressGiven.replace('{{step}}', 'order/on-the-way')),
+      ).toBeTruthy();
+      expect(bar()).toBeNull();
+    });
+
     it('a department nobody holds and a step the statuses lack are told, and nothing is saved', async () => {
       open();
       await choose(presses({ 'order/confirmed': ['Kế toán'], 'order/packed': ['Kho'] }));

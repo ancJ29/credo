@@ -9,6 +9,7 @@ import {
 } from './fields';
 import { DEMO_OWN_STATUSES } from './demo';
 import { demoKindOf } from './demo-kinds';
+import type { FlowConfig } from './flow-config';
 import { DEFAULT_FLOW } from './orders-flow';
 import { PERMISSIONS, commonLayer, type PermissionLayer, resolvePermissions } from './permissions';
 import { keptSetupParts, type StaffSetup } from './staff';
@@ -1468,6 +1469,26 @@ describe('who presses each step, in the file', () => {
         problems: [{ kind: 'invalid', part: 'presses' }],
       });
     }
+  });
+
+  it('refuses the list of the step a give lands on, and writes none of it into a file', () => {
+    const flow: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [{ key: 'sent', stage: 'confirmed', word: { vi: 'Gửi', en: 'Sent' } }],
+          moves: [],
+          given: 'sent',
+        },
+      },
+      rules: [],
+    };
+
+    expect(
+      pressesProblems({ 'order/sent': ['Kho'] }, { stored: {}, departments: here, flow }),
+    ).toEqual([{ kind: 'pressGiven', step: 'order/sent' }]);
+    expect(
+      filePressesOf({ 'order/sent': list([]), 'order/draft': list([]) }, here, flow),
+    ).toEqual({ 'order/draft': [] });
   });
 
   it('tells a step the statuses lack and a department nobody holds', () => {

@@ -1,9 +1,12 @@
 import { DEFAULT_FLOW } from '@credo/shared';
+import { DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { choose } from '../../tests/choose';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
+import { DICTIONARIES } from '../i18n';
 import { FlowSetup } from './FlowSetup';
 
 const doc = { flow: DEFAULT_FLOW, version: 'v1' };
@@ -62,4 +65,30 @@ describe('FlowSetup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel editing' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
   });
+
+  it('says, before the save, that a step with its own list loses its use as the step a give lands on', async () => {
+    atWidth('wide');
+    const user = userEvent.setup({ delay: null });
+    const words = DICTIONARIES.en.flow;
+    draw(
+      <FlowSetup
+        head={{ title: 'Statuses' }}
+        doc={{ flow: DEMO_WAREHOUSE, version: 'v1' }}
+        limited={['order/on-the-way', 'order/prepared']}
+        page={{ onSignedOut: vi.fn() }}
+        save={vi.fn()}
+        put={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const given = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.given });
+    const note = () =>
+      screen.queryByText(words.edit.givenLimited.replace('{{name}}', 'On its way'));
+    expect(note()).toBeNull();
+
+    await choose(user, given(), 'On its way');
+    expect(note()).toBeTruthy();
+    await choose(user, given(), words.givenNone);
+    expect(note()).toBeNull();
+  }, 30_000);
 });

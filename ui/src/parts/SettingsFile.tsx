@@ -183,6 +183,8 @@ export function problemLine(
       return t('settings.file.methodsNone');
     case 'pressStep':
       return t('settings.file.pressStep', { step: problem.step });
+    case 'pressGiven':
+      return t('settings.file.pressGiven', { step: problem.step });
     case 'pressDepartment':
       return t('settings.file.pressDepartment', { step: problem.step, name: problem.name });
     case 'flow':

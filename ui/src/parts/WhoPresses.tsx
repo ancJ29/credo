@@ -133,5 +133,6 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
     />
   );
 
-  return { status: loaded.status, ready: !!doc, reload: loaded.reload, under, sheet };
+  const limited = Object.keys(doc?.presses ?? {});
+  return { status: loaded.status, ready: !!doc, reload: loaded.reload, under, limited, sheet };
 }

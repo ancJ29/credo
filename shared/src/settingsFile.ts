@@ -29,6 +29,7 @@ import {
   type SaveClientPressesRequest,
   stepKeySchema,
   stepsOf,
+  unaskedStep,
 } from './presses';
 import {
   PERMISSIONS,
@@ -261,6 +262,7 @@ export type SettingsFileProblem =
   | { kind: 'fieldsMost'; count: number; most: number; part?: FilePart }
   | { kind: 'methodsNone' }
   | { kind: 'pressStep'; step: string }
+  | { kind: 'pressGiven'; step: string }
   | { kind: 'pressDepartment'; step: string; name: string }
   | { kind: 'flow'; problem: FlowProblem; at: string };
 
@@ -652,15 +654,17 @@ type Departments = readonly { id?: string | undefined; name: string }[];
 type ByDepartment = Record<string, { departments: string[] }>;
 
 /** A company's lists as its file writes them: the steps its statuses hold, in order, each with the names of its
- * departments as they are now. None where no step is limited. */
+ * departments as they are now. None where no step is limited. The step a give lands on is left out, its own
+ * list being asked by nothing (`unaskedStep`). */
 export function filePressesOf(
   presses: ByDepartment,
   departments: Departments,
   flow: FlowConfig,
 ): FilePresses | undefined {
   const steps = stepsOf(flow);
+  const unasked = unaskedStep(flow);
   const held = Object.keys(presses)
-    .filter((step) => steps.has(step))
+    .filter((step) => steps.has(step) && step !== unasked)
     .sort();
   if (held.length === 0) return undefined;
   return Object.fromEntries(
@@ -674,7 +678,7 @@ export function filePressesOf(
 }
 
 /** What keeps a file's lists out of a company, told before anything is saved: a step its statuses (the file's,
- * else its own) lack, a department that neither the file nor the company holds, and more limited steps than a
+ * else its own) lack, the step a give lands on (its list is the note's first step's), a department that neither the file nor the company holds, and more limited steps than a
  * company may have. */
 export function pressesProblems(
   file: FilePresses | undefined,
@@ -687,13 +691,14 @@ export function pressesProblems(
   if (!file) return [];
   const steps = stepsOf(flow);
   const names = new Set(departments.map(({ name }) => name));
-  const problems = Object.entries(file).flatMap(([step, listed]): SettingsFileProblem[] =>
-    steps.has(step)
-      ? listed
-          .filter((name) => !names.has(name))
-          .map((name) => ({ kind: 'pressDepartment', step, name }))
-      : [{ kind: 'pressStep', step }],
-  );
+  const unasked = unaskedStep(flow);
+  const problems = Object.entries(file).flatMap(([step, listed]): SettingsFileProblem[] => {
+    if (!steps.has(step)) return [{ kind: 'pressStep', step }];
+    if (step === unasked) return [{ kind: 'pressGiven', step }];
+    return listed
+      .filter((name) => !names.has(name))
+      .map((name) => ({ kind: 'pressDepartment', step, name }));
+  });
   const limited = new Set([...Object.keys(stored), ...Object.keys(file)]).size;
   return limited > PRESS_LIMITS.steps
     ? [...problems, { kind: 'invalid', part: 'presses' }]

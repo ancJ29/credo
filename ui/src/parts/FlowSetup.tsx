@@ -4,6 +4,8 @@ import {
   FLOW_KINDS,
   type Language,
   type SaveClientFlowRequest,
+  statusWord,
+  unaskedStep,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
@@ -18,7 +20,7 @@ import { PageHeader, type WayBack } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { ICON_SIZES } from '../design-system/tokens';
-import { useCredoWords, usePageWords } from '../flow';
+import { useCredoWords, usePageWords, useStateWord } from '../flow';
 import type { TurnDepartment } from '../flowView';
 import { changed, draftOf, type FlowDraft, missing, over, sent } from '../flowEdit';
 import type { Refusal } from '../page';
@@ -89,6 +91,23 @@ function useProblem(
   };
 }
 
+/** What the save says of a list it puts out of use: a step that has its own (`limited`) named anew as where a
+ * give lands, whose list is asked no more. The list stays stored; none where nothing changes so. */
+function useGivenNote(
+  start: ClientFlowReply['flow'],
+  draft: FlowDraft,
+  limited: readonly string[],
+): string | null {
+  const { t, i18n } = useTranslation();
+  const stateWord = useStateWord();
+  const flow = sent(FLOW_KINDS, draft);
+  const step = unaskedStep(flow);
+  if (step === undefined || step === unaskedStep(start) || !limited.includes(step)) return null;
+  const key = step.slice('order/'.length);
+  const name = statusWord(flow, 'order', key, i18n.language as Language) ?? stateWord(key);
+  return t('flow.edit.givenLimited', { name });
+}
+
 /** The edit's boxes over the config as it was read: a draft that is the page's own, the save bar while something changed or the stored config is refused. */
 function FlowEdit({
   start,
@@ -98,9 +117,11 @@ function FlowEdit({
   departments,
   stockKept,
   keys,
+  limited,
   onSave,
   onUndo,
 }: {
+  limited: readonly string[];
   start: ClientFlowReply['flow'];
   refused: boolean;
   busy: boolean;
@@ -116,6 +137,7 @@ function FlowEdit({
   const [open, setOpen] = useState<string | null>(null);
   const [request, setRequest] = useState<{ row: string } | null>(null);
   const problem = useProblem(draft, languages);
+  const note = useGivenNote(start, draft, limited);
   const kinds = changed(FLOW_KINDS, start, draft);
   // A stored config the check refuses can be saved over, mended by the page, with nothing touched.
   const fields = kinds.length > 0 || !refused ? kinds : Object.keys(FLOW_KINDS);
@@ -138,6 +160,7 @@ function FlowEdit({
           stockKept={stockKept}
           keys={keys}
         />
+        {note !== null && <FormMessage kind="warning">{note}</FormMessage>}
         {fields.length > 0 && (
           <SaveBar
             fields={fields.map((kind) => t(`flow.kind.${kind}`, { defaultValue: kind }))}
@@ -179,10 +202,13 @@ export function FlowSetup({
   departments = [],
   stockKept = true,
   under,
+  limited = [],
   page,
   save,
   put,
 }: {
+  /** The steps with a list of who presses, for what a save says of one put out of use. */
+  limited?: readonly string[];
   head: { title: string; back?: WayBack; tag?: string | undefined };
   doc: ClientFlowReply;
   /** Each status's key beside its word, for the one who writes the file (the console). */
@@ -258,6 +284,7 @@ export function FlowSetup({
             departments={departments}
             stockKept={stockKept}
             keys={keys}
+            limited={limited}
             onSave={(flow) =>
               void record.save(() => save({ flow, version: drawn.version }), {
                 put,

@@ -125,5 +125,5 @@ export function useClientPresses({
     />
   );
 
-  return { under, sheet };
+  return { under, limited: Object.keys(doc.presses), sheet };
 }

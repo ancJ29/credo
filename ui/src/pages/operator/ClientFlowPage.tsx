@@ -32,6 +32,7 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
         doc={doc.flow}
         keys
         under={who.under}
+        limited={who.limited}
         page={{ onSignedOut }}
         save={(request) => api.setFlow(client.code, request)}
         put={(flow) => put({ ...doc, flow })}

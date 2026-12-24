@@ -231,6 +231,8 @@ export const en = {
       presses: 'Who may press',
       noDepartment: 'No department',
       pressStep: 'Who may press: there is no step {{step}}.',
+      pressGiven:
+        'Who may press: {{step}} is where a given order goes. List its departments under request/waiting.',
       pressDepartment: 'Who may press: there is no department “{{name}}” (step {{step}}).',
       peopleNotHeld:
         "The file holds no person's name. A step given to people alone is then the owner's alone.",
@@ -2007,6 +2009,8 @@ export const en = {
       colourOf: '{{name}}’s colour',
       newStatus: 'New step',
       newMark: 'New',
+      givenLimited:
+        '“{{name}}” has its own list of who may press. Once saved, that list is no longer used: choose again at this step.',
       nameMissing: 'Enter a name for the new step in “{{kind}}”.',
       nameTwice: 'The name “{{name}}” is used for two steps.',
       act: 'Button name',

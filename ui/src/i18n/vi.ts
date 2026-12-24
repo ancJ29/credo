@@ -230,6 +230,8 @@ export const vi: Dictionary = {
       presses: 'Ai được bấm',
       noDepartment: 'Không phòng ban nào',
       pressStep: 'Ai được bấm: không có bước {{step}}.',
+      pressGiven:
+        'Ai được bấm: {{step}} là bước đơn chuyển sang khi giao. Ghi phòng ban ở request/waiting.',
       pressDepartment: 'Ai được bấm: không có phòng ban “{{name}}” (bước {{step}}).',
       peopleNotHeld:
         'Tên người không đi theo tệp. Bước chỉ giao cho từng người thì chỉ chủ cửa hàng bấm được.',
@@ -1996,6 +1998,8 @@ export const vi: Dictionary = {
       colourOf: 'Màu của {{name}}',
       newStatus: 'Bước mới',
       newMark: 'Mới',
+      givenLimited:
+        '“{{name}}” đang chọn người bấm. Lưu rồi thì danh sách đó không còn dùng: chọn lại người bấm ở bước này.',
       nameMissing: 'Nhập tên cho bước mới trong “{{kind}}”.',
       nameTwice: 'Tên “{{name}}” dùng cho hai bước.',
       act: 'Tên nút',

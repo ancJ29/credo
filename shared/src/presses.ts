@@ -166,6 +166,14 @@ export function stepsAsked(flow: FlowConfig, press: Press): string[] {
   }
 }
 
+/** The step whose own list no press asks: the order's status the company named as where a give lands, since
+ * every press leading there asks the give's list (`request/waiting`). None for a company that named none, or
+ * named "confirmed", which the confirm still asks. */
+export const unaskedStep = (flow: FlowConfig): string | undefined => {
+  const given = givenAt(flow);
+  return given === undefined || given === 'confirmed' ? undefined : `order/${given}`;
+};
+
 /** Every step a company's statuses hold. */
 export const stepsOf = (flow: FlowConfig): Set<string> =>
   new Set(

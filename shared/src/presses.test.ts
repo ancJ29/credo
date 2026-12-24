@@ -20,6 +20,7 @@ import {
   stepsAsked,
   stepsOf,
   type PressWho,
+  unaskedStep,
   withKeptPeople,
 } from './presses';
 
@@ -189,6 +190,17 @@ describe('who may press each step', () => {
       'order/draft': list({ departments: [VAN], people: [AN], without: [TU, LAN] }),
       'order/fulfilled': list({ departments: [KHO] }),
     });
+  });
+
+  it('asks no list of its own for the step a give lands on, but for "confirmed"', () => {
+    const given = (key: string): FlowConfig => ({
+      kinds: { order: { statuses: [], moves: [], given: key } },
+      rules: [],
+    });
+
+    expect(unaskedStep(sentFlow)).toBe('order/on-the-way');
+    expect(unaskedStep(DEFAULT_FLOW)).toBeUndefined();
+    expect(unaskedStep(given('confirmed'))).toBeUndefined();
   });
 
   it('asks both lists of a confirm that gives, each step with no list asking the right', () => {
