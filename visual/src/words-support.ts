@@ -16,13 +16,13 @@ import { expect } from 'vitest';
 import { resolveDrawn, WALKS } from './walks';
 import { readWords } from './words';
 
-/** Whether a record has a note the page draws: a text that is not empty, never an array index. */
 /** A key with no words shows as the key: a dotted name that starts with a group, bar a file name. */
 const KEY = new RegExp(
   `(?<![A-Za-z_.])(${Object.keys(DICTIONARIES.en).join('|')})(?!\\.(?:xlsx|csv)\\b)(\\.[a-z][A-Za-z0-9_]*)+`,
 );
 export const showsKey = (line: string) => KEY.test(line);
 
+/** Whether a record has a note the page draws: a text that is not empty, never an array index. */
 const hasNote = (one: { extra: Record<string, unknown> }) =>
   typeof one.extra['note'] === 'string' && one.extra['note'] !== '';
 

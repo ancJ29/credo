@@ -46,11 +46,11 @@ const daysBack = (back: number) =>
   Array.from({ length: ORDER_LIST_DAYS }, (_, n) => addDays(DEMO_TODAY, -back - n));
 /** The first week's days: tomorrow's too, which a device a day ahead files orders under. */
 const TOMORROW = addDays(DEMO_TODAY, 1);
-/** A word at the start of a label, the star of a required field allowed after it. */
 /** The words a customer's and a product's option carries in its drop-down. */
 const customerName = (customer: { name: string }) => named(customer.name);
 const productName = (product: { name: string }) => named(product.name);
 
+/** A word at the start of a label, the star of a required field allowed after it. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const wordsVi = DICTIONARIES.vi;
 // The since line's words before its day, whatever day the page counts from.

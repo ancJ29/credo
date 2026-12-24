@@ -30,10 +30,10 @@ const NOTE_WRITTEN = 'Giao hàng buổi sáng, gọi trước khi đến.';
 const NEW_PHONE = '0903 111 999';
 /** The price typed on screens 16 and 17: the same as the walk's steps. */
 const NEW_PRICE = '175000';
-/** The customer typed on screens 19 and 21, the same as the walk's steps; screen 19 types the code
- * the list already holds. */
 /** The code the add makes for the customer typed with no code: the data set's last, KH-006, plus one. */
 const ADDED_CODE = 'KH-007';
+/** The customer typed on screens 19 and 21, the same as the walk's steps; screen 19 types the code
+ * the list already holds. */
 const ADDED_NAME = 'Cửa hàng Hải Âu';
 const ADDED_PHONE = '0903 555 123';
 

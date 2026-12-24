@@ -148,7 +148,7 @@ dropped when the operator console replaced it with `CREDO_OPERATOR_LINK`, and a 
 `undefined` and fails at some later assertion in another file.
 
 A comment names the constant, never its value: a doc comment that writes out a bound ("at most 40 characters") goes
-stale with nothing red. No doc comment stands directly above another (a file's first comment aside), since the upper one describes something else; a lint is to hold this and is still to be built. A part's description is written once, in its `entries.tsx` row; its doc comment says `See its gallery entry.` and writes no value. A part whose doc comment still copies its description gives the copy up in the piece that next changes it. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
+stale with nothing red. No doc comment stands directly above another (a file's first comment aside), since the upper one describes something else; `eslint.config.js`'s `credo/one-doc-comment` holds this. A part's description is written once, in its `entries.tsx` row; its doc comment says `See its gallery entry.` and writes no value. A part whose doc comment still copies its description gives the copy up in the piece that next changes it. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
 a file the product writes; it never holds a copy. Where TypeScript must keep under a bound a Go service declares, one TS constant holds it beside the service's client, and a test against the real service sends that many and one more.
 
 The review's worst instances are the shape to recognise. Each has since been given the one home named at the

@@ -4,13 +4,13 @@ import type { PlaceReading, Stamp } from './photoTypes';
 /** The credit OpenStreetMap asks for where its words are used. */
 export const OSM_CREDIT = '© OpenStreetMap';
 
-/** What the stamp is made of: the note and the driver it is for, the phone's clock when the picture reached the page,
- * how it was made, the place read for it (none read for a file's) and its words where a lookup gave them. `say` is
- * the app's `t`, in the driver's language. */
 /** The words a stamp says, by their keys in the dictionaries. */
 type StampKey =
   'stamp.head' | 'stamp.denied' | 'stamp.unavailable' | 'stamp.timeout' | 'stamp.file';
 
+/** What the stamp is made of: the note and the driver it is for, the phone's clock when the picture reached the page,
+ * how it was made, the place read for it (none read for a file's) and its words where a lookup gave them. `say` is
+ * the app's `t`, in the driver's language. */
 export type StampInput = {
   say: (key: StampKey, values?: Record<string, string>) => string;
   number: string;

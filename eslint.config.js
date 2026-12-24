@@ -73,9 +73,35 @@ const OWN_PART_RULES = [
   },
 ];
 
+// No doc comment stands directly above another (code.md C1): the upper one describes something else. A file's first
+// comment, its header, may stand above the first declaration's own.
+const oneDocComment = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const { sourceCode } = context;
+    const isDoc = (comment) => comment.type === 'Block' && comment.value.startsWith('*');
+    return {
+      Program() {
+        const comments = sourceCode.getAllComments();
+        comments.forEach((upper, index) => {
+          const lower = comments[index + 1];
+          if (index === 0 || !lower || !isDoc(upper) || !isDoc(lower)) return;
+          if (sourceCode.text.slice(upper.range[1], lower.range[0]).trim() !== '') return;
+          context.report({
+            loc: upper.loc,
+            message:
+              'A doc comment stands directly above another: move this one to what it describes, or join the two.',
+          });
+        });
+      },
+    };
+  },
+};
+
 // A component draws only its own stylesheet (`./<its name>.module.css`): another part's look is not borrowed, it is drawn as that part.
 const credo = {
   rules: {
+    'one-doc-comment': oneDocComment,
     'own-stylesheet': {
       meta: { type: 'problem', schema: [] },
       create(context) {
@@ -206,6 +232,7 @@ export default defineConfig(
     },
   },
   { files: ['**/*.{js,mjs}'], extends: [tseslint.configs.disableTypeChecked] },
+  { plugins: { credo }, rules: { 'credo/one-doc-comment': 'error' } },
   ...LEVELS.map(({ level, above }) => ({
     files: [`ui/src/components/${level}/*.{ts,tsx}`],
     ignores: ['**/*.test.{ts,tsx}'],
@@ -249,7 +276,6 @@ export default defineConfig(
   {
     files: ['ui/src/components/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
-    plugins: { credo },
     rules: { 'credo/own-stylesheet': 'error' },
   },
   // A part of the app (`parts/`) is drawn by a screen, so it never imports a screen.
