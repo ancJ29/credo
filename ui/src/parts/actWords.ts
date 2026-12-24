@@ -63,6 +63,7 @@ const BY = {
   'order.setup': 'history.by.orderSetup',
   'delivery.setup': 'history.by.deliverySetup',
   'flow.setup': 'history.by.flowSetup',
+  'flow.presses': 'history.by.flowPresses',
   'config.save': 'history.by.configSave',
   'config.picture': 'history.by.configPicture',
 } as const;
@@ -141,6 +142,7 @@ export const KIND: Record<OwnAction, ActKind> = {
   'order.setup': 'setting',
   'delivery.setup': 'setting',
   'flow.setup': 'setting',
+  'flow.presses': 'setting',
   'config.save': 'setting',
   'config.picture': 'setting',
 };

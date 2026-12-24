@@ -10,7 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import { forbidden, parse } from '../errors';
 import { copyNow } from '../records/copies';
 import { registerCopy } from './copies';
-import { entryOf, guarded, rootOnly } from '../guard';
+import { entryOf, guarded, rootOnly, whoOf } from '../guard';
 import { readListSetup, saveListSetup } from '../records/list-setup';
 import { groupIsShown } from '../records/settings-shown';
 import { type OperatorDeps, registerClientSetting } from './client-setting';
@@ -39,7 +39,9 @@ const LISTS = {
  * group (Customers, Products). Everybody else gets the definitions in the copy `list-fields`. */
 export function registerListSetupRoutes(app: FastifyInstance, { build }: { build: string }) {
   // The copy alone, for a reader that is not the app; the app's own is the minute's call.
-  registerCopy(app, 'list-fields', (request) => copyNow(request.storage, 'list-fields', build));
+  registerCopy(app, 'list-fields', (request) =>
+    copyNow(request.storage, 'list-fields', build, undefined, whoOf(request).employeeId),
+  );
 
   for (const list of Object.keys(LISTS) as SetupList[]) {
     const { route, own } = LISTS[list];

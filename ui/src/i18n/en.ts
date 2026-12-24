@@ -1209,6 +1209,7 @@ export const en = {
       orderSetup: 'Save order code format',
       deliverySetup: 'Save delivery note code format',
       flowSetup: 'Save statuses and rules',
+      flowPresses: 'Save who may press',
       configSave: 'Save company settings',
       configPicture: 'Save image',
     },

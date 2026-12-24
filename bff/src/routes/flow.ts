@@ -3,11 +3,14 @@ import {
   clientFlowRoute,
   ROUTES,
   saveClientFlowRequestSchema,
+  savePressesRequestSchema,
+  stepsOf,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
-import { conflict, forbidden, parse } from '../errors';
+import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, rootOnly } from '../guard';
 import { readFlowHeld, writeFlow } from '../records/flow';
+import { readPresses, writePresses } from '../records/presses';
 import { groupIsShown } from '../records/settings-shown';
 import { type OperatorDeps, registerClientSetting } from './client-setting';
 
@@ -49,6 +52,42 @@ export function registerFlowSetupRoutes(app: FastifyInstance) {
       }
       const now = await readFlowHeld(request.storage);
       entry.saved(was.flow, now.flow);
+      return now;
+    },
+  );
+}
+
+/** Who presses each step, as the company's root reads and saves it: the root's alone and only while credo
+ * shows the section "Statuses and rules", over the version (a 409 holding the lists now) and an act of its
+ * own in the log. A step the company's statuses do not hold is a 400, unless its list was stored already
+ * (a status taken off since keeps its list). */
+export function registerPressesRoutes(app: FastifyInstance) {
+  app.get(ROUTES.flowPresses, guarded(rootOnly), async (request) => {
+    if (!(await groupIsShown(request.storage, 'flow'))) throw forbidden();
+    return await readPresses(request.storage);
+  });
+
+  app.put(
+    ROUTES.flowPresses,
+    guarded(rootOnly, { audit: 'flow.presses', target: 'setup' }),
+    async (request) => {
+      const entry = entryOf(request);
+      if (!(await groupIsShown(request.storage, 'flow'))) throw forbidden();
+      const body = parse(savePressesRequestSchema, request.body);
+      const was = await readPresses(request.storage);
+      if (was.version !== body.version) throw conflict(was);
+      const steps = stepsOf((await readFlowHeld(request.storage)).flow);
+      const unknown = Object.keys(body.presses).find(
+        (step) => !steps.has(step) && !Object.hasOwn(was.presses, step),
+      );
+      if (unknown !== undefined) {
+        throw new HttpError(400, 'Bad request', { details: `${unknown}: a step of the company` });
+      }
+      if ((await writePresses(request.storage, body.presses, body.version)) === 'moved') {
+        throw conflict(await readPresses(request.storage));
+      }
+      const now = await readPresses(request.storage);
+      entry.saved(was.presses, now.presses);
       return now;
     },
   );

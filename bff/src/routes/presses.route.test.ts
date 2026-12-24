@@ -1,0 +1,162 @@
+import {
+  type ActivityEntry,
+  COPIES_ROUTE,
+  copyRoute,
+  type Presses,
+  pressesDocSchema,
+  ROUTES,
+  STARTING_SHOWN,
+} from '@credo/shared';
+import { DEMO_WAREHOUSE } from '@credo/shared/demo';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId, newVersion } from '../ids';
+import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { logTo, ordersTenant } from '../../tests/orders';
+import { partOf, putPart } from '../../tests/settings';
+
+let cs: RunningCStorage;
+beforeAll(async () => {
+  cs = await startCStorage(inject('cStorageBinary'));
+});
+afterAll(async () => {
+  await cs.stop();
+});
+
+const ROUTE = ROUTES.flowPresses;
+const [KHO, TU, LAN] = [newId(), newId(), newId()];
+const list = (people: string[] = [], without: string[] = []) => ({
+  departments: [KHO],
+  people,
+  without,
+});
+
+async function tenant(logged: ActivityEntry[] = []) {
+  const w = await ordersTenant(cs, { activity: logTo(logged) });
+  const save = (presses: unknown, version: string | null, call = w.t.rootCall) =>
+    call.send('PUT', ROUTE, { presses, version });
+  const read = async () => pressesDocSchema.parse((await w.t.rootCall.get(ROUTE)).json());
+  /** The list-fields copy as a person is sent it, by each of its two roads. */
+  const copies = async (call: typeof w.office.call) => {
+    const one = (await call.get(copyRoute('list-fields'))).json<{ data: { presses?: Presses } }>();
+    const asked = (
+      await call.send('POST', COPIES_ROUTE, { held: { 'list-fields': newVersion() } })
+    ).json<{ moved: { 'list-fields': { data: { presses?: Presses } } } }>();
+    return [one.data, asked.moved['list-fields'].data];
+  };
+  return { w, save, read, copies };
+}
+
+describe('Who presses each step, saved and served', () => {
+  it('reads none for a company that saved none, and its copy holds no list', async () => {
+    const { w, read, copies } = await tenant();
+
+    expect(await read()).toEqual({ presses: {}, version: null });
+    for (const data of await copies(w.office.call)) expect(data).not.toHaveProperty('presses');
+  });
+
+  it('saves the lists over the version read, logs them before and after, and leaves the statuses alone', async () => {
+    const logged: ActivityEntry[] = [];
+    const { w, save, read } = await tenant(logged);
+    const presses = { 'order/draft': list([TU]) };
+
+    const reply = await save(presses, null);
+
+    expect(reply.statusCode).toBe(200);
+    const doc = pressesDocSchema.parse(reply.json());
+    expect(doc.presses).toEqual(presses);
+    expect(await read()).toEqual(doc);
+    expect(await partOf(w.t.client, w.t.id, 'flow')).toBeUndefined();
+    expect(logged.filter(({ action }) => action === 'flow.presses')).toMatchObject([
+      { memo: { outcome: 'saved', before: {}, after: presses } },
+    ]);
+  });
+
+  it('answers 409 with the lists now to a save over an older version, writing nothing', async () => {
+    const { save, read } = await tenant();
+    const first = pressesDocSchema.parse((await save({ 'order/draft': list() }, null)).json());
+
+    const late = await save({}, null);
+
+    expect(late.statusCode).toBe(409);
+    expect(late.json<{ current: unknown }>().current).toEqual(first);
+    expect(await read()).toEqual(first);
+  });
+
+  it('refuses a step the company’s statuses do not hold, 400, but keeps one stored already', async () => {
+    const { w, save, read } = await tenant();
+    const unknown = await save({ 'order/prepared': list() }, null);
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json<{ details: string }>().details).toContain('order/prepared');
+    expect((await save({ 'bill/draft': list() }, null)).statusCode).toBe(400);
+    expect(await read()).toEqual({ presses: {}, version: null });
+
+    await putPart(w.t.client, w.t.id, 'flow', DEMO_WAREHOUSE);
+    const held = pressesDocSchema.parse((await save({ 'order/prepared': list() }, null)).json());
+    // the status taken off since: its stored list stays
+    await putPart(w.t.client, w.t.id, 'flow', { kinds: {}, rules: [] });
+    const kept = { ...held.presses, 'order/draft': list() };
+    expect((await save(kept, held.version)).statusCode).toBe(200);
+    expect((await read()).presses).toEqual(kept);
+  });
+
+  it('is the owner’s alone, and refused while the section is not shown', async () => {
+    const { w, save } = await tenant();
+    expect((await w.office.call.get(ROUTE)).statusCode).toBe(403);
+    expect((await save({}, null, w.office.call)).statusCode).toBe(403);
+
+    await putPart(w.t.client, w.t.id, 'settings-shown', { ...STARTING_SHOWN });
+    expect((await w.t.rootCall.get(ROUTE)).statusCode).toBe(403);
+    expect((await save({}, null)).statusCode).toBe(403);
+    expect(await partOf(w.t.client, w.t.id, 'presses')).toBeUndefined();
+  });
+
+  it('answers 409 to a save that another’s landed under, between the read and the write', async () => {
+    let racing = false;
+    const w = await ordersTenant(cs, {
+      wrap: (client) => ({
+        ...client,
+        async putRecord(key, data, ifTag) {
+          if (racing && key.endsWith('.settings')) {
+            racing = false;
+            await putPart(client, key.split('.')[1], 'presses', { 'order/draft': list() });
+          }
+          return await client.putRecord(key, data, ifTag);
+        },
+      }),
+    });
+    racing = true;
+
+    const reply = await w.t.rootCall.send('PUT', ROUTE, { presses: {}, version: null });
+
+    expect(reply.statusCode).toBe(409);
+    expect(reply.json<{ current: { presses: Presses } }>().current.presses).toEqual({
+      'order/draft': list(),
+    });
+  });
+
+  it('sends a device, of those left out of a department, its own person alone, by both roads of the copy', async () => {
+    const { w, save, copies } = await tenant();
+    const { id } = w.office.employee;
+    await save({ 'order/draft': list([], [id, LAN]), 'order/cancelled': list([], [LAN]) }, null);
+
+    for (const [call, own] of [
+      [w.office.call, [id]],
+      [w.viewer.call, []],
+      [w.t.rootCall, []],
+    ] as const) {
+      for (const data of await copies(call)) {
+        expect(data.presses!['order/draft'].without).toEqual(own);
+        expect(data.presses!['order/cancelled'].without).toEqual([]);
+        expect(data.presses!['order/draft'].departments).toEqual([KHO]);
+      }
+    }
+  });
+
+  it('sends no list once the last one is saved away', async () => {
+    const { w, save, copies } = await tenant();
+    const first = pressesDocSchema.parse((await save({ 'order/draft': list() }, null)).json());
+    await save({}, first.version);
+
+    for (const data of await copies(w.office.call)) expect(data).not.toHaveProperty('presses');
+  });
+});

@@ -568,6 +568,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/deliveries/:id/photo (GET, HEAD)',
         '│   └── -address (POST)',
         '├── /api/flow-setup (GET, HEAD, PUT)',
+        '│   └── /presses (GET, HEAD, PUT)',
         '├── /api/first-setup (POST)',
         '│   └── /quiet (POST)',
         '├── /api/employees (POST)',

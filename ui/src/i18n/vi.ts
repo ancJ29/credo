@@ -1205,6 +1205,7 @@ export const vi: Dictionary = {
       orderSetup: 'Lưu mã đơn hàng',
       deliverySetup: 'Lưu mã phiếu giao hàng',
       flowSetup: 'Lưu trạng thái và quy tắc',
+      flowPresses: 'Lưu ai được bấm',
       configSave: 'Lưu cài đặt',
       configPicture: 'Lưu hình ảnh',
     },

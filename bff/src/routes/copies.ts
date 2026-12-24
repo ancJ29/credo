@@ -99,6 +99,7 @@ export function registerCopies(app: FastifyInstance, { build }: { build: string 
         priceSightOf(who),
         (name) => copySentTo(name, who),
         personalSentTo(who),
+        who.employeeId,
       );
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');

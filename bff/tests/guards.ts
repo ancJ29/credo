@@ -49,6 +49,8 @@ export const GUARDS: Record<string, Rule> = {
   'PUT /api/delivery-setup': 'root',
   'GET /api/flow-setup': 'root',
   'PUT /api/flow-setup': 'root',
+  'GET /api/flow-setup/presses': 'root',
+  'PUT /api/flow-setup/presses': 'root',
   'POST /api/employees/import': 'root',
   'POST /api/first-setup': 'root',
   'POST /api/first-setup/quiet': 'root',

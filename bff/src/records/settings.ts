@@ -4,6 +4,7 @@ import {
   firstSetupPartSchema,
   flowConfigSchema,
   listSetupSchema,
+  pressesSchema,
   recordKeys,
   settingsShownSchema,
   signInMethodsSchema,
@@ -54,6 +55,7 @@ const PARTS = {
     fault: 'the groups shown do not parse',
   },
   flow: { schema: storedOf(flowConfigSchema), fault: 'the statuses and rules do not parse' },
+  presses: { schema: storedOf(pressesSchema), fault: 'who presses does not parse' },
   'first-setup': {
     schema: storedOf(firstSetupPartSchema),
     fault: 'the first setup does not parse',

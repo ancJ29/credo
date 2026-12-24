@@ -79,6 +79,7 @@ export const ACTIONS = {
   'order.setup': 'order code format saved',
   'delivery.setup': 'delivery request code format saved',
   'flow.setup': 'statuses and rules saved',
+  'flow.presses': 'who presses each step saved',
   'config.save': 'settings saved',
   'config.picture': 'picture saved',
   'client.create': 'client made',
@@ -565,6 +566,7 @@ export const OWN_ACTIONS = [
   'order.setup',
   'delivery.setup',
   'flow.setup',
+  'flow.presses',
   'config.save',
   'config.picture',
 ] as const satisfies readonly ActionId[];

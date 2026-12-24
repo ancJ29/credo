@@ -1,0 +1,26 @@
+info:
+  name: Save who presses each step
+  type: http
+  seq: 14
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/flow-setup/presses"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "presses": {{presses}}, "version": {{pressesVersion}} }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Send "Who presses each step" first: it keeps the lists and their version, and this request sends them back.
+  The root's alone, while the section "Statuses and rules" is shown. A step the company's statuses do not hold is a 400, unless its list was stored already. A version that has moved is a 409 holding the lists as they are now.

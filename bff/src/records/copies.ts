@@ -32,7 +32,12 @@ type SetupOf = () => Promise<Awaited<ReturnType<typeof readSetup>>>;
 type Versioned = {
   names: (tenantId: string) => string[];
   version: (tags: string[], build: string, setup: SetupOf) => string | Promise<string>;
-  data: (storage: TenantStorage, tags: string[], setup: SetupOf) => Promise<object>;
+  data: (
+    storage: TenantStorage,
+    tags: string[],
+    setup: SetupOf,
+    reader: string | null,
+  ) => Promise<object>;
   /** Whether the list holds money, so that its version tells who is sent every price from who is not. */
   priced?: true;
   /** Whether the list holds people's personal items, so that its version tells who is sent them from who is not. */
@@ -63,12 +68,13 @@ const STAFF: Versioned = {
   },
 };
 /** The own fields of the lists, for everybody who signs in: made from the settings record alone, so its
- * version is that record's tag (a colour saved sends it again, a few KB) and its data one read of it.
+ * version is that record's tag (a colour saved sends it again, a few KB) and its data one read of it; the
+ * lists of who presses are read for `reader`, the person asking.
  * A part that does not parse fails this copy alone. */
 const LIST_FIELDS: Versioned = {
   names: (tenantId) => [recordKeys.tenant(tenantId).settings],
   version: ([tag]) => tag,
-  data: async (storage) => await readListFields(storage),
+  data: async (storage, _tags, _setup, reader) => await readListFields(storage, reader),
 };
 const WHOLE = {
   staff: STAFF,
@@ -135,11 +141,15 @@ export async function copyNow(
   name: CopyName,
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
+  reader: string | null = null,
 ) {
   const { names, version, data } = versionedOf(name);
   const setup = setupOnce(storage, handed);
   const tags = await storage.tags(names(storage.tenantId));
-  return { version: await version(tags, build, setup), data: () => data(storage, tags, setup) };
+  return {
+    version: await version(tags, build, setup),
+    data: () => data(storage, tags, setup, reader),
+  };
 }
 
 /** The most text of copies one answer holds: what a Lambda may send is 6 MB, and the text is sealed and
@@ -160,6 +170,7 @@ export async function movedOf(
   sight: PriceSight = 'prices',
   sentTo: SentTo = EVERYBODY,
   personalSent = true,
+  reader: string | null = null,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
@@ -198,7 +209,7 @@ export async function movedOf(
             version: told.version,
             // A copy kept from the person is read as empty: no list is read for it.
             data: async () =>
-              told.withheld ? WITHHELD_DATA : await versioned.data(storage, tags, setup),
+              told.withheld ? WITHHELD_DATA : await versioned.data(storage, tags, setup, reader),
           },
         ];
   });
