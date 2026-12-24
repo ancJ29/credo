@@ -355,6 +355,8 @@ describe('PageHeader', () => {
 
       const chip = document.querySelector('[data-status="inactive"]')!;
       expect(document.querySelectorAll('[data-status="inactive"]')).toHaveLength(1);
+      // the line is a paragraph, which holds no block: the chip is a span
+      expect(chip.tagName).toBe('SPAN');
       expect(chip.parentElement!.textContent).toContain('Sales · Driver');
       expect(chip.parentElement).not.toBe(
         screen.getByRole('heading', { name: 'Bob Smith' }).parentElement,

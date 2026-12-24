@@ -61,7 +61,9 @@ export function StatusBadge({
     (stepColour === undefined ? undefined : flowTone(stepColour)) ??
     flowTone(known ? STATUS_COLOUR[status] : 'hue-1')!;
   return (
+    // A span, so it may stand in a line of words (a record's head on a phone, a paragraph) as in a row.
     <Badge
+      component="span"
       tt="none"
       leftSection={
         stepIcon === undefined
