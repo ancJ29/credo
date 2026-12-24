@@ -1,5 +1,5 @@
 import { type Language } from '@credo/shared';
-import { Group, Stack, Text } from '@mantine/core';
+import { Box, Divider, Group, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ import { Tag } from '../../components/atoms/Tag';
 import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { IconAction } from '../../components/atoms/IconAction';
-import { Panel } from '../../components/organisms/Panel';
+import { MenuGroup } from '../../components/atoms/MenuGroup';
 import { PageShell } from '../../parts/PageShell';
 import { PullMark } from '../../components/atoms/PullMark';
 import { usePhone } from '../../usePhone';
@@ -174,25 +174,30 @@ function Report({
           {t(found.kind === 'storage' ? 'services.storageDown' : 'services.bffDown')}
         </FormMessage>
       )}
-      <Stack gap="sm">
-        {rows.map((row) => (
-          <Panel key={row.id} label={t(NAME[row.id])}>
-            <Group justify="space-between" align="flex-start" wrap="nowrap">
-              <Text {...TYPE.bodyStrong}>{t(NAME[row.id])}</Text>
-              {row.state !== 'answers' && (
-                <Tag meaning={TONE[row.state]}>{t(STATE[row.state])}</Tag>
-              )}
-            </Group>
-            <Group gap="md">
-              <Text size="sm">
-                {t('services.build')}: <code>{shortBuild(row.build)}</code>
-              </Text>
-              {row.odd && <Tag meaning="warning">{t('services.differs')}</Tag>}
-              {row.ms !== null && <Text size="sm">{t('services.time', { ms: row.ms })}</Text>}
-            </Group>
-          </Panel>
+      <MenuGroup>
+        {rows.map((row, at) => (
+          <div key={row.id}>
+            {at > 0 && <Divider />}
+            <Box px="md" py="sm" role="group" aria-label={t(NAME[row.id])}>
+              <Group justify="space-between" align="flex-start" wrap="nowrap">
+                <Text {...TYPE.bodyStrong}>{t(NAME[row.id])}</Text>
+                {row.state !== 'answers' && (
+                  <Tag meaning={TONE[row.state]}>{t(STATE[row.state])}</Tag>
+                )}
+              </Group>
+              <Group gap="md">
+                <Text {...TYPE.caption}>
+                  {t('services.build')}: <code>{shortBuild(row.build)}</code>
+                </Text>
+                {row.odd && <Tag meaning="warning">{t('services.differs')}</Tag>}
+                {row.ms !== null && (
+                  <Text {...TYPE.caption}>{t('services.time', { ms: row.ms })}</Text>
+                )}
+              </Group>
+            </Box>
+          </div>
         ))}
-      </Stack>
+      </MenuGroup>
       {ok && (
         <Text {...TYPE.caption}>
           {t('services.checkedAt', { time: timeOf(ok.checkedAt, language) })}
