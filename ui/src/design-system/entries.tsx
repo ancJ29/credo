@@ -108,13 +108,13 @@ import {
   IconPreviewStates,
   IdentityFieldsStates,
   PictureFieldStates,
-  DaySheetStates,
   FormPageStates,
   ImportPageStates,
   ListPageStates,
   MenuPageStates,
-  PhonePageStates,
 } from './Pages';
+import { DaySheetStates } from './DayCloseStates';
+import { PhonePageStates } from './DriverPageStates';
 import { FlowEditorStates } from './FlowEditorStates';
 import { FlowViewStates } from './FlowViewStates';
 import { ProductStockStates } from './ProductStockStates';
@@ -1255,19 +1255,23 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The phone page',
     description:
-      'The driver’s phone page, drawn at a phone’s width from parts only: the day’s requests as cards that each open a request, then one request with its customer, goods and money to collect, the photo before it is sent, delivered, a send that failed and cancelled by the office.',
+      'The driver’s one delivery on a phone, drawn from the app’s own parts: the head, the customer with the call and the map, the money to collect, the goods and the bar at the foot, waiting, with the photo taken, delivered, a send that failed and cancelled by the office.',
     drawnFrom: [
-      'PageHeader',
-      'PageShell',
-      'Panel',
-      'RecordLines',
-      'PhoneText',
-      'DataTable',
-      'StatusBadge',
-      'FormMessage',
-      'ActionButton',
-      'SectionCard',
+      'IconAction',
       'PersonName',
+      'TitleRow',
+      'PageShell',
+      'StatusBadge',
+      'CustomerBox',
+      'AmountBox',
+      'LineRows',
+      'HeldPhotos',
+      'OpenPress',
+      'ChoiceCard',
+      'ToneBox',
+      'BottomBar',
+      'BarPress',
+      'ActionButton',
     ],
     useWhen: [
       'You are about to build a page a person reads on a phone, outdoors, with a thumb.',
@@ -1280,8 +1284,8 @@ export const ENTRIES: Entry[] = [
     instead: 'The page base',
     mustHave: [
       'The phone’s width: the page is drawn at 390 px, in a frame whose breakpoints are the phone’s.',
-      'One main press a state, under what it acts on, the other under it.',
-      'The money to collect in bold under the goods.',
+      'One main press a state, in the bar at the foot.',
+      'The money to collect above the goods.',
       'Every press at least 44 × 44 px, as the theme makes every press below 1200.',
     ],
     states: PhonePageStates,
@@ -1291,20 +1295,20 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The day sheet',
     description:
-      'The office’s day sheet, drawn from parts only: the day’s drivers each in a titled panel with what to bring back and the way into their day, one driver’s day with the cash field and the close asked once in its own block, and the closed day; on a phone the head is the card and the delivered and the waiting are folded rows with their sums, the cash and the close open, a closed day’s figures read as fields.',
+      'The office’s day, drawn from the app’s own parts: the day’s drivers each a card with the way into their close and their notes, one driver’s day with the money card, the delivered and the waiting and the close asked in its window, and the closed day; on a phone the close stands in the bar at the foot.',
     drawnFrom: [
       'PageHeader',
       'PageShell',
-      'Panel',
-      'SectionCard',
-      'GroupedList',
-      'DetailField',
-      'Fields',
-      'DataTable',
-      'ActionRow',
-      'ActionButton',
+      'CardFrame',
       'StatusBadge',
       'FormMessage',
+      'ActionButton',
+      'BottomBar',
+      'BarPress',
+      'Dialog',
+      'ToneFrame',
+      'DataTable',
+      'NoteMark',
     ],
     useWhen: [
       'You are about to build a page that gathers a day’s money by driver.',
@@ -1316,10 +1320,10 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'The list page',
     mustHave: [
-      'The day under the title or in its field.',
-      'A titled Panel a block: a driver, or a part of the day.',
-      'Totals at the right, through DataTable.',
-      'The close asked once, in its own block.',
+      'The day under the title or in its box.',
+      'A card a driver on the list, a card a part on one driver’s day.',
+      'The sum to collect over the cash and the gap under it.',
+      'The close asked once, in its own window.',
     ],
     states: DaySheetStates,
   },
@@ -1458,6 +1462,10 @@ export const ENTRIES: Entry[] = [
     description:
       'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
     drawnFrom: [
+      'ActionMenu',
+      'BackLink',
+      'MoveRow',
+      'StatusBadge',
       'SettingSwitch',
       'PageShell',
       'RecordActs',
@@ -1517,6 +1525,7 @@ export const ENTRIES: Entry[] = [
     description:
       'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a colour that is none of the six palettes shows a tag naming it the company’s own.',
     drawnFrom: [
+      'TickList',
       'SettingSwitch',
       'PageHeader',
       'MenuGroup',

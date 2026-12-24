@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hideByWidthNow } from '../../tests/width';
+import { atWidth, hideByWidthNow } from '../../tests/width';
 import { DICTIONARIES, LANGUAGE_NAMES } from '../i18n';
 import { ENTRIES } from './entries';
 import { GUIDELINE } from './guideline';
@@ -915,6 +915,7 @@ describe('Gallery', () => {
     expect(none.getByText(en.ownPasskeys.none)).toBeDefined();
     expect(none.queryByRole('table')).toBeNull();
     // On a phone the title row's "+" stays beside the state's own add.
+    atWidth('phone');
     for (const add of none.getAllByRole('link', { name: en.ownPasskey.submit }))
       expect(add.getAttribute('href')).toBe('/passkey');
     // 6. The root's passkeys line on the Sign-in tab, then its confirm, pressed open, at a PC's width.
