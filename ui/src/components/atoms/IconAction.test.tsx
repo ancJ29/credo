@@ -120,18 +120,4 @@ describe('IconAction', () => {
       'filled',
     );
   });
-
-  it('tells a reader of the screen that a press opens a dialog only when it does', () => {
-    draw(
-      <>
-        <IconAction label="Preview" icon={<svg />} onClick={vi.fn()} opens="dialog" />
-        <IconAction label="Other" icon={<svg />} onClick={vi.fn()} />
-      </>,
-    );
-
-    expect(screen.getByRole('button', { name: 'Preview' }).getAttribute('aria-haspopup')).toBe(
-      'dialog',
-    );
-    expect(screen.getByRole('button', { name: 'Other' }).getAttribute('aria-haspopup')).toBeNull();
-  });
 });

@@ -34,7 +34,12 @@ describe('the box a map link is pasted in', () => {
     draw(<Boxed />);
 
     expect(screen.queryByRole('textbox')).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.places.addLink }));
+    const add = screen.getByRole('button', { name: words.places.addLink });
+    // the plus is the button's icon, not a typed "+"
+    expect(add.querySelector('svg')).not.toBeNull();
+    expect(add.textContent).toBe(words.places.addLink);
+    expect(words.places.addLink.startsWith('+')).toBe(false);
+    await user.click(add);
 
     const box = screen.getByRole('textbox', { name: words.places.link });
     await vi.waitFor(() => expect(document.activeElement).toBe(box));

@@ -41,10 +41,6 @@ export const TERMS: Term[] = [
       { at: 'orders.customer', why: "an order's customer, its column" },
       { at: 'orders.barAllCustomer', why: "an order's customer, the filter's word for every one" },
       {
-        at: 'orders.placeNone',
-        why: "a company's own customer, said where the address pick has none saved",
-      },
-      {
         at: 'orders.walkInLine',
         why: "a company's own customer list, said of a walk-in buyer who is not on it",
       },

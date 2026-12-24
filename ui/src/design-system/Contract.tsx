@@ -58,7 +58,6 @@ import { RowList } from '../components/organisms/RowList';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyCard, CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
-import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { TableScroll } from '../components/atoms/TableScroll';
 import { PageState } from '../components/organisms/PageState';
@@ -465,26 +464,20 @@ function DataTableSample({ state: { name } }: { state: PartState }) {
 /** A table with a total line, and one whose name opens a page. */
 export const DataTableStates = platesOf('DataTable', (state) => <DataTableSample state={state} />);
 
-/** A panel at each of its states, drawn by the part itself: with a title over a field, and with no title over a line. */
+/** A panel at each of its states, drawn by the part itself: unnamed and named, over a line. */
 function PanelSample({ state: { name } }: { state: PartState }) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   return (
     <Stack w={474} maw="100%">
-      {name === 'With a title' ? (
-        <Panel title={t('settings.basics')}>
-          <DetailField label={t('staff.colName')} value={words.shop} />
-        </Panel>
-      ) : (
-        <Panel label={name === 'Named' ? t('services.storage') : undefined}>
-          <Text>{words.changesKept}</Text>
-        </Panel>
-      )}
+      <Panel label={name === 'Named' ? t('services.storage') : undefined}>
+        <Text>{words.changesKept}</Text>
+      </Panel>
     </Stack>
   );
 }
 
-/** A panel with a title, one with none, and one named by its label. */
+/** A panel with no name, and one named by its label. */
 export const PanelStates = platesOf('Panel', (state) => <PanelSample state={state} />);
 
 /** A menu row at each of its states, drawn by the part itself: a way on to an address, and an act with no icon or arrow. */

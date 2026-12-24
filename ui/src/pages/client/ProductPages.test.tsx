@@ -761,7 +761,7 @@ describe('a product’s stock, counted on a phone', () => {
     ).toBeNull();
     const lines = stockRows();
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('đếm được 10 (+10)');
+    expect(lines[0]).toContain('Đếm được 10 (+10)');
     expect(drawn.api.countStock).toHaveBeenCalledWith(second.id, {
       counted: 10_000,
       version: '',
@@ -822,7 +822,7 @@ describe('a product’s stock, counted on a phone', () => {
     await user.click(screen.getByRole('button', { name: stock.receiveSave }));
 
     await waitFor(() => expect(figures()).toEqual([`10 ${unit}`, `0 ${unit}`]));
-    expect(stockRows()[0]).toContain('nhập hàng 10, trong kho còn 10');
+    expect(stockRows()[0]).toContain('Nhập hàng 10, trong kho còn 10');
     expect(drawn.api.receiveStock).toHaveBeenCalledWith(second.id, {
       received: 10_000,
       version: '',

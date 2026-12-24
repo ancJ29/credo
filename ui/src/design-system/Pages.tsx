@@ -1,25 +1,18 @@
 import {
-  Checkbox,
-  ColorInput,
   FileInput,
   Group,
-  Image,
   Paper,
-  NumberInput,
-  Radio,
   Select,
   Stack,
-  Switch,
   Text,
   Textarea,
   TextInput,
-  Title,
+  Box,
 } from '@mantine/core';
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
   IconBuildingStore,
   IconFingerprint,
-  IconLanguage,
   IconKey,
   IconLockOpen,
   IconLogin,
@@ -30,7 +23,6 @@ import {
   IconQrcode,
   IconSend,
   IconTrash,
-  IconTruck,
   IconUser,
 } from '@tabler/icons-react';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -50,10 +42,6 @@ import {
   ALL_SHOWN,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { deliveriesAddress } from '../parts/DayDeliveries';
-import { MOST_DAYS } from '../copies';
-import { lineParts } from '../lineParts';
-import { DaysBox } from '../parts/DaysBox';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { AddAct } from '../components/molecules/AddAct';
 import { QuickActs, type QuickAct } from '../components/atoms/QuickActs';
@@ -69,7 +57,6 @@ import type { PageProps } from '../page';
 import { type Draft, draftOf } from '../profileDraft';
 import { makeQueryClient } from '../queries';
 import { usePhone } from '../usePhone';
-import { useDisclosure } from '@mantine/hooks';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { MenuRow } from '../components/atoms/MenuRow';
@@ -78,7 +65,6 @@ import { ActionRow } from '../components/atoms/ActionRow';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
-import { GroupedList } from '../components/molecules/GroupedList';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { PageHeader } from '../components/organisms/PageHeader';
@@ -87,7 +73,6 @@ import { SaveBar } from '../components/organisms/SaveBar';
 import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { shownDay } from '../day';
-import { LANGUAGE_NAMES } from '../i18n';
 import { cellsOf, type ListKind, type Shown, textIn } from '../listSheet';
 import { priceOf, useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
@@ -96,33 +81,37 @@ import { KindRecords } from '../parts/KindRecords';
 import { kindTable } from '../parts/kindTable';
 import { drawnColumns } from '../listColumns';
 import { PasskeyList } from '../parts/PasskeyList';
-import { BrandingPreview, PreviewAct, PreviewSheet } from '../parts/BrandingPreview';
 import { BrandPreview } from '../parts/BrandPreview';
 import { IconPreview } from '../parts/IconPreview';
 import { IdentityFields } from '../parts/IdentityFields';
 import { PictureField } from '../parts/PictureField';
-import { DetailColumns, FieldPair } from '../parts/DetailCards';
+import { FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
+import { OrderSample } from './OrderPhoneSample';
+import { DAY, NUMBER, totalOf } from './noteSample';
+import { Settings } from '../parts/Settings';
 import { CustomerForm } from '../parts/CustomerForm';
 import { ListSettings } from '../parts/ListSettings';
 import { ProductForm } from '../parts/ProductForm';
 import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
-import { CancelPanel, CustomerBlock, LinesTable, MovePanel, SendForm } from '../parts/OrderParts';
+import { CustomerBlock, MovePanel } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
 import { PricesPage, ReconcilePage, StockPage } from '../parts/PricesPage';
 import { SettingsLanding } from '../parts/SettingsLanding';
 import { settingsAddress } from '../settingsGroups';
-import { SettingsSection } from '../components/molecules/SettingsSection';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import {
   addDays,
   drawIcon,
   MAX_LOGO_BYTES,
   phoneShown,
+  PICTURE_KINDS,
+  type PictureKind,
+  type Pictures,
   pngOf,
   storedDeflate,
   type TenantConfig,
@@ -139,173 +128,7 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
-import { ICON_SIZES, PRESS_QUERY, TONES, TYPE, WEIGHTS } from './tokens';
-import { useMatches } from '../useMatches';
-
-/** The day, the request and the photo the phone page's samples hold: no real person's. */
-const DAY = '2026-11-23';
-const NUMBER = 'GH-261216-001';
-/** A small picture, drawn inline so the entry fetches nothing. */
-const PHOTO =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="240" height="160" fill="#d0d7de"/><rect x="60" y="50" width="120" height="70" fill="#8c959f"/></svg>',
-  );
-
-/** What a driver's request shows in each state of the phone page. */
-type Step = 'waiting' | 'photo' | 'delivered' | 'failed' | 'cancelled';
-
-/** The money the goods come to, in the sample's lines. */
-function totalOf(language: 'vi' | 'en') {
-  return SAMPLES[language].lines.reduce((sum, line) => sum + line.amount, 0);
-}
-
-/** The driver's day: a card each request, opening it. */
-function Today() {
-  const { t, i18n } = useTranslation();
-  const language = useLanguage();
-  const words = SAMPLES[language];
-  const collect = t('orders.collect', {
-    total: t('orders.money', { amount: priceOf(totalOf(language), language) }),
-  });
-  const requests: { id: string; number: string; state: Status; person: string }[] = [
-    { id: 'r1', number: NUMBER, state: 'waiting', person: words.people[0].name },
-    { id: 'r2', number: 'GH-261216-002', state: 'delivered', person: words.people[1].name },
-  ];
-  return (
-    <Stack gap="md" p="md">
-      <PageHeader title={t('nav.myDeliveries')} />
-      <Text c="dimmed">
-        {t('myDeliveries.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') })}
-      </Text>
-      {requests.map((request) => (
-        <Panel key={request.id} to={`/my-deliveries/${request.id}`}>
-          <Stack gap={4}>
-            <Text fw={WEIGHTS.title}>{request.number}</Text>
-            <StatusBadge status={request.state} />
-            <Text>{request.person}</Text>
-            <Text {...TYPE.caption}>{words.shopAddress}</Text>
-            <Text {...TYPE.bodyStrong}>{collect}</Text>
-          </Stack>
-        </Panel>
-      ))}
-    </Stack>
-  );
-}
-
-/** One request opened: where to, the goods, the money, and the presses its state offers. */
-function Request({ step }: { step: Step }) {
-  const { t, i18n } = useTranslation();
-  const language = useLanguage();
-  const words = SAMPLES[language];
-  const total = totalOf(language);
-  const money = useMoney();
-  const sample = useSampleLines();
-  const state: Status =
-    step === 'delivered' ? 'delivered' : step === 'cancelled' ? 'cancelled' : 'waiting';
-  return (
-    <Stack p="md">
-      <PageShell
-        title={t('orders.requestTitle', { number: NUMBER })}
-        back={{ href: `/my-deliveries`, children: t('myDeliveries.back') }}
-        card={{
-          words: t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') }),
-          parent: t('nav.myDeliveries'),
-        }}
-        recordStatus={state}
-        status="ready"
-      >
-        {step === 'cancelled' && (
-          <FormMessage kind="error">{t('myDeliveries.cancelled')}</FormMessage>
-        )}
-        {step === 'delivered' && <FormMessage kind="success">{t('myDeliveries.done')}</FormMessage>}
-        <SectionCard record title={t('orders.customer')}>
-          <CustomerBlock
-            customer={{
-              id: 'sample',
-              code: 'KH-0001',
-              name: words.people[0].name,
-              extra: { phone: words.phone, address: words.shopAddress },
-            }}
-          />
-        </SectionCard>
-        <SectionCard record title={t('orders.lines')}>
-          <RecordLines
-            headings={{
-              product: t('orders.product'),
-              unit: t('orders.unit'),
-              price: t('orders.price'),
-              quantity: t('orders.quantity'),
-              amount: t('orders.amount'),
-            }}
-            lines={sample.lines}
-            total={{ label: t('orders.total'), amount: money(sample.total) }}
-          />
-        </SectionCard>
-        <Text fw={WEIGHTS.title} size="lg">
-          {t('orders.collect', { total: t('orders.money', { amount: priceOf(total, language) }) })}
-        </Text>
-        {step === 'delivered' && (
-          <SectionCard record title={t('orders.proofTitle')}>
-            <Stack gap="xs">
-              <Image src={PHOTO} alt={t('orders.proofAlt')} radius="md" />
-              <Text {...TYPE.caption}>
-                {t('orders.proofTaken', {
-                  name: words.people[0].name,
-                  time: '10:42',
-                  day: shownDay(DAY, i18n.language as 'vi' | 'en'),
-                })}
-              </Text>
-            </Stack>
-          </SectionCard>
-        )}
-        {step === 'waiting' && (
-          <ActionButton meaning="main" wide>
-            {t('myDeliveries.deliver')}
-          </ActionButton>
-        )}
-        {(step === 'photo' || step === 'failed') && (
-          <Stack gap="sm">
-            {step === 'failed' && (
-              <FormMessage kind="error">
-                {t('myDeliveries.sendFailed', { button: t('myDeliveries.send') })}
-              </FormMessage>
-            )}
-            <Title order={3} {...TYPE.rowTitle}>
-              {t('myDeliveries.photoTitle')}
-            </Title>
-            <Image
-              src={PHOTO}
-              alt={t('myDeliveries.photoAlt')}
-              radius="md"
-              mah={280}
-              maw="100%"
-              w="auto"
-              fit="contain"
-              style={{ alignSelf: 'center' }}
-            />
-            <ActionButton meaning="main" wide>
-              {t('myDeliveries.send')}
-            </ActionButton>
-            <ActionButton meaning="other" wide>
-              {t('myDeliveries.again')}
-            </ActionButton>
-          </Stack>
-        )}
-      </PageShell>
-    </Stack>
-  );
-}
-
-/** The phone page's six states, the driver walk's: today's requests, one opened, the photo taken, delivered, a send that failed, cancelled by the office. */
-export const PhonePageStates = [
-  { name: 'The day’s requests', node: <Today />, phone: true as const },
-  { name: 'One request', node: <Request step="waiting" />, phone: true as const },
-  { name: 'The photo taken', node: <Request step="photo" />, phone: true as const },
-  { name: 'Delivered', node: <Request step="delivered" />, phone: true as const },
-  { name: 'A send that failed', node: <Request step="failed" />, phone: true as const },
-  { name: 'Cancelled by the office', node: <Request step="cancelled" />, phone: true as const },
-];
+import { ICON_SIZES, TONES, TYPE } from './tokens';
 
 /** The office's delivery request on a phone, from the screen's own parts: the way back over the card (the day its line, no code), the call under it, the driver as a field and the order it came from as one press (an open register row with no head), then the customer and the goods each a fold with its grey line, the cancel the register's red row. The width is the frame's own. */
 function OfficeRequestSample() {
@@ -971,275 +794,6 @@ export const FormPageStates = [
   { name: 'Made', node: <Made /> },
 ];
 
-/** The day sheet's requests: what each driver took, the customer, the money and where it stands. */
-const SHEET = [
-  { number: 'GH-261216-001', state: 'delivered' as const, line: 0, person: 2 },
-  { number: 'GH-261216-002', state: 'waiting' as const, line: 1, person: -1 },
-  { number: 'GH-261216-003', state: 'delivered' as const, line: 2, person: 1 },
-];
-
-/** A table of the sheet's requests, the money at the right, and the line of what is to be collected when `collect` says so. */
-function SheetTable({ rows, collect }: { rows: typeof SHEET; collect?: boolean }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const words = SAMPLES[language];
-  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
-  const amountOf = (row: (typeof SHEET)[number]) => words.lines[row.line].amount;
-  return (
-    <DataTable
-      columns={[
-        { heading: t('orders.requestNumber') },
-        { heading: t('orders.customer') },
-        { heading: t('orders.total'), number: true },
-        { heading: t('orders.stateHeading') },
-      ]}
-      rows={rows.map((row) => ({
-        key: row.number,
-        cells: [
-          row.number,
-          row.person < 0 ? words.shop : words.people[row.person].name,
-          money(amountOf(row)),
-          <StatusBadge key="state" status={row.state} />,
-        ],
-      }))}
-      total={
-        collect
-          ? [
-              t('reconcile.toCollect'),
-              '',
-              money(rows.reduce((sum, row) => sum + amountOf(row), 0)),
-              '',
-            ]
-          : undefined
-      }
-    />
-  );
-}
-
-/** The day's drivers as the deliveries page draws them: the day in its field, a titled panel a driver with what to bring back, whether the day is closed, the way into it and the driver's requests. */
-function Drivers() {
-  const { t } = useTranslation();
-  const [days, setDays] = useState({ day: DAY, to: DAY });
-  const language = useLanguage();
-  const words = SAMPLES[language];
-  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
-  const first = SHEET.slice(0, 2);
-  const second = SHEET.slice(2);
-  const driver = (index: number, mine: typeof SHEET, closed: boolean) => {
-    const name = words.people[index].name;
-    const figures = mine.filter((row) => row.state === 'delivered');
-    return (
-      <Panel key={name} title={name}>
-        <Text c="dimmed">{t('orders.requestCount', { n: mine.length })}</Text>
-        <Text>
-          {t('reconcile.bringBack', {
-            total: money(figures.reduce((sum, row) => sum + words.lines[row.line].amount, 0)),
-          })}
-          {' · '}
-          {t('reconcile.deliveredOf', { n: figures.length, m: mine.length })}
-        </Text>
-        <Text c="dimmed">
-          {closed
-            ? t('reconcile.dayClosedGap', { gap: t('reconcile.gapExact') })
-            : t('reconcile.dayOpen')}
-        </Text>
-        <ActionButton
-          meaning="other"
-          to={`/deliveries/${DAY}/drivers/d${index + 1}`}
-          label={t('reconcile.openFor', { name })}
-        >
-          {t('reconcile.open')}
-        </ActionButton>
-        <SheetTable rows={mine} />
-      </Panel>
-    );
-  };
-  return (
-    <Stack p="md" gap="lg">
-      <PageHeader title={t('nav.deliveries')} />
-      <DaysBox
-        label={t('orders.sendDay')}
-        day={days.day}
-        to={days.to}
-        most={MOST_DAYS}
-        onChange={setDays}
-        w="100%"
-        maw={280}
-      />
-      {driver(0, first, false)}
-      {driver(1, second, true)}
-    </Stack>
-  );
-}
-
-/** The sheet's requests for a day's page as the page draws them: a table from 768, on a phone a row each with its order number and its sum, the sum to collect under the delivered ones. */
-function DayRows({ rows, collect }: { rows: typeof SHEET; collect?: boolean }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const phone = usePhone();
-  const words = SAMPLES[language];
-  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
-  if (!phone) return <SheetTable rows={rows} collect={collect} />;
-  const amountOf = (row: (typeof SHEET)[number]) => words.lines[row.line].amount;
-  return (
-    <>
-      <GroupedList
-        groups={[
-          {
-            key: 'requests',
-            rows: rows.map((row) => ({
-              key: row.number,
-              name: row.person < 0 ? words.shop : words.people[row.person].name,
-              line: lineParts([row.number, collect ? money(amountOf(row)) : undefined]),
-              onOpen: NOTHING,
-            })),
-          },
-        ]}
-      />
-      {collect && (
-        <Text fw={WEIGHTS.emphasis}>
-          {t('reconcile.toCollect')} {money(rows.reduce((sum, row) => sum + amountOf(row), 0))}
-        </Text>
-      )}
-    </>
-  );
-}
-
-/** One driver's day, as the close asks it: the delivered and the waiting each a section of the register (folded with its grey line on a phone, a card from 768), the cash field read-only while the close is asked once, in its own section, with its main and the way to keep the day open. On a phone the head is the card. */
-function OneDay() {
-  const { t, i18n } = useTranslation();
-  const language = useLanguage();
-  const phone = usePhone();
-  const words = SAMPLES[language];
-  const cash = words.lines[0].amount;
-  const day = t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') });
-  const money = (amount: number) => t('orders.money', { amount: priceOf(amount, language) });
-  return (
-    <Stack p="md">
-      <PageShell
-        title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
-        subtitle={day}
-        back={{ href: deliveriesAddress(DAY), children: t('reconcile.back') }}
-        card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
-        status="ready"
-      >
-        <RecordSections editing={false}>
-          <SectionCard
-            fold
-            title={t('reconcile.deliveredTitle')}
-            line={t('reconcile.bringBack', { total: money(cash) })}
-          >
-            <DayRows rows={SHEET.slice(0, 1)} collect />
-          </SectionCard>
-          <SectionCard
-            fold
-            title={t('reconcile.waitingTitle')}
-            line={t('orders.requestCount', { n: 1 })}
-          >
-            <DayRows rows={SHEET.slice(1, 2)} />
-          </SectionCard>
-          <SectionCard fold bare title={t('reconcile.cashTitle')}>
-            <NumberInput
-              label={t('reconcile.cash')}
-              description={t('reconcile.wholeDong')}
-              allowDecimal={false}
-              allowNegative={false}
-              thousandSeparator={language === 'vi' ? '.' : ','}
-              decimalSeparator={language === 'vi' ? ',' : '.'}
-              readOnly
-              defaultValue={cash}
-              maw={320}
-            />
-            <Text role="status">{t('reconcile.gapExact')}</Text>
-          </SectionCard>
-          <SectionCard fold bare title={t('reconcile.close')}>
-            <Text c="dimmed">{t('reconcile.closeText')}</Text>
-            <Text {...TYPE.bodyStrong}>
-              {t('reconcile.closeAsk', { name: words.people[0].name })}
-            </Text>
-            <Text>{t('reconcile.closeCash', { amount: money(cash) })}</Text>
-            <Text>{t('reconcile.closeGap', { gap: t('reconcile.gapExact') })}</Text>
-            <Text>{t('reconcile.closeWaiting', { count: 1 })}</Text>
-            <ActionRow>
-              <ActionButton meaning="other">{t('reconcile.keepOpen')}</ActionButton>
-              <ActionButton meaning="main">{t('reconcile.closeConfirm')}</ActionButton>
-            </ActionRow>
-          </SectionCard>
-        </RecordSections>
-      </PageShell>
-    </Stack>
-  );
-}
-
-/** One driver's day once closed: the message, what was delivered, and the closed day's figures, in one row of four from 768 (the money at the right) and as fields on a phone. */
-function ClosedDay() {
-  const { t, i18n } = useTranslation();
-  const language = useLanguage();
-  const phone = usePhone();
-  const words = SAMPLES[language];
-  const cash = priceOf(words.lines[0].amount, language);
-  const money = (amount: string) => t('orders.money', { amount });
-  const day = t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') });
-  const closedBy = t('reconcile.byRoot', { name: words.people[1].name });
-  return (
-    <Stack p="md">
-      <PageShell
-        title={phone ? t('reconcile.open') : t('reconcile.title', { name: words.people[0].name })}
-        subtitle={day}
-        back={{ href: deliveriesAddress(DAY), children: t('reconcile.back') }}
-        card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
-        status="ready"
-      >
-        <RecordSections editing={false}>
-          <SectionCard
-            fold
-            title={t('reconcile.deliveredTitle')}
-            line={t('reconcile.bringBack', { total: money(cash) })}
-          >
-            <DayRows rows={SHEET.slice(0, 1)} collect />
-          </SectionCard>
-          <SectionCard record title={t('reconcile.closedTitle')}>
-            {phone ? (
-              <Stack gap="sm">
-                <DetailField label={t('reconcile.toCollect')} value={money(cash)} />
-                <DetailField label={t('reconcile.handedIn')} value={money(cash)} />
-                <DetailField label={t('reconcile.difference')} value={t('reconcile.gapExact')} />
-                <DetailField label={t('reconcile.closedBy')} value={closedBy} />
-              </Stack>
-            ) : (
-              <DataTable
-                label={t('reconcile.closedTitle')}
-                columns={[
-                  { heading: t('reconcile.toCollect'), number: true },
-                  { heading: t('reconcile.handedIn'), number: true },
-                  { heading: t('reconcile.difference') },
-                  { heading: t('reconcile.closedBy') },
-                ]}
-                rows={[
-                  {
-                    key: 'closed',
-                    cells: [money(cash), money(cash), t('reconcile.gapExact'), closedBy],
-                  },
-                ]}
-              />
-            )}
-          </SectionCard>
-        </RecordSections>
-      </PageShell>
-    </Stack>
-  );
-}
-
-/** The day sheet's five states: the day's drivers, one driver's day with the close asked, and the day closed, then the day and the closed day on a phone (the card, the folded rows, the fields). */
-export const DaySheetStates = [
-  { name: 'The day’s drivers', node: <Drivers /> },
-  { name: 'One driver’s day', node: <OneDay /> },
-  { name: 'Closed', node: <ClosedDay /> },
-  { name: 'One driver’s day on a phone', node: <OneDay />, phone: true as const },
-  { name: 'Closed, on a phone', node: <ClosedDay />, phone: true as const },
-];
-
-/** The import's rows: a name each, the row's number and its result. */
 const IMPORT_ROWS = [
   { line: 2, person: 0, ready: true },
   { line: 3, person: 1, ready: true },
@@ -1986,156 +1540,6 @@ export const RecordPageStates = [
   ...RecordDeleteStates,
 ];
 
-/** An order as the office's page draws it on a phone, from the screen's own parts: the card (the number and its chip, the customer, no code), the quick acts (the call, and Confirm on a draft), the register's three folded rows with their grey lines, the goods by `LinesTable`, the request as one press, and the danger row last; `confirming` opens the step's dialog (the driver and the day) over a draft. */
-function OrderSample({ confirming, pencil }: { confirming: boolean; pencil?: boolean }) {
-  const { t, i18n } = useTranslation();
-  const language = useLanguage();
-  const words = SAMPLES[language];
-  const money = useMoney();
-  const [asking, setAsking] = useState(confirming);
-  const [driverId, setDriverId] = useState('');
-  const [day, setDay] = useState(DAY);
-  const customer = {
-    id: 'sample',
-    code: 'KH-0001',
-    name: words.people[0].name,
-    extra: { phone: words.people[0].phone, address: words.shopAddress },
-  };
-  const lines = words.lines.map((line, index) => ({
-    productId: line.name,
-    code: `VT-000${index + 1}`,
-    name: line.name,
-    unit: { vi: 'thùng', en: 'box' }[language],
-    price: line.amount / line.quantity,
-    quantity: line.quantity,
-    amount: line.amount,
-  }));
-  const total = lines.reduce((sum, line) => sum + line.amount, 0);
-  const driver = { id: 'driver', code: 'EMP-0006', name: words.people[1].name };
-  const shown = shownDay(DAY, i18n.language as 'vi' | 'en');
-  const draft = confirming || pencil;
-  const state: Status = draft ? 'draft' : 'confirmed';
-  const quick: QuickAct[] = [
-    {
-      key: 'call',
-      label: t('staff.call'),
-      icon: <IconPhone size={ICON_SIZES.button} />,
-      href: `tel:${words.people[0].phone.replace(/\s/g, '')}`,
-    },
-    ...(draft
-      ? [
-          {
-            key: 'confirm',
-            label: t('orders.confirm'),
-            icon: <IconTruck size={ICON_SIZES.button} />,
-            onClick: () => setAsking(true),
-          },
-        ]
-      : []),
-  ];
-  return (
-    <Stack p="md">
-      <PageShell
-        title={t('orders.orderTitle', { number: 'DH-261216-001' })}
-        recordStatus={state}
-        back={{ href: '#', children: t('orders.back') }}
-        card={{
-          words: customer.name,
-          parent: t('nav.orders'),
-          edit: pencil
-            ? {
-                editing: false,
-                edit: t('person.edit'),
-                stop: t('person.stopEdit'),
-                onEdit: NOTHING,
-                onStop: NOTHING,
-              }
-            : undefined,
-        }}
-        status="ready"
-      >
-        <QuickActs label={t('orders.acts')} acts={quick} />
-        <RecordSections editing={false} nothing={t('person.nothingYet')}>
-          <SectionCard fold title={t('orders.details')} line={shown}>
-            <DetailField label={t('orders.day')} value={shown} />
-            <CustomerBlock customer={customer} />
-          </SectionCard>
-          <SectionCard
-            fold
-            title={t('orders.lines')}
-            line={t('orders.linesHeld', { count: lines.length, total: money(total) })}
-          >
-            <LinesTable lines={lines} total={total} />
-          </SectionCard>
-          <SectionCard
-            fold
-            title={t('orders.sentTitle')}
-            line={draft ? t('orders.noRequest') : t('orders.byDriver', { name: driver.name })}
-          >
-            {draft ? (
-              <Text c="dimmed">{t('orders.noRequest')}</Text>
-            ) : (
-              <MenuRow
-                inset
-                to="/48b74d079/gallery/pages"
-                line={t('orders.forDay', { day: shown })}
-              >
-                {`${NUMBER} · ${driver.name}`}
-              </MenuRow>
-            )}
-          </SectionCard>
-        </RecordSections>
-        <CancelPanel
-          title={t('orders.cancelOrder')}
-          text={t('orders.cancelOrderText')}
-          confirm={t('orders.cancelOrderConfirm', { number: 'DH-261216-001' })}
-          busy={false}
-          onCancel={NOTHING}
-        />
-        {asking && (
-          <Dialog
-            opened
-            onClose={() => setAsking(false)}
-            title={t('orders.confirm')}
-            acts={{
-              main: {
-                label: t('orders.confirmSubmit'),
-                onClick: () => setAsking(false),
-                disabled: driverId === '',
-              },
-            }}
-          >
-            <SendForm
-              drivers={[driver]}
-              driverId={driverId}
-              day={day}
-              minDay={DAY}
-              maxDay={addDays(DAY, 60)}
-              give={{
-                boxes: [
-                  {
-                    productId: lines[0].productId,
-                    name: lines[0].name,
-                    unit: lines[0].unit,
-                    rest: lines[0].quantity,
-                    text: '1',
-                    bad: false,
-                  },
-                ],
-                lines: undefined,
-                ready: true,
-              }}
-              onQuantity={NOTHING}
-              onDriver={setDriverId}
-              onDay={setDay}
-            />
-          </Dialog>
-        )}
-      </PageShell>
-    </Stack>
-  );
-}
-
 /** A draft being edited on a phone, from the screen's own parts: the card with its cancel in the pencil's place, every row open with its boxes (the day read, the customer's select; the product, its quantity and its add, the goods with a moved price said and each line's removal), no quick acts, the save full width at the foot. */
 function DraftEditingSample() {
   const { t, i18n } = useTranslation();
@@ -2155,7 +1559,7 @@ function DraftEditingSample() {
           parent: t('nav.orders'),
           edit: {
             editing: true,
-            edit: t('person.edit'),
+            edit: t('orders.correct'),
             stop: t('person.stopEdit'),
             onEdit: NOTHING,
             onStop: NOTHING,
@@ -2243,7 +1647,7 @@ function draftStates() {
   return [
     {
       name: 'A draft on a phone',
-      node: <OrderSample confirming={false} pencil />,
+      node: <OrderSample draft />,
       phone: true as const,
     },
     {
@@ -2257,185 +1661,71 @@ function draftStates() {
 /** The order's states on a phone: an order read, and the step that confirms a draft asked in its dialog. */
 function orderStates() {
   return [
-    { name: 'An order on a phone', node: <OrderSample confirming={false} />, phone: true as const },
+    { name: 'An order on a phone', node: <OrderSample />, phone: true as const },
     { name: 'Confirming on a phone', node: <OrderSample confirming />, phone: true as const },
   ];
 }
 
-/** The settings page as the company's own draws it: four titled blocks (the name with its formatted name and description, the two logos from the photos, each with its choose and remove, the palette, the colour and the three switches, the languages) beside a preview of the header and the sign-in card, which comes first on a phone; `saved` says so by the title, `refused` says why above them and under the logo. */
-function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'formatted' }) {
+/** The settings' pages as the company's own draws them, by the app's `Settings`: Branding as stored, saved (the mark by the title), refused (why above and under the logo, over a change still unsaved) and with a formatted name; and Languages. */
+function SettingsSample({
+  state,
+}: {
+  state: 'basics' | 'saved' | 'refused' | 'formatted' | 'languages';
+}) {
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
-  const phone = usePhone();
-  const folded = useMatches(null, PRESS_QUERY);
-  const [previewOpened, { open: openPreview, close: closePreview }] = useDisclosure(false);
   const formatted = state === 'formatted';
-  const [identity, setIdentity] = useState({
+  const group = state === 'languages' ? 'languages' : 'branding';
+  const config: TenantConfig = {
     name: words.shop,
+    colour: PALETTES[0].shades[7],
+    whiteHeader: !formatted,
+    whiteMenu: false,
+    menuIcons: false,
+    languages: ['vi', 'en'],
+    defaultLanguage: 'vi',
     formattedName: formatted ? words.shopFormatted : '',
     description: formatted ? words.shopDescription : '',
-  });
-  const [logo, setLogo] = useState<string | undefined>(PICTURE);
-  const [logoOnColour, setLogoOnColour] = useState<string | undefined>(PICTURE_ON_COLOUR);
+  };
   // The two icons are the drawn ones the back end makes where none is uploaded, here uploaded to show a picture each.
-  const tabIcon = useMemo(() => drawnIconUrl(words.shop, 64), [words.shop]);
-  const appIcon = useMemo(() => drawnIconUrl(words.shop, 192), [words.shop]);
-  const [icons, setIcons] = useState<{ tab: string | undefined; app: string | undefined }>({
-    tab: tabIcon,
-    app: appIcon,
-  });
+  const drawn = useMemo(
+    () => ({
+      logo: PICTURE,
+      'logo-on-colour': PICTURE_ON_COLOUR,
+      'tab-icon': drawnIconUrl(words.shop, 64),
+      'app-icon': drawnIconUrl(words.shop, 192),
+    }),
+    [words.shop],
+  );
+  const [held, setHeld] = useState<Partial<Record<PictureKind, string | null>>>({});
+  const pictures = Object.fromEntries(
+    PICTURE_KINDS.map((kind) => {
+      const address = held[kind] === undefined ? drawn[kind] : held[kind];
+      return [kind, address === null ? undefined : { address, version: '1' }];
+    }),
+  ) as Pictures;
   return (
-    <PreviewSheet.Provider value={{ opened: previewOpened, close: closePreview }}>
-      <Stack p="md" gap="lg">
-        <PageHeader
-          title={t('settings.group.branding.name')}
-          back={{ href: settingsAddress(), children: t('settings.title') }}
-          phoneAct={<PreviewAct onOpen={openPreview} />}
-          subtitle={
-            phone && state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>
-          }
-          actions={
-            !phone && (
-              <>
-                {state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
-                {folded && <PreviewAct onOpen={openPreview} />}
-              </>
-            )
-          }
-        />
-        {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
-        <DetailColumns
-          side={
-            <BrandingPreview
-              name={identity.name}
-              logo={logo}
-              headerLogo={logo}
-              headerLogoOnColour={logoOnColour}
-              formatted={identity.formattedName}
-              description={identity.description}
-              brand={PALETTES[0].shades[7]}
-              whiteHeader={!formatted}
-              tabIcon={icons.tab ?? tabIcon}
-              appIcon={icons.app ?? appIcon}
-              dirty={false}
-            />
-          }
-          main={
-            <Stack gap="lg">
-              <SettingsSection title={t('settings.identity')} split>
-                <IdentityFields
-                  {...identity}
-                  onChange={(field, value) => setIdentity((was) => ({ ...was, [field]: value }))}
-                />
-              </SettingsSection>
-              <SettingsSection title={t('settings.pictures')} split>
-                <Stack gap="xs">
-                  <PictureField
-                    label={t('settings.logo')}
-                    picture={logo}
-                    none={t('settings.logoNone')}
-                    letter="A"
-                    brand={PALETTES[0].shades[7]}
-                    choose={t('settings.logoChoose')}
-                    remove={t('settings.logoRemove')}
-                    message={
-                      state === 'refused'
-                        ? {
-                            kind: 'error',
-                            text: t('settings.logoTooLarge', { max: MAX_LOGO_BYTES / 1024 }),
-                          }
-                        : undefined
-                    }
-                    onChoose={() => setLogo(PICTURE)}
-                    onRemove={() => setLogo(undefined)}
-                  />
-                  <PictureField
-                    label={t('settings.logoOnColour')}
-                    picture={logoOnColour}
-                    none={t('settings.logoOnColourNone')}
-                    letter="A"
-                    brand={PALETTES[0].shades[7]}
-                    choose={t('settings.logoOnColourChoose')}
-                    remove={t('settings.logoOnColourRemove')}
-                    onChoose={() => setLogoOnColour(PICTURE_ON_COLOUR)}
-                    onRemove={() => setLogoOnColour(undefined)}
-                  />
-                  <PictureField
-                    label={t('settings.tabIcon')}
-                    picture={icons.tab}
-                    none={t('settings.iconDrawn')}
-                    letter="A"
-                    brand={PALETTES[0].shades[7]}
-                    choose={t('settings.tabIconChoose')}
-                    remove={t('settings.tabIconRemove')}
-                    onChoose={() => setIcons((was) => ({ ...was, tab: tabIcon }))}
-                    onRemove={() => setIcons((was) => ({ ...was, tab: undefined }))}
-                  />
-                  <PictureField
-                    label={t('settings.appIcon')}
-                    picture={icons.app}
-                    none={t('settings.iconDrawn')}
-                    letter="A"
-                    brand={PALETTES[0].shades[7]}
-                    choose={t('settings.appIconChoose')}
-                    remove={t('settings.appIconRemove')}
-                    onChoose={() => setIcons((was) => ({ ...was, app: appIcon }))}
-                    onRemove={() => setIcons((was) => ({ ...was, app: undefined }))}
-                  />
-                </Stack>
-              </SettingsSection>
-              <SettingsSection title={t('settings.frame')} split>
-                <Stack gap="lg">
-                  <Radio.Group label={t('settings.palette')} defaultValue={PALETTES[0].name}>
-                    <Group mt="xs" gap="lg">
-                      {PALETTES.map((palette) => (
-                        <Radio
-                          key={palette.name}
-                          value={palette.name}
-                          label={t(`settings.palettes.${palette.name}`)}
-                        />
-                      ))}
-                    </Group>
-                  </Radio.Group>
-                  <ColorInput
-                    label={t('settings.colour')}
-                    format="hex"
-                    withEyeDropper={false}
-                    defaultValue={PALETTES[0].shades[7]}
-                  />
-                  <Stack gap="md">
-                    <Switch label={t('settings.whiteHeader')} defaultChecked={!formatted} />
-                    <Switch label={t('settings.whiteMenu')} />
-                    <Switch label={t('settings.menuIcons')} />
-                  </Stack>
-                </Stack>
-              </SettingsSection>
-              <SectionCard
-                icon={<IconLanguage size={ICON_SIZES.inline} />}
-                title={t('settings.languagesSection')}
-              >
-                <FieldPair>
-                  <Checkbox.Group label={t('settings.languages')} defaultValue={['vi', 'en']}>
-                    <Group mt="xs">
-                      <Checkbox value="vi" label={LANGUAGE_NAMES.vi} />
-                      <Checkbox value="en" label={LANGUAGE_NAMES.en} />
-                    </Group>
-                  </Checkbox.Group>
-                  <Select
-                    label={t('settings.defaultLanguage')}
-                    data={[LANGUAGE_NAMES.vi, LANGUAGE_NAMES.en]}
-                    defaultValue={LANGUAGE_NAMES.vi}
-                  />
-                </FieldPair>
-              </SectionCard>
-              <ActionButton meaning="main" submit>
-                {t('settings.save')}
-              </ActionButton>
-            </Stack>
-          }
-        />
-      </Stack>
-    </PreviewSheet.Provider>
+    <Box p="md">
+      <Settings
+        status="ready"
+        config={config}
+        group={group}
+        outcome={state === 'saved' || state === 'refused' ? state : null}
+        saving={false}
+        onSave={NOTHING}
+        onRetry={NOTHING}
+        onReload={NOTHING}
+        pictures={pictures}
+        onPicture={(kind, picture) => setHeld((was) => ({ ...was, [kind]: picture }))}
+        pictureOutcome={null}
+        head={{
+          title: t(`settings.group.${group}.name`),
+          back: { href: settingsAddress(), children: t('settings.title') },
+        }}
+        typed={state === 'refused' ? { ...config, name: `${words.shop} 2` } : undefined}
+        logoRefusal={state === 'refused' ? 'logoTooLarge' : undefined}
+      />
+    </Box>
   );
 }
 
@@ -2536,12 +1826,13 @@ export const SettingsPageStates = [
   { name: 'The console’s company page', node: <CompanyListSample /> },
   { name: 'The landing, three open', node: <SettingsLandingSample open="three" /> },
   { name: 'The landing, eleven open', node: <SettingsLandingSample open="eleven" /> },
-  { name: 'The basics', node: <SettingsPage state="basics" /> },
-  { name: 'Saved', node: <SettingsPage state="saved" /> },
-  { name: 'On a phone', node: <SettingsPage state="basics" />, phone: true as const },
-  { name: 'On a phone, saved', node: <SettingsPage state="saved" />, phone: true as const },
-  { name: 'Refused', node: <SettingsPage state="refused" /> },
-  { name: 'A formatted name', node: <SettingsPage state="formatted" /> },
+  { name: 'The basics', node: <SettingsSample state="basics" /> },
+  { name: 'Saved', node: <SettingsSample state="saved" /> },
+  { name: 'On a phone', node: <SettingsSample state="basics" />, phone: true as const },
+  { name: 'On a phone, saved', node: <SettingsSample state="saved" />, phone: true as const },
+  { name: 'Refused', node: <SettingsSample state="refused" /> },
+  { name: 'A formatted name', node: <SettingsSample state="formatted" /> },
+  { name: 'The languages', node: <SettingsSample state="languages" /> },
   { name: 'A colour of its own', node: <OwnColourSample /> },
   { name: 'The prices, required', node: <SwitchPageSample field="prices" off={false} /> },
   { name: 'The prices, optional and edited', node: <SwitchPageSample field="prices" off /> },

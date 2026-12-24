@@ -108,13 +108,13 @@ import {
   IconPreviewStates,
   IdentityFieldsStates,
   PictureFieldStates,
-  DaySheetStates,
   FormPageStates,
   ImportPageStates,
   ListPageStates,
   MenuPageStates,
-  PhonePageStates,
 } from './Pages';
+import { DaySheetStates } from './DayCloseStates';
+import { PhonePageStates } from './DriverPageStates';
 import { FlowEditorStates } from './FlowEditorStates';
 import { FlowViewStates } from './FlowViewStates';
 import { ProductStockStates } from './ProductStockStates';
@@ -598,7 +598,7 @@ function NoteBlockSample() {
   );
 }
 
-/** The staff list's reminder: its words, the way on and the quiet act that silences it for good. */
+/** The staff list's reminder: its words, the way on and the close cross that silences it for good. */
 function NoteBlockQuietSample() {
   const { t } = useTranslation();
   return (
@@ -1255,19 +1255,23 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The phone page',
     description:
-      'The driver’s phone page, drawn at a phone’s width from parts only: the day’s requests as cards that each open a request, then one request with its customer, goods and money to collect, the photo before it is sent, delivered, a send that failed and cancelled by the office.',
+      'The driver’s one delivery on a phone, drawn from the app’s own parts: the head, the customer with the call and the map, the money to collect, the goods and the bar at the foot, waiting, with the photo taken, delivered, a send that failed and cancelled by the office.',
     drawnFrom: [
-      'PageHeader',
-      'PageShell',
-      'Panel',
-      'RecordLines',
-      'PhoneText',
-      'DataTable',
-      'StatusBadge',
-      'FormMessage',
-      'ActionButton',
-      'SectionCard',
+      'IconAction',
       'PersonName',
+      'TitleRow',
+      'PageShell',
+      'StatusBadge',
+      'CustomerBox',
+      'AmountBox',
+      'LineRows',
+      'HeldPhotos',
+      'OpenPress',
+      'ChoiceCard',
+      'ToneBox',
+      'BottomBar',
+      'BarPress',
+      'ActionButton',
     ],
     useWhen: [
       'You are about to build a page a person reads on a phone, outdoors, with a thumb.',
@@ -1280,8 +1284,8 @@ export const ENTRIES: Entry[] = [
     instead: 'The page base',
     mustHave: [
       'The phone’s width: the page is drawn at 390 px, in a frame whose breakpoints are the phone’s.',
-      'One main press a state, under what it acts on, the other under it.',
-      'The money to collect in bold under the goods.',
+      'One main press a state, in the bar at the foot.',
+      'The money to collect above the goods.',
       'Every press at least 44 × 44 px, as the theme makes every press below 1200.',
     ],
     states: PhonePageStates,
@@ -1291,20 +1295,20 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The day sheet',
     description:
-      'The office’s day sheet, drawn from parts only: the day’s drivers each in a titled panel with what to bring back and the way into their day, one driver’s day with the cash field and the close asked once in its own block, and the closed day; on a phone the head is the card and the delivered and the waiting are folded rows with their sums, the cash and the close open, a closed day’s figures read as fields.',
+      'The office’s day, drawn from the app’s own parts: the day’s drivers each a card with the way into their close and their notes, one driver’s day with the money card, the delivered and the waiting and the close asked in its window, and the closed day; on a phone the close stands in the bar at the foot.',
     drawnFrom: [
       'PageHeader',
       'PageShell',
-      'Panel',
-      'SectionCard',
-      'GroupedList',
-      'DetailField',
-      'Fields',
-      'DataTable',
-      'ActionRow',
-      'ActionButton',
+      'CardFrame',
       'StatusBadge',
       'FormMessage',
+      'ActionButton',
+      'BottomBar',
+      'BarPress',
+      'Dialog',
+      'ToneFrame',
+      'DataTable',
+      'NoteMark',
     ],
     useWhen: [
       'You are about to build a page that gathers a day’s money by driver.',
@@ -1316,10 +1320,10 @@ export const ENTRIES: Entry[] = [
     ],
     instead: 'The list page',
     mustHave: [
-      'The day under the title or in its field.',
-      'A titled Panel a block: a driver, or a part of the day.',
-      'Totals at the right, through DataTable.',
-      'The close asked once, in its own block.',
+      'The day under the title or in its box.',
+      'A card a driver on the list, a card a part on one driver’s day.',
+      'The sum to collect over the cash and the gap under it.',
+      'The close asked once, in its own window.',
     ],
     states: DaySheetStates,
   },
@@ -1458,6 +1462,10 @@ export const ENTRIES: Entry[] = [
     description:
       'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
     drawnFrom: [
+      'ActionMenu',
+      'BackLink',
+      'MoveRow',
+      'StatusBadge',
       'SettingSwitch',
       'PageShell',
       'RecordActs',
@@ -1517,6 +1525,7 @@ export const ENTRIES: Entry[] = [
     description:
       'Settings as a landing of cards, one for every group, and a page for each group, drawn from parts only: a back link, a title, sections divided by hairlines, a save that stays on the page and says saved by the title, and a refusal said through a message, the logo’s too; a colour that is none of the six palettes shows a tag naming it the company’s own.',
     drawnFrom: [
+      'TickList',
       'SettingSwitch',
       'PageHeader',
       'MenuGroup',
@@ -2301,9 +2310,9 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. A press that opens a dialog says so (`opens`), one that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. One that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
     props:
-      "label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · opens?: 'dialog' · expanded?: boolean · disabled?: boolean · busy?: boolean",
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · expanded?: boolean · disabled?: boolean · busy?: boolean',
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],
@@ -2629,7 +2638,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of `RADII.lg`), a row: the label over the value, large in `TYPE.credential`’s style, and the button at the row’s end (a press of `PRESS` below the wide break, Mantine’s `sm` from it) with its own whole width, so its word is never cut; a long value (past `LONG_VALUE` characters) wraps whole under itself, never cut, and on a phone takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of `RADII.lg`), a row: the label over the value, large in `TYPE.credential`’s style, and the button at the row’s end (a press of `PRESS` below the wide break, Mantine’s `sm` from it) with its own whole width, so its word is never cut; a long value (past `LONG_VALUE` characters) wraps whole under itself, never cut (a web address is drawn smaller and breaks only after a “/” or before a “?”, its field lying over it unseen), and on a phone takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',
@@ -2730,7 +2739,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteBlock',
     kind: 'Messages',
     description:
-      "A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words. Given a quiet act as well, the two acts stand under the words on a phone, one under another, and from a tablet's width on one line with the words at the left and the acts at the right.",
+      "A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words. Given a quiet act as well, it is one line at every width: the words, the way on's button and a close cross named by the quiet act's label.",
     props: 'icon: ReactNode · children: string · act?: NoteAct · quiet?: NoteQuiet',
     useWhen: [
       'A page is drawn only as a note, as the staff import below a PC’s width, and says where to go instead.',
@@ -3167,9 +3176,9 @@ export const ENTRIES: Entry[] = [
     name: 'Panel',
     kind: 'Cards',
     description:
-      'A framed block: an optional level-3 title over what it holds, at the edge, padding and gap the design system decides; given a label, the block carries it as its name; given an address, the whole block is one link to it, its words in their own colour.',
-    props: 'title?: string · to?: string · label?: string · children: ReactNode',
-    useWhen: ['A page frames a few lines or fields: with a title over them, or with none.'],
+      'A framed block: what it holds, at the edge, padding and gap the design system decides; given a label, the block carries it as its name.',
+    props: 'label?: string · children: ReactNode',
+    useWhen: ['A page frames a few lines or fields.'],
     dontUseWhen: [
       'A block with a section title and its icon: that is SectionCard’s.',
       'A page before sign-in: that is DoorCard’s.',

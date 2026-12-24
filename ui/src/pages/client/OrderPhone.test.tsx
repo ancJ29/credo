@@ -496,7 +496,7 @@ describe('a draft on a phone', () => {
     await heading(draftToday.number);
 
     // a company that sets nothing confirms a draft with one press, its first status's act
-    expect(moves()).toEqual(['Mới']);
+    expect(moves()).toEqual(['Chốt đơn']);
     expect(cancelIsLast('Hủy')).toBe(true);
     // the phone's menu holds the urgent mark too (the page's other presses have none for it)
     expect(await menu()).toEqual([

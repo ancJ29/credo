@@ -19,6 +19,8 @@ import {
   returnLineSchema,
   returnProblem,
   returnRequestSchema,
+  correctionStands,
+  confirmedAlone,
   RETURNS_MAX,
   withReturn,
   addDays,
@@ -1439,10 +1441,43 @@ describe('A customer’s return of a fulfilled order', () => {
     expect(returnLineSchema.safeParse(ask(cement.id, 1, 0.0001)).success).toBe(false);
     expect(returnLineSchema.safeParse({ ...ask(cement.id, 1), more: 1 }).success).toBe(false);
     expect(
-      returnRequestSchema.safeParse({ version: V, lines: [ask(cement.id, 1, 1)] }).success,
+      returnRequestSchema.safeParse({ id: V, version: V, lines: [ask(cement.id, 1, 1)] }).success,
     ).toBe(true);
-    expect(returnRequestSchema.safeParse({ version: V, lines: [] }).success).toBe(false);
-    expect(returnRequestSchema.safeParse({ lines: [ask(cement.id, 1)] }).success).toBe(false);
+    expect(returnRequestSchema.safeParse({ id: V, version: V, lines: [] }).success).toBe(false);
+    expect(returnRequestSchema.safeParse({ id: V, lines: [ask(cement.id, 1)] }).success).toBe(
+      false,
+    );
+    expect(returnRequestSchema.safeParse({ version: V, lines: [ask(cement.id, 1)] }).success).toBe(
+      false,
+    );
+    // a return stored before it carried an id still reads
+    const stored = { at: 1, by, lines: [ask(cement.id, 1)] };
+    expect(orderReturnSchema.safeParse(stored).success).toBe(true);
+    expect(orderReturnSchema.safeParse({ ...stored, id: V }).success).toBe(true);
+  });
+
+  it('repeat-press: a correction stands where the order is confirmed with those lines in that order and that note', () => {
+    const lines = done.lines.map(({ productId, quantity }) => ({ productId, quantity }));
+    const held = { state: 'confirmed' as const, lines: done.lines, note: 'Gọi trước' };
+    expect(correctionStands(held, { lines })).toBe(true);
+    expect(correctionStands(held, { lines, note: 'Gọi trước' })).toBe(true);
+    expect(correctionStands(held, { lines, note: '' })).toBe(false);
+    expect(correctionStands({ ...held, note: undefined }, { lines, note: '' })).toBe(true);
+    expect(correctionStands({ ...held, state: 'draft' }, { lines })).toBe(false);
+    expect(correctionStands(held, { lines: lines.slice(1) })).toBe(false);
+    expect(correctionStands(held, { lines: [...lines].reverse() })).toBe(false);
+    expect(
+      correctionStands(held, {
+        lines: lines.map((line) => ({ ...line, quantity: line.quantity + 1 })),
+      }),
+    ).toBe(false);
+  });
+
+  it('repeat-press: a confirm with no driver stands where the order is confirmed with no delivery', () => {
+    expect(confirmedAlone({ state: 'confirmed', request: null })).toBe(true);
+    expect(confirmedAlone({ state: 'draft', request: null })).toBe(false);
+    const request = DEMO_ORDERS.find((one) => one.request)!.request;
+    expect(confirmedAlone({ state: 'confirmed', request })).toBe(false);
   });
 
   it('customer-return#5: what may still come back is what was delivered less what earlier returns took, in thousandths', () => {

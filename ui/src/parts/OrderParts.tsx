@@ -897,7 +897,6 @@ function PlaceBoxes({
       <Stack gap="xs" w="100%">
         <Input.Label>{t('orders.place')}</Input.Label>
         {boxes}
-        <Text {...TYPE.caption}>{t('orders.placeNone')}</Text>
       </Stack>
     );
   if (options.length === 1)
