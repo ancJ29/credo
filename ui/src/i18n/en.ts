@@ -1845,7 +1845,7 @@ export const en = {
     lineDriver: 'Driver {{name}}',
     lineOrder: 'From order {{name}}',
     boxWaiting: 'Waiting for the driver',
-    boxDelivered: 'Delivered at {{time}} · {{day}}',
+    deliveredAt: 'Delivered at {{time}} · {{day}}',
     markedDelivered: '{{name}} reported it delivered at {{time}} · {{day}}',
     boxCancelled: 'Reason: {{reason}}',
     boxCancelledNone: 'The note was cancelled',

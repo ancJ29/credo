@@ -539,16 +539,16 @@ async function walk(page: Page, language: Language, width: number) {
   ).toBeVisible();
   // A delivered note opens on its proof tab at every width: its photo is drawn at once.
   await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
-  // The box's title says the minute and the day the server took the delivery: the fake's story clock on one side, the real clock on the stack. It is one block of the title's own words on both sides, so the mask hides the time and moves nothing.
+  // The line beside the badge says the minute and the day the server took the delivery: the fake's story clock on one side, the real clock on the stack. It is one block of its own words on both sides, so the mask hides the time and moves nothing.
   const deliveredAt = page.getByText(
     new RegExp(
-      `^${words.orders.boxDelivered
+      `^${words.orders.deliveredAt
         .split(/\{\{\w+\}\}/)
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join('.+')}$`,
     ),
   );
-  await steadyLine(deliveredAt, [words.orders.boxDelivered]);
+  await steadyLine(deliveredAt, [words.orders.deliveredAt]);
   await at('orders-15-photo-missing', [deliveredAt]);
 
   // 16. The orders searched: last, so no kept search meets an earlier step on the fake. The words narrow the weeks

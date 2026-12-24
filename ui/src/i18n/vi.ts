@@ -1834,7 +1834,7 @@ export const vi: Dictionary = {
     lineDriver: 'Tài xế {{name}}',
     lineOrder: 'Từ đơn {{name}}',
     boxWaiting: 'Chờ tài xế giao',
-    boxDelivered: 'Đã giao lúc {{time}} · {{day}}',
+    deliveredAt: 'Giao lúc {{time}} · {{day}}',
     markedDelivered: '{{name}} báo đã giao lúc {{time}} · {{day}}',
     boxCancelled: 'Lý do: {{reason}}',
     boxCancelledNone: 'Phiếu đã bị hủy',
