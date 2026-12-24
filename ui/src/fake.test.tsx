@@ -3325,7 +3325,7 @@ describe('the fake’s short name and personal information', () => {
   const as = (who: (typeof DEMO_EMPLOYEES)[number] | undefined) =>
     fake('', { client: `fake.session.${who?.id}` });
 
-  it('sends everybody the same person, whole, whatever their rights', async () => {
+  it('sends a person whole to who may see personal items, and without them to who may not', async () => {
     const api = fake();
     const sent = await personOf(api, tung?.id ?? '');
     expect(sent.employee.shortName).toBe('Tùng');
@@ -3337,9 +3337,10 @@ describe('the fake’s short name and personal information', () => {
     const office = await api.signIn('EMP-0001', 'pw');
     expect(office.user.permissions['staff.canSeePersonal']).toBe(true);
 
-    // Châu is in the warehouse, without the right: her app holds the same copy and draws less of it
+    // Châu is in the warehouse, without the right: her device is sent him without them
     const warehouse = await personOf(as(chau), tung?.id ?? '');
-    expect(warehouse.employee).toEqual(sent.employee);
+    const { personal: _personal, ...bare } = sent.employee;
+    expect(warehouse.employee).toEqual(bare);
   });
 
   it('refuses a save or an add carrying `personal` from who lacks the right, 403, and a save without it keeps what is stored', async () => {
