@@ -29,7 +29,7 @@ import {
   NoteInfo,
   NoteLines,
   NoteStatusBox,
-} from './DeliveryNote';
+} from '../../parts/DeliveryNote';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
