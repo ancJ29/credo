@@ -167,7 +167,6 @@ function FormFields({
   const [boxLeft, setBoxLeft] = useState(false);
   /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
   const [productText, setProductText] = useState('');
-  /** Text that is no quantity closes the acts that need one; the box says so itself. */
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
     productText,
