@@ -97,7 +97,9 @@ describe('Settings › Staff', () => {
       await user.type(name, 'Kho hàng');
       await user.click(save());
 
-      expect((await screen.findByText(words.setup.saved)).textContent).toBe(words.setup.saved);
+      expect((await screen.findByText(words.settings.savedMark)).textContent).toBe(
+        words.settings.savedMark,
+      );
       const saved = await api.getStaffSetup();
       expect(saved.setup.departments.map((unit) => unit.name)).toEqual([
         'Kho hàng',
@@ -423,7 +425,7 @@ describe('Settings › Staff', () => {
     await user.type(fresh.getByRole('textbox', { name: /^English label/ }), 'Shoe');
     await user.click(save());
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     const fields = (await api.getStaffSetup()).setup.customFields!;
     expect(fields.at(-1)).toMatchObject({ key: 'shoe', kind: 'text' });
     expect(fields[0]?.inList).toBe(!own.inList);
@@ -576,7 +578,7 @@ describe('Settings › Staff', () => {
     await title();
     await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), '!');
     await user.click(save());
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     const { version } = await api.getStaffSetup();
 
     await user.type((await opened('Kho!')).getByRole('textbox', { name: /^Name/ }), '?');
@@ -646,7 +648,7 @@ describe('Settings › Staff', () => {
     await user.click(manager);
     await user.click(save());
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     const { setup } = await api.getStaffSetup();
     expect(setup.departments.map((unit) => unit.permissions)).toEqual([
       {
@@ -693,7 +695,7 @@ describe('Settings › Staff', () => {
 
     await user.click(save());
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     const saved = vi.mocked(api.saveStaffSetup).mock.calls[0]?.[0];
     expect(saved?.departments[0]?.permissions).toEqual({ 'staff.canView': true });
     expect(saved?.positions.map((unit) => unit.permissions)).toEqual([
@@ -773,7 +775,7 @@ describe('Settings › Staff', () => {
       await user.type(row.getByRole('textbox', { name: /^Name/ }), 'Bếp');
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const { setup } = await api.getStaffSetup();
       expect(setup.departments.find((unit) => unit.name === 'Bếp')?.permissions).toEqual(
         OFFICE_RIGHTS,
@@ -870,7 +872,7 @@ describe('Settings › Staff', () => {
       expect(copyBox(row).value).toBe('Nhân viên');
       await user.type(row.getByRole('textbox', { name: /^Name/ }), 'Phụ bếp');
       await user.click(save());
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const { setup } = await api.getStaffSetup();
       const staff = setup.positions.find((unit) => unit.name === 'Nhân viên');
       expect(setup.positions.find((unit) => unit.name === 'Phụ bếp')?.permissions).toEqual(
@@ -911,7 +913,7 @@ describe('Settings › Staff', () => {
     await user.clear(key);
     await user.type(key, 'street');
     await user.click(save());
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.saveStaffSetup).toHaveBeenCalledOnce();
   });
 

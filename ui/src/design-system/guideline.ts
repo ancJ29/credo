@@ -5355,6 +5355,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'False where the company keeps no stock: no tick keeps goods, no step says where they are, and what the draft holds of them is kept as it is. None draws them as before.',
         },
+        {
+          prop: 'keys',
+          is: 'meaning',
+          line: 'Each status’s key and each colour’s code name, for the one who writes the file (credo’s console). None draws neither.',
+        },
       ],
       decides: [
         {

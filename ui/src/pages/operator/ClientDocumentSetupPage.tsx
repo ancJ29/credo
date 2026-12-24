@@ -134,6 +134,7 @@ function ClientDocumentSetupForm({
               : save.outcome.kind
       }
       taken={taken}
+      folds={kind === 'deliveries'}
       onSave={(setup) => void send(setup)}
       onRefused={setSaid}
       onReload={() => void reload()}

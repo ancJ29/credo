@@ -129,7 +129,7 @@ describe('Settings by permission', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     const saved = (await api.getStaffSetup()).setup.departments[2];
     expect(saved?.permissions).toEqual({
       'deliveries.canDeliver': true,

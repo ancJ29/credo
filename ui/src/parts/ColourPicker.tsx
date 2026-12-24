@@ -13,7 +13,7 @@ const nameOf = (colour: FlowColour, language: string) =>
   flowTone(colour)?.label[language === 'en' ? 'en' : 'vi'] ?? colour;
 
 /**
- * The picker of a status's one colour: a trigger 44 px high (a 26 px swatch, the colour's name, its code name, a chevron) that
+ * The picker of a status's one colour: a trigger 44 px high (a 26 px swatch, the colour's name, where `keys` asks its code name, a chevron) that
  * opens thirteen swatches of 44 × 44, the chosen one ringed and ticked. Choosing sets the one stored value and closes it; there
  * is no free colour code. `name` is the status's word, for the trigger's label.
  */
@@ -21,10 +21,13 @@ export function ColourPicker({
   value,
   name,
   onChange,
+  keys,
 }: {
   value: FlowColour;
   name: string;
   onChange: (colour: FlowColour) => void;
+  /** Each colour's code name beside its own, for the one who writes the file. */
+  keys?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const icons = useIconSizes();
@@ -40,7 +43,7 @@ export function ColourPicker({
           <Swatch hue={flowTone(value)?.solid} place="trigger" />
           <span className={classes.words}>
             <span className={classes.label}>{nameOf(value, i18n.language)}</span>
-            <span className={classes.code}>{value}</span>
+            {keys && <span className={classes.code}>{value}</span>}
           </span>
           <IconChevronDown size={icons.field} aria-hidden />
         </UnstyledButton>
@@ -56,7 +59,11 @@ export function ColourPicker({
                 type="button"
                 className={classes.choice}
                 data-chosen={chosen ? 'true' : undefined}
-                aria-label={`${nameOf(colour, i18n.language)} (${colour})`}
+                aria-label={
+                  keys
+                    ? `${nameOf(colour, i18n.language)} (${colour})`
+                    : nameOf(colour, i18n.language)
+                }
                 aria-pressed={chosen}
                 onClick={() => {
                   onChange(colour);

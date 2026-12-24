@@ -63,7 +63,7 @@ describe('a client’s customers’ own fields, set by the operator in its root�
 
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const read = (await api.getClientCustomerSetup.mock.results[0]?.value) as { version: string };
       const [code, sent, version] = api.setClientCustomerSetup.mock.calls[0];
       expect(code).toBe(DEMO_CODE);
@@ -158,7 +158,7 @@ describe('a client’s products’ own fields, set by the operator in its root�
 
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const [code, sent] = api.setClientProductSetup.mock.calls[0];
       expect(code).toBe(DEMO_CODE);
       expect(sent.customFields.map((field) => field.key)).toEqual(['brand', 'weight', 'line']);

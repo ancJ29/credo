@@ -212,7 +212,7 @@ describe('the company’s optional fields', () => {
 
     await user.click(screen.getByRole('button', { name: words.settings.save }));
 
-    await screen.findByText(words.setup.saved);
+    await screen.findByText(words.settings.savedMark);
     const saved = (await api.getStaffSetup()).setup;
     expect(saved.fields).toEqual(DEMO_STAFF_SETUP.fields);
     expect(saved.customFields).toEqual(DEMO_STAFF_SETUP.customFields);
@@ -256,7 +256,7 @@ describe('the company’s own fields', () => {
       await choose(user, lastBox(words.setup.ownKind), words.setup.ownKindNumber);
       await user.click(lastOf(starting(words.setup.ownInList)));
       await user.click(screen.getByRole('button', { name: words.settings.save }));
-      await screen.findByText(words.setup.saved);
+      await screen.findByText(words.settings.savedMark);
       expect((await api.getStaffSetup()).setup.customFields?.at(-1)).toEqual({
         key: 'shoe',
         label: { vi: 'Cỡ giày', en: 'Shoe size' },
@@ -466,7 +466,7 @@ describe('the company’s own fields', () => {
       set(lastOf(words.setup.ownOptionEn), 'Red');
       expect(api.saveStaffSetup).not.toHaveBeenCalled();
       await save();
-      await screen.findByText(words.setup.saved);
+      await screen.findByText(words.settings.savedMark);
       expect((await api.getStaffSetup()).setup.customFields?.at(-1)?.options).toEqual([
         { value: 'do', label: { vi: 'Đỏ', en: 'Red' } },
       ]);
@@ -493,7 +493,7 @@ describe('the company’s own fields', () => {
     await user.clear(screen.getAllByLabelText(words.setup.ownOptionEn)[0]);
     await enter(screen.getAllByLabelText(words.setup.ownOptionEn)[0], 'B2 class');
     await user.click(screen.getByRole('button', { name: words.settings.save }));
-    await screen.findByText(words.setup.saved);
+    await screen.findByText(words.settings.savedMark);
     const licence = (await api.getStaffSetup()).setup.customFields?.[0];
     expect(licence?.options.map((option) => option.label.en)).toEqual(['B2 class', 'Permanent']);
 
@@ -508,7 +508,7 @@ describe('the company’s own fields', () => {
     }
     expect(screen.getAllByText(words.setup.none).length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: words.settings.save }));
-    await screen.findByText(words.setup.saved);
+    await screen.findByText(words.settings.savedMark);
     expect((await api.getStaffSetup()).setup.customFields).toEqual([]);
   });
 
@@ -571,7 +571,7 @@ describe('the numbering', () => {
       screen.getByText(words.setup.numberingExample.replace('{{code}}', 'NV001')),
     ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: words.settings.save }));
-    await screen.findByText(words.setup.saved);
+    await screen.findByText(words.settings.savedMark);
     expect((await api.getStaffSetup()).setup.numbering).toEqual({ prefix: 'NV', digits: 3 });
   });
 });

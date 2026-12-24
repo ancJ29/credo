@@ -206,14 +206,14 @@ const saveButton = (page: Page, words: (typeof DICTIONARIES)[Language]) =>
     exact: true,
   });
 
-/** The preview as a person reaches it at this width: on a PC and a tablet it is on the page; on a phone it is behind the "Preview" row, which opens a drawer, and the drawer is closed again after the checks. */
+/** The preview as a person reaches it at this width: on a PC it is on the page; below it, it is behind the title row's "Preview", which opens a drawer, and the drawer is closed again after the checks. */
 async function inPreview(
   page: Page,
   words: (typeof DICTIONARIES)[Language],
   width: number,
   check: () => Promise<void>,
 ) {
-  if (width >= WIDTHS.tablet) return check();
+  if (width >= WIDTHS.pc) return check();
   await page.getByRole('button', { name: words.settings.preview, exact: true }).click();
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
@@ -323,6 +323,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(documentExample(words, 'DH-'))).toBeVisible();
   await at('25-settings-orders');
   await openGroup(page, words, width, 'deliveries');
+  await unfold(page, words.documents.deliveriesTitle);
   await expect(page.getByText(documentExample(words, 'GH-'))).toBeVisible();
   await at('31-settings-deliveries');
 

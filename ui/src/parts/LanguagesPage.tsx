@@ -13,7 +13,11 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
   const { t } = useTranslation();
   return (
     <Stack gap="lg" className={classes.sections}>
-      <SettingsSection title={t('settings.languages')} split>
+      <SettingsSection
+        title={t('settings.languages')}
+        split
+        fold={{ line: draft.languages.map((language) => LANGUAGE_NAMES[language]).join(', ') }}
+      >
         <TickList
           items={LANGUAGES.map((language) => ({
             key: language,
@@ -30,7 +34,11 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
           }
         />
       </SettingsSection>
-      <SettingsSection split title={t('settings.defaultLanguage')}>
+      <SettingsSection
+        split
+        title={t('settings.defaultLanguage')}
+        fold={{ line: LANGUAGE_NAMES[draft.defaultLanguage] }}
+      >
         <Select
           aria-label={t('settings.defaultLanguage')}
           maw={WIDTHS.field}
