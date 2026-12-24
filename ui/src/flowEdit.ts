@@ -9,6 +9,7 @@ import {
   GOODS,
   type GoodsWord,
   type Language,
+  outsideSentAt,
   actedLanding,
   pressesLanding,
   statusStages,
@@ -305,7 +306,8 @@ export function setTurn(
 ) {
   const turned = (status: Status): Status => {
     const { turn: was, colour: held, ...rest } = status;
-    const follows = held === undefined || held === (was === undefined ? undefined : hueOf(was));
+    const before = was === undefined ? undefined : hueOf(was);
+    const follows = held === undefined || held === before;
     const colour = follows ? (turn === null ? undefined : hueOf(turn)) : held;
     return {
       ...rest,
@@ -365,13 +367,14 @@ export function removeStatus(kinds: FlowKinds, draft: FlowDraft, kind: string, k
   return {
     ...draft,
     config: {
-      ...withKind(draft.config, kind, ({ given, ...one }) => ({
+      ...withKind(draft.config, kind, ({ given, carrierSent, ...one }) => ({
         ...one,
         statuses: one.statuses.filter((other) => other.key !== key),
         moves: one.moves.filter(([from, to]) => from !== key && to !== key),
         ...(one.goods ? { goods: without(one.goods, key) } : {}),
-        // a give that landed on it lands nowhere now
+        // a give that landed on it lands nowhere now, and a carrier's send that did is as one never named
         ...(given === undefined || given === key ? {} : { given }),
+        ...(carrierSent === undefined || carrierSent === key ? {} : { carrierSent }),
       })),
       rules,
     },
@@ -642,6 +645,26 @@ export function setGiven(kinds: FlowKinds, draft: FlowDraft, kind: string, to: s
   };
 }
 
+/** The status a carrier's send lands the draft's orders on as it stands, named or not; none where they keep their step. */
+export const carrierSentIn = (draft: FlowDraft) => outsideSentAt(draft.config);
+
+/** A carrier's send's landing set to a status of the give's options, or to none (the order keeps its step); any other status, or a kind with no send, changes nothing. Choosing what already holds of a company that named nothing leaves the field out. */
+export function setCarrierSent(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  to: string | null,
+) {
+  if (!kinds[kind]?.buttons.send) return draft;
+  if (to !== null && !givenOptions(kinds, draft, kind).includes(to)) return draft;
+  const named = kindOf(draft.config, kind).carrierSent;
+  if (to === (named === undefined ? (carrierSentIn(draft) ?? null) : named)) return draft;
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => ({ ...one, carrierSent: to })),
+  };
+}
+
 /** A status's goods placed at a word its stage allows; any other word, or a kind that keeps none, changes nothing. */
 export function setGoods(
   kinds: FlowKinds,
@@ -812,6 +835,9 @@ export function sent(kinds: FlowKinds, draft: FlowDraft): FlowConfig {
               }
             : {}),
           ...(one.given === undefined ? {} : { given: keyOf(kind, one.given) }),
+          ...(typeof one.carrierSent === 'string'
+            ? { carrierSent: keyOf(kind, one.carrierSent) }
+            : {}),
         },
       ]),
     ),
@@ -914,6 +940,8 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
       kept: kindOf(config, kind).goods !== undefined,
       confirmFirst: kindOf(config, kind).confirmFirst === true,
       given: kindOf(config, kind).given ?? null,
+      // not named and `null` are two things, and JSON keeps them apart
+      carrierSent: kindOf(config, kind).carrierSent,
       officeDelivered: kindOf(config, kind).officeDelivered === true,
     });
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));

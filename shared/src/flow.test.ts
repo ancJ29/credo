@@ -1331,6 +1331,20 @@ describe('a press that names the status its stage is left at', () => {
     expect(outsideSentAt(moved)).toBeUndefined();
   });
 
+  it('outside#5: the company’s own `carrierSent` wins over "shipped" and the given step, and `null` keeps the order’s step', () => {
+    const order = DEFAULT_FLOW.kinds['order'];
+    const named = (carrierSent: string | null, given?: string): FlowConfig => ({
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: { ...order, ...(given === undefined ? {} : { given }), carrierSent },
+      },
+    });
+    expect(outsideSentAt(named('ready'))).toBe('ready');
+    expect(outsideSentAt(named('ready', 'accepted'))).toBe('ready');
+    expect(outsideSentAt(named(null, 'accepted'))).toBeUndefined();
+  });
+
   it('outside#4: a fulfil with no delivery finishes the order at once, whatever status it stood at', () => {
     const world = alone();
     const done = run(FLOW_KINDS, DEFAULT_FLOW, world, [

@@ -258,6 +258,8 @@ export const en = {
         'confirm-first': 'confirming first is set for a kind that has no confirm button',
         'given-status':
           'the step a give moves the order to must be a confirmed step of a kind that has a give button',
+        'carrier-status':
+          'the step a carrier’s send moves the order to must be a confirmed step of a kind that has a give button',
         'office-delivered':
           'the office reporting a delivery is set for a kind that has no give button',
       },
@@ -1950,6 +1952,7 @@ export const en = {
     default: 'Using Credo’s default',
     confirmFirst: 'Confirm orders first, choose who delivers and the day later',
     given: 'When given to a driver, the order moves to',
+    carrierSent: 'When sent by a carrier, the order moves to',
     givenNone: 'Stays at its step',
     officeDelivered: 'The office may report a delivery delivered in the driver’s place',
     turn: 'Whose turn',

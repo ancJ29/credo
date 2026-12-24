@@ -260,6 +260,8 @@ export const vi: Dictionary = {
         'confirm-first': 'chọn xác nhận trước cho một loại bản ghi không có nút xác nhận',
         'given-status':
           'bước đơn chuyển sang khi giao phải là một bước đã xác nhận của loại có nút giao',
+        'carrier-status':
+          'bước đơn chuyển sang khi gửi hãng vận chuyển phải là một bước đã xác nhận của loại có nút giao',
         'office-delivered':
           'văn phòng báo đã giao được chọn cho một loại bản ghi không có nút giao',
       },
@@ -1939,6 +1941,7 @@ export const vi: Dictionary = {
     default: 'Đang dùng mặc định của Credo',
     confirmFirst: 'Xác nhận đơn trước, chọn người giao và ngày sau',
     given: 'Khi giao cho tài xế, đơn chuyển sang',
+    carrierSent: 'Khi gửi hãng vận chuyển, đơn chuyển sang',
     givenNone: 'Giữ nguyên bước hiện tại',
     officeDelivered: 'Văn phòng được báo đã giao thay tài xế',
     turn: 'Lượt của',

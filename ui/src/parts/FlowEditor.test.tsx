@@ -722,6 +722,31 @@ describe('FlowEditor', () => {
     expect(screen.queryByRole('combobox', { name: words.flow.given })).toBeNull();
   });
 
+  it('outside#10: a select under the give’s shows the step a carrier’s send holds now, gains no field until a person chooses another, and offers to keep the step', async () => {
+    show(DEMO_OWN_STATUSES);
+    const box = () =>
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.carrierSent });
+    expect(box().value).toBe(words.flow.givenNone);
+    await choose(user, box(), words.flow.givenNone);
+    expect(sentNow().kinds.order).not.toHaveProperty('carrierSent');
+    // unnamed, it follows the give's step
+    await choose(
+      user,
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.given }),
+      'Đang giao',
+    );
+    expect(box().value).toBe('Đang giao');
+    expect(sentNow().kinds.order).not.toHaveProperty('carrierSent');
+    await choose(user, box(), words.flow.givenNone);
+    expect(box().value).toBe(words.flow.givenNone);
+    expect(sentNow().kinds.order.carrierSent).toBeNull();
+    await choose(user, box(), 'Đang giao');
+    expect(sentNow().kinds.order.carrierSent).toBe('on-the-way');
+    cleanup();
+    show(BARE_FLOW);
+    expect(screen.queryByRole('combobox', { name: words.flow.carrierSent })).toBeNull();
+  });
+
   it('flow-ux#15: turned off and on again in one edit says nothing of counting, and gives the company’s own table back', async () => {
     show(DEMO_OWN_STATUSES);
     const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: edit.goodsKeep });

@@ -8,6 +8,7 @@ import {
   type StaffSwitches,
 } from './fields';
 import { DEMO_OWN_STATUSES } from './demo';
+import { demoKindOf } from './demo-kinds';
 import { DEFAULT_FLOW } from './orders-flow';
 import { PERMISSIONS, commonLayer, type PermissionLayer, resolvePermissions } from './permissions';
 import { keptSetupParts, type StaffSetup } from './staff';
@@ -989,6 +990,21 @@ describe('the statuses and rules part', () => {
     expect(refusedWith(v4(colouring('#ff0000')))).toEqual([
       { kind: 'flow', problem: 'shape', at: expect.any(String) as string },
     ]);
+  });
+
+  it('outside#7: carries a carrier’s step out and in, a status or none, where the schema puts it, so the file reads back byte for byte', () => {
+    for (const carrierSent of ['on-the-way', null]) {
+      const hardware = demoKindOf('hardware')!.flow!.config;
+      const flow = {
+        ...hardware,
+        kinds: { ...hardware.kinds, order: { ...hardware.kinds['order'], carrierSent } },
+      };
+      const written = settingsFileOf({ flow }, 'minh-phat');
+      const read = readSettingsFile(written);
+      expect(read).toEqual({ kind: 'read', company: 'minh-phat', parts: { flow } });
+      expect(read.kind === 'read' && settingsFileOf(read.parts, 'minh-phat')).toBe(written);
+      expect(written).toContain('"carrierSent": ');
+    }
   });
 
   it('own-statuses#17: carries the company’s config out and in, whole, in the schema’s key order, and a company with none writes the default whole', () => {

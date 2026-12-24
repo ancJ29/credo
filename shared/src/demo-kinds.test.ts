@@ -557,6 +557,11 @@ describe('the kinds of company a seed fills', () => {
       });
       expect(flow.config.rules).toEqual(DEMO_WAREHOUSE.rules);
       expect(DEMO_KINDS[1].flow!.config.kinds['order'].goods).toBeUndefined();
+      // a carrier's send leaves the warehouse as a driver's give does; the other shops name no such step
+      expect(order.carrierSent).toBe('on-the-way');
+      for (const other of DEMO_KINDS.slice(1, 3)) {
+        expect(other.flow!.config.kinds['order']).not.toHaveProperty('carrierSent');
+      }
     });
   });
 });

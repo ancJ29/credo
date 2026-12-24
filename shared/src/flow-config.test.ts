@@ -16,8 +16,9 @@ import {
   hueOfSlot,
   statusStages,
 } from './flow-config';
+import { demoKindOf } from './demo-kinds';
 import { FLOW_KINDS } from './kinds';
-import { DEFAULT_FLOW } from './orders-flow';
+import { BARE_FLOW, DEFAULT_FLOW, outsideSentAt } from './orders-flow';
 
 /** Two toy kinds: a task (todo, done) that closes a ticket (open, shut) by a rule. */
 const TOYS: FlowKinds = {
@@ -132,6 +133,39 @@ describe('the check of a flow config', () => {
     expect(ownFlowOf('prepared')).toBe(DEMO_PREPARED);
     expect(ownFlowOf('turns')).toBe(DEMO_TURNS);
     expect(ownFlowOf('')).toBe(DEMO_OWN_STATUSES);
+  });
+
+  it('outside#6: passes a carrier’s step of the confirmed stage or none, and refuses one of another stage, an unknown one, and either on a kind with no send; a company that names none answers as before', () => {
+    const withCarrier = (kind: string, carrierSent: unknown) => ({
+      ...DEMO_WAREHOUSE,
+      kinds: {
+        ...DEMO_WAREHOUSE.kinds,
+        [kind]: { ...DEMO_WAREHOUSE.kinds[kind], carrierSent },
+      },
+    });
+    expect(problemOf(FLOW_KINDS, withCarrier('order', 'prepared'))).toBe('valid');
+    expect(problemOf(FLOW_KINDS, withCarrier('order', null))).toBe('valid');
+    expect(problemOf(FLOW_KINDS, withCarrier('order', 'fulfilled'))).toBe(
+      'carrier-status order/fulfilled',
+    );
+    expect(problemOf(FLOW_KINDS, withCarrier('order', 'nowhere'))).toBe(
+      'carrier-status order/nowhere',
+    );
+    expect(problemOf(FLOW_KINDS, withCarrier('request', null))).toBe('carrier-status request/null');
+    expect(problemOf(FLOW_KINDS, withCarrier('request', 'waiting'))).toBe(
+      'carrier-status request/waiting',
+    );
+    expect(problemOf(FLOW_KINDS, withCarrier('order', 7))).toBe('shape kinds.order.carrierSent');
+    // the flows of a company that sets nothing
+    const cloth = demoKindOf('cloth')!.flow!.config;
+    for (const flow of [DEFAULT_FLOW, BARE_FLOW, cloth]) {
+      expect(flow.kinds['order']).not.toHaveProperty('carrierSent');
+    }
+    expect([DEFAULT_FLOW, BARE_FLOW, cloth].map(outsideSentAt)).toEqual([
+      'shipped',
+      undefined,
+      'on-the-way',
+    ]);
   });
 
   it('given-status#1: passes a given step of the confirmed stage, and refuses one of another stage, an unknown one, and one on a kind with no send', () => {

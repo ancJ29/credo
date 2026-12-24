@@ -144,6 +144,8 @@ const kindConfigSchema = z.strictObject({
   confirmFirst: z.literal(true).optional(),
   /** The status a give to a driver lands the order on: a status of the confirmed stage, whose act is the give's word. */
   given: flowKeySchema.optional(),
+  /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, `outsideSentAt` says which. */
+  carrierSent: flowKeySchema.nullable().optional(),
   /** The office may mark a waiting delivery note delivered in its driver's place: a switch of the company's, off by default. */
   officeDelivered: z.literal(true).optional(),
 });
@@ -182,6 +184,7 @@ export type FlowProblem =
   | 'goods-unsaid'
   | 'confirm-first'
   | 'given-status'
+  | 'carrier-status'
   | 'office-delivered';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
@@ -211,7 +214,7 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
   for (const [
     kind,
-    { statuses, moves, goods, confirmFirst, given, officeDelivered },
+    { statuses, moves, goods, confirmFirst, given, carrierSent, officeDelivered },
   ] of Object.entries(flow.kinds)) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
@@ -224,6 +227,15 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
       const at = statuses.find(({ key }) => key === given);
       if (!kinds[kind].buttons.send || at?.stage !== kinds[kind].buttons.send.to)
         return bad('given-status', `${kind}/${given}`);
+    }
+    // a carrier's send lands as a give does, or nowhere
+    if (carrierSent !== undefined) {
+      const at = statuses.find(({ key }) => key === carrierSent);
+      if (
+        !kinds[kind].buttons.send ||
+        (carrierSent !== null && at?.stage !== kinds[kind].buttons.send.to)
+      )
+        return bad('carrier-status', `${kind}/${carrierSent}`);
     }
     const seen = new Set<string>();
     for (const { key, stage } of statuses) {

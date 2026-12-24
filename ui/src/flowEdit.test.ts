@@ -14,7 +14,9 @@ import {
   addStatus,
   canAdd,
   canMove,
+  carrierSentIn,
   changed,
+  setCarrierSent,
   confirmsFirst,
   givenIn,
   officeDeliversIn,
@@ -688,6 +690,33 @@ describe('the goods of a draft', () => {
       'new-1',
     );
     expect(givenIn(stays, 'order')).toBe('on-the-way');
+  });
+
+  it('outside#9: shows the step a carrier’s send lands on, stores one only where a person chose another, sends it under a new status’s key, and drops it with its status', () => {
+    const base = draftOf(DEMO_OWN_STATUSES);
+    expect(carrierSentIn(base)).toBeUndefined();
+    // choosing what already holds writes no field
+    expect(setCarrierSent(FLOW_KINDS, base, 'order', null)).toBe(base);
+    const given = setGiven(FLOW_KINDS, base, 'order', 'on-the-way');
+    expect(carrierSentIn(given)).toBe('on-the-way');
+    expect(setCarrierSent(FLOW_KINDS, given, 'order', 'on-the-way')).toBe(given);
+    // "keeps its step" over a step that holds is stored as none
+    const none = setCarrierSent(FLOW_KINDS, given, 'order', null);
+    expect(none.config.kinds.order.carrierSent).toBeNull();
+    expect(carrierSentIn(none)).toBeUndefined();
+    expect(sent(FLOW_KINDS, none).kinds.order.carrierSent).toBeNull();
+    expect(setCarrierSent(FLOW_KINDS, none, 'order', null)).toBe(none);
+    expect(changed(FLOW_KINDS, sent(FLOW_KINDS, given), none)).toEqual(['order']);
+    // a status of another stage and a kind with no send change nothing
+    expect(setCarrierSent(FLOW_KINDS, base, 'order', 'fulfilled')).toBe(base);
+    expect(setCarrierSent(FLOW_KINDS, base, 'request', null)).toBe(base);
+    const made = setCarrierSent(FLOW_KINDS, withNew(), 'order', 'new-1');
+    expect(sent(FLOW_KINDS, made).kinds.order.carrierSent).toBe('da-soan-hang');
+    expect(valid(FLOW_KINDS, sent(FLOW_KINDS, made))).toBe(true);
+    const removed = removeStatus(FLOW_KINDS, made, 'order', 'new-1');
+    expect(removed.config.kinds.order).not.toHaveProperty('carrierSent');
+    const stays = removeStatus(FLOW_KINDS, made, 'order', 'on-the-way');
+    expect(stays.config.kinds.order.carrierSent).toBe('new-1');
   });
 
   it('flow-editor#14: turns the keeping on (each status takes the first word of its stage that does something) and off (the table goes), and the default keeps none', () => {
