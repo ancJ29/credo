@@ -1578,6 +1578,7 @@ export const en = {
       basic: 'Product details',
       unitPrice: 'Unit and price',
       price: 'Unit price',
+      keepStock: 'Keep stock',
       stock: 'Inventory status',
       note: 'Notes',
       notThere: 'Product not found or invalid URL.',

@@ -1570,6 +1570,7 @@ export const vi: Dictionary = {
       basic: 'Thông tin sản phẩm',
       unitPrice: 'Đơn vị và giá',
       price: 'Đơn giá',
+      keepStock: 'Theo dõi tồn kho',
       stock: 'Quản lý tồn kho',
       note: 'Ghi chú',
       notThere: 'Không tìm thấy sản phẩm này hoặc đường dẫn không đúng.',

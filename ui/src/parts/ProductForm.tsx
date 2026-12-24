@@ -274,10 +274,9 @@ export function ProductForm({
       line={t(product.stocked ? 'lists.yes' : 'lists.no')}
     >
       {editing ? (
-        // The card's title names the fact: the switch is named for a screen reader and shows no second label.
+        // Beside the switch, what turning it on does.
         <SettingSwitch
-          label={t('lists.columns.stocked')}
-          named
+          label={t('lists.products.keepStock')}
           checked={stocked}
           onChange={setStocked}
         />
