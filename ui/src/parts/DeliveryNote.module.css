@@ -1,4 +1,4 @@
-/* The page of a delivery note's own looks: the figures that line up, and the two sides of the day's change row. */
+/* The page of a delivery note's own looks: the figures that line up, and the title's place beside its menu. */
 .figure {
   flex: none;
   font-variant-numeric: tabular-nums;
@@ -7,10 +7,4 @@
 .grow {
   flex: 1;
   min-width: 0;
-}
-
-.fixed {
-  flex: none;
-  min-height: var(--credo-press);
-  white-space: nowrap;
 }

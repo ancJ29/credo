@@ -1,18 +1,10 @@
 import {
-  orderDayOf,
-  addDays,
-  dayCopy,
-  DAY_CLOSED,
-  type DeliveryDoc,
   type Language,
-  madeOn,
   NOTE_MAX,
   type OrderDoc,
   type Product,
   QUANTITY_MAX,
   type SavedOrder,
-  SEND_AHEAD_DAYS,
-  SEND_BEHIND_DAYS,
 } from '@credo/shared';
 import { Group, Stack, Text, Textarea } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,14 +15,12 @@ import { ActionRow } from '../components/atoms/ActionRow';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { putDelivery, putDoc, useCopy } from '../copies';
-import { shownDay } from '../day';
+import { useCopy } from '../copies';
 import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { rowInHand } from './orderFormState';
-import { MovePanel } from './OrderParts';
 import { QuantityBox } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
 import { type Pickable, RecordPicker } from './RecordPicker';
@@ -261,66 +251,5 @@ export function OrderCorrect({
         </ActionRow>
       </Stack>
     </SectionCard>
-  );
-}
-
-/**
- * "Đổi ngày giao" on the page of an order whose delivery waits: the day's box of the delivery's own page (`MovePanel`),
- * over the delivery's version. The delivery's driver is told by the mark the move leaves.
- */
-export function OrderMoveDay({ page, doc }: { page: PageProps; doc: DeliveryDoc }) {
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
-  const client = useQueryClient();
-  const moving = useSave<DeliveryDoc>(page);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [movedTo, setMovedTo] = useState<string | null>(null);
-  const made = madeOn(doc.record.id) as string;
-  const move = async (day: string) => {
-    setMovedTo(null);
-    const result = await moving.run(() =>
-      page.api.moveDelivery(doc.record.id, { version: doc.v, day }),
-    );
-    if (result) {
-      putDelivery(client, result.doc);
-      setPicked(null);
-      setMovedTo(result.doc.record.day);
-    }
-  };
-  const { outcome } = moving;
-  return (
-    <>
-      {movedTo !== null && (
-        <FormMessage kind="success">
-          {t('orders.dayMoved', { day: shownDay(movedTo, language) })}
-        </FormMessage>
-      )}
-      <SaveMessage
-        outcome={outcome?.kind ?? null}
-        words={{
-          failed: t(moving.detail === DAY_CLOSED ? 'orders.moveClosed' : 'orders.moveFailed'),
-          forbidden: t('orders.moveForbidden'),
-          conflict: t('orders.conflict'),
-          reload: t('orders.showTheirs'),
-        }}
-        onReload={() =>
-          outcome?.kind === 'conflict' &&
-          outcome.current &&
-          putDoc(client, dayCopy('deliveries', made), outcome.current)
-        }
-      />
-      <MovePanel
-        title={t('orders.moveDay')}
-        label={t('orders.moveDayLabel')}
-        minDay={[orderDayOf(doc.record.order), addDays(made, -SEND_BEHIND_DAYS)].sort()[1]}
-        maxDay={addDays(made, SEND_AHEAD_DAYS)}
-        current={doc.record.day}
-        day={picked ?? doc.record.day}
-        busy={moving.busy}
-        filled={false}
-        onDay={setPicked}
-        onMove={(day) => void move(day)}
-      />
-    </>
   );
 }

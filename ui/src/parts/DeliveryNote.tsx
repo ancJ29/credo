@@ -10,9 +10,8 @@ import {
   type OrderHistoryReply,
   phoneShown,
 } from '@credo/shared';
-import { Divider, Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import {
-  IconCalendar,
   IconCircleX,
   IconClock,
   IconPackageExport,
@@ -37,7 +36,6 @@ import { dayOf, minuteOf, shownDay } from '../day';
 import { useCollectWords, useMoney, numberOf } from '../number';
 import { textIn } from '../listSheet';
 import { type PageProps, useLoad } from '../page';
-import { DayBox } from './DayBox';
 import { customerPathFor } from './personPaths';
 import type { CodesNow } from '../codeNow';
 import { callHref } from '../staffNames';
@@ -338,7 +336,7 @@ function CancelledBox({
   );
 }
 
-/** The "Thông tin" tab: the money to collect and the note for the driver, and for a waiting note under a divider the day's change. */
+/** The "Thông tin" tab: the money to collect and the note for the driver, and for a waiting note the day's change. */
 export function NoteInfo({
   total,
   collects,
@@ -371,58 +369,6 @@ export function NoteInfo({
       )}
       {move}
     </Stack>
-  );
-}
-
-/** The change of a waiting note's day: its own box and press on one row, the last day it takes said under them. The press waits until another day, inside the days allowed, is picked. */
-export function MoveDay({
-  minDay,
-  maxDay,
-  current,
-  day,
-  busy,
-  onDay,
-  onMove,
-}: {
-  minDay: string;
-  maxDay: string;
-  current: string;
-  day: string;
-  busy: boolean;
-  onDay: (day: string) => void;
-  onMove: (day: string) => void;
-}) {
-  const { t } = useTranslation();
-  const offered = day !== '' && day !== current && day >= minDay && day <= maxDay;
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (offered) onMove(day);
-      }}
-    >
-      <Stack gap="xs">
-        <Divider />
-        <Text {...TYPE.bodyStrong}>{t('orders.moveDay')}</Text>
-        <Group gap="xs" wrap="nowrap" align="flex-start">
-          <div className={classes.grow}>
-            <DayBox
-              aria-label={t('orders.moveDayLabel')}
-              leftSection={<IconCalendar size={ICON_SIZES.button} />}
-              minDate={minDay}
-              maxDate={maxDay}
-              value={day || null}
-              onChange={(next) => onDay(next ?? '')}
-            />
-          </div>
-          <div className={classes.fixed}>
-            <ActionButton meaning="plain" submit busy={busy} disabled={!offered}>
-              {t('orders.moveDayButton')}
-            </ActionButton>
-          </div>
-        </Group>
-      </Stack>
-    </form>
   );
 }
 
