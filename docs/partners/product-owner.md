@@ -32,7 +32,7 @@ It runs on a phone, a tablet or a computer, in Vietnamese and English, in a rece
 
 **3a. The home page.** There are two. A person who delivers sees the driver's: the next delivery first, with a call button, then the rest of the day and, where prices are kept, the cash to collect. The owner, and anyone who does not deliver, sees the office's: the orders as the orders list's own filters sort them, today's deliveries a driver a row, the days not yet closed (with "Đối soát" on), and "Tạo đơn hàng" (make an order). Each block shows only what the person's rights open. Both are first versions. Everyone also has "Hồ sơ của tôi" (my profile): own details and password, and their last ten acts.
 
-A new company starts in Vietnamese only, with sign-in by code and password and by QR or sign-in link, and with every person holding every right but recording payments until the owner narrows them (the owner alone records and cancels payments until she ticks "Ghi nhận thanh toán" for a layer or a person), and with stock and "Đối soát" (the day's close) off. Customers, products and staff can also be loaded from Excel or CSV.
+A new company starts in Vietnamese only, with sign-in by code and password and by QR or sign-in link, and with every person holding every right but recording payments and seeing colleagues' personal information until the owner narrows them (the owner alone records and cancels payments until she ticks "Ghi nhận thanh toán" for a layer or a person, and alone is sent the ID card, licence, dates and address until she ticks the right to see them), and with stock and "Đối soát" (the day's close) off. Customers, products and staff can also be loaded from Excel or CSV.
 
 ## 4. The life of an order
 

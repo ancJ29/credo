@@ -7296,7 +7296,7 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     expect(saved.doc.setup.extra).toEqual({ note: 'kept' });
   });
 
-  it('gives a person added with no department every right but payments, and a place in the drivers’ list', async () => {
+  it('gives a person added with no department every right but payments and personal items, and a place in the drivers’ list', async () => {
     const api = fresh();
     const added = await api.addEmployee({ name: 'Tuấn', extra: {} });
     if (added.kind !== 'added') throw new Error('not added');
@@ -7304,6 +7304,7 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     const session = await api.signIn(added.reply.employee.signIn.name, added.reply.password ?? '');
     expect(session.user.permissions['deliveries.canDeliver']).toBe(true);
     expect(session.user.permissions['payments.canEdit']).toBe(false);
+    expect(session.user.permissions['staff.canSeePersonal']).toBe(false);
     expect((await driversIn(api)).map(({ name }) => name)).toContain('Tuấn');
   });
 });

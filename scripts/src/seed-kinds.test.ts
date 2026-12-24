@@ -7,7 +7,7 @@ const [DEMO, CLOTH] = DEMO_KINDS;
 const EVERY_RIGHT = Object.fromEntries(PERMISSIONS.map((right) => [right, true]));
 /** A company made before 2026-12-23: no department, every right ticked in the common layer. */
 const madeBefore = () => app({ setup: { ...emptySetup(), base: EVERY_RIGHT }, version: 'v1' });
-/** A company as the console makes it: the layer of `baseSetup`, recording payments off. */
+/** A company as the console makes it: the layer of `baseSetup`, recording payments and seeing personal items off. */
 const made = () => app({ setup: { ...emptySetup(), base: baseSetup().base }, version: 'v1' });
 const KIND = ['--kind', 'cloth'];
 
@@ -178,10 +178,23 @@ describe('seed: the common rights (Quyền chung)', () => {
   });
 
   it('are set where a new company’s layer was saved as its ticked rights alone', async () => {
-    const { 'payments.canEdit': _payment, ...saved } = EVERY_RIGHT;
+    const {
+      'payments.canEdit': _payment,
+      'staff.canSeePersonal': _personal,
+      ...saved
+    } = EVERY_RIGHT;
     const state = app({ setup: { ...emptySetup(), base: saved }, version: 'v1' });
     await run(state, {}, AREAS);
     expect(state.setup.base).toEqual({ 'prices.canView': false });
+  });
+
+  it('are set where the company was made while only recording payments started off', async () => {
+    const { 'payments.canEdit': _payment, ...saved } = EVERY_RIGHT;
+    for (const base of [saved, { ...saved, 'payments.canEdit': false }]) {
+      const state = app({ setup: { ...emptySetup(), base }, version: 'v1' });
+      await run(state, {}, AREAS);
+      expect(state.setup.base).toEqual({ 'prices.canView': false });
+    }
   });
 
   it('--check says it would set them and writes nothing', async () => {
