@@ -4,77 +4,51 @@ import {
   FLOW_KINDS,
   statusOf,
   statusTurn,
-  dayCopy,
   orderDayOf,
   phoneShown,
   type EmployeeDoc,
   type Language,
-  type OrderDoc,
   orderOpen,
-  type SavedOrder,
-  type SaveOrderRequest,
 } from '@credo/shared';
-import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
 import { IconCalendarEvent, IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
-import { type SendChoice, useSendChoice } from './OrderSend';
+import { type SendChoice } from './OrderSend';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
-import {
-  type Asking,
-  type Done,
-  orderCallHref,
-  OrderStatusRow,
-  useReopenAct,
-  useSteps,
-} from './OrderSteps';
+import { orderCallHref, OrderStatusRow, useReopenAct } from './OrderSteps';
 import { Dialog } from '../components/organisms/Dialog';
 import { customerPathFor } from './personPaths';
-import { putDoc, putOrder } from '../copies';
-import { heldDays } from '../deliveryMarks';
+import { putOrder } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { textIn } from '../listSheet';
-import { useStateWord, useStatusWords } from '../flow';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
-import { useUrgent } from './OrderUrgent';
-import { useOutside } from './OrderOutside';
 import { DeliveryDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
 import { PaymentTag } from './OrderPayments';
-import { useTurns } from '../turns';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
-import { type OrderResult } from '../api';
-import { useOrder } from '../orders';
 import { NotThere } from './NotThere';
-import { useBefore } from '../useBefore';
-import { useRecordEdit } from '../useRecordEdit';
 import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMessage';
 import { type EditAct } from '../components/molecules/RecordActs';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { OrderHead } from './OrderHead';
 import { shownDay } from '../day';
-import { useMoney } from '../number';
 import { seesPrices } from '../sees';
-import { useMatches } from '../useMatches';
-import { TABLET_QUERY } from '../design-system/tokens';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { CopyFailed } from './CopyAge';
 import { PageShell } from './PageShell';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { RecordSections } from '../components/organisms/SectionCard';
-import { usePhone } from '../usePhone';
-import { usePullMark } from '../usePull';
 import { OrderView } from './OrderView';
 
 /** What a draft's save left, said once: saved, failed (a deleted record named), not allowed, or over someone else's newer order, which its act shows. */
@@ -125,102 +99,46 @@ function AddingPerson({ page, choice }: { page: PageProps; choice: SendChoice })
 /** The page of an order whose id is one, its day read from it. */
 export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: string }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const copy = useOrder(page, id);
-  const { doc } = copy;
-  // What a step left, with the order as the step left it: its message names the status reached then.
-  const [done, setDone] = useState<{ what: Done; record: OrderDoc['record'] } | null>(null);
-  const editor = can(page.user, 'orders.canEdit');
-  const canceller = can(page.user, 'orders.canDelete');
-  const words = useStatusWords(page);
-  const stateWord = useStateWord();
-  const turns = useTurns(page, words.flow);
-  const today = page.today();
-  const held = doc ? heldDays(doc.record, today) : null;
-  const confirmFirst = words.flow.kinds['order']?.confirmFirst === true;
-  const phone = usePhone();
-  const tablet = useMatches(null, TABLET_QUERY);
-  const money = useMoney();
-  const { i18n } = useTranslation();
-  // The open tab is in the address (`?tab=`), so a phone's way back returns to it.
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') ?? 'info';
-  const onTab = (next: string) =>
-    setParams(
-      (was) => {
-        const kept = new URLSearchParams(was);
-        kept.set('tab', next);
-        return kept;
-      },
-      { replace: true },
-    );
-  // A draft opens editing where the address's state says so (the quick view's "Sửa đơn"); from 768 its form is open anyway.
-  const routed = useLocation().state as { edit?: unknown } | null;
-  const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
-  // An add pressed again that met its earlier press opened this page: said until the order is saved here.
-  const { before, drop } = useBefore();
-  const drafting = doc?.record.state === 'draft' && editor;
-  // The form holds typed changes not saved yet: it stays drawn, as a phone's edit, if the window narrows.
-  const [typed, setTyped] = useState(false);
-  // "Sửa lại đơn" is open: its save is the page's one filled button, every other act draws plain.
-  const [correcting, setCorrecting] = useState(false);
-  // A phone's "⋯" menu opens the correction (each press counts one) and the day's window.
-  const [askedCorrect, setAskedCorrect] = useState(0);
-  const [movingDay, setMovingDay] = useState(false);
-  // The window a press asks first (the give's, the cancel's, the reopen's) is the page's, as the choice is: the rows are drawn again with each version and by the window's width.
-  const [asking, setAsking] = useState<Asking>(null);
-  const editing = record.editing || (phone && typed);
-  // A pull from the page's top reads the order again while it is read, never over a draft's boxes.
-  const pulling = usePullMark(copy.check, phone && !editing, t('common.copyRefresh'));
-
-  const onDoc = (saved: SavedOrder, what: Done) => {
-    record.clear();
-    putOrder(client, saved);
-    setAsking(null);
-    setDone({ what, record: saved.record });
-  };
-  // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
-  // since the card or dialog that shows it is drawn by the window's width, which can change under a
-  // person's hand; it starts fresh when the order does (a new version, a write's answer or a newer one).
-  const steps = useSteps(page, onDoc);
-  const choice = useSendChoice(page, doc ? orderDayOf(doc.record) : '', doc?.record.deliverOn);
-  const stepsOf = doc ? `${doc.record.id}:${doc.v}` : '';
-  const [stepsFor, setStepsFor] = useState(stepsOf);
-  // The version this page's own save made: the driver and the day chosen go on through it (a person added, then "save first", comes back to the same choice); a version from elsewhere forgets them.
-  const [ownSave, setOwnSave] = useState<string | null>(null);
-  if (stepsFor !== stepsOf) {
-    setStepsFor(stepsOf);
-    steps.clear();
-    if (ownSave !== stepsOf) choice.reset();
-  }
-  /** Their newer order, as the refusal carried it, is shown and the form drawn again from it. Its request may
-   * have moved with it, so both are checked. */
-  const onTheirs = (current: OrderDoc) => {
-    putDoc(client, dayCopy('orders', day), current);
-    void copy.check();
-    setDone(null);
-    steps.clear();
-    setAsking(null);
-    choice.reset();
-    record.clear();
-    record.restart();
-  };
-  const urgent = useUrgent(page, doc, typed, (saved) => putOrder(client, saved), onTheirs);
-  const outside = useOutside(page, doc, editor, (saved) => putOrder(client, saved), onTheirs);
-  const save = (request: SaveOrderRequest, changed: string[]) =>
-    void record.save<Extract<OrderResult, { kind: 'done' }>>(
-      () => page.api.saveOrder(id, request),
-      // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
-      {
-        put: (_order, { doc: saved }) => {
-          setTyped(false);
-          setOwnSave(`${saved.record.id}:${saved.v}`);
-          putOrder(client, saved);
-          drop();
-        },
-        sections: changed,
-      },
-    );
+  const {
+    client,
+    copy,
+    doc,
+    done,
+    editor,
+    canceller,
+    words,
+    stateWord,
+    turns,
+    held,
+    confirmFirst,
+    phone,
+    tablet,
+    money,
+    i18n,
+    tab,
+    onTab,
+    record,
+    before,
+    drafting,
+    typed,
+    setTyped,
+    correcting,
+    setCorrecting,
+    askedCorrect,
+    setAskedCorrect,
+    movingDay,
+    setMovingDay,
+    asking,
+    setAsking,
+    editing,
+    pulling,
+    steps,
+    choice,
+    onTheirs,
+    urgent,
+    outside,
+    save,
+  } = useOrderOf(page, id, day);
 
   const navigate = useNavigate();
   // Whoever may create orders may copy this one: the new order's form opens filled from it.
