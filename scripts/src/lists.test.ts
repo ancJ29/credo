@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LEFT_OUT, LISTED, runLists } from './lists';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -58,6 +58,34 @@ describe('the lists command', () => {
       'b: RED: no such file b/gone.test.ts',
       'c: green',
     ]);
+  });
+
+  it('is red for a listed package that no lane runs', async () => {
+    const out: string[] = [];
+    const code = await runLists(
+      [['a']],
+      { a: ['one.test.ts'], b: ['two.test.ts'] },
+      {
+        exists: () => true,
+        run: () => Promise.resolve({ code: 0, output: '' }),
+        out: (text) => out.push(text),
+      },
+    );
+    expect(code).toBe(1);
+    expect(out).toEqual(['a: green', 'b: RED: no lane runs it']);
+  });
+
+  it('starts no run for a package whose every listed file is gone', async () => {
+    const run = vi.fn(() => Promise.resolve({ code: 0, output: '' }));
+    const out: string[] = [];
+    const code = await runLists(
+      [['a']],
+      { a: ['gone.test.ts'] },
+      { exists: () => false, run, out: (text) => out.push(text) },
+    );
+    expect(code).toBe(1);
+    expect(run).not.toHaveBeenCalled();
+    expect(out).toEqual(['a: RED: no such file a/gone.test.ts']);
   });
 
   it('exits 0 when every package is green', async () => {
