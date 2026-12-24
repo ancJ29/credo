@@ -491,7 +491,7 @@ time, by week, and draws the last answer while it reads again. How it works insi
 
 A role whose work is on the move (a driver) has its own home and its own bar, built from the same parts. A day's work is cards by
 day, a late group in red (these cards are the one exception to "a list is never bordered cards", section 4.1); the driver's
-home marks every late delivery, the rows under the big card too (still to be drawn); a delivery's page is the customer card (initials, address, phone), "Gọi khách" and "Bản đồ", the amount to
+home marks every late delivery, the rows under the big card too; a delivery's page is the customer card (initials, address, phone), "Gọi khách" and "Bản đồ", the amount to
 collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng") beside the back square; a delivery
 that cannot be made is an outlined red fold, not a main press. A phone's filter is a sheet of radios. Money is shown only to a
 person whose right allows it. The driver's screens are the model of section 3.1: one delivery is one screen, its one press fixed at the foot. Everything above about widths, presses and words holds; the screens are drawn at 390 first, the
