@@ -5,6 +5,7 @@ import {
   type DayCopy,
   type HeldCopies,
   markedVersion,
+  personalVersion,
   type PriceSight,
   recordKeys,
   WITHHELD_DATA,
@@ -34,6 +35,8 @@ type Versioned = {
   data: (storage: TenantStorage, tags: string[], setup: SetupOf) => Promise<object>;
   /** Whether the list holds money, so that its version tells who is sent every price from who is not. */
   priced?: true;
+  /** Whether the list holds people's personal items, so that its version tells who is sent them from who is not. */
+  personal?: true;
 };
 /** A list kept whole is one record, and its version the record's tag. */
 const whole = <R extends { id: string }>(list: WholeList<R>, priced?: true): Versioned => ({
@@ -48,6 +51,7 @@ const whole = <R extends { id: string }>(list: WholeList<R>, priced?: true): Ver
  * record that the data is made from. The build is its last part: the answer is made by code, and a
  * release sends it whole once. */
 const STAFF: Versioned = {
+  personal: true,
   names: (tenantId) => [STAFF_LIST.key(tenantId), recordKeys.tenant(tenantId).userPrefix],
   version: async (tags, build, setup) => {
     const { version, versions } = await setup();
@@ -98,13 +102,27 @@ export type SentTo = (name: CopyName) => boolean;
 const EVERYBODY: SentTo = () => true;
 
 /** The version a copy is told under to the person asking, and whether its list is withheld from them: a list
- * that holds money (`priced`) is told by a version that names their sight, and a copy kept from them
+ * that holds money (`priced`) is told by a version that names their sight, one that holds personal items
+ * (`personal`) by one that says whether they are sent them (`personalSent`), and a copy kept from them
  * (`sent` false) by one that says so. */
 export function toldVersion(
   version: string,
-  { priced = false, sight, sent }: { priced?: boolean; sight: PriceSight; sent: boolean },
+  {
+    priced = false,
+    personal = false,
+    sight,
+    sent,
+    personalSent = true,
+  }: {
+    priced?: boolean;
+    personal?: boolean;
+    sight: PriceSight;
+    sent: boolean;
+    personalSent?: boolean;
+  },
 ) {
-  const marked = priced ? markedVersion(version, sight) : version;
+  const money = priced ? markedVersion(version, sight) : version;
+  const marked = personal ? personalVersion(money, personalSent) : money;
   return { version: sent ? marked : withheldVersion(marked), withheld: !sent };
 }
 
@@ -141,6 +159,7 @@ export async function movedOf(
   handed?: Awaited<ReturnType<typeof readSetup>>,
   sight: PriceSight = 'prices',
   sentTo: SentTo = EVERYBODY,
+  personalSent = true,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
@@ -166,8 +185,10 @@ export async function movedOf(
     }
     const told = toldVersion(version.value, {
       priced: versioned.priced,
+      personal: versioned.personal,
       sight,
       sent: sentTo(name),
+      personalSent,
     });
     return held[name] === told.version
       ? []

@@ -1420,20 +1420,23 @@ describe('A person’s short name and personal information go to everybody of th
   const stored = async (t: Tenant, id: string) =>
     (await storedPeople(t.client, t.id)).find((one) => one.id === id)!;
 
-  it('sends everybody the same person, whole, whatever their rights and whatever the company switched off', async () => {
+  it('sends a person whole, whatever the company switched off, to who may see personal items, and without them to who may not', async () => {
     const t = await staffTenant(cs);
     await t.switches(ALL);
     const reply = await added(t.rootCall, { shortName: 'Lan', personal: PERSONAL });
     const id = reply.employee.employee.id;
+    const seeing = await t.staff('SEEING', { own: { 'staff.canSeePersonal': true } });
     const plain = await t.staff('PLAIN');
     await t.switches({ address: false, licence: false, shortName: false });
-    for (const call of [t.rootCall, plain.call]) {
+    for (const call of [t.rootCall, seeing.call]) {
       expect((await doc(call, id)).employee).toMatchObject({
         shortName: 'Lan',
         personal: PERSONAL,
       });
     }
-    expect(await personCalls.copy(plain.call)).toEqual(await personCalls.copy(t.rootCall));
+    const bare = (await doc(plain.call, id)).employee;
+    expect(bare).toMatchObject({ shortName: 'Lan' });
+    expect(bare.personal).toBeUndefined();
   });
 
   it('writes only the items switched on, and keeps what was switched off', async () => {
