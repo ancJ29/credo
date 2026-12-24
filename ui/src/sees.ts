@@ -29,7 +29,8 @@ import type { PageProps } from './page';
 import { idShown, licenceMark } from './staffNames';
 
 /** What of the staff a person is drawn, the one place that says it: every device of a company holds the
- * same staff copy, whole, and a screen draws what the person's rights and the company's switches allow.
+ * same people in its staff copy, the personal items only where the person may see them (the server leaves
+ * them out for anyone else), and a screen draws what the person's rights and the company's switches allow.
  * The server checks every write by itself. */
 
 /** Whether a user is drawn the personal items: the right, and the company keeping any. */
