@@ -10,8 +10,9 @@ import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
-import { type PageProps, refusal, useLoad } from '../../page';
-import { PasskeyAlreadyHere, PasskeyNotGiven, type Passkeys } from '../../passkeys';
+import { type PageProps, useLoad } from '../../page';
+import { PasskeyAlreadyHere, type Passkeys } from '../../passkeys';
+import { useSave } from '../../useSave';
 
 /** How long the page keeps the options it asked on opening: a challenge lives five minutes at the
  * BFF, so options older than four are asked again inside the press. */
@@ -75,32 +76,42 @@ function Adder({
   first,
 }: Pick<Props, 'api' | 'passkeys' | 'onSignedOut'> & { first: Held }) {
   const { t } = useTranslation();
-  const [outcome, setOutcome] = useState<'added' | keyof typeof FAILURE_WORDS | null>(null);
-  const [busy, setBusy] = useState(false);
+  const save = useSave<never>({ onSignedOut });
+  /** The call's own answer; a call that failed is the save's outcome. */
+  const [said, setSaid] = useState<'added' | 'alreadyHere' | null>(null);
   /** Set when the options may be spent (a try that reached the BFF failed): the next press asks again. */
   const spent = useRef(false);
+  const failed = save.outcome;
+  const outcome: 'added' | keyof typeof FAILURE_WORDS | null =
+    failed === null
+      ? said
+      : failed.kind === 'forbidden'
+        ? 'tooOld'
+        : failed.kind === 'failed' && failed.why === 'notGiven'
+          ? 'notGiven'
+          : 'failed';
 
   async function add() {
-    setBusy(true);
-    setOutcome(null);
-    try {
+    setSaid(null);
+    const done = await save.run(async () => {
       let { reply, at } = first;
       if (spent.current || Date.now() - at > OPTIONS_LIFE) {
         reply = await api.ownPasskeyOptions();
         at = Date.now();
         spent.current = false;
       }
-      const response = await passkeys.register(reply.options);
+      let response;
+      try {
+        response = await passkeys.register(reply.options);
+      } catch (error) {
+        if (error instanceof PasskeyAlreadyHere) return { kind: 'alreadyHere' as const };
+        throw error;
+      }
       spent.current = true;
       await api.ownPasskeyAdd({ token: reply.token, response });
-      setOutcome('added');
-    } catch (error) {
-      const kind = refusal(error, { onSignedOut });
-      if (error instanceof PasskeyNotGiven) setOutcome('notGiven');
-      else if (error instanceof PasskeyAlreadyHere) setOutcome('alreadyHere');
-      else setOutcome(kind === 'forbidden' ? 'tooOld' : 'failed');
-    }
-    setBusy(false);
+      return { kind: 'added' as const };
+    });
+    if (done) setSaid(done.kind);
   }
 
   return outcome === 'added' ? (
@@ -118,7 +129,7 @@ function Adder({
       <Stack gap="md" maw={WIDTHS.column}>
         {outcome !== null && <FormMessage kind="error">{t(FAILURE_WORDS[outcome])}</FormMessage>}
         <ActionRow>
-          <ActionButton meaning="main" busy={busy} onClick={() => void add()}>
+          <ActionButton meaning="main" busy={save.busy} onClick={() => void add()}>
             {t('ownPasskey.submit')}
           </ActionButton>
           <ActionButton meaning="other" to="/passkeys">
