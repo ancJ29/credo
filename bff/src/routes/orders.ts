@@ -181,12 +181,8 @@ async function mustBeOpen(storage: TenantStorage, day: string, driver: Driver) {
   }
 }
 
-/** The office's orders: a day's copy, the same for everybody of the company, and an order added, saved,
- * confirmed, sent or cancelled. An order is one record of its day's list (`records/orders.ts`), its
- * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
- * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as
- * its list now holds it. */
-/** An order's own date, where one is sent, is from a week before the day it was typed in to the day after it (400). */
+/** An order's own date, where one is sent, is from `ORDER_BEHIND_DAYS` before the day it was
+ * typed in to `ORDER_AHEAD_DAYS` after it (400). */
 function mustBeOrderable(madeDay: string, orderedOn: string | undefined) {
   if (orderedOn !== undefined && !orderableOn(madeDay, orderedOn)) {
     throw new HttpError(400, 'Bad request', {
@@ -195,14 +191,19 @@ function mustBeOrderable(madeDay: string, orderedOn: string | undefined) {
   }
 }
 
-/** The planned delivery day, where one is held, is from the order's own date to 60 days after the day it is typed in
- * (400). `orderDay` and `deliverOn` are the ones the save leaves the order with. */
+/** The planned delivery day, where one is held, is from the order's own date to `SEND_AHEAD_DAYS` after the day it
+ * is typed in (400). `orderDay` and `deliverOn` are the ones the save leaves the order with. */
 function mustBePlannable(madeDay: string, orderDay: string, deliverOn: string | undefined) {
   if (deliverOn !== undefined && deliverOn !== '' && !plannableOn(madeDay, orderDay, deliverOn)) {
     throw new HttpError(400, 'Bad request', { details: DELIVER_DATE_REFUSED });
   }
 }
 
+/** The office's orders: a day's copy, the same for everybody of the company, and an order added, saved,
+ * confirmed, sent or cancelled. An order is one record of its day's list (`records/orders.ts`), its
+ * request one of its own day's (`records/deliveries.ts`). Each act that touches both is one write of both
+ * lists or none (`changeAll`), so no stop leaves one without the other. Each act answers both, each as
+ * its list now holds it. */
 export function registerOrderRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },

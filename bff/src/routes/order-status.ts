@@ -64,7 +64,8 @@ import {
 } from '../records/whole';
 import { filedIdOf, type Deps } from './request';
 
-/** The order's move to another status, one route, beside the order routes it leaves (`orders.ts`). */
+/** The acts that move an order on once it is added (a status, outside delivery, a return and the like), beside the
+ * order routes it leaves (`orders.ts`). */
 export function registerOrderStatusRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
