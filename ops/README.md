@@ -53,7 +53,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
 | one company back to a moment (the newest copy, or `--at <time>`), alone, on any environment | `ops/company-restore.sh <env> <code> [--at <time>]` ([restoring the records](#restoring-the-records)) | about two minutes |
-| the alarms (five, a sixth with the night on) and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
+| the alarms and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
 ## Before any step
@@ -1152,15 +1152,15 @@ The drill reads the copy for real.
    The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file and the time the second c-storage ends by itself. A neighbour whose own people write during the run reads as changed: read its count.
 ## The watch
 
-Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, seven and an eighth with the night on, and what each means.
+Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms and what each means.
 
-Seven alarms on an environment, all to one topic, `Alerts`: the app's calls failing inside (`AlarmCalls` counts the back end's own `request completed` log lines answered at 500 or above, in `BffCallErrorsFilter`: a deployed page's calls are sealed in a 200, so the API's own `5xx` never sees a handled 503 or a route's 500, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says; each line of a company's call names the company by its minted `company` id, so the log says whose calls failed), the front gate refusing calls (`AlarmGate`: `ApiGateFilter` counts the access log's `429`s, calls the back end never saw),
+The alarms of an environment all go to one topic, `Alerts`: the app's calls failing inside (`AlarmCalls` counts the back end's own `request completed` log lines answered at 500 or above, in `BffCallErrorsFilter`: a deployed page's calls are sealed in a 200, so the API's own `5xx` never sees a handled 503 or a route's 500, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says; each line of a company's call names the company by its minted `company` id, so the log says whose calls failed), the front gate refusing calls (`AlarmGate`: `ApiGateFilter` counts the access log's `429`s, calls the back end never saw),
 the back end's own errors, the back end refusing work under load (its function's `Errors` and
 `Throttles`), the box failing its health check (`StatusCheckFailed`), and `AlarmLostEntry`: one or more
 activity entries the back end could not write in five minutes (the change stands, its entry is missing from
 the history; the metric counts the function's `audit entry lost` log lines), and `AlarmSignUp`, which tells credo that a company
-asks to start (below). While the stack's `NightStop` is on, a
-seventh, `AlarmStart`, sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
+asks to start (below); and the watch's `AlarmWatch` and `AlarmWatchSilent` (below). While the stack's `NightStop` is on,
+`AlarmStart` sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
 ([ridge asleep at night](#ridge-asleep-at-night)). Each alarm, and its return to
 normal (`AlarmSignUp` sends none), goes to the topic. With a Slack workspace ID and a channel ID the stack also makes AWS's Slack
 app's channel configuration, which carries the topic into your channel; with neither, the topic and the
