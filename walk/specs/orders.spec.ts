@@ -325,16 +325,16 @@ async function walk(page: Page, language: Language, width: number) {
   const openDraft = async () => {
     await openOrder(draft.number);
     await expect(title(words.orders.orderTitle.replace('{{number}}', draft.number))).toBeVisible();
-    // A phone reads the draft first (its "Sửa" is in the "⋯" menu); from 768 the form is open.
+    // A phone reads the draft first (its "Sửa đơn" is in the "⋯" menu); from 768 the form is open.
     await expect(
       width < WIDTHS.tablet
         ? page.getByRole('button', { name: words.person.moreActs, exact: true })
         : page.getByRole('button', { name: words.orders.saveDraft }),
     ).toBeVisible();
   };
-  /** A draft's boxes opened: on a phone the "Sửa" of the "⋯" menu; from 768 they are open already. */
+  /** A draft's boxes opened: on a phone the "Sửa đơn" of the "⋯" menu; from 768 they are open already. */
   const editing = async () => {
-    if (width < WIDTHS.tablet) await phoneAct(words.person.edit);
+    if (width < WIDTHS.tablet) await phoneAct(words.orders.correct);
   };
   /** A draft confirmed on its page, as a company that sets nothing does: one press, with no driver and no day. */
   const confirmAlone = async () => {
@@ -609,7 +609,7 @@ async function walk(page: Page, language: Language, width: number) {
   await absent(page.getByRole('button', { name: words.orders.cancelOrder, exact: true }));
   await absent(page.getByRole('button', { name: words.orders.sendAgain, exact: true }));
   await absent(page.getByRole('heading', { level: 3, name: words.orders.sendAgain }));
-  await absent(page.getByRole('button', { name: words.person.edit, exact: true }));
+  await absent(page.getByRole('button', { name: words.orders.correct, exact: true }));
   await at('orders-19-order-read');
 
   // 20. The customers' address typed in: the person has no right to see customers, so the page answers with its notice.
@@ -630,7 +630,7 @@ async function walk(page: Page, language: Language, width: number) {
     await expect(
       panel.getByRole('button', { name: words.parts.openPage, exact: true }),
     ).toBeVisible();
-    await absent(panel.getByRole('button', { name: words.person.edit, exact: true }));
+    await absent(panel.getByRole('button', { name: words.orders.correct, exact: true }));
     await at('orders-21-quick-view');
   }
 }

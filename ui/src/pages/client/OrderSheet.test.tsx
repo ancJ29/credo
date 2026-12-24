@@ -178,7 +178,7 @@ describe('the orders’ quick view', () => {
     for (const order of orders) {
       await user.click(await numberOf(order));
       const sheet = await sheetOf(order);
-      expect(!!sheet.queryByRole('button', { name: words.person.edit })).toBe(order === draft);
+      expect(!!sheet.queryByRole('button', { name: words.orders.correct })).toBe(order === draft);
       expect(sheet.getByRole('button', { name: words.parts.openPage })).toBeTruthy();
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -192,7 +192,7 @@ describe('the orders’ quick view', () => {
     const sheet = await sheetOf(delivered);
     // a company that sets nothing says it as the legacy app did
     expect(sheet.getByText('Đã giao')).toBeTruthy();
-    expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
+    expect(sheet.queryByRole('button', { name: words.orders.correct })).toBeNull();
   });
 
   it('has no “Sửa” on a draft for one who may only read, the foot still leading to the page', async () => {
@@ -206,7 +206,7 @@ describe('the orders’ quick view', () => {
     await user.click(await numberOf(draft));
 
     const sheet = await sheetOf(draft);
-    expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
+    expect(sheet.queryByRole('button', { name: words.orders.correct })).toBeNull();
     await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
     await onPage();
   });
@@ -222,7 +222,7 @@ describe('the orders’ quick view', () => {
   it('opens a draft’s page from “Sửa”, closing the panel first', async () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
     await user.click(await numberOf(draft));
-    await user.click((await sheetOf(draft)).getByRole('button', { name: words.person.edit }));
+    await user.click((await sheetOf(draft)).getByRole('button', { name: words.orders.correct }));
 
     expect(await screen.findByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();

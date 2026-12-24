@@ -153,7 +153,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       },
       { replace: true },
     );
-  // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
+  // A draft opens editing where the address's state says so (the quick view's "Sửa đơn"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
   // An add pressed again that met its earlier press opened this page: said until the order is saved here.
@@ -282,7 +282,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const edit: EditAct | undefined = drafting
     ? {
         editing,
-        edit: t('person.edit'),
+        // the draft's edit reads as the correction of a confirmed order does
+        edit: t('orders.correct'),
         stop: t('person.stopEdit'),
         onEdit: () => record.edit(true),
       }

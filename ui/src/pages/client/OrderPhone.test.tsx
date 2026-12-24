@@ -485,7 +485,7 @@ const draftYesterday = DEMO_ORDERS.find(
   (one) => one.day === addDays(DEMO_TODAY, -1) && one.state === 'draft',
 )!;
 /** The edit of a draft is the first act of the ⋯ menu: pressed, the boxes open. */
-const pencil = () => inMenu(vi.person.edit);
+const pencil = () => inMenu(vi.orders.correct);
 
 describe('a draft on a phone', () => {
   it('is read first: the status row with "Mới", the three tabs, the cancel last, the edit in the ⋯ menu, and no box', async () => {
@@ -498,7 +498,7 @@ describe('a draft on a phone', () => {
     expect(cancelIsLast('Hủy')).toBe(true);
     // the phone's menu holds the urgent mark too (the page's other presses have none for it)
     expect(await menu()).toEqual([
-      vi.person.edit,
+      vi.orders.correct,
       vi.orders.urgentOn,
       vi.orders.copy,
       vi.staff.call,
@@ -513,7 +513,7 @@ describe('a draft on a phone', () => {
     openApp(at(draftToday), { language: 'vi', ...MAY_SEE });
     await heading(draftToday.number);
 
-    expect(await menu()).not.toContain(vi.person.edit);
+    expect(await menu()).not.toContain(vi.orders.correct);
   });
 
   it('opens every box behind the edit: the customer, the product with its quantity and add, each line with its removal, the save full width at the foot, and the way out in the title row', async () => {
