@@ -30,6 +30,11 @@ const TEXTS: [string, string][] = [
 const OWN_CUSTOMER = "an operator's client";
 const KEPT: { term: string; at: string; why: string }[] = [
   {
+    term: 'a delivery note',
+    at: 'walks.driver-1-today.sentence',
+    why: "names the driver's menu by its name, held until the partner's words file is back",
+  },
+  {
     term: OWN_CUSTOMER,
     at: 'walks.admin-lists.title',
     why: "a company's own customers, the walk of their list and import",

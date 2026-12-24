@@ -161,8 +161,15 @@ export const TERMS: Term[] = [
   },
   {
     thing: "a company's owner account",
-    use: 'tài khoản root',
-    variants: [/tài khoản chủ/i],
+    use: 'tài khoản quản trị',
+    variants: [/tài khoản chủ/i, /tài khoản root/i],
+    kept: [
+      { at: 'forbidden.text', why: 'a key of the partner’s words file, changed when it is back' },
+      {
+        at: 'person.signInNotYet',
+        why: 'a key of the partner’s words file, changed when it is back',
+      },
+    ],
   },
   { thing: 'a position', use: 'vị trí', variants: [/chức vụ/i] },
   { thing: 'the console', use: 'bảng điều khiển', variants: [/\bconsole\b/i] },

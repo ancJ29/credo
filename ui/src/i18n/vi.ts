@@ -179,7 +179,7 @@ export const vi: Dictionary = {
     groupsPeople: 'Nhân viên và khách hàng',
     groupsOrders: 'Đơn hàng và giao hàng',
     groupsProducts: 'Sản phẩm và tồn kho',
-    rootTag: 'Root',
+    rootTag: 'Quản trị',
     unsaved: '● Chưa lưu',
     foldPictures: 'Đã tải lên {{count}} ảnh',
     foldFrame: 'Màu {{colour}} · bật {{count}} tùy chọn',
@@ -356,9 +356,9 @@ export const vi: Dictionary = {
     taken: 'Mã này đã được công ty khác sử dụng. Vui lòng chọn mã khác.',
     madeTitle: 'Đã tạo công ty thành công',
     madeIntro:
-      'Gửi đường dẫn đăng nhập và mật khẩu khởi tạo của tài khoản root cho công ty. Mật khẩu chỉ hiển thị một lần duy nhất.',
+      'Gửi đường dẫn đăng nhập và mật khẩu khởi tạo của tài khoản quản trị cho công ty. Mật khẩu chỉ hiển thị một lần duy nhất.',
     link: 'Đường dẫn đăng nhập',
-    rootName: 'Tên đăng nhập tài khoản root',
+    rootName: 'Tên đăng nhập tài khoản quản trị',
     firstPassword: 'Mật khẩu khởi tạo',
     another: 'Thêm công ty khác',
     add: 'Thêm công ty',
@@ -379,18 +379,18 @@ export const vi: Dictionary = {
       'Mã gồm 3 đến 32 ký tự chữ thường, số và dấu gạch ngang (bắt đầu bằng chữ cái, kết thúc bằng chữ cái hoặc số).',
     nameInvalid: 'Vui lòng nhập tên công ty.',
     ownerNameInvalid: 'Vui lòng nhập họ và tên quản trị công ty.',
-    rootPassword: 'Mật khẩu mới cho tài khoản root',
-    rootIntro: 'Tài khoản root bị đăng xuất khỏi mọi thiết bị ngay. Gửi mật khẩu qua kênh an toàn.',
+    rootPassword: 'Mật khẩu mới cho tài khoản quản trị',
+    rootIntro: 'Tài khoản quản trị bị đăng xuất khỏi mọi thiết bị ngay. Gửi mật khẩu qua kênh an toàn.',
     rootCodeLabel: 'Nhập mã công ty để xác nhận',
     rootCodeHint: 'Mã công ty: {{code}}',
     rootCodeWrong: 'Mã công ty không chính xác.',
     rootSet: 'Đặt mật khẩu',
     rootFailed: 'Chưa cập nhật được mật khẩu. Mật khẩu cũ vẫn còn hiệu lực; vui lòng thử lại.',
-    rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản root',
+    rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản quản trị',
     rootMadeIntro:
       'Gửi mật khẩu này cho quản trị công ty qua kênh bảo mật. Mật khẩu chỉ hiển thị một lần và mọi phiên đăng nhập hiện tại đã bị đăng xuất.',
     rootMadePassword: 'Mật khẩu mới',
-    rootDoneTitle: 'Đã cập nhật mật khẩu tài khoản root',
+    rootDoneTitle: 'Đã cập nhật mật khẩu tài khoản quản trị',
     rootDoneIntro:
       'Mật khẩu mới không còn hiển thị. Hãy gửi qua kênh bảo mật cho công ty. Mọi phiên đang hoạt động đã bị đăng xuất.',
     rootUnknown: 'Không tìm thấy công ty trong danh sách.',
@@ -461,7 +461,7 @@ export const vi: Dictionary = {
     deleteCompany: 'Xóa công ty',
     sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
-    shown: 'Tài khoản root được phép cài đặt',
+    shown: 'Tài khoản quản trị được phép cài đặt',
     flow: 'Trạng thái và quy tắc',
     shownConflict:
       'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
@@ -613,7 +613,7 @@ export const vi: Dictionary = {
   },
   nothing: {
     title: 'Chưa có trang khả dụng',
-    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Vui lòng liên hệ tài khoản root.',
+    text: 'Bạn đã đăng nhập nhưng tài khoản chưa được cấp quyền nào. Vui lòng liên hệ tài khoản quản trị.',
   },
   permissions: {
     staff_canView: 'Xem danh sách nhân viên',
@@ -1267,7 +1267,7 @@ export const vi: Dictionary = {
     busyText: 'Vui lòng chờ giây lát.',
     refusedTitle: 'Mã QR không hợp lệ hoặc đã hết hạn',
     refusedText:
-      'Mã QR này đã qua 15 phút hoặc đã được sử dụng. Vui lòng nhờ tài khoản root tạo mã mới.',
+      'Mã QR này đã qua 15 phút hoặc đã được sử dụng. Vui lòng nhờ tài khoản quản trị tạo mã mới.',
     password: 'Đăng nhập bằng mật khẩu',
   },
   invite: {
