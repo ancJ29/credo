@@ -916,7 +916,7 @@ describe('Gallery', () => {
     const change = figure('A change');
     expect(change.queryByRole('note')).toBeNull();
     expect(
-      change.getByText(/The root account is signed out of every device at once/),
+      change.getByText(/The admin account is signed out of every device at once/),
     ).toBeDefined();
     expect(change.getByRole('textbox', { name: /Type client code to confirm/ })).toBeDefined();
     const update = change.getByRole('button', { name: 'Set password' });
