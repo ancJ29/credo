@@ -1486,9 +1486,9 @@ describe('who presses each step, in the file', () => {
     expect(
       pressesProblems({ 'order/sent': ['Kho'] }, { stored: {}, departments: here, flow }),
     ).toEqual([{ kind: 'pressGiven', step: 'order/sent' }]);
-    expect(
-      filePressesOf({ 'order/sent': list([]), 'order/draft': list([]) }, here, flow),
-    ).toEqual({ 'order/draft': [] });
+    expect(filePressesOf({ 'order/sent': list([]), 'order/draft': list([]) }, here, flow)).toEqual({
+      'order/draft': [],
+    });
   });
 
   it('tells a step the statuses lack and a department nobody holds', () => {

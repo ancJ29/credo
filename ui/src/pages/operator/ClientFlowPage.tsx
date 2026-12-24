@@ -7,7 +7,11 @@ import { useClientPresses } from '../../parts/ClientPresses';
 import { FlowSetup } from '../../parts/FlowSetup';
 import { useRootTag } from './useRootTag';
 
-type Doc = { flow: ClientFlowReply; presses: ClientPressesDoc; departments: StaffSetup['departments'] };
+type Doc = {
+  flow: ClientFlowReply;
+  presses: ClientPressesDoc;
+  departments: StaffSetup['departments'];
+};
 
 function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>) {
   const { t } = useTranslation();

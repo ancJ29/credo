@@ -713,15 +713,18 @@ export function mergePresses(
   stored: ByDepartment,
   departments: Departments,
 ): SaveClientPressesRequest['presses'] {
-  return Object.fromEntries([
-    ...Object.entries(stored).map(([step, list]) => [step, { departments: list.departments }]),
-    ...Object.entries(file).map(([step, names]) => [
-      step,
-      {
-        departments: departments.flatMap(({ id, name }) =>
-          id !== undefined && names.includes(name) ? [id] : [],
-        ),
-      },
-    ]),
+  type Sent = SaveClientPressesRequest['presses'][string];
+  const kept = Object.entries(stored).map(([step, list]): [string, Sent] => [
+    step,
+    { departments: list.departments },
   ]);
+  const named = Object.entries(file).map(([step, names]): [string, Sent] => [
+    step,
+    {
+      departments: departments.flatMap(({ id, name }) =>
+        id !== undefined && names.includes(name) ? [id] : [],
+      ),
+    },
+  ]);
+  return Object.fromEntries([...kept, ...named]);
 }

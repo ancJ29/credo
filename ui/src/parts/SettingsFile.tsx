@@ -627,13 +627,7 @@ export function SettingsFile({
           )}
           {failed && <FormMessage kind="error">{t('common.loadFailed')}</FormMessage>}
           {read?.kind === 'read' && (
-            <Changes
-              read={read}
-              config={config}
-              code={code}
-              pictures={pictures}
-              step={step}
-            />
+            <Changes read={read} config={config} code={code} pictures={pictures} step={step} />
           )}
         </Stack>
       </SettingsSection>
