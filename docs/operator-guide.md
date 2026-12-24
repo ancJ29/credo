@@ -264,14 +264,15 @@ First make the company in the console ("Thêm công ty"); this fills it.
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed --kind cloth
 ```
 
-`--kind` names what the company is filled with: `demo` (today's demo company, Minh Phát: three departments, 38 people, six customers, seven products) or
-`cloth` (Quần áo sỉ Thanh Hằng, a wholesale cloth shop: the departments Nhân viên and Giao hàng, five people, six customers, four of them
-with a nhà xe in their address book, eight products without a price, its own steps "Chờ soạn hàng", "Đã soạn hàng", "Đang giao", and prices off) or
-`flowers` (Tiệm hoa Mộc Lan, a flower shop: Nhân viên and Giao hàng, four people, five customers, six arrangements and a delivery fee, each priced, its own steps
-"Chờ cắm hoa", "Đã cắm xong", "Đang giao", prices on; the drivers collect the cash and only the owner closes a driver's day or records a payment) or
-`hardware` (Vật tư Kim khí Tân Phát, a hardware shop: the departments Kinh doanh, Kế toán, Kho and Giao hàng, the positions Quản lý and Nhân viên, eleven people, six customers, ten stocked
-products with a first "Nhập hàng" each and a delivery fee, prices on; its steps "Chờ kho" and "Đã soạn hàng" hold an order's goods and "Đang giao" takes them out, Kế toán records
-the payments and closes the drivers' days). A
+`--kind` names what the company is filled with: `demo` (today's demo company, Minh Phát) or
+`cloth` (Quần áo sỉ Thanh Hằng, a wholesale cloth shop: the departments Nhân viên and Giao hàng, customers with a nhà xe in their
+address book, products without a price, its own steps "Chờ soạn hàng", "Có hàng", "Đang giao", and prices off) or
+`flowers` (Tiệm hoa Mộc Lan, a flower shop: Nhân viên and Giao hàng, arrangements and a delivery fee, each priced, its own steps
+"Chờ cắm hoa", "Đã cắm xong", "Đang giao", prices on; the drivers collect the cash and only the owner closes a driver's day or
+records a payment) or `hardware` (Vật tư Kim khí Tân Phát, a hardware shop: the departments Kinh doanh, Kế toán, Kho and Giao
+hàng, the positions Quản lý and Nhân viên, stocked products with a first "Nhập hàng" each and a delivery fee, prices on; its
+steps "Chờ kho" and "Đã soạn hàng" hold an order's goods and "Đang giao" takes them out, Kế toán records the payments and closes
+the drivers' days). How many people, customers and products each holds is its entry's. A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products, stock and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 6 tick a line,
 `a` ticks all or none, Enter goes on, `q` or Esc stops), and the line that gives the same run without the questions is printed, for
