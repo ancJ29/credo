@@ -1724,6 +1724,7 @@ export function createFakeApi({
       {
         number: record.number,
         day: record.day,
+        driver: record.driver,
         ...(why === undefined ? {} : { cancelReason: why }),
       },
       flowed({ moved, passed }),
@@ -1767,6 +1768,8 @@ export function createFakeApi({
         day: record.day,
         state: after.state,
         ...(after.status ? { status: after.status } : {}),
+        // as the BFF's memo of a delivery holds its driver
+        ...(kind === 'request' ? { driver: (after as DeliveryRequest).driver } : {}),
       },
       flowed({ moved, passed }),
     );
@@ -4418,7 +4421,7 @@ export function createFakeApi({
             'delivery.day',
             id,
             { number: record.number, day: record.day },
-            { number: record.number, day: request.day },
+            { number: record.number, day: request.day, driver: record.driver },
           );
           return { kind: 'done', doc: { ...saved, order: null } };
         },

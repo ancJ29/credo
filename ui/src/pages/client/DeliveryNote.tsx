@@ -4,6 +4,7 @@ import {
   type FlowColour,
   type FlowIcon,
   type Language,
+  type OrderAction,
   type OrderCustomer,
   type OrderHistoryReply,
   phoneShown,
@@ -228,9 +229,27 @@ export function StatusBox({
   );
 }
 
-/** What of a cancelled note's story the order's history holds: who cancelled it and when, newest act first. */
-function cancelOf(history: OrderHistoryReply | null) {
-  return history?.lines.find((act) => act.action === 'delivery.cancel');
+/** The acts after which a cancelled note's order is not to be given again: given (to anyone), delivered or cancelled. */
+const SETTLES_ORDER: readonly OrderAction[] = [
+  'order.confirm',
+  'order.send',
+  'order.outside',
+  'order.delivered',
+  'order.cancel',
+  'delivery.deliver',
+];
+
+/** What of a cancelled note's story its order's history holds: the line of this note's own cancel, and whether the order may
+ * still be given again, which no line after it says otherwise (the lines are the newest first). A history that names no
+ * cancel of this note (a back end that does not say which delivery) holds neither. */
+function cancelOf(history: OrderHistoryReply | null, id: string) {
+  const lines = history?.lines ?? [];
+  const at = lines.findIndex((act) => act.action === 'delivery.cancel' && act.delivery === id);
+  if (at < 0) return { act: undefined, again: false };
+  return {
+    act: lines[at],
+    again: !lines.slice(0, at).some((later) => SETTLES_ORDER.includes(later.action)),
+  };
 }
 
 /** The status box of a note in its state: waiting and delivered say what the record holds; a cancelled one adds who cancelled it and when, read from its order's history where it can be read. */
@@ -288,20 +307,20 @@ function CancelledBox({
     () => page.api.orderHistory(request.order.id),
     page,
   );
-  const act = cancelOf(history.data);
+  const { act, again: open } = cancelOf(history.data, request.id);
   const when = act === undefined ? undefined : Date.parse(act.at);
   const who =
     act === undefined || when === undefined || Number.isNaN(when)
       ? null
       : act.byClose === true
         ? t('orders.cancelByClose', { day: dayOf(when, language) })
-        : act.by === request.driver.name
+        : act.byDriver === true
           ? t('orders.cancelByDriver', { name: act.by, time: minuteOf(when, language) })
           : t('orders.cancelByOffice', {
               name: act.by ?? t('history.owner'),
               time: minuteOf(when, language),
             });
-  const again = t('orders.cancelAgain', { number: request.order.number });
+  const again = open ? t('orders.cancelAgain', { number: request.order.number }) : null;
   return (
     <StatusBox
       state="cancelled"

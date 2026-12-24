@@ -1,5 +1,5 @@
 import type { DeliveryRequest, FlowConfig, OrderHistoryReply } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,7 @@ describe('the status box of a cancelled delivery note', () => {
   const act = (by: string | null, more: { at?: string; byClose?: true } = {}) => ({
     id: 'c1',
     action: 'delivery.cancel' as const,
+    delivery: cancelled.id,
     at: WHEN,
     by,
     ...more,
@@ -50,7 +51,11 @@ describe('the status box of a cancelled delivery note', () => {
     };
 
   it('says who cancelled it and when, read from the order’s history: the day’s close, the driver, the office, or the admin; a time that is no time says the way on alone', async () => {
-    const cases: { by: string | null; more?: { at?: string; byClose?: true }; says: string }[] = [
+    const cases: {
+      by: string | null;
+      more?: { at?: string; byClose?: true; byDriver?: true };
+      says: string;
+    }[] = [
       {
         by: 'Cô Mai',
         more: { byClose: true },
@@ -58,6 +63,7 @@ describe('the status box of a cancelled delivery note', () => {
       },
       {
         by: cancelled.driver.name,
+        more: { byDriver: true },
         says: words.orders.cancelByDriver
           .replace('{{name}}', cancelled.driver.name)
           .replace('{{time}}', minuteOf(when, 'en')),
@@ -94,6 +100,49 @@ describe('the status box of a cancelled delivery note', () => {
     expect(statusBox().textContent).not.toContain('Cô Mai');
     garbled.unmount();
   });
+
+  const other = (action: OrderHistoryReply['lines'][number]['action'], id: string) => ({
+    id,
+    action,
+    at: WHEN,
+    by: 'Cô Mai',
+  });
+  const byOffice = words.orders.cancelByOffice
+    .replace('{{name}}', 'Cô Mai')
+    .replace('{{time}}', minuteOf(when, 'en'));
+
+  it('names this note’s own cancel among those of every delivery the order had, and says the order can go again only where nothing after it gave, delivered or cancelled it', async () => {
+    const later = { ...act('Chú Ba'), id: 'c2', delivery: demoId(999) };
+    // the newest first: another delivery's cancel stands over this one's
+    const given = openApp(at(cancelled), {
+      as: LAN,
+      override: reading([later, other('order.send', 's1'), act('Cô Mai')]),
+    });
+    await heading(cancelled.number);
+    await waitFor(() => expect(statusBox().textContent).toContain(whole(byOffice)));
+    expect(statusBox().textContent).not.toContain(whole(again));
+    expect(statusBox().textContent).not.toContain('Chú Ba');
+    given.unmount();
+
+    const gone = openApp(at(cancelled), {
+      as: LAN,
+      override: reading([other('order.cancel', 'o1'), act('Cô Mai'), other('order.confirm', 's0')]),
+    });
+    await heading(cancelled.number);
+    await waitFor(() => expect(statusBox().textContent).toContain(whole(byOffice)));
+    expect(statusBox().textContent).not.toContain(whole(again));
+    gone.unmount();
+
+    // a line of a back end that does not say which delivery names nobody, and promises nothing
+    const { delivery: _which, ...unnamed } = act('Cô Mai');
+    const drawn = openApp(at(cancelled), { as: LAN, override: reading([unnamed]) });
+    await heading(cancelled.number);
+    await waitFor(() => expect(drawn.api.orderHistory).toHaveBeenCalled());
+    await waitFor(() => expect(statusBox()).toBeTruthy());
+    expect(statusBox().textContent).not.toContain('Cô Mai');
+    expect(statusBox().textContent).not.toContain(whole(again));
+  });
+
 });
 
 describe('the status box of a delivered note with no time kept', () => {
