@@ -390,6 +390,27 @@ describe('A press on a step a company’s list limits', () => {
     ).toBe('cancelled');
   }, 30_000);
 
+  it('lets no driver past their right: one it was taken from moves nothing a list does not give them', async () => {
+    const t = shared;
+    const { w } = t;
+    await t.limit({});
+    await t.flow(DEMO_OWN_STATUSES);
+    const driver = await w.t.staff('DRV-4', { department: { 'deliveries.canDeliver': true } });
+    const order = await w.confirmed(await draft(t), driver);
+    const note = await w.requestDoc(order.record.request!.id);
+    await movePerson(w.t.client, w.t.id, driver.employee.id, {
+      permissions: { 'deliveries.canDeliver': false, 'deliveries.canView': true },
+    });
+    await t.limit({ 'order/draft': list() });
+
+    const reply = await driver.call.send('POST', deliveryRoutes.status(note.record.id), {
+      version: note.v,
+      status: 'picked-up',
+    });
+
+    expect(reply.statusCode).toBe(403);
+  });
+
   it('answers a company with no list as before: the 403 before a wrong body’s 400', async () => {
     const t = shared;
     const id = newId();
