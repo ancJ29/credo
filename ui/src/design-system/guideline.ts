@@ -4698,7 +4698,7 @@ export const GUIDELINE: {
         {
           prop: 'quiet',
           is: 'content',
-          line: 'The label and the press of a quiet act beside the way on, never an address; none draws none.',
+          line: 'The label and the press of a quiet act, a close cross named by the label beside the way on, never an address; none draws none.',
         },
       ],
       decides: [
@@ -4710,6 +4710,7 @@ export const GUIDELINE: {
           from: [
             { table: 'SPACING', key: 'md' },
             { table: 'SPACING', key: 'sm' },
+            { table: 'SPACING', key: 'xs' },
           ],
         },
       ],
@@ -4722,7 +4723,7 @@ export const GUIDELINE: {
         { name: 'On a phone', line: 'The same panel across the phone’s width.' },
         {
           name: 'With a quiet act',
-          line: 'The words, then the two acts under them on a phone, 44 high; from a tablet’s width one line, the words at the left and the acts at the right.',
+          line: 'One line at every width: the words, the way on’s button and a close cross.',
         },
       ],
       serves: 'A screen picks parts, never a style',

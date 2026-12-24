@@ -598,7 +598,7 @@ function NoteBlockSample() {
   );
 }
 
-/** The staff list's reminder: its words, the way on and the quiet act that silences it for good. */
+/** The staff list's reminder: its words, the way on and the close cross that silences it for good. */
 function NoteBlockQuietSample() {
   const { t } = useTranslation();
   return (
@@ -2721,7 +2721,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteBlock',
     kind: 'Messages',
     description:
-      "A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words. Given a quiet act as well, the two acts stand under the words on a phone, one under another, and from a tablet's width on one line with the words at the left and the acts at the right.",
+      "A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words. Given a quiet act as well, it is one line at every width: the words, the way on's button and a close cross named by the quiet act's label.",
     props: 'icon: ReactNode · children: string · act?: NoteAct · quiet?: NoteQuiet',
     useWhen: [
       'A page is drawn only as a note, as the staff import below a PC’s width, and says where to go instead.',

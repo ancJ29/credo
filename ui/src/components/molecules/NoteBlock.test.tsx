@@ -38,32 +38,28 @@ describe('NoteBlock', () => {
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/staff');
   });
 
-  it('given a quiet act too, draws the words, then the two acts under them on a phone', async () => {
-    atWidth('phone');
-    const onClick = vi.fn();
-    drawn({ label: 'Set up', to: '/first-setup' }, { label: 'Never again', onClick });
+  it.each(['phone', 'rows', 'wide'] as const)(
+    'given a quiet act too, draws one line at %s: the words, the way on and a close cross',
+    async (width) => {
+      atWidth(width);
+      const onClick = vi.fn();
+      drawn({ label: 'Set up', to: '/first-setup' }, { label: 'Never again', onClick });
 
-    const link = screen.getByRole('link', { name: 'Set up' });
-    expect(link.getAttribute('href')).toBe('/first-setup');
-    expect(link.getAttribute('data-meaning')).toBe('other');
-    const quiet = screen.getByRole('button', { name: 'Never again' });
-    expect(quiet.getAttribute('data-meaning')).toBe('quiet');
-    const words = screen.getByText('Done on a computer.');
-    expect(words.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(link.compareDocumentPosition(quiet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await userEvent.click(quiet);
-    expect(onClick).toHaveBeenCalledOnce();
-  });
-
-  it('from a tablet’s width draws the words and the acts on one line', () => {
-    atWidth('rows');
-    drawn({ label: 'Set up', to: '/first-setup' }, { label: 'Never again', onClick: vi.fn() });
-
-    const panel = screen.getByTestId('note-block');
-    expect(panel.textContent).toContain('Done on a computer.');
-    expect(screen.getByRole('link', { name: 'Set up' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Never again' })).toBeTruthy();
-  });
+      const link = screen.getByRole('link', { name: 'Set up' });
+      expect(link.getAttribute('href')).toBe('/first-setup');
+      expect(link.getAttribute('data-meaning')).toBe('other');
+      const cross = screen.getByRole('button', { name: 'Never again' });
+      expect(cross.getAttribute('data-meaning')).toBe('quiet');
+      expect(cross.textContent).toBe('');
+      const words = screen.getByText('Done on a computer.');
+      expect(words.parentElement!.contains(cross)).toBe(true);
+      expect(cross.parentElement).toBe(words.parentElement);
+      expect(words.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(link.compareDocumentPosition(cross) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await userEvent.click(cross);
+      expect(onClick).toHaveBeenCalledOnce();
+    },
+  );
 
   it('with a quiet act alone draws only that act', () => {
     atWidth('wide');
