@@ -2110,6 +2110,8 @@ export const vi: Dictionary = {
     addBoth: 'Thêm số điện thoại, địa chỉ',
     addPhone: 'Thêm số điện thoại',
     addAddress: 'Thêm địa chỉ',
+    none: 'Chưa có số điện thoại, địa chỉ',
+    add: 'Thêm',
     title: 'Liên hệ của {{name}}',
     theirs: 'Người khác vừa lưu “{{value}}”. Lưu lại sẽ thay bằng thông tin của bạn.',
   },

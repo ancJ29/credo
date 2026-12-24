@@ -2120,6 +2120,8 @@ export const en = {
     addBoth: 'Add a phone number and address',
     addPhone: 'Add a phone number',
     addAddress: 'Add an address',
+    none: 'No phone number or address',
+    add: 'Add',
     title: 'Contact details of {{name}}',
     theirs: 'Someone else has just saved “{{value}}”. Saving again replaces it with yours.',
   },

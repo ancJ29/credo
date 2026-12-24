@@ -267,6 +267,37 @@ describe('the driver’s home', () => {
     ).toBeTruthy();
   });
 
+  it('a next note whose customer has no phone and no address says so, and whoever may change customers adds them from the home', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      override: (spied, original) => {
+        spied.me.mockImplementation(async () => {
+          const { user } = await original.me();
+          const rights = { 'customers.canView': true, 'customers.canEdit': true };
+          return { user: { ...user, permissions: { ...user.permissions, ...rights } } };
+        });
+        notesOf((note) => ({ ...note, customer: { ...note.customer, extra: {} } }))(
+          spied,
+          original,
+        );
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await original.customersCopy(version);
+          if (!read.changed) return read;
+          const records = read.data.records.map((one) => ({
+            ...one,
+            record: { ...one.record, extra: {} },
+          }));
+          return { ...read, data: { ...read.data, records } };
+        });
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.contact.none)).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: words.contact.add }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
   it('home-pages#10b: with one note left no line repeats the card’s own money over it', async () => {
     atWidth('phone');
     openApp('/home', { as: TUNG });

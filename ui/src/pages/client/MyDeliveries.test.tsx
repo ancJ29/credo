@@ -552,11 +552,11 @@ describe('a request opened on the phone', () => {
         holdRequests(spied, [{ ...waiting, customer: { ...waiting.customer, extra: {} } }]),
     });
     expect(await numbered(waiting.number)).toBeTruthy();
-    // the two presses stay, with nothing to call or to open
-    expect(screen.queryByRole('link', { name: words.myDeliveries.call })).toBeNull();
-    expect(screen.queryByRole('link', { name: words.myDeliveries.mapButton })).toBeNull();
+    // nothing to call or to open: one line says so, and no press is drawn greyed
+    expect(screen.getByText(words.contact.none)).toBeTruthy();
     for (const name of [words.myDeliveries.call, words.myDeliveries.mapButton]) {
-      expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
+      expect(screen.queryByRole('link', { name })).toBeNull();
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
     document.body.innerHTML = '';
 
