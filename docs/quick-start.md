@@ -163,7 +163,7 @@ Your copy uses five ports. Stop it, or take it down, if something else of yours 
 
 ## To see a change of your own
 
-Your copy runs the code of the folder you run `pnpm local` in: it builds that folder's screens and starts its back end. To see your own change, make it in your own [worktree](partners/words.md#worktree) and run `pnpm local up` from that worktree's top folder, without the blocks' `cd …/main` (the blocks above start in `main`, so pasted as they are they run `main`'s code). The command finds the project folder from git, whichever worktree it runs in, so the five ports and the copy's data (the project folder's `.local-env`) are one set for the whole machine. That means one copy at a time. If `main`'s copy is up, take it down (step 6) or stop it (step 4) first, then bring the other up. For a change to the screens, `pnpm local up --watch` (step 1) rebuilds them at each saved change.
+Your copy runs the code of the folder you run `pnpm local` in: it builds that folder's screens and starts its back end. To see your own change, make it in your own [worktree](partners/words.md#worktree) and run `pnpm local up` from that worktree's top folder, without the blocks' `cd …/main` (the blocks above start in `main`, so pasted as they are they run `main`'s code). The command finds the project folder from git, whichever worktree it runs in, so the five ports and the copy's data (the project folder's `.local-env`) are one set for the whole machine. That means one copy at a time. If `main`'s copy is up, stop it first (step 4), which keeps its shops, then bring the other up. For a change to the screens, `pnpm local up --watch` (step 1) rebuilds them at each saved change.
 
 ## What comes next
 
