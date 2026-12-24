@@ -143,8 +143,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       ) : (
         <CustomerCard page={page} customer={one.customer} />
       );
-    const move =
-      one.state === 'waiting' && can(page.user, 'orders.canEdit') ? dayMove.box : null;
+    const move = one.state === 'waiting' && can(page.user, 'orders.canEdit') ? dayMove.box : null;
     const info: PageTab = {
       value: 'info',
       label: t('orders.tabInfo'),

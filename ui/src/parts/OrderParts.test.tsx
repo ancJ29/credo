@@ -100,7 +100,8 @@ describe('the move panel', () => {
 
   it('always draws its press, which waits for another day; a submit of the form on the day it has moves nothing', () => {
     const onMove = vi.fn();
-    const press = () => screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit });
+    const press = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit });
     const same = move('2026-11-10', onMove);
     expect(press().disabled).toBe(true);
 

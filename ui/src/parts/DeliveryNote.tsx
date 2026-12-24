@@ -11,12 +11,7 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
-import {
-  IconCircleX,
-  IconClock,
-  IconPackageExport,
-  IconPhone,
-} from '@tabler/icons-react';
+import { IconCircleX, IconClock, IconPackageExport, IconPhone } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
