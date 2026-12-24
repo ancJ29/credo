@@ -182,8 +182,8 @@ export const vi: Dictionary = {
     groupsProducts: 'Sản phẩm và tồn kho',
     rootTag: 'Root',
     unsaved: '● Chưa lưu',
-    foldPictures: '{{count}} trên 4 ảnh đã tải lên',
-    foldFrame: 'Màu {{colour}} · {{count}} trên 3 tùy chọn bật',
+    foldPictures: 'Đã tải lên {{count}} ảnh',
+    foldFrame: 'Màu {{colour}} · bật {{count}} tùy chọn',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (mặc định)',
     group: {

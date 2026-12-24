@@ -182,8 +182,8 @@ export const en = {
     groupsProducts: 'Products and stock',
     rootTag: 'Root',
     unsaved: '● Unsaved',
-    foldPictures: '{{count}} of 4 images uploaded',
-    foldFrame: 'Color {{colour}} · {{count}} of 3 options on',
+    foldPictures: 'Pictures uploaded: {{count}}',
+    foldFrame: 'Color {{colour}} · options on: {{count}}',
     summaryBranding: '{{name}} · {{colour}}',
     summaryDefault: '{{name}} (default)',
     group: {

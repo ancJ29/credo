@@ -24,6 +24,7 @@ import { markLetter } from '../markLetter';
 import { LogoMaker } from './LogoMaker';
 import { PictureField } from './PictureField';
 import { SettingsSection } from '../components/molecules/SettingsSection';
+import { paletteOfColour } from '../design-system/palettes';
 import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
@@ -63,6 +64,9 @@ export function BrandingPage({
   const { t } = useTranslation();
   const brand = isHexColour(draft.colour) ? draft.colour : config.colour;
   const letter = markLetter(draft.name, draft.markLetters);
+  /** The colour as a person calls it: its palette's name, or the code where it is none of them. */
+  const palette = paletteOfColour(draft.colour);
+  const colourName = palette ? t(`settings.palettes.${palette.name}`) : draft.colour;
   /** Whether the company was given letters the app draws: the tiles and the note then say them. */
   const lettered = draft.markLetters !== undefined && markLettersAreDrawn(draft.markLetters);
   /** Whether letters were typed that the app does not draw: the box says so, and its fold opens. */
@@ -120,7 +124,7 @@ export function BrandingPage({
               title={t('settings.identity')}
               split
               fold={{
-                line: t('settings.summaryBranding', { name: draft.name, colour: draft.colour }),
+                line: draft.name,
                 opens: draft.name.trim() === '',
               }}
             >
@@ -229,7 +233,7 @@ export function BrandingPage({
               title={t('settings.frame')}
               split
               fold={{
-                line: t('settings.foldFrame', { colour: draft.colour, count: switchesOn }),
+                line: t('settings.foldFrame', { colour: colourName, count: switchesOn }),
                 opens: !isHexColour(draft.colour),
               }}
             >
