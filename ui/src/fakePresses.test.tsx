@@ -300,6 +300,31 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     ).toBe('answered');
   });
 
+  it('lets no driver past their right: one it was taken from moves nothing a list does not give them', async () => {
+    const s = shop();
+    await s.flow(DEMO_OWN_STATUSES);
+    const note = await noteOf(s);
+    await s.limit({ 'order/draft': list() });
+    const driver = person('EMP-0005');
+    const staff = await s.api.staffCopy('');
+    const read = staff.changed
+      ? staff.data.people.find((one) => one.employee.id === DRIVER)!
+      : null;
+    await s.api.saveEmployee(DRIVER, {
+      version: read!.version,
+      name: driver.name,
+      extra: {},
+      permissions: { 'deliveries.canDeliver': false, 'deliveries.canView': true },
+    });
+    s.as(handleOf('EMP-0005'));
+
+    expect(
+      await status(
+        s.api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'picked-up' }),
+      ),
+    ).toBe(403);
+  });
+
   it('refuses who holds no right at once in a company with no list, and past the guard with one', async () => {
     const s = shop();
     const doc = await draft(s);

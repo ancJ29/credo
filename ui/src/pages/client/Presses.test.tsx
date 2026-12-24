@@ -303,6 +303,28 @@ describe('a step a company’s list limits, on the pages', () => {
     expect(await screen.findByText(turn(who.name))).toBeTruthy();
   });
 
+  it('says in its own words that a new order was saved and not moved, where the lists took the confirm', async () => {
+    atWidth('wide');
+    openApp(`/orders/new?copy=${draft.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      ownStatuses: 'warehouse',
+      override: (spied, original, device) => {
+        spied.confirmOrder.mockImplementation(async (id, request) => {
+          await byRoot(device, () =>
+            original.savePresses({ presses: { 'order/confirmed': list() }, version: null }),
+          );
+          return await original.confirmOrder(id, request);
+        });
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
+
+    expect(await screen.findByText(new RegExp(words.orders.pressForbidden))).toBeTruthy();
+    expect(screen.getByText(new RegExp(words.orders.savedNotMoved))).toBeTruthy();
+  });
+
   it('saves a new order as a draft, and moves it no further, for who may not confirm', async () => {
     atWidth('wide');
     const drawn = open(`/orders/new?copy=${draft.id}`, OFFICE, {

@@ -1336,7 +1336,8 @@ export function createFakeApi({
   /** The person signed in, as a press is judged. */
   const pressingNow = () => {
     const user = signedInUser(device.authId()!);
-    const person = user.person === undefined ? undefined : staff.at(user.person)?.record;
+    // asked of a staff member alone: the owner is let by every list
+    const person = staff.at(user.person as string)?.record;
     return {
       root: user.root,
       permissions: user.permissions,
