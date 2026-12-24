@@ -40,6 +40,8 @@ import { customerPathFor } from './personPaths';
 import type { CodesNow } from '../codeNow';
 import { callHref } from '../staffNames';
 import { useStatusWords } from '../flow';
+import { isLate, isUrgent } from '../deliveryMarks';
+import { initialsOf } from './OrderHead';
 
 /** The words a delivery note's state falls back on where the company gave none: its colour and its icon, as the status box draws them. */
 const BOX_OF = {
@@ -53,19 +55,6 @@ const BOX_OF = {
 
 /** A number written inside a sentence with its hyphens non-breaking, so it never breaks across two lines. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
-
-/** The two letters a customer's circle holds: the first letters of the last two words of their name (one word, its first letter). */
-function initialsOf(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean).slice(-2);
-  return words
-    .map((word) => [...word].slice(0, 1).join(''))
-    .join('')
-    .toLocaleUpperCase();
-}
-
-/** Whether a note is late: it still waits and its day has passed. */
-const isLate = (request: Pick<DeliveryRequest, 'state' | 'day'>, today: string) =>
-  request.state === 'waiting' && request.day < today;
 
 /** The head of a delivery note's page: the way back (from 768), the number with its "⋯" menu, the badge with its marks and the day, then the driver's and the order's lines. */
 export function NoteHead({
@@ -104,7 +93,7 @@ export function NoteHead({
       <Group gap="xs" align="center">
         {badge}
         {isLate(request, today) && <NoteMark kind="late" />}
-        {request.state === 'waiting' && request.order.urgent === true && <NoteMark kind="urgent" />}
+        {isUrgent(request) && <NoteMark kind="urgent" />}
         <Text {...TYPE.caption}>
           {dayWords ?? t('orders.forDay', { day: shownDay(request.day, language) })}
         </Text>

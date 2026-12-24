@@ -13,12 +13,13 @@ import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import classes from './OrderHead.module.css';
 
-/** The letters of a customer's circle: the first letter of its first two words. */
+/** The letters of a customer's or a driver's circle: the first letter of each of the last two words that hold one, as a
+ * Vietnamese name is told apart. */
 export const initialsOf = (name: string) =>
   name
     .split(/\s+/)
     .flatMap((word) => word.match(/\p{L}/u) ?? [])
-    .slice(0, 2)
+    .slice(-2)
     .map((letter) => letter.toUpperCase())
     .join('');
 
