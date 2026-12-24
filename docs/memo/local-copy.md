@@ -4,7 +4,7 @@
 
 ## At a glance
 
-**`pnpm local up` builds the app from the folder you are in, starts it in the background, fills it with an invented company, and gives you your terminal back.** One hidden process, the keeper, holds everything up until you stop it.
+**`pnpm local up` builds the app from the folder you are in, starts it in the background, makes your own shops in it, and gives you your terminal back.** One hidden process, the keeper, holds everything up until you stop it.
 
 ```mermaid
 flowchart TD
@@ -17,11 +17,11 @@ flowchart TD
   kept -- "no" --> build["builds the storage, the record of changes<br/>and the screens"]
   build --> keeper["starts the keeper"]
   keeper --> parts["storage, record of changes, photo store,<br/>screens, server"]
-  parts --> demo["first time only:<br/>the demo company is filled in"]
-  demo --> done["prints the address and the root password"]
+  parts --> shops["each shop of your file<br/>not made yet is made"]
+  shops --> done["prints the address and the shops"]
 ```
 
-Drawn from [`local.ts`](../../scripts/src/local.ts), [`local-main.ts`](../../scripts/src/local-main.ts) and [`stack.ts`](../../scripts/src/stack.ts).
+Drawn from [`local.ts`](../../scripts/src/local.ts), [`local-main.ts`](../../scripts/src/local-main.ts), [`local-companies.ts`](../../scripts/src/local-companies.ts) and [`stack.ts`](../../scripts/src/stack.ts).
 
 ## Where everything is
 
@@ -31,8 +31,10 @@ All of it sits in one folder, `.local-env`, beside the worktrees. There is **one
 | --- | --- |
 | `data` | The records, the record of changes, and each part's log |
 | `build` | The built storage and screens the copy runs from, and a note of the code they were made from |
-| `handle.json` | What is running, and the keys that open the data. Private: never share or print it |
+| `handle.json` | What is running, the shops already made, and the keys that open the data. Private: never share or print it |
 | The keeper's own log | Why the copy did not come up again after a `stop` ([which log to read](#when-something-fails-what-to-read)) |
+
+Your shops are written in `local-companies.json`, beside `.local-env` and not in it, so `down` leaves it ([how to write it](../quick-start.md#2-give-it-your-shops)).
 
 You open http://localhost:3180. The other parts sit on the ports up to 3185 ([the list](../quick-start.md#two-things-worth-knowing)).
 
@@ -70,9 +72,9 @@ Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bf
 
 | You want to | Use | What you get | When it ends |
 | --- | --- | --- | --- |
-| Show or try the app over several days | `pnpm local up` | The whole app at one fixed address, one demo company with orders around today | `stop` keeps the data, `down` deletes it |
-| Try something once on clean data | `pnpm stack` | The whole app at a new address each time. Its demo orders sit in one fixed week, so today's pages are empty | Ctrl-C deletes everything |
-| See companies that look busy up to yesterday | `pnpm demo` | As `pnpm stack`, plus six invented companies: two businesses, a copy of each for three partners | Ctrl-C deletes everything |
+| Show or try the app over several days | `pnpm local up` | The whole app at one fixed address, your own shops, each made empty | `stop` keeps the data, `down` deletes it |
+| Try something once on clean data | `pnpm stack` | The whole app at a new address each time, with an invented company. Its demo orders sit in one fixed week, so today's pages are empty | Ctrl-C deletes everything |
+| See a company that looks busy around today | `DEMO_FILL=around-today pnpm stack` | As `pnpm stack`, the invented company with 38 people, a history and orders around the day of the run | Ctrl-C deletes everything |
 | Look at the screens only | `pnpm fake` | The screens over invented data, with no server and no storage. Any password signs `root` in, and nothing is really saved | Ctrl-C ends it |
 
 **When unsure, use `pnpm local`.** The other three hold your terminal until Ctrl-C and pick free ports, so they can run beside the local copy. Nothing done in one shows in another.
@@ -81,7 +83,9 @@ Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bf
 
 `pnpm seed` signs in to a company as its root and adds what a kind of shop has: settings, staff, customers, products, first stock and steps. It adds no orders. The kinds are `demo`, `cloth`, `flowers` and `hardware` ([what each holds](../operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)).
 
-**Start from a new, empty company.** The demo company, and any company made by `pnpm local seed`, already holds people, customers and products of its own, so another kind's are not added to it.
+**Start from an empty company:** a shop of your file, before you have added to it, or one you add in the console. A company that already holds people, customers and products of its own does not take another kind's.
+
+For a shop of your file, go straight to step 5: its Settings are all open.
 
 1. Open http://localhost:3180/operator and press the sign-in button. No device is asked.
 2. In Clients, add a client ("Thêm công ty"). Keep its code and the root's password, which is shown once.
@@ -123,7 +127,7 @@ grep -hE '"level":(40|50)' "$(dirname "$(git rev-parse --path-format=absolute --
 
 You will see up to five long lines, the newest last; the words after `"msg"` say what happened. Nothing printed means the server logged no fault.
 
-**Read, or copy, a log before `down`: it deletes them all.** `stop` keeps them, but the next `up` starts the keeper's own log afresh. `pnpm stack` and `pnpm demo` delete their logs as they end, and `pnpm fake` has none.
+**Read, or copy, a log before `down`: it deletes them all.** `stop` keeps them, but the next `up` starts the keeper's own log afresh. `pnpm stack` deletes its logs as it ends, and `pnpm fake` has none.
 
 ## What each command keeps
 
@@ -141,5 +145,5 @@ You will see up to five long lines, the newest last; the words after `"msg"` say
 - **The local photo store does not survive `stop`.** Delivery photos are held in memory: the deliveries stay, their photos do not.
 - **After a crash, `up` may refuse because a part is still running or a port is taken.** It names which. Run `pnpm local stop`, then `pnpm local up`: the data is kept. When everything is gone, as after a restart of the Mac, `up` alone brings it back.
 - **A part that dies is not started again.** `pnpm local status` shows it as `DOWN`; run `stop`, then `up`.
-- **The root's password is always the same here; the other demo people's are not printed.** Sign in as the root and set one when you need to sign in as a driver, for example.
-- **The demo's orders sit around the day the copy was made.** They run about a week ahead, so an older copy has none for today: `down`, then `up`.
+- **A shop starts with the password `up` prints, and no start sets it again.** If you changed it and lost it, set the root's password anew on the company's page in the console.
+- **A copy starts empty.** With no `local-companies.json` it holds the operators and no company; a filled company to look at is `DEMO_FILL=around-today pnpm stack`.
