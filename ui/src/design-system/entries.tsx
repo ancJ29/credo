@@ -1960,8 +1960,8 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
-    props: "kind: 'late' | 'urgent'",
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late` and `orders.urgent`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: "kind: 'late' | 'urgent' · words?: string",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -1982,6 +1982,15 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="urgent" />
+          </Group>
+        ),
+      },
+      {
+        name: 'A count in place of the word',
+        node: (
+          <Group>
+            <NoteMark kind="urgent" words="5" />
+            <NoteMark kind="late" words="2" />
           </Group>
         ),
       },

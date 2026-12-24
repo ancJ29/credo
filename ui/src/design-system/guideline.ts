@@ -2709,6 +2709,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Which mark a delivery note wears: `late` (“Trễ”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
         },
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The words in place of the mark’s own (the home’s count, its row already naming the mark); none draws the mark’s word.',
+        },
       ],
       decides: [
         {
@@ -2727,6 +2732,10 @@ export const GUIDELINE: {
       states: [
         { name: 'Late', line: 'A waiting note past its day: “Trễ” on amber.' },
         { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the danger’s solid.' },
+        {
+          name: 'A count in place of the word',
+          line: 'The home’s counts in the two marks’ pills.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',

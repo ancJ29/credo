@@ -40,6 +40,11 @@ describe('the owner’s home', () => {
     expect(await screen.findByRole('heading', { name: new RegExp(words.home.today) })).toBeTruthy();
     const draft = screen.getByText(words.home.draft).closest('button')!;
     expect(within(draft).getByText('3')).toBeTruthy();
+    // a count beside a sum says what it counts
+    const orders = '\\d+ orders?';
+    expect(screen.getByText(words.home.unpaid).closest('button')!.textContent).toMatch(
+      new RegExp(`${orders} · [\\d,]+ VND`),
+    );
     await userEvent.click(draft);
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     await waitFor(() => expect(screen.getAllByText(/^DH-\d+/)).toHaveLength(3));
@@ -206,7 +211,9 @@ describe('the owner’s home, at every width and for every kind of person', () =
     openApp('/home', { override: (spied) => holdOrders(spied, [late]) });
     await home();
     const row = (await screen.findByText(words.home.late)).closest('button')!;
-    expect(within(row).getByText(words.orders.late)).toBeTruthy();
+    // the count stands in the mark's own pill, with no second word
+    expect(row.querySelector('[data-mark="late"]')!.textContent).toBe('1');
+    expect(within(row).queryByText(words.orders.late)).toBeNull();
   });
 });
 

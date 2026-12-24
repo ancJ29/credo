@@ -971,6 +971,8 @@ export const en = {
     late: 'Late deliveries',
     draft: 'Draft orders',
     unpaid: 'Not paid yet',
+    unpaidSum: '{{count}} orders · {{sum}}',
+    unpaidSumOne: '{{count}} order · {{sum}}',
     today: 'Deliveries today',
     open: 'Not closed',
     left: '{{n}} left',

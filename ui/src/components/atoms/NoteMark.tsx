@@ -11,7 +11,7 @@ const MARKS = {
 } as const;
 
 /** See its gallery entry. */
-export function NoteMark({ kind }: { kind: 'late' | 'urgent' }) {
+export function NoteMark({ kind, words }: { kind: 'late' | 'urgent'; words?: string }) {
   const { t } = useTranslation();
   const scale = useTextScale();
   const { icon: Icon, word } = MARKS[kind];
@@ -34,7 +34,7 @@ export function NoteMark({ kind }: { kind: 'late' | 'urgent' }) {
       }
     >
       <Icon size={Math.round(look.icon * scale)} stroke={2.4} aria-hidden />
-      {t(word)}
+      {words ?? t(word)}
     </span>
   );
 }

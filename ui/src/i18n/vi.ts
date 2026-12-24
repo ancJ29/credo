@@ -971,6 +971,8 @@ export const vi: Dictionary = {
     late: 'Giao trễ',
     draft: 'Đơn nháp',
     unpaid: 'Chưa thu tiền',
+    unpaidSum: '{{count}} đơn · {{sum}}',
+    unpaidSumOne: '{{count}} đơn · {{sum}}',
     today: 'Giao hàng hôm nay',
     open: 'Chưa chốt sổ',
     left: 'Còn {{n}} phiếu',
