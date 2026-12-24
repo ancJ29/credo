@@ -111,13 +111,12 @@ export async function showSideMenu(
   await expect(page.getByRole('navigation', { name: words.nav.menu }).first()).toBeVisible();
 }
 
-/** A section folded on a phone (a settings page's, its head a button named by its title, closed when the page opens), opened where it is closed; a tablet and a PC draw it open, and an open one is left as it is. */
+/** A section folded on a phone (a settings page's, its head a button named by its title, closed when the page opens), opened where it is closed; a tablet and a PC draw it open, and an open one is left as it is. The head is waited for, so a page still being drawn is not passed by, and a title with no fold on a phone is a red. */
 export async function unfold(page: Page, title: string): Promise<void> {
   if ((page.viewportSize()?.width ?? WIDTHS.pc) >= WIDTHS.tablet) return;
-  const closed = page
-    .getByRole('main')
-    .getByRole('button', { name: title, exact: true, expanded: false });
-  if ((await closed.count()) > 0) await closed.click();
+  const head = page.getByRole('main').getByRole('button', { name: title, exact: true });
+  await expect(head).toBeVisible();
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
 }
 
 /** A row's step shut with its "Done" on a phone (a row of a settings list opens as a full-screen step there), so what lies under it can be pressed; a tablet and a PC draw the row open in place, and it is left as it is. */
