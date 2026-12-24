@@ -27,6 +27,7 @@ import {
   type Lines,
   heldBy,
   joined,
+  rowInHand,
   linesOf,
   noteOf,
   choiceOf,
@@ -163,12 +164,15 @@ function FormFields({
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState('');
   const typedQuantity = quantityOf(quantityText, language);
-  const quantity = typedQuantity.kind === 'quantity' ? typedQuantity.value : 1;
-  /** Text that is no quantity closes the acts that need one; the box says so itself. */
-  const badQuantity = typedQuantity.kind === 'bad';
   const [boxLeft, setBoxLeft] = useState(false);
   /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
   const [productText, setProductText] = useState('');
+  /** Text that is no quantity closes the acts that need one; the box says so itself. */
+  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
+    productId,
+    productText,
+    typedQuantity,
+  );
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The customer or product just chosen was saved by an earlier press of its window, with other content than the last press sent: said above the form. */
   const [savedBefore, setSavedBefore] = useState<string | null>(null);
@@ -281,9 +285,6 @@ function FormFields({
     setOrderedOn(orderDayOf(latest.record));
     setDeliverOn(latest.record.deliverOn ?? '');
   }
-  // A product chosen and not yet pressed into the list is a line when the order is saved.
-  const inHand = productId !== '';
-  const badProduct = !inHand && productText.trim() !== '';
   const buyerReady =
     buyer.name.trim() !== '' &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&

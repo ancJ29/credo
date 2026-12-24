@@ -240,6 +240,59 @@ describe('order-correct: a confirmed order put right', () => {
     vi.useRealTimers();
   });
 
+  it('the save takes the product chosen and not yet added, and keeps it as a line where it fails', async () => {
+    const drawn = openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      cue: 'correctOrder:503',
+    });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await choose(
+      user,
+      await screen.findByRole('combobox', { name: words.orders.product }),
+      named('Đá 1x2'),
+    );
+    await user.type(screen.getAllByLabelText(words.orders.quantity).at(-1)!, '5');
+    const save = screen.getByRole('button', { name: words.orders.correctSave });
+    await user.click(save);
+    await waitFor(() => expect(drawn.api.correctOrder).toHaveBeenCalledOnce());
+    const [, body] = drawn.api.correctOrder.mock.calls[0];
+    expect(body.lines).toHaveLength(order.lines.length + 1);
+    expect(body.lines.at(-1)!.quantity).toBe(5);
+    expect(await screen.findByText(words.orders.correctFailed)).toBeTruthy();
+    expect(screen.getAllByLabelText(words.orders.quantity)).toHaveLength(order.lines.length + 2);
+  });
+
+  it('a product the order holds, chosen and not added, takes the typed quantity at the save; a name never chosen or a bad quantity holds the save', async () => {
+    const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await screen.findByLabelText(words.orders.note), 'x');
+    const save = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: words.orders.correctSave });
+    const picker = () =>
+      screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
+    const added = () => screen.getAllByLabelText(words.orders.quantity).at(-1)!;
+    expect(save().disabled).toBe(false);
+    await user.type(picker(), 'Đá');
+    expect(save().disabled).toBe(true);
+    await user.clear(picker());
+    expect(save().disabled).toBe(false);
+    await user.type(added(), 'abc');
+    expect(save().disabled).toBe(true);
+    await user.clear(added());
+    await choose(user, picker(), named(order.lines[0].name));
+    await user.type(added(), '9');
+    await user.click(save());
+    await waitFor(() => expect(drawn.api.correctOrder).toHaveBeenCalledOnce());
+    const [, body] = drawn.api.correctOrder.mock.calls[0];
+    expect(body.lines.map((line) => line.quantity)).toEqual([
+      9,
+      ...order.lines.slice(1).map((line) => line.quantity),
+    ]);
+  });
+
   it('is not offered to a person who may not edit orders, nor to an order whose goods are set aside or whose delivery has gone on', async () => {
     const viewer = openApp(`/orders/${order.id}`, { as: WAREHOUSE, language: 'vi' });
     await heading(order.number);
