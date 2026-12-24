@@ -139,8 +139,8 @@ export type RunningStack = {
   /** Where `pnpm local activity` reads an entry from and how it finds the client's id: the audit
    * service's addresses and key, and c-storage's. Handed to a command once, never printed. */
   activityTarget: ActivityTarget;
-  /** The BFF's own c-storage service, for `pnpm demo` to make its copies in this process. Never
-   * handed to a command. */
+  /** The BFF's own c-storage service, for `pnpm local`'s shops and `pnpm measure`, which write in this
+   * process. Never handed to a command. */
   storage: CStorageClient;
   /** Where the seed's pictures go: the photo stand-in's settings and its way in. Never handed to a
    * command. */

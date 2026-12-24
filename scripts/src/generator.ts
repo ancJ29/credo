@@ -104,7 +104,7 @@ const NO_SIGN_IN = 'EMP-0007';
 const ADDER = 'EMP-0001';
 
 /** The code names a client already: nothing was written, and nothing is replaced. */
-export class SeededAlready extends Error {
+class SeededAlready extends Error {
   constructor() {
     super('the service already holds data: not seeded over');
   }

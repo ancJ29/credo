@@ -190,7 +190,7 @@ function ungiven(today: string): DaySpec[] {
     [addDays(today, -2), '14:05'],
   ] as const;
   return made.map(([day, time], index): DaySpec => {
-    const fate = fateOfSlot(index)!;
+    const fate = fateOfSlot(index);
     return {
       day,
       time,
@@ -260,7 +260,7 @@ export function daysAround(today: string): DaySpec[] {
   let at = 0;
   for (const one of all) {
     if (one.kind !== 'waiting') continue;
-    const fate = fateOfSlot(UNGIVEN_START + (at % OPEN_COUNT))!;
+    const fate = fateOfSlot(UNGIVEN_START + (at % OPEN_COUNT));
     at += 1;
     one.status = fate.status;
     if (fate.urgent && one.day >= addDays(today, -1)) one.urgent = true;

@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { buildApp } from '@credo/bff';
+import { ROOT_NAME } from '@credo/bff/clients';
+import { tenantStorage } from '@credo/bff/company-copy';
 import { newId } from '@credo/bff/ids';
+import { createSessions } from '@credo/bff/sessions';
 import { buildAudit, buildCStorage } from '@credo/bff/tests/build';
 import {
   addDays,
@@ -39,9 +43,9 @@ import {
   type SessionReply,
   recordKeys,
   storedClientSchema,
+  storedUserSchema,
   vietnamDay,
 } from '@credo/shared';
-import { driverFor } from './demo/apply';
 import { atMinute } from './demo/days';
 import { newKey } from './local-store';
 import { sealedFetch } from './ridge-seal';
@@ -230,21 +234,48 @@ async function ordersAdder(stack: RunningStack) {
   const index = storedClientSchema.parse(
     (await stack.storage.getRecord(recordKeys.client(COMPANY.code)))!.data,
   );
-  const driver = driverFor(stack.storage, index.id, COMPANY.code, FORGETTING_SINK);
+  // The back end's own code in this process: no operator signs in, so no passkey is ever checked
+  // against this address or challenge signed under this key. No password is read, made or shown.
+  let clock = 0;
+  const now = () => clock;
+  const app = buildApp({
+    storage: stack.storage,
+    now,
+    origin: 'http://localhost',
+    serviceKey: 'the measure',
+    photoStore: FORGETTING_SINK.store,
+    logger: false,
+  });
+  const company = tenantStorage(stack.storage, index.id);
+  const sessions = createSessions({
+    storage: company,
+    now,
+    keyOf: recordKeys.tenant(index.id).session,
+  });
+  let authId = '';
   let open: string | null = null;
   return {
     add: async (day: string, body: object) => {
       if (open !== day) {
-        await driver.open(atMinute(day, 12 * 60));
+        clock = atMinute(day, 12 * 60);
+        const root = storedUserSchema.parse(
+          (await company.getRecord(recordKeys.tenant(index.id).user(ROOT_NAME)))!.data,
+        );
+        authId = (await sessions.issue(DEVICE, ROOT_NAME, root.generation)).authId;
         open = day;
       }
-      const reply = await driver.send('POST', ROUTES.orders, body);
+      const reply = await app.inject({
+        method: 'POST',
+        url: ROUTES.orders,
+        headers: { [CLIENT_HEADER]: COMPANY.code, [DEVICE_HEADER]: DEVICE, [AUTH_HEADER]: authId },
+        payload: body,
+      });
       must(
-        reply.status < 300,
-        `POST ${ROUTES.orders} was refused with ${reply.status}: ${JSON.stringify(reply.json())}`,
+        reply.statusCode < 300,
+        `POST ${ROUTES.orders} was refused with ${reply.statusCode}: ${reply.body}`,
       );
     },
-    close: () => driver.close(),
+    close: () => sessions.end(authId),
   };
 }
 

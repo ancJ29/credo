@@ -15,9 +15,9 @@ export function parseProcessList(text: string): Listed[] {
 /** What a walk's run starts: a test runner, the browser's driver, the UI's build server, the BFF's
  * entries, the stack's c-storage. Of the files under the root, only these are credo's runs: an editor
  * holding a file there is not. */
-const RUNS = /\b(playwright|vitest|vite|tsx|c-storage|fake-main|demo-main)\b|\/main\.ts\b/;
+const RUNS = /\b(playwright|vitest|vite|tsx|c-storage|fake-main)\b|\/main\.ts\b/;
 /** The BFF a stack starts runs a path relative to its folder, so its command line names no root. */
-const RELATIVE_ENTRY = /--import tsx src\/(main|fake-main|demo-main)\.ts\b/;
+const RELATIVE_ENTRY = /--import tsx src\/(main|fake-main)\.ts\b/;
 
 /** `cwdOf` reads a process's working folder (undefined when it cannot): the relative entry is credo's
  * only when it runs under the root, or another repo's server of the same shape would be stopped. */
