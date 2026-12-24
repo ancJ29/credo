@@ -86,7 +86,7 @@ describe('the day’s end in Delivery requests', () => {
       money(0),
     );
     expect(
-      screen.queryByText(words.reconcile.dayClosedGap.split(' ·')[0], { exact: false }),
+      screen.queryByText(words.reconcile.rowClosedAt.split(' ·')[0], { exact: false }),
     ).toBeNull();
     // each group opens its driver's day
     expect(
@@ -660,9 +660,7 @@ describe('a driver’s day on a phone', () => {
         `Võ Thanh Tùng · ${words.orders.forDay.replace('{{day}}', shownDay(DEMO_TODAY, 'en'))}`,
       ),
     ).toBeTruthy();
-    expect(
-      screen.queryByText(words.reconcile.title.replace('{{name}}', 'Võ Thanh Tùng')),
-    ).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Võ Thanh Tùng/ })).toBeNull();
   });
 
   it('On a phone the delivered and the waiting are open cards of rows, the cash and the close are open with no head, and once closed the figures are text', async () => {
@@ -677,7 +675,7 @@ describe('a driver’s day on a phone', () => {
     // the cash and the close stand open, the close in the bar at the foot
     expect(await cashField()).toBeTruthy();
     expect(screen.getAllByRole('button', { name: words.reconcile.close })).toHaveLength(1);
-    expect(screen.queryByRole('heading', { name: words.reconcile.cashTitle })).toBeNull();
+    expect(screen.queryByRole('heading', { name: words.reconcile.cash })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     open.unmount();
 

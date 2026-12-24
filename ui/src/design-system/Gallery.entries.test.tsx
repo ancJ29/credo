@@ -442,7 +442,6 @@ describe('Gallery', () => {
       'File',
       'Colour',
       'Filter bar',
-      'Filters folded',
     ]);
     const { vi } = DICTIONARIES;
     const kinds = [
@@ -476,9 +475,6 @@ describe('Gallery', () => {
     for (const name of [vi.staff.status, vi.staff.filterDepartment, vi.staff.filterPosition]) {
       expect(bar.getByRole('combobox', { name }), name).toBeDefined();
     }
-    const folded = within(part().getByRole('figure', { name: 'Filters folded' }));
-    expect(folded.getByRole('textbox', { name: vi.staff.search })).toBeDefined();
-    expect(folded.getByRole('button', { name: vi.staff.filters })).toBeDefined();
   });
 
   it('DataTable draws an order’s lines under a bold total and a list whose names are links, in the picked language', () => {

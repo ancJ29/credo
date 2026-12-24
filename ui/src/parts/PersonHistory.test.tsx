@@ -213,7 +213,7 @@ describe('the history tab of a person’s page', () => {
     await userEvent.click(screen.getByRole('tab', { name: words.person.tab.profile }));
     await startEditing();
     await user.type(await screen.findByLabelText(words.person.phone), '0909');
-    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     await open();

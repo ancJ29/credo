@@ -1197,7 +1197,11 @@ describe('Gallery', () => {
     open(`${BASE}/organisms/door-card`);
 
     expect(part().getByRole('heading', { name: 'Đăng nhập vào tài khoản của bạn' })).toBeDefined();
-    expect(part().getByRole('heading', { name: DICTIONARIES.vi.qrScan.title })).toBeDefined();
+    expect(
+      within(part().getByRole('figure', { name: 'Login link' })).getByRole('heading', {
+        name: DICTIONARIES.vi.qrScan.title,
+      }),
+    ).toBeDefined();
     expect(part().getAllByText('hoặc')).toHaveLength(2);
     // The scan page's way back is the password sign-in's own words, drawn on its first view.
     expect(
@@ -1789,7 +1793,7 @@ describe('Gallery', () => {
         const words = DICTIONARIES[language];
         // By key: the back link, the save button, the labels and the status are the screens' own.
         expect(page().getByRole('link', { name: words.staff.back })).toBeDefined();
-        expect(page().getByRole('button', { name: words.person.save })).toBeDefined();
+        expect(page().getByRole('button', { name: words.settings.save })).toBeDefined();
         expect(page().getAllByText(words.person.phone).length).toBeGreaterThan(0);
         expect(page().getByText(words.staff.chipActive)).toBeDefined();
         // By samples.ts: the title, the person and the message are no screen's.

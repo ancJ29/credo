@@ -5,24 +5,19 @@ import {
   isWalkIn,
   type Language,
   ORDER_LIST_DAYS,
-  orderDayOf,
   statusColour,
   type Order,
-  paymentStateShown,
-  paymentStateOf,
   phoneShown,
 } from '@credo/shared';
-import { Group, Stack } from '@mantine/core';
-import { Tag } from '../../components/atoms/Tag';
+import { Stack } from '@mantine/core';
 import { DataTable } from '../../components/molecules/DataTable';
 import { IconClipboardList, IconPlus } from '@tabler/icons-react';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { ActionRow } from '../../components/atoms/ActionRow';
-import { RecordCode } from '../../components/atoms/RecordCode';
 import { Caption } from '../../components/atoms/Caption';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect, useState } from 'react';
-import { OrderChips, OrderPhoneList, type OrderGroup } from '../../parts/OrderPhoneList';
+import { OrderChips, OrderPhoneList } from '../../parts/OrderPhoneList';
 import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
@@ -31,8 +26,6 @@ import { useNavigate } from 'react-router';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
-import { heldDays } from '../../deliveryMarks';
-import { StatusMarked } from '../../parts/StatusMarked';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
@@ -52,7 +45,6 @@ import {
   keepsOrder,
   ORDER_CLEARED,
   ORDER_TURN,
-  orderIsLate,
   orderIsUrgent,
   orderSetup,
 } from '../../orderFilter';
@@ -62,14 +54,14 @@ import {
   orderFilters,
   orderStatusChoices,
 } from '../../parts/orderFilters';
-import { PaymentTag } from '../../parts/OrderPayments';
 import { textIn } from '../../listSheet';
-import { groupsShown, pageOfRows } from '../../paging';
+import { pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
 import { OrderSheet } from '../../parts/OrderSheet';
-import { outsideTag, outsideWords } from '../../parts/OrderParts';
+import { outsideWords } from '../../parts/OrderParts';
 import { customerPathFor } from '../../parts/personPaths';
-import { plainPress, useQuick } from '../../quick';
+import { useQuick } from '../../quick';
+import { orderRows } from './orderRows';
 
 /** The orders of "Cần bạn xử lý" drawn first; the rest come at the press of "more". */
 const YOURS_FIRST = 5;
@@ -201,29 +193,6 @@ export function OrdersPage(page: PageProps) {
   const pager = found.length > 0 && narrowing.pager(found.length, at);
   const from = addDays(today, 1 - weeksRead * ORDER_LIST_DAYS);
 
-  /** An order's customer cell: the name, with "Khách lẻ" beside it for a walk-in buyer. */
-  const customerCell = (order: Order) =>
-    isWalkIn(order.customer) ? (
-      <Group gap="xs" wrap="wrap">
-        {order.customer.name}
-        <Tag>{t('orders.walkIn')}</Tag>
-      </Group>
-    ) : (
-      order.customer.name
-    );
-  /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
-  const marked = (order: Order) => (
-    <StatusMarked
-      status={order.state}
-      size="sm"
-      word={words.of('order', order)}
-      stepColour={words.colourOf('order', order)}
-      stepIcon={words.iconOf('order', order)}
-      late={orderIsLate(order, today)}
-      urgent={orderIsUrgent(order)}
-      held={heldDays(order, today)}
-    />
-  );
   // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list.
   const yours =
     turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
@@ -232,97 +201,26 @@ export function OrdersPage(page: PageProps) {
   const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);
   const yoursLeft = yours.length - yoursShown.length;
   const yoursTitle = `${t('orders.yourTurn')} · ${yours.length}`;
-  /** How many of the found each day holds, the urgent ones aside (their group counts them): every width says the day's count, not the page's. */
-  const dayCounts = new Map<string, number>();
-  for (const order of restFound) dayCounts.set(order.day, (dayCounts.get(order.day) ?? 0) + 1);
-  /** A day's head: "Hôm nay · 19/12/2026 · 11 đơn", yesterday's "Hôm qua", any other the date alone, then the count. */
-  const dayHead = (day: string) => {
-    const named =
-      day === today
-        ? `${t('orders.dayToday')} · ${shownDay(day, language)}`
-        : day === addDays(today, -1)
-          ? `${t('orders.dayYesterday')} · ${shownDay(day, language)}`
-          : shownDay(day, language);
-    return t('orders.dayHead', { day: named, count: dayCounts.get(day)! });
-  };
-  /** A phone row's payment words, under its total: only on an order delivered and not fully paid (the one that asks for an act). */
-  const paymentWords = (order: Order) =>
-    order.state === 'fulfilled' && paymentStateShown(order) && paymentStateOf(order) !== 'paid'
-      ? t(`payments.state.${paymentStateOf(order)}`)
-      : undefined;
-  /** The orders found as one group a day, in the list's order (newest first), cut to the first rows a phone shows; a row says its customer over its number and driver, its total over its status (the day is the group's). */
-  const dayGroups = (): OrderGroup[] => {
-    // A phone draws the first `rowsShown` rows of everything found; a tablet the rows of the page it is on.
-    const urgentRows = phone ? urgentFound : pageRows.filter(orderIsUrgent);
-    const restRows = phone ? restFound : pageRows.filter((order) => !orderIsUrgent(order));
-    const days = new Map<string, Order[]>();
-    for (const order of restRows) days.set(order.day, [...(days.get(order.day) ?? []), order]);
-    const groups = [...days].map(([day, orders]) => ({
-      key: day,
-      title: dayHead(day),
-      rows: orders,
-    }));
-    const rowOf = (order: Order, withDriver: boolean) => ({
-      key: order.id,
-      to: `/orders/${order.id}`,
-      name: order.customer.name,
-      line: [
-        order.number,
-        isWalkIn(order.customer) ? t('orders.walkIn') : undefined,
-        withDriver ? (order.request?.driver.name ?? outsideTag(t, order)) : undefined,
-        withDriver && orderDayOf(order) !== order.day
-          ? t('orders.orderedOnRow', { day: shownDay(orderDayOf(order), language) })
-          : undefined,
-      ].filter((part): part is string => part !== undefined && part !== ''),
-      total: prices && order.total !== undefined ? money(order.total) : undefined,
-      payment: paymentWords(order),
-      badge: marked(order),
-      urgent: orderIsUrgent(order),
-    });
-    // "Đơn gấp · N" above every other group, counted with the rows shown; "Cần bạn xử lý" follows it.
-    const shown = groupsShown(
-      [
-        ...(urgentRows.length > 0
-          ? [
-              {
-                key: 'urgent',
-                title: t('orders.urgentGroup', { count: urgentFound.length }),
-                rows: urgentRows,
-              },
-            ]
-          : []),
-        ...groups,
-      ],
-      phone ? rowsShown : pageRows.length,
-    ).map(({ key, title, rows: orders }) => ({
-      key,
-      title,
-      rows: orders.map((order) => rowOf(order, true)),
-    }));
-    const [first] = shown;
-    const urgentGroup = first?.key === 'urgent' ? [first] : [];
-    return [
-      ...urgentGroup,
-      ...(yours.length > 0
-        ? [
-            {
-              key: 'your-turn',
-              title: yoursTitle,
-              rows: yoursShown.map((order) => rowOf(order, false)),
-              ...(yoursLeft > 0
-                ? {
-                    more: {
-                      label: t('pager.more', { count: yoursLeft }),
-                      onPress: () => setAllYours(true),
-                    },
-                  }
-                : {}),
-            },
-          ]
-        : []),
-      ...shown.slice(urgentGroup.length),
-    ];
-  };
+  const { dayGroups, tableRows, yoursRows } = orderRows({
+    t,
+    language,
+    money,
+    prices,
+    moneyShown,
+    words,
+    today,
+    phone,
+    rowsShown,
+    urgentFound,
+    restFound,
+    pageRows,
+    yours,
+    yoursShown,
+    yoursLeft,
+    yoursTitle,
+    setAllYours,
+    quick,
+  });
   /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. A press toggles the status in the filter's own list, through the same `narrow`, so the chip and "Lọc" are one state; several may be on. */
   const chips = orderStatusChoices(words.flow, statusWord, t, turns.mine)
     .filter(({ value }) => value !== ORDER_TURN)
@@ -383,40 +281,7 @@ export function OrdersPage(page: PageProps) {
             ...(moneyShown ? [{ heading: t('payments.title'), id: 'payment', oneLine: true }] : []),
             { heading: t('orders.driver'), id: 'driver' },
           ]}
-          rows={pageRows.map((order, at) => {
-            const urgent = orderIsUrgent(order);
-            const group = urgent ? 'urgent' : order.day;
-            const before = pageRows[at - 1];
-            const grouped =
-              before === undefined || (orderIsUrgent(before) ? 'urgent' : before.day) !== group;
-            return {
-              key: order.id,
-              ...(grouped
-                ? {
-                    band: urgent
-                      ? t('orders.urgentGroup', { count: urgentFound.length })
-                      : dayHead(order.day),
-                  }
-                : {}),
-              ...(urgent ? { ground: ORDER_ROWS.urgent.bg } : {}),
-              cells: [
-                <RecordCode
-                  key="number"
-                  code={order.number}
-                  to={`/orders/${order.id}`}
-                  onClick={plainPress(() => quick.open(order.id))}
-                />,
-                shownDay(orderDayOf(order), language),
-                customerCell(order),
-                ...(prices && moneyShown
-                  ? [order.total === undefined ? '' : money(order.total)]
-                  : []),
-                marked(order),
-                ...(moneyShown ? [<PaymentTag key="payment" order={order} />] : []),
-                order.request?.driver.name ?? outsideTag(t, order) ?? '',
-              ],
-            };
-          })}
+          rows={tableRows()}
         />
       )}
     </Loaded>
@@ -491,19 +356,7 @@ export function OrdersPage(page: PageProps) {
                 { heading: t('orders.customer') },
                 { heading: t('orders.stateHeading'), oneLine: true },
               ]}
-              rows={yoursShown.map((order) => ({
-                key: order.id,
-                cells: [
-                  <RecordCode
-                    key="number"
-                    code={order.number}
-                    to={`/orders/${order.id}`}
-                    onClick={plainPress(() => quick.open(order.id))}
-                  />,
-                  customerCell(order),
-                  marked(order),
-                ],
-              }))}
+              rows={yoursRows()}
             />
             {yoursLeft > 0 && (
               <ActionButton meaning="other" onClick={() => setAllYours(true)}>

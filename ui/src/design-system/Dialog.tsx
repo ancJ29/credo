@@ -79,7 +79,6 @@ function DialogSample({ name }: { name: string }) {
             value={SAMPLE_LINK}
             label={t('operator.copyLink')}
             about={t('person.qrTitle')}
-            field={t('person.qrLink')}
           />
         </Stack>
       </Dialog>

@@ -949,7 +949,8 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
       words.orders.stateHeading,
     ]);
     await wholeLine();
-    expect(screen.queryByText(new RegExp(words.reconcile.bringBack.split('{{')[0]))).toBeNull();
+    // no sum of money at all, a note's or a driver's
+    expect(document.body.textContent).not.toContain(words.orders.money.replace('{{amount}}', ''));
     wide.unmount();
 
     atWidth('phone');
