@@ -261,7 +261,7 @@ box "sudo mountpoint -q $RECORDS_MOUNT" || die "the records disk is not mounted 
 step "installed, and c-storage restarted"
 # The renames come last, one after another, in one command: a failure before it leaves the box
 # running what it ran. A rename in one directory is atomic. From here a failure leaves the new
-# binary on disk (the way back is the plan's: a revert pushed to main).
+# binary on disk (the way back is the plan's: a revert pushed to main, then to the deploy branch).
 box 'sudo chmod 0755 /opt/c-storage/c-storage.new &&
   sudo mv -f /opt/c-storage/listen.env.new /etc/c-storage/listen.env &&
   sudo mv -f /opt/c-storage/copy.env.new /etc/c-storage/copy.env &&

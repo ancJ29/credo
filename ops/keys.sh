@@ -21,7 +21,7 @@
 # Run by the human, from a worktree at main with pnpm install done, in a terminal holding an AWS session. Never
 # by CI. Expected length: under a minute for internal, admin and service; the distribution's deploy (about 5
 # minutes) for front-door. A run that stops after the first change says what it left (a STOPPED line) and what
-# mends it; running it again replaces the key once more. No push to main while a key run runs: its deploy would
+# mends it; running it again replaces the key once more. No push of a deploy branch while a key run runs: its deploy would
 # set the old key on the function after this run set the new one.
 set -euo pipefail
 

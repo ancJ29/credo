@@ -337,7 +337,7 @@ case "$1 $2" in
       222:nostep) conc=failure steps='[]' ;;
     esac
     if [ "$id" = 111 ]; then jobs="$(job build success "$steps"),$(job verdict "$conc" "$steps")"
-    else jobs="$(job check success "$steps"),$(job app-ui "$conc" "$steps"),$(job deploy skipped '[]')"; fi
+    else jobs="$(job check success "$steps"),$(job app-ui "$conc" "$steps")"; fi
     case $id:$mode in
       222:redjob) jobs="$(job check success "$steps"),$(job app-ui failure "$steps")" ;;
       222:skipjob) jobs="$(job check success "$steps"),$(job app-ui skipped '[]')" ;;

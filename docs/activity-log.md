@@ -55,8 +55,8 @@ differently (`ops/release.sh`), makes the write key once in a file only root rea
 own, its folder closed to others, its writing port bound to the box's private address and its reading port
 to loopback (`ops/audit-backbone.service`). The log's half runs after c-storage's, and a failure in it says
 that c-storage is released and runs. The deploy job builds the binary from the commit it runs on and names
-it to the release (`RELEASE_AUDIT_BINARY`), and waits on the `audit` job
-(`.github/workflows/ci.yml`). `ops/app.sh` reads the key on the box and puts `AUDIT_URL` and `AUDIT_KEY`
+it to the release (`RELEASE_AUDIT_BINARY`), on a commit whose `audit` job was green
+(`.github/workflows/deploy.yml`). `ops/app.sh` reads the key on the box and puts `AUDIT_URL` and `AUDIT_KEY`
 in the function's settings; the box's security group admits the log's writing port from the back end's
 group alone (`ops/env.yml`'s `BoxFromBffActivity`). `ops/check.sh` reads the unit, both listeners, the key
 file and the commit the log names, adds one customer through the app's address and finds that entry on the

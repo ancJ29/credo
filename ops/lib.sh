@@ -218,7 +218,7 @@ repository() {
   git -C "$REPO_DIR" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##'
 }
 
-# main_synced: fetches origin/main, then refuses unless every path ci.yml deploys on is as reviewed (ops_match_main), so
+# main_synced: fetches origin/main, then refuses unless every path ci.yml checks is as reviewed (ops_match_main), so
 # a script that acts under the human's AWS session is always a reviewed one.
 main_synced() {
   git -C "$REPO_DIR" fetch --quiet origin main || die "cannot fetch origin main: the scripts here cannot be compared with main's"
@@ -230,10 +230,14 @@ main_synced() {
 # (docs/plans/2026-11-12-safe-scripts.md, "What production means to a script"). A production stack must
 # never be named like one of these.
 INVENTED_ENVS="ridge"
-# ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (ridge's is ci.yml's
-# aws-region; ops/test.sh holds the two together). A name not listed (the network and GitHub stacks, the tests' names)
-# takes CREDO_REGION.
+# ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (the deploy job's
+# aws-region is this list's, given by ops/deploy-gate.sh). A name not listed (the network and GitHub stacks, the tests'
+# names) takes CREDO_REGION.
 ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"
+# DEPLOY_ENVS: the environments GitHub deploys, each from its own branch deploy/<name> (.github/workflows/deploy.yml),
+# space-separated, this list's one home. A name here has a Region in ENV_REGIONS and a GitHub environment of the same name.
+# ENV_REGIONS cannot be this list: it names production, which is released by hand.
+DEPLOY_ENVS="ridge"
 # DESTROY_BY_HAND: the logical ids in env.yml that a stack delete keeps (a Retain or Snapshot policy) or
 # cannot empty (a bucket), this list's one home. ops/destroy.sh deletes each by hand, and stops before its
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.
@@ -278,6 +282,23 @@ env_region_of() {
     fi
   done
   return 1
+}
+
+# deploy_env_of <ref>: the environment a deploy from this ref reaches, printed; dies unless the ref is the branch
+# deploy/<name>, one plain name that DEPLOY_ENVS lists and ENV_REGIONS gives a Region.
+deploy_env_of() {
+  local name
+  case $1 in
+    refs/heads/deploy/*) name=${1#refs/heads/deploy/} ;;
+    *) die "a deploy runs from a branch deploy/<environment>, not from '$1'" ;;
+  esac
+  [[ $name =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "'$1' names no environment: after deploy/ comes one plain name"
+  case " $DEPLOY_ENVS " in
+    *" $name "*) ;;
+    *) die "'$name' is not deployed from GitHub: ops/lib.sh's DEPLOY_ENVS lists $DEPLOY_ENVS" ;;
+  esac
+  env_region_of "$name" >/dev/null || die "'$name' has no Region in ops/lib.sh's ENV_REGIONS"
+  printf '%s\n' "$name"
 }
 
 # settle_region <env>: a listed environment takes its Region (CREDO_REGION and the two AWS variables), so no later run of a
@@ -349,9 +370,9 @@ real_release_guard() {
 }
 
 # ops_match_main: dies unless the tracked and untracked files git does not ignore, under every path
-#   ci.yml's push trigger deploys on, and the root .gitignore (one local line there would hide a new
+#   ci.yml's push trigger checks, and the root .gitignore (one local line there would hide a new
 #   file under any of them), are as reviewed. Ignored files (node_modules, dist) are not compared.
-#   Those paths are what the scripts here execute or deploy (ridge_cli runs scripts/ and the
+#   Those paths are what the scripts here execute or a deploy ships (ridge_cli runs scripts/ and the
 #   packages it imports), and the list is read from the base's own ci.yml through push_paths: one
 #   home, and a working copy cannot shorten it.
 #   By hand: equal to origin/main's.
@@ -371,7 +392,7 @@ ops_match_main() {
   ci=$(mktemp "${TMPDIR:-/tmp}/ci-base.XXXXXX")
   git -C "$REPO_DIR" show "$base:.github/workflows/ci.yml" >"$ci" || {
     rm -f "$ci"
-    die "$whose .github/workflows/ci.yml cannot be read, so the paths a push deploys on are not known: nothing was written"
+    die "$whose .github/workflows/ci.yml cannot be read, so the paths a push checks are not known: nothing was written"
   }
   rc=0
   paths=$(push_paths "$ci") || rc=$?
@@ -381,9 +402,9 @@ ops_match_main() {
   deployed+=(.gitignore)
   if ! git -C "$REPO_DIR" diff --quiet "$base" -- "${deployed[@]}" ||
     [ -n "$(git -C "$REPO_DIR" ls-files --others --exclude-standard -- "${deployed[@]}")" ]; then
-    die "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) differs from $whose: run the scripts from a worktree at main, never unreviewed ones"
+    die "the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) differs from $whose: run the scripts from a worktree at main, never unreviewed ones"
   fi
-  ok "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) is $whose"
+  ok "the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) is $whose"
 }
 
 # release_min_of <night-stop.sh>: the minutes the night stop honours a release's marker, read from that file's own line, the one
@@ -1704,10 +1725,10 @@ build_of() {
   jq -r '.buildVersion // empty' <<<"$1" 2>/dev/null || true
 }
 
-# push_paths <ci.yml>: the paths ci.yml's push trigger deploys on, one a line, a trailing /** dropped.
+# push_paths <ci.yml>: the paths ci.yml's push trigger checks, one a line, a trailing /** dropped.
 #   A negated plain path (`      - "!<plain path>"`, no glob) that follows an entry holding it, as
 #   GitHub reads a negative pattern in order, comes out as the git pathspec `:(exclude)<path>`, so a
-#   change to that one file is no change a push deploys on. A negation with no earlier entry
+#   change to that one file is no change a push checks. A negation with no earlier entry
 #   holding it, or with a glob, stops the read.
 #   Fails closed: under `paths:`, any line that is not `      - "<plain path>"` or
 #   `      - "<plain path>/**"` (a blank line apart) dies naming the line, since a line read as
@@ -1730,7 +1751,7 @@ push_paths() {
     on && listed && /^      - "[A-Za-z0-9._\/-]+(\/\*\*)?"$/ { gsub(/^      - "|"$/, ""); sub(/\/\*\*$/, ""); seen[++n] = $0; print; next }
     on && listed { print "!" $0; bad = 1; exit }
     END { exit bad }
-  ' "$1") || die "ci.yml's push trigger holds a line this script cannot read, so the paths a push deploys on are not known: nothing was written. The line: $(grep -m1 '^!' <<<"$out" | cut -c2-)"
+  ' "$1") || die "ci.yml's push trigger holds a line this script cannot read, so the paths a push checks are not known: nothing was written. The line: $(grep -m1 '^!' <<<"$out" | cut -c2-)"
   [ -n "$out" ] || die "found no paths under ci.yml's push trigger: nothing was written"
   printf '%s\n' "$out"
 }
@@ -2378,20 +2399,30 @@ door_reads() {
 }
 
 # workflows_of <env>: the workflow files (basenames, sorted) in .github/workflows whose jobs name
-# `environment: <env>`, the only ones that reach that environment. Read from the files here.
+# `environment: <env>`, the only ones that reach that environment, and deploy.yml for every name of DEPLOY_ENVS, since its
+# job takes the environment the gate gives. Read from the files here.
 workflows_of() {
-  local dir=$REPO_DIR/.github/workflows f odd
+  local dir=$REPO_DIR/.github/workflows f base odd gated
   [ -d "$dir" ] || return 0
-  # Fails closed, as push_paths does: only the plain line `environment: <name>` is read. GitHub also takes a
-  # mapping (`environment:` then `name:`), a quoted name and a trailing comment, and a workflow in one of
-  # those shapes would be missed and stay on through a destroy, so any other `environment:` line stops here.
+  # Fails closed, as push_paths does: only the plain line `environment: <name>` is read, and in deploy.yml alone the one
+  # line naming the gate's output. GitHub also takes a mapping (`environment:` then `name:`), a quoted name, a trailing
+  # comment and any other expression, and a workflow in one of those shapes would be missed and stay on through a
+  # destroy, so any other `environment:` line stops here.
+  gated='^[0-9]+:[[:space:]]*environment:[[:space:]]+\$\{\{ needs\.gate\.outputs\.env \}\}[[:space:]]*$'
   for f in "$dir"/*.yml "$dir"/*.yaml; do
     [ -f "$f" ] || continue
-    odd=$(grep -nE '^[[:space:]]*environment:' "$f" | grep -vE '^[0-9]+:[[:space:]]*environment:[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*$' | head -n 1 || true)
-    [ -z "$odd" ] || die "$(basename "$f") has an environment: line that is not the plain form 'environment: <name>' (line $odd), so which environment the workflow reaches is not known and it might stay on through a destroy: nothing was changed"
+    base=$(basename "$f")
+    odd=$(grep -nE '^[[:space:]]*environment:' "$f" | grep -vE '^[0-9]+:[[:space:]]*environment:[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*$' |
+      { if [ "$base" = deploy.yml ]; then grep -vE "$gated"; else cat; fi; } | head -n 1 || true)
+    [ -z "$odd" ] || die "$base has an environment: line that is not the plain form 'environment: <name>' (line $odd), so which environment the workflow reaches is not known and it might stay on through a destroy: nothing was changed"
   done
   for f in "$dir"/*.yml "$dir"/*.yaml; do
     [ -f "$f" ] || continue
-    if grep -qE "^[[:space:]]*environment:[[:space:]]*$1[[:space:]]*\$" "$f"; then basename "$f"; fi
+    base=$(basename "$f")
+    if grep -qE "^[[:space:]]*environment:[[:space:]]*$1[[:space:]]*\$" "$f"; then
+      echo "$base"
+    elif [ "$base" = deploy.yml ] && [[ " $DEPLOY_ENVS " == *" $1 "* ]] && grep -n '' "$f" | grep -qE "$gated"; then
+      echo "$base"
+    fi
   done | sort
 }

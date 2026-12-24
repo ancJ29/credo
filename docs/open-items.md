@@ -50,7 +50,7 @@ tenant takes a stack of its own only where its contract needs its keys apart.
 
 Home: [the ridge plan](plans/2026-10-28-ridge.md#deploys-from-github-actions). c-storage's Go binary
 for arm64, built from `main` alone, sent to its box over the Instance Connect tunnel and run under
-systemd. `ops/release.sh` does this, run by GitHub Actions' `deploy` job on each push to `main`, or
+systemd. `ops/release.sh` does this, run by GitHub Actions' `deploy` job on each push of `deploy/<env>`, or
 by the human while Actions is down. The BFF's function for arm64 comes with piece 1, in the ridge
 plan's fourth layer, which decides how CD ships it (planned in [ridge-app](plans/2026-10-28-ridge-app.md#layer-four)).
 
@@ -1382,10 +1382,6 @@ Each `ops/stack.sh env <name>` run sends a body naming a branch policy and no re
 One wrong try sent as each wait ends (four requests an hour at 15 minutes) restarts the wait, and the person's own window is a few milliseconds. A new password given by the root or the operator does not clear a wait; only a right password with no wait running does, or the company's delete. The root's name is `root` in every company and staff codes are numbered, so one guesser can hold out every name in a company. A person already signed in keeps their session (a week) but cannot change their password during a wait. `docs/memo/bff.md` and the plan's decision 6 now say so. *Remedy, the human's to choose:* (a) an operator act that clears one name's wait; (b) a right password let through during a wait when it comes from a device that already holds a session for that name; or (c) leave it as priced, until a client's risk says otherwise. The machine has not chosen and built nothing. *Trigger:* the human's answer.
 
 *Parked by the human, 2026-11-12 12:05:* the remedy, by device or any lock as a whole, is parked and everything stays as it is, the cloud firewall doing its part. Whether the wait itself lands with this hold left in is asked of the human, not decided.
-
-## 325. `ops/README.md`'s deploy passage says "that push's own deploy carries it" after naming a press as well — the machine; `[DEFERRED]` (ridge's pressed deploy, reread of the fix pass, 2026-11-12, Info)
-
-`ops/README.md`'s line on a deploy shown cancelled now names a newer push or a newer press of `ci` on `main` as the one that took its place, then ends "that push's own deploy carries it". "That run's own deploy" would fit both. Nothing turns on it: the sentence is read by a person at a cancelled run. *Trigger:* the next change to that passage.
 
 ## 332. `release.sh`'s and `app.sh`'s reasons claim more than the code holds on a real environment — the machine; `[OPEN]` (review of the safe scripts, 2026-11-12, Low)
 

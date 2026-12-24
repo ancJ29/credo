@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The ops job's guards, run with no AWS, each on hand-written input: the change-set filter, the
 # choice between creating and updating a stack, an update's refusal to move the repository, the
-# deploy role's trust and the subject GitHub issues, the check that the code a push deploys on is main's (by hand, and in
+# deploy role's trust and the subject GitHub issues, the check that the code a push checks is main's (by hand, and in
 # the deploy job), the box's floor, the keys' checksum, wait_build's retry, the proof of a Bruno run,
 # the credentials bru never holds, the log's exit code after a signal, the workflow's deploy job,
 # layer four's template (env.yml read as JSON through Ruby: rows 22, 25, 26, 29, 30 and 32 of
@@ -307,7 +307,7 @@ trust_guard() {
   # every role's trust document (the lines under each AssumeRolePolicyDocument: key), whatever the resources are
   # named: a role's own policy may use StringLike (BoxRole's list is held to its box's path), a trust may not
   # shellcheck disable=SC2016 # awk's program, in single quotes
-  ! awk '/^ *AssumeRolePolicyDocument:/ {match($0, /^ */); ind = RLENGTH; f = 1; next} f {match($0, /^ */); if (length($0) > 0 && RLENGTH <= ind) f = 0; else print}' "$1" | grep -qF 'StringLike' ||
+  [ "$(awk '/^ *AssumeRolePolicyDocument:/ {match($0, /^ */); ind = RLENGTH; f = 1; next} f {match($0, /^ */); if (length($0) > 0 && RLENGTH <= ind) f = 0; else print}' "$1" | grep -cF 'StringLike' || true)" = 0 ] ||
     die "the trust uses StringLike, which takes wildcards"
   ! grep -qF 'repo:${Repository}' "$1" || die "the trust still builds the subject from Repository"
   grep -qxF -- '                token.actions.githubusercontent.com:aud: sts.amazonaws.com' "$1" || die "the trust lost its audience condition"
@@ -1579,6 +1579,7 @@ refuses "  a stack.sh header that lacks the added box's start schedule is refuse
 echo "== the box's side of the copy: Litestream's pin, its configuration, the unit, the mount and the move (rows 7 to 12 of docs/plans/2026-11-11-continuous-copy.md)"
 # need <file> <ERE> <what is missing>: dies unless a line of the file matches
 CI_YML=$REPO_DIR/.github/workflows/ci.yml
+DEPLOY_YML=$REPO_DIR/.github/workflows/deploy.yml
 # mutated <name> <sed expression> <file> → the path of a copy of the file with the expression applied
 mutated() {
   sed "$2" "$3" >"$WORK/$1"
@@ -1633,7 +1634,7 @@ pin_guard() { # <pin> <release.sh> <lib.sh> <ci.yml>
   [ -s "$step" ] || die "the deploy job has no Litestream step"
   need "$step" 'sha256sum -c -$' "the deploy job does not check the Litestream archive's sum"
   first_before "$step" 'curl -fsSL' 'sha256sum -c -$' "the job checks the sum before it fetches"
-  first_before "$4" 'name: Litestream, the pinned archive' 'run: bash ops/release.sh ridge' "the job releases before it fetches the archive"
+  first_before "$4" 'name: Litestream, the pinned archive' 'run: bash ops/release.sh "\$DEPLOY_ENV"' "the job releases before it fetches the archive"
   need "$4" 'LITESTREAM_ARCHIVE: ' "the job does not hand the archive to the release"
   first_before "$3" 'LITESTREAM_ARM64_SHA256" ]' 'tar -xzf' "the release unpacks the archive before comparing its sum"
   need "$3" 'die "the Litestream archive is' "the release has no refusal for an archive that is not the pin's"
@@ -1653,14 +1654,14 @@ tar -czf "$lpin/other.tar.gz" -C "$lpin" litestream
 printf 'LITESTREAM_VERSION=0.0.1\nLITESTREAM_ARM64_SHA256=%s\n' "$(shasum -a 256 "$lpin/real.tar.gz" | cut -d' ' -f1)" >"$lpin/litestream.pin"
 printf 'LITESTREAM_VERSION=0.0.1\nLITESTREAM_ARM64_SHA256=FILL\n' >"$WORK/fill.pin"
 passes "the pin, the job and the release: one home for the version and the sum, each checking the archive before it is unpacked (row 7)" \
-  pin_guard "$OPS_DIR/litestream.pin" "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh" "$CI_YML"
+  pin_guard "$OPS_DIR/litestream.pin" "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh" "$DEPLOY_YML"
 refuses "  a sum written in the release too is refused" "outside the pin" \
-  pin_guard "$OPS_DIR/litestream.pin" "$(mutated release-sum.sh "s#^set -euo pipefail#LS_SUM=$(sed -n 's/^LITESTREAM_ARM64_SHA256=//p' "$OPS_DIR/litestream.pin")#" "$OPS_DIR/release.sh")" "$OPS_DIR/lib.sh" "$CI_YML"
+  pin_guard "$OPS_DIR/litestream.pin" "$(mutated release-sum.sh "s#^set -euo pipefail#LS_SUM=$(sed -n 's/^LITESTREAM_ARM64_SHA256=//p' "$OPS_DIR/litestream.pin")#" "$OPS_DIR/release.sh")" "$OPS_DIR/lib.sh" "$DEPLOY_YML"
 refuses "  a pin that is a FILL marker is refused" "holds no SHA-256" \
-  pin_guard "$WORK/fill.pin" "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh" "$CI_YML"
+  pin_guard "$WORK/fill.pin" "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh" "$DEPLOY_YML"
 # shellcheck disable=SC2016 # sed programs, in single quotes
 refuses "  a deploy job that does not compare the archive's sum is refused" "does not check the Litestream archive's sum" \
-  pin_guard "$OPS_DIR/litestream.pin" "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh" "$(mutated wf-nosum.yml '/LITESTREAM_ARM64_SHA256  \$archive/d' "$CI_YML")"
+  pin_guard "$OPS_DIR/litestream.pin" "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh" "$(mutated wf-nosum.yml '/LITESTREAM_ARM64_SHA256  \$archive/d' "$DEPLOY_YML")"
 passes "  the release unpacks an archive whose sum is the pin's" unpack_with "$lpin" "$lpin/real.tar.gz"
 refuses "  and refuses one whose sum is not, unpacking nothing" "the pin says" unpack_with "$lpin" "$lpin/other.tar.gz"
 fill_pin() { LITESTREAM_PIN=$WORK/fill.pin litestream_pin; }
@@ -1675,7 +1676,7 @@ copy_config_guard() { # <litestream.yml> <release.sh>
   need "$1" '^  interval: 24h$' "the copy does not take a full copy a day"
   need "$2" "COPY_URL=s3://%s/%s[?]region=%s" "the release writes an address with no region (Litestream then asks us-east-1 where the bucket is, which the box cannot reach)"
   need "$2" '"[$]COPY_BUCKET" "[$]COPY_PATH" "[$]CREDO_REGION"' "the release builds the address from something other than the bucket, COPY_PATH and the region"
-  ! grep -v '^ *#' "$2" | grep -qF 'Box/records' || die "the release writes the box's path in the bucket as a literal, not from COPY_PATH"
+  [ "$(grep -v '^ *#' "$2" | grep -cF 'Box/records' || true)" = 0 ] || die "the release writes the box's path in the bucket as a literal, not from COPY_PATH"
 }
 passes "the copy's configuration names the records' file, the box's path, a sync a second, a full copy a day and its own deleting off (row 8)" \
   copy_config_guard "$OPS_DIR/litestream.yml" "$OPS_DIR/release.sh"
@@ -1711,7 +1712,7 @@ passes "a release refuses to start c-storage when the records disk is not mounte
 # shellcheck disable=SC2016 # the file's source text is searched, not expanded
 mount_root_guard() { # <release.sh> <lib.sh>
   need "$1" 'box "sudo mountpoint -q \$RECORDS_MOUNT" \|\| die' "the release reads the records mount without root"
-  ! grep -hE '(^|[^a-z_])box [^|]*RECORDS_MOUNT' "$1" "$2" | grep -v 'sudo' | grep -q . || die "a box command names the records path without sudo"
+  [ "$(grep -hE '(^|[^a-z_])box [^|]*RECORDS_MOUNT' "$1" "$2" | grep -vc 'sudo' || true)" = 0 ] || die "a box command names the records path without sudo"
 }
 passes "a box command that names the records path runs as root (the path is 0700)" mount_root_guard "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh"
 # shellcheck disable=SC2016 # sed programs, in single quotes
@@ -1921,35 +1922,35 @@ snapshot_guard() { # <litestream.yml> <litestream.pin>
 passes "the full copy's interval is at most a day, on the Litestream the start-up catch-up was read in (case 22)" snapshot_guard "$OPS_DIR/litestream.yml" "$OPS_DIR/litestream.pin"
 refuses "  an interval of 48 hours is refused (case 22)" "at most 24" snapshot_guard "$(mutated ls-48.yml 's/interval: 24h/interval: 48h/' "$OPS_DIR/litestream.yml")" "$OPS_DIR/litestream.pin"
 refuses "  a pin that moved is refused until the read is repeated (case 22)" "pin moved past 0.5.18" snapshot_guard "$OPS_DIR/litestream.yml" "$(mutated ls-pin 's/^LITESTREAM_VERSION=.*/LITESTREAM_VERSION=0.5.19/' "$OPS_DIR/litestream.pin")"
-echo "== the activity log's gate in CI, and the deploy waits on it (case 14 of docs/plans/2026-11-12-activity-log.md)"
-# audit_ci_guard <ci.yml>: a push or pull request that changes the service runs the pipeline, the audit job is the service's make check, the
-# deploy waits on it, builds the binary before the role is taken, and hands its name to the release (without which the release's second
-# half would end red after c-storage is released)
-# shellcheck disable=SC2016 # the workflow's literal text
+echo "== the activity log's gate in CI, and the deploy's build of it (case 14 of docs/plans/2026-11-12-activity-log.md)"
+# audit_ci_guard <ci.yml>: a push or pull request that changes the service runs the pipeline, and the audit job is the service's make
+# check. A deploy waits for it by the gate, which wants the whole of ci green on the commit (ops/deploy-gate.sh).
 audit_ci_guard() {
   [ "$(grep -cF -- '      - "services/audit-backbone/**"' "$1")" = 2 ] || die "the push and pull_request path lists do not both name services/audit-backbone/**"
-  local job deploy
+  local job
   job=$(awk '/^  audit:$/ {f = 1; next} f && /^  [a-z0-9-]+:$/ {exit} f' "$1")
   if ! grep -qxF -- '        working-directory: services/audit-backbone' <<<"$job" || ! grep -qxF -- '        run: make check' <<<"$job"; then die "the audit job is not make check in services/audit-backbone"; fi
   grep -qF -- 'go-version-file: services/audit-backbone/go.mod' <<<"$job" || die "the audit job does not set up Go from the service's own go.mod"
-  deploy=$(awk '/^  deploy:$/ {f = 1; next} f && /^  [a-z0-9-]+:$/ {exit} f' "$1")
-  grep -qE '^    needs: \[[^]]*\baudit\b[^]]*\]$' <<<"$deploy" || die "the deploy does not wait on the audit job"
+}
+# audit_deploy_guard <deploy.yml>: the deploy builds the binary of its commit before the role is taken, and hands its name to
+# the release (without which the release's second half would end red after c-storage is released)
+# shellcheck disable=SC2016 # the workflow's literal text
+audit_deploy_guard() {
   first_before "$1" 'name: Build the activity log.s binary' 'uses: aws-actions/configure-aws-credentials' "the activity log's binary is not built before the role is taken"
   awk '/name: Build the activity log.s binary/ {f = 1} f' "$1" | grep -qF -- 'BUILD_COMMIT: ${{ github.sha }}' || die "the activity log's binary is not stamped with the commit"
   awk '/^      - name: Release$/ {f = 1; next} f && /^      - / {exit} f' "$1" | grep -qF -- 'RELEASE_AUDIT_BINARY: ${{ github.workspace }}/services/audit-backbone/dist/credo-audit-backbone' ||
     die "the release step does not name RELEASE_AUDIT_BINARY, so the release's second half would end red"
 }
-passes "a push that changes the service runs the pipeline, its make check is a job, the deploy waits on it, builds its binary and names it to the release" audit_ci_guard "$CI_YML"
+passes "a push that changes the service runs the pipeline, and its make check is a job" audit_ci_guard "$CI_YML"
+passes "  the deploy builds its binary and names it to the release" audit_deploy_guard "$DEPLOY_YML"
 refuses "  a path list that lacks the service is refused" "do not both name services/audit-backbone" \
   audit_ci_guard "$(awk '/services\/audit-backbone\/\*\*/ && !d {d = 1; next} 1' "$CI_YML" >"$WORK/ci-nopath.yml"; echo "$WORK/ci-nopath.yml")"
 refuses "  an audit job that runs something other than make check is refused" "not make check in services/audit-backbone" \
   audit_ci_guard "$(mutated ci-auditrun.yml '/^  audit:$/,/^  e2e:$/s#run: make check#run: true#' "$CI_YML")"
-refuses "  a deploy that does not wait on the audit job is refused" "does not wait on the audit job" \
-  audit_ci_guard "$(mutated ci-needs.yml 's#needs: \[check, audit, e2e, ops, app\]#needs: [check, e2e, ops, app]#' "$CI_YML")"
 refuses "  a release step that names no log binary is refused" "does not name RELEASE_AUDIT_BINARY" \
-  audit_ci_guard "$(mutated ci-norelbin.yml '/RELEASE_AUDIT_BINARY:/d' "$CI_YML")"
+  audit_deploy_guard "$(mutated dp-norelbin.yml '/RELEASE_AUDIT_BINARY:/d' "$DEPLOY_YML")"
 refuses "  a log binary build that is gone before the role is taken is refused" "not built before the role is taken" \
-  audit_ci_guard "$(mutated ci-lateb.yml "s#name: Build the activity log's binary#name: Build something else#" "$CI_YML")"
+  audit_deploy_guard "$(mutated dp-lateb.yml "s#name: Build the activity log's binary#name: Build something else#" "$DEPLOY_YML")"
 
 # the restore reads the address from the same file the unit does (the region is in it), onto a new file, the live path, or a blank disk
 # (three paths of the records' restore and the log's one: box_restore, box_restore_blank, box_restore_log, whose own file is read below)
@@ -2139,7 +2140,7 @@ log_copy_config_guard() { # <litestream-log.yml> <release.sh> <audit-backbone.se
   [ "$(sed -n 's#^  - path: ##p' "$1")" = "$(sed -n 's#^Environment=DB_PATH=##p' "$3")" ] || die "the log's settings and its unit name different files"
   [ "$(grep -c 'COPY_URL=s3://%s/%s[?]region=%s' "$2")" = 2 ] || die "the log's address is written with no region (Litestream then asks us-east-1 where the bucket is, which the box cannot reach)"
   need "$2" '"[$]COPY_BUCKET" "[$]LOG_COPY_PATH" "[$]CREDO_REGION"' "the release builds the log's address from something other than the bucket, LOG_COPY_PATH and the region"
-  ! grep -v '^ *#' "$2" | grep -qF 'Box/activity' || die "the release writes the log's path in the bucket as a literal, not from LOG_COPY_PATH"
+  [ "$(grep -v '^ *#' "$2" | grep -cF 'Box/activity' || true)" = 0 ] || die "the release writes the log's path in the bucket as a literal, not from LOG_COPY_PATH"
   need "$4" '^LOG_COPY_PATH=Box/activity$' "the log's path in the bucket is not the box's own beside the records'"
   need "$4" '^    LOG_COPY_PATH=[$]want/activity$' "a box added does not copy its log to its own path"
 }
@@ -2457,7 +2458,7 @@ check "  on a box no release has finished on, the release's .new files are used 
   "$lr6 $(lr_calls "$WORK/lr6")"
 
 
-echo "== the code here is origin/main's (every path ci.yml's push trigger deploys on; release, check, drill and stack run only reviewed code); in the deploy job, the checked-out commit's"
+echo "== the code here is origin/main's (every path ci.yml's push trigger checks; release, check, drill and stack run only reviewed code); in the deploy job, the checked-out commit's"
 git_repo() { git -C "$WORK/repo" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false "$@"; }
 # A scratch repository of the paths a script can run or deploy, and one (docs/) it cannot. Its ci.yml
 # is the reviewed base's list: ops_match_main reads it from there.
@@ -2504,10 +2505,10 @@ echo '# one local line' >>"$WORK/repo/.gitignore"
 refuses "a clean tree with one line appended to .gitignore is refused, which would hide any new file" "differs from origin/main's" at_repo
 git_repo checkout -q -- .gitignore
 check "the line names the code, not the folder" "1 0" \
-  "$(at_repo 2>&1 | grep -c 'the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) is origin/main') $(at_repo 2>&1 | grep -c 'ops/ is')"
+  "$(at_repo 2>&1 | grep -c 'the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) is origin/main') $(at_repo 2>&1 | grep -c 'ops/ is')"
 echo 'echo edited' >"$WORK/repo/ops/a.sh"
-refuses "an edited script is refused" "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) differs from origin/main's" at_repo
-refuses "  and in the job, against its own commit" "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) differs from this commit's" at_repo_job
+refuses "an edited script is refused" "the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) differs from origin/main's" at_repo
+refuses "  and in the job, against its own commit" "the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) differs from this commit's" at_repo_job
 git_repo checkout -q -- ops/a.sh
 echo 'echo new' >"$WORK/repo/ops/b.sh"
 refuses "a new script is refused" "differs from origin/main's" at_repo
@@ -2798,8 +2799,15 @@ else
   check "the check queue's own tests pass" 0 "$rc"
 fi
 
-echo "== the workflow's deploy job (a push to main or a press of ci on main only, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
+echo "== the deploy's gate (ops/deploy-gate.sh: the branch, the table, main's hold, ci green on the commit; its own file, which also runs alone)"
+rc=0
+DG_OUT=$(bash "$OPS_DIR/deploy-gate-test.sh" 2>&1) || rc=$?
+[ "$rc" = 0 ] || printf '%s\n' "$DG_OUT" | grep -E 'FAIL' | sed 's/^/  | /' || true
+check "the deploy gate's own tests pass" 0 "$rc"
+
+echo "== the workflows' deploy (deploy.yml on a branch deploy/<environment> only, behind its gate, never under act, one at a time, the account id masked; the app's gate and ship: rows 28 and 34)"
 WORKFLOW=$REPO_DIR/.github/workflows/ci.yml
+DEPLOY_WF=$REPO_DIR/.github/workflows/deploy.yml
 # The eslint heap is one fact, the gate's: the workflow's value is held to it, and no case here spells the number.
 HEAP_RE='--max-old-space-size=[0-9][0-9]*'
 GATE_HEAP=$(sed -n "s/^run_step eslint env NODE_OPTIONS=.*\(--max-old-space-size=[0-9][0-9]*\).*/\1/p" "$OPS_DIR/gate.sh")
@@ -2807,23 +2815,41 @@ GATE_HEAP=$(sed -n "s/^run_step eslint env NODE_OPTIONS=.*\(--max-old-space-size
 deploy_block() { # <workflow>: the lines of the job deploy, up to the next job
   awk '/^  deploy:$/ {f = 1; next} f && /^  [A-Za-z_-]+:/ {exit} f' "$1"
 }
-# deploy_guards <workflow>: dies naming each condition of the plan's "Deploys from GitHub Actions"
-# that the deploy job lacks. The job's own `if` cannot read env, so under act (which sets ACT,
+# deploy_guards <deploy.yml>: dies naming each condition of the plan's "Deploys from GitHub Actions"
+# that the deploy lacks. A job's own `if` cannot read env, so under act (which sets ACT,
 # and has no AWS) every step carries `if: ${{ !env.ACT }}`.
+# shellcheck disable=SC2016 # literal workflow expressions
 deploy_guards() {
-  local block missing='' steps guarded want_region have_region want
+  local block gate missing='' steps guarded want
   block=$(deploy_block "$1")
   [ -n "$block" ] || die "no deploy job"
   need() { grep -qxF -- "$1" <<<"$block" || missing="${missing}[$1] "; }
-  need "    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'"
-  need "    needs: [check, audit, e2e, ops, app]"
+  need "    if: needs.gate.outputs.env != ''"
+  need '    needs: [gate]'
   need "    runs-on: ubuntu-24.04"
-  need "    environment: ridge"
-  need "      group: ridge"
+  need '    environment: ${{ needs.gate.outputs.env }}'
+  need '      group: ${{ needs.gate.outputs.env }}'
   need "      cancel-in-progress: false"
   need "      id-token: write"
   need "      contents: read"
+  need '      DEPLOY_ENV: ${{ needs.gate.outputs.env }}'
+  need '          aws-region: ${{ needs.gate.outputs.region }}'
   need "          mask-aws-account-id: true"
+  # The gate: no environment, no role, no secret, two read permissions, the two outputs, each step off under act; nothing
+  # but it and the deploy; started by a push of deploy/** or a press, and by nothing else; no expression inside a script.
+  tojson "$1" >"$WORK/deploy-wf.json"
+  have() { jq -e "$1" "$WORK/deploy-wf.json" >/dev/null || missing="${missing}[$2] "; }
+  have '.on == {"push":{"branches":["deploy/**"]},"workflow_dispatch":null}' "on is exactly a push of deploy/** and a press"
+  have '.permissions == {"contents":"read"}' "the workflow asks contents: read alone"
+  have '(.jobs | keys) == ["deploy","gate"]' "the two jobs gate and deploy alone"
+  have '.jobs.gate.permissions == {"contents":"read","actions":"read"}' "the gate asks contents: read and actions: read alone"
+  have '.jobs.gate | (has("environment") or has("if") or has("needs") or has("env") or has("continue-on-error")) | not' "the gate has no environment, if, needs, env or continue-on-error"
+  have '.jobs.gate.outputs == {"env":"${{ steps.gate.outputs.env }}","region":"${{ steps.gate.outputs.region }}"}' "the gate's outputs are its step's env and region"
+  have '[.jobs.gate.steps[] | .if == "${{ !env.ACT }}" and (has("continue-on-error") | not)] | all' "if: \${{ !env.ACT }} on each step of the gate"
+  have '[.jobs.gate.steps[] | select(.run != null)] == [{"name":"The gate","id":"gate","if":"${{ !env.ACT }}","env":{"GH_TOKEN":"${{ github.token }}"},"run":"bash ops/deploy-gate.sh"}]' "the gate's one script is bash ops/deploy-gate.sh, given the job's own token"
+  have '[.jobs[].steps[] | .run // "" | tostring | contains("${{")] | any | not' "no expression inside a run block"
+  gate=$(awk '/^  gate:$/ {f = 1; next} f && /^  [A-Za-z_-]+:/ {exit} f' "$1")
+  grep -qE '^    timeout-minutes: [0-9]+$' <<<"$gate" || missing="${missing}[a timeout on the gate] "
   grep -qE '^    timeout-minutes: [0-9]+$' <<<"$block" || missing="${missing}[a job timeout] "
   grep -qE '^        uses: aws-actions/configure-aws-credentials@[0-9a-f]{40} # v[0-9.]+$' <<<"$block" ||
     missing="${missing}[credentials step pinned by sha] "
@@ -2840,16 +2866,16 @@ deploy_guards() {
 Ship the BFF and the UI|after
 Check|after" ] || missing="${missing}[the steps end Release, then the ship and the check, which skip after a superseded release; found: $(tr '\n' ',' <<<"$table")] "
   grep -qxF -- '        id: release' <<<"$block" || missing="${missing}[id: release on the release step] "
-  rel=$(grep -nF 'run: bash ops/release.sh ridge' <<<"$block" | head -n 1 | cut -d: -f1)
-  app=$(grep -nF 'run: bash ops/app.sh ridge' <<<"$block" | head -n 1 | cut -d: -f1)
-  chk=$(grep -nF 'run: bash ops/check.sh ridge' <<<"$block" | head -n 1 | cut -d: -f1)
-  # Case 10: the deploy's check on ridge is the full one, which saves; only a by-hand run narrows it.
-  grep -qxF -- '        run: bash ops/check.sh ridge' <<<"$block" || missing="${missing}[the check step runs bash ops/check.sh ridge with no flag] "
+  rel=$(grep -nF 'run: bash ops/release.sh "$DEPLOY_ENV"' <<<"$block" | head -n 1 | cut -d: -f1)
+  app=$(grep -nF 'run: bash ops/app.sh "$DEPLOY_ENV"' <<<"$block" | head -n 1 | cut -d: -f1)
+  chk=$(grep -nF 'run: bash ops/check.sh "$DEPLOY_ENV"' <<<"$block" | head -n 1 | cut -d: -f1)
+  # Case 10: the deploy's check is the full one, which saves; only a by-hand run narrows it.
+  grep -qxF -- '        run: bash ops/check.sh "$DEPLOY_ENV"' <<<"$block" || missing="${missing}[the check step runs bash ops/check.sh with no flag] "
   [ -n "$rel" ] && [ -n "$app" ] && [ -n "$chk" ] && [ "$rel" -lt "$app" ] && [ "$app" -lt "$chk" ] || missing="${missing}[release.sh, then app.sh, then check.sh] "
   # The night stop's start (case 18): the first act on the box, after the role is taken and before the release.
-  nst=$(grep -nF 'run: bash ops/night.sh ridge start' <<<"$block" | head -n 1 | cut -d: -f1)
+  nst=$(grep -nF 'run: bash ops/night.sh "$DEPLOY_ENV" start' <<<"$block" | head -n 1 | cut -d: -f1)
   rolenow=$(grep -nF 'uses: aws-actions/configure-aws-credentials' <<<"$block" | head -n 1 | cut -d: -f1)
-  [ -n "$nst" ] && [ -n "$rel" ] && [ -n "$rolenow" ] && [ "$rolenow" -lt "$nst" ] && [ "$nst" -lt "$rel" ] || missing="${missing}[ops/night.sh ridge start, after the role is taken and before the release] "
+  [ -n "$nst" ] && [ -n "$rel" ] && [ -n "$rolenow" ] && [ "$rolenow" -lt "$nst" ] && [ "$nst" -lt "$rel" ] || missing="${missing}[ops/night.sh <env> start, after the role is taken and before the release] "
   # The builds (third-party code) run before the role is taken.
   role=$(grep -nF 'uses: aws-actions/configure-aws-credentials' <<<"$block" | head -n 1 | cut -d: -f1)
   bld=$(grep -nF 'pnpm --filter @credo/bff bundle' <<<"$block" | head -n 1 | cut -d: -f1)
@@ -2860,7 +2886,7 @@ Check|after" ] || missing="${missing}[the steps end Release, then the ship and t
   # shellcheck disable=SC2016 # the workflow's literal text
   grep -qE 'env: +CREDO_BUILD: \$\{\{ github\.sha \}\} ' <<<"$stamp_step" || missing="${missing}[CREDO_BUILD: github.sha in the env of the build step] "
   # No other cancel-in-progress than false, in any group of the file, and no step that may fail and go on.
-  if grep 'cancel-in-progress:' "$1" | grep -qv 'cancel-in-progress: false$'; then
+  if [ "$(grep 'cancel-in-progress:' "$1" | grep -vc 'cancel-in-progress: false$' || true)" != 0 ]; then
     missing="${missing}[cancel-in-progress: false everywhere in the file] "
   fi
   if grep -q 'continue-on-error' <<<"$block"; then missing="${missing}[no continue-on-error in the deploy job] "; fi
@@ -2872,64 +2898,101 @@ Check|after" ] || missing="${missing}[the steps end Release, then the ship and t
   for want in AWS_ROLE_ARN WALKS_URL DOCS_URL; do
     grep -qE "\\\$\{\{ secrets\.$want \}\}" <<<"$block" || missing="${missing}[secrets.$want read in the deploy job] "
   done
-  # shellcheck disable=SC2016 # lib.sh's text, not an expansion
-  want_region=$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")
-  have_region=$(sed -n 's/^ *aws-region: //p' <<<"$block")
-  [ -n "$want_region" ] && [ "$want_region" = "$have_region" ] || missing="${missing}[aws-region is lib.sh's $want_region, found '$have_region'] "
-  [ -z "$missing" ] || die "the deploy job lacks: $missing"
+  [ -z "$missing" ] || die "the deploy lacks: $missing"
 }
 check "the workflow caps vitest's workers, so parallel jobs (act's four on one Mac) do not starve each test" 1 \
   "$(grep -cE '^  VITEST_MAX_WORKERS: 2$' "$WORKFLOW" || true)"
-passes "the deploy job holds every condition" deploy_guards "$WORKFLOW"
-sed "s/ && github.ref == 'refs\/heads\/main'//" "$WORKFLOW" >"$WORK/wf-branch.yml"
-refuses "a deploy job that also runs on a branch is refused" "github.ref == 'refs/heads/main'" deploy_guards "$WORK/wf-branch.yml"
-sed "s/ || github.event_name == 'workflow_dispatch')/ || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')/" "$WORKFLOW" >"$WORK/wf-pr.yml"
-refuses "a deploy job that admits a pull request is refused" "github.event_name == 'workflow_dispatch') &&" deploy_guards "$WORK/wf-pr.yml"
-sed "s/ || github.event_name == 'workflow_dispatch')/)/" "$WORKFLOW" >"$WORK/wf-nopress.yml"
-refuses "a deploy job that lets no press through is refused" "github.event_name == 'workflow_dispatch') &&" deploy_guards "$WORK/wf-nopress.yml"
-awk '$0 == "        if: ${{ !env.ACT }}" && !d {d = 1; next} 1' "$WORKFLOW" >"$WORK/wf-act.yml"
-refuses "a deploy step that would run under act is refused" "!env.ACT" deploy_guards "$WORK/wf-act.yml"
-sed 's/mask-aws-account-id: true/mask-aws-account-id: false/' "$WORKFLOW" >"$WORK/wf-mask.yml"
-refuses "a deploy that leaves the account id unmasked is refused" "mask-aws-account-id" deploy_guards "$WORK/wf-mask.yml"
-sed 's/cancel-in-progress: false/cancel-in-progress: true/' "$WORKFLOW" >"$WORK/wf-cancel.yml"
-refuses "a deploy that may cancel a running deploy is refused" "cancel-in-progress" deploy_guards "$WORK/wf-cancel.yml"
-awk '/^permissions:$/ && !d {print "concurrency:"; print "  group: all"; print "  cancel-in-progress: true"; d = 1} 1' "$WORKFLOW" >"$WORK/wf-cancel-all.yml"
-refuses "a cancel-in-progress: true at the workflow's level is refused" "cancel-in-progress: false everywhere" deploy_guards "$WORK/wf-cancel-all.yml"
-for sec in AWS_ROLE_ARN WALKS_URL DOCS_URL; do
-  sed "s/secrets\\.$sec }}/secrets.OTHER }}/" "$WORKFLOW" >"$WORK/wf-sec-$sec.yml"
-  refuses "a deploy that no longer reads secrets.$sec is refused (the names are read)" "secrets.$sec read in the deploy job" deploy_guards "$WORK/wf-sec-$sec.yml"
-done
-awk '/^    environment: ridge$/ {print; print "    continue-on-error: true"; next} 1' "$WORKFLOW" >"$WORK/wf-continue-job.yml"
-refuses "a deploy job that may fail and go on is refused" "continue-on-error" deploy_guards "$WORK/wf-continue-job.yml"
-awk '/^        run: make box$/ {print "        continue-on-error: true"} 1' "$WORKFLOW" >"$WORK/wf-continue-step.yml"
-refuses "a deploy step that may fail and go on is refused" "continue-on-error" deploy_guards "$WORK/wf-continue-step.yml"
-sed 's/needs: \[check, audit, e2e, ops, app\]/needs: [check, audit, e2e, ops]/' "$WORKFLOW" >"$WORK/wf-needs.yml"
-refuses "a deploy that does not wait for the five gates, the app's among them, is refused (row 34)" "needs: [check, audit, e2e, ops, app]" deploy_guards "$WORK/wf-needs.yml"
-sed 's/^      group: ridge$/      group: ridge-per-run/' "$WORKFLOW" >"$WORK/wf-group.yml"
-refuses "a deploy whose concurrency group is not the one ridge group is refused" "group: ridge" deploy_guards "$WORK/wf-group.yml"
-sed '/^    environment: ridge$/d' "$WORKFLOW" >"$WORK/wf-env.yml"
-refuses "a deploy outside environment ridge is refused" "environment: ridge" deploy_guards "$WORK/wf-env.yml"
-sed '/^        run: bash ops\/night.sh ridge start$/d' "$WORKFLOW" >"$WORK/wf-nonight.yml"
-refuses "  a deploy that never starts a sleeping box before the release is refused (case 18)" "ops/night.sh ridge start" deploy_guards "$WORK/wf-nonight.yml"
-sed -e 's#run: bash ops/night.sh ridge start#run: bash ops/TMP.sh ridge#' -e 's#run: bash ops/release.sh ridge#run: bash ops/night.sh ridge start#' -e 's#run: bash ops/TMP.sh ridge#run: bash ops/release.sh ridge#' "$WORKFLOW" >"$WORK/wf-nightlate.yml"
-refuses "  a deploy that starts the box after the release is refused (case 18)" "ops/night.sh ridge start" deploy_guards "$WORK/wf-nightlate.yml"
-sed 's/aws-region: ap-southeast-5/aws-region: eu-west-1/' "$WORKFLOW" >"$WORK/wf-region.yml"
-refuses "a deploy in another Region than lib.sh's is refused" "aws-region is lib.sh's" deploy_guards "$WORK/wf-region.yml"
+passes "the deploy holds every condition" deploy_guards "$DEPLOY_WF"
+# shellcheck disable=SC2016 # literal workflow expressions, in the sed and awk programs below
+{
+  sed 's#^    branches: \["deploy/\*\*"\]$#    branches: ["deploy/**", "main"]#' "$DEPLOY_WF" >"$WORK/dp-branch.yml"
+  refuses "a deploy that also starts on main is refused" "a push of deploy/** and a press" deploy_guards "$WORK/dp-branch.yml"
+  awk '$0 == "on:" {print; print "  pull_request:"; next} 1' "$DEPLOY_WF" >"$WORK/dp-pr.yml"
+  refuses "a deploy that a pull request starts is refused" "a push of deploy/** and a press" deploy_guards "$WORK/dp-pr.yml"
+  sed '/^  workflow_dispatch:$/d' "$DEPLOY_WF" >"$WORK/dp-nopress.yml"
+  refuses "a deploy that lets no press through is refused" "a push of deploy/** and a press" deploy_guards "$WORK/dp-nopress.yml"
+  awk '$0 == "        if: ${{ !env.ACT }}" && !d {d = 1; next} 1' "$DEPLOY_WF" >"$WORK/dp-act-gate.yml"
+  refuses "a gate step that would run under act is refused" "on each step of the gate" deploy_guards "$WORK/dp-act-gate.yml"
+  awk '$0 == "  deploy:" {f = 1} f && $0 == "        if: ${{ !env.ACT }}" && !d {d = 1; next} 1' "$DEPLOY_WF" >"$WORK/dp-act.yml"
+  refuses "a deploy step that would run under act is refused" "on each of the" deploy_guards "$WORK/dp-act.yml"
+  sed 's/mask-aws-account-id: true/mask-aws-account-id: false/' "$DEPLOY_WF" >"$WORK/dp-mask.yml"
+  refuses "a deploy that leaves the account id unmasked is refused" "mask-aws-account-id" deploy_guards "$WORK/dp-mask.yml"
+  sed 's/cancel-in-progress: false/cancel-in-progress: true/' "$DEPLOY_WF" >"$WORK/dp-cancel.yml"
+  refuses "a deploy that may cancel a running deploy is refused" "cancel-in-progress" deploy_guards "$WORK/dp-cancel.yml"
+  awk '/^permissions:$/ && !d {print "concurrency:"; print "  group: all"; print "  cancel-in-progress: true"; d = 1} 1' "$DEPLOY_WF" >"$WORK/dp-cancel-all.yml"
+  refuses "a cancel-in-progress: true at the workflow's level is refused" "cancel-in-progress: false everywhere" deploy_guards "$WORK/dp-cancel-all.yml"
+  for sec in AWS_ROLE_ARN WALKS_URL DOCS_URL; do
+    sed "s/secrets\\.$sec }}/secrets.OTHER }}/" "$DEPLOY_WF" >"$WORK/dp-sec-$sec.yml"
+    refuses "a deploy that no longer reads secrets.$sec is refused (the names are read)" "secrets.$sec read in the deploy job" deploy_guards "$WORK/dp-sec-$sec.yml"
+  done
+  awk '/^    environment: / {print; print "    continue-on-error: true"; next} 1' "$DEPLOY_WF" >"$WORK/dp-continue-job.yml"
+  refuses "a deploy job that may fail and go on is refused" "continue-on-error" deploy_guards "$WORK/dp-continue-job.yml"
+  awk '/^        run: make box$/ {print "        continue-on-error: true"} 1' "$DEPLOY_WF" >"$WORK/dp-continue-step.yml"
+  refuses "a deploy step that may fail and go on is refused" "continue-on-error" deploy_guards "$WORK/dp-continue-step.yml"
+  sed 's/^    needs: \[gate\]$/    needs: []/' "$DEPLOY_WF" >"$WORK/dp-needs.yml"
+  refuses "a deploy that does not wait for the gate is refused (row 34)" "needs: [gate]" deploy_guards "$WORK/dp-needs.yml"
+  sed "s/^    if: needs.gate.outputs.env != ''\$/    if: always()/" "$DEPLOY_WF" >"$WORK/dp-if.yml"
+  refuses "a deploy that runs whatever the gate said is refused" "if: needs.gate.outputs.env != ''" deploy_guards "$WORK/dp-if.yml"
+  sed 's/^      group: .*$/      group: ridge-per-run/' "$DEPLOY_WF" >"$WORK/dp-group.yml"
+  refuses "a deploy whose concurrency group is not its environment's is refused" 'group: ${{ needs.gate.outputs.env }}' deploy_guards "$WORK/dp-group.yml"
+  sed '/^    environment: /d' "$DEPLOY_WF" >"$WORK/dp-env.yml"
+  refuses "a deploy outside the gate's environment is refused" 'environment: ${{ needs.gate.outputs.env }}' deploy_guards "$WORK/dp-env.yml"
+  sed '/^        run: bash ops\/night.sh "\$DEPLOY_ENV" start$/d' "$DEPLOY_WF" >"$WORK/dp-nonight.yml"
+  refuses "  a deploy that never starts a sleeping box before the release is refused (case 18)" "ops/night.sh <env> start" deploy_guards "$WORK/dp-nonight.yml"
+  sed -e 's#run: bash ops/night.sh "\$DEPLOY_ENV" start#run: bash ops/TMP.sh#' -e 's#run: bash ops/release.sh "\$DEPLOY_ENV"#run: bash ops/night.sh "$DEPLOY_ENV" start#' -e 's#run: bash ops/TMP.sh#run: bash ops/release.sh "$DEPLOY_ENV"#' "$DEPLOY_WF" >"$WORK/dp-nightlate.yml"
+  refuses "  a deploy that starts the box after the release is refused (case 18)" "ops/night.sh <env> start" deploy_guards "$WORK/dp-nightlate.yml"
+  sed 's/aws-region: \${{ needs.gate.outputs.region }}/aws-region: eu-west-1/' "$DEPLOY_WF" >"$WORK/dp-region.yml"
+  refuses "a deploy whose Region is not the gate's is refused" "aws-region: \${{ needs.gate.outputs.region }}" deploy_guards "$WORK/dp-region.yml"
+  sed "s/^        if: \${{ !env.ACT && steps.release.outputs.superseded != 'true' }}\$/        if: \${{ !env.ACT }}/" "$DEPLOY_WF" >"$WORK/dp-after.yml"
+  refuses "  a ship and a check that go on after a superseded release are refused (row 28)" "skip after a superseded release" deploy_guards "$WORK/dp-after.yml"
+  # the ship's step moved before the release: swap the two run lines
+  sed -e 's#run: bash ops/release.sh "\$DEPLOY_ENV"#run: bash ops/TMP.sh#' -e 's#run: bash ops/app.sh "\$DEPLOY_ENV"#run: bash ops/release.sh "$DEPLOY_ENV"#' -e 's#run: bash ops/TMP.sh#run: bash ops/app.sh "$DEPLOY_ENV"#' "$DEPLOY_WF" >"$WORK/dp-order.yml"
+  refuses "  an app.sh that runs before the release is refused (row 28)" "release.sh, then app.sh, then check.sh" deploy_guards "$WORK/dp-order.yml"
+  sed 's#^        run: bash ops/check.sh "\$DEPLOY_ENV"$#        run: bash ops/check.sh "$DEPLOY_ENV" --reads-only#' "$DEPLOY_WF" >"$WORK/dp-readsonly.yml"
+  refuses "  a deploy whose check passes --reads-only, so no save is proved, is refused (case 10)" "with no flag" deploy_guards "$WORK/dp-readsonly.yml"
+  sed 's#^        id: release$#        id: released#' "$DEPLOY_WF" >"$WORK/dp-id.yml"
+  refuses "  a release step the later steps cannot read is refused" "id: release" deploy_guards "$WORK/dp-id.yml"
+  awk '/Build the BFF.s bundle and the UI/ {skip = 1} skip && /^      # The arm64 binary/ {skip = 0} !skip' "$DEPLOY_WF" >"$WORK/dp-nobuild.yml"
+  refuses "  an app that is not built before the role is taken is refused" "the app's build before the role" deploy_guards "$WORK/dp-nobuild.yml"
+  sed '/^          CREDO_BUILD: \${{ github.sha }}$/d' "$DEPLOY_WF" >"$WORK/dp-nostamp.yml"
+  refuses "  a build step that does not stamp the commit is refused (row 39)" "CREDO_BUILD: github.sha in the env of the build step" deploy_guards "$WORK/dp-nostamp.yml"
+  sed 's/^      actions: read$/      actions: write/' "$DEPLOY_WF" >"$WORK/dp-gate-write.yml"
+  refuses "  a gate that writes is refused" "actions: read alone" deploy_guards "$WORK/dp-gate-write.yml"
+  awk '$0 == "  gate:" {print; print "    environment: ridge"; next} 1' "$DEPLOY_WF" >"$WORK/dp-gate-env.yml"
+  refuses "  a gate in an environment is refused" "no environment" deploy_guards "$WORK/dp-gate-env.yml"
+  awk '$0 == "  gate:" {print; print "    env:"; print "      X: ${{ secrets.AWS_ROLE_ARN }}"; next} 1' "$DEPLOY_WF" >"$WORK/dp-gate-secret.yml"
+  refuses "  a gate that reads a secret is refused" "three secrets read, all in the deploy job" deploy_guards "$WORK/dp-gate-secret.yml"
+  sed 's#^        run: bash ops/deploy-gate.sh$#        run: bash ops/deploy-gate.sh ${{ github.ref }}#' "$DEPLOY_WF" >"$WORK/dp-gate-expr.yml"
+  refuses "  a ref written into a script is refused" "no expression inside a run block" deploy_guards "$WORK/dp-gate-expr.yml"
+  { cat "$DEPLOY_WF"; printf '  other:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: "true"\n'; } >"$WORK/dp-third.yml"
+  refuses "  a third job is refused" "gate and deploy alone" deploy_guards "$WORK/dp-third.yml"
+}
 
-# shellcheck disable=SC2016 # literal workflow expressions
-sed "s/^        if: \${{ !env.ACT && steps.release.outputs.superseded != 'true' }}\$/        if: \${{ !env.ACT }}/" "$WORKFLOW" >"$WORK/wf-after.yml"
-refuses "  a ship and a check that go on after a superseded release are refused (row 28)" "skip after a superseded release" deploy_guards "$WORK/wf-after.yml"
-# the ship's step moved before the release: swap the two run lines
-sed -e 's#run: bash ops/release.sh ridge#run: bash ops/TMP.sh ridge#' -e 's#run: bash ops/app.sh ridge#run: bash ops/release.sh ridge#' -e 's#run: bash ops/TMP.sh ridge#run: bash ops/app.sh ridge#' "$WORKFLOW" >"$WORK/wf-order.yml"
-refuses "  an app.sh that runs before the release is refused (row 28)" "release.sh, then app.sh, then check.sh" deploy_guards "$WORK/wf-order.yml"
-sed 's#^        run: bash ops/check.sh ridge$#        run: bash ops/check.sh ridge --reads-only#' "$WORKFLOW" >"$WORK/wf-readsonly.yml"
-refuses "  a deploy whose check passes --reads-only, so no save is proved on ridge, is refused (case 10)" "with no flag" deploy_guards "$WORK/wf-readsonly.yml"
-sed 's#^        id: release$#        id: released#' "$WORKFLOW" >"$WORK/wf-id.yml"
-refuses "  a release step the later steps cannot read is refused" "id: release" deploy_guards "$WORK/wf-id.yml"
-awk '/Build the BFF.s bundle and the UI/ {skip = 1} skip && /^      # The arm64 binary/ {skip = 0} !skip' "$WORKFLOW" >"$WORK/wf-nobuild.yml"
-refuses "  an app that is not built before the role is taken is refused" "the app's build before the role" deploy_guards "$WORK/wf-nobuild.yml"
-sed '/^          CREDO_BUILD: \${{ github.sha }}$/d' "$WORKFLOW" >"$WORK/wf-nostamp.yml"
-refuses "  a build step that does not stamp the commit is refused (row 39)" "CREDO_BUILD: github.sha in the env of the build step" deploy_guards "$WORK/wf-nostamp.yml"
+# ci_deploys_nothing <ci.yml>: the checks alone. No job deploy, no environment, role or secret; and no job or step that a run
+# ends green without, since the gate takes ci's green for every check of the commit.
+ci_deploys_nothing() {
+  tojson "$1" >"$WORK/ci-nodeploy.json"
+  must "$WORK/ci-nodeploy.json" "ci.yml holds a job deploy" '.jobs | has("deploy") | not'
+  must "$WORK/ci-nodeploy.json" "a ci.yml job names an environment" '[.jobs[] | has("environment")] | any | not'
+  [ "$(grep -v '^ *#' "$1" | grep -c 'id-token' || true)" = 0 ] || die "ci.yml asks for an id-token"
+  [ "$(grep -v '^ *#' "$1" | grep -c 'secrets\.' || true)" = 0 ] || die "ci.yml reads a secret"
+  must "$WORK/ci-nodeploy.json" "a ci.yml job has an if or a continue-on-error of its own" '[.jobs[] | has("if") or has("continue-on-error")] | any | not'
+  must "$WORK/ci-nodeploy.json" "a ci.yml step may fail and go on" '[.jobs[].steps[] | has("continue-on-error")] | any | not'
+}
+passes "ci.yml deploys nothing: no job deploy, environment, id-token or secret, and every job of it runs" ci_deploys_nothing "$WORKFLOW"
+{ cat "$WORKFLOW"; printf '  deploy:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: "true"\n'; } >"$WORK/ci-deployjob.yml"
+refuses "  a deploy job put back is refused" "holds a job deploy" ci_deploys_nothing "$WORK/ci-deployjob.yml"
+awk '$0 == "  ops:" {print; print "    environment: ridge"; next} 1' "$WORKFLOW" >"$WORK/ci-envput.yml"
+refuses "  an environment put back is refused" "names an environment" ci_deploys_nothing "$WORK/ci-envput.yml"
+awk '$0 == "permissions:" {print; print "  id-token: write"; next} 1' "$WORKFLOW" >"$WORK/ci-oidc.yml"
+refuses "  an id-token put back is refused" "asks for an id-token" ci_deploys_nothing "$WORK/ci-oidc.yml"
+# shellcheck disable=SC2016 # literal workflow expression
+awk '$0 == "env:" {print; print "  ROLE: ${{ secrets.AWS_ROLE_ARN }}"; next} 1' "$WORKFLOW" >"$WORK/ci-secret.yml"
+refuses "  a secret put back is refused" "reads a secret" ci_deploys_nothing "$WORK/ci-secret.yml"
+awk '$0 == "  audit:" {print; print "    if: false"; next} 1' "$WORKFLOW" >"$WORK/ci-jobif.yml"
+refuses "  a job that a green run can skip is refused" "an if or a continue-on-error" ci_deploys_nothing "$WORK/ci-jobif.yml"
+awk '/^        run: make check$/ {print "        continue-on-error: true"} 1' "$WORKFLOW" >"$WORK/ci-stepcont.yml"
+refuses "  a step that may fail and go on is refused" "may fail and go on" ci_deploys_nothing "$WORK/ci-stepcont.yml"
 
 # app_guards <workflow>: row 34, the app's gate in CI, and row 24's half: the bundle under Node 24. One job a package
 # (every package pnpm-workspace.yaml lists, so none is dropped), each running that package's own check under a
@@ -3231,8 +3294,9 @@ passes "every job restores what it downloads: toolchains by version, the pnpm st
 passes "  and in the walks workflow" cache_guards "$REPO_DIR/.github/workflows/walks.yml"
 passes "  and in the docs workflow" cache_guards "$REPO_DIR/.github/workflows/docs.yml"
 passes "  and in the walk workflow" cache_guards "$REPO_DIR/.github/workflows/walk.yml"
+passes "  and in the deploy workflow" cache_guards "$DEPLOY_WF"
 passes ".node-version is one exact Node 26 release" node_pin_guard "$REPO_DIR/.node-version"
-echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there)"
+echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there) and deploy/**'s"
 # candidate_walk_guard <walk.yml>: its pushes and permissions, and no secret or environment, comment lines aside
 candidate_walk_guard() {
   tojson "$1" >"$WORK/cand-walk.json"
@@ -3240,25 +3304,24 @@ candidate_walk_guard() {
   must "$WORK/cand-walk.json" "walk.yml asks more than contents: read" \
     '.permissions == {"contents":"read"} and ([.jobs[] | .permissions // {"contents":"read"}] | all(. == {"contents":"read"}))'
   must "$WORK/cand-walk.json" "a walk.yml job names an environment" '[.jobs[] | has("environment")] | any | not'
-  ! grep -v '^ *#' "$1" | grep -qw 'secrets' || die "walk.yml names a secret"
+  [ "$(grep -v '^ *#' "$1" | grep -cw 'secrets' || true)" = 0 ] || die "walk.yml names a secret"
 }
-# candidate_ci_guard <ci.yml>: candidate's pushes are ignored, the press stays, and the deploy is main's alone
+# candidate_ci_guard <ci.yml>: candidate's and deploy/**'s pushes are ignored, and the press stays
 candidate_ci_guard() {
   tojson "$1" >"$WORK/cand-ci.json"
-  must "$WORK/cand-ci.json" "ci.yml does not ignore pushes of candidate alone" '.on.push."branches-ignore" == ["candidate"]'
+  must "$WORK/cand-ci.json" "ci.yml does not ignore pushes of candidate and deploy/** alone" '.on.push."branches-ignore" == ["candidate","deploy/**"]'
   must "$WORK/cand-ci.json" "ci.yml lost its press (workflow_dispatch)" '.on | has("workflow_dispatch")'
-  must "$WORK/cand-ci.json" "ci.yml's deploy lost its main guard" '.jobs.deploy.if | contains("github.ref == '\''refs/heads/main'\''")'
 }
 candidate_docs_guard() { # <docs.yml>
   tojson "$1" >"$WORK/cand-docs.json"
-  must "$WORK/cand-docs.json" "docs.yml does not ignore pushes of candidate alone" '.on.push."branches-ignore" == ["candidate"]'
+  must "$WORK/cand-docs.json" "docs.yml does not ignore pushes of candidate and deploy/** alone" '.on.push."branches-ignore" == ["candidate","deploy/**"]'
 }
 CAND_WALK=$REPO_DIR/.github/workflows/walk.yml
 CAND_CI=$REPO_DIR/.github/workflows/ci.yml
 CAND_DOCS=$REPO_DIR/.github/workflows/docs.yml
 passes "walk.yml starts on candidate alone, asks contents: read, names no secret or environment" candidate_walk_guard "$CAND_WALK"
-passes "ci.yml ignores candidate, keeps its press and its deploy's main guard" candidate_ci_guard "$CAND_CI"
-passes "docs.yml ignores candidate" candidate_docs_guard "$CAND_DOCS"
+passes "ci.yml ignores candidate and deploy/**, and keeps its press" candidate_ci_guard "$CAND_CI"
+passes "docs.yml ignores candidate and deploy/**" candidate_docs_guard "$CAND_DOCS"
 sed 's/^      - candidate$/      - candidate\n      - main/' "$CAND_WALK" >"$WORK/walk-twobranches.yml"
 refuses "  a walk that also starts on main is refused" "a push of candidate alone" candidate_walk_guard "$WORK/walk-twobranches.yml"
 awk '/^on:$/ {print; print "  workflow_dispatch:"; next} 1' "$CAND_WALK" >"$WORK/walk-press.yml"
@@ -3269,14 +3332,16 @@ awk '$0 == "  shard:" {print; print "    environment: walks"; next} 1' "$CAND_WA
 refuses "  a walk job in an environment is refused" "names an environment" candidate_walk_guard "$WORK/walk-env.yml"
 awk '$0 == "  shard:" {print; print "    secrets: inherit"; next} 1' "$CAND_WALK" >"$WORK/walk-secret.yml"
 refuses "  a walk that names a secret is refused" "names a secret" candidate_walk_guard "$WORK/walk-secret.yml"
-sed 's/branches-ignore: \["candidate"\]/branches-ignore: ["other"]/' "$CAND_CI" >"$WORK/ci-nocand.yml"
+sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["other", "deploy/**"]#' "$CAND_CI" >"$WORK/ci-nocand.yml"
 refuses "  a ci.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_ci_guard "$WORK/ci-nocand.yml"
+sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["candidate"]#' "$CAND_CI" >"$WORK/ci-nodeploy-ignore.yml"
+refuses "  and one that forgets deploy/** is refused" "candidate and deploy/** alone" candidate_ci_guard "$WORK/ci-nodeploy-ignore.yml"
 sed '/^  workflow_dispatch:$/d' "$CAND_CI" >"$WORK/ci-cand-nopress.yml"
 refuses "  and one with no press" "lost its press" candidate_ci_guard "$WORK/ci-cand-nopress.yml"
-sed "s# && github.ref == 'refs/heads/main'##" "$CAND_CI" >"$WORK/ci-cand-noguard.yml"
-refuses "  and one whose deploy takes any branch" "lost its main guard" candidate_ci_guard "$WORK/ci-cand-noguard.yml"
-sed 's/branches-ignore: \["candidate"\]/branches-ignore: []/' "$CAND_DOCS" >"$WORK/docs-nocand.yml"
+sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: []#' "$CAND_DOCS" >"$WORK/docs-nocand.yml"
 refuses "  a docs.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_docs_guard "$WORK/docs-nocand.yml"
+sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["candidate"]#' "$CAND_DOCS" >"$WORK/docs-nodeploy-ignore.yml"
+refuses "  and one that forgets deploy/** is refused" "candidate and deploy/** alone" candidate_docs_guard "$WORK/docs-nodeploy-ignore.yml"
 printf '26\n' >"$WORK/node-version-loose"
 refuses "  a loose .node-version, whose cache key would never change with the release, is refused" "exact 26.x.y" node_pin_guard "$WORK/node-version-loose"
 awk '$0 == "  app-ui:" {f = 1} f && !d && /^      - name: Restore the pnpm store$/ {skip = 7; d = 1} skip > 0 {skip--; next} 1' "$WORKFLOW" >"$WORK/wf-nostore.yml"
@@ -3307,16 +3372,16 @@ WALKS_YML=$REPO_DIR/.github/workflows/walks.yml
 with_cache() {
   awk -v at="$2" '$0 == at && !d {d = 1; print "      - name: Restore"; print "        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0"; print "        with:"; print "          path: ~/.npm"; print "          key: npm-x"} 1' "$1" >"$3"
 }
-with_cache "$WORKFLOW" "      - name: Set up Go" "$WORK/wf-depcache.yml"
+with_cache "$DEPLOY_WF" "      - name: Set up Go" "$WORK/wf-depcache.yml"
 # the deploy's Set up Go is the only one of that name
 refuses "  a cache step in the deploy job, which holds the role, is refused" "deploy: holds a credential, so no actions/cache" cache_guards "$WORK/wf-depcache.yml"
 with_cache "$WALKS_YML" "      - name: Node for wrangler" "$WORK/walks-depcache.yml"
 refuses "  a cache step in the walks deploy, which holds the Cloudflare token, is refused" "deploy: holds a credential, so no actions/cache" cache_guards "$WORK/walks-depcache.yml"
-sed -e '/^    environment: ridge$/d' -e 's/secrets\./vars./g' "$WORK/wf-depcache.yml" >"$WORK/wf-depcache-noenv.yml"
+sed -e '/^    environment: /d' -e 's/secrets\./vars./g' "$WORK/wf-depcache.yml" >"$WORK/wf-depcache-noenv.yml"
 refuses "  and one whose environment line is gone, its OIDC token still there, is refused" "deploy: holds a credential" cache_guards "$WORK/wf-depcache-noenv.yml"
-sed -e '/^    environment: ridge$/d' -e '/^      id-token: write$/d' "$WORK/wf-depcache.yml" >"$WORK/wf-depcache-secret.yml"
+sed -e '/^    environment: /d' -e '/^      id-token: write$/d' "$WORK/wf-depcache.yml" >"$WORK/wf-depcache-secret.yml"
 refuses "  and one holding only a secret is refused" "deploy: holds a credential" cache_guards "$WORK/wf-depcache-secret.yml"
-awk '$0 == "          cache: false" {next} 1' "$WORKFLOW" >"$WORK/wf-depgocache.yml"
+awk '$0 == "          cache: false" {next} 1' "$DEPLOY_WF" >"$WORK/wf-depgocache.yml"
 refuses "  a deploy's setup-go that keeps its own module and build cache is refused" "deploy: holds a credential, so setup-go needs cache: false" cache_guards "$WORK/wf-depgocache.yml"
 # The Bruno CLI's version sits in the e2e job's key and on its install line: a key that names another is refused.
 sed 's/-bruno-4\.2\.0$/-bruno-4.1.0/' "$WORKFLOW" >"$WORK/wf-brunokey.yml"
@@ -3324,10 +3389,10 @@ refuses "  a toolchain key that names another Bruno than the install line is ref
 sed 's/-bruno-4\.2\.0$//' "$WORKFLOW" >"$WORK/wf-nobrunokey.yml"
 refuses "  and one that leaves Bruno out of the key is refused" "the toolchain key's Bruno version '' is not the install line's '4.2.0'" cache_guards "$WORK/wf-nobrunokey.yml"
 
-echo "== the paths a push deploys on, read from ci.yml (every guarded script's tree check compares them through main_synced; a line it cannot read stops it, nothing written)"
+echo "== the paths a push checks, read from ci.yml (every guarded script's tree check compares them through main_synced; a line it cannot read stops it, nothing written)"
 CI_YML=$REPO_DIR/.github/workflows/ci.yml
-check "the real ci.yml's push trigger reads as its 18 lines, a trailing /** dropped, the password file's negation an exclusion" "18 services/c-storage :(exclude)ops/site-password.sha256 walk .github/workflows/ci.yml" \
-  "$(push_paths "$CI_YML" | wc -l | tr -d ' ') $(push_paths "$CI_YML" | sed -n '1p;10p;18p;4p' | tr '\n' ' ' | sed 's/ $//')"
+check "the real ci.yml's push trigger reads as its 19 lines, a trailing /** dropped, the password file's negation an exclusion" "19 services/c-storage :(exclude)ops/site-password.sha256 walk .github/workflows/ci.yml .github/workflows/deploy.yml" \
+  "$(push_paths "$CI_YML" | wc -l | tr -d ' ') $(push_paths "$CI_YML" | sed -n '1p;10p;18p;19p;4p' | tr '\n' ' ' | sed 's/ $//')"
 # The press: ci.yml holds one workflow_dispatch trigger, beside push and pull_request and outside
 # the push's paths.
 check "the real ci.yml holds a workflow_dispatch trigger, once, at the top level of on:" 1 \
@@ -3358,7 +3423,7 @@ printf 'on:\n  push:\n    paths:\n      - "!ops/site-password.sha256"\n      - "
 refuses "a negation placed before the entry holding it stops the read, naming the line" '      - "!ops/site-password.sha256"' push_paths "$WORK/ci-excl-early.yml"
 printf 'on:\n  push:\n    paths:\n      - "ops/**"\n      - "!ui/x.ts"\n' >"$WORK/ci-excl-unheld.yml"
 refuses "a negation of a path no earlier entry holds stops the read, naming the line" '      - "!ui/x.ts"' push_paths "$WORK/ci-excl-unheld.yml"
-# What the exclusion means to the guard: a change to the one file is no change a push deploys on; any other under ops/ is.
+# What the exclusion means to the guard: a change to the one file is no change a push checks; any other under ops/ is.
 git init -q "$WORK/excl-repo"
 mkdir -p "$WORK/excl-repo/ops"
 echo a >"$WORK/excl-repo/ops/site-password.sha256"
@@ -3368,7 +3433,7 @@ git -C "$WORK/excl-repo" -c user.name=t -c user.email=t@t commit -q -m base
 echo b >"$WORK/excl-repo/ops/site-password.sha256"
 excl_paths=()
 while IFS= read -r p; do excl_paths+=("$p"); done < <(push_paths "$WORK/ci-excl.yml")
-check "a change to the excluded file alone is no change under the paths a push deploys on" 0 "$(git -C "$WORK/excl-repo" diff --quiet HEAD -- "${excl_paths[@]}"; echo $?)"
+check "a change to the excluded file alone is no change under the paths a push checks" 0 "$(git -C "$WORK/excl-repo" diff --quiet HEAD -- "${excl_paths[@]}"; echo $?)"
 echo b >"$WORK/excl-repo/ops/x.sh"
 check "a change to another file under ops/ still is" 1 "$(git -C "$WORK/excl-repo" diff --quiet HEAD -- "${excl_paths[@]}"; echo $?)"
 push_variant indent 'ui/**' '        - "ui/**"'
@@ -3808,11 +3873,11 @@ export CHECK_LOCAL_PORT
 cp -R "$OPS_DIR" "$E2E/repo/ops"
 cp "$REPO_DIR/services/c-storage/bruno/environments/.gitignore" "$E2E/repo/services/c-storage/bruno/environments/.gitignore"
 echo 'info: {}' >"$E2E/repo/services/c-storage/bruno/opencollection.yml"
-# docs/ is outside every path ci.yml deploys on: an edit there passes main_synced and meets the
+# docs/ is outside every path ci.yml checks: an edit there passes main_synced and meets the
 # whole-tree check against HEAD that root-password.sh keeps.
 mkdir -p "$E2E/repo/docs"
 echo 'a note' >"$E2E/repo/docs/note.md"
-# The scripts read the paths a push deploys on from ci.yml, so the clone holds the real one.
+# The scripts read the paths a push checks from ci.yml, so the clone holds the real one.
 mkdir -p "$E2E/repo/.github/workflows"
 cp "$REPO_DIR/.github/workflows/ci.yml" "$E2E/repo/.github/workflows/ci.yml"
 sed -i.bak -e "s/^TUNNEL_PORT=3192\$/TUNNEL_PORT=$tport/" -e 's/^CHECK_EVERY=5$/CHECK_EVERY=1/' "$E2E/repo/ops/tunnel.sh"
@@ -5983,7 +6048,7 @@ export OPS_LOG_DIR=$E2E/logs-rp-ops
 printf '# touched\n' >>"$E2E/repo/ops/README.md"
 rp_run "$NEWPW"$'\n'"$NEWPW" ridge "$c1"
 git -C "$E2E/repo" checkout -q -- ops/README.md
-refused_untouched "an ops/ that is not origin/main's is refused" "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) differs from origin/main's"
+refused_untouched "an ops/ that is not origin/main's is refused" "the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) differs from origin/main's"
 export OPS_LOG_DIR=$E2E/logs-rp-head
 printf 'a note\n' >"$E2E/repo/NOTES-ROOT-PASSWORD.md"
 git -C "$E2E/repo" add NOTES-ROOT-PASSWORD.md
@@ -6470,7 +6535,11 @@ cat >/dev/null
 case "$*" in
   *oidc/customization/sub*) echo '{"use_default":true}' ;;
   *"secret list"*) echo "${FAKE_SECRETS:-DOCS_URL,AWS_ROLE_ARN,WALKS_URL}" ;;
-  *deployment-branch-policies*--jq*) echo main ;;
+  # the environment's branches, FAKE_BRANCHES at first (deploy/ridge unset), a POSTed one added; the script's join reads them as one line
+  *deployment-branch-policies*--jq*)
+    [ -f "$FAKE_STATE/branches" ] || tr ' ' '\n' <<<"${FAKE_BRANCHES-deploy/ridge}" | grep . >"$FAKE_STATE/branches" || true
+    case "$*" in *join*) paste -sd, - <"$FAKE_STATE/branches" ;; *) cat "$FAKE_STATE/branches" ;; esac ;;
+  *"POST repos/"*deployment-branch-policies*) a="$*"; a=${a#* name=}; echo "${a%% *}" >>"$FAKE_STATE/branches" ;;
   *) : ;;
 esac
 STANDIN
@@ -6494,6 +6563,13 @@ check "  the app's address is printed, and the log ends on no key" "1 1" \
   "$(grep -c '^  AppAddress = https://app.example.test' "$OPS_LOG_DIR"/*.log || true) $(grep -c '^ok   no key in this log' "$OPS_LOG_DIR"/*.log || true)"
 check "  and the secrets read (the role and both addresses, in the stand-in's order) are said ok, once" 1 "$(grep -cxF 'ok   environment ridge holds secrets: DOCS_URL,AWS_ROLE_ARN,WALKS_URL' "$S/out" || true)"
 check "  GitHub's environment was written (the run went past the outputs)" 1 "$(grep -c '^gh secret set AWS_ROLE_ARN' "$S/gh.calls" || true)"
+check "  it admits deploy/ridge, which it already did, so no branch is added" "1 0" \
+  "$(grep -cxF 'ok   environment ridge admits branches: deploy/ridge' "$S/out" || true) $(grep -c 'POST repos/.*deployment-branch-policies' "$S/gh.calls" || true)"
+FAKE_BRANCHES='main deploy/ridge' stack_run stack-mainleft
+check "  main left beside it ends red" "1 1" "$RC $(grep -cm1 "environment ridge admits branches: wanted 'deploy/ridge', got 'main,deploy/ridge'" "$S/out" || true)"
+FAKE_BRANCHES='' stack_run stack-nobranch
+check "  an environment that lacks the branch gets it added, and is green" "0 1 1" \
+  "$RC $(grep -c 'POST repos/test-owner/test-repo/environments/ridge/deployment-branch-policies -f name=deploy/ridge -f type=branch' "$S/gh.calls" || true) $(grep -cxF 'ok   environment ridge admits branches: deploy/ridge' "$S/out" || true)"
 
 # secrets_problem (the environment's secrets: the role, with WALKS_URL and DOCS_URL beside it or not, no other name)
 check "secrets_problem: the role alone, the role with either address or both, in any order, are green" "||||" \
@@ -7945,7 +8021,7 @@ echo "== each environment's Region (ENV_REGIONS), and what a real environment ta
 check "the Regions have one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^ENV_REGIONS=' || true)"
 check "  and name ridge's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # lib.sh's text, not an expansion
-check "  ridge's entry is the Region lib.sh defaults to, which the deploy job's aws-region is held to above" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")" "$(env_region_of ridge)"
+check "  ridge's entry is the Region lib.sh defaults to, which the gate gives the deploy job" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")" "$(env_region_of ridge)"
 check "  production is not an invented environment" 1 "$(is_invented production && echo 0 || echo 1)"
 region_probe() { # <the shell's CREDO_REGION, or empty> <env> <function: settle_region, refuse_real or real_ok>: what the function leaves in the three Region variables, or its refusal
   # shellcheck disable=SC2016 # the script is bash -c's, and expands there
@@ -8046,15 +8122,15 @@ check "  both keys, the service's and the internal one, go in curl's config on s
   "$(grep -c 'x-access-key: thekeyofthebff' "$WORK/holdings/curl.config") $(grep -c 'X-Internal-Access-Key: theinternalkey' "$WORK/holdings/curl.config") $(grep -c thekeyofthebff "$WORK/holdings/curl.args" || true) $(grep -c theinternalkey "$WORK/holdings/curl.args" || true) $(grep -c 'http://10.0.0.1:3180/api/records/bff' "$WORK/holdings/curl.args")"
 
 echo "== workflows_of names the workflows that reach an environment (the destroy and the remake switch those, never walks.yml)"
-check "15: workflows_of ridge names ci.yml alone" "ci.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"
+check "15: workflows_of ridge names deploy.yml alone" "deploy.yml" "$(workflows_of ridge | tr '\n' ' ' | sed 's/ $//')"
 check "  and an environment no workflow names gets nothing" "" "$(workflows_of nowhere)"
-wf_odd_shape() { # <file body>: workflows_of ridge over a folder holding that one workflow file, "<exit> <the error names the file and the line>"
-  local d=$WORK/wfodd rc=0 out
+wf_odd_shape() { # <file body> [<the file's name>]: workflows_of ridge over a folder holding that one workflow file, "<exit> <the error names the file and the line>"
+  local d=$WORK/wfodd rc=0 out f=${2:-odd.yml}
   rm -rf "$d"
   mkdir -p "$d/.github/workflows"
-  printf '%b' "$1" >"$d/.github/workflows/odd.yml"
+  printf '%b' "$1" >"$d/.github/workflows/$f"
   out=$(REPO_DIR=$d workflows_of ridge 2>&1) || rc=$?
-  echo "$rc $(grep -c "^error: odd.yml has an environment: line that is not the plain form.*(line 3:" <<<"$out" || true)"
+  echo "$rc $(grep -c "^error: $f has an environment: line that is not the plain form.*(line 3:" <<<"$out" || true)"
 }
 check "25: a workflow naming its environment as a mapping stops workflows_of, naming the file and the line" "1 1" \
   "$(wf_odd_shape 'jobs:\n  d:\n    environment:\n      name: ridge\n')"
@@ -8062,6 +8138,15 @@ check "  a quoted name stops it the same way" "1 1" "$(wf_odd_shape 'jobs:\n  d:
 check "  a trailing comment stops it the same way" "1 1" "$(wf_odd_shape 'jobs:\n  d:\n    environment: ridge # the stage\n')"
 check "  and the plain line, with comment lines about environments around it, is read" "0 odd.yml" \
   "$(d=$WORK/wfodd; rm -rf "$d"; mkdir -p "$d/.github/workflows"; printf 'jobs:\n  d:\n    # the environment: here is plain\n    environment: ridge\n' >"$d/.github/workflows/odd.yml"; rc=0; out=$(REPO_DIR=$d workflows_of ridge 2>&1) || rc=$?; echo "$rc $out")"
+
+# shellcheck disable=SC2016 # literal workflow expressions, never expanded
+{
+  GATED='jobs:\n  d:\n    environment: ${{ needs.gate.outputs.env }}\n'
+  check "  the gate's expression in another file stops it" "1 1" "$(wf_odd_shape "$GATED")"
+  check "  and so does another expression in deploy.yml" "1 1" "$(wf_odd_shape 'jobs:\n  d:\n    environment: ${{ github.ref_name }}\n' deploy.yml)"
+  check "  and the gate's expression with a comment after it" "1 1" "$(wf_odd_shape 'jobs:\n  d:\n    environment: ${{ needs.gate.outputs.env }} # any\n' deploy.yml)"
+  check "  the gate's expression in deploy.yml reaches every name of the table" "0 0" "$(wf_odd_shape "$GATED" deploy.yml)"
+}
 
 echo "== no file the ci workflow runs on its Ubuntu runner uses BSD sed's in-place form (GNU sed reads the empty suffix as the script)"
 # ci.yml runs ops/*.sh, walk/*.sh and services/*/scripts/*.sh (ShellCheck, the guards, the deploy) and make check
@@ -8080,7 +8165,7 @@ git init -q --bare "$E2E/github.com/test-owner/cycle-repo.git"
 mkdir -p "$CYC/repo/.github"
 cp -R "$OPS_DIR" "$CYC/repo/ops"
 cp -R "$REPO_DIR/.github/workflows" "$CYC/repo/.github/workflows"
-# The real workflows name `environment: ridge` in ci.yml alone, so a stand-in second one gives the cases their
+# The real workflows name `environment: ridge` in deploy.yml alone (by the gate's output), so a stand-in second one gives the cases their
 # two workflows going off and on in order.
 cat >"$CYC/repo/.github/workflows/second.yml" <<'SECONDWF'
 name: second
@@ -8123,6 +8208,17 @@ git -C "$CYC/repo2" remote add origin "$E2E/github.com/test-owner/cycle-repo2.gi
 git -C "$CYC/repo2" add -A
 git -C "$CYC/repo2" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m main
 git -C "$CYC/repo2" push -q origin HEAD:refs/heads/main
+# A third, whose lib.sh lists a second environment deploy.yml deploys.
+git init -q --bare "$E2E/github.com/test-owner/cycle-repo3.git"
+cp -R "$CYC/repo" "$CYC/repo3"
+rm -rf "$CYC/repo3/.git"
+sed -i.bak 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$CYC/repo3/ops/lib.sh"
+rm -f "$CYC/repo3/ops/lib.sh.bak"
+git -C "$CYC/repo3" init -q
+git -C "$CYC/repo3" remote add origin "$E2E/github.com/test-owner/cycle-repo3.git"
+git -C "$CYC/repo3" add -A
+git -C "$CYC/repo3" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m main
+git -C "$CYC/repo3" push -q origin HEAD:refs/heads/main
 FX=$CYC/fx
 ACCT=123456789012
 jq -nc '{StackSummaries: [{StackName: "ridge", StackStatus: "UPDATE_COMPLETE"}, {StackName: "credo-network", StackStatus: "UPDATE_COMPLETE"}, {StackName: "credo-github", StackStatus: "CREATE_COMPLETE"}]}' >"$FX/stacks.json"
@@ -8214,7 +8310,7 @@ case "$*" in
       jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ")) | map({name: .[0], path: (".github/workflows/" + .[0]), state: .[1]})' ;;
   "workflow disable "*) echo disabled_manually >"$FAKE_STATE/wf.$3" ;;
   "workflow enable "*) [ "${FAKE_ENABLE_FAIL:-}" != "$3" ] || { echo "HTTP 502: Bad gateway" >&2; exit 1; }; echo active >"$FAKE_STATE/wf.$3" ;;
-  "run list"*) if [ -n "${FAKE_RUN:-}" ] && [[ "$*" == *in_progress* ]]; then echo '[{"databaseId":1,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/1"}]'; elif [ -n "${FAKE_RUN_QUEUED:-}" ] && [[ "$*" == *queued* ]]; then echo '[{"databaseId":2,"workflowName":"second","status":"queued","url":"https://example.test/run/2"}]'; elif [ -n "${FAKE_RUN_LATE:-}" ] && [[ "$*" == *in_progress* ]] && grep -q disabled_manually "$FAKE_STATE/wf.ci.yml"; then echo '[{"databaseId":3,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/3"}]'; else echo '[]'; fi ;;
+  "run list"*) if [ -n "${FAKE_RUN:-}" ] && [[ "$*" == *in_progress* ]]; then echo '[{"databaseId":1,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/1"}]'; elif [ -n "${FAKE_RUN_QUEUED:-}" ] && [[ "$*" == *queued* ]]; then echo '[{"databaseId":2,"workflowName":"second","status":"queued","url":"https://example.test/run/2"}]'; elif [ -n "${FAKE_RUN_LATE:-}" ] && [[ "$*" == *in_progress* ]] && grep -q disabled_manually "$FAKE_STATE/wf.deploy.yml"; then echo '[{"databaseId":3,"workflowName":"ci","status":"in_progress","url":"https://example.test/run/3"}]'; else echo '[]'; fi ;;
   *) echo "stand-in gh: unknown: $*" >&2; exit 1 ;;
 esac
 STANDIN
@@ -8251,18 +8347,19 @@ cycle_case() { # <state name> <initial workflow state> <typed text> <script> <ar
 }
 cycle_run destroy-whole active ridge destroy.sh ridge
 check "8: the destroy on a whole ridge: exit 0, its verdict, the log ending on its exit" "0 1 == exit 0" \
-  "$RC $(grep -c '^== verdict: ridge is destroyed, ci.yml and second.yml are off$' "$OPS_LOG_DIR"/*.log || true) $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
+  "$RC $(grep -c '^== verdict: ridge is destroyed, deploy.yml and second.yml are off$' "$OPS_LOG_DIR"/*.log || true) $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
 check "  it deleted in the one-off's order: the box, its disk, the bucket's files, the stack" "wait instance-terminated,ec2 delete-volume,s3 rm,cloudformation delete-stack," \
   "$(grep -oE -e 'wait instance-terminated|ec2 delete-volume|s3 rm|cloudformation delete-stack' "$S/aws.calls" | tr '\n' ',')"
-check "  ci.yml and second.yml are off, walks.yml stays on (so does walk.yml, which names no environment), no workflow file is deleted (the five: ci, docs, second, walk, walks)" "disabled_manually disabled_manually active 5" \
-  "$(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
+check "  deploy.yml and second.yml are off, walks.yml stays on (so does walk.yml, which names no environment), no workflow file is deleted (the six: ci, deploy, docs, second, walk, walks)" "disabled_manually disabled_manually active 6" \
+  "$(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
+check "  ci.yml stays active: the checks go on while ridge is down" "active 0" "$(cat "$S/wf.ci.yml") $(grep -c 'workflow disable ci.yml' "$S/gh.calls" || true)"
 check "  the account id is in neither the log nor the terminal" 0 "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF "$ACCT" || true)"
 check "  the bucket's three deletes were counted against the three files" 1 "$(grep -c '^   AWS reported 3 delete(s); 3 file(s) were counted before$' "$OPS_LOG_DIR"/*.log || true)"
 echo "== the destroy's guards, each on its own case (rows 1 to 7 and 9 to 14)"
 destroy_calls() { cat "$S/aws.calls" "$S/gh.calls" 2>/dev/null | grep -cE 'terminate-instances|delete-volume|s3 rm|delete-stack|delete-log-group|workflow disable|create-snapshot' || true; }
-wf_states() { echo "$(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml")"; }
+wf_states() { echo "$(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml")"; }
 # rows 4, 9 and 13 read the whole run above (the state folder and logs of destroy-whole are still the current ones)
-check "4: it disabled ci.yml and second.yml, in that order, and nothing else" "gh workflow disable ci.yml,gh workflow disable second.yml," \
+check "4: it disabled deploy.yml and second.yml, in that order, and nothing else" "gh workflow disable deploy.yml,gh workflow disable second.yml," \
   "$(grep '^gh workflow disable' "$S/gh.calls" | sed 's/ --repo.*//' | tr '\n' ',')"
 check "  after the typed name, never before" "after" \
   "$(awk '/^   typed: /{t=NR} /^   disabling /{if(!d)d=NR} END{print (t&&d&&t<d)?"after":"not after"}' "$OPS_LOG_DIR"/*.log)"
@@ -8340,13 +8437,17 @@ check "22: an id the list names that no step deletes stops it before the name is
   "$RC $(grep -c '^== STOPPED: DESTROY_BY_HAND (ops/lib.sh) lists Archive, and no step of this script deletes it\. Nothing was destroyed' "$S/out" || true) $(grep -c '^   > ' "$S/out" || true) $(destroy_calls)"
 CASE_ENV=FAKE_RUN_LATE=1 cycle_case destroy-late active ridge destroy.sh ridge
 check "23: a run that starts after the workflows go off stops it before any delete, and the stop says the two are off and how to turn them on" "1 1 disabled_manually disabled_manually active 0 1" \
-  "$RC $(grep -c '^== STOPPED: a workflow run is still in progress or queued' "$S/out" || true) $(wf_states) $(grep -cE 'terminate-instances|delete-volume|s3 rm|delete-stack' "$S/aws.calls" || true) $(grep -c '^-- This run stopped after the workflows (ci.yml and second.yml) were switched off, and they are still off\..*ops/remake.sh ridge\.$' "$OPS_LOG_DIR"/*.log || true)"
+  "$RC $(grep -c '^== STOPPED: a workflow run is still in progress or queued' "$S/out" || true) $(wf_states) $(grep -cE 'terminate-instances|delete-volume|s3 rm|delete-stack' "$S/aws.calls" || true) $(grep -c '^-- This run stopped after the workflows (deploy.yml and second.yml) were switched off, and they are still off\..*ops/remake.sh ridge\.$' "$OPS_LOG_DIR"/*.log || true)"
 CASE_ENV=FAKE_DELETE_DENIED=1 cycle_case destroy-denied active ridge destroy.sh ridge
 check "  a command failing under set -e after the disable says so too, and AWS's words are kept" "nonzero 1 1" \
-  "$([ "$RC" != 0 ] && echo nonzero || echo "$RC") $(grep -c 'AccessDenied' "$OPS_LOG_DIR"/*.log || true) $(grep -c '^-- This run stopped after the workflows (ci.yml and second.yml) were switched off' "$OPS_LOG_DIR"/*.log || true)"
+  "$([ "$RC" != 0 ] && echo nonzero || echo "$RC") $(grep -c 'AccessDenied' "$OPS_LOG_DIR"/*.log || true) $(grep -c '^-- This run stopped after the workflows (deploy.yml and second.yml) were switched off' "$OPS_LOG_DIR"/*.log || true)"
 check "24: and the account id AWS quoted in that error is in neither the log nor the terminal" "0 0" \
   "$(grep -cF "$ACCT" "$OPS_LOG_DIR"/*.log || true) $(grep -cF "$ACCT" "$S/out" || true)"
 check "  and a run that finished says nothing of the kind" 0 "$(cat "$E2E"/logs-destroy-whole/*.log | grep -c 'This run stopped after the workflows' || true)"
+CASE_REPO=repo3 cycle_case destroy-second active ridge destroy.sh ridge
+check "  while DEPLOY_ENVS holds a second name the destroy stops before the prompt, naming it" "1 1 0" \
+  "$RC $(grep -c "^error: ops/lib.sh's DEPLOY_ENVS also lists harbour, and switching deploy.yml off would stop its deploys too" "$S/out" || true) $(grep -c '^   > ' "$S/out" || true)"
+check "  before any aws or gh call" "gone gone" "$(file_state "$S/aws.calls") $(file_state "$S/gh.calls")"
 # unlisted_keepers <template json> <the destroy's list>: every resource a stack delete keeps, and every bucket, that the list lacks
 unlisted_keepers() {
   jq -r --arg list "$2" '.Resources | to_entries[]
@@ -8393,7 +8494,7 @@ check "18: the remake on a stack that is down: exit 0, ending == green then == e
 check "  it ran the stack, the release, the app and the check, in that order" "stack.sh env ridge,release.sh ridge,app.sh ridge,check.sh ridge," \
   "$(tr '\n' ',' <"$S/children.calls")"
 check "  and turned the two workflows on, read back active, walks.yml untouched" "active active disabled_manually" \
-  "$(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml")"
+  "$(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml")"
 check "  its log holds its own lines only: four steps named with their logs, one == green, no child's line" "4 1 0" \
   "$(grep -c '^-- step [1-4]/5: ops/.* ended with exit 0; its log: .*-ridge.log$' "$OPS_LOG_DIR"/*-remake-ridge.log || true) $(grep -c '^== green$' "$OPS_LOG_DIR"/*-remake-ridge.log || true) $(grep -c 'stand-in' "$OPS_LOG_DIR"/*-remake-ridge.log || true)"
 
@@ -8416,8 +8517,8 @@ check "  the workflows stay off and none was enabled" "disabled_manually disable
 check "  and the log's last two lines name the step, then the exit" "1 == exit 1" \
   "$(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 2/5, ops/release.sh (exit 1)' || true) $(tail -n 1 "$OPS_LOG_DIR"/*-remake-ridge.log)"
 CASE_ENV=FAKE_ENABLE_FAIL=second.yml cycle_case remake-enablefail disabled_manually '' remake.sh ridge
-check "26: a gh enable that fails on second.yml after ci.yml ends it on the stop line naming step 5 and the workflows, with ci.yml on and second.yml off" "1 1 active disabled_manually" \
-  "$RC $(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 5/5, the workflows: second.yml: gh could not enable it' || true) $(cat "$S/wf.ci.yml") $(cat "$S/wf.second.yml")"
+check "26: a gh enable that fails on second.yml after deploy.yml ends it on the stop line naming step 5 and the workflows, with deploy.yml on and second.yml off" "1 1 active disabled_manually" \
+  "$RC $(tail -n 2 "$OPS_LOG_DIR"/*-remake-ridge.log | grep -c '^== stopped at step 5/5, the workflows: second.yml: gh could not enable it' || true) $(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml")"
 check "  and the log ends on its exit" "== exit 1" "$(tail -n 1 "$OPS_LOG_DIR"/*-remake-ridge.log)"
 check "27: the Bruno version is declared once, in lib.sh, and neither check.sh nor remake.sh sets its own" "1 0" \
   "$(grep -c '^WANT_BRUNO=' "$OPS_DIR/lib.sh") $(cat "$OPS_DIR/check.sh" "$OPS_DIR/remake.sh" | grep -c '^[[:space:]]*WANT_BRUNO=' || true)"
