@@ -13,6 +13,7 @@ import {
   recordKeys,
   storedClientSchema,
 } from '@credo/shared';
+import { readShops, setUpShops } from './local-companies';
 import {
   type ActivityTarget,
   activityTargetOf,
@@ -34,11 +35,6 @@ export const LOCAL_PORTS: StackFacts['ports'] = {
   bff: 3182,
 };
 
-/** The first password of each shop's root on `pnpm local`, the same on every run: a person can
- * remember and type it, and it meets the app's rule (`passwordIsValid`). Local alone: `pnpm stack`
- * and the walks make a new one. */
-export const LOCAL_ROOT_PASSWORD = 'Demo1234!';
-
 /** The audit service's two ports, the keyed one and the open one, fixed beside the three. */
 export const LOCAL_AUDIT_PORTS = { keyed: 3184, open: 3185 };
 
@@ -52,6 +48,9 @@ export type LocalPaths = {
   build: string;
   /** The keeper's own log. */
   keeperLog: string;
+  /** The person's own shops (`local-companies.ts`), beside the environment's folder and never in it:
+   * `down` leaves it, and nothing commits it. */
+  companies: string;
 };
 
 export const localPaths = (credoRoot: string): LocalPaths => {
@@ -62,6 +61,7 @@ export const localPaths = (credoRoot: string): LocalPaths => {
     data: join(dir, 'data'),
     build: join(dir, 'build'),
     keeperLog: join(dir, 'keeper.log'),
+    companies: join(credoRoot, 'local-companies.json'),
   };
 };
 
@@ -82,6 +82,10 @@ export type Handle = StackFacts & {
      * ceremony, and never printed. Absent from a handle written before the front did. */
     operatorPasskey?: string;
   };
+  /** The id each shop of the person's file was made under, by code: a shop is made once. */
+  made?: Record<string, string>;
+  /** What the last start said of the shops, for `up` to print. */
+  shops?: string[];
   /** Set by `stop`, and by `up` as it takes up a crashed run: the processes are ended and the data
    * is kept to be resumed. A handle without it whose processes are gone is a crashed run. */
   stopped?: { at: string };
@@ -390,6 +394,12 @@ async function up(io: LocalIo, flags: string[]) {
     io.err('nothing was changed; run pnpm local status to see what is up');
     return 2;
   }
+  const shops = await readShops(paths.companies);
+  if (typeof shops === 'string') {
+    io.err(shops);
+    io.err('nothing was changed');
+    return 2;
+  }
   const resuming = crashed !== null || (stopped !== null && (await exists(recordsOf(paths))));
   const current = resuming && (await builtHere(io));
   if (crashed) {
@@ -454,6 +464,7 @@ async function up(io: LocalIo, flags: string[]) {
   }
   clearInterval(beat);
   io.out(`the environment is up at ${handle.url}`);
+  for (const line of handle.shops ?? []) io.out(line);
   if (handle.demo.operatorPasskey) {
     io.out(
       `the operator signs in at ${handle.url}/operator with the sign-in button alone: this local stack answers for its passkey, and no device is asked`,
@@ -502,7 +513,7 @@ async function keep(io: LocalIo) {
         }),
       },
     );
-    await (resume ? replaceHandle : writeHandle)(paths, {
+    const handle: Handle = {
       ...stack.facts,
       keeper: process.pid,
       dataDir: stack.dataDir,
@@ -511,7 +522,18 @@ async function keep(io: LocalIo) {
         operatorLink: stack.operatorLink,
         ...(stack.operatorPasskey && { operatorPasskey: stack.operatorPasskey }),
       },
+      ...(resume?.made && { made: resume.made }),
+    };
+    await (resume ? replaceHandle : writeHandle)(paths, handle);
+    let { made = {} } = handle;
+    const shops = await setUpShops({
+      storage: stack.storage,
+      path: paths.companies,
+      origin: stack.url,
+      made,
+      note: (now) => replaceHandle(paths, { ...handle, made: (made = now) }),
     });
+    await replaceHandle(paths, { ...handle, made, shops });
     io.out(`listening: the stack stands at ${stack.url}`);
     await io.stopped;
   } catch (error) {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { newId } from '@credo/bff/ids';
 import { createActivityClient, passwordIsValid, recordKeys } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
+import { listClients } from '@credo/bff/clients';
 import { type RunningAudit, startAudit } from '@credo/bff/tests/audit';
 import { buildAudit } from '@credo/bff/tests/build';
 import { memoryStorage } from '@credo/bff/tests/memory-storage';
@@ -12,13 +13,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   type Handle,
   LOCAL_PORTS,
-  LOCAL_ROOT_PASSWORD,
   type LocalIo,
   type LocalPaths,
   localPaths,
   runLocal,
   writeHandle,
 } from './local';
+import { LOCAL_ROOT_PASSWORD } from './local-companies';
 import { freePort, freePorts, type Started, startProcess } from './running/processes';
 import type { StartedStack, StartOptions } from './stack';
 import { until } from './until-support';
@@ -160,6 +161,7 @@ describe('local keep', () => {
       operatorLink: 'http://localhost:3180/operator/join#tok',
       operatorPasskey: PASSKEY,
       dataDir: paths.data,
+      storage: memoryStorage().storage,
       facts: {
         ports: LOCAL_PORTS,
         pids: { cStorage: 41, audit: 43, bff: 42 },
@@ -200,6 +202,8 @@ describe('local keep', () => {
         keeper: process.pid,
         dataDir: paths.data,
         demo: { ...handleOf().demo, operatorPasskey: PASSKEY },
+        made: {},
+        shops: [`no shops: there is no file ${paths.companies}, so no company is made`],
       }),
     );
     ask();
@@ -270,6 +274,31 @@ describe('local keep', () => {
     const [, told] = start.mock.calls[0] as unknown as [unknown, StartOptions];
     expect(told.resume?.demo).toEqual(old);
     expect(((await readHandle()) as Handle).demo.operatorPasskey).toBe(PASSKEY);
+  });
+
+  it('notes each shop it makes and keeps the note at the next start', async () => {
+    const storage = memoryStorage().storage;
+    const stack = { ...stubStack(() => Promise.resolve()), storage } as unknown as StartedStack;
+    const start = () => Promise.resolve(stack);
+    await mkdir(paths.dir, { recursive: true });
+    await writeFile(
+      paths.companies,
+      JSON.stringify([{ code: 'mot-thu', name: 'Tiệm Thử', owner: { name: 'Chủ', code: 'CHU' } }]),
+    );
+
+    expect(await runLocal(['keep'], baseIo(lines(), { start }))).toBe(0);
+    const first = (await readHandle()) as Handle;
+    await writeFile(paths.handle, JSON.stringify({ ...first, stopped: { at: '09:00' } }));
+    expect(await runLocal(['keep'], baseIo(lines(), { start }))).toBe(0);
+
+    const again = (await readHandle()) as Handle;
+    expect(Object.keys(first.made!)).toEqual(['mot-thu']);
+    expect(again.made).toEqual(first.made);
+    expect(again.shops).toEqual(first.shops);
+    expect(again.shops![0]).toBe(
+      'Tiệm Thử: http://localhost:3180/login?client-code=mot-thu, sign in as chu',
+    );
+    expect(await listClients(storage)).toHaveLength(1);
   });
 
   it('says why when the stack will not start, publishes no handle, and exits 1', async () => {
@@ -1050,8 +1079,14 @@ describe('local down', () => {
 
 describe('local up', () => {
   /** A keeper stand-in: a child that publishes the handle, then serves the front's port. */
-  const standIn = async (port: number, delayMs: number, demo: Partial<Handle['demo']> = {}) => {
+  const standIn = async (
+    port: number,
+    delayMs: number,
+    demo: Partial<Handle['demo']> = {},
+    over: Partial<Handle> = {},
+  ) => {
     const handle = handleOf({
+      ...over,
       demo: { ...handleOf().demo, ...demo },
       url: `http://localhost:${port}`,
       ports: { ...LOCAL_PORTS, front: port },
@@ -1415,6 +1450,49 @@ describe('local up', () => {
     } finally {
       await kept.current?.stop();
     }
+  });
+
+  it('prints what the keeper said of the shops, between the address and the operator’s lines', async () => {
+    const port = await freePort();
+    const said = lines();
+    const shops = ['Tiệm Thử: http://x, sign in as chu', 'each shop was made with the password x'];
+    const keeper = await standIn(port, 60, {}, { shops });
+    const kept: { current: Started | null } = { current: null };
+    try {
+      const status = await runLocal(
+        ['up'],
+        baseIo(said, {
+          ports: { ...ports, front: port },
+          build: () => Promise.resolve({ cStorage: 'c', audit: 'a', uiDir: 'u', dir: paths.build }),
+          keeper: async () => (kept.current = await keeper()),
+        }),
+      );
+
+      expect(status).toBe(0);
+      expect(said.out.slice(-4)).toEqual([
+        `the environment is up at http://localhost:${port}`,
+        ...shops,
+        'the invited operator joins by http://localhost:3180/operator/join#tok, which makes a real passkey on this device',
+      ]);
+    } finally {
+      await kept.current?.stop();
+    }
+  });
+
+  it('refuses a file of shops that does not read, with 2, before anything is built or changed', async () => {
+    await writeFile(paths.companies, '[{');
+    await writeHandle(paths, handleOf({ ports, dataDir: paths.data, stopped: { at: '09:00' } }));
+    const before = await readFile(paths.handle, 'utf8');
+    const said = lines();
+    const build = vi.fn(() => Promise.reject(new Error('must not build')));
+
+    expect(await runLocal(['up'], baseIo(said, { build }))).toBe(2);
+
+    expect(said.out).toEqual([]);
+    expect(said.err[0]).toContain(`${paths.companies} does not read: `);
+    expect(said.err[1]).toBe('nothing was changed');
+    expect(build).not.toHaveBeenCalled();
+    expect(await readFile(paths.handle, 'utf8')).toBe(before);
   });
 
   it('names a keeper that will not end, within the bound, and leaves its folder', async () => {

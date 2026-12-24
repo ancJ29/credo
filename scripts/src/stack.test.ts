@@ -28,7 +28,7 @@ import {
 import { DEMO_INVITED_NAME, DEMO_PASSKEYS } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { commandOf, runStack } from './cli';
-import { LOCAL_ROOT_PASSWORD } from './local';
+import { LOCAL_ROOT_PASSWORD } from './local-companies';
 import { BFF_ENV_KEYS } from '@credo/bff/env';
 import { freePort, freePorts } from './running/processes';
 import {
