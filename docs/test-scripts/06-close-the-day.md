@@ -13,7 +13,7 @@
 | The driver and the day | `Võ Thanh Tùng`, today |
 | The cash to type | the exact figure first, a wrong figure before it |
 
-**Words to know.** "Đối soát" (Reconcile) is the check of a driver's cash against the day's deliveries. "Chốt sổ ngày" (Close the day) ends it: the cash and the difference cannot be changed after it. The cash is what the driver collected from customers in hand; credo records no payment per customer.
+**Words to know.** "Đối soát" (Reconcile) is the check of a driver's cash against the day's deliveries. "Chốt sổ ngày" (Close the day) ends it: the cash and the difference cannot be changed after it. The cash is what the driver collected from customers in hand; the close records each delivered note's cash as a payment on its order.
 
 ## Before the close
 
