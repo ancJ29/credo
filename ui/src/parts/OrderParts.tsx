@@ -33,6 +33,7 @@ import { IconCalendar, IconCircleX, IconMapPin, IconPencil, IconUser } from '@ta
 import {
   createContext,
   type ReactNode,
+  type KeyboardEvent,
   type SubmitEvent,
   useContext,
   useEffect,
@@ -567,9 +568,10 @@ export function CancelPanel({
 
 /** The card that changes a waiting delivery's day: the day's box, taken from the day it has now, and one press, always
  * drawn, that waits until another day inside the days allowed is chosen. The day is the page's own (`day`), so a change
- * of width does not throw it away. */
+ * of width does not throw it away. Given `bare`, the box and its press alone, for a window whose title already says the act. */
 export function MovePanel({
   title,
+  bare,
   label,
   minDay,
   maxDay,
@@ -580,6 +582,7 @@ export function MovePanel({
   onMove,
 }: {
   title: string;
+  bare?: boolean;
   /** The box's own label. */
   label: string;
   /** The first and the last day the box takes (`sendableDays`). */
@@ -595,28 +598,52 @@ export function MovePanel({
 }) {
   const { t } = useTranslation();
   const offered = day !== '' && day !== current && day >= minDay && day <= maxDay;
-  const move = (event: SubmitEvent) => {
-    event.preventDefault();
+  const press = () => {
     if (offered) onMove(day);
   };
+  const move = (event: SubmitEvent) => {
+    event.preventDefault();
+    press();
+  };
+  const boxes = (
+    <Stack gap="sm" align="flex-start">
+      <DayBox
+        label={label}
+        w="100%"
+        maw={WIDTHS.field}
+        minDate={minDay}
+        maxDate={maxDay}
+        value={day || null}
+        onChange={(next) => onDay(next ?? '')}
+      />
+      <ActionButton
+        meaning="other"
+        submit={!bare}
+        onClick={bare ? press : undefined}
+        busy={busy}
+        disabled={!offered}
+      >
+        {t('orders.moveDaySubmit')}
+      </ActionButton>
+    </Stack>
+  );
+  // A window is a form already, and a form cannot hold a form: there the box's Enter is the press.
+  if (bare) {
+    return (
+      <Box
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+          event.preventDefault();
+          press();
+        }}
+      >
+        {boxes}
+      </Box>
+    );
+  }
   return (
     <SectionCard record title={title}>
-      <form onSubmit={move}>
-        <Stack gap="sm" align="flex-start">
-          <DayBox
-            label={label}
-            w="100%"
-            maw={WIDTHS.field}
-            minDate={minDay}
-            maxDate={maxDay}
-            value={day || null}
-            onChange={(next) => onDay(next ?? '')}
-          />
-          <ActionButton meaning="other" submit busy={busy} disabled={!offered}>
-            {t('orders.moveDaySubmit')}
-          </ActionButton>
-        </Stack>
-      </form>
+      <form onSubmit={move}>{boxes}</form>
     </SectionCard>
   );
 }

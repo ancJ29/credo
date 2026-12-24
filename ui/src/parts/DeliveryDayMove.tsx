@@ -21,12 +21,14 @@ import { StepSays } from './StepSays';
  * The change of a waiting delivery's day, on its own page and on its order's: `box` is the day's card with its press,
  * `says` what the last press left (the day moved to, or why not). The delivery's driver is told by the mark the move
  * leaves. The state is held where this is called, so that a page that draws the two apart, or draws them again at
- * another width, keeps them. `onTheirs` shows their newer delivery, and the message goes with the press.
+ * another width, keeps them. `onTheirs` shows their newer delivery, and the message goes with the press. Given `bare`,
+ * the box has no card and no heading.
  */
 export function useDayMove(
   page: PageProps,
   doc: DeliveryDoc | null,
   onTheirs: (current: DeliveryDoc) => void,
+  bare?: boolean,
 ) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -50,6 +52,7 @@ export function useDayMove(
     return (
       <MovePanel
         title={t('orders.moveDay')}
+        bare={bare}
         label={t('orders.moveDayLabel')}
         minDay={first}
         maxDay={last}
@@ -82,11 +85,15 @@ export function useDayMove(
   };
 }
 
-/** The same, the messages over the card: the window of an order's page. */
+/** The same, the messages over the box: the window of an order's page, whose title says the act. */
 export function DeliveryDayMove({ page, doc }: { page: PageProps; doc: DeliveryDoc }) {
   const client = useQueryClient();
-  const { says, box } = useDayMove(page, doc, (current) =>
-    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+  const { says, box } = useDayMove(
+    page,
+    doc,
+    (current) =>
+      putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+    true,
   );
   return (
     <>

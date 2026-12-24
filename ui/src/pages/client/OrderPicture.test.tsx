@@ -1,14 +1,20 @@
-import { type OrderDoc } from '@credo/shared';
+import { addDays, type OrderDoc } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
+import { pressMenuAct } from '../../../tests/orderMenu';
 import { changeOrders } from '../../../tests/orders';
+import { typeDay } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
-const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.request !== null)!;
+const user = userEvent.setup({ delay: null });
+const sent = DEMO_ORDERS.find(
+  (one) => one.day === DEMO_TODAY && one.state === 'confirmed' && one.request !== null,
+)!;
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const titleOf = (number: string) => words.orders.orderTitle.replace('{{number}}', number);
 const heading = (number: string) =>
@@ -95,12 +101,14 @@ describe('an order’s delivery block', () => {
   it('is drawn on a cancelled order that has a reason, which it says', async () => {
     await drawn(sent.id, cancelled('Khách đổi ý'));
 
-    expect(block()).not.toBeNull();
-    expect(screen.getByText(words.orders.cancelledWhy.replace('{{reason}}', 'Khách đổi ý')));
+    await user.click(block()!);
+    expect(
+      await screen.findByText(words.orders.cancelledWhy.replace('{{reason}}', 'Khách đổi ý')),
+    ).toBeTruthy();
   });
 
   it('says on its folded line that no note is made, for a confirmed order with none', async () => {
-    await drawn(sent.id, as(sent.id, (record) => ({ ...record, request: null })));
+    await drawn(sent.id, as(sent.id, (record) => ({ ...record, request: null, confirmedOn: DEMO_TODAY })));
 
     expect(lineOf(block()!)).toBe(words.orders.noRequest);
   });
@@ -109,5 +117,49 @@ describe('an order’s delivery block', () => {
     await drawn(sent.id);
 
     expect(lineOf(block()!)).toContain(sent.request!.driver.name);
+  });
+});
+
+describe('the window that moves the delivery’s day', () => {
+  it.each(['wide', 'phone'] as const)(
+    'holds the one box, with no heading of its own, its calendar shut until a press (%s)',
+    async (width) => {
+      atWidth(width);
+      open(sent.id);
+      await heading(sent.number);
+      await pressMenuAct(user, words.orders.moveDay);
+      const window_ = within(await screen.findByRole('dialog', { name: words.orders.moveDay }));
+      const box = await window_.findByLabelText(new RegExp(`^${words.orders.moveDayLabel}`));
+
+      expect(window_.queryByRole('heading', { level: 3 })).toBeNull();
+      expect(window_.getAllByText(words.orders.moveDay)).toHaveLength(1);
+      // the focus trap settles a moment after the window opens
+      await new Promise((done) => setTimeout(done, 100));
+      expect(document.activeElement).not.toBe(box);
+      expect(screen.queryByRole('table', { name: /./ })).toBeNull();
+      expect(document.querySelector('.mantine-DateInput-calendarHeader')).toBeNull();
+
+      await user.click(box);
+      expect(document.querySelector('.mantine-DateInput-calendarHeader')).not.toBeNull();
+    },
+  );
+
+  it('moves the day at Enter in the box, as at its press', async () => {
+    atWidth('wide');
+    const { api } = open(sent.id);
+    await heading(sent.number);
+    await pressMenuAct(user, words.orders.moveDay);
+    const box = await screen.findByLabelText<HTMLInputElement>(
+      new RegExp(`^${words.orders.moveDayLabel}`),
+    );
+
+    // the day it has now: Enter asks nothing
+    await user.type(box, '{Enter}');
+    expect(api.moveDelivery).not.toHaveBeenCalled();
+    typeDay(box, addDays(sent.request!.day, 2));
+    await user.type(box, '{Enter}');
+
+    await waitFor(() => expect(api.moveDelivery).toHaveBeenCalledOnce());
+    expect(api.moveDelivery.mock.calls[0][1].day).toBe(addDays(sent.request!.day, 2));
   });
 });

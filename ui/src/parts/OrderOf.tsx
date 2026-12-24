@@ -521,8 +521,15 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 pressed={askedCorrect}
               />
             )}
+            {/* quiet: the box's calendar opens at a press, never by the window's own focus */}
             {mayMoveDay && movingDay && (
-              <Dialog opened sheet onClose={() => setMovingDay(false)} title={t('orders.moveDay')}>
+              <Dialog
+                opened
+                sheet
+                quiet
+                onClose={() => setMovingDay(false)}
+                title={t('orders.moveDay')}
+              >
                 <DeliveryDayMove page={page} doc={copy.live!} />
               </Dialog>
             )}
