@@ -169,7 +169,8 @@ function itemName(t: TFunction, part: FilePart, item: string, step?: StepName): 
   if (part === 'pictures')
     return `${t(PART_WORDS[part])} › ${t(PICTURE_WORDS[item as PictureKind])}`;
   if (part === 'flow') return t(PART_WORDS[part]);
-  if (part === 'presses') return `${t(PART_WORDS[part])} › ${step?.(item) ?? item}`;
+  // a list's item is named by whoever has the step's words, which every caller that names one has
+  if (part === 'presses') return `${t(PART_WORDS[part])} › ${step!(item)}`;
   if (isListPart(part)) return `${partName(t, part)} › ${item}`;
   return `${t(PART_WORDS[part])} › ${t(ITEM_WORDS[part][item])}`;
 }

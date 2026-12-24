@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowStep } from './flowView';
 import i18next from 'i18next';
 import { DICTIONARIES } from './i18n';
-import { pressWords, stepAsk, stepsOfPerson } from './whoPresses';
+import { pressWords, stepAsk, stepsOfPerson, whoCounted } from './whoPresses';
 
 const step = (over: Partial<FlowStep> = {}): FlowStep => ({
   key: 'x',
@@ -136,5 +136,19 @@ describe('the steps that name a person', () => {
 
     expect(steps(true)).toEqual([DICTIONARIES.en.flow.button.order.reopen]);
     expect(steps(false)).toEqual([]);
+  });
+});
+
+describe('the console’s line of a step', () => {
+  it('says who is left out only of a department it names', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
+    const units = [{ id: 'kho', name: 'Kho' }];
+    const said = (departments: string[], people: number, without: number) =>
+      whoCounted({ departments, people, without }, units, i18n.t).who;
+
+    expect(said([], 2, 1)).toBe('2 people');
+    expect(said(['kho'], 0, 1)).toContain('Kho, ');
+    expect(said(['kho'], 0, 0)).toBe('Kho');
   });
 });

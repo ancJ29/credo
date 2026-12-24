@@ -20,7 +20,7 @@ import { PageHeader, type WayBack } from '../components/organisms/PageHeader';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { ICON_SIZES } from '../design-system/tokens';
-import { useCredoWords, usePageWords, useStateWord } from '../flow';
+import { useCredoWords, usePageWords } from '../flow';
 import type { TurnDepartment } from '../flowView';
 import { changed, draftOf, type FlowDraft, missing, over, sent } from '../flowEdit';
 import type { Refusal } from '../page';
@@ -99,12 +99,12 @@ function useGivenNote(
   limited: readonly string[],
 ): string | null {
   const { t, i18n } = useTranslation();
-  const stateWord = useStateWord();
   const flow = sent(FLOW_KINDS, draft);
   const step = unaskedStep(flow);
   if (step === undefined || step === unaskedStep(start) || !limited.includes(step)) return null;
   const key = step.slice('order/'.length);
-  const name = statusWord(flow, 'order', key, i18n.language as Language) ?? stateWord(key);
+  // a give names one of the company's own statuses, and each has its word
+  const name = statusWord(flow, 'order', key, i18n.language as Language)!;
   return t('flow.edit.givenLimited', { name });
 }
 
