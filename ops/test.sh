@@ -307,7 +307,7 @@ trust_guard() {
   # every role's trust document (the lines under each AssumeRolePolicyDocument: key), whatever the resources are
   # named: a role's own policy may use StringLike (BoxRole's list is held to its box's path), a trust may not
   # shellcheck disable=SC2016 # awk's program, in single quotes
-  ! awk '/^ *AssumeRolePolicyDocument:/ {match($0, /^ */); ind = RLENGTH; f = 1; next} f {match($0, /^ */); if (length($0) > 0 && RLENGTH <= ind) f = 0; else print}' "$1" | grep -qF 'StringLike' ||
+  [ "$(awk '/^ *AssumeRolePolicyDocument:/ {match($0, /^ */); ind = RLENGTH; f = 1; next} f {match($0, /^ */); if (length($0) > 0 && RLENGTH <= ind) f = 0; else print}' "$1" | grep -cF 'StringLike' || true)" = 0 ] ||
     die "the trust uses StringLike, which takes wildcards"
   ! grep -qF 'repo:${Repository}' "$1" || die "the trust still builds the subject from Repository"
   grep -qxF -- '                token.actions.githubusercontent.com:aud: sts.amazonaws.com' "$1" || die "the trust lost its audience condition"
@@ -1676,7 +1676,7 @@ copy_config_guard() { # <litestream.yml> <release.sh>
   need "$1" '^  interval: 24h$' "the copy does not take a full copy a day"
   need "$2" "COPY_URL=s3://%s/%s[?]region=%s" "the release writes an address with no region (Litestream then asks us-east-1 where the bucket is, which the box cannot reach)"
   need "$2" '"[$]COPY_BUCKET" "[$]COPY_PATH" "[$]CREDO_REGION"' "the release builds the address from something other than the bucket, COPY_PATH and the region"
-  ! grep -v '^ *#' "$2" | grep -qF 'Box/records' || die "the release writes the box's path in the bucket as a literal, not from COPY_PATH"
+  [ "$(grep -v '^ *#' "$2" | grep -cF 'Box/records' || true)" = 0 ] || die "the release writes the box's path in the bucket as a literal, not from COPY_PATH"
 }
 passes "the copy's configuration names the records' file, the box's path, a sync a second, a full copy a day and its own deleting off (row 8)" \
   copy_config_guard "$OPS_DIR/litestream.yml" "$OPS_DIR/release.sh"
@@ -1712,7 +1712,7 @@ passes "a release refuses to start c-storage when the records disk is not mounte
 # shellcheck disable=SC2016 # the file's source text is searched, not expanded
 mount_root_guard() { # <release.sh> <lib.sh>
   need "$1" 'box "sudo mountpoint -q \$RECORDS_MOUNT" \|\| die' "the release reads the records mount without root"
-  ! grep -hE '(^|[^a-z_])box [^|]*RECORDS_MOUNT' "$1" "$2" | grep -v 'sudo' | grep -q . || die "a box command names the records path without sudo"
+  [ "$(grep -hE '(^|[^a-z_])box [^|]*RECORDS_MOUNT' "$1" "$2" | grep -vc 'sudo' || true)" = 0 ] || die "a box command names the records path without sudo"
 }
 passes "a box command that names the records path runs as root (the path is 0700)" mount_root_guard "$OPS_DIR/release.sh" "$OPS_DIR/lib.sh"
 # shellcheck disable=SC2016 # sed programs, in single quotes
@@ -2140,7 +2140,7 @@ log_copy_config_guard() { # <litestream-log.yml> <release.sh> <audit-backbone.se
   [ "$(sed -n 's#^  - path: ##p' "$1")" = "$(sed -n 's#^Environment=DB_PATH=##p' "$3")" ] || die "the log's settings and its unit name different files"
   [ "$(grep -c 'COPY_URL=s3://%s/%s[?]region=%s' "$2")" = 2 ] || die "the log's address is written with no region (Litestream then asks us-east-1 where the bucket is, which the box cannot reach)"
   need "$2" '"[$]COPY_BUCKET" "[$]LOG_COPY_PATH" "[$]CREDO_REGION"' "the release builds the log's address from something other than the bucket, LOG_COPY_PATH and the region"
-  ! grep -v '^ *#' "$2" | grep -qF 'Box/activity' || die "the release writes the log's path in the bucket as a literal, not from LOG_COPY_PATH"
+  [ "$(grep -v '^ *#' "$2" | grep -cF 'Box/activity' || true)" = 0 ] || die "the release writes the log's path in the bucket as a literal, not from LOG_COPY_PATH"
   need "$4" '^LOG_COPY_PATH=Box/activity$' "the log's path in the bucket is not the box's own beside the records'"
   need "$4" '^    LOG_COPY_PATH=[$]want/activity$' "a box added does not copy its log to its own path"
 }
@@ -2886,7 +2886,7 @@ Check|after" ] || missing="${missing}[the steps end Release, then the ship and t
   # shellcheck disable=SC2016 # the workflow's literal text
   grep -qE 'env: +CREDO_BUILD: \$\{\{ github\.sha \}\} ' <<<"$stamp_step" || missing="${missing}[CREDO_BUILD: github.sha in the env of the build step] "
   # No other cancel-in-progress than false, in any group of the file, and no step that may fail and go on.
-  if grep 'cancel-in-progress:' "$1" | grep -qv 'cancel-in-progress: false$'; then
+  if [ "$(grep 'cancel-in-progress:' "$1" | grep -vc 'cancel-in-progress: false$' || true)" != 0 ]; then
     missing="${missing}[cancel-in-progress: false everywhere in the file] "
   fi
   if grep -q 'continue-on-error' <<<"$block"; then missing="${missing}[no continue-on-error in the deploy job] "; fi
@@ -3304,7 +3304,7 @@ candidate_walk_guard() {
   must "$WORK/cand-walk.json" "walk.yml asks more than contents: read" \
     '.permissions == {"contents":"read"} and ([.jobs[] | .permissions // {"contents":"read"}] | all(. == {"contents":"read"}))'
   must "$WORK/cand-walk.json" "a walk.yml job names an environment" '[.jobs[] | has("environment")] | any | not'
-  ! grep -v '^ *#' "$1" | grep -qw 'secrets' || die "walk.yml names a secret"
+  [ "$(grep -v '^ *#' "$1" | grep -cw 'secrets' || true)" = 0 ] || die "walk.yml names a secret"
 }
 # candidate_ci_guard <ci.yml>: candidate's and deploy/**'s pushes are ignored, and the press stays
 candidate_ci_guard() {
