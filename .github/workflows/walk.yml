@@ -188,39 +188,80 @@ jobs:
       - name: Chromium
         run: pnpm --filter @credo/walk exec playwright install chromium
       # The browser's system packages as .deb files, by the runner image and Playwright's version: on a hit they install with no
-      # network. On a miss Playwright's install-deps runs with the image's Microsoft package list set aside (its 403 cost a probe
-      # job its runner on 11-27) and the downloaded files are kept for the next run. The kept files install in one apt
-      # transaction, never one by one with dpkg: the 2026-11-29 run kept a paired upgrade (libasound2-data 0.5 breaks
-      # libasound2t64 below 0.5), and dpkg refused the first file of the pair; apt orders the pair.
+      # network. The offline install takes --no-install-recommends as Playwright's install-deps does: without it apt also wants the
+      # recommended packages, which were never downloaded (2026-12-24, two fonts). The kept files install in one apt transaction,
+      # never one by one with dpkg: the 2026-11-29 run kept a paired upgrade (libasound2-data 0.5 breaks libasound2t64 below 0.5),
+      # and dpkg refused the first file of the pair; apt orders the pair.
+      # On a miss or a failed offline install, Playwright's install-deps runs from the network with the image's Microsoft package
+      # list set aside (its 403 cost a probe job its runner on 11-27): three tries of 90 s at most, a stalled mirror being cut and
+      # tried again, apt resuming what it has downloaded, and dpkg repaired between two tries. It runs as root, by node and not
+      # pnpm, so that the time limit reaches apt itself and pnpm writes nothing as root.
+      # The downloaded files are kept only if apt, simulating the offline install on the packages the runner had before, wants
+      # nothing that is not among them. actions/cache never saves over a key it restored, so a set that does not install would stay
+      # until the image or Playwright changes: the number in the key is raised to drop it sooner.
       - name: Restore the system packages
         id: debs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/walk-debs
-          key: walk-debs-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}
+          key: walk-debs-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.version }}
       - name: The browser's system packages
         timeout-minutes: 10
         env:
           DEBS_HIT: ${{ steps.debs.outputs.cache-hit }}
         run: |
+          keep=~/.cache/walk-debs
+          offline=(apt-get install -y --no-download --no-install-recommends)
+          repair() {
+            sudo timeout -k 5 45 sh -c 'dpkg --configure -a; apt-get install -y -f --no-install-recommends' || true
+          }
+          installs_offline() {
+            "${offline[@]}" -s -o Dir::State::status="$RUNNER_TEMP/dpkg-before" "$@" >"$RUNNER_TEMP/debs-simulated" || return 1
+            sed -n 's/^Inst \([^ ]*\) [^(]*(\([^ )]*\).*/\1 \2/p' "$RUNNER_TEMP/debs-simulated" >"$RUNNER_TEMP/debs-wanted"
+            [ -s "$RUNNER_TEMP/debs-wanted" ] || return 1
+            # shellcheck disable=SC2016 # dpkg-deb's own fields
+            for f in "$@"; do dpkg-deb -W --showformat='${Package} ${Version}\n' "$f"; done >"$RUNNER_TEMP/debs-kept"
+            ! grep -vxF -f "$RUNNER_TEMP/debs-kept" "$RUNNER_TEMP/debs-wanted"
+          }
+          keep_the_set() {
+            rm -rf "$keep"
+            mkdir -p "$keep"
+            sudo cp /var/cache/apt/archives/*.deb "$keep"/ 2>/dev/null || true
+            sudo chown -R "$(id -u):$(id -g)" "$keep"
+            local files=("$keep"/*.deb)
+            if [ "${#files[@]}" -gt 0 ] && installs_offline "${files[@]}"; then
+              echo "system packages: ${#files[@]} files kept, which install with no network"
+            else
+              echo "::warning::system packages: the downloaded files do not install with no network, so none is kept"
+              rm -rf "$keep"
+            fi
+          }
           deps_from_the_network() {
             sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
             sudo rm -f /etc/apt/apt.conf.d/docker-clean
-            echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99walk-keep >/dev/null
-            pnpm --filter @credo/walk exec playwright install-deps chromium
-            mkdir -p ~/.cache/walk-debs
-            sudo cp /var/cache/apt/archives/*.deb ~/.cache/walk-debs/ 2>/dev/null || true
-            sudo chown -R "$(id -u):$(id -g)" ~/.cache/walk-debs
+            printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Retries "3";' \
+              'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' | sudo tee /etc/apt/apt.conf.d/99walk-keep >/dev/null
+            cp /var/lib/dpkg/status "$RUNNER_TEMP/dpkg-before"
+            for try in 1 2 3; do
+              if sudo timeout -k 5 90 "$(command -v node)" walk/node_modules/@playwright/test/cli.js install-deps chromium; then
+                keep_the_set
+                return 0
+              fi
+              echo "system packages: try $try of 3 failed or ran past 90 s"
+              if [ "$try" -lt 3 ]; then repair; fi
+            done
+            echo "::error::system packages: three tries of 90 s did not install them from the network (a stalled mirror, or apt's error above)"
+            return 1
           }
           shopt -s nullglob
-          debs=(~/.cache/walk-debs/*.deb)
+          debs=("$keep"/*.deb)
           if [ "$DEBS_HIT" = true ] && [ "${#debs[@]}" -gt 0 ]; then
             echo "system packages: restored ${#debs[@]} files, installing with no network"
-            sudo apt-get install -y --no-download "${debs[@]}" || {
-              echo "the kept packages did not install; Playwright's install-deps takes over"
-              sudo apt-get --fix-broken install -y || sudo dpkg --configure -a || true
+            if ! sudo timeout -k 5 90 "${offline[@]}" "${debs[@]}"; then
+              echo "::warning::system packages: the kept files did not install; installing from the network"
+              repair
               deps_from_the_network
-            }
+            fi
           else
             echo "system packages: not cached, installing from the network"
             deps_from_the_network
