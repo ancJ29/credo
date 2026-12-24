@@ -178,7 +178,12 @@ export function FlowPath({
       {step.then
         .filter(({ kind: other }) => Object.hasOwn(kinds, other))
         .map(({ kind: other, status }) => (
-          <Text key={`${other}/${status}`} component="div" className={classes.line}>
+          <Text
+            key={`${other}/${status}`}
+            component="div"
+            {...TYPE.caption}
+            className={classes.line}
+          >
             <span className={classes.inline}>
               → <KindIcon kind={other} />
               {t('flow.path.then', { kind: ofWord(other) })}
