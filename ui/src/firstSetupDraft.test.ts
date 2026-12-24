@@ -283,6 +283,12 @@ describe('the code', () => {
     );
   });
 
+  it('says the next free code, never hers, where hers is a number of the format', () => {
+    expect(asked(fresh()).line).toBe('NV-002');
+    expect(asked(fresh(), 'NV-001', ['NV-002']).line).toBe('NV-003');
+    expect(asked(counted(fresh(), 2, null, null), 'NV-001', ['NV-002']).line).toBe('NV-003');
+  });
+
   it('judges the digits over the people already there: 96 under two with two there fit, 97 do not', () => {
     const two = (people: number) => setDigits(counted(fresh(), people, null, null), 2);
     const held = ['NV-002', 'NV-003'];

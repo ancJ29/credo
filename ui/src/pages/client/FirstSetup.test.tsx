@@ -87,7 +87,7 @@ describe.each(WIDTHS)('the first setup at %s', (_name, width) => {
     expect(button(words.createDepartments).hasAttribute('disabled')).toBe(false);
     expect(button(words.toOrder).getAttribute('data-meaning')).toBe('other');
     expect(screen.queryByRole('button', { name: words.later })).toBeNull();
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-002'))).toBeTruthy();
     expect(
       (screen.getAllByRole('button', { name: words.less })[0] as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -692,7 +692,7 @@ describe('the first setup, mended', () => {
     expect(button(words.later)).toBeTruthy();
   });
 
-  it('the line on the code says her number as the company’s format will give it, the format the operator set before she opened the app included', async () => {
+  it('the line on the code says the next free number as the company’s format will give it, the format the operator set before she opened the app included', async () => {
     await opened('phone', {
       override: (spied, original) =>
         changeSetup(spied, original, (setup) => ({
@@ -701,7 +701,7 @@ describe('the first setup, mended', () => {
         })),
     });
 
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0001'))).toBeTruthy();
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'USR-0002'))).toBeTruthy();
     expect(screen.queryByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeNull();
   });
 
@@ -814,8 +814,8 @@ describe.each(WIDTHS)('the first setup with people already there, at %s', (_name
       expect(screen.getByRole('columnheader', { name: words.numberWideNew })).toBeTruthy();
       expect(screen.queryByRole('columnheader', { name: words.numberWide })).toBeNull();
     }
-    // her code stays in sight on the line on the code, and the next after theirs is the first new one
-    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-001'))).toBeTruthy();
+    // the line on the code says the first new one, the next after theirs, never her own
+    expect(screen.getByText(words.codeLine.replace('{{code}}', 'NV-004'))).toBeTruthy();
   });
 
   it('reads one person as one', async () => {

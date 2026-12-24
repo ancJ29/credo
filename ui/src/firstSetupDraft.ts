@@ -168,7 +168,7 @@ export type Check = {
   digits: { digits: number; count: number } | null;
   /** The codes as they will be, where the letters and the digits are fit to number by. */
   codes: PlannedCodes | null;
-  /** The code the screen's one line on the codes says: hers where it is a number of the new format, else the first person's, or the first the format would give where nobody is made. */
+  /** The code the screen's one line on the codes says, never hers: the first person's, or the next the format would give where nobody is made. */
   line: string | null;
   /** Whether anything is wrong that the main button must wait for, an empty name not yet said included. */
   blocked: boolean;
@@ -196,11 +196,7 @@ export function check(
   const oneChar = !letters && draft.letters.length + draft.digits < 2;
   const numbering = { prefix: draft.letters, digits: draft.digits };
   const codes = letters || oneChar ? null : codesFor(numbering, was, ownerCode, people, held);
-  const line = codes
-    ? numberIn(codes.owner, draft.letters) > 0
-      ? codes.owner
-      : (codes.first ?? nextCode(numbering, [codes.owner, ...held]))
-    : null;
+  const line = codes ? (codes.first ?? nextCode(numbering, [codes.owner, ...held])) : null;
   const last = codes && people > 0 ? numberIn(codes.last!, draft.letters) : 0;
   const digits = codes && !codes.fits ? { digits: String(last).length, count: last } : null;
   const over = people > FIRST_SETUP_MAX;
