@@ -234,7 +234,7 @@ export function FlowSetup({
       <SaveMessage
         outcome={record.outcome}
         words={{
-          saved: t('setup.saved'),
+          saved: t('settings.savedMark'),
           failed: t('setup.saveFailed'),
           forbidden: t('setup.saveFailed'),
           refused: t('flow.edit.refused'),

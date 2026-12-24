@@ -129,7 +129,7 @@ export function DriversForm({ setup, people, saving, outcome, onSave, onReload }
           <SaveMessage
             outcome={outcome}
             words={{
-              saved: t('setup.saved'),
+              saved: t('settings.savedMark'),
               failed: t('setup.saveFailed'),
               forbidden: t('setup.saveFailed'),
               refused: t('setup.saveRefused'),

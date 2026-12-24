@@ -138,7 +138,9 @@ describe('a client’s departments and positions, set by the operator in its roo
     expect(code).toBe(DEMO_CODE);
     expect(sent.departments.at(-1)).toMatchObject({ name: 'Bếp' });
     expect(version).toBe(read.version);
-    expect((await screen.findByText(words.setup.saved)).textContent).toBe(words.setup.saved);
+    expect((await screen.findByText(words.settings.savedMark)).textContent).toBe(
+      words.settings.savedMark,
+    );
     expect((await api.getClientStaffSetup(DEMO_CODE)).setup.departments.at(-1)?.name).toBe('Bếp');
   });
 
@@ -163,7 +165,7 @@ describe('a client’s departments and positions, set by the operator in its roo
       );
       await user.type(kho.getByRole('textbox', { name: /^Tên/ }), ' 2');
       await user.click(screen.getByRole('button', { name: vi_.settings.save }));
-      await screen.findByText(vi_.setup.saved);
+      await screen.findByText(vi_.settings.savedMark);
       expect(scroll).toHaveBeenCalledOnce();
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView');

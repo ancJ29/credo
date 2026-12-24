@@ -47,7 +47,7 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect(api.saveDocumentSetup).toHaveBeenCalledOnce();
       expect(api.saveDocumentSetup.mock.calls[0]?.[0]).toBe('orders');
       expect((await api.getDocumentSetup('orders')).setup).toEqual({
@@ -84,14 +84,14 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       expect(await screen.findByText(taken)).toBeTruthy();
       expect(prefix().value).toBe('dh-');
       expect(screen.queryByText(words.setup.saveFailed)).toBeNull();
-      expect(screen.queryByText(words.setup.saved)).toBeNull();
+      expect(screen.queryByText(words.settings.savedMark)).toBeNull();
 
       // typing another prefix takes the refusal away, and it saves
       await user.clear(prefix());
       await user.type(prefix(), 'GV-');
       expect(screen.queryByText(taken)).toBeNull();
       await user.click(save());
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect((await api.getDocumentSetup('deliveries')).setup.numbering.prefix).toBe('GV-');
     },
   );

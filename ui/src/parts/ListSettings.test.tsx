@@ -50,7 +50,7 @@ describe('Settings › Customers', () => {
       expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect(api.saveCustomerSetup).toHaveBeenCalledOnce();
       const fields = (await api.getCustomerSetup()).setup.customFields;
       expect(fields.map((field) => field.key)).toEqual(['group', 'taxId', 'region']);
@@ -102,7 +102,7 @@ describe('Settings › Customers', () => {
         screen.getByRole('checkbox', { name: `${words.setup.ownInList}: Mã số thuế mới` }),
       );
       await user.click(save());
-      await screen.findByText(words.setup.saved);
+      await screen.findByText(words.settings.savedMark);
       expect((await api.getCustomerSetup()).setup.customFields[1]).toMatchObject({
         label: { vi: 'Mã số thuế mới' },
         inList: true,
@@ -134,7 +134,7 @@ describe('Settings › Customers', () => {
         'Retail',
       );
       await user.click(save());
-      await screen.findByText(words.setup.saved);
+      await screen.findByText(words.settings.savedMark);
       const options = (await api.getCustomerSetup()).setup.customFields[0].options;
       expect(options.map((option) => [option.value, option.label.vi])).toEqual([
         ['dealer', 'Đại lý cấp 1'],
@@ -158,7 +158,7 @@ describe('Settings › Customers', () => {
 
       await user.click(save());
 
-      await screen.findByText(words.setup.saved);
+      await screen.findByText(words.settings.savedMark);
       expect((await api.getCustomerSetup()).setup.customFields.map((field) => field.key)).toEqual([
         'group',
       ]);
@@ -183,7 +183,7 @@ describe('Settings › Customers', () => {
       await user.clear(key);
       await user.type(key, 'region');
       await user.click(save());
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect(api.saveCustomerSetup).toHaveBeenCalledOnce();
     },
   );
@@ -263,7 +263,7 @@ describe('Settings › Products', () => {
       await typed('brand2', 'Dòng sản phẩm', 'Line');
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect(api.saveProductSetup).toHaveBeenCalledOnce();
       expect(api.saveCustomerSetup).not.toHaveBeenCalled();
       expect((await api.getProductSetup()).setup.customFields.map((field) => field.key)).toEqual([

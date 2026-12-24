@@ -109,7 +109,7 @@ describe('Settings › Statuses and rules', () => {
     await nameIt('Đã soạn hàng');
     await press(words.settings.save);
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.saveFlowSetup).toHaveBeenCalledTimes(1);
     const sent = api.saveFlowSetup.mock.calls[0][0];
     expect(sent.version).toBeNull();
@@ -137,7 +137,7 @@ describe('Settings › Statuses and rules', () => {
     await choose(user, turn, 'Kho');
     await press(words.settings.save);
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     const sent = api.saveFlowSetup.mock.calls[0][0];
     const named = sent.flow.kinds.order.statuses.find(({ key }) => key === 'confirmed');
     expect(named?.turn).toBeTruthy();
@@ -254,7 +254,7 @@ describe('Settings › Statuses and rules', () => {
     await press(words.person.edit);
     await press(edit.default);
     await press(words.settings.save);
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.saveFlowSetup.mock.calls[0][0].flow).toEqual(DEFAULT_FLOW);
     expect(await screen.findByText(words.flow.default)).toBeTruthy();
   });
@@ -307,7 +307,7 @@ describe('Settings › Statuses and rules', () => {
     ).toBeTruthy();
     expect(within(screen.getByTestId('save-bar')).getByText(vi.settings.dirtyAny)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
 
     // an order at “Chờ giao” now offers it, in the path's order: the new step comes before “Đang giao” (the way back to draft is in the ⋯ menu and the cancel is the page's last part)
     await user.click(screen.getByRole('link', { name: 'order' }));
@@ -369,7 +369,7 @@ describe('Settings › Statuses and rules', () => {
       }),
     );
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
 
     await user.click(screen.getByRole('link', { name: 'orders' }));
     await waitFor(() => expect(hues()).toContain('hue-4'));
@@ -411,7 +411,7 @@ describe('Settings › Statuses and rules', () => {
     await open('Chờ giao');
     await user.type(await actBox(), 'Chốt đơn');
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
 
     // a draft offers the confirm by its act; the window it opens is credo's own "Tạo phiếu giao"
     await user.click(screen.getByRole('link', { name: 'draft' }));
@@ -461,7 +461,7 @@ describe('Settings › Statuses and rules', () => {
       }),
     );
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
 
     // the delivery offers “Đã lấy hàng” outlined in the colour picked
     await user.click(screen.getByRole('link', { name: 'delivery' }));

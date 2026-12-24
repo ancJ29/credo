@@ -59,7 +59,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       await user.click(await box('Giao hàng'));
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect(
         screen.getByRole('button', { name: words.drivers.title }).getAttribute('aria-expanded'),
       ).toBe('true');
@@ -97,7 +97,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       await user.click(await box('Kho'));
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       await waitFor(() =>
         expect(
           screen.getByText(/^Hiện có thể chỉ định: /).textContent?.split(', ').length,
@@ -136,7 +136,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
     await user.click(await box('Giao hàng'));
     await user.click(save());
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     const sent = api.saveStaffSetup.mock.calls[0]?.[0];
     expect(sent?.departments.find((department) => department.name === 'Giao hàng')).toMatchObject({
       permissions: {},
@@ -199,7 +199,7 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       // a tick equal to what the common rights give is stored as none, a refusal as a refusal
       await user.click(await box('Kho'));
       await user.click(save());
-      await screen.findByText(words.setup.saved);
+      await screen.findByText(words.settings.savedMark);
       const sent = api.saveStaffSetup.mock.calls[0]?.[0];
       expect(
         sent?.departments.find((department) => department.name === 'Kho')?.permissions,

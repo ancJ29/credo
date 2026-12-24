@@ -94,7 +94,7 @@ export function DocumentSettings({
         <SaveMessage
           outcome={outcome === 'invalidNumbering' ? null : outcome}
           words={{
-            saved: t('setup.saved'),
+            saved: t('settings.savedMark'),
             failed: t('setup.saveFailed'),
             forbidden: t('setup.saveFailed'),
             refused: t('setup.saveRefused'),
