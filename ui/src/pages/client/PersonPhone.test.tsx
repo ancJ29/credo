@@ -110,15 +110,15 @@ describe('a person’s page on a phone', () => {
     ).toBe('tel:0903111002');
   });
 
-  it('a person with two numbers keeps the grey line over both while the row is open', async () => {
+  it('a person with two numbers has the grey line only while the row is closed, as every row', async () => {
     atWidth('phone');
     openApp(at('EMP-0004'));
     await heading('EMP-0004');
 
     const press = await unfold(words.person.contacts);
-    expect(press.getAttribute('aria-describedby')).toBeTruthy();
+    expect(press.getAttribute('aria-describedby')).toBeNull();
     const contacts = within((await section(words.person.contacts)).closest('section')!);
-    expect(contacts.getAllByText('0903-111-004')).toHaveLength(2);
+    expect(contacts.getAllByText('0903-111-004')).toHaveLength(1);
     expect(contacts.getByText('0903-222-004')).toBeTruthy();
   });
 
@@ -286,13 +286,14 @@ describe('a person’s page on a phone', () => {
     expect(open(words.person.contacts)).toBe('false');
   });
 
-  it('the sign-in tab says the code as a value, with no act to change it', async () => {
+  it('the sign-in tab leaves the code to the head, with no act to change it', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
-    expect(await screen.findByText(words.person.code)).toBeTruthy();
+    const tab = within(await screen.findByRole('tabpanel'));
+    expect(tab.queryByText(words.person.code)).toBeNull();
     expect(screen.queryAllByRole('button', { name: /^Đổi mã/ })).toEqual([]);
   });
 
@@ -322,13 +323,36 @@ describe('a person’s page on a phone', () => {
     expect(dialog.closest('.mantine-Drawer-content')).not.toBeNull();
   });
 
-  it('at 768 and up the header keeps its acts and the “…” menu, and no basic card is drawn', async () => {
+  it('at 768 and up the header keeps its acts and the email’s button, and no basic card is drawn', async () => {
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
-    expect(screen.getByRole('button', { name: words.person.moreActs })).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
     expect(basic()).toBeNull();
+  });
+
+  it('at a tablet the invitation is in the “⋯” menu beside the email, its dialog opening from there; while edited "Cancel" stands alone where "Edit" stood', async () => {
+    atWidth('rows');
+    openApp(at('EMP-0002'));
+    await heading('EMP-0002');
+
+    expect(screen.queryByRole('button', { name: words.invite.act })).toBeNull();
+    expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      words.invite.act,
+      words.person.emailAdd,
+    ]);
+    await user.click(screen.getByRole('menuitem', { name: words.invite.act }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: words.person.edit }));
+    expect(screen.getByRole('button', { name: words.person.stopEdit })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
   });
 
   it('the head is one title row, the pencil alone, over the person, the way back being the dock’s; the chip only for a locked person', async () => {
@@ -336,7 +360,8 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
-    expect(screen.queryByRole('link', { name: words.staff.back })).toBeNull();
+    // no title row holds a way back: the dock's is the page's one
+    expect(document.querySelector('[data-title-row]')).toBeNull();
     const dock = within(screen.getByTestId('record-dock'));
     expect(dock.getByRole('button', { name: words.dock.back })).toBeTruthy();
     expect(dock.getByRole('link', { name: words.nav.staff }).getAttribute('href')).toBe('/staff');

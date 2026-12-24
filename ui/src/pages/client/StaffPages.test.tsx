@@ -1275,13 +1275,14 @@ describe('a person’s page', () => {
     ).toBe('Trần Văn Hùng');
     // read first: the details are text, with no box and no bar
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
-    expect(screen.getByText('0903-111-002')).toBeTruthy();
+    // in the head's line, a piece of its own, and in the contact card
+    expect(screen.getAllByText('0903-111-002')).toHaveLength(2);
     expect(screen.getByText(/Được lưu trữ/)).toBeTruthy();
     expect(screen.queryByTestId('save-bar')).toBeNull();
-    // the Sign-in tab names what they sign in with: the code, and whether they can yet
+    // the Sign-in tab says whether they can sign in; the code they type stands in the head alone
     await toTab(words.person.tab.signIn);
     const signIn = await cardOf(words.person.tab.signIn);
-    expect(within(signIn).getByText('EMP-0002')).toBeTruthy();
+    expect(within(signIn).queryByText('EMP-0002')).toBeNull();
     expect(within(signIn).queryByText(words.person.signInNotYet)).toBeNull();
     // someone who may change a person changes their details, and no more: no permissions tab
     expect(screen.queryByRole('tab', { name: words.person.tab.permissions })).toBeNull();
@@ -1588,7 +1589,7 @@ describe('a person’s page', () => {
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.passwordFailed);
   });
 
-  it('The root’s header offers the QR code and the password, and the email in the ⋯ menu, under the working status, and the lock in the danger zone', async () => {
+  it('The root’s header offers the QR code, the password and the email’s own button, no menu of one, under the working status, and the lock in the danger zone', async () => {
     open('EMP-0006');
     await screen.findByRole('heading', { level: 2, name: 'Đặng Hoài Nam' });
 
@@ -1596,11 +1597,9 @@ describe('a person’s page', () => {
     expect(screen.getByRole('button', { name: words.person.openPassword })).toBeTruthy();
     // a working person shows no tag: only a locked one does
     expect(screen.queryByText(words.staff.chipActive)).toBeNull();
-    await user.click(screen.getByRole('button', { name: words.person.moreActs }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      words.person.emailAdd,
-    ]);
-    // the lock is the danger zone's, on the profile tab, never the menu's
+    expect(screen.getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+    // the lock is the danger zone's, on the profile tab, never the head's
     expect(screen.getByRole('button', { name: words.person.switchOff })).toBeTruthy();
   });
 
@@ -1671,7 +1670,9 @@ describe('a person’s page', () => {
       code: 'EMP-0006',
     });
     // and the list hides them
-    await user.click(screen.getByRole('link', { name: words.staff.back }));
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.staff.title }),
+    );
     await rowOf('Nguyễn Thị Lan');
     expect(screen.queryByText('Đặng Hoài Nam')).toBeNull();
   });
@@ -1783,9 +1784,11 @@ describe('a person’s page', () => {
     openApp(`/staff/${demoId(999)}`);
 
     expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
-    expect(screen.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
-      '/staff',
-    );
+    expect(
+      within(screen.getByRole('main'))
+        .getByRole('link', { name: words.staff.title })
+        .getAttribute('href'),
+    ).toBe('/staff');
   });
 });
 

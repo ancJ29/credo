@@ -184,7 +184,7 @@ describe('the import page', () => {
     );
 
     await screen.findByRole('table');
-    expect(screen.getByText(department.name).parentElement!.textContent).toBe(
+    expect(screen.getByText(department.name).parentElement!.parentElement!.textContent).toBe(
       `${department.name} · ${position.name}`,
     );
     expect(screen.getByText(position.name).closest('.mantine-Badge-root')).toBeNull();
@@ -251,13 +251,13 @@ describe('the import page', () => {
     openApp('/staff/import');
     // below a PC's width the stylesheet shows the note instead; the page itself is what is read here
     const onPage = within(await screen.findByTestId('pc-only-page'));
-    const back = await onPage.findByRole('link', { name: words.staff.back });
+    const back = await onPage.findByRole('link', { name: words.staff.title });
     expect(back.getAttribute('href')).toBe('/staff');
     expect(back.textContent).toBe(words.nav.staff);
 
     await chooseAndRead(await demoImportFile('en', 'import'));
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
-    expect(onPage.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
+    expect(onPage.getByRole('link', { name: words.staff.title }).getAttribute('href')).toBe(
       '/staff',
     );
     // the preview is in the page's frame, as the step before is
@@ -600,7 +600,7 @@ describe('the import page', () => {
     await screen.findByRole('heading', { level: 2, name: words.import.previewTitle });
 
     await userEvent.click(
-      within(screen.getByTestId('pc-only-page')).getByRole('link', { name: words.staff.back }),
+      within(screen.getByTestId('pc-only-page')).getByRole('link', { name: words.staff.title }),
     );
 
     await waitFor(() =>
@@ -621,7 +621,7 @@ describe('the import page', () => {
 
     await userEvent.click(
       screen
-        .getAllByRole('link', { name: words.staff.back })
+        .getAllByRole('link', { name: words.staff.title })
         .find((link) => link.classList.contains('mantine-Anchor-root'))!,
     );
     expect(screen.queryByText(words.import.doneAdded.replace('{{count}}', '2'))).toBeNull();
@@ -1001,7 +1001,7 @@ describe('the import page below a PC’s width', () => {
     const note = within(await screen.findByTestId('pc-only-note'));
     expect(note.getByRole('heading', { level: 2, name: words.import.title })).toBeTruthy();
     expect(note.getByText(words.import.pcOnly)).toBeTruthy();
-    expect(note.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe('/staff');
+    expect(note.getByRole('link', { name: words.staff.title }).getAttribute('href')).toBe('/staff');
     expect(screen.getByTestId('pc-only-note').className).toContain('mantine-hidden-from-lg');
     // the page is not replaced: its file field is in the page, waiting under the note
     await waitFor(() => expect(field()).toBeTruthy());

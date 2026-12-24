@@ -38,9 +38,10 @@ describe('a person’s page, read first', () => {
     // a working person shows no status tag
     expect(within(header).queryByText(words.staff.chipActive)).toBeNull();
     // the short name and the code are words, the department and the position badges after them
-    expect(
-      within(header).getByText([hung.shortName, hung.code, '0903-111-002'].join(' · ')),
-    ).toBeTruthy();
+    for (const [at, part] of [hung.shortName, hung.code, '0903-111-002'].entries()) {
+      // each part is a piece of its own, its " · " held to it
+      expect(within(header).getByText(at < 2 ? `${part} ·` : part!)).toBeTruthy();
+    }
     expect(within(header).getByText(hung.department!.name)).toBeTruthy();
     expect(within(header).getByText(hung.position!.name)).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([

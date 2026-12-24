@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { draw } from '../../../tests/render';
 import { ROLES } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
-import { UnitWords } from './UnitWords';
+import { HeadParts, UnitWords } from './UnitWords';
 
 describe('UnitWords', () => {
   it('draws the department in its colour at the emphasis weight, then " · " and the position, each word its own element', () => {
@@ -12,7 +12,7 @@ describe('UnitWords', () => {
     const department = screen.getByText('Kho');
     expect(department.getAttribute('style')).toContain('color: var(--credo-dept-3)');
     expect(screen.getByText('Thủ kho').getAttribute('style')).toBeNull();
-    expect(department.parentElement!.textContent).toBe('Kho · Thủ kho');
+    expect(department.parentElement!.parentElement!.textContent).toBe('Kho · Thủ kho');
     expect(screen.queryByText(DICTIONARIES.vi.staff.noPosition)).toBeNull();
   });
 
@@ -38,7 +38,7 @@ describe('UnitWords', () => {
     const department = screen.getByText('Kho');
     expect(department.getAttribute('style')).toBeNull();
     // The grey is the unit's own, so the line around it (a table cell's near-black) does not decide it.
-    expect(department.parentElement!.style.color).toBe(ROLES['text-muted']);
+    expect(department.parentElement!.parentElement!.style.color).toBe(ROLES['text-muted']);
   });
 
   it('a department with no slot is in the line’s grey too', () => {
@@ -77,7 +77,9 @@ describe('UnitWords', () => {
     const separator = screen.getByText('·', { exact: false });
     expect(separator.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText('Nhân viên').textContent).toBe('Nhân viên');
-    expect(screen.getByText('Kho').parentElement!.textContent).toBe('Kho · Nhân viên');
+    expect(screen.getByText('Kho').parentElement!.parentElement!.textContent).toBe(
+      'Kho · Nhân viên',
+    );
   });
 
   it('keeps the separator with the app’s words for no department, in one block, so it never starts a line', () => {
@@ -102,8 +104,21 @@ describe('UnitWords, with words before it', () => {
     draw(<UnitWords before="Hùng T. · EMP-0002" department="Kho" slot={3} position="Thủ kho" />);
     const department = screen.getByText('Kho');
     expect(department.getAttribute('style')).toContain('var(--credo-dept-3)');
-    expect(department.parentElement!.parentElement!.textContent).toBe(
-      'Hùng T. · EMP-0002 · Kho · Thủ kho',
+    expect(department.parentElement!.parentElement!.parentElement!.textContent).toBe(
+      'Hùng T. · EMP-0002\u00a0· Kho · Thủ kho',
     );
+  });
+});
+
+describe('HeadParts', () => {
+  it('draws each word whole with its " · ", the last with none', () => {
+    draw(
+      <p data-testid="line">
+        <HeadParts parts={['EMP-0002', '0903-111-001']} />
+      </p>,
+    );
+
+    expect(screen.getByTestId('line').textContent).toBe('EMP-0002\u00a0· 0903-111-001');
+    expect(screen.getByText('0903-111-001').textContent).toBe('0903-111-001');
   });
 });

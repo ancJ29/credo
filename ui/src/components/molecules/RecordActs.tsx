@@ -42,29 +42,44 @@ function TightAct({
   );
 }
 
-/** A record's acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone's) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing; then the "⋯" menu, where it holds acts. */
+// Acts that keep their place in the row unseen and out of reach: no box of their own, so each stands as it would.
+const KEPT = { display: 'contents', visibility: 'hidden' } as const;
+
+/** A record's acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone's) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing; then the "⋯" menu, where it holds acts. Given `keepPlace` (a record being edited), the acts and the menu keep their place unseen and unpressable, so "stop" stands in the acts' row where the edit stood. */
 export function RecordActs({
   acts,
   edit,
   menu,
+  keepPlace,
 }: {
   acts: QuickAct[];
   edit?: EditAct;
   menu?: { label: string; acts: MenuAct[] };
+  keepPlace?: boolean;
 }) {
+  const kept = (node: ReactNode) =>
+    keepPlace ? (
+      <Box aria-hidden style={KEPT}>
+        {node}
+      </Box>
+    ) : (
+      node
+    );
   return (
     <Group gap="xs" wrap="nowrap">
-      {acts
-        .filter(({ only }) => only !== 'phone')
-        .map(({ key, label, icon, onClick, href, tight }) =>
-          tight ? (
-            <TightAct key={key} icon={icon} label={label} onClick={onClick} href={href} />
-          ) : (
-            <ActionButton key={key} meaning="other" icon={icon} onClick={onClick} href={href}>
-              {label}
-            </ActionButton>
+      {kept(
+        acts
+          .filter(({ only }) => only !== 'phone')
+          .map(({ key, label, icon, onClick, href, tight }) =>
+            tight ? (
+              <TightAct key={key} icon={icon} label={label} onClick={onClick} href={href} />
+            ) : (
+              <ActionButton key={key} meaning="other" icon={icon} onClick={onClick} href={href}>
+                {label}
+              </ActionButton>
+            ),
           ),
-        )}
+      )}
       {edit && (
         <ActionButton
           meaning={edit.editing ? 'quiet' : 'main'}
@@ -74,7 +89,7 @@ export function RecordActs({
           {edit.editing ? edit.stop : edit.edit}
         </ActionButton>
       )}
-      {menu && menu.acts.length > 0 && <ActionMenu label={menu.label} acts={menu.acts} />}
+      {menu && menu.acts.length > 0 && kept(<ActionMenu label={menu.label} acts={menu.acts} />)}
     </Group>
   );
 }

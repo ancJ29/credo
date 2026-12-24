@@ -299,7 +299,9 @@ describe('the company’s own fields', () => {
           extra: { shoe: 41.5, contract: 'permanent', plate: '51C-999.99' },
         }),
       );
-      await user.click(screen.getByRole('link', { name: words.staff.back }));
+      await user.click(
+        within(screen.getByRole('main')).getByRole('link', { name: words.staff.title }),
+      );
       const row = (await screen.findAllByText('Mai Linh')).at(-1)?.closest('tr') as HTMLElement;
       const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
       expect(headers).toEqual([
@@ -1656,7 +1658,9 @@ describe('the list and its address', () => {
     await openFromList('Nguyễn Thị Lan');
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
 
-    await user.click(screen.getByRole('link', { name: words.staff.back }));
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.staff.title }),
+    );
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('lan');
     expect(address()).toBe('/staff?{"q":"lan"}');
@@ -1687,7 +1691,9 @@ describe('the list and its address', () => {
     await user.click(screen.getByRole('menuitem', { name: words.staff.openProfile }));
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
 
-    await user.click(screen.getByRole('link', { name: words.staff.back }));
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.staff.title }),
+    );
 
     expect((await screen.findByLabelText<HTMLInputElement>(words.staff.search)).value).toBe('lan');
     expect(address()).toBe('/staff?{"q":"lan"}');
@@ -1697,7 +1703,9 @@ describe('the list and its address', () => {
     appAt(readAt('EMP-0001'));
     await screen.findByRole('heading', { level: 2, name: 'Nguyễn Thị Lan' });
 
-    await user.click(screen.getByRole('link', { name: words.staff.back }));
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.staff.title }),
+    );
 
     await screen.findByLabelText(words.staff.search);
     expect(address()).toBe('/staff');

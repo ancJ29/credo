@@ -351,6 +351,13 @@ describe('RightsKey', () => {
     expect(screen.getByText(words.differsDepartment)).toBeTruthy();
   });
 
+  it('given no words for the dot, says the dash alone', () => {
+    const { container } = draw(<RightsKey depends={words.dependsDepartment} />, 'vi');
+    expect(screen.getByText(words.dependsDepartment)).toBeTruthy();
+    expect(screen.queryByText(words.differsDepartment)).toBeNull();
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+  });
+
   it('draws the pale box with its dash for a position, and none for a person', () => {
     const { container, unmount } = draw(
       <RightsKey depends={words.dependsDepartment} differs={words.differsDepartment} />,
