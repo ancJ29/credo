@@ -249,14 +249,11 @@ export function renameStatus(
 }
 
 type Status = KindConfig['statuses'][number];
-/** Whether a status holds anything of the company's besides its word: a turn, a colour, an icon, the act of its button or the colour of that button. A stage's own status is listed only while it holds a word or this. */
+/** The fields of a status that are the company's own besides its word. `actColour` is stored only: no page sets it. */
+const BESIDE_WORD = ['turn', 'colour', 'icon', 'act', 'actColour'] as const;
+/** Whether a status holds anything of the company's besides its word. A stage's own status is listed only while it holds a word or this. */
 const heldBesideWord = (status: Status | undefined) =>
-  status !== undefined &&
-  (status.turn !== undefined ||
-    status.colour !== undefined ||
-    status.icon !== undefined ||
-    status.act !== undefined ||
-    status.actColour !== undefined);
+  status !== undefined && BESIDE_WORD.some((field) => status[field] !== undefined);
 /** Whether a stage's own status holds nothing but credo's own word (`fallback`) and so is unlisted. */
 const bare = (status: Status | undefined, fallback: { vi: string; en: string }) =>
   status !== undefined &&
@@ -268,7 +265,35 @@ const bare = (status: Status | undefined, fallback: { vi: string; en: string }) 
 export const turnIn = (draft: FlowDraft, kind: string, key: string) =>
   statusTurn(draft.config, kind, key);
 
-/** A status's turn set to a department's id, or to none (`null`). A stage's own status that names a turn is listed with `fallback`, credo's own word in both languages, which a company that keeps no word of its own for it says; where the turn is taken off and nothing else of the company's is left on it, it is unlisted again. The step takes the department's hue (`hueOf`, a department's id to its hue, none where it has none) as its colour, but only where it has no colour of its own or still has the hue of the department it had before; a colour picked by hand stays. */
+/** One field of a status changed by `change`, at a listed status or at a stage's own. A stage's own status that is not listed is listed with `fallback`, credo's own word in both languages, once the change gives it something of the company's; once nothing of the company's is left on it, it is unlisted again. The same draft where there is no such status, or nothing to take off an unlisted one. */
+function changeStatus(
+  kinds: FlowKinds,
+  draft: FlowDraft,
+  kind: string,
+  key: string,
+  change: (status: Status) => Status,
+  fallback: { vi: string; en: string },
+) {
+  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
+  const own = isOwn(kinds, kind, key);
+  if (!was && !own) return draft;
+  const next = change(was ?? { key, stage: key, word: fallback });
+  const unlisted = own && bare(next, fallback);
+  if (!was && unlisted) return draft;
+  return {
+    ...draft,
+    config: withKind(draft.config, kind, (one) => ({
+      ...one,
+      statuses: !was
+        ? [...one.statuses, next]
+        : unlisted
+          ? one.statuses.filter((other) => other.key !== key)
+          : one.statuses.map((other) => (other.key === key ? next : other)),
+    })),
+  };
+}
+
+/** A status's turn set to a department's id, or to none (`null`). The step takes the department's hue (`hueOf`, a department's id to its hue, none where it has none) as its colour, but only where it has no colour of its own or still has the hue of the department it had before; a colour picked by hand stays. */
 export function setTurn(
   kinds: FlowKinds,
   draft: FlowDraft,
@@ -278,49 +303,20 @@ export function setTurn(
   fallback: { vi: string; en: string },
   hueOf: (department: string) => FlowColour | undefined = () => undefined,
 ) {
-  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
-  const own = isOwn(kinds, kind, key);
-  if (!was && (!own || turn === null)) return draft;
-  const before = was?.turn === undefined ? undefined : hueOf(was.turn);
-  const hue = turn === null ? undefined : hueOf(turn);
-  const follows = was?.colour === undefined || was.colour === before;
   const turned = (status: Status): Status => {
-    const { turn: _was, colour: _hue, ...rest } = status;
-    const colour = follows ? hue : status.colour;
+    const { turn: was, colour: held, ...rest } = status;
+    const follows = held === undefined || held === (was === undefined ? undefined : hueOf(was));
+    const colour = follows ? (turn === null ? undefined : hueOf(turn)) : held;
     return {
       ...rest,
       ...(turn === null ? {} : { turn }),
       ...(colour === undefined ? {} : { colour }),
     };
   };
-  const unlisted = turn === null && own && bare(was && turned(was), fallback);
-  return {
-    ...draft,
-    config: withKind(draft.config, kind, (one) => ({
-      ...one,
-      statuses: !was
-        ? [
-            ...one.statuses,
-            {
-              key,
-              stage: key,
-              word: fallback,
-              turn: turn as string,
-              ...(hue === undefined ? {} : { colour: hue }),
-            },
-          ]
-        : unlisted
-          ? one.statuses.filter((other) => other.key !== key)
-          : one.statuses.map((other) => (other.key === key ? turned(other) : other)),
-    })),
-  };
+  return changeStatus(kinds, draft, kind, key, turned, fallback);
 }
 
-/** The colour a status of the draft is given, none where none (its stage's colour stands). */
-export const colourIn = (draft: FlowDraft, kind: string, key: string) =>
-  kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.colour;
-
-/** A status's colour set to a name of the thirteen, or to none (`null`: its stage's colour). A stage's own status that is given a colour is listed with `fallback`, credo's own word in both languages; where the colour is taken off and nothing else of the company's is left on it, it is unlisted again. */
+/** A status's colour set to a name of the thirteen, or to none (`null`: its stage's colour). */
 export function setColour(
   kinds: FlowKinds,
   draft: FlowDraft,
@@ -329,66 +325,16 @@ export function setColour(
   colour: FlowColour | null,
   fallback: { vi: string; en: string },
 ) {
-  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
-  const own = isOwn(kinds, kind, key);
-  if (!was && (!own || colour === null)) return draft;
-  const coloured = (status: Status): Status => {
-    const { colour: _was, ...rest } = status;
-    return colour === null ? rest : { ...rest, colour };
-  };
-  const unlisted = colour === null && own && bare(was && coloured(was), fallback);
-  return {
-    ...draft,
-    config: withKind(draft.config, kind, (one) => ({
-      ...one,
-      statuses: !was
-        ? [...one.statuses, { key, stage: key, word: fallback, colour: colour as FlowColour }]
-        : unlisted
-          ? one.statuses.filter((other) => other.key !== key)
-          : one.statuses.map((other) => (other.key === key ? coloured(other) : other)),
-    })),
-  };
+  const coloured = ({ colour: _was, ...rest }: Status): Status =>
+    colour === null ? rest : { ...rest, colour };
+  return changeStatus(kinds, draft, kind, key, coloured, fallback);
 }
 
 /** The act of a status's button as typed, in both languages: empty where it names none. */
 export const actIn = (draft: FlowDraft, kind: string, key: string) =>
   kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.act ?? { vi: '', en: '' };
 
-/** The colour a status's button is given in the draft, none where none (the page's look stands). */
-export const actColourIn = (draft: FlowDraft, kind: string, key: string) =>
-  kindOf(draft.config, kind).statuses.find((one) => one.key === key)?.actColour;
-
-/** A status's button colour set to a name of the thirteen, or to none (`null`: the page's look). A stage's own status that is given one is listed with `fallback`, credo's own word in both languages; where the colour is taken off and nothing else of the company's is left on it, it is unlisted again. It never follows the status's colour or its turn. */
-export function setActColour(
-  kinds: FlowKinds,
-  draft: FlowDraft,
-  kind: string,
-  key: string,
-  actColour: FlowColour | null,
-  fallback: { vi: string; en: string },
-) {
-  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
-  const own = isOwn(kinds, kind, key);
-  if (!was && (!own || actColour === null)) return draft;
-  const coloured = (status: Status): Status => {
-    const { actColour: _was, ...rest } = status;
-    return actColour === null ? rest : { ...rest, actColour };
-  };
-  const unlisted = actColour === null && own && bare(was && coloured(was), fallback);
-  return {
-    ...draft,
-    config: withKind(draft.config, kind, (one) => ({
-      ...one,
-      statuses: !was
-        ? [...one.statuses, { key, stage: key, word: fallback, actColour: actColour as FlowColour }]
-        : unlisted
-          ? one.statuses.filter((other) => other.key !== key)
-          : one.statuses.map((other) => (other.key === key ? coloured(other) : other)),
-    })),
-  };
-}
-
-/** A status's act set as typed (a language may be left empty: `sent` mends it); with both boxes empty the status names none. A stage's own status that is given an act is listed with `fallback`, credo's own word in both languages; where the act is taken off and nothing else of the company's is left on it, it is unlisted again. */
+/** A status's act set as typed (a language may be left empty: `sent` mends it); with both boxes empty the status names none. */
 export function setAct(
   kinds: FlowKinds,
   draft: FlowDraft,
@@ -397,26 +343,9 @@ export function setAct(
   act: { vi: string; en: string },
   fallback: { vi: string; en: string },
 ) {
-  const was = kindOf(draft.config, kind).statuses.find((one) => one.key === key);
-  const own = isOwn(kinds, kind, key);
   const blank = act.vi.trim() === '' && act.en.trim() === '';
-  if (!was && (!own || blank)) return draft;
-  const acted = (status: Status): Status => {
-    const { act: _was, ...rest } = status;
-    return blank ? rest : { ...rest, act };
-  };
-  const unlisted = blank && own && bare(was && acted(was), fallback);
-  return {
-    ...draft,
-    config: withKind(draft.config, kind, (one) => ({
-      ...one,
-      statuses: !was
-        ? [...one.statuses, { key, stage: key, word: fallback, act }]
-        : unlisted
-          ? one.statuses.filter((other) => other.key !== key)
-          : one.statuses.map((other) => (other.key === key ? acted(other) : other)),
-    })),
-  };
+  const acted = ({ act: _was, ...rest }: Status): Status => (blank ? rest : { ...rest, act });
+  return changeStatus(kinds, draft, kind, key, acted, fallback);
 }
 
 /** A status of the company's own taken away with its ways, its own rule and the rules that lead to it. A rule of a finished status that led to it is sent to its stage's own, which is how the removed one reads; where that leaves a status nothing reaches, `settled` gives it a way. */
