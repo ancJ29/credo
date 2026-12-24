@@ -46,10 +46,6 @@ import { NotThere } from '../../parts/NotThere';
 import { PageShell } from '../../parts/PageShell';
 import { useStatusWords } from '../../flow';
 
-/** What the page says of a try to close that was answered: nothing, a day closed, or a day that moved
- * under the page (another set of requests, or closed already); a failure that kept the cash is the save's. */
-type Answer = 'closed' | 'moved' | null;
-
 /** A driver's day where the company reconciles; elsewhere there is no such page, and its address goes to the day's notes list.
  * A close refused because the switch went off under the open app reads the settings again, and the list then says why. */
 export function DriverDayPage(page: PageProps) {
@@ -110,7 +106,9 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
   const [cash, setCash] = useState<number | ''>('');
   const [asking, setAsking] = useState(false);
   const { busy, outcome, run } = useSave<never>(page);
-  const [answer, setAnswer] = useState<Answer>(null);
+  /** A close answered that the day moved under the page (another set of requests, or closed already); a close that
+   * went through is said by the closed box, a failure that kept the cash by the save. */
+  const [moved, setMoved] = useState(false);
   const requests = copy.data?.records.map(({ record }) => record) ?? [];
   const words = useStatusWords(page);
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
@@ -142,7 +140,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
           );
 
   async function close(amount: number | undefined) {
-    setAnswer(null);
+    setMoved(false);
     const result = await run(() =>
       api
         .closeDay(day, driverId, closeRequestFor(figures, amount))
@@ -153,9 +151,9 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
     );
     setAsking(false);
     if (result === null) return;
-    // Either way the day is read again before it is said: Closed, or the figures as they now are.
+    // Either way the day is read again before anything is said: Closed, or the figures as they now are.
     await Promise.all([copy.check(), closedCopy.check()]);
-    setAnswer(result.kind === 'closed' ? 'closed' : 'moved');
+    setMoved(result.kind !== 'closed');
   }
 
   const closedWords =
@@ -265,15 +263,12 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
           {pulling}
           <CopyFailed failed={copy.checkFailed || closedCopy.checkFailed} />
           <MadeDays {...made.line} />
-          {answer === 'closed' && (
-            <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
-          )}
           {outcome !== null && (
             <FormMessage kind="error">
               {t(outcome.kind === 'forbidden' ? 'reconcile.forbidden' : 'reconcile.failed')}
             </FormMessage>
           )}
-          {answer === 'moved' && <FormMessage kind="warning">{t('reconcile.moved')}</FormMessage>}
+          {moved && <FormMessage kind="warning">{t('reconcile.moved')}</FormMessage>}
           <DayLayout
             side={
               <>

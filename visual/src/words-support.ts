@@ -217,7 +217,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
     `textbox "${w.reconcile.cash}" = "${moneyIn(w, 47_380_000)}" placeholder "${moneyIn(w, 0)}"`,
   // the button of the check exists only once Close the day was pressed
   'office-reconcile:reconcile-4-check': (w) => `button: ${w.reconcile.closeConfirm}`,
-  'office-reconcile:reconcile-5-closed': (w) => `status: ${w.reconcile.closedNow}`,
+  'office-reconcile:reconcile-5-closed': (w) => `status: ${w.reconcile.closedTitle}`,
   // the closed day's gap is a line of the driver's row, a link to the day
   'office-reconcile:reconcile-6-yesterday': (w) =>
     `link: ${w.reconcile.rowShort.replace('{{amount}}', moneyIn(w, 20_000))}`,

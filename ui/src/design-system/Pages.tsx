@@ -1190,7 +1190,6 @@ function ClosedDay() {
         card={{ words: `${words.people[0].name} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >
-        <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>
         <RecordSections editing={false}>
           <SectionCard
             fold

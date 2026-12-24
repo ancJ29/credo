@@ -350,7 +350,7 @@ describe('closing the day', () => {
       handedIn: 47_380_000,
       shown: 47_400_000,
     });
-    expect(await screen.findByText(words.reconcile.closedNow)).toBeTruthy();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
     const closed = await closedBox();
     expect(closed.textContent).toContain('EMP-0001 · Nguyễn Thị Lan');
     // the sum to collect, the cash handed in and the gap, as written
@@ -468,7 +468,7 @@ describe('a day that moved, a close that failed', () => {
       within(ask).queryByText(words.reconcile.cancelWarn.replace('{{count}}', '1')),
     ).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
-    expect(await screen.findByText(words.reconcile.closedNow)).toBeTruthy();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
     expect((await closedBox()).textContent).toContain(
       words.reconcile.byRoot.replace('{{name}}', 'root'),
     );

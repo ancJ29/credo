@@ -794,7 +794,6 @@ describe('Gallery', () => {
     expect(one.getByRole('button', { name: 'Keep open' })).toBeDefined();
     // 3. Closed: what it closed with, no ask and no cash field.
     const closed = figure('Closed');
-    expect(closed.getByRole('status').textContent).toContain('Reconciliation finalized');
     expect(closed.getByRole('heading', { level: 3, name: 'Reconciled & closed' })).toBeDefined();
     expect(closed.queryByRole('button')).toBeNull();
     expect(closed.queryByRole('textbox', { name: /Cash the driver remitted/ })).toBeNull();

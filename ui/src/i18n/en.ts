@@ -2174,7 +2174,6 @@ export const en = {
     closeConfirm: 'Finalize day',
     keepOpen: 'Keep open',
     tooLarge: 'Total exceeds the allowable transaction limit and cannot be closed.',
-    closedNow: 'Reconciliation finalized successfully.',
     closedTitle: 'Reconciled & closed',
     handedIn: 'Cash received',
     difference: 'Discrepancy',

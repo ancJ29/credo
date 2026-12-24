@@ -2156,7 +2156,7 @@ export const vi: Dictionary = {
     close: 'Chốt sổ ngày',
     closeText:
       'Sổ đã chốt là quyết toán cuối cùng: số tiền nộp và chênh lệch sẽ không thể chỉnh sửa.',
-    closeAsk: 'Xác nhận chốt sổ ngày cho {{name}}?',
+    closeAsk: 'Chốt sổ ngày cho {{name}}?',
     closeCash: 'Tiền mặt đã nộp: {{amount}}',
     closeGap: 'Chênh lệch: {{gap}}',
     closeWaiting:
@@ -2164,7 +2164,6 @@ export const vi: Dictionary = {
     closeConfirm: 'Chốt sổ',
     keepOpen: 'Giữ sổ mở',
     tooLarge: 'Tổng số tiền vượt quá hạn mức giao dịch trong ngày nên không thể chốt.',
-    closedNow: 'Đã chốt sổ ngày thành công.',
     closedTitle: 'Đã chốt sổ',
     handedIn: 'Tiền thực thu',
     difference: 'Chênh lệch',
