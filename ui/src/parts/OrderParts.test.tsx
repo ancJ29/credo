@@ -98,16 +98,19 @@ describe('the move panel', () => {
       />,
     );
 
-  it('offers its press only for another day, and a submit of the form on the day it has moves nothing', () => {
+  it('always draws its press, which waits for another day; a submit of the form on the day it has moves nothing', () => {
     const onMove = vi.fn();
+    const press = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit });
     const same = move('2026-11-10', onMove);
-    expect(screen.queryByRole('button', { name: words.moveDaySubmit })).toBeNull();
+    expect(press().disabled).toBe(true);
 
     fireEvent.submit(document.querySelector('form')!);
     expect(onMove).not.toHaveBeenCalled();
     same.unmount();
 
     move('2026-11-12', onMove);
+    expect(press().disabled).toBe(false);
     fireEvent.submit(document.querySelector('form')!);
     expect(onMove).toHaveBeenCalledExactlyOnceWith('2026-11-12');
   });
@@ -115,7 +118,9 @@ describe('the move panel', () => {
   it('holds an empty box for a day cleared, and tells the page the day is none when the box is emptied', async () => {
     const onDay = vi.fn();
     const cleared = move('', vi.fn(), onDay);
-    expect(screen.queryByRole('button', { name: words.moveDaySubmit })).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit }).disabled,
+    ).toBe(true);
     cleared.unmount();
 
     move('2026-11-12', vi.fn(), onDay);

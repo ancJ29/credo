@@ -1,5 +1,5 @@
 import type { CustomerDoc } from '@credo/shared';
-import { addDays, ATTEMPTS, customerIdOf } from '@credo/shared';
+import { addDays, ATTEMPTS, customerIdOf, PAGE_BEHIND } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -248,6 +248,19 @@ describe('a phone and an address added from the delivery', () => {
     expect(box(words.lists.columns.phone).value).toBe(PHONE);
     await user.click(form.getByRole('button', { name: words.parts.cancel }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a save refused because the page is too old says to reload', async () => {
+    rights();
+    record.extra = {};
+    open({}, (spied) =>
+      spied.saveCustomer.mockRejectedValue(new ApiError(412, true, null, PAGE_BEHIND)),
+    );
+    await fromMenu(words.contact.addBoth);
+    const form = await windowOf();
+    await user.type(box(words.lists.columns.phone), PHONE);
+    await user.click(form.getByRole('button', { name: words.parts.save }));
+    expect(await form.findByText(words.newVersion.failed)).toBeTruthy();
   });
 
   it('a save refused as forbidden says so', async () => {
@@ -511,6 +524,19 @@ describe('the place a delivery went to, kept for the customer', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: words.contact.keep })).toBeNull(),
     );
+  });
+
+  it('says to reload, in the window that keeps a place, where the page is too old to save', async () => {
+    rights();
+    record.extra = { phone: PHONE };
+    open({ phone: PHONE, address: PLACE }, (spied) =>
+      spied.saveCustomer.mockRejectedValue(new ApiError(412, true, null, PAGE_BEHIND)),
+    );
+
+    await press(words.contact.keep);
+    await user.click((await windowOf()).getByRole('button', { name: words.contact.keepSave }));
+
+    expect((await windowOf()).getByText(words.newVersion.failed)).toBeTruthy();
   });
 
   it('a customer with no main address takes the place as the main one, its link with it; a place with no link keeps none', async () => {
