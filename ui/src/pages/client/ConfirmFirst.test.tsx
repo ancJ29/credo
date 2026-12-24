@@ -15,6 +15,8 @@ import { DICTIONARIES } from '../../i18n';
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const LAN = 'EMP-0001';
+/** What a confirm with nobody chosen says: the step the order reached, in the company's word. */
+const reached = (word: string) => words.orders.done.confirmedAlone.replace('{{step}}', word);
 const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const product = DEMO_PRODUCTS.find(({ id }) => id === draft.lines[0].productId)!;
 /** One person who can deliver, so that the window that gives the order holds her name already. */
@@ -45,7 +47,7 @@ describe('a company that confirms first, on a phone', () => {
     // a draft offers the one press, never the driver and the day
     expect(screen.queryByRole('button', { name: words.orders.confirm })).toBeNull();
     await user.click(await screen.findByRole('button', { name: words.orders.confirmAlone }));
-    expect(await screen.findByText(words.orders.done.confirmedAlone)).toBeTruthy();
+    expect(await screen.findByText(reached('Chờ kho'))).toBeTruthy();
     expect(Object.keys(drawn.api.confirmOrder.mock.calls[0][1])).toEqual(['version']);
     expect(screen.getAllByText('Chờ kho').length).toBeGreaterThan(0);
     expect((await screen.findAllByText(words.orders.notGiven)).length).toBeGreaterThan(0);
@@ -94,7 +96,7 @@ describe('an order held with no delivery says how long', () => {
       override: onlyTung,
     });
     await user.click(await screen.findByRole('button', { name: words.orders.confirmAlone }));
-    await screen.findByText(words.orders.done.confirmedAlone);
+    await screen.findByText(reached('Chờ kho'));
     // confirmed on the data set's day: held 3 days on the 7th, and not on the 6th
     expect(await screen.findByText(words.orders.heldDays.replace('{{count}}', '3'))).toBeTruthy();
   });
@@ -133,7 +135,7 @@ describe('a company that sets nothing, from 768', () => {
 
     // the draft's one press confirms at once, asking neither a driver nor a day
     await user.click(await screen.findByRole('button', { name: 'Mới' }));
-    expect(await screen.findByText(words.orders.done.confirmedAlone)).toBeTruthy();
+    expect(await screen.findByText(reached('Mới'))).toBeTruthy();
     expect(Object.keys(drawn.api.confirmOrder.mock.calls[0][1])).toEqual(['version']);
     await waitFor(() => expect(status()).toBe('Mới'));
     expect(screen.queryByRole('combobox', { name: words.orders.driver })).toBeNull();

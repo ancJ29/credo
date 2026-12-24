@@ -1837,7 +1837,7 @@ export const en = {
     notGiven: 'No one to deliver it and no day yet.',
     heldDays: 'Held {{count}} days',
     done: {
-      confirmedAlone: 'Order confirmed. Choose who delivers and the day once the goods are ready.',
+      confirmedAlone: 'The order moved to {{step}}.',
       saved: 'Order saved.',
       given: 'Delivery note {{number}} created.',
       sent: 'Re-dispatched. Delivery note {{number}} created.',

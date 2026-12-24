@@ -97,7 +97,10 @@ function useLines(page: PageProps) {
                       : 'history.order.given',
                     { name: act.to },
                   )
-                : act.day !== undefined && act.action === 'delivery.day'
+                : act.action === 'order.confirm' && act.to === undefined
+                  ? // confirmed with nobody given: the step it reached, in the company's word
+                    t('history.order.movedTo', { word: said('order', 'confirmed') })
+                  : act.day !== undefined && act.action === 'delivery.day'
                   ? t('history.order.moved', { day: shownDay(act.day, language) })
                   : act.urgent !== undefined && act.action === 'order.urgent'
                     ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
