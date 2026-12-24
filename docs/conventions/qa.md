@@ -148,7 +148,7 @@ The map of walks. A dash is a part of the day not built yet.
    several worktrees running at once, load is the normal case. *Rejected:* a retry setting,
    which greens the real red too; a longer timeout, which hides the cause.
    No test waits a fixed time, for an end or to hold a call open; a test of "nothing more happens" holds the clock past the latest moment; a stand-in holds a call on a promise the test releases; a poll of a real process goes through the package's one `until`. A lint refuses a `setTimeout` inside a `new Promise` in a test file. A wait inside a test is shorter than the test's limit, so that the red names what was not found (`ui/tests/wait.ts`'s `SLOW`, and a lint refuses a typed wait at the limit or past it in a UI test).
-   A package's limit is its own (`ui` 20 s, `scripts` 120 s, `visual` 240 s; `vitest.config.ts` says each), and a sweep states its own beside its measured time. A test or a job past half its limit is a finding and its cause is found (`scripts/src/shard-times.json` holds each file's time, written by `pnpm times`, which runs at Friday's close); a limit is never raised to fit.
+   A package's limit is its own (`ui` 20 s, `scripts` 120 s, `visual` 240 s; `vitest.config.ts` says each), and a sweep states its own beside its measured time. A test or a job past half its limit is a finding and its cause is found (`scripts/src/shard-times.json` holds each file's time, written by `pnpm --filter @credo/scripts run times`, which runs at Friday's close); a limit is never raised to fit.
 
    **Run what can change a conclusion:** nothing for a read-only task; while iterating, whatever
    answers the session's question (a typecheck, one test), which is not the gate and is never
