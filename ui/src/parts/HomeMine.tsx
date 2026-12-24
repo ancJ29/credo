@@ -121,7 +121,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
                 : t('home.left', { n: left })}
             </Text>
           )}
-          <SectionCard title={next.customer.name}>
+          <SectionCard title={next.customer.name} asWritten>
             <FilledCustomer page={page} customer={next.customer}>
               {(customer) => (
                 <>

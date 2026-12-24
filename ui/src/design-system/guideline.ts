@@ -1226,6 +1226,11 @@ export const GUIDELINE: {
           line: 'The icon of the section, never its size; a section may have none.',
         },
         { prop: 'title', is: 'content', line: 'The section’s title.' },
+        {
+          prop: 'asWritten',
+          is: 'meaning',
+          line: 'Whether the title is a record’s own name: it is then drawn as written, never in capitals.',
+        },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
           prop: 'record',
