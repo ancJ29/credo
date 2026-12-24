@@ -1230,8 +1230,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.shown' }],
         },
         sentence: {
-          en: 'Which of its ten Settings sections a company’s root may set, in the same four groups as the company’s page (two columns on a computer, one on a phone), each ticked or not; credo sees them all',
-          vi: 'Mười mục trong Cài đặt mà tài khoản root của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty (hai cột trên máy tính, một cột trên điện thoại), mỗi mục có chọn hoặc không; Credo thấy tất cả',
+          en: 'Which of its eleven Settings sections a company’s root may set, in the same four groups as the company’s page (two columns on a computer, one on a phone), each ticked or not; credo sees them all',
+          vi: 'Mười một mục trong Cài đặt mà tài khoản root của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty (hai cột trên máy tính, một cột trên điện thoại), mỗi mục có chọn hoặc không; Credo thấy tất cả',
         },
         question: 'Would you know unticking a group hides it from the company and not from credo?',
       },
