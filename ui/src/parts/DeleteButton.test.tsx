@@ -9,12 +9,13 @@ import { DeleteButton } from './DeleteButton';
 const words = DICTIONARIES.en.setup;
 
 describe('DeleteButton', () => {
-  it('on a PC deletes at once, drawn as a danger', async () => {
+  it('on a PC deletes at once, its words red and unfilled', async () => {
     const onDelete = vi.fn();
     draw(<DeleteButton name="Kho" label="Delete Kho" onDelete={onDelete} />);
 
     const button = screen.getByRole('button', { name: 'Delete Kho' });
-    expect(button.getAttribute('data-meaning')).toBe('danger');
+    expect(button.getAttribute('data-meaning')).toBe('quietDanger');
+    expect(button.getAttribute('data-variant')).toBe('subtle');
     await userEvent.click(button);
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
@@ -59,7 +60,7 @@ describe('DeleteButton', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('is a plain button, not the danger’s red, where what goes is an option or a row not saved yet', async () => {
+  it('is a plain button, no red words, where what goes is an option or a row not saved yet', async () => {
     const onDelete = vi.fn();
     draw(<DeleteButton name="Kho" label="Delete Kho" plain onDelete={onDelete} />);
 

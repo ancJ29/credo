@@ -8,7 +8,7 @@ import { type OperatorPageProps } from '../../page';
 import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE } from '../../design-system/tokens';
+import { TYPE, WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -26,7 +26,8 @@ const PROBLEM = {
 /**
  * Adding an operator, at `/operator/operators/new`: a name, then a fresh touch of the operator's own
  * passkey, then the join link shown once to copy and send. The link is held in this page's state
- * alone, so a reload or a step away loses it. A name already there is refused and the name stays.
+ * alone, so a reload or a step away loses it. A name already there is refused and the name stays. The page keeps the
+ * forms' column, as the new company's does, never the page's width.
  */
 export function AddOperatorPage({
   api,
@@ -72,54 +73,58 @@ export function AddOperatorPage({
 
   return made ? (
     <PageShell title={t('team.addedTitle')} back={list} status="ready">
-      <FormMessage kind="success">{t('team.addedIntro', { name: made.name })}</FormMessage>
-      <Box data-open-form>
-        <CopyText
-          value={made.link}
-          label={t('operator.copy')}
-          about={t('team.link')}
-          field={t('team.link')}
-        />
-      </Box>
-      <ActionRow>
-        <ActionButton meaning="main" to="/operator/operators">
-          {t('team.back')}
-        </ActionButton>
-        <ActionButton meaning="other" onClick={() => setMade(null)}>
-          {t('team.another')}
-        </ActionButton>
-      </ActionRow>
+      <Stack gap="lg" maw={WIDTHS.column}>
+        <FormMessage kind="success">{t('team.addedIntro', { name: made.name })}</FormMessage>
+        <Box data-open-form>
+          <CopyText
+            value={made.link}
+            label={t('operator.copy')}
+            about={t('team.link')}
+            field={t('team.link')}
+          />
+        </Box>
+        <ActionRow>
+          <ActionButton meaning="main" to="/operator/operators">
+            {t('team.back')}
+          </ActionButton>
+          <ActionButton meaning="other" onClick={() => setMade(null)}>
+            {t('team.another')}
+          </ActionButton>
+        </ActionRow>
+      </Stack>
     </PageShell>
   ) : (
     <PageShell title={t('team.newTitle')} back={list} status="ready">
-      {problem !== null && (
-        <FormMessage kind={problem === 'taken' ? 'warning' : 'error'}>
-          {t(PROBLEM[problem])}
-        </FormMessage>
-      )}
-      <form onSubmit={submit}>
-        <Panel>
-          <Stack gap="lg">
-            <TextInput
-              label={t('team.nameLabel')}
-              autoComplete="off"
-              required
-              error={problem === 'invalid' || problem === 'taken'}
-              value={name}
-              onChange={(event) => setName(event.currentTarget.value)}
-            />
-            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
-            <ActionRow>
-              <ActionButton meaning="other" to="/operator/operators">
-                {t('parts.cancel')}
-              </ActionButton>
-              <ActionButton meaning="main" submit busy={busy}>
-                {t('team.make')}
-              </ActionButton>
-            </ActionRow>
-          </Stack>
-        </Panel>
-      </form>
+      <Stack gap="lg" maw={WIDTHS.column}>
+        {problem !== null && (
+          <FormMessage kind={problem === 'taken' ? 'warning' : 'error'}>
+            {t(PROBLEM[problem])}
+          </FormMessage>
+        )}
+        <form onSubmit={submit}>
+          <Panel>
+            <Stack gap="lg">
+              <TextInput
+                label={t('team.nameLabel')}
+                autoComplete="off"
+                required
+                error={problem === 'invalid' || problem === 'taken'}
+                value={name}
+                onChange={(event) => setName(event.currentTarget.value)}
+              />
+              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
+              <ActionRow>
+                <ActionButton meaning="other" to="/operator/operators">
+                  {t('parts.cancel')}
+                </ActionButton>
+                <ActionButton meaning="main" submit busy={busy}>
+                  {t('team.make')}
+                </ActionButton>
+              </ActionRow>
+            </Stack>
+          </Panel>
+        </form>
+      </Stack>
     </PageShell>
   );
 }

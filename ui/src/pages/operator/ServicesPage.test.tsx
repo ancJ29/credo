@@ -17,7 +17,7 @@ const checked = (time: string) => words.services.checkedAt.replace('{{time}}', t
 const open = (options: Parameters<typeof openApp>[1] = {}) =>
   openApp('/operator/services', { operator: true, ...options });
 
-/** The framed block of one service, found by its name. */
+/** The row of one service, found by its name. */
 const card = async (name: string) =>
   within(await screen.findByLabelText(name, { selector: 'div' }));
 
@@ -48,7 +48,7 @@ afterEach(() => {
   inView(true);
 });
 
-/** A service that answers says nothing of its state: the banner above says all is well, and a card names a state only when it is not normal. */
+/** A service that answers says nothing of its state: the banner above says all is well, and a row names a state only when it is not normal. */
 const noState = (service: Awaited<ReturnType<typeof card>>) =>
   service.queryByText(words.services.silent) === null &&
   service.queryByText(words.services.unseen) === null;
@@ -205,7 +205,8 @@ describe('the services status', () => {
     atWidth('rows');
     const { api } = open();
     await screen.findByRole('status');
-    expect(screen.getByRole('button', { name: words.services.checkNow })).toBeTruthy();
+    // an icon alone, named by the words
+    expect(screen.getByRole('button', { name: words.services.checkNow }).textContent).toBe('');
 
     fireEvent.touchStart(document, { touches: [{ clientY: 100 }] });
     fireEvent.touchMove(document, { touches: [{ clientY: 300 }] });

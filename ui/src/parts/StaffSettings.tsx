@@ -382,12 +382,16 @@ export function StaffForm({
             </SettingsSection>
           )}
           {credoLine && (
-            <SettingsSection title={t('setup.extraTitle')} split>
-              <FormMessage kind="info" standing>
+            <SettingsSection
+              title={t('setup.extraTitle')}
+              split
+              fold={{ line: on.length > 0 ? on.join(' · ') : t('setup.switchesNone') }}
+            >
+              <Text size="sm">
                 {on.length > 0
                   ? t('setup.switchesOn', { items: on.join(', ') })
                   : t('setup.switchesNone')}
-              </FormMessage>
+              </Text>
             </SettingsSection>
           )}
           <SettingsSection
@@ -506,7 +510,7 @@ const countOfPeople = (people: EmployeeDoc[] | null): CountOf | null =>
             (kind === 'departments' ? doc.employee.department : doc.employee.position)?.id === id,
         ).length;
 
-/** The root's page for what the company records of its people, in Settings: credo's switches in one line, departments and positions with the people in each, the company's own fields, the sign-in ways and the numbering. It keeps its own record and saves on its own version; an outcome that is not "saved" keeps what was typed. */
+/** The root's page for what the company records of its people, in Settings: credo's switches in one plain sentence (on a phone a closed fold, its line the names that are on), departments and positions with the people in each, the company's own fields, the sign-in ways and the numbering. It keeps its own record and saves on its own version; an outcome that is not "saved" keeps what was typed. */
 export function StaffSettings(page: PageProps) {
   const { api } = page;
   const { t } = useTranslation();
