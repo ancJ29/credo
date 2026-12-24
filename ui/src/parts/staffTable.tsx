@@ -137,15 +137,13 @@ export function staffTable({
             oneLine: true,
             // The department and the position are read by every search.
             words: () => [],
-            cell: (person: Employee) => {
-              const unit = unitOf(person, setup, person.archived);
-              // The owner has no department until she is given one: her cell is a dash.
-              return person.owner === true && !unit.department && !unit.position ? (
-                '—'
-              ) : (
-                <UnitWords {...unit} />
-              );
-            },
+            // A missing department is said in words, the owner's too: a cell has nothing else to say for her.
+            cell: (person: Employee) => (
+              <UnitWords
+                {...unitOf(person, setup, person.archived)}
+                noneHidden={setup.departments.length === 0}
+              />
+            ),
           },
         ]
       : []),

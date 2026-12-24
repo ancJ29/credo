@@ -184,13 +184,13 @@ describe('the staff table’s columns, declared once', () => {
     expect(cellOf('field-contract', person('EMP-0004'))).toBe('—');
   });
 
-  it('the department cell is the words of the unit, and a dash for the company’s owner who has none', () => {
+  it('the department cell is the words of the unit, and the words for none where a person has no department', () => {
     const lan = person('EMP-0001');
     draw(<>{cellOf('unit', lan, 'vi') as never}</>);
     expect(screen.getByText('Văn phòng')).toBeTruthy();
     expect(screen.getByText('Quản lý')).toBeTruthy();
-    expect(cellOf('unit', { ...lan, owner: true, department: null, position: null })).toBe('—');
-    expect(cellOf('unit', { ...lan, owner: true, department: null })).not.toBe('—');
+    draw(<>{cellOf('unit', { ...lan, owner: true, department: null, position: null }) as never}</>);
+    expect(screen.getByText(DICTIONARIES.en.staff.noDepartment)).toBeTruthy();
     expect(DICTIONARIES.vi.staff.colDepartmentPosition).toBeTruthy();
   });
 
