@@ -1,6 +1,7 @@
 import { filedKindOf } from './ids';
 import { type Order, paymentShown, paymentStateOf } from './orders';
 import { can, type PermissionLayer } from './permissions';
+import { type Plain, walked, without } from './walked';
 
 /**
  * What a person is sent of the money in a company's records: every price, amount and total (`prices`,
@@ -34,19 +35,6 @@ export function heldTagFor(held: string, sight: PriceSight): string | null {
   if (rest.length > 0) return null;
   if (sight === 'prices') return mark === undefined ? tag : null;
   return mark === PRICE_MARKS[sight] ? tag : null;
-}
-
-type Plain = Record<string, unknown>;
-const isPlain = (value: unknown): value is Plain =>
-  typeof value === 'object' &&
-  value !== null &&
-  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
-
-/** A copy of `value` without the keys named. */
-function without<T extends Plain>(value: T, keys: readonly string[]): T {
-  const left = { ...value };
-  for (const key of keys) delete left[key];
-  return left;
 }
 
 /** The lines of a record that holds some, each without its price and amount. */
@@ -86,14 +74,6 @@ function bare(record: Plain, sight: PriceSight): Plain {
   return record;
 }
 
-function walked(value: unknown, sight: PriceSight): unknown {
-  if (Array.isArray(value)) return value.map((one) => walked(one, sight));
-  if (!isPlain(value)) return value;
-  return Object.fromEntries(
-    Object.entries(bare(value, sight)).map(([key, one]) => [key, walked(one, sight)]),
-  );
-}
-
 /**
  * What a person of this sight is sent of `value`: every product, order, delivery and closed day in it (however
  * deep, in a copy, a write's answer or a conflict's current record) without the money their sight does not
@@ -103,5 +83,5 @@ function walked(value: unknown, sight: PriceSight): unknown {
  * `value` itself; for any other it is copied, never changed.
  */
 export function withheldFrom<T>(value: T, sight: PriceSight): T {
-  return sight === 'prices' ? value : (walked(value, sight) as T);
+  return sight === 'prices' ? value : (walked(value, (record) => bare(record, sight)) as T);
 }

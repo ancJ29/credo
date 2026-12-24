@@ -30,6 +30,7 @@ export * from './status-colours';
 export * from './permissions';
 export * from './phone';
 export * from './copy-rights';
+export * from './personal';
 export * from './prices';
 export * from './photo';
 export * from './reconciliations';
