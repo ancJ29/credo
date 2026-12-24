@@ -230,9 +230,9 @@ describe('the driver’s home', () => {
     expect(screen.queryByText(words.orders.new)).toBeNull();
     expect(screen.queryByText(words.home.draft)).toBeNull();
     expect(screen.queryByText('Đặng Hoài Nam')).toBeNull();
-    const delivered = (
-      await screen.findByText(new RegExp(`${words.home.delivered} · 1`))
-    ).closest('button')!;
+    const delivered = (await screen.findByText(new RegExp(`${words.home.delivered} · 1`))).closest(
+      'button',
+    )!;
     await userEvent.click(delivered);
     expect(
       await screen.findByRole('heading', { level: 2, name: words.nav.myDeliveries }),

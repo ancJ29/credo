@@ -322,17 +322,17 @@ describe('My deliveries', () => {
   });
 
   it('from 768 draws the days’ radios in a popover under the button, and on a phone in the sheet', async () => {
-    for (const width of ['pc', 'phone'] as const) {
+    for (const width of ['wide', 'phone'] as const) {
       atWidth(width);
       const drawn = openApp('/my-deliveries', { as: TUNG });
       await cardsOn();
       const button = screen.getByRole('button', {
         name: words.myDeliveries.filterDay.replace('{{day}}', words.myDeliveries.allDays),
       });
-      expect(button.getAttribute('aria-expanded')).toBe(width === 'pc' ? 'false' : null);
+      expect(button.getAttribute('aria-expanded')).toBe(width === 'wide' ? 'false' : null);
       await userEvent.click(button);
       const radio = await screen.findByRole('radio', { name: words.orders.dayToday });
-      expect(radio.closest('.mantine-Drawer-content') === null).toBe(width === 'pc');
+      expect(radio.closest('.mantine-Drawer-content') === null).toBe(width === 'wide');
       await userEvent.click(radio);
       await waitFor(() =>
         expect(screen.queryByRole('radio', { name: words.orders.dayToday })).toBeNull(),
@@ -347,6 +347,7 @@ describe('My deliveries', () => {
   });
 
   it('closes the filter sheet without choosing, and keeps every day', async () => {
+    atWidth('phone');
     openApp('/my-deliveries', { as: TUNG });
     await cardsOn();
     const open = () =>
