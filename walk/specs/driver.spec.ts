@@ -242,7 +242,7 @@ async function walk(page: Page, language: Language, width: number) {
     // the driver's page heads itself as the office's note page does: "Phiếu giao <number>"
     await expect(
       page.getByRole('heading', {
-        name: words.orders.requestHead.replace('{{number}}', waiting.number),
+        name: words.orders.requestTitle.replace('{{number}}', waiting.number),
         exact: true,
       }),
     ).toBeVisible();

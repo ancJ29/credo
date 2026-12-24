@@ -330,7 +330,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         </NotThere>
       ) : (
         <PageShell
-          title={t('orders.requestHead', { number: request.number })}
+          title={t('orders.requestTitle', { number: request.number })}
           back={{ href: deliveriesBack(page.lists, request.day), children: t('reconcile.back') }}
           card={{ parent: t('nav.short.deliveries') }}
           // The page draws its own head, inside its columns; the shell keeps the floating back and the dock.

@@ -1829,7 +1829,6 @@ export const vi: Dictionary = {
       reopened: 'Đã chuyển đơn về nháp.',
     },
     requestTitle: 'Phiếu giao hàng {{number}}',
-    requestHead: 'Phiếu giao {{number}}',
     menuCopy: 'Sao chép số phiếu',
     menuCall: 'Gọi tài xế',
     lineDriver: 'Tài xế {{name}}',

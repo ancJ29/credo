@@ -1841,7 +1841,6 @@ export const en = {
       reopened: 'The order is a draft again.',
     },
     requestTitle: 'Delivery note {{number}}',
-    requestHead: 'Delivery note {{number}}',
     menuCopy: 'Copy note number',
     menuCall: 'Call the driver',
     lineDriver: 'Driver {{name}}',

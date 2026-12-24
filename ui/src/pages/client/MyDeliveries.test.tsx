@@ -446,7 +446,7 @@ describe('a request’s address', () => {
 
 /** The page's head: "Delivery note <number>", whole, as its heading. */
 const numbered = (number: string) =>
-  screen.findByRole('heading', { name: words.orders.requestHead.replace('{{number}}', number) });
+  screen.findByRole('heading', { name: words.orders.requestTitle.replace('{{number}}', number) });
 /** The goods of the page: a row a line, its name with its code, then the quantity and the unit. */
 const goodsRows = () =>
   [

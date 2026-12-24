@@ -316,7 +316,7 @@ describe('a delivery request opened', () => {
         }),
     });
     expect(
-      await heading(wordsVi.orders.requestHead.replace('{{number}}', waiting.number)),
+      await heading(wordsVi.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeTruthy();
     expect(
       screen.queryByRole('heading', { level: 3, name: wordsVi.orders.cancelRequest }),
@@ -545,7 +545,7 @@ describe('a delivered request', () => {
       },
     });
 
-    await heading(words.orders.requestHead.replace('{{number}}', delivered.number));
+    await heading(words.orders.requestTitle.replace('{{number}}', delivered.number));
     expect((await screen.findByRole('alert')).textContent).toContain(words.common.loadFailed);
     await userEvent.click(screen.getByRole('button', { name: words.common.retry }));
     expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
