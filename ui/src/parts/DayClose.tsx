@@ -174,7 +174,7 @@ export function MoneyCard({
 /** One request of a card of the close: its customer over its number, and what stands at the right (the sum, or the badge); the row opens the delivery note. */
 export type NoteRow = { key: string; name: string; number: string; to: string; right: ReactNode };
 
-/** A card of delivery notes: a head with its count (and a grey word at the right, the red line under it where it has one) and a row each, 56 high at least. */
+/** A card of delivery notes: a head with its count (and a grey word at the right, the red line under it where it has one) and a row each, never lower than its least height. */
 export function NoteCard({
   title,
   aside,
@@ -268,7 +268,7 @@ export function DayBar({
   );
 }
 
-/** The close's press under the money card, from 768. */
+/** The close's press under the money card, from a tablet up. */
 export function DayPress({
   off,
   onClose,
@@ -285,7 +285,7 @@ export function DayPress({
   );
 }
 
-/** The close's confirm: a bottom sheet on a phone, a centred window from 768 (`Dialog`); it opens with nothing of its own pressed ("Chốt sổ" is never the one in focus). It says the two sums and the gap in its colours, the note of the waiting notes that will be cancelled, and the two presses. */
+/** The close's confirm: a bottom sheet on a phone, a centred window from a tablet up (`Dialog`); it opens with nothing of its own pressed ("Chốt sổ" is never the one in focus). It says the two sums and the gap in its colours, the note of the waiting notes that will be cancelled, and the two presses. */
 export function DayConfirm({
   opened,
   onClose,
@@ -352,7 +352,7 @@ export function DayConfirm({
   );
 }
 
-/** The page's two columns from 768 (the money card and the close at the left, held in view; the lists at the right), one column on a phone. */
+/** The page's two columns from a tablet up (the money card and the close at the left, held in view; the lists at the right), one column on a phone. */
 export function DayLayout({ side, main }: { side: ReactNode; main: ReactNode }) {
   return (
     <div className={classes.page}>

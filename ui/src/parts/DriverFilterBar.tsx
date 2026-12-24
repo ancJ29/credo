@@ -9,7 +9,7 @@ import { useIconSizes } from '../iconSizes';
 import { usePhone } from '../usePhone';
 import classes from './DriverFilterBar.module.css';
 
-/** The two filters of a waiting tab on the driver's list: "Lọc · <day>" opening the delivery day as radios (every day, late, today, tomorrow, later), in the app's sheet on a phone and in a popover under the button from 768, and "Chỉ gấp", a toggle of the urgent alone (an amber bolt; on, an amber ground and edge). */
+/** The two filters of a waiting tab on the driver's list: "Lọc · <day>" opening the delivery day as radios (every day, late, today, tomorrow, later), in the app's sheet on a phone and in a popover under the button from a tablet up, and "Chỉ gấp", a toggle of the urgent alone (an amber bolt; on, an amber ground and edge). */
 export function DriverFilterBar({
   filter,
   onChange,
