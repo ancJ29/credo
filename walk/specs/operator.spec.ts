@@ -220,6 +220,9 @@ async function walk(page: Page, language: Language, width: number) {
   // 22. A company's settings file: the download is named for the company and reads back as its settings,
   // byte for byte; below the PC's width the import is a one-line note.
   await open(page, language, { path: '/operator/clients/demo/settings-file', operator: true });
+  // on a phone both sections are closed folds
+  await unfold(page, words.settings.file.copyTitle);
+  await unfold(page, words.settings.file.importTitle);
   const download = page.waitForEvent('download');
   await press(words.settings.file.download);
   const file = await download;

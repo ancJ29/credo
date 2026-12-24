@@ -58,6 +58,7 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
             saving={write.busy}
             outcome={outcome}
             taken={taken}
+            folds={kind === 'deliveries' && page.staffSetupShown !== false}
             onSave={(setup) => void save(setup, doc.version)}
             onRefused={setSaid}
             onReload={() => {

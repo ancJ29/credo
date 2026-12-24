@@ -4,6 +4,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../tests/open';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { withTicks } from './DeliveryDrivers';
 
@@ -38,6 +39,30 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       expect(screen.queryByText(words.drivers.everybody)).toBeNull();
       expect(screen.queryByRole('button', { name: words.drivers.save })).toBeNull();
       expect(screen.getByText(named('Võ Thanh Tùng, Đặng Hoài Nam'))).toBeTruthy();
+    },
+  );
+
+  it(
+    'on a phone folds the codes and the drivers, each with what it holds, and a save opens on what it came to',
+    SLOW,
+    async () => {
+      atWidth('phone');
+      openApp(PATH, company);
+      const drivers = await screen.findByRole('button', { name: words.drivers.title });
+      const code = screen.getByRole('button', { name: words.documents.deliveriesTitle });
+      expect(document.body.textContent).toMatch(/GH-\d{6}-001/);
+      expect(drivers.textContent).toContain('Giao hàng');
+      expect(code.getAttribute('aria-expanded')).toBe('false');
+      expect(drivers.getAttribute('aria-expanded')).toBe('false');
+
+      await user.click(drivers);
+      await user.click(await box('Giao hàng'));
+      await user.click(save());
+
+      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: words.drivers.title }).getAttribute('aria-expanded'),
+      ).toBe('true');
     },
   );
 

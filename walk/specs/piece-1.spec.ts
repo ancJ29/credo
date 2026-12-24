@@ -323,6 +323,7 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(page.getByText(documentExample(words, 'DH-'))).toBeVisible();
   await at('25-settings-orders');
   await openGroup(page, words, width, 'deliveries');
+  await unfold(page, words.documents.deliveriesTitle);
   await expect(page.getByText(documentExample(words, 'GH-'))).toBeVisible();
   await at('31-settings-deliveries');
 

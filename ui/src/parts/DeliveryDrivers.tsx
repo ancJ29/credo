@@ -93,6 +93,12 @@ export function DriversForm({ setup, people, saving, outcome, onSave, onReload }
   );
 
   const drivers = people ? driversOf(setup, people) : [];
+  /** The fold's grey line: the departments ticked. */
+  const ticked = setup.departments.filter(({ id }) => ticks[id]).map(({ name }) => name);
+  const line =
+    setup.departments.length === 0
+      ? t('setup.none')
+      : ticked.join(', ') || t('settings.prices.unset');
   /** The people the right gives through a position or their own rights, outside the departments ticked (the
    * owner is always one, and is not counted). Once a department is ticked a person with no department is no
    * driver, so none is counted. */
@@ -113,7 +119,12 @@ export function DriversForm({ setup, people, saving, outcome, onSave, onReload }
 
   return (
     <form onSubmit={submit} noValidate>
-      <SettingsSection title={t('drivers.title')} split>
+      <SettingsSection
+        title={t('drivers.title')}
+        split
+        // A save draws the form anew (its version): what it came to is inside, so the fold opens on it.
+        fold={{ line, opens: outcome !== null }}
+      >
         <Stack gap="sm">
           <SaveMessage
             outcome={outcome}

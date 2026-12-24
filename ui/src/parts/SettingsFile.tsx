@@ -509,7 +509,11 @@ export function SettingsFile({
     saveAs(new Blob([text], { type: 'application/json' }), settingsFileName(code));
   return (
     <Stack gap="lg" className={classes.sections}>
-      <SettingsSection split title={t('settings.file.copyTitle')}>
+      <SettingsSection
+        split
+        title={t('settings.file.copyTitle')}
+        fold={{ line: settingsFileName(code) }}
+      >
         <Box maw={WIDTHS.field}>
           <ActionRow>
             <ActionButton meaning="other" onClick={download}>
@@ -523,7 +527,11 @@ export function SettingsFile({
           </ActionRow>
         </Box>
       </SettingsSection>
-      <SettingsSection split title={t('settings.file.importTitle')}>
+      <SettingsSection
+        split
+        title={t('settings.file.importTitle')}
+        fold={{ line: t('settings.file.field') }}
+      >
         <Stack gap="md">
           {/* It says how an import replaces things, so it stands only where the import box does. */}
           <Text
