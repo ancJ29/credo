@@ -14,15 +14,14 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { entryOf, guarded, right, whoOf } from '../guard';
+import { entryOf, guarded, right } from '../guard';
 import { readSettingOn } from '../records/config';
 import { actorOf } from '../records/actor';
 import { findFiled, listOf } from '../records/filed';
-import { readFlow } from '../records/flow';
-import { flowAct, stampOf } from '../records/flow-act';
 import { PRODUCT_LIST } from '../records/lists';
 import { stockParts } from '../records/stock';
-import { changeAll, movedOf, mustFind, part, readWhole } from '../records/whole';
+import { changeAll, mustFind, part, readWhole } from '../records/whole';
+import { pressOrder } from './press-order';
 import { filedIdOf, type Deps } from './request';
 
 /** Goods that come back from an order: received in the warehouse, or returned by the customer (`order-status.ts`
@@ -39,17 +38,12 @@ export function registerOrderReturnRoutes(
     orderRoutes.receivedBack(':id'),
     guarded(right('products.canEdit'), { audit: 'order.received-back', target: ':id' }),
     async (request) => {
-      const entry = entryOf(request);
       const body = parse(receivedBackRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
-      const link = held.record.request;
-      const act = flowAct(
-        await readFlow(request.storage),
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
+      return pressOrder(
+        request,
+        held.record,
         (lookup) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           if (found.record.returning !== true) {
@@ -60,15 +54,8 @@ export function registerOrderReturnRoutes(
           const { returning: _back, ...next } = found.record;
           return [{ kind: 'order', id, touch: next }];
         },
-        stampOf(whoOf(request), now(), dateNow()),
+        { now, dateNow },
       );
-      const done = await changeAll(request, act.parts, act.fresh);
-      entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
     },
   );
 

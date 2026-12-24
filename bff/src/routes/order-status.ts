@@ -27,8 +27,6 @@ import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { readSettingOn } from '../records/config';
 import { findFiled, listOf } from '../records/filed';
-import { readFlow } from '../records/flow';
-import { flowAct, stampOf } from '../records/flow-act';
 import { PRODUCT_LIST } from '../records/lists';
 import {
   change,
@@ -40,6 +38,7 @@ import {
   saveOver,
   type Step,
 } from '../records/whole';
+import { pressOrder } from './press-order';
 import { filedIdOf, type Deps } from './request';
 
 /** The acts that move or mark an order once it is added (a status, back to draft, a correction and the like), beside the
@@ -57,19 +56,13 @@ export function registerOrderStatusRoutes(
     orderRoutes.status(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.status', target: ':id' }),
     async (request) => {
-      const entry = entryOf(request);
       const body = parse(moveStatusRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
-      const flow = await readFlow(request.storage);
-      const link = held.record.request;
-      const act = flowAct(
-        flow,
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
-        (lookup) => {
+      return pressOrder(
+        request,
+        held.record,
+        (lookup, flow) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           if (found.v !== body.version) {
             if (statusOf(FLOW_KINDS, flow, 'order', found.record) === body.status) return [];
@@ -77,15 +70,8 @@ export function registerOrderStatusRoutes(
           }
           return [{ kind: 'order', id, move: body.status }];
         },
-        stampOf(whoOf(request), now(), dateNow()),
+        { now, dateNow },
       );
-      const done = await changeAll(request, act.parts, act.fresh);
-      entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
     },
   );
 
@@ -97,17 +83,12 @@ export function registerOrderStatusRoutes(
     orderRoutes.reopen(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.reopen', target: ':id' }),
     async (request) => {
-      const entry = entryOf(request);
       const body = parse(reopenOrderRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
-      const link = held.record.request;
-      const act = flowAct(
-        await readFlow(request.storage),
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
+      return pressOrder(
+        request,
+        held.record,
         (lookup) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           if (found.v !== body.version) {
@@ -132,15 +113,8 @@ export function registerOrderStatusRoutes(
             },
           ];
         },
-        stampOf(whoOf(request), now(), dateNow()),
+        { now, dateNow },
       );
-      const done = await changeAll(request, act.parts, act.fresh);
-      entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
     },
   );
 
@@ -153,7 +127,6 @@ export function registerOrderStatusRoutes(
     orderRoutes.correct(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.correct', target: ':id' }),
     async (request) => {
-      const entry = entryOf(request);
       const body = parse(correctOrderRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const { storage } = request;
@@ -162,12 +135,9 @@ export function registerOrderStatusRoutes(
       const products = (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
       const pricesRequired = await readSettingOn(storage, pricesOn);
       const who = whoOf(request);
-      const act = flowAct(
-        await readFlow(storage),
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
+      return pressOrder(
+        request,
+        held.record,
         (lookup) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           const live = link
@@ -215,15 +185,8 @@ export function registerOrderStatusRoutes(
               : []),
           ];
         },
-        stampOf(who, now(), dateNow()),
+        { now, dateNow },
       );
-      const done = await changeAll(request, act.parts, act.fresh);
-      entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
     },
   );
 
