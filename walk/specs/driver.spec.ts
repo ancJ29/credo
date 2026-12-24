@@ -239,7 +239,7 @@ async function walk(page: Page, language: Language, width: number) {
       await panel.getByRole('button', { name: words.myDeliveries.open, exact: true }).click();
       await expect(panel).toHaveCount(0);
     }
-    // the driver's page heads itself as the office's note page does: "Phiếu giao <number>"
+    // the driver's page heads itself as the office's note page does: "Phiếu giao hàng <number>"
     await expect(
       page.getByRole('heading', {
         name: words.orders.requestTitle.replace('{{number}}', waiting.number),
