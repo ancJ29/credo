@@ -1,7 +1,7 @@
-import { createCStorageClient, TUNNEL_TYPE } from '@credo/shared';
+import { TUNNEL_TYPE } from '@credo/shared';
 import awsLambdaFastify from '@fastify/aws-lambda';
 import { readLambdaEnv } from './env';
-import { type BffOptions, buildBff } from './server';
+import { type BffOptions, buildBff, storageClientOf } from './server';
 import { runWatch, type WatchDeps, type WatchEvent, type WatchResult } from './watch';
 
 /** What a test hands the watch in place of the network, the clock and the log. */
@@ -27,12 +27,7 @@ export function createLambdaHandler(
       return type.startsWith('image/') || type.startsWith(TUNNEL_TYPE);
     },
   });
-  const storage = createCStorageClient({
-    baseUrl: config.C_STORAGE_URL,
-    internalAccessKey: config.INTERNAL_ACCESS_KEY,
-    serviceCode: config.SERVICE_CODE,
-    accessKey: config.SERVICE_ACCESS_KEY,
-  });
+  const storage = storageClientOf(config);
   const accessKeyId = env['AWS_ACCESS_KEY_ID'];
   const secretAccessKey = env['AWS_SECRET_ACCESS_KEY'];
   const region = env['AWS_REGION'];

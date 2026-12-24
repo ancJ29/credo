@@ -3,27 +3,24 @@ import {
   countRequestSchema,
   holdsOfProduct,
   movesOfProduct,
-  newFiledId,
   productRoutes,
   receiveRequestSchema,
   serverDay,
   type Stock,
   STOCK_NOT_KEPT,
-  stockAfter,
   stockKept,
   type StockFigures,
-  type StockItem,
+  stockOn,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
-import { newId } from '../ids';
 import { actorOf } from '../records/actor';
-import { readStockOn } from '../records/config';
+import { readSettingOn } from '../records/config';
 import { PRODUCT_LIST } from '../records/lists';
 import type { TenantStorage } from '../records/records';
-import { recentMoves, STOCK_LIST, stockMovesOf } from '../records/stock';
-import { changeAll, type Doc, mustFind, part, readWhole } from '../records/whole';
+import { recentMoves, STOCK_LIST, stockParts } from '../records/stock';
+import { changeAll, type Doc, mustFind, readWhole } from '../records/whole';
 import { registerListCopy } from './copies';
 import { type Deps, idOf, type Who } from './request';
 
@@ -82,7 +79,7 @@ export function registerStockRoutes(
     return replyOf(
       request,
       id,
-      stockKept(await readStockOn(storage), product),
+      stockKept(await readSettingOn(storage, stockOn), product),
       await standing(storage, id),
     );
   });
@@ -96,54 +93,32 @@ export function registerStockRoutes(
       const body = parse(countRequestSchema, request.body);
       const { storage } = request;
       const product = await productOf(storage, id);
-      if (!stockKept(await readStockOn(storage), product))
+      if (!stockKept(await readSettingOn(storage, stockOn), product))
         throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
       // The counter is read before the write: a person whose record has gone since the sign-in counts nothing.
       const by = await actorOf(request);
       const at = now();
       const day = serverDay(dateNow());
 
-      /** What the stock part left, for the part that writes the change: none where nothing was put. */
-      let item: StockItem | null = null;
       const [stock] = await changeAll(
         request,
-        [
-          part(STOCK_LIST, (list) => {
-            item = null;
+        stockParts(
+          { by, at, day },
+          () => ({ kind: 'count' }),
+          (list) => {
             const found = list.records.find(({ record }) => record.id === id);
             const was = figuresOf(true, id, found);
             if (was.version === body.version) {
-              const after = stockAfter(
-                list.records.map(({ record }) => record),
-                [{ product: id, hand: body.counted - was.hand, held: 0 }],
-              );
-              item = after.items[0];
-              return { put: after.stock, answer: was };
+              return {
+                changes: [{ product: id, hand: body.counted - was.hand, held: 0 }],
+                answer: was,
+              };
             }
             // Saved since: it stands already where it holds what this count leaves.
-            if (was.hand === body.counted) return { answer: was };
+            if (was.hand === body.counted) return { changes: [], answer: was };
             throw conflict(was);
-          }),
-          part(stockMovesOf(day), () => ({
-            put: item
-              ? [
-                  {
-                    id: newFiledId('stockMoves', day, newId()),
-                    cause: { kind: 'count' as const },
-                    by,
-                    at,
-                    from: null,
-                    to: null,
-                    items: [item],
-                  },
-                ]
-              : [],
-            answer: null,
-          })),
-        ],
-        () => {
-          item = null;
-        },
+          },
+        ),
       );
       const [doc] = stock.put;
       if (!doc) {
@@ -167,51 +142,27 @@ export function registerStockRoutes(
       const body = parse(receiveRequestSchema, request.body);
       const { storage } = request;
       const product = await productOf(storage, id);
-      if (!stockKept(await readStockOn(storage), product))
+      if (!stockKept(await readSettingOn(storage, stockOn), product))
         throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
       const by = await actorOf(request);
       const at = now();
       const day = serverDay(dateNow());
 
-      /** What the stock part left, for the part that writes the change. */
-      let item: StockItem | null = null;
       const [stock] = await changeAll(
         request,
-        [
-          part(STOCK_LIST, (list) => {
-            item = null;
+        stockParts(
+          { by, at, day },
+          () => ({ kind: 'received' }),
+          (list) => {
             const was = figuresOf(
               true,
               id,
               list.records.find(({ record }) => record.id === id),
             );
             if (was.version !== body.version) throw conflict(was);
-            const after = stockAfter(
-              list.records.map(({ record }) => record),
-              [{ product: id, hand: body.received, held: 0 }],
-            );
-            item = after.items[0];
-            return { put: after.stock, answer: was };
-          }),
-          // The stock part throws or leaves its item, so the change always has one to file.
-          part(stockMovesOf(day), () => ({
-            put: [
-              {
-                id: newFiledId('stockMoves', day, newId()),
-                cause: { kind: 'received' as const },
-                by,
-                at,
-                from: null,
-                to: null,
-                items: [item!],
-              },
-            ],
-            answer: null,
-          })),
-        ],
-        () => {
-          item = null;
-        },
+            return { changes: [{ product: id, hand: body.received, held: 0 }], answer: was };
+          },
+        ),
       );
       const [doc] = stock.put;
       const was = { code: product.code, name: product.name, hand: stock.answer.hand };

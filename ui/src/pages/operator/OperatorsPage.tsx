@@ -16,10 +16,14 @@ import { DeleteOperatorDialog } from '../../parts/DeleteOperatorDialog';
 import { OperatorLinkDialog } from '../../parts/OperatorLinkDialog';
 import { usePhone } from '../../usePhone';
 
+/** A part of a grey line kept on one line, so the line breaks between its parts; a part too long for a phone's row (a long name) still wraps. */
+const whole = (part: string) => (part.length > PART_MAX ? part : part.replaceAll(' ', '\u00a0'));
+const PART_MAX = 32;
+
 /** The colleague an act is asked of, and which: a new link or the delete. */
 type Acting = { kind: 'link' | 'delete'; one: OperatorItem } | null;
 
-/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when (the day alone once that operator is deleted), a tag only on one who is invited (a working one has none), and how many passkeys they hold and when they last signed in (from 1200 in two columns, below it after the added line in the row's own second line). An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu; a new link and the delete are each asked in a confirm over the list (a sheet on a phone) with the passkey's touch inside it; the reader's menu leads to their own passkeys. No secret is shown. */
+/** Everyone who may sign in to the console, the one added last first, on `RecordList`: their name (the reader's tagged "you"), who added them and when (the day alone once that operator is deleted), a tag only on one who is invited (a working one has none), and how many passkeys they hold and when they last signed in (from 1200 in two columns, below it after the added line in the row's own second line, which breaks between its parts and leaves out a sign-in that never was). An invited one offers a new link as the row’s quick act, and an active one (not the reader) the same in the menu for a lost passkey, above the delete; each one but the reader's has a delete, in the menu; a new link and the delete are each asked in a confirm over the list (a sheet on a phone) with the passkey's touch inside it; the reader's menu leads to their own passkeys. No secret is shown. */
 export function OperatorsPage({
   api,
   passkeys,
@@ -57,10 +61,13 @@ export function OperatorsPage({
       tags: one.you ? <Tag>{t('team.you')}</Tag> : undefined,
       subtitle: added,
       line: [
-        added,
+        ...added.split(' · '),
         `${t('team.colPasskeys')}: ${one.passkeys}`,
-        `${t('team.colSignedIn')}: ${signedIn}`,
-      ].join(' · '),
+        // Someone never seen has no last sign-in to say.
+        ...(one.signedInAt === null ? [] : [`${t('team.colSignedIn')}: ${signedIn}`]),
+      ]
+        .map(whole)
+        .join('\u00a0· '),
       cells: [String(one.passkeys), signedIn],
       status: one.state === 'invited' ? <Tag meaning="info">{t('team.invited')}</Tag> : undefined,
       quick: invitedLink,
