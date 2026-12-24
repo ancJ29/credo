@@ -13,10 +13,12 @@ import {
   stepsAsked,
 } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
-import { useCopy } from './copies';
+import { type CopyData, useCopy } from './copies';
 import { nextMoveFor } from './flow';
 import type { PageProps } from './page';
 import { mineOf, movesFor, pressWho, useStaff } from './sees';
+
+type Staff = NonNullable<CopyData['staff']>;
 
 /** Anybody who may press everything, for the order's next press whoever reads it. */
 const ANYBODY = { root: true, permissions: {} };
@@ -40,6 +42,28 @@ export function nextPress(
   return outside ? { press: 'outsideDone' } : { press: 'send' };
 }
 
+/** The departments and the working people a list names that the staff still holds, the people of a
+ * department named said by it. */
+export function named(
+  { departments, people: ids, without }: PressList,
+  { setup, people }: Staff,
+): string[] {
+  const units = setup.departments.filter(({ id }) => departments.includes(id));
+  const own = people
+    .map(({ employee }) => employee)
+    .filter(
+      ({ id, archived, department }) =>
+        !archived &&
+        ids.includes(id) &&
+        (!units.some((unit) => unit.id === department?.id) || without.includes(id)),
+    );
+  return [...units.map(({ name }) => name), ...own.map(shortOf)];
+}
+
+/** A person as a line of names says them. */
+export const shortOf = ({ shortName, name }: { shortName?: string; name: string }) =>
+  shortName ?? name;
+
 /**
  * Who presses each step, as the page reads it: whether the company limits any (`on`; the staff's copy is read
  * only then, for the reader's department and the names), whether the reader may make a press (`may`, the
@@ -60,26 +84,6 @@ export function usePresses(page: PageProps) {
   const who = pressWho(user, mineOf(data?.people ?? [], user)?.employee.department?.id);
   const may = (press: Press) => mayPress(presses, flow, who, press);
 
-  /** The departments and the working people a list names that the staff still holds, the people of a
-   * department named said by it. */
-  const named = (
-    { departments, people: ids, without }: PressList,
-    { setup, people }: NonNullable<typeof data>,
-  ) => {
-    const units = setup.departments.filter(({ id }) => departments.includes(id));
-    const own = people
-      .map(({ employee }) => employee)
-      .filter(
-        ({ id, archived, department }) =>
-          !archived &&
-          ids.includes(id) &&
-          (!units.some((unit) => unit.id === department?.id) || without.includes(id)),
-      );
-    return [
-      ...units.map(({ name }) => name),
-      ...own.map(({ shortName, name }) => shortName ?? name),
-    ];
-  };
   /** The lists of the steps the order's next press asks, where they have one. */
   const listed = (order: Order) => {
     const press = presses && nextPress(flow, order);

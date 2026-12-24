@@ -1,0 +1,137 @@
+import {
+  type FlowConfig,
+  type Language,
+  pressRight,
+  type PressList,
+  type PressesDoc,
+  statusWord,
+} from '@credo/shared';
+import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useStateWord } from '../flow';
+import type { FlowStep } from '../flowView';
+import { type PageProps, useLoad } from '../page';
+import { useStaff } from '../sees';
+import { settingsAddress } from '../settingsGroups';
+import { useSave } from '../useSave';
+import { blocked, pressPeople, pressWords, stepAsk, whoSaid } from '../whoPresses';
+import { StepLine, StepPeople } from './StepPeople';
+
+type Kind = 'order' | 'request';
+type Asked = { key: string; kind: Kind; title: string; record: Kind };
+
+/**
+ * Who presses each step, on the root's page of the company's statuses: the line each step says (`under`,
+ * nothing until the lists and the staff are read) and the sheet it opens. A save sends the lists whole over
+ * the version read, the other steps' as they stand; where someone else saved first, the page takes theirs and
+ * the sheet keeps what was ticked, so that "Lưu" again writes it over them.
+ */
+export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
+  const { api } = page;
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const stateWord = useStateWord();
+  const loaded = useLoad(['flow-presses'], () => api.getPresses(), page);
+  const staff = useStaff(page).data;
+  const write = useSave<PressesDoc>(page, { refusedOn400: true });
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const doc = loaded.data;
+
+  const under = (kind: string, step: FlowStep): ReactNode => {
+    const of = kind as Kind;
+    const ask = flow && doc && staff && stepAsk(flow, of, step);
+    if (!ask) return null;
+    const driver = ask.driver ? [t('flow.who.driver')] : [];
+    const { key, press } = ask;
+    if (!key || !press) {
+      return <StepLine who={ask.auto ? t('flow.who.auto') : undefined} notes={driver} />;
+    }
+    const list = doc.presses[key];
+    const { who, nobodyLeft } = whoSaid(list, staff, t);
+    const barred = list ? blocked(list, staff, press) : [];
+    const record = pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order';
+    const notes = [
+      ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
+      ...(barred.length > 0
+        ? [
+            t(record === 'order' ? 'flow.who.blockedOrders' : 'flow.who.blockedNotes', {
+              count: barred.length,
+            }),
+          ]
+        : []),
+      ...driver,
+      ...(ask.alsoGives && doc.presses['request/waiting'] ? [t('flow.who.alsoGives')] : []),
+    ];
+    const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
+    return (
+      <StepLine
+        who={who}
+        notes={notes}
+        rights={
+          barred.length === 0
+            ? undefined
+            : {
+                text: t('flow.who.rights'),
+                // one person's own page; else where the departments' rights are, or the list of people
+                to:
+                  barred.length === 1
+                    ? `/staff/${barred[0].id}`
+                    : staff.setup.departments.length > 0
+                      ? settingsAddress('staff')
+                      : '/staff',
+              }
+        }
+        onOpen={() => {
+          write.clear();
+          setAsked({
+            key,
+            kind: of,
+            record,
+            title: t('flow.who.title', {
+              button: pressWords(flow, of, step, press, { t, language, name }),
+            }),
+          });
+        }}
+      />
+    );
+  };
+
+  const save = async (list: PressList | undefined, at: Asked, held: PressesDoc) => {
+    const { [at.key]: _was, ...others } = held.presses;
+    const presses = list ? { ...others, [at.key]: list } : others;
+    const done = await write.run(
+      () => api.savePresses({ presses, version: held.version }),
+      (current) => current && loaded.put(current),
+    );
+    if (done) {
+      loaded.put(done.doc);
+      setAsked(null);
+    }
+  };
+
+  const sheet = asked && doc && staff && (
+    <StepPeople
+      key={asked.key}
+      title={asked.title}
+      record={asked.record}
+      owner={staff.people.find(({ employee }) => employee.owner)?.employee.name ?? page.user.name}
+      departments={staff.setup.departments}
+      // the right to see is the same for every press of a kind of record
+      people={pressPeople(
+        staff,
+        asked.record === 'order' ? 'orders.canView' : 'deliveries.canView',
+      )}
+      list={doc.presses[asked.key]}
+      busy={write.busy}
+      problem={
+        write.outcome === null
+          ? undefined
+          : t(write.outcome.kind === 'conflict' ? 'setup.conflict' : 'setup.saveFailed')
+      }
+      onSave={(list) => void save(list, asked, doc)}
+      onClose={() => setAsked(null)}
+    />
+  );
+
+  return { status: loaded.status, ready: !!doc, reload: loaded.reload, under, sheet };
+}

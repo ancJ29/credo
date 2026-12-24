@@ -1,0 +1,194 @@
+import {
+  can,
+  type FlowConfig,
+  givenAt,
+  type Language,
+  layersOf,
+  namedBy,
+  officeDelivers,
+  outsideSentAt,
+  type PermissionId,
+  type Press,
+  type PressList,
+  pressRight,
+  resolvePermissions,
+  statusAct,
+} from '@credo/shared';
+import type { TFunction } from 'i18next';
+import type { CopyData } from './copies';
+import type { FlowStep } from './flowView';
+import { named, shortOf } from './presses';
+
+type Staff = NonNullable<CopyData['staff']>;
+type Kind = 'order' | 'request';
+
+/** What the root's page says of who presses one step: the list it shows and saves (`key`, with the press it
+ * is judged for), or that a rule alone reaches it. */
+export type StepAsk = {
+  key?: string;
+  press?: Press;
+  /** The delivery note's own driver presses it whatever a list says. */
+  driver?: boolean;
+  /** This press also gives the order to a driver: a person must be on both lists. */
+  alsoGives?: boolean;
+  auto?: boolean;
+};
+
+const listed = (kind: Kind, status: string, press: Press): StepAsk => ({
+  key: `${kind}/${status}`,
+  press,
+});
+
+/** Which list a step of a company's path shows, or none for a step nobody presses and no rule reaches.
+ * The give's list has one home: at the order's `given` step where the company named one, else at the
+ * note's first step. */
+export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk | null {
+  const given = givenAt(flow);
+  const byHand = step.led || step.how.buttons.length > 0;
+  const auto = step.how.rules.length > 0 ? { auto: true } : null;
+  const give = { key: 'request/waiting', press: { press: 'send' } } as const;
+  if (kind === 'order') {
+    if (step.key === given) return give;
+    switch (step.key) {
+      case 'confirmed':
+        return {
+          ...listed(kind, step.key, { press: 'confirm', given: false }),
+          alsoGives: flow.kinds['order']?.confirmFirst !== true,
+        };
+      case 'draft':
+        return listed(kind, step.key, { press: 'reopen' });
+      case 'cancelled':
+        return listed(kind, step.key, { press: 'cancel' });
+      case 'fulfilled':
+        // the counter's hand-over and a carrier's delivery are a person's presses
+        return listed(kind, step.key, { press: 'outsideDone' });
+    }
+    return byHand || step.key === outsideSentAt(flow)
+      ? listed(kind, step.key, { press: 'move', kind, to: step.key })
+      : auto;
+  }
+  switch (step.key) {
+    case 'waiting':
+      return given === undefined ? give : null;
+    case 'delivered':
+      return officeDelivers(flow)
+        ? { ...listed(kind, step.key, { press: 'delivered' }), driver: true }
+        : { driver: true };
+    case 'cancelled':
+      return listed(kind, step.key, { press: 'cancelNote' });
+  }
+  return step.led
+    ? { ...listed(kind, step.key, { press: 'move', kind, to: step.key }), driver: true }
+    : auto;
+}
+
+/** The words of the button a step's list is for, as the pages say it. */
+export function pressWords(
+  flow: FlowConfig,
+  kind: Kind,
+  step: FlowStep,
+  press: Press,
+  { t, language, name }: { t: TFunction; language: Language; name: string },
+): string {
+  const actAt = (status: string) => statusAct(flow, kind, status, language)?.trim() || undefined;
+  switch (press.press) {
+    case 'send': {
+      const given = givenAt(flow);
+      return (given && statusAct(flow, 'order', given, language)?.trim()) || t('orders.confirm');
+    }
+    case 'confirm':
+      return (
+        actAt(step.key) ??
+        t(
+          press.given || flow.kinds['order']?.confirmFirst !== true
+            ? 'orders.confirm'
+            : 'orders.confirmAlone',
+        )
+      );
+    case 'reopen':
+      return actAt(step.key) ?? t('flow.button.order.reopen');
+    case 'cancel':
+      return actAt(step.key) ?? t('flow.button.order.cancel');
+    case 'cancelNote':
+      return actAt(step.key) ?? t('flow.button.request.cancel');
+    case 'delivered':
+      return actAt(step.key) ?? t('flow.button.request.deliver');
+    case 'outsideDone':
+      return actAt(step.key) ?? t('orders.outsideDone');
+    default:
+      return actAt(step.key) ?? t('orders.nextTo', { status: name });
+  }
+}
+
+/** Who a step's line says may press: everybody with the right where it has no list, the owner where the list
+ * names nobody left, else its departments and people, those left out after them. */
+export function whoSaid(
+  list: PressList | undefined,
+  staff: Staff,
+  t: TFunction,
+): { who: string; nobodyLeft: boolean } {
+  if (list === undefined) return { who: t('flow.who.everybody'), nobodyLeft: false };
+  const said = named(list, staff);
+  if (said.length === 0) {
+    return {
+      who: t('flow.who.owner'),
+      nobodyLeft: list.departments.length + list.people.length > 0,
+    };
+  }
+  const out = staff.people
+    .map(({ employee }) => employee)
+    .filter(
+      ({ id, archived, department }) =>
+        !archived &&
+        list.without.includes(id) &&
+        !list.people.includes(id) &&
+        !!department &&
+        list.departments.includes(department.id),
+    )
+    .map(shortOf);
+  const names = said.join(', ');
+  return {
+    who: out.length === 0 ? names : `${names}, ${t('flow.who.without', { names: out.join(', ') })}`,
+    nobodyLeft: false,
+  };
+}
+
+/** The working people but the owner, each with whether they may see the records a press is made on. */
+export function pressPeople(staff: Staff, sees: PermissionId) {
+  return staff.people
+    .map(({ employee }) => employee)
+    .filter(({ archived, owner }) => !archived && !owner)
+    .map(({ id, name, shortName, department, position, permissions }) => ({
+      id,
+      name,
+      short: shortOf({ name, shortName }),
+      department: department?.id ?? null,
+      sees: can(
+        {
+          root: false,
+          permissions: resolvePermissions(
+            layersOf(staff.setup, {
+              departmentId: department?.id,
+              positionId: position?.id,
+              own: permissions,
+            }),
+          ),
+        },
+        sees,
+      ),
+    }));
+}
+export type PressPerson = ReturnType<typeof pressPeople>[number];
+
+/** The people a list names who cannot see the records, so cannot press. */
+export const blocked = (list: PressList, staff: Staff, press: Press): PressPerson[] =>
+  pressPeople(staff, pressRight(press).sees).filter(
+    (one) =>
+      !one.sees &&
+      namedBy(list, {
+        root: false,
+        permissions: {},
+        employeeId: one.id,
+        department: one.department,
+      }),
+  );
