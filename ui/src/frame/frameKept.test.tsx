@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hideByWidthNow } from '../../tests/width';
 import { openApp, person } from '../../tests/open';
@@ -70,7 +70,9 @@ describe('the screens already inside the app’s frame', () => {
     await userEvent.click(
       await screen.findByRole('tab', { name: DICTIONARIES.en.person.tab.signIn }),
     );
-    await screen.findByRole('button', { name: DICTIONARIES.en.person.emailAdd });
+    await within(screen.getByRole('tabpanel')).findByRole('button', {
+      name: DICTIONARIES.en.person.emailAdd,
+    });
     expect(markup()).toMatchSnapshot('ways');
   });
 });

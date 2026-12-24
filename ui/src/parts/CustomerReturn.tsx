@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import { TYPE } from '../design-system/tokens';
 import { numberOf, plainNumberOf } from '../number';
 import type { PageProps } from '../page';
 import { returnOf, type ReturnTyped } from '../returnLines';
 import { useSave } from '../useSave';
+import { StepSays } from './StepSays';
 
 /**
  * A fulfilled order's customer returns: the lines the customer brought back before, said once each, and for whoever may
@@ -40,7 +40,6 @@ export function CustomerReturn({
   const left = returnableOf(order);
   const mayReturn = can(page.user, 'orders.canEdit') && left.length > 0;
   const boxes = returnOf(order.lines, left, typed, language);
-  const { outcome } = save;
   const type = (productId: string, box: 'quantity' | 'good', text: string) =>
     setTyped((now) => ({ ...now, [productId]: { ...now[productId], [box]: text } }));
   const press = () =>
@@ -130,18 +129,12 @@ export function CustomerReturn({
                 />
               </Stack>
             ))}
-            <SaveMessage
-              outcome={outcome?.kind ?? null}
-              words={{
-                failed: t('orders.returnFailed'),
-                forbidden: t('orders.returnForbidden'),
-                conflict: t('orders.conflict'),
-                reload: t('orders.showTheirs'),
-              }}
-              onReload={() => {
-                setOpen(false);
-                return outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current);
-              }}
+            <StepSays
+              save={save}
+              failed={t('orders.returnFailed')}
+              forbidden={t('orders.returnForbidden')}
+              onTheirs={onTheirs}
+              onClose={() => setOpen(false)}
             />
           </Stack>
         </Dialog>

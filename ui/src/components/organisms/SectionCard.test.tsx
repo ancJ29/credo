@@ -230,15 +230,15 @@ describe('SectionCard', () => {
       expect(screen.queryByText('Nothing yet')).toBeNull();
     });
 
-    it('told `once`, the line is drawn while folded and left out where a save opened the row', () => {
+    it('the line is drawn while folded and left out where a save opened the row', () => {
       atWidth('phone');
       render(
         <MantineProvider env="test">
           <RecordSections editing={false} keptOpen={['note']} nothing="Chưa có">
-            <SectionCard fold="note" once line="Giao hàng buổi sáng" title="Ghi chú">
+            <SectionCard fold="note" line="Giao hàng buổi sáng" title="Ghi chú">
               <p>Giao hàng buổi sáng</p>
             </SectionCard>
-            <SectionCard fold="phone" once line="0908 220 002" title="Điện thoại">
+            <SectionCard fold="phone" line="0908 220 002" title="Điện thoại">
               <p>0908 220 002</p>
             </SectionCard>
           </RecordSections>
@@ -255,7 +255,6 @@ describe('SectionCard', () => {
           <RecordSections editing={false}>
             <SectionCard
               fold="phone"
-              once
               line="0908 220 002"
               title="Điện thoại"
               call={{ label: 'Gọi 0908 220 002', href: 'tel:0908220002' }}

@@ -2,9 +2,9 @@ import { can, type OrderDoc, type SavedOrder } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
+import { StepSays } from './StepSays';
 
 /** Whether "Đã nhận lại hàng" is drawn to this viewer: the order's goods are on their way back and she may count stock. */
 export const mayReceiveBack = (page: PageProps, doc: OrderDoc) =>
@@ -32,7 +32,6 @@ export function GoodsBack({
   const { t } = useTranslation();
   const save = useSave<OrderDoc>(page);
   if (doc.record.returning !== true) return null;
-  const { outcome } = save;
   return (
     <>
       <FormMessage
@@ -56,17 +55,11 @@ export function GoodsBack({
       >
         {t('orders.returning')}
       </FormMessage>
-      <SaveMessage
-        outcome={outcome?.kind ?? null}
-        words={{
-          failed: t('orders.receivedBackFailed'),
-          forbidden: t('orders.receivedBackForbidden'),
-          conflict: t('orders.conflict'),
-          reload: t('orders.showTheirs'),
-        }}
-        onReload={() =>
-          outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
-        }
+      <StepSays
+        save={save}
+        failed={t('orders.receivedBackFailed')}
+        forbidden={t('orders.receivedBackForbidden')}
+        onTheirs={onTheirs}
       />
     </>
   );

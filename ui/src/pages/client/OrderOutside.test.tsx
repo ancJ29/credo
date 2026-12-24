@@ -2,7 +2,7 @@ import { DEMO_ORDERS, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { openApp } from '../../../tests/open';
+import { byRoot, openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { OrderResult } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -214,7 +214,11 @@ describe('the order page’s "Giao ngoài"', () => {
     atWidth('wide');
     const drawn = openApp(at(free), { as: LAN, language: 'vi' });
     await pageTitled(free);
-    expect(await drawn.api.saveFlowSetup({ flow: DEMO_WAREHOUSE, version: null })).toBeTruthy();
+    expect(
+      await byRoot(drawn.device, () =>
+        drawn.api.saveFlowSetup({ flow: DEMO_WAREHOUSE, version: null }),
+      ),
+    ).toBeTruthy();
     await user.click(await press(words.orders.outside));
     const dialog = await inWindow();
     await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));

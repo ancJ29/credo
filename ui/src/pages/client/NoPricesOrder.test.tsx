@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
-import { openApp, type Spied } from '../../../tests/open';
+import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -109,7 +109,9 @@ describe('another device of the company chose prices required meanwhile', () => 
     await addLine(sand, 2);
     // the switch changed at the back end after this device read it: the server judges by the one it holds
     const held = await drawn.api.getConfig();
-    await drawn.api.saveConfig({ ...held.config, prices: true }, held.version);
+    await byRoot(drawn.device, () =>
+      drawn.api.saveConfig({ ...held.config, prices: true }, held.version),
+    );
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
 
     expect(await screen.findByText(words.orders.lineUnpriced)).toBeTruthy();

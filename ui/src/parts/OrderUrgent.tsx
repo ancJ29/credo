@@ -1,11 +1,10 @@
 import { can, orderOpen, type OrderDoc, type SavedOrder } from '@credo/shared';
 import { IconFlame, IconFlameOff } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import { ICON_SIZES } from '../design-system/tokens';
-import { failedWords } from '../failedWords';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
+import { StepSays } from './StepSays';
 
 /**
  * The press that marks an order urgent ("Gấp") or takes the mark off, for whoever may edit orders, on any order not
@@ -32,7 +31,6 @@ export function useUrgent(
             .then((done) => done && onDone(done.doc));
         }
       : undefined;
-  const { outcome } = save;
   return {
     act: press && {
       word: t(on ? 'orders.urgentOff' : 'orders.urgentOn'),
@@ -40,24 +38,11 @@ export function useUrgent(
       onPress: press,
     },
     says: (
-      <SaveMessage
-        outcome={outcome?.kind ?? null}
-        words={{
-          failed: failedWords(
-            t,
-            t('orders.urgentFailed'),
-            outcome?.kind === 'failed' ? outcome.detail : null,
-          ),
-          forbidden: t('orders.urgentForbidden'),
-          conflict: t('orders.conflict'),
-          reload: t('orders.showTheirs'),
-        }}
-        onReload={() => {
-          if (outcome?.kind !== 'conflict' || !outcome.current) return;
-          onTheirs(outcome.current);
-          // their order is drawn: the press's own message goes with it
-          save.clear();
-        }}
+      <StepSays
+        save={save}
+        failed={t('orders.urgentFailed')}
+        forbidden={t('orders.urgentForbidden')}
+        onTheirs={onTheirs}
       />
     ),
   };

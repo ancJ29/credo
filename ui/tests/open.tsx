@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { type Mock, vi } from 'vitest';
 import { type Api } from '../src/api';
+import type { DeviceStore } from '../src/device';
 import { App } from '../src/App';
 import { DICTIONARIES } from '../src/i18n';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from '../src/photoTypes';
@@ -68,12 +69,25 @@ type Options = {
   /** The way to the words of the place: the scene's fixed street unless given (`null`: none), never OpenStreetMap. */
   placeWords?: PlaceWords | null;
   /** Changes a call before the app draws, given the fake as it was before the spies. */
-  override?: (api: Spied, original: Api) => void;
+  override?: (api: Spied, original: Api, device: DeviceStore) => void;
   /** Drawn beside the app inside its router, e.g. a button that moves the address as the browser's history does. */
   beside?: ReactNode;
   /** Whether the site serves another page than this one: none, as the real page alone gives it. */
   pageIsOld?: () => Promise<boolean>;
 };
+
+/** A press of the root's made meanwhile, as from her own device, for what the page's own person may
+ * not do. The fake reads who is signed in as a call starts, so the person is back before the page
+ * reads anything. */
+export function byRoot<Sent>(device: DeviceStore, press: () => Sent): Sent {
+  const mine = device.authId()!;
+  device.setAuthId('fake.session');
+  try {
+    return press();
+  } finally {
+    device.setAuthId(mine);
+  }
+}
 
 /** The fake with each call a spy. */
 export type Spied = { [K in keyof Api]: Mock<Api[K]> };
@@ -139,7 +153,7 @@ export function openApp(
   const original = { ...api };
   for (const name of Object.keys(api) as (keyof Api)[]) vi.spyOn(api, name);
   const spied = api as unknown as Spied;
-  override?.(spied, original);
+  override?.(spied, original, device);
   return {
     api: spied,
     device,
