@@ -220,20 +220,19 @@ describe('the driver’s home', () => {
       );
     };
 
-  it('home-pages#9: the driver reads what is left and its sum, the next note as a card with its call, map and "Open the note", the others as rows, and no order and no other driver', async () => {
+  it('home-pages#9: the driver reads the next note as a card with its call, map and "Open the note", the others as rows, and no order and no other driver', async () => {
     atWidth('phone');
     openApp('/home', { as: TUNG });
     await home();
-    expect(await screen.findByText(new RegExp(words.home.left.replace('{{n}}', '1')))).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.call)).toBeTruthy();
+    expect(await screen.findByText(words.myDeliveries.call)).toBeTruthy();
     const open = screen.getByRole('link', { name: words.home.openNote });
     expect(open.getAttribute('href')).toMatch(/^\/my-deliveries\//);
     expect(screen.queryByText(words.orders.new)).toBeNull();
     expect(screen.queryByText(words.home.draft)).toBeNull();
     expect(screen.queryByText('Đặng Hoài Nam')).toBeNull();
-    const delivered = screen
-      .getByText(new RegExp(`${words.home.delivered} · 1`))
-      .closest('button')!;
+    const delivered = (await screen.findByText(new RegExp(`${words.home.delivered} · 1`))).closest(
+      'button',
+    )!;
     await userEvent.click(delivered);
     expect(
       await screen.findByRole('heading', { level: 2, name: words.nav.myDeliveries }),
@@ -255,6 +254,23 @@ describe('the driver’s home', () => {
     await home();
     expect(await screen.findByText(words.orders.late)).toBeTruthy();
     expect(screen.getAllByRole('button').length).toBeGreaterThan(2);
+    // the sum of what is left stands over the card from two notes on
+    expect(
+      await screen.findByText(new RegExp(`^${words.home.left.replace('{{n}}', '\\d+')} · `)),
+    ).toBeTruthy();
+  });
+
+  it('home-pages#10b: with one note left no line repeats the card’s own money over it', async () => {
+    atWidth('phone');
+    openApp('/home', { as: TUNG });
+    await home();
+    await screen.findByText(words.home.openNote);
+    // the row of what was delivered is drawn once the days are read
+    await screen.findByText(new RegExp(`${words.home.delivered} · 1`));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(
+      screen.queryByText(new RegExp(`^${words.home.left.replace('{{n}}', '\\d+')}`)),
+    ).toBeNull();
   });
 
   it('home-pages#11: a note with no total says no cash is taken; an urgent next note wears its mark', async () => {
@@ -335,7 +351,8 @@ describe('the driver’s home', () => {
     const first = openApp('/home', { as: TUNG, override: delivered });
     await home();
     expect(await screen.findByText(words.home.allDone)).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.collectLabel)).toBeTruthy();
+    expect(screen.getByText(words.home.toHandIn)).toBeTruthy();
+    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
     first.unmount();
     openApp('/home', {
       as: TUNG,
@@ -349,7 +366,7 @@ describe('the driver’s home', () => {
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
     expect(screen.queryByText(words.home.allDone)).toBeNull();
     expect(screen.getByText(/^Cash remitted: .*55/)).toBeTruthy();
-    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
+    expect(screen.queryByText(words.home.toHandIn)).toBeNull();
   });
 
   it('home-pages#12b: a driver whose delivered notes hold no total is told they are all delivered, with no cash to hand in, and the close with no cash reads closed with none', async () => {
@@ -358,7 +375,7 @@ describe('the driver’s home', () => {
     const first = openApp('/home', { as: TUNG, override: bare });
     await home();
     expect(await screen.findByText(words.home.allDone)).toBeTruthy();
-    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
+    expect(screen.queryByText(words.home.toHandIn)).toBeNull();
     first.unmount();
     openApp('/home', {
       as: TUNG,
@@ -375,7 +392,7 @@ describe('the driver’s home', () => {
     });
     await home();
     expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
-    expect(screen.queryByText(words.myDeliveries.collectLabel)).toBeNull();
+    expect(screen.queryByText(words.home.toHandIn)).toBeNull();
   });
 
   it('home-pages#13: nothing today says so and offers the driver’s page', async () => {

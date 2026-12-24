@@ -29,6 +29,18 @@
   justify-content: flex-start;
 }
 
+/* From 768 the day's button stands in its popover's wrapper, which takes the room left. */
+.under {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.under > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .on {
   background: var(--warn-bg);
   border-color: var(--warn-edge);

@@ -58,6 +58,7 @@ export function NoteHead({
   back,
   badge,
   menu,
+  loneAct,
   driver,
   order,
   dayWords,
@@ -68,6 +69,8 @@ export function NoteHead({
   back?: { href: string; words: string };
   badge: ReactNode;
   menu: MenuAct[];
+  /** A menu of one act alone is drawn as that act's own button, not "⋯". */
+  loneAct?: boolean;
   /** The driver's line and the order's, under the badge: the driver's own page, which is their own, leaves both out. */
   driver?: ReactNode;
   order?: ReactNode;
@@ -83,7 +86,11 @@ export function NoteHead({
         <div className={classes.grow}>
           <TitleRow title={t('orders.requestTitle', { number: request.number })} level="page" />
         </div>
-        <ActionMenu label={t('orders.requestActs')} acts={menu} />
+        {loneAct && menu.length === 1 ? (
+          <IconAction framed label={menu[0].label} icon={menu[0].icon} onClick={menu[0].onClick} />
+        ) : (
+          <ActionMenu label={t('orders.requestActs')} acts={menu} />
+        )}
       </Group>
       <Group gap="xs" align="center">
         {badge}
