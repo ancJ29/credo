@@ -133,11 +133,10 @@
 
 .customer {
   grid-area: customer;
-  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--mantine-font-size-md);
   font-weight: var(--credo-weight-emphasis);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .number {
@@ -168,13 +167,15 @@
   justify-content: flex-end;
 }
 
-/* A tablet's row is one line: customer, number, total, badge. */
+/* A tablet's row: the customer's name over the number, across the two columns they share, then the total and the badge. */
 @media (--tablet) {
   .row {
     grid-template-columns:
       minmax(0, 1fr) var(--credo-size-notes-number) var(--credo-size-notes-total)
       var(--credo-size-notes-state);
-    grid-template-areas: 'customer number total state';
+    grid-template-areas:
+      'customer customer total state'
+      'number number total state';
     min-height: var(--credo-px-56);
   }
 }
