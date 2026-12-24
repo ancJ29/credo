@@ -51,6 +51,7 @@ import { usePullMark } from '../../usePull';
 import { type Before, useBefore } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
 import { PersonPermissions } from '../../parts/PersonPermissions';
+import { PersonSteps } from '../../parts/PersonSteps';
 import { HistoryView } from '../../parts/PersonHistory';
 import { PersonProfile } from '../../parts/PersonProfile';
 import { PersonSignIn } from '../../parts/PersonSignIn';
@@ -421,20 +422,23 @@ function PersonForm({
             panel: isOwner ? (
               <Text>{t('person.ownerPermissions')}</Text>
             ) : (
-              <PersonPermissions
-                own={own}
-                below={below}
-                fields={everyChange}
-                busy={saving}
-                onChange={setOwn}
-                onUndo={() =>
-                  // the bar names the profile's changes too, so its undo leaves them all
-                  changed.length > 0 ? onEditing(false) : setOwn(drawn.employee.permissions)
-                }
-                onSave={savePermissions}
-                editing={editing}
-                againstBase={bare}
-              />
+              <>
+                <PersonSteps page={page} person={employee} setup={setup} />
+                <PersonPermissions
+                  own={own}
+                  below={below}
+                  fields={everyChange}
+                  busy={saving}
+                  onChange={setOwn}
+                  onUndo={() =>
+                    // the bar names the profile's changes too, so its undo leaves them all
+                    changed.length > 0 ? onEditing(false) : setOwn(drawn.employee.permissions)
+                  }
+                  onSave={savePermissions}
+                  editing={editing}
+                  againstBase={bare}
+                />
+              </>
             ),
           },
         ]

@@ -1,4 +1,5 @@
 import {
+  limitsPresses,
   commonLayer,
   type EmployeeDoc,
   namesHeldTwice,
@@ -22,6 +23,7 @@ import { PageHeader } from '../components/organisms/PageHeader';
 import { RowList } from '../components/organisms/RowList';
 import { CopyFailed } from './CopyAge';
 import { useStaff } from '../sees';
+import { useCopy } from '../copies';
 import { Loaded } from '../frame/Loaded';
 import { useSave } from '../useSave';
 import { type PageProps, useLoad } from '../page';
@@ -85,6 +87,8 @@ type ListProps = {
   countOf: CountOf | null;
   open: string | null;
   onOpen: (row: string | null) => void;
+  /** The company has said who presses some step: a department's rights say that such a step follows that. */
+  stepsSet?: boolean;
 };
 
 function UnitList({
@@ -97,6 +101,7 @@ function UnitList({
   countOf,
   open,
   onOpen,
+  stepsSet,
 }: ListProps) {
   const { t } = useTranslation();
   /** For a row not saved yet: the row whose rights were copied into it, and the rights as they were copied. */
@@ -165,6 +170,7 @@ function UnitList({
           <Text {...TYPE.bodyStrong}>
             {t(kind === 'departments' ? 'setup.permsDepartment' : 'setup.permsPosition')}
           </Text>
+          {stepsSet && <Text {...TYPE.caption}>{t('flow.who.byStep')}</Text>}
           {draft.id === undefined && sources.length > 0 && (
             <Select
               label={t('setup.copyFrom')}
@@ -243,6 +249,8 @@ type FormProps = {
   saving: boolean;
   outcome: Outcome;
   onSave: (setup: SaveStaffSetupRequest['setup']) => void;
+  /** The company has said who presses some step (`ListProps`). */
+  stepsSet?: boolean;
   /** The fields or the numbering are not ones the BFF would take: nothing is sent. */
   onRefused: (outcome: 'invalidFields' | 'invalidNumbering') => void;
   onReload: () => void;
@@ -260,6 +268,7 @@ export function StaffForm({
   onSave,
   onRefused,
   onReload,
+  stepsSet,
 }: FormProps) {
   const { t } = useTranslation();
   const sectionBack = useSectionBack();
@@ -409,6 +418,7 @@ export function StaffForm({
           >
             <UnitList
               kind="departments"
+              stepsSet={stepsSet}
               drafts={departments}
               departments={departmentLayers}
               base={base}
@@ -517,6 +527,7 @@ export function StaffSettings(page: PageProps) {
   const sectionBack = useSectionBack();
   const loaded = useLoad(['staff-setup-doc'], () => api.getStaffSetup(), page);
   const copy = useStaff(page);
+  const stepsSet = limitsPresses(useCopy('list-fields', page).data?.presses);
   const write = useSave<undefined>(page, { refusedOn400: true });
   /** What the form itself or a saved write says; a failed one is `write`'s. */
   const [said, setSaid] = useState<Outcome>(null);
@@ -548,6 +559,7 @@ export function StaffSettings(page: PageProps) {
             setup={doc.setup}
             countOf={countOfPeople(copy.data?.people ?? null)}
             stale={loaded.checkFailed}
+            stepsSet={stepsSet}
             saving={write.busy}
             outcome={outcome}
             onSave={(setup) => void save(setup, doc.version)}

@@ -1,5 +1,7 @@
 import {
   can,
+  type Employee,
+  FLOW_KINDS,
   type FlowConfig,
   givenAt,
   type Language,
@@ -11,12 +13,15 @@ import {
   type Press,
   type PressList,
   pressRight,
+  type Presses,
   resolvePermissions,
+  type StaffSetup,
   statusAct,
+  statusWord,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import type { CopyData } from './copies';
-import type { FlowStep } from './flowView';
+import { flowPath, type FlowStep } from './flowView';
 import { named, shortOf } from './presses';
 
 type Staff = NonNullable<CopyData['staff']>;
@@ -192,3 +197,36 @@ export const blocked = (list: PressList, staff: Staff, press: Press): PressPerso
         department: one.department,
       }),
   );
+
+/** The steps whose lists name a person who may see the records, each by its button's words, in the path's order. */
+export function stepsOfPerson(
+  flow: FlowConfig,
+  presses: Presses,
+  person: Employee,
+  setup: StaffSetup,
+  words: { t: TFunction; language: Language; stateWord: (key: string) => string },
+): string[] {
+  const permissions = resolvePermissions(
+    layersOf(setup, {
+      departmentId: person.department?.id,
+      positionId: person.position?.id,
+      own: person.permissions,
+    }),
+  );
+  const who = {
+    root: false,
+    permissions,
+    employeeId: person.id,
+    department: person.department?.id,
+  };
+  return (Object.keys(FLOW_KINDS) as ('order' | 'request')[]).flatMap((kind) => {
+    const { steps, exits } = flowPath(FLOW_KINDS, flow, kind);
+    return [...steps, ...exits].flatMap((step) => {
+      const { key, press } = stepAsk(flow, kind, step) ?? {};
+      const list = key === undefined ? undefined : presses[key];
+      if (!press || !list || !namedBy(list, who) || !can(who, pressRight(press).sees)) return [];
+      const name = statusWord(flow, kind, step.key, words.language) ?? words.stateWord(step.key);
+      return [pressWords(flow, kind, step, press, { ...words, name })];
+    });
+  });
+}

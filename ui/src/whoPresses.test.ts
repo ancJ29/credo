@@ -1,9 +1,10 @@
-import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
+import { BARE_FLOW, DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
+import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import type { FlowStep } from './flowView';
 import i18next from 'i18next';
 import { DICTIONARIES } from './i18n';
-import { pressWords, stepAsk } from './whoPresses';
+import { pressWords, stepAsk, stepsOfPerson } from './whoPresses';
 
 const step = (over: Partial<FlowStep> = {}): FlowStep => ({
   key: 'x',
@@ -89,5 +90,32 @@ describe('which list a step shows', () => {
     );
     expect(say(DEFAULT_FLOW, { press: 'outsideDone' })).toBe(DICTIONARIES.en.orders.outsideDone);
     expect(say(DEFAULT_FLOW, { press: 'move', kind: 'order', to: 'x' })).toContain('Packed');
+  });
+});
+
+describe('the steps that name a person', () => {
+  it('reads a company’s own path, a step nobody presses and one with no word of its own left as they are', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
+    const person = { ...DEMO_EMPLOYEES[3], permissions: { 'orders.canView': true } };
+    const named = { departments: [], people: [person.id], without: [] };
+    const words = { t: i18n.t, language: 'en' as const, stateWord: (key: string) => key };
+    const presses = { 'order/draft': named, 'request/waiting': named };
+    const steps = (config: FlowConfig) =>
+      stepsOfPerson(config, presses, person, DEMO_STAFF_SETUP, words);
+    const given: FlowConfig = {
+      ...BARE_FLOW,
+      kinds: { ...BARE_FLOW.kinds, order: { statuses: [], moves: [], given: 'confirmed' } },
+    };
+
+    expect(steps(BARE_FLOW)).toEqual([
+      DICTIONARIES.en.flow.button.order.reopen,
+      DICTIONARIES.en.orders.confirm,
+    ]);
+    // the give's list stands on the given step, so none on the note's first
+    expect(steps(given)).toEqual([
+      DICTIONARIES.en.flow.button.order.reopen,
+      DICTIONARIES.en.orders.confirm,
+    ]);
   });
 });
