@@ -4333,7 +4333,10 @@ export function createFakeApi({
           const list = ordersAt(day);
           const found = orderAt(day, id);
           // the same return pressed again is answered as it stands
-          if (found.record.returns?.some((one) => one.id === request.id)) {
+          if (
+            request.id !== undefined &&
+            found.record.returns?.some((one) => one.id === request.id)
+          ) {
             return { kind: 'done', doc: { ...standing(list, id), request: null } };
           }
           if (found.v !== request.version || found.record.state !== 'fulfilled') {
@@ -4343,7 +4346,7 @@ export function createFakeApi({
           const by = stockBy();
           const at = stockMinute();
           const next = withReturn(found.record, {
-            id: request.id,
+            ...(request.id !== undefined && { id: request.id }),
             at,
             by,
             lines: request.lines,

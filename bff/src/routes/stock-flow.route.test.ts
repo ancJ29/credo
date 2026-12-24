@@ -1089,6 +1089,21 @@ describe('A customer’s return of a delivered order', () => {
     expect(await s.figures()).toEqual([7, 0]);
   });
 
+  it('repeat-press: a return with no id, as a page from before the id sends, is kept once, and the same body again is a conflict', async () => {
+    const { s, orderId } = await delivered();
+    const body = {
+      version: await s.orderV(orderId),
+      lines: [{ productId: s.w.ids.cement, quantity: 1, good: 1 }],
+    };
+    const press = () => s.w.office.call.send('POST', orderRoutes.return(orderId), body);
+    expect((await press()).statusCode).toBe(200);
+    expect((await press()).statusCode).toBe(409);
+    const { returns } = await s.w.storedOrder(orderId);
+    expect(returns).toHaveLength(1);
+    expect(returns![0]).not.toHaveProperty('id');
+    expect(await s.figures()).toEqual([8, 0]);
+  });
+
   it('repeat-press: a return pressed again with its id is answered as the order stands, over either version, and records nothing more; another id is another return', async () => {
     const { s, orderId, giveBack } = await delivered();
     const { cement } = s.w.ids;

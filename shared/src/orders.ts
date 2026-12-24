@@ -1073,9 +1073,10 @@ export const receivedBackRequestSchema = z.strictObject({ version: tagSchema });
 export type ReceivedBackRequest = z.infer<typeof receivedBackRequestSchema>;
 
 /** A customer's return of a fulfilled order, over the version read: per product what came back and how much is still good.
- * `id` is the return's own, made by the page: the same id again is the same return, another return is another id. */
+ * `id` is the return's own, made by the page: the same id again is the same return, another return is another id. A page
+ * from before the id sends none, and its return is judged by its version alone. */
 export const returnRequestSchema = z.strictObject({
-  id: idSchema,
+  id: idSchema.optional(),
   version: tagSchema,
   lines: z.array(returnLineSchema).min(1).max(LINES_MAX),
 });

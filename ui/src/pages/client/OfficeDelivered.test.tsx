@@ -139,7 +139,7 @@ describe('a note the office marked delivered', () => {
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
   });
 
-  it('reads who marked it on the note’s office page, in its box and where the photos would be', async () => {
+  it('reads who marked it once on the note’s office page, which has no proof tab', async () => {
     atWidth('wide');
     openApp(`/deliveries/${delivered.id}`, {
       language: 'vi',
@@ -149,7 +149,9 @@ describe('a note the office marked delivered', () => {
         ),
     });
 
-    expect((await screen.findAllByText(said)).length).toBeGreaterThanOrEqual(2);
+    // `findByText` refuses a second copy
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: words.orders.proofTitle })).toBeNull();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
   });
 

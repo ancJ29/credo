@@ -34,7 +34,7 @@ import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import { CancelAsk, deliveryReasons } from '../../parts/OrderParts';
-import { ProofOrMarked } from '../../parts/ProofPhotos';
+import { ProofPhotos } from '../../parts/ProofPhotos';
 import type { PageProps } from '../../page';
 import { useSave } from '../../useSave';
 import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
@@ -84,7 +84,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
   const [cancelled, setCancelled] = useState(false);
   const [asking, setAsking] = useState(false);
-  // The tab the person opened; until one is, a delivered note opens its proof and any other its information.
+  // The tab the person opened; until one is, a note with a proof tab opens it and any other its information.
   const [opened, setOpened] = useState<string | null>(null);
   const { doc } = copy;
   const request = doc?.record;
@@ -157,14 +157,15 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       label: t('orders.lines'),
       panel: <NoteLines request={one} codes={codes} prices={prices} totalShown={collects} />,
     };
-    // A delivered note's proof comes first; the tuple's type says there is always a first tab.
+    // The proof of a note its driver delivered comes first; the tuple's type says there is always a first tab. A note the
+    // office marked delivered has no photo, and its badge's line says who and when.
     const tabs: [PageTab, ...PageTab[]] =
-      one.state === 'delivered'
+      one.state === 'delivered' && one.markedBy === undefined
         ? [
             {
               value: 'proof',
               label: t('orders.proofTitle'),
-              panel: <ProofOrMarked page={page} request={one} />,
+              panel: <ProofPhotos page={page} id={one.id} />,
             },
             info,
             lines,
