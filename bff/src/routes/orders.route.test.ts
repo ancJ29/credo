@@ -1,5 +1,6 @@
 import {
   type ActivityEntry,
+  addDays,
   copyRoute,
   amountOf,
   customerIdOf,
@@ -453,6 +454,23 @@ describe('Confirm with the version alone confirms an order and sends nothing', (
     const stored = await w.storedOrder(draft.record.id);
     expect(stored).toMatchObject({ state: 'confirmed', confirmedOn: '2026-10-28' });
     expect(stored.request).toMatchObject({ number: 'GH-261028-001' });
+  });
+
+  it('keeps the confirm day of Vietnam before 07:00 there, for a confirm alone and for one to a driver', async () => {
+    // 06:30 in Vietnam on the day after `DAY`, 23:30 UTC on `DAY`
+    const w = await ordersTenant(cs, { today: () => Date.parse(`${DAY}T23:30:00Z`) });
+    const alone = await w.made();
+    const driven = await w.made();
+
+    const reply = await w.office.call.send('POST', orderRoutes.confirm(alone.record.id), {
+      version: alone.v,
+    });
+    await w.confirmed(driven);
+
+    expect(reply.statusCode).toBe(200);
+    for (const { record } of [alone, driven]) {
+      expect(await w.storedOrder(record.id)).toMatchObject({ confirmedOn: addDays(DAY, 1) });
+    }
   });
 
   it('confirm-first#2: is refused to whoever may only see orders, over a version that moved, for an order that is not a draft, and over a customer deleted', async () => {

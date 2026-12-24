@@ -1145,7 +1145,7 @@ The drill reads the copy for real.
 3. To put **one company** of any environment back to a moment and leave its neighbours as they are now,
    `ops/company-restore.sh <env> <code> [--at <time>]` (`--at` an RFC 3339 time within the last 30 days; without it, the newest
    copy): it reads the named company's and its first neighbour's records and fingerprints them, prints what goes (the named
-   company's records since that moment are replaced, its people, passwords, sign-ins and sessions go back with them, it is held with a `copying` mark so every call of the company is answered 503 until the copy ends, its activity log keeps every entry, its photos are untouched) and asks for the
+   company's records since that moment are replaced, its people, passwords, sign-ins and sessions go back with them, it is held with a `copying` mark so every call of the company is answered 503 until the copy ends (a run cut off leaves the company closed until the command its `WARN` line prints is run), its activity log keeps every entry, its photos are untouched) and asks for the
    company's code typed, then restores the box's file to a new file, serves it with a second c-storage on
    the box's loopback for the run alone (ended by a `timeout` of 15 minutes and at the run's end), copies the named company
    back (`copy-company`), and reads the compare at 0 and the neighbour's fingerprint as it was. Nothing is written to prove it.

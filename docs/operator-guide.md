@@ -523,6 +523,7 @@ About two minutes, plus the tunnel, on any environment. `--at` is a time in the 
 without it, the newest copy. It prints what goes and asks for the company's code typed before anything is written; the other
 companies keep their later changes, and nothing is written to prove it. A stop before its first write
 reads `== refused:` and exits 2; after it, `error:` and exit 1. GitHub's job and a run with no terminal are refused.
+A run cut off leaves the company closed until the command its `WARN` line prints is run.
 
 ### The records after a take-down (the kept snapshot)
 
