@@ -220,12 +220,11 @@ describe('the driver’s home', () => {
       );
     };
 
-  it('home-pages#9: the driver reads what is left and its sum, the next note as a card with its call, map and "Open the note", the others as rows, and no order and no other driver', async () => {
+  it('home-pages#9: the driver reads the next note as a card with its call, map and "Open the note", the others as rows, and no order and no other driver', async () => {
     atWidth('phone');
     openApp('/home', { as: TUNG });
     await home();
-    expect(await screen.findByText(new RegExp(words.home.left.replace('{{n}}', '1')))).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.call)).toBeTruthy();
+    expect(await screen.findByText(words.myDeliveries.call)).toBeTruthy();
     const open = screen.getByRole('link', { name: words.home.openNote });
     expect(open.getAttribute('href')).toMatch(/^\/my-deliveries\//);
     expect(screen.queryByText(words.orders.new)).toBeNull();
@@ -255,6 +254,23 @@ describe('the driver’s home', () => {
     await home();
     expect(await screen.findByText(words.orders.late)).toBeTruthy();
     expect(screen.getAllByRole('button').length).toBeGreaterThan(2);
+    // the sum of what is left stands over the card from two notes on
+    expect(
+      await screen.findByText(new RegExp(`^${words.home.left.replace('{{n}}', '\\d+')} · `)),
+    ).toBeTruthy();
+  });
+
+  it('home-pages#10b: with one note left no line repeats the card’s own money over it', async () => {
+    atWidth('phone');
+    openApp('/home', { as: TUNG });
+    await home();
+    await screen.findByText(words.home.openNote);
+    // the row of what was delivered is drawn once the days are read
+    await screen.findByText(new RegExp(`${words.home.delivered} · 1`));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(
+      screen.queryByText(new RegExp(`^${words.home.left.replace('{{n}}', '\\d+')}`)),
+    ).toBeNull();
   });
 
   it('home-pages#11: a note with no total says no cash is taken; an urgent next note wears its mark', async () => {

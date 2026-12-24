@@ -73,7 +73,7 @@ export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
 }
 
 /**
- * A person's own deliveries on the home (only for whoever may be named a driver, who is shown every sum a delivery collects): how many notes are left and the cash on them, the next one as a card (the late first,
+ * A person's own deliveries on the home (only for whoever may be named a driver, who is shown every sum a delivery collects): from two notes left how many and the cash on them, the next one as a card (the late first,
  * then the urgent, then by number: the office's order of a driver's day) with the customer, the address, the money to collect
  * and "Gọi", "Bản đồ" and "Mở phiếu giao"; the others as rows, and one row for what was delivered today. With nothing left and
  * something delivered, "Đã giao hết" and the cash to hand in, or the close's box once the office closed the day. Drawn only
@@ -114,7 +114,8 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
       {reading}
       {next && (
         <>
-          {made.whole && (
+          {/* With one note the line would only repeat the card under it. */}
+          {made.whole && left > 1 && (
             <Text {...TYPE.caption}>
               {figures.toCollect > 0
                 ? `${t('home.left', { n: left })} · ${money(figures.toCollect)}`
