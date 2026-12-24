@@ -86,10 +86,17 @@ describe('the signed listing', () => {
     expect(out.url).toBe(
       'https://b.s3.ap-southeast-5.amazonaws.com/?list-type=2&prefix=Box%2Frecords%2F0009%2F',
     );
-    expect(out.headers['x-amz-security-token']).toBe('token-of-the-role');
-    expect(out.headers['authorization']).toContain(
-      'SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token',
-    );
+    // The whole of what is sent, for one fixed input. The signature was worked out by a second signer
+    // written from AWS's published steps, so a wrong scope, header or order is a red here.
+    expect(out.headers).toEqual({
+      'x-amz-content-sha256': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      'x-amz-date': '20261222T100000Z',
+      'x-amz-security-token': 'token-of-the-role',
+      authorization:
+        'AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261222/ap-southeast-5/s3/aws4_request, ' +
+        'SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token, ' +
+        'Signature=423164c1b5c8c352e964068463b2c9caf711bf05b0fdd7d263b79504a988a8f8',
+    });
   });
 });
 

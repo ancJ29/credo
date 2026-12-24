@@ -7,6 +7,7 @@ import {
   withoutGoods,
 } from '@credo/shared';
 import type { TenantStorage } from './records';
+import { settingOn } from './config';
 import { readSettings, writePart } from './settings';
 
 /** The company's statuses, moves and rules as it saved them, whole, with the version they were read at;
@@ -52,8 +53,7 @@ export async function readFlowHeld(
 export async function readFlow(storage: TenantStorage): Promise<FlowConfig> {
   const settings = await readSettings(storage);
   const { flow } = flowOf(settings);
-  const config = settings?.part('config')?.record;
-  return config === undefined || stockOn(config) ? flow : withoutGoods(flow);
+  return settingOn(settings, stockOn) ? flow : withoutGoods(flow);
 }
 
 /** The operator's save of the config over the version read (`null`: none saved yet): `moved` where it

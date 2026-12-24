@@ -85,7 +85,8 @@ export interface ListsIo {
 
 /**
  * Runs each lane's packages one after the other and the lanes side by side. Every package runs even after
- * a red; a listed file that is gone is red. Returns 1 when any package is red.
+ * a red; a listed file that is gone is red, and so is a listed package no lane runs. Returns 1 when any
+ * package is red.
  */
 export async function runLists(
   lanes: readonly (readonly string[])[],
@@ -97,7 +98,9 @@ export async function runLists(
     const files = listed[folder];
     const gone = files.filter((file) => !io.exists(`${folder}/${file}`));
     const here = files.filter((file) => !gone.includes(file));
-    const { code, output } = await io.run(folder, here);
+    // vitest given no file runs the whole package
+    const { code, output } =
+      here.length === 0 ? { code: 0, output: '' } : await io.run(folder, here);
     if (code !== 0) io.out(output);
     const red = [
       ...gone.map((file) => `no such file ${folder}/${file}`),
@@ -110,6 +113,9 @@ export async function runLists(
       for (const folder of lane) await one(folder);
     }),
   );
-  for (const folder of Object.keys(listed)) io.out(`${folder}: ${verdicts.get(folder)}`);
+  for (const folder of Object.keys(listed)) {
+    if (!verdicts.has(folder)) verdicts.set(folder, 'RED: no lane runs it');
+    io.out(`${folder}: ${verdicts.get(folder)}`);
+  }
   return [...verdicts.values()].every((verdict) => verdict === 'green') ? 0 : 1;
 }

@@ -73,16 +73,20 @@ describe('the operators of the console', () => {
   });
 
   it('below 1200 the passkeys and the last sign-in stand in each row’s own line, after who added them and when; from 1200 they stay the table’s two columns and the line is not drawn', async () => {
-    const line = (by: string | null, day: string, n: number, last: string) =>
+    const line = (by: string | null, day: string, n: number, last?: string) =>
       [
         by === null ? addedOn(day) : added(by, day),
         `${words.team.colPasskeys}: ${n}`,
-        `${words.team.colSignedIn}: ${last}`,
+        ...(last === undefined ? [] : [`${words.team.colSignedIn}: ${last}`]),
       ].join(' · ');
     for (const width of ['rows', 'phone'] as const) {
       atWidth(width);
       const drawn = open();
-      await screen.findByText(line('operator', '29 Oct 2026', 0, '—'));
+      // someone never seen says no last sign-in, and each part is kept on one line
+      const unseen = await screen.findByText(line('operator', '29 Oct 2026', 0));
+      expect(unseen.textContent).toContain(
+        `${words.team.colPasskeys}:\u00a00`.replaceAll(' ', '\u00a0'),
+      );
       expect(screen.getByText(line(null, '12 Oct 2026', 1, '27 Oct 2026'))).toBeTruthy();
       expect(screen.getByText(line(null, '5 Oct 2026', 2, '30 Oct 2026'))).toBeTruthy();
       drawn.unmount();
@@ -92,6 +96,24 @@ describe('the operators of the console', () => {
     open();
     await screen.findAllByRole('row');
     expect(screen.queryByText(new RegExp(`${words.team.colPasskeys}: \\d`))).toBeNull();
+  });
+
+  it('lets a part too long for a phone’s row wrap, a long name’s, and keeps the others whole', async () => {
+    atWidth('phone');
+    const by = 'Nguyễn Thị Minh Khai Phương';
+    open({
+      override: (spied, original) => {
+        spied.listOperators.mockImplementation(async () =>
+          (await original.listOperators()).map((one) =>
+            one.addedBy === null ? one : { ...one, addedBy: by },
+          ),
+        );
+      },
+    });
+
+    const [line] = await screen.findAllByText(new RegExp(by));
+    expect(line?.textContent).toContain(`Added by ${by}`);
+    expect(line?.textContent).toContain(`${words.team.colPasskeys}:\u00a0`);
   });
 
   it('says it in Vietnamese, the days as the day first', async () => {

@@ -1,6 +1,4 @@
 import {
-  type ConfirmAct,
-  type Confirmation,
   clientCodeSchema,
   clientDeleteRoute,
   type DeleteClientReply,
@@ -15,17 +13,12 @@ import { guarded, operatorOn, operatorOnly } from '../guard';
 import { deleteClient, ROOT_NAME } from '../records/clients';
 import { HttpError, parse } from '../errors';
 import { tenantStorage } from '../records/records';
+import type { Confirmed } from './operator-auth';
 import type { OperatorDeps } from './client-setting';
 
 type Deps = OperatorDeps & {
   now: () => number;
-  /** The fresh touch for an act, or a 403. */
-  confirmed: (
-    operator: { id: string },
-    act: ConfirmAct,
-    confirm: Confirmation,
-    on?: string,
-  ) => Promise<void>;
+  confirmed: Confirmed;
 };
 
 /**

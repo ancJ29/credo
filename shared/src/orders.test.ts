@@ -87,7 +87,6 @@ import {
   type Order,
   orderLineSchema,
   orderSchema,
-  isPriced,
   totalOf,
   unpricedProduct,
   priceLines,
@@ -1808,9 +1807,6 @@ describe('a price optional', () => {
     expect(orderLineSchema.safeParse({ ...none, price: 5 }).success).toBe(false);
     expect(orderLineSchema.safeParse({ ...none, amount: 5 }).success).toBe(false);
     expect(orderLineSchema.safeParse({ ...line, price: 0 }).success).toBe(false);
-    expect(isPriced(line)).toBe(true);
-    expect(isPriced(none)).toBe(false);
-    expect(isPriced({ ...none, price: 5 })).toBe(false);
   });
 
   it('An order holds a total exactly when every line is priced, and a delivery holds one with no price on its lines where its reader is sent the total alone', () => {
@@ -1866,7 +1862,7 @@ describe('a price optional', () => {
     const some = priceLines([askedCement, askedBare], [cement, bare], false);
     expect(some).toMatchObject({ kind: 'priced' });
     expect(some).not.toHaveProperty('total');
-    expect(some.kind === 'priced' && isPriced(some.lines[0])).toBe(true);
+    expect(some.kind === 'priced' && some.lines[0].amount).toBe(amountOf(cement.price!, 2));
     // all priced: a total, as always
     expect(priceLines([askedCement], [cement], false)).toMatchObject({
       kind: 'priced',

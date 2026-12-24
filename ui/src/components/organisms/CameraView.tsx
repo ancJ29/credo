@@ -4,14 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES } from '../../design-system/tokens';
 import { useSizedIcon } from '../../iconSizes';
+import type { Camera, CameraFeed } from '../../photoTypes';
 import { ActionButton } from '../atoms/ActionButton';
 import classes from './CameraView.module.css';
 
 /** What the camera is doing: opening, showing its picture, refused by the person or the browser, or none to use. */
 type CameraState = 'opening' | 'live' | 'refused' | 'none';
-
-/** What an open camera gives: its picture put in a video element, a way to stop it, and, in a stand-in, a still picture drawn in its place. */
-type Feed = { show: (video: HTMLVideoElement) => void; stop: () => void; still?: string };
 
 /** What a camera's error means for the person: the camera was refused (the driver said no, or the page may not ask), or there is none to use (no device, in use, or none known to the browser). */
 const stateOfError = (error: unknown): 'refused' | 'none' =>
@@ -28,7 +26,7 @@ export function CameraView({
   onFile,
   contained,
 }: {
-  camera: (() => Promise<Feed>) | undefined;
+  camera: Camera | undefined;
   onShot: (frame: HTMLVideoElement) => void;
   onClose: () => void;
   onFile: () => void;
@@ -39,13 +37,13 @@ export function CameraView({
   const video = useRef<HTMLVideoElement>(null);
   /** The camera asked for as the view opened: a page that passes another function later does not open a second one. */
   const asked = useRef(camera);
-  const [feed, setFeed] = useState<Feed | null>(null);
+  const [feed, setFeed] = useState<CameraFeed | null>(null);
   const [failed, setFailed] = useState<'refused' | 'none' | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let gone = false;
-    let held: Feed | null = null;
+    let held: CameraFeed | null = null;
     void (asked.current ? asked.current() : Promise.reject(new Error('no camera'))).then(
       (opened) => {
         if (gone) {

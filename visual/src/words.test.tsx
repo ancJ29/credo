@@ -328,10 +328,18 @@ const SETTINGS_PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string[
     `heading: ${w.settings.group.customers.name}`,
     `heading: ${w.lists.ownTitle}`,
   ],
+  'operator-setup:op-36-client-order-setup': (w) => [
+    `heading: ${w.settings.group.orders.name}`,
+    `heading: ${w.documents.ordersTitle}`,
+  ],
+  'operator-setup:op-37-client-delivery-setup': (w) => [
+    `heading: ${w.settings.group.deliveries.name}`,
+    `heading: ${w.drivers.title}`,
+  ],
 };
 
 describe('the statuses and own fields, drawn', () => {
-  it('Each of the four is drawn as a fake scene saying what its question asks about, in both languages, never a key', async () => {
+  it('Each of them is drawn as a fake scene saying what its question asks about, in both languages, never a key', async () => {
     const drawn = resolveDrawn(WALKS.slice(0, 2), SCREENS);
 
     for (const [key, proof] of Object.entries(SETTINGS_PROOF)) {

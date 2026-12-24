@@ -20,7 +20,7 @@ import {
 import { HttpError } from '../errors';
 import { newId } from '../ids';
 import type { Actor } from './actor';
-import { parsed, type TenantStorage } from './records';
+import { type Change, parsed, rewrite, type TenantStorage } from './records';
 
 /** A delivery's photo entries as its link keeps them, in the order kept, with the link's own tag; none where
  * no address was asked for. */
@@ -36,32 +36,39 @@ async function entriesOf(storage: TenantStorage, id: string) {
 /**
  * Settles which of a delivery's asked photos it keeps, to be read before it is delivered: false where none
  * was asked for, or where a named id is no entry of its link. `ids` are the photos kept, in order; none named
- * keeps the last `PROOF_MAX` asked. With `rewrite` the link is written to hold just those entries in that order
- * (no write where it already does), a link that moved read again a few times; without it (a request no longer
- * waiting) the link is left as it is and only judged.
+ * keeps the last `PROOF_MAX` asked. With `rewriteLink` the link is written to hold just those entries in that
+ * order (no write where it already does); without it (a request no longer waiting) the link is left as it is and
+ * only judged.
  */
 export async function keepPhotos(
   storage: TenantStorage,
   id: string,
   ids: readonly string[] | undefined,
-  rewrite: boolean,
+  rewriteLink: boolean,
 ) {
-  const keys = recordKeys.tenant(storage.tenantId);
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const { link, entries } = await entriesOf(storage, id);
-    if (entries.length === 0) return false;
-    const kept =
-      ids === undefined
-        ? entries.slice(-PROOF_MAX)
-        : ids.map((one) => entries.find(({ photo }) => photo === one));
-    if (kept.includes(undefined)) return false;
-    const wanted = kept as DeliveryPhotoRecord[];
-    const same = wanted.length === entries.length && wanted.every((one, at) => one === entries[at]);
-    if (!rewrite || same) return true;
-    const put = await storage.putRecord(keys.deliveryPhoto(id), { photos: wanted }, link!.tag);
-    if (put !== 'moved') return true;
-  }
-  throw new CStorageError(412, 'the photo link moved on each of its tries');
+  const key = recordKeys.tenant(storage.tenantId).deliveryPhoto(id);
+  return rewrite(
+    storage,
+    key,
+    async () => {
+      const { link, entries } = await entriesOf(storage, id);
+      return { tag: link?.tag ?? null, entries };
+    },
+    ({ entries }): Change<boolean> => {
+      if (entries.length === 0) return { answer: false };
+      const kept =
+        ids === undefined
+          ? entries.slice(-PROOF_MAX)
+          : ids.map((one) => entries.find(({ photo }) => photo === one));
+      if (kept.includes(undefined)) return { answer: false };
+      const wanted = kept as DeliveryPhotoRecord[];
+      const same =
+        wanted.length === entries.length && wanted.every((one, at) => one === entries[at]);
+      if (!rewriteLink || same) return { answer: true };
+      return { next: { photos: wanted }, answer: true };
+    },
+    'the photo link moved on each of its tries',
+  );
 }
 
 /** The names of a delivery's photo objects as its link keeps them, in order, each with who took the photo and

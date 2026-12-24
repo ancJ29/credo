@@ -32,8 +32,6 @@ import { SIGN_UP_LOG_MESSAGE } from '../sign-up-log';
 type Deps = {
   storage: CStorageClient;
   now: () => number;
-  /** The signed-in operator a call names, a 401 where it names none: an operator's session, never a
-   * company's. */
 };
 
 /** The owner's sign-in name a request's phone makes, kept only where it is a real phone: an older

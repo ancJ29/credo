@@ -6,7 +6,7 @@ import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import { usePhone } from '../usePhone';
 
-/** Every delete of Settings: the "Xóa" of one unit, field or option, named for what it deletes, danger-drawn where it deletes what is saved and plain where it removes an option or a row not saved yet. On a PC it deletes at once (the save bar's undo brings the change back); on a phone it first asks, in a confirm sheet that says what will happen. */
+/** Every delete of Settings: the "Xóa" of one unit, field or option, named for what it deletes, in red words with no fill where it deletes what is saved and plain where it removes an option or a row not saved yet. On a PC it deletes at once (the save bar's undo brings the change back); on a phone it first asks, in a confirm sheet that says what will happen. */
 export function DeleteButton({
   name,
   label,
@@ -33,7 +33,7 @@ export function DeleteButton({
   return (
     <>
       <ActionButton
-        meaning={plain ? 'other' : 'danger'}
+        meaning={plain ? 'other' : 'quietDanger'}
         label={label}
         disabled={disabled}
         onClick={phone ? () => setAsking(true) : onDelete}

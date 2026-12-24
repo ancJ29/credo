@@ -293,7 +293,7 @@ func TestTheHeartbeatIsWrittenAtStartAndAtEachTick(t *testing.T) {
 	c := cfg(t, "0")
 	ctx, cancel := context.WithCancel(context.Background())
 	ran := make(chan error, 1)
-	go func() { ran <- Run(ctx, c) }()
+	go func() { ran <- run(ctx, c, 5*time.Millisecond) }()
 	// The file is read without sqlitedb.Open: a second Open of a file the service is still creating
 	// races its schema apply (both see no table, both CREATE). Read as a plain connection, a table
 	// not yet made is only "not yet": the poll waits for the first beat the service writes itself.
@@ -313,8 +313,16 @@ func TestTheHeartbeatIsWrittenAtStartAndAtEachTick(t *testing.T) {
 	for read() == "" && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if read() == "" {
+	first := read()
+	if first == "" {
 		t.Error("no heartbeat after start")
+	}
+	// The row is one, its time written over at each tick: a later time is a second beat.
+	for read() == first && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if read() == first {
+		t.Error("no heartbeat after the first one")
 	}
 	cancel()
 	if err := <-ran; err != nil {

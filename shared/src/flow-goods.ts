@@ -75,15 +75,6 @@ export function groupsDifference(before: GoodsGroup[], after: GoodsGroup[]): Goo
   return [...items.values()].filter(({ hand, held }) => hand !== 0 || held !== 0);
 }
 
-/** What moving goods of these lines from a word to another does to each item: the new word over the new
- * lines less the old word over the old ones. An item left as it was is not named. */
-export const goodsDifference = (
-  from: GoodsWord,
-  before: GoodsLine[],
-  to: GoodsWord,
-  after: GoodsLine[],
-): GoodsItem[] => groupsDifference([{ lines: before, word: from }], [{ lines: after, word: to }]);
-
 /** Whether a table places goods outside `free` at some status: the company keeps stock of that kind. */
 const keepsGoods = (table: Record<string, string> | undefined) =>
   Object.values(table ?? {}).some((word) => word !== 'free');

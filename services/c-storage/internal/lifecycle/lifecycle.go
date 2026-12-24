@@ -32,6 +32,11 @@ const readHeaderTimeout = 10 * time.Second
 // server that answers while pointed at no database is the most expensive
 // outcome there is.
 func Run(ctx context.Context, cfg *config.Config) error {
+	return run(ctx, cfg, heartbeatEvery)
+}
+
+// run is Run with the heartbeat's interval handed in, so a test waits for a second beat.
+func run(ctx context.Context, cfg *config.Config, every time.Duration) error {
 	db, err := sqlitedb.Open(cfg.DBPath, store.Schema, store.Version, store.Steps)
 	if err != nil {
 		return fmt.Errorf("open the records database: %w", err)
@@ -53,7 +58,7 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	if err := st.Beat(context.WithoutCancel(ctx), time.Now()); err != nil {
 		return fmt.Errorf("write the heartbeat: %w", err)
 	}
-	ticker := time.NewTicker(heartbeatEvery)
+	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	go beat(ctx, st, ticker.C, time.Now)
 	srv := server.Build(cfg.InternalKey, cfg.SuperAdminKey, st)
