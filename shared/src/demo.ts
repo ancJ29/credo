@@ -26,6 +26,7 @@ import {
 } from './orders';
 import { driverDay, type Reconciliation, withClosePayments } from './reconciliations';
 import type { Employee, StaffSetup, UnitLink } from './staff';
+import { vietnamAt } from './vietnam';
 
 /** The demo company's colour: the stock steel palette's shade 7, as Settings › Branding's steel swatch stores it. */
 const DEMO_COLOUR = '#3e618c';
@@ -989,13 +990,6 @@ const SENT_AFTER_MINUTES = 20;
 /** The times of day a request of a past day was delivered at, in turn: after it was sent and before
  * 17:30. */
 const PAST_DELIVERY_TIMES = ['14:00', '14:40', '15:20', '16:00'] as const;
-/** A time of day in Vietnam (UTC+7), as milliseconds since the epoch, fixed. */
-const atVietnam = (day: string, time: string) => {
-  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  const [hour, minute] = time.split(':').map(Number) as [number, number];
-  return Date.UTC(year, month - 1, date, hour - 7, minute);
-};
-
 const driverOf = (code: string): Driver => {
   const found = DEMO_EMPLOYEES.find((person) => person.code === code)!;
   return { id: found.id, code: found.code, name: found.name };
@@ -1029,7 +1023,7 @@ const WEEK = (() => {
         : { ...line, price: saved, amount: amountOf(saved, line.quantity) };
     });
     const total = totalOf(lines)!; // the data set prices every line
-    const madeAt = atVietnam(day, spec.time);
+    const madeAt = vietnamAt(day, spec.time);
     const order: Order = {
       id: newFiledId('orders', day, demoId(401 + index)),
       number: dayCode(ORDER_NUMBERING, day, orders.filter((one) => one.day === day).length + 1),
@@ -1069,7 +1063,7 @@ const WEEK = (() => {
         : undefined);
     if (request.state === 'waiting' && deliveredTime !== undefined) {
       request.state = 'delivered';
-      request.deliveredAt = atVietnam(request.day, deliveredTime);
+      request.deliveredAt = vietnamAt(request.day, deliveredTime);
       order.state = 'fulfilled';
       // every third delivered note holds two pictures, the second another of the three
       const drawn = Object.keys(photos).length;
@@ -1154,7 +1148,7 @@ export const DEMO_RECONCILIATIONS: Reconciliation[] = (() => {
         // a day whose delivered notes hold no total has no cash: none of the three, as the close leaves it
         ...(collects ? { toCollect, handedIn, difference: handedIn - toCollect } : {}),
         closedBy: { id: manager.id, code: manager.code, name: manager.name },
-        closedAt: atVietnam(day, CLOSED_AT),
+        closedAt: vietnamAt(day, CLOSED_AT),
       };
     });
   });

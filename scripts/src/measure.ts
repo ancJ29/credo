@@ -39,9 +39,10 @@ import {
   type SessionReply,
   recordKeys,
   storedClientSchema,
+  vietnamDay,
 } from '@credo/shared';
 import { driverFor } from './demo/apply';
-import { atMinute, vietnamToday } from './demo/days';
+import { atMinute } from './demo/days';
 import { newKey } from './local-store';
 import { sealedFetch } from './ridge-seal';
 import { FORGETTING_SINK } from './running/photo-store';
@@ -285,7 +286,7 @@ async function measureOn(
     password,
   });
   const who: [string, string][] = [...device, [AUTH_HEADER, authId]];
-  const today = vietnamToday(Date.now());
+  const today = vietnamDay(Date.now());
   const days = rowsOf(1 - size.days, size.days, (n) => addDays(today, n));
   const orders = await ordersAdder(stack);
   try {

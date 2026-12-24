@@ -2,11 +2,10 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { bodyEncodingSchema, PLAIN_KEY_NAME, STACK_ENV } from '@credo/shared';
+import { bodyEncodingSchema, PLAIN_KEY_NAME, STACK_ENV, vietnamDay } from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
 import { builtFake, type FakeArtifacts, type RunningFake, withFake } from './fake';
 import { startDemo, type DemoCopy } from './demo/apply';
-import { vietnamToday } from './demo/days';
 import { type Artifacts, builtArtifacts, type RunningStack, withStack } from './stack';
 
 /** `pnpm stack -- <command>` or `pnpm stack <command>`; pnpm may or may not pass the `--` on. */
@@ -265,7 +264,7 @@ export const runDemo = (
           out('making the demo copies');
           const copies = await startDemo(
             stack.storage,
-            vietnamToday(now()),
+            vietnamDay(now()),
             now,
             settings.partner,
             stack.photos,

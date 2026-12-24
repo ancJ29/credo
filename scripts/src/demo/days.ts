@@ -1,3 +1,5 @@
+import { VIETNAM_MS } from '@credo/shared';
+
 /** Days are Vietnam's (UTC+07), written `YYYY-MM-DD`; every function here reads and gives that
  * form, so a date never depends on the machine's own zone. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,8 +30,4 @@ export function daysBetween(from: string, to: string) {
 
 /** The moment, in milliseconds, at `minutes` past midnight of that day in Vietnam. */
 export const atMinute = (date: string, minutes: number) =>
-  utcOf(date).getTime() - 7 * 60 * MINUTE + minutes * MINUTE;
-
-/** Today in Vietnam, from a clock in milliseconds. */
-export const vietnamToday = (now: number) =>
-  new Date(now + 7 * 60 * MINUTE).toISOString().slice(0, 10);
+  utcOf(date).getTime() - VIETNAM_MS + minutes * MINUTE;
