@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp } from '../../../tests/open';
 import { createI18n, DICTIONARIES } from '../../i18n';
-import { SendForm } from '../../parts/OrderParts';
+import { SendForm } from '../../parts/OrderSend';
 
 const words = DICTIONARIES.vi;
 

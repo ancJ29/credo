@@ -36,7 +36,8 @@ import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import { deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
+import { deliveryReasons } from '../../parts/OrderParts';
+import { ProofPhotos } from '../../parts/ProofPhotos';
 import { CustomerCard, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
@@ -363,7 +364,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               }
             />
             {request.state === 'delivered' && request.markedBy === undefined && (
-              <ProofPhotos page={page} id={request.id} bare />
+              <ProofPhotos page={page} id={request.id} />
             )}
             {request.state === 'waiting' && (
               <>

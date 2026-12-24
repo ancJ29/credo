@@ -12,7 +12,7 @@ import { shownDay } from '../day';
 import { useMoney } from '../number';
 import type { PageProps } from '../page';
 import { OrderHead } from '../parts/OrderHead';
-import { SendForm } from '../parts/OrderParts';
+import { SendForm } from '../parts/OrderSend';
 import { OrderView } from '../parts/OrderView';
 import { PageShell } from '../parts/PageShell';
 import { makeQueryClient } from '../queries';

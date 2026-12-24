@@ -8,7 +8,7 @@ import {
 } from '@credo/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MoveRow, type RowAct, type RowTake } from '../components/molecules/MoveRow';
+import { MoveRow, type RowAct } from '../components/molecules/MoveRow';
 import { nextMoveFor, useFlow, useStateWord } from '../flow';
 import type { PageProps } from '../page';
 import { movesFor } from '../sees';
@@ -28,7 +28,6 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   unsaved = false,
   filled = false,
   acts,
-  take,
   busy = false,
   arranged = false,
   below,
@@ -47,8 +46,6 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   filled?: boolean;
   /** The page's own presses, drawn in the row after the moves (the confirm, the give): the one marked main is the row's filled button. */
   acts?: readonly RowAct[];
-  /** The row's last button, the take-away (a cancel). */
-  take?: RowTake;
   /** Another step of the page is under way: every button of the row waits. */
   busy?: boolean;
   /** The order page's arrangement of the row (`MoveRow`'s). */
@@ -80,7 +77,6 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       moves={moves.filter((move) => move !== next)}
       main={next}
       acts={acts}
-      take={take}
       arranged={arranged}
       busy={save.busy || busy}
       disabled={unsaved}
@@ -110,7 +106,6 @@ export function OrderMoves({
   unsaved,
   filled,
   acts,
-  take,
   busy,
   below,
   onDone,
@@ -123,8 +118,6 @@ export function OrderMoves({
   filled: boolean;
   /** The page's own presses, drawn in the row after the moves. */
   acts?: readonly RowAct[];
-  /** The row's last button, the cancel. */
-  take?: RowTake;
   busy?: boolean;
   below?: ReactNode;
   onDone: (saved: SavedOrder) => void;
@@ -139,7 +132,6 @@ export function OrderMoves({
       unsaved={unsaved}
       filled={filled}
       acts={acts}
-      take={take}
       busy={busy}
       arranged
       below={below}
@@ -153,7 +145,6 @@ export function OrderMoves({
 export function DeliveryMoves({
   page,
   doc,
-  take,
   busy,
   below,
   onDone,
@@ -161,8 +152,6 @@ export function DeliveryMoves({
 }: {
   page: PageProps;
   doc: DeliveryDoc;
-  /** The row's last button, the cancel. */
-  take?: RowTake;
   busy?: boolean;
   below?: ReactNode;
   onDone: (saved: SavedDelivery) => void;
@@ -174,7 +163,6 @@ export function DeliveryMoves({
       kind="request"
       doc={doc}
       move={(status) => page.api.moveDeliveryStatus(doc.record.id, { version: doc.v, status })}
-      take={take}
       busy={busy}
       below={below}
       onDone={onDone}

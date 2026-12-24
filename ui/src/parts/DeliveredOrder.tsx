@@ -11,7 +11,8 @@ import { customerCodeNow, useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
 import { ContactBlock } from './CustomerContact';
 import { deliveryPath } from './DayDeliveries';
-import { CustomerBlock, ProofPhotos } from './OrderParts';
+import { CustomerBlock } from './OrderParts';
+import { ProofPhotos } from './ProofPhotos';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { customerPathFor, staffPathFor } from './personPaths';
 
@@ -134,7 +135,7 @@ export function DeliveredBody({
               to={staffPathFor(page.user, delivery.driver.id)}
             />
           </Text>
-          <ProofPhotos page={page} id={delivery.id} bare />
+          <ProofPhotos page={page} id={delivery.id} />
         </>
       )}
       <MenuRow inset to={to} line={delivery.number}>

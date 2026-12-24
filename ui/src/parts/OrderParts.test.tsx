@@ -1,14 +1,13 @@
 import { CANCEL_REASON_MAX } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
-import type { PageProps } from '../page';
 import {
-  CancelPanel,
+  CancelAsk,
   CustomerBlock,
   linesLine,
   LinesTable,
@@ -17,44 +16,45 @@ import {
   outsideLine,
   outsideTag,
   outsideWords,
-  ProofPhotos,
 } from './OrderParts';
 import { createI18n } from '../i18n';
 
 const words = DICTIONARIES.en.orders;
 const user = userEvent.setup({ delay: null });
-const panel = (over: { reasons?: readonly string[]; onCancel?: (reason?: string) => void }) =>
+const ask = (over: { reasons?: readonly string[]; onCancel?: (reason?: string) => void }) => {
+  const onClose = vi.fn();
   draw(
-    <CancelPanel
+    <CancelAsk
+      asking
       title={words.cancelRequest}
       text={words.cancelRequestText}
       confirm="Yes, cancel"
       busy={false}
       onCancel={over.onCancel ?? vi.fn()}
+      onClose={onClose}
       {...(over.reasons ? { reasons: over.reasons } : {})}
     />,
   );
+  return onClose;
+};
 
-describe('the cancel panel without reasons draws and acts as it did, and with them asks why first', () => {
-  it('from 768 with no reasons asks no why, and tells the act no reason', async () => {
+describe('the question of a cancel', () => {
+  it('with no reasons asks no why, and tells the act no reason', async () => {
     atWidth('wide');
     const onCancel = vi.fn();
-    panel({ onCancel });
+    ask({ onCancel });
 
-    await user.click(screen.getByRole('button', { name: words.cancelRequest }));
     expect(screen.queryByRole('radio')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Yes, cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, cancel' }));
 
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
-  it('on a phone with reasons the sheet holds the choice, its main waits, and the words typed after "another reason" are told, trimmed', async () => {
+  it('with reasons its main waits, and the words typed after "another reason" are told, trimmed', async () => {
     atWidth('phone');
     const onCancel = vi.fn();
-    panel({ reasons: ['Not there', 'Wrong address'], onCancel });
+    ask({ reasons: ['Not there', 'Wrong address'], onCancel });
 
-    await user.click(await screen.findByRole('button', { name: DICTIONARIES.en.parts.dangerZone }));
-    await user.click(await screen.findByRole('button', { name: words.cancelRequest }));
     const sheet = await screen.findByRole('dialog');
     const main = within(sheet).getByRole('button', { name: 'Yes, cancel' });
     expect(main.hasAttribute('disabled')).toBe(true);
@@ -70,18 +70,15 @@ describe('the cancel panel without reasons draws and acts as it did, and with th
 
     expect(onCancel).toHaveBeenCalledExactlyOnceWith('Call later');
   });
-});
 
-describe('the cancel panel’s “keep”', () => {
-  it('closes the ask without cancelling', async () => {
+  it('closes on “keep” without cancelling', async () => {
     atWidth('wide');
     const onCancel = vi.fn();
-    panel({ onCancel });
+    const onClose = ask({ onCancel });
 
-    await user.click(screen.getByRole('button', { name: words.cancelRequest }));
-    await user.click(screen.getByRole('button', { name: words.keep }));
+    await user.click(await screen.findByRole('button', { name: words.keep }));
 
-    expect(screen.queryByRole('button', { name: 'Yes, cancel' })).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(onCancel).not.toHaveBeenCalled();
   });
 });
@@ -271,81 +268,6 @@ describe('the grey line of the goods’ row', () => {
     expect(say(1, '10')).toBe('orders.linesHeldOne');
     expect(say(2, '10')).toBe('orders.linesHeld');
     expect(t.linesCount).toBeTruthy();
-  });
-});
-
-describe('the proof of a delivery', () => {
-  const proof = (
-    reply: {
-      photos: { url: string; taken?: { by: string; at: number; source: 'camera' | 'file' } }[];
-    },
-    over: { fold?: boolean; bare?: boolean } = {},
-  ) => {
-    const page = {
-      api: { getDeliveryPhoto: vi.fn().mockResolvedValue(reply) },
-      onSignedOut: vi.fn(),
-      onForbidden: vi.fn(),
-    } as unknown as PageProps;
-    return draw(<ProofPhotos page={page} id="d1" {...over} />);
-  };
-  const URL = 'https://photos.example/a?sig=1';
-
-  it('is drawn in a card of its own where it is not bare, with who took it and when', async () => {
-    atWidth('wide');
-    proof({
-      photos: [{ url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'camera' } }],
-    });
-
-    expect(await screen.findByText(words.proofTitle)).toBeTruthy();
-    expect(await screen.findByText(/Taken by Minh/)).toBeTruthy();
-  });
-
-  it('says it was sent from a file, and on a phone folds the card with its line', async () => {
-    atWidth('phone');
-    proof(
-      { photos: [{ url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'file' } }] },
-      { fold: true },
-    );
-
-    expect(await screen.findByText(words.proofLine)).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.getAllByText(/Sent from a file by Minh/).length).toBeGreaterThan(0),
-    );
-  });
-
-  it('is the photo alone where it is bare, and says nothing of who where that is not known', async () => {
-    atWidth('wide');
-    proof({ photos: [{ url: URL }] }, { bare: true });
-
-    await waitFor(() => expect(document.querySelector('img')).not.toBeNull());
-    expect(screen.queryByText(words.proofTitle)).toBeNull();
-    expect(screen.queryByText(/Taken by/)).toBeNull();
-  });
-
-  it('stacks several photos in the order kept, each with its own line, and one that never arrived says so in its own place', async () => {
-    atWidth('wide');
-    const second = 'https://photos.example/b?sig=1';
-    proof(
-      {
-        photos: [
-          { url: URL, taken: { by: 'Minh', at: 1_766_000_000_000, source: 'camera' } },
-          { url: second, taken: { by: 'Minh', at: 1_766_000_060_000, source: 'file' } },
-        ],
-      },
-      { bare: true },
-    );
-
-    await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(2));
-    expect([...document.querySelectorAll('img')].map((one) => one.getAttribute('src'))).toEqual([
-      URL,
-      second,
-    ]);
-    expect(screen.getByText(/Taken by Minh/)).toBeTruthy();
-    expect(screen.getByText(/Sent from a file by Minh/)).toBeTruthy();
-    fireEvent.error(document.querySelectorAll('img')[1]);
-    expect(await screen.findByText(words.proofMissing)).toBeTruthy();
-    expect(document.querySelectorAll('img')).toHaveLength(1);
-    expect(screen.getByText(/Taken by Minh/)).toBeTruthy();
   });
 });
 
