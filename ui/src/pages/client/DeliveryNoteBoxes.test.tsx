@@ -143,6 +143,27 @@ describe('the status box of a cancelled delivery note', () => {
     expect(statusBox().textContent).not.toContain(whole(again));
   });
 
+  it('a person who may not read orders is asked nothing and reads the reason alone', async () => {
+    const drawn = openApp(at(cancelled), {
+      as: LAN,
+      override: (spied, original) => {
+        holdRequests(spied, [cancelled]);
+        spied.me.mockImplementation(async () => {
+          const read = await original.me();
+          return {
+            user: {
+              ...read.user,
+              permissions: { ...read.user.permissions, 'orders.canView': false },
+            },
+          };
+        });
+      },
+    });
+    await heading(cancelled.number);
+    await waitFor(() => expect(statusBox()).toBeTruthy());
+    expect(drawn.api.orderHistory).not.toHaveBeenCalled();
+    expect(statusBox().textContent).not.toContain(whole(again));
+  });
 });
 
 describe('the status box of a delivered note with no time kept', () => {

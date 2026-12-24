@@ -1,4 +1,5 @@
 import {
+  can,
   type DeliveryDoc,
   type DeliveryRequest,
   type FlowColour,
@@ -301,11 +302,12 @@ function CancelledBox({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const { record: request } = doc;
-  // The order's history says who cancelled and when; a page that may not read it says the reason alone.
+  // The order's history says who cancelled and when; a page that may not read it asks nothing and says the reason alone.
   const history = useLoad(
     ['order-history', request.order.id, doc.v],
     () => page.api.orderHistory(request.order.id),
     page,
+    { enabled: can(page.user, 'orders.canView') },
   );
   const { act, again: open } = cancelOf(history.data, request.id);
   const when = act === undefined ? undefined : Date.parse(act.at);
