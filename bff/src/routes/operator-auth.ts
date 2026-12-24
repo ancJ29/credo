@@ -71,6 +71,14 @@ const listOf = (account: StoredAccount, current: string | null): PasskeyListRepl
   })),
 });
 
+/** The fresh touch for an act, or a 403: `on` is what the act is on, where the challenge was made for one. */
+export type Confirmed = (
+  operator: { id: string },
+  act: ConfirmAct,
+  confirm: Confirmation,
+  on?: string,
+) => Promise<void>;
+
 /**
  * The operator's sign-in by passkey, the join by a link, one's own passkeys and the session
  * check every operator route runs. Returns that check. Nothing here writes on an options call: the
@@ -184,12 +192,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
 
   /** The fresh touch an add or a remove needs, in the same act: a 403 unless it is an answer of one
    * of this operator's own passkeys to a challenge made for this act. */
-  async function confirmed(
-    operator: { id: string },
-    act: ConfirmAct,
-    confirm: Confirmation,
-    on?: string,
-  ) {
+  const confirmed: Confirmed = async (operator, act, confirm, on) => {
     const challenge = challenges.open(
       confirm.token,
       `confirm-${act}`,
@@ -203,7 +206,7 @@ export function registerOperatorAuth(app: FastifyInstance, deps: OperatorAuthDep
       challenge,
       forbidden,
     );
-  }
+  };
 
   app.post(
     ROUTES.operatorPasskeyOptions,

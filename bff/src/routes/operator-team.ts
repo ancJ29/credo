@@ -3,8 +3,6 @@ import {
   addedNewestFirst,
   type AddOperatorReply,
   addOperatorRequestSchema,
-  type ConfirmAct,
-  type Confirmation,
   type CStorageClient,
   deleteOperatorRequestSchema,
   joinLinkPath,
@@ -24,17 +22,12 @@ import {
   readAccount,
   readRoster,
 } from '../records/operators';
+import type { Confirmed } from './operator-auth';
 
 type Deps = {
   storage: CStorageClient;
   now: () => number;
-  /** The fresh touch for an act, or a 403. */
-  confirmed: (
-    operator: { id: string },
-    act: ConfirmAct,
-    confirm: Confirmation,
-    on?: string,
-  ) => Promise<void>;
+  confirmed: Confirmed;
 };
 
 /**

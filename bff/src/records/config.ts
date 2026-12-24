@@ -4,34 +4,28 @@ import {
   PICTURE_KINDS,
   pictureAddress,
   type Pictures,
-  pricesOn,
-  reconcileOn,
-  stockOn,
   type TenantConfig,
 } from '@credo/shared';
 import { readPicture } from './pictures';
 import { readSettings, writePart } from './settings';
 import type { TenantStorage } from './records';
 
-/** Whether the company requires a price (`pricesOn` of its settings): one read of the settings record. A company holding no
- * settings is read as one that requires it. */
-export async function readPricesRequired(storage: TenantStorage): Promise<boolean> {
-  const config = (await readSettings(storage))?.part('config')?.record;
-  return config === undefined || pricesOn(config);
+/** A yes-or-no setting of the company, as `on` reads it (`pricesOn`, `stockOn`, `reconcileOn`), from the settings record
+ * already read. A company holding no settings is read as one that has it on. */
+export function settingOn(
+  settings: Awaited<ReturnType<typeof readSettings>>,
+  on: (config: TenantConfig) => boolean,
+): boolean {
+  const config = settings?.part('config')?.record;
+  return config === undefined || on(config);
 }
 
-/** Whether the company manages inventory (`stockOn` of its settings): one read of the settings record. A company holding no
- * settings is read as one that does. */
-export async function readStockOn(storage: TenantStorage): Promise<boolean> {
-  const config = (await readSettings(storage))?.part('config')?.record;
-  return config === undefined || stockOn(config);
-}
-
-/** Whether the company's office reconciles drivers' days (`reconcileOn` of its settings): one read of the settings record. A
- * company holding no settings is read as one that does. */
-export async function readReconcileOn(storage: TenantStorage): Promise<boolean> {
-  const config = (await readSettings(storage))?.part('config')?.record;
-  return config === undefined || reconcileOn(config);
+/** {@link settingOn} by one read of the settings record. */
+export async function readSettingOn(
+  storage: TenantStorage,
+  on: (config: TenantConfig) => boolean,
+): Promise<boolean> {
+  return settingOn(await readSettings(storage), on);
 }
 
 /** The settings as they stand, with each picture named: one read of the settings record gives the

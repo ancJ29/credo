@@ -1,6 +1,4 @@
 import {
-  type ConfirmAct,
-  type Confirmation,
   clientCodeSchema,
   type CStorageClient,
   HOME_BOX,
@@ -21,19 +19,14 @@ import {
   stopMove,
 } from '../records/company-move';
 import { HttpError, parse } from '../errors';
+import type { Confirmed } from './operator-auth';
 
 type Deps = {
   storage: CStorageClient;
   /** The store of a box this back end holds, or none. */
   boxStorage: (box: string) => CStorageClient | undefined;
   now: () => number;
-  /** The fresh touch for an act, or a 403. */
-  confirmed: (
-    operator: { id: string },
-    act: ConfirmAct,
-    confirm: Confirmation,
-    on?: string,
-  ) => Promise<void>;
+  confirmed: Confirmed;
 };
 
 /**
