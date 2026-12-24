@@ -5,6 +5,7 @@ import { createCStorageClient } from '@credo/shared';
 import { runLocal, LOCAL_AUDIT_PORTS, LOCAL_PORTS, localPaths } from './local';
 import { parseProcessList } from './running/strays';
 import { signalled, startProcess } from './running/processes';
+import { readCode } from './running/source';
 import { buildArtifacts, startStack, watchUi } from './stack';
 
 const [verb = '', root] = process.argv.slice(2);
@@ -35,6 +36,7 @@ process.exitCode = await runLocal(process.argv.slice(2), {
   ports: LOCAL_PORTS,
   auditPorts: LOCAL_AUDIT_PORTS,
   build: buildArtifacts,
+  code: () => readCode(fileURLToPath(new URL('../../', import.meta.url))),
   watchUi,
   interrupted,
   keeper: () =>
