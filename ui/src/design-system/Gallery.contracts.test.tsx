@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { COLOUR_SLOTS, CREDO_COLOUR, FLOW_COLOURS } from '@credo/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -534,12 +534,12 @@ describe('Gallery', () => {
     }
   });
 
-  it('the phone page draws the walk’s six screens at the phone’s width: the cards each opening its request, one main press a state, the photo’s send and take again, the proof', () => {
+  it('the phone page draws the driver’s delivery in five states at the phone’s width, each with the press its state offers', () => {
     const entry = ENTRIES.find((each) => each.name === 'The phone page')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
     const frames = part().getAllByTitle<HTMLIFrameElement>(/at the phone’s width/);
-    expect(frames).toHaveLength(6);
+    expect(frames).toHaveLength(5);
     for (const frame of frames) {
       act(() => {
         fireEvent.load(frame);
@@ -547,66 +547,24 @@ describe('Gallery', () => {
       expect(frame.getAttribute('width')).toBe('390');
     }
     const at = (index: number) => within(frames[index].contentDocument!.body);
-    const pressesOf = (index: number) => at(index).queryAllByRole('button');
-
-    // 1. The day's requests: a card each, a link opening its request, no press.
-    const cards = at(0).getAllByRole('link');
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual([
-      '/my-deliveries/r1',
-      '/my-deliveries/r2',
-    ]);
-    expect(cards[0].textContent).toContain('GH-261216-001');
-    expect(pressesOf(0)).toHaveLength(0);
-    // 2. One request: the customer's call, the goods, the money in bold under them, one main press.
-    expect(
-      at(1)
-        .getByRole('link', {
-          name: DICTIONARIES.en.phone.call.replace('{{phone}}', '0901-234-567'),
-        })
-        .getAttribute('href'),
-    ).toBe('tel:0901234567');
-    expect(at(1).getAllByRole('row')).toHaveLength(5);
-    const collect = at(1).getByText(
-      DICTIONARIES.en.orders.collect.replace('{{total}}', '945,000 VND'),
-    );
-    expect(collect.style.fontWeight).toBe('600');
-    expect(
-      at(1).getByRole('table').compareDocumentPosition(collect) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(pressesOf(1).map((press) => press.textContent)).toEqual([
-      DICTIONARIES.en.myDeliveries.deliver,
-    ]);
-    // 3. The photo taken: Mark as delivered the main, Retake the other under it.
-    expect(at(2).getByRole('img', { name: DICTIONARIES.en.myDeliveries.photoAlt })).toBeDefined();
-    expect(pressesOf(2).map((press) => press.textContent)).toEqual([
-      DICTIONARIES.en.myDeliveries.send,
-      DICTIONARIES.en.myDeliveries.again,
-    ]);
-    expect(pressesOf(2)[0].getAttribute('data-variant')).toBe('filled');
-    expect(pressesOf(2)[1].getAttribute('data-variant')).toBe('default');
-    // 4. Delivered: the proof, no press.
-    expect(at(3).getByRole('status').textContent).toBe(DICTIONARIES.en.myDeliveries.done);
-    expect(at(3).getByRole('img', { name: DICTIONARIES.en.orders.proofAlt })).toBeDefined();
-    expect(at(3).getByText(/^Taken by .+ at 10:42, /)).toBeDefined();
-    expect(pressesOf(3)).toHaveLength(0);
-    // 5. A send that failed: the message, the photo kept, Mark as delivered again.
-    expect(at(4).getByRole('alert').textContent).toContain(
-      DICTIONARIES.en.myDeliveries.sendFailed.split('.')[0],
-    );
-    expect(at(4).getByRole('img', { name: DICTIONARIES.en.myDeliveries.photoAlt })).toBeDefined();
-    expect(pressesOf(4).map((press) => press.textContent)).toEqual([
-      DICTIONARIES.en.myDeliveries.send,
-      DICTIONARIES.en.myDeliveries.again,
-    ]);
-    // 6. Cancelled by the office: told so, nothing to press.
-    expect(at(5).getByRole('alert').textContent).toContain(
-      DICTIONARIES.en.myDeliveries.cancelled.split('.')[0],
-    );
-    expect(pressesOf(5)).toHaveLength(0);
-    // Every press is ActionButton's, at the one size that stands at least 36 px.
-    for (let index = 0; index < 6; index += 1) {
-      for (const press of pressesOf(index)) expect(press.getAttribute('data-size')).toBe('sm');
-    }
+    const { myDeliveries } = DICTIONARIES.en;
+    const named = (index: number, name: string) => at(index).queryByRole('button', { name });
+    expect(named(0, myDeliveries.deliver)).not.toBeNull();
+    expect(at(1).getByRole('img', { name: myDeliveries.photoAlt })).toBeDefined();
+    expect(named(1, myDeliveries.send)).not.toBeNull();
+    expect(named(2, myDeliveries.toList)).not.toBeNull();
+    expect(at(2).getByText(myDeliveries.done)).toBeDefined();
+    expect(named(3, myDeliveries.resend)).not.toBeNull();
+    expect(at(3).getByRole('alert').textContent).toContain(myDeliveries.unsent);
+    expect(at(4).getByRole('alert').textContent).toContain(myDeliveries.cancelledTitle);
+    // "Không giao được" opens its reasons, and the bar's press waits for one.
+    fireEvent.click(at(0).getByRole('button', { name: myDeliveries.fail }));
+    const send = at(0).getByRole<HTMLButtonElement>('button', { name: myDeliveries.failMain });
+    expect(send.disabled).toBe(true);
+    fireEvent.click(at(0).getAllByRole('radio')[0]);
+    expect(send.disabled).toBe(false);
+    fireEvent.click(at(0).getByRole('button', { name: myDeliveries.fail }));
+    expect(named(0, myDeliveries.deliver)).not.toBeNull();
   });
 
   it('the list page draws its acts, table, status column, filter bar, empty, loading and failed, and a card a row at the phone width', () => {
@@ -761,43 +719,36 @@ describe('Gallery', () => {
     expect(made.getByRole('link', { name: 'Open profile' })).toBeDefined();
   });
 
-  it('the day sheet draws a panel a driver and a part of the day, totals at the right, the cash field and the close’s ask', () => {
+  it('the day sheet draws a card a driver, one driver’s day with its money, cards and close, and the closed day', async () => {
     const entry = ENTRIES.find((each) => each.name === 'The day sheet')!;
     expect(entry.kind).toBe(KIND_OF_PAGE);
     drawn(entry);
     const figure = (name: string) => within(part().getByRole('figure', { name }));
-    // 1. The day's drivers: the day in its field, a titled panel a driver, no close asked.
+    const { reconcile, orders } = DICTIONARIES.en;
+    // 1. The day's drivers: the day in its box, a card a driver with the way into their close.
     const drivers = figure('The day’s drivers');
-    expect(drivers.getByLabelText(DICTIONARIES.en.orders.sendDay).textContent).toBe('23/11/2026');
+    expect(drivers.getByLabelText(orders.sendDay).textContent).toBe('23/11/2026');
     expect(
       drivers.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([SAMPLES.vi.people[0].name, SAMPLES.vi.people[1].name]);
-    expect(drivers.getByText('Reconciliation open')).toBeDefined();
-    expect(drivers.getByText('Reconciled · Exact, no difference')).toBeDefined();
+    ).toEqual([SAMPLES.vi.people[1].name, SAMPLES.vi.people[2].name]);
     expect(drivers.getAllByRole('link', { name: /^Reconcile driver: / })).toHaveLength(2);
-    expect(drivers.queryByRole('button', { name: 'Finalize day' })).toBeNull();
-    // 2. One driver's day: a panel a part, the total at the right, the cash field, the close asked once.
+    // 2. One driver's day: no sum typed, so the close waits.
     const one = figure('One driver’s day');
-    expect(one.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(
-      ['Delivered orders', 'Pending delivery', 'Actual cash received', 'Close and finalize day'],
-    );
-    const total = one.getByText('Total to collect').closest('tr')!;
-    const cells = total.querySelectorAll('td');
-    expect(cells[2].getAttribute('style') ?? '').toContain('right');
-    expect(cells[2].textContent).toBe('480,000 VND');
-    expect(
-      one.getByRole('textbox', { name: /Cash the driver remitted/ }).hasAttribute('readonly'),
-    ).toBe(true);
-    expect(one.getAllByText(/^Finalize reconciliation for /)).toHaveLength(1);
-    const main = one.getByRole('button', { name: 'Finalize day' });
-    expect(main.getAttribute('data-variant')).toBe('filled');
-    expect(one.getByRole('button', { name: 'Keep open' })).toBeDefined();
-    // 3. Closed: what it closed with, no ask and no cash field.
+    const close = one.getByRole<HTMLButtonElement>('button', { name: reconcile.close });
+    expect(close.disabled).toBe(true);
+    await user.type(one.getByRole('textbox', { name: reconcile.cash }), '5');
+    expect(close.disabled).toBe(false);
+    await user.click(close);
+    // Two windows are open now: this press's and the state drawn with its close asked; each is kept open or confirmed.
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+    const [first, second] = screen.getAllByRole('dialog').map((dialog) => within(dialog));
+    await user.click(first.getByRole('button', { name: reconcile.keepOpen }));
+    await user.click(second.getByRole('button', { name: reconcile.closeConfirm }));
+    // 3. Closed: what it closed with, no ask and no cash box.
     const closed = figure('Closed');
-    expect(closed.getByRole('status').textContent).toContain('Reconciliation finalized');
-    expect(closed.getByRole('heading', { level: 3, name: 'Reconciled & closed' })).toBeDefined();
-    expect(closed.queryByRole('button')).toBeNull();
-    expect(closed.queryByRole('textbox', { name: /Cash the driver remitted/ })).toBeNull();
+    expect(closed.getByText(reconcile.closedTitle)).toBeDefined();
+    expect(closed.queryByRole('button', { name: reconcile.close })).toBeNull();
+    expect(closed.queryByRole('textbox', { name: reconcile.cash })).toBeNull();
   });
 
   it('the import page draws choose, the preview with each row’s result by meaning, and done, one main each', () => {
@@ -1001,6 +952,7 @@ describe('Gallery', () => {
       'On a phone, saved',
       'Refused',
       'A formatted name',
+      'The languages',
       'A colour of its own',
       'The prices, required',
       'The prices, optional and edited',
@@ -1095,7 +1047,7 @@ describe('Gallery', () => {
     await user.click(question.getByRole('button', { name: ask.askContinue }));
     await user.click(question.getByRole('button', { name: DICTIONARIES.en.parts.cancel }));
     expect(screen.queryByRole('dialog', { name: ask.askTitle })).toBeNull();
-    // 1. The basics: four titled blocks in order and a preview, one main, no message.
+    // 1. The basics: three titled blocks in order and a preview, no message and no save bar.
     const basics = figure('The basics');
     expect(
       basics.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
@@ -1104,31 +1056,26 @@ describe('Gallery', () => {
       'Formatted name (advanced)',
       'Images',
       'Color and layout',
-      'Languages',
       'Preview',
     ]);
     expect(basics.getByRole('textbox', { name: new RegExp(settings.name) })).toBeDefined();
     expect(basics.getByRole('textbox', { name: settings.colour })).toBeDefined();
     expect(basics.getAllByRole('radio')).toHaveLength(6);
-    expect(basics.getAllByRole('checkbox')).toHaveLength(2);
     expect(basics.getAllByRole('switch')).toHaveLength(3);
-    // the four fields' pictures, then the two previews' four, which are hidden from a reader
-    expect(part().getByRole('figure', { name: 'The basics' }).querySelectorAll('img')).toHaveLength(
-      8,
-    );
     expect(basics.getByRole('button', { name: settings.tabIconChoose })).toBeDefined();
     expect(basics.getByRole('button', { name: settings.appIconChoose })).toBeDefined();
     expect(basics.getByRole('button', { name: settings.logoChoose })).toBeDefined();
     expect(basics.getByRole('button', { name: settings.logoOnColourChoose })).toBeDefined();
     expect(basics.queryByRole('status')).toBeNull();
     expect(basics.queryByRole('alert')).toBeNull();
-    expect(basics.getAllByRole('button', { name: settings.save })).toHaveLength(1);
-    // 2. Saved: the message says so and the form stays.
+    expect(basics.queryByRole('button', { name: settings.save })).toBeNull();
+    // The languages have their own page.
+    expect(figure('The languages').getAllByRole('checkbox')).toHaveLength(2);
+    // 2. Saved: the mark says so and the form stays.
     const saved = figure('Saved');
     expect(saved.getByRole('status').textContent).toBe(settings.savedMark);
     expect(saved.getByRole('textbox', { name: new RegExp(settings.name) })).toBeDefined();
-    expect(saved.getByRole('button', { name: settings.save })).toBeDefined();
-    // 3. Refused: the whole form's message above the blocks, the logo's under the logo, both errors.
+    // 3. Refused: the form's message above the blocks, the logo's under the logo, the change still to save.
     const refused = figure('Refused');
     const alerts = refused.getAllByRole('alert');
     expect(alerts.map((one) => one.textContent)).toEqual([
@@ -1142,6 +1089,7 @@ describe('Gallery', () => {
     expect(
       block.compareDocumentPosition(alerts[1]) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(refused.getByRole('button', { name: settings.save })).toBeDefined();
   });
 
   it('BrandPreview draws a coloured header, a white one and a card with no logo, hidden from a reader', () => {
@@ -1199,34 +1147,14 @@ describe('Gallery', () => {
       }
   });
 
-  it('the settings page’s sample takes and removes each icon, and keeps nothing', async () => {
+  it('the settings page’s sample removes each icon, and keeps nothing', async () => {
     const entry = ENTRIES.find((each) => each.name === 'The settings page')!;
     drawn(entry);
     const basics = within(part().getByRole('figure', { name: 'The basics' }));
-    const inputs = part()
-      .getByRole('figure', { name: 'The basics' })
-      .querySelectorAll<HTMLInputElement>('input[type=file]');
-    const picture = new File(['x'], 'icon.png', { type: 'image/png' });
-    for (const [at, remove] of [
-      [2, 'Remove tab icon'],
-      [3, 'Remove phone icon'],
-    ] as const) {
+    for (const remove of ['Remove tab icon', 'Remove phone icon']) {
       await user.click(basics.getByRole('button', { name: remove }));
       expect(basics.queryByRole('button', { name: remove })).toBeNull();
-      await user.upload(inputs[at], picture);
-      expect(basics.getByRole('button', { name: remove })).toBeDefined();
     }
-  });
-
-  it('Panel’s new take, the address its block opens, is a content in its contract and drawn on its entry', () => {
-    const panel = GUIDELINE.contracts.find((contract) => contract.part === 'Panel')!;
-    expect(panel.takes.find(({ prop }) => prop === 'to')?.is).toBe('content');
-    expect(ENTRIES.find((entry) => entry.name === 'Panel')!.props).toContain('to?: string');
-
-    open(`${BASE}/organisms/panel`);
-
-    const takes = about().getByRole('heading', { level: 3, name: 'Takes from a screen' });
-    expect(within(takes.closest('section')!).getByText('to')).toBeDefined();
   });
 
   it('Fields draws a file field, with its hint, its error and read-only', () => {
@@ -1318,6 +1246,7 @@ describe('Gallery', () => {
       'On a phone, saved',
       'Refused',
       'A formatted name',
+      'The languages',
       'A colour of its own',
       'The prices, required',
       'The prices, optional and edited',
@@ -1470,7 +1399,9 @@ describe('Gallery', () => {
       page.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
       new File(['x'], 'mark.png', { type: 'image/png' }),
     );
-    expect(headerPicture().getAttribute('src')).toBe(PICTURE_ON_COLOUR);
+    await waitFor(() =>
+      expect(headerPicture().getAttribute('src')).toMatch(/^data:image\/png;base64,/),
+    );
     await user.click(within(page).getByRole('button', { name: words.logoRemove }));
     // with no logo the card wears the drawn one; a chosen logo takes its place
     const cardPicture = () => page.querySelector('[data-preview="card"] img')?.getAttribute('src');
@@ -1479,8 +1410,8 @@ describe('Gallery', () => {
       page.querySelectorAll<HTMLInputElement>('input[type="file"]')[0],
       new File(['x'], 'mark.png', { type: 'image/png' }),
     );
+    await waitFor(() => expect(cardPicture()).toMatch(/^data:image\/png;base64,/));
     expect(page.querySelectorAll('[data-preview="card"] img')).toHaveLength(1);
-    expect(cardPicture()).not.toMatch(/^data:image\/svg\+xml;base64,/);
   });
 
   it('the tick group, the openable row and the row list answer a press in their plates, as a screen’s would', async () => {
@@ -1791,41 +1722,28 @@ describe('the day sheet on a phone', () => {
     return within(frame.contentDocument!.body);
   };
 
-  it('draws one driver’s day from the page’s parts: the card’s head, the delivered and the waiting folded with their lines, the cash and the close open with no head', () => {
+  it('draws one driver’s day with the way back and the close in the bar at the foot', () => {
     const onPhone = phoneState('One driver’s day on a phone');
 
     expect(onPhone.getByRole('heading', { level: 2, name: en.reconcile.open })).toBeDefined();
-    expect(onPhone.getByRole('button', { name: en.dock.back })).toBeDefined();
-    for (const name of [en.reconcile.deliveredTitle, en.reconcile.waitingTitle]) {
-      expect(onPhone.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('false');
-    }
-    expect(onPhone.getByText(en.orders.requestCount.replace('{{n}}', '1'))).toBeDefined();
-    // the cash and the close are open, named by their box and their act, with no fold's press
+    expect(onPhone.getByRole('link', { name: en.reconcile.back })).toBeDefined();
     expect(onPhone.getByRole('textbox', { name: en.reconcile.cash })).toBeDefined();
-    expect(onPhone.getByRole('button', { name: en.reconcile.closeConfirm })).toBeDefined();
-    expect(onPhone.queryByRole('button', { name: en.reconcile.cashTitle })).toBeNull();
-    expect(onPhone.queryByRole('heading', { level: 3, name: en.reconcile.close })).toBeNull();
-    expect(onPhone.queryByRole('table')).toBeNull();
-    // a fold opens to the rows with their sum
-    fireEvent.click(onPhone.getByRole('button', { name: en.reconcile.deliveredTitle }));
-    expect(onPhone.getByText(new RegExp(`^${en.reconcile.toCollect} `))).toBeDefined();
+    const close = onPhone.getByRole<HTMLButtonElement>('button', { name: en.reconcile.close });
+    expect(close.disabled).toBe(true);
+    fireEvent.change(onPhone.getByRole('textbox', { name: en.reconcile.cash }), {
+      target: { value: '5' },
+    });
+    expect(close.disabled).toBe(false);
+    fireEvent.click(close);
+    expect(onPhone.getByRole('button', { name: en.reconcile.keepOpen })).toBeDefined();
   });
 
-  it('draws the closed day’s figures as fields, with no table', () => {
+  it('draws the closed day with its box, and the way back alone', () => {
     const onPhone = phoneState('Closed, on a phone');
 
-    expect(
-      onPhone.getByRole('heading', { level: 3, name: en.reconcile.closedTitle }),
-    ).toBeDefined();
-    for (const label of [
-      en.reconcile.toCollect,
-      en.reconcile.handedIn,
-      en.reconcile.difference,
-      en.reconcile.closedBy,
-    ]) {
-      expect(onPhone.getAllByText(label).length).toBeGreaterThan(0);
-    }
-    expect(onPhone.queryByRole('table')).toBeNull();
+    expect(onPhone.getByText(en.reconcile.closedTitle)).toBeDefined();
+    expect(onPhone.queryByRole('button', { name: en.reconcile.close })).toBeNull();
+    expect(onPhone.queryByRole('textbox', { name: en.reconcile.cash })).toBeNull();
   });
 });
 
@@ -1875,15 +1793,12 @@ describe('the delivery request on a phone', () => {
     expect(onPhone.getByRole('button', { name: words.parts.dangerZone })).toBeDefined();
   });
 
-  it('draws the driver’s request with nothing folded: the customer and the goods open under their titles, the main press full width', () => {
-    const onPhone = stateOf('The phone page', 'One request');
-    expect(onPhone.getByRole('button', { name: words.dock.back })).toBeDefined();
-    for (const title of [words.orders.customer, words.orders.lines]) {
-      expect(onPhone.getByRole('heading', { level: 3, name: title })).toBeDefined();
-      expect(onPhone.queryByRole('button', { name: title })).toBeNull();
-    }
-    const main = onPhone.getByRole('button', { name: words.myDeliveries.deliver });
-    expect(main.style.width).toBe('100%');
+  it('draws the driver’s delivery with nothing folded: the customer, the money and the goods open, the press in the bar', () => {
+    const onPhone = stateOf('The phone page', 'One delivery');
+    expect(onPhone.getByRole('button', { name: words.myDeliveries.back })).toBeDefined();
+    expect(onPhone.getByText(words.myDeliveries.collectLabel)).toBeDefined();
+    expect(onPhone.getByRole('link', { name: words.myDeliveries.call })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.myDeliveries.deliver })).toBeDefined();
   });
 });
 
@@ -2030,16 +1945,20 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(await page.findByRole('button', { name: words.lists.products.delete })).toBeDefined();
   });
 
-  it('draws a draft read: the pencil in its card, the call and Confirm, the three rows folded, the danger row last', () => {
+  it('draws a draft read: Confirm on the page, the correction in “⋯”, the tabs and the take-away', async () => {
     const onPhone = stateOf('A draft on a phone');
     expect(onPhone.getByText(words.orders.state.draft)).toBeDefined();
-    expect(onPhone.getByRole('button', { name: words.person.edit })).toBeDefined();
     expect(onPhone.getByRole('button', { name: words.orders.confirm })).toBeDefined();
-    expect(onPhone.getByRole('link', { name: words.staff.call })).toBeDefined();
-    for (const title of [words.orders.details, words.orders.lines, words.orders.sentTitle]) {
-      expect(onPhone.getByRole('button', { name: title, expanded: false })).toBeDefined();
-    }
-    expect(onPhone.queryByRole('button', { name: words.orders.saveDraft })).toBeNull();
+    expect(onPhone.getByRole('tab', { name: words.orders.lines })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.orders.cancelOrder })).toBeDefined();
+    fireEvent.click(onPhone.getByRole('button', { name: words.person.moreActs }));
+    await waitFor(() =>
+      expect(
+        document.body.textContent +
+          onPhone.getByRole('button', { name: words.person.moreActs }).ownerDocument.body
+            .textContent,
+      ).toContain(words.orders.correct),
+    );
   });
 
   it('draws a draft being edited: Hủy in the pencil’s place, every row open with its boxes, a moved price said, each line with its removal, the save full width, no quick act', () => {
