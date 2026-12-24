@@ -1764,6 +1764,10 @@ describe('the fake Api', () => {
     expect((await api.personHistoryBy(lanId)).lines.map((one) => one.action)).not.toContain(
       'employee.photo',
     );
+    // nor among the person’s own acts
+    held.client = `fake.session.${lanId}`;
+    expect((await api.ownActs()).lines.map((one) => one.action)).not.toContain('employee.photo');
+    held.client = 'fake.session';
 
     expect(await status(fake('').personHistoryBy(lanId))).toBe(401);
     held.client = `fake.session.${DEMO_EMPLOYEES[4]?.id}`;
@@ -7981,6 +7985,19 @@ describe('the fake Api’s orders given in parts', () => {
     });
   });
 
+  it('the rest cancelled, pressed again after a lost answer, is answered as it stands; another reason is a conflict', async () => {
+    const { api, product, draft, give, deliver, orderOf } = company();
+    const made = await draft(10);
+    const id = made.record.id;
+    await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder');
+    await deliver(id);
+    const cancel = { version: (await orderOf(id)).v, reason: 'đổi ý' };
+
+    expect((await api.cancelOrder(id, cancel)).kind).toBe('done');
+    expect((await api.cancelOrder(id, cancel)).kind).toBe('done');
+    expect((await api.cancelOrder(id, { ...cancel, reason: 'hết hàng' })).kind).toBe('conflict');
+  });
+
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
     const { product, draft, give, orderOf } = company(DEMO_PREPARED);
     const made = await draft(10);
@@ -8696,6 +8713,8 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
       state: 'delivered',
       markedBy: { name: expect.any(String) as string },
     });
+    // the office took no picture of it
+    expect(await status(api.getDeliveryPhoto(first.record.request!.id))).toBe(404);
     // pressed again over the old version: as it stands; over the new one, nothing waits
     expect(await api.markDelivered(first.record.id, { version: first.v })).toMatchObject({
       kind: 'done',
@@ -9002,5 +9021,90 @@ describe('the fake refuses what the server refuses', () => {
         }),
       ),
     ).toBe('answered');
+  });
+
+  it('an order cancelled by two people for two reasons is a conflict for the second', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const draft = DEMO_ORDERS.find((one) => one.state === 'draft' && one.day === DEMO_TODAY)!;
+    const { v } = await orderAt(api, draft.day, draft.id);
+
+    expect((await api.cancelOrder(draft.id, { version: v, reason: 'đổi ý' })).kind).toBe('done');
+    expect((await api.cancelOrder(draft.id, { version: v, reason: 'đổi ý' })).kind).toBe('done');
+    expect((await api.cancelOrder(draft.id, { version: v, reason: 'hết hàng' })).kind).toBe(
+      'conflict',
+    );
+  });
+
+  it('a new order that is refused uses up no number', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const order = () => ({
+      id: newFiledId('orders', DEMO_TODAY, newId()),
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }],
+      extra: {},
+    });
+    const before = await firstMade(api.createOrder(order()));
+
+    expect(await status(api.createOrder({ ...order(), customerId: newId() }))).toBe(400);
+    expect(await status(api.createOrder({ ...order(), lines: [] }))).toBe(400);
+
+    // a save that names no buyer is refused too
+    const buyerless = { version: before.v, lines: order().lines, extra: {} };
+    expect(await status(api.saveOrder(before.record.id, buyerless))).toBe(400);
+
+    const after = await firstMade(api.createOrder(order()));
+    const count = (number: string) => Number(number.split('-').at(-1));
+    expect(count(after.record.number)).toBe(count(before.record.number) + 1);
+  });
+
+  it('an import of customers or of products enters one line a record', async () => {
+    const api = fake('', { client: 'fake.session' });
+    await api.importCustomers([
+      { code: 'kh-81', name: 'Một', extra: {} },
+      { code: 'kh-82', name: 'Hai', extra: {} },
+    ]);
+    await api.importProducts([
+      { code: 'vt-81', name: 'Ba', unit: 'bao', price: 1000, stocked: false, extra: {} },
+    ]);
+    // a file with no row that holds enters nothing
+    await api.importCustomers([{ code: 'kh-81', name: 'Một', extra: {} }]);
+
+    expect((await api.ownActs()).lines.map((line) => line.action)).toEqual([
+      'product.import',
+      'customer.import',
+      'customer.import',
+    ]);
+  });
+
+  it('a customer, a product or a person saved with an empty name is a 400, and stays as it was', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [customer] = await docsIn(api, 'customers');
+    const [product] = await docsIn(api, 'products');
+    const person = await personOf(api, hung.id);
+
+    expect(
+      await status(
+        api.saveCustomer(customer.record.id, { version: customer.v, name: '', extra: {} }),
+      ),
+    ).toBe(400);
+    expect(
+      await status(
+        api.saveProduct(product.record.id, {
+          version: product.v,
+          name: '',
+          unit: 'bao',
+          price: 1000,
+          stocked: false,
+          extra: {},
+        }),
+      ),
+    ).toBe(400);
+    expect(
+      await status(api.saveEmployee(hung.id, { version: person.version, name: '', extra: {} })),
+    ).toBe(400);
+
+    expect((await docsIn(api, 'customers'))[0]).toEqual(customer);
+    expect((await docsIn(api, 'products'))[0]).toEqual(product);
+    expect((await personOf(api, hung.id)).employee.name).toBe(person.employee.name);
   });
 });

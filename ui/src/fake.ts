@@ -275,6 +275,10 @@ import {
   run,
   NO_DOCUMENT_SETUPS,
   PREFIX_TAKEN,
+  firstSaveOrderRequestSchema,
+  saveCustomerRequestSchema,
+  saveEmployeeRequestSchema,
+  saveProductRequestSchema,
   PERMISSIONS,
 } from '@credo/shared';
 import {
@@ -1513,14 +1517,25 @@ export function createFakeApi({
     const found = orderAt(day, id);
     const { record } = found;
     const { request } = record;
-    if (found.v !== version && record.state === 'cancelled') {
-      return { kind: 'done', doc: { ...standing(list, id), request: null } };
+    const resting = (record.delivered?.length ?? 0) > 0;
+    const next: Order = resting
+      ? withoutRest(record, reason)
+      : {
+          ...record,
+          state: 'cancelled',
+          request: null,
+          ...(reason === undefined ? {} : { cancelReason: reason }),
+        };
+    // Over a version that moved, only an order that stands as this cancel would leave it is done.
+    if (found.v !== version) {
+      return sameWhateverTheKeyOrder(next, record)
+        ? { kind: 'done', doc: { ...standing(list, id), request: null } }
+        : metIn(list, id);
     }
     const live = request && requestAt(request.id).record;
     const open = record.state === 'draft' || record.state === 'confirmed';
-    if (found.v !== version || !open || live?.state === 'delivered') return metIn(list, id);
+    if (!open || live?.state === 'delivered') return metIn(list, id);
     // an order with a part delivered keeps it: its rest is what is cancelled, once no delivery of it is live
-    const resting = (record.delivered?.length ?? 0) > 0;
     if (resting && (request || record.returning)) return metIn(list, id);
     const { docs, moved, passed } = flowing(
       [
@@ -1528,14 +1543,7 @@ export function createFakeApi({
           kind: 'order',
           id,
           button: resting ? 'fulfil' : 'cancel',
-          next: resting
-            ? withoutRest(record, reason)
-            : {
-                ...record,
-                state: 'cancelled',
-                request: null,
-                ...(reason === undefined ? {} : { cancelReason: reason }),
-              },
+          next,
         },
       ],
       [day],
@@ -3362,6 +3370,9 @@ export function createFakeApi({
       call(
         'saveCustomer',
         () => {
+          const body = { code, name, extra };
+          if (!saveCustomerRequestSchema.omit({ version: true }).safeParse(body).success)
+            throw new ApiError(400);
           return saveIn(
             'customer.save',
             customers,
@@ -3419,6 +3430,9 @@ export function createFakeApi({
       call(
         'saveProduct',
         () => {
+          const body = { code, price, ...values };
+          if (!saveProductRequestSchema.omit({ version: true }).safeParse(body).success)
+            throw new ApiError(400);
           // Who is sent no price names none and keeps the one stored, as the BFF has it.
           const keeps = sightOf() !== 'prices';
           if (keeps && price !== undefined) throw new ApiError(403);
@@ -3531,7 +3545,7 @@ export function createFakeApi({
 
     importCustomers: (rows) =>
       call('importCustomers', () => {
-        const { results } = importInto(
+        const { results, written } = importInto(
           customers,
           rows,
           importCustomerRowSchema,
@@ -3544,12 +3558,14 @@ export function createFakeApi({
             }),
           CUSTOMER_NUMBERING,
         );
+        for (const { record } of written?.docs ?? [])
+          enter('customer.import', record.id, null, record);
         return { results };
       }),
 
     importProducts: (rows) =>
       call('importProducts', () => {
-        const { results } = importInto(
+        const { results, written } = importInto(
           products,
           rows,
           priceHeld(importProductRowSchema),
@@ -3565,15 +3581,18 @@ export function createFakeApi({
             }),
           PRODUCT_NUMBERING,
         );
+        for (const { record } of written?.docs ?? [])
+          enter('product.import', record.id, null, record);
         return { results };
       }),
 
     createOrder: (request) =>
       call('createOrder', () => {
+        if (!firstSaveOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
         // An id sent before is an add pressed again: its order is on the day its id says, and nothing is
         // written or entered; the date is judged after that, as the BFF does.
-        const day = madeOn(request.id);
-        if (day === null) throw new ApiError(400);
+        // The body's ids are filed ones, so each says its day.
+        const day = madeOn(request.id)!;
         const held = ordersAt(day).at(request.id);
         if (held) {
           return orderAddedAs(request, held.record)
@@ -3587,7 +3606,7 @@ export function createFakeApi({
         if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
         // The order it is copied from is one of the company's, else a bad link.
         const original = request.copiedFrom
-          ? ordersAt(madeOn(request.copiedFrom) ?? '').at(request.copiedFrom)?.record
+          ? ordersAt(madeOn(request.copiedFrom)!).at(request.copiedFrom)?.record
           : undefined;
         if (request.copiedFrom && !original) throw new ApiError(400);
         if (request.orderedOn !== undefined && !orderableOn(day, request.orderedOn))
@@ -3598,6 +3617,8 @@ export function createFakeApi({
           !plannableOn(day, request.orderedOn ?? day, request.deliverOn)
         )
           throw new ApiError(400, true, null, DELIVER_DATE_REFUSED);
+        // Priced before a number is drawn: an order refused uses up none.
+        const goods = priced(request);
         const made: Order = datedAs(
           {
             id: request.id,
@@ -3608,7 +3629,7 @@ export function createFakeApi({
             ),
             day,
             state: 'draft',
-            ...priced(request),
+            ...goods,
             request: null,
             madeAt: stamp(),
             extra: structuredClone(request.extra),
@@ -3842,6 +3863,8 @@ export function createFakeApi({
       call('getDeliveryPhoto', () => {
         const found = readable(id);
         if (found.state !== 'delivered') throw notFound();
+        // The office took no picture of a note it marked delivered.
+        if (found.markedBy && !proofs.has(found.id)) throw notFound();
         // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
         const kept = proofs.get(found.id) ?? [{ picture: null }];
@@ -4418,6 +4441,9 @@ export function createFakeApi({
       call(
         'saveEmployee',
         () => {
+          const { version: _version, ...body } = request;
+          if (!saveEmployeeRequestSchema.omit({ version: true }).safeParse(body).success)
+            throw new ApiError(400);
           if (request.personal !== undefined && !sees()) throw new ApiError(403);
           // Her code is her sign-in name: the root's alone to change, her own change included.
           if (ownerOn && id === OWNER_ID && request.code !== undefined && !isRoot()) {
