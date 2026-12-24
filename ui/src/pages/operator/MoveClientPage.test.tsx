@@ -319,7 +319,7 @@ describe('the page that moves a company to another box', () => {
     expect(state?.textContent).toBe(
       `${words.moveNoBox}${words.moveHere.replace('{{name}}', 'Hoa Sen').replace('{{box}}', 'home')}`,
     );
-    expect(screen.getAllByText(/Hoa Sen is hosted on home/)).toHaveLength(1);
+    expect(screen.getAllByText(/Now on home\./)).toHaveLength(1);
     expect(screen.queryByRole('radio')).toBeNull();
     // nothing can be moved, so no warning and no second way back: the one above the title leads
     expect(screen.queryByText(words.moveIntro)).toBeNull();

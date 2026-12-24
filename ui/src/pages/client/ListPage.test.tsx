@@ -503,7 +503,7 @@ describe('the customers and the products', () => {
     const name = () =>
       screen.getByRole<HTMLInputElement>('textbox', { name: starting(words.lists.columns.name) });
     const stock = () =>
-      screen.getByRole<HTMLInputElement>('switch', { name: words.lists.columns.stocked });
+      screen.getByRole<HTMLInputElement>('switch', { name: words.lists.products.keepStock });
     // the code is a box beside the name
     expect(screen.getByRole('textbox', { name: starting(words.lists.columns.code) })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
@@ -737,7 +737,7 @@ describe('the customers and the products', () => {
     ).toBe(new Intl.NumberFormat('en').format(noted.price!));
     expect(
       card(words.lists.products.stock).getByRole<HTMLInputElement>('switch', {
-        name: words.lists.columns.stocked,
+        name: words.lists.products.keepStock,
       }).checked,
     ).toBe(noted.stocked);
     expect(valueOf(card(words.lists.products.note).getByRole('textbox'))).toBe(noted.extra['note']);
@@ -836,7 +836,7 @@ describe('the customers and the products', () => {
     await screen.findByRole('heading', { level: 2, name: one.name });
     await edit();
     const stock = () =>
-      screen.getByRole<HTMLInputElement>('switch', { name: words.lists.columns.stocked });
+      screen.getByRole<HTMLInputElement>('switch', { name: words.lists.products.keepStock });
     expect(stock().checked).toBe(true);
 
     await userEvent.click(stock());
@@ -1936,7 +1936,7 @@ describe('the customers and the products on a phone', () => {
       await user.click(rowOf(words.lists.products.unitPrice));
       expect(
         await within(rowOf(words.lists.products.unitPrice).closest('section')!).findByText(
-          words.lists.columns.price,
+          words.lists.products.price,
         ),
       ).toBeTruthy();
       expect(rowOf(words.lists.products.unitPrice).getAttribute('aria-describedby')).toBeNull();
@@ -1951,7 +1951,7 @@ describe('the customers and the products on a phone', () => {
         await user.click(rowOf(title));
       }
       expect(await screen.findByRole('textbox', { name: words.lists.columns.unit })).toBeTruthy();
-      await user.click(screen.getByRole('switch', { name: words.lists.columns.stocked }));
+      await user.click(screen.getByRole('switch', { name: words.lists.products.keepStock }));
       await user.click(screen.getByRole('button', { name: words.settings.save }));
 
       expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);

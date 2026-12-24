@@ -48,7 +48,7 @@ describe('the products’ list of a company that typed no price', () => {
     expect(heads()).not.toContain(words.lists.columns.price);
     await user.click(screen.getByRole('link', { name: first.name }));
     const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).queryByText(words.lists.columns.price)).toBeNull();
+    expect(within(sheet).queryByText(words.lists.products.price)).toBeNull();
     expect(within(sheet).getAllByText(words.lists.columns.unit).length).toBeGreaterThan(0);
   });
 
@@ -62,7 +62,7 @@ describe('the products’ list of a company that typed no price', () => {
     expect(within(row).getAllByText('—').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('link', { name: first.name }));
     const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByText(words.lists.columns.price)).toBeTruthy();
+    expect(within(sheet).getByText(words.lists.products.price)).toBeTruthy();
   });
 
   it('draws a tablet’s and a phone’s grey line with the price only where one is held', async () => {
