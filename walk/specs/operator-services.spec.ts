@@ -45,7 +45,7 @@ async function walk(page: Page, language: Language, width: number) {
   const service = (name: string) => page.getByLabel(name, { exact: true });
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   // The "Check now" button's loader fades out in Mantine's 150 ms transition: the picture waits for it.
-  const loaderGone = () => expect(page.locator('.mantine-Button-loader')).toHaveCount(0);
+  const loaderGone = () => expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
 
   // 1. All three answer, one build.
   await open(page, language, { path: '/operator/services', operator: true });
@@ -129,7 +129,7 @@ async function walkFull(page: Page, language: Language, width: number) {
   // itself: the clock runs on, and the picture waits for the loader to be gone.
   const settled = async () => {
     await page.clock.runFor(500);
-    await expect(page.locator('.mantine-Button-loader')).toHaveCount(0);
+    await expect(page.locator('.mantine-ActionIcon-loader')).toHaveCount(0);
   };
 
   // The browser's clock stands at the moment the call begins and moves only when told: the page

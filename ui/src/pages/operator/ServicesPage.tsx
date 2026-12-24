@@ -9,7 +9,7 @@ import { refusal, type OperatorPageProps } from '../../page';
 import { Tag } from '../../components/atoms/Tag';
 import { ICON_SIZES, TYPE } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
-import { ActionButton } from '../../components/atoms/ActionButton';
+import { IconAction } from '../../components/atoms/IconAction';
 import { Panel } from '../../components/organisms/Panel';
 import { PageShell } from '../../parts/PageShell';
 import { PullMark } from '../../components/atoms/PullMark';
@@ -28,7 +28,7 @@ type Found = { kind: 'ok'; check: ServicesCheck } | { kind: 'storage' } | { kind
 
 const MINUTE = 60_000;
 
-/** What a card says of a service that is not normal; one that answers says nothing, the banner above says all is well. */
+/** What a row says of a service that is not normal; one that answers says nothing, the banner above says all is well. */
 const STATE = {
   silent: 'services.silent',
   unseen: 'services.unseen',
@@ -55,7 +55,7 @@ function outOfStep(builds: string[]) {
 
 /** The services status: whether the app's page, the BFF and c-storage answer, the build each runs
  * and whether it is one build. It asks on opening, each minute while the page is in view, at once
- * when it is shown again, and on "Check now" (a pull from the top on a phone); hidden, it asks nothing. */
+ * when it is shown again, and on "Check now" (an icon from 768, a pull from the top on a phone); hidden, it asks nothing. */
 export function ServicesPage({ api, build, onSignedOut }: Props) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -114,14 +114,13 @@ export function ServicesPage({ api, build, onSignedOut }: Props) {
       level="list"
       actions={
         onPhone ? undefined : (
-          <ActionButton
-            meaning="other"
+          <IconAction
+            framed
+            label={t('services.checkNow')}
             busy={busy}
             icon={<IconRefresh size={ICON_SIZES.button} />}
             onClick={() => void check()}
-          >
-            {t('services.checkNow')}
-          </ActionButton>
+          />
         )
       }
       status={found === null ? 'loading' : 'ready'}
