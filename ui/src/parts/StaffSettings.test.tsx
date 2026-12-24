@@ -974,9 +974,10 @@ describe('Settings › Staff on a phone folds its sections', () => {
     const digits = await screen.findByRole('textbox', { name: words.setup.numberingDigits });
     await user.clear(digits);
     await user.type(digits, '99');
-    expect(fold(words.setup.numberingTitle).textContent).toContain(words.setup.numberingInvalid);
     await user.click(fold(words.setup.numberingTitle));
     expect(fold(words.setup.numberingTitle).getAttribute('aria-expanded')).toBe('false');
+    // closed, its line says the refusal; an open fold draws no line
+    expect(fold(words.setup.numberingTitle).textContent).toContain(words.setup.numberingInvalid);
     await user.click(save());
     expect((await screen.findByRole('alert')).textContent).toContain(words.setup.numberingInvalid);
     expect(fold(words.setup.numberingTitle).getAttribute('aria-expanded')).toBe('true');
