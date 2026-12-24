@@ -29,6 +29,8 @@ const filled = async () => {
   );
   await user.click(screen.getByRole('button', { name: words.orders.addLine }));
 };
+/** The title of an order's own page, whatever its number. */
+const ordered = new RegExp(`^${words.orders.orderTitle.replace('{{number}}', 'DH-')}`);
 const savedNotMoved = () => screen.findByText(new RegExp(words.orders.savedNotMoved));
 describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp”', () => {
   it('“Lưu” saves the draft and makes the draft’s own confirm press at once, in the default flow where the company confirms first; “Lưu nháp” only saves', async () => {
@@ -39,6 +41,8 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
 
     await waitFor(() => expect(confirmed.api.confirmOrder).toHaveBeenCalledOnce());
+    // the order's own page is open: only then is the message's absence worth reading
+    await screen.findByRole('heading', { level: 2, name: ordered });
     expect(confirmed.api.createOrder).toHaveBeenCalledOnce();
     // the press is the page's own confirm: the saved version alone, no move to a status
     const [, request] = confirmed.api.confirmOrder.mock.lastCall!;
