@@ -133,6 +133,17 @@ export const TERMS: Term[] = [
     use: 'tiền cần thu',
     variants: [/tiền cần nộp/i, /\bCOD\b/],
   },
+  {
+    thing: 'a delivery note',
+    use: 'phiếu giao',
+    variants: [/đơn giao/i],
+    kept: [
+      {
+        at: 'nav.myDeliveries',
+        why: "the driver's menu name, in the partner's words file, changed when it is back",
+      },
+    ],
+  },
   { thing: 'a product', use: 'sản phẩm', variants: [/hàng hóa/i] },
   {
     thing: 'a web address',
