@@ -23,7 +23,7 @@
 
 .line {
   color: var(--credo-day-muted);
-  font-size: var(--credo-fs-14px);
+  font-size: var(--credo-fs-0_875rem);
 }
 
 .side {

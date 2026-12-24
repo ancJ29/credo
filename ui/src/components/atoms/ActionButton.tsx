@@ -6,11 +6,14 @@ import {
   flowIconNode,
   flowTone,
   PHONE_QUERY,
+  PRESS,
+  scaledPx,
+  SIZES,
   STATUS_BUTTON,
   TONES,
   WEIGHTS,
 } from '../../design-system/tokens';
-import { useSizedIcon } from '../../iconSizes';
+import { useIconSizes, useSizedIcon } from '../../iconSizes';
 import { InRowOnPhone } from '../../inRowOnPhone';
 import { useMatches } from '../../useMatches';
 import classes from './ActionButton.module.css';
@@ -29,7 +32,7 @@ const LOOKS = {
  * `filled` (the status's `solid` as ground, white words, pressed `hover`), `outline` (a white ground, `solid` words and
  * edge, pressed `tint`) or `plain` (an act that moves no status: a grey ground, dark words, no colour). 44 px high
  * (48 for the page's `main` one on a phone), corners 10, words 15 px at weight 600 on one line, the status's `icon` (or
- * a UI icon, `uiIcon`) 18 px before them; disabled keeps its shape and colours at 0.45. An address makes it a link
+ * a UI icon, `uiIcon`) before them at a button's icon size; a phone's text size grows the height, the words and the icon; disabled keeps its shape and colours at 0.45. An address makes it a link
  * (`to` inside the app, `href` outside), busy shows the loader and takes no second press.
  */
 export function StatusButton({
@@ -55,7 +58,7 @@ export function StatusButton({
   colour?: FlowColour | undefined;
   /** The status's icon, by its name in `FLOW_ICONS`. */
   icon?: FlowIcon | undefined;
-  /** An icon that is not a status's (the give's user-plus), drawn at 18 px. */
+  /** An icon that is not a status's (the give's user-plus), drawn at a button's icon size. */
   uiIcon?: ReactNode;
   children: string;
   onClick?: () => void;
@@ -74,6 +77,9 @@ export function StatusButton({
   meaning?: string;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
+  const icons = useIconSizes();
+  const sized = useSizedIcon();
+  const drawn = icon === undefined ? undefined : flowIconNode(icon, icons.button);
   const values = colour === undefined ? undefined : flowTone(colour);
   const { white, plain } = STATUS_BUTTON;
   const look =
@@ -103,9 +109,9 @@ export function StatusButton({
   const shared = {
     classNames: { root: classes.root },
     style: {
-      '--button-height': phone && main === true ? '48px' : '44px',
-      '--button-padding-x': phone ? '12px' : '16px',
-      '--button-fz': '15px',
+      '--button-height': phone && main === true ? scaledPx(SIZES.field) : PRESS,
+      '--button-padding-x': scaledPx(phone ? 12 : 16),
+      '--button-fz': scaledPx(15),
       '--button-radius': '10px',
       '--button-bg': look.bg,
       '--button-hover': look.hover,
@@ -118,8 +124,7 @@ export function StatusButton({
     fullWidth: wide,
     loading: busy,
     disabled,
-    leftSection:
-      icon !== undefined && flowIconNode(icon, 18) !== undefined ? flowIconNode(icon, 18) : uiIcon,
+    leftSection: drawn ?? sized(uiIcon),
     'aria-label': label,
     'data-meaning': meaning,
     'data-colour': colour,

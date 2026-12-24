@@ -396,12 +396,12 @@ export const STATUS_BUTTON = {
 /**
  * The two marks of a delivery note (the design agent's memo, section 0): a solid pill, not a status.
  * `late` ("Trễ", the clock) is a true amber `ground` with dark words (8:1; the warning's own solid read as brown, D6) and `urgent` ("Gấp", the bolt) the danger's red solid with white words (5.12:1), read from `STATUS_COLOURS`. `size` is the one size on every screen, the driver's too: 20 high
- * (words 11, icon 12); padding is before-icon then after-word.
+ * (words 11, icon 12), each grown by the text size; padding is before the icon and after the word.
  */
 export const NOTE_MARKS = {
   late: { ground: '#f5a623', ink: '#1b2330' },
   urgent: { colour: 'danger', ink: '#ffffff' },
-  size: { height: 20, radius: 10, padX: '0 7px 0 5px', text: 11, icon: 12, gap: 3 },
+  size: { height: 20, radius: 10, before: 5, after: 7, text: 11, icon: 12, gap: 3 },
 } as const;
 
 /** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding. */
@@ -505,24 +505,19 @@ export const FRAME_VALUES = {
   ring: ORDER_ROWS.chosen.bg,
   'head-size': '1.375rem',
   'initials-size': '0.9375rem',
-  /** The delivery notes' own sizes and weights, as the memo's pages write them (the driver's phone, the day's close, the note's mark): `--credo-fs-<size>` and `--credo-fw-<weight>`, for a stylesheet's `font-size` and `font-weight`. */
+  /** The delivery notes' own sizes and weights, as the memo's pages write them (the driver's phone, the day's close, the note's mark): `--credo-fs-<size>` and `--credo-fw-<weight>`, for a stylesheet's `font-size` and `font-weight`. A size is in rem, so a phone's text size grows it. */
+  'fs-0_75rem': '0.75rem',
   'fs-0_8125rem': '0.8125rem',
   'fs-0_875rem': '0.875rem',
   'fs-0_9375rem': '0.9375rem',
   'fs-1_0625rem': '1.0625rem',
+  'fs-1_125rem': '1.125rem',
   'fs-1_1875rem': '1.1875rem',
   'fs-1_25rem': '1.25rem',
   'fs-1_3125rem': '1.3125rem',
   'fs-1_375rem': '1.375rem',
   'fs-1_75rem': '1.75rem',
-  'fs-12px': '12px',
-  'fs-13px': '13px',
-  'fs-14px': '14px',
-  'fs-15px': '15px',
-  'fs-17px': '17px',
-  'fs-18px': '18px',
   'fs-1rem': '1rem',
-  'fs-22px': '22px',
   'fw-400': '400',
   'fw-600': '600',
   'fw-700': '700',

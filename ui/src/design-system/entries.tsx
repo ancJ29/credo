@@ -1906,7 +1906,7 @@ export const ENTRIES: Entry[] = [
     name: 'StatusBadge',
     kind: 'Marks',
     description:
-      "A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line) is its height. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.",
+      "A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line) is its height; a phone's text size grows its height, words and icon. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s.",
     props:
       'status: Status · word?: string | undefined · stepColour?: FlowColour | undefined · stepIcon?: FlowIcon | undefined · size?: keyof typeof SIZES',
     useWhen: ['A record’s status is shown as a chip beside its name or in its row.'],
@@ -1955,7 +1955,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11). Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
     props: "kind: 'late' | 'urgent'",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
