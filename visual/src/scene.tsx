@@ -49,6 +49,8 @@ export function SceneView({
         noDrivers: scene.noDrivers,
         photoLost: scene.photoLost,
         firstSetup: scene.firstSetup,
+        ownStatuses: scene.ownStatuses,
+        presses: scene.presses,
         // A company as it is made speaks Vietnamese alone.
         language: scene.firstSetup ? 'vi' : language,
       }),

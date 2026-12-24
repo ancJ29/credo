@@ -1491,5 +1491,6 @@ export const OWN_STOCK_STORIES: Record<
 export const DEMO_PRESSES: Presses = {
   'order/prepared': { departments: [DEPARTMENTS.warehouse], people: [], without: [demoId(104)] },
   'request/waiting': { departments: [DEPARTMENTS.warehouse], people: [], without: [] },
+  'order/fulfilled': { departments: [DEPARTMENTS.warehouse], people: [], without: [] },
   'order/cancelled': { departments: [], people: [], without: [] },
 };

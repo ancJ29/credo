@@ -74,6 +74,8 @@ describe('the walks', () => {
     const states = resolveDrawn(WALKS, SCREENS);
 
     expect(named.map((screen) => [screen.id, screen.device])).toEqual([
+      ['33-who-presses-departments', 'phone'],
+      ['34-who-presses-people', 'phone'],
       ['op-23-settings-file-read', 'pc'],
       ['op-24-settings-file-refused', 'pc'],
       ['staff-45-chip-sheet', 'phone'],
@@ -99,15 +101,16 @@ describe('the walks', () => {
     expect(() => resolveDrawn(lacking(99, 'empty'), SCREENS)).toThrow('"99 empty"');
   });
 
-  it('holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, orders’ code and Staff page’s 23 to 26, the opened position’s 27, the statuses’ 28 and the customers’ own fields’ 29 in Settings and the delivery requests’ code’s 31 and the owner’s home’s 32 (30, the refused sign-up’s, is gone with the key that page needed)', () => {
+  it('holds piece 1’s eight screens in the app frame’s numbers, screen 9 after them, the white frame’s 10 and 11, the sign-in wait’s 12, the preview’s 13, the formatted name’s 14 to 16, the sign-up’s four as 17 to 20, the logo for the coloured header’s 21, the icons’ 22, and the settings list’s, save bar’s, orders’ code and Staff page’s 23 to 26, the opened position’s 27, the statuses’ 28 and the customers’ own fields’ 29 in Settings and the delivery requests’ code’s 31 and the owner’s home’s 32, who may press’s 33 to 35 (30, the refused sign-up’s, is gone with the key that page needed)', () => {
     const screens = WALKS[0].screens;
 
     expect(screens.map((screen) => screen.number)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
-      27, 28, 29, 31, 32,
+      27, 28, 29, 31, 32, 33, 34, 35,
     ]);
     expect(screens.filter((screen) => screen.path === 'main').map((s) => s.number)).toEqual([
-      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32,
+      1, 3, 4, 5, 10, 11, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33,
+      34, 35,
     ]);
     expect(screens.filter((screen) => screen.path === 'wrong').map((s) => s.number)).toEqual([
       2, 6, 7, 8, 9, 12, 18, 20,
@@ -245,7 +248,13 @@ describe('the walks', () => {
     );
 
     // Screens drawn from the fake alone, which a walk takes no picture of: the home differs between the fake's demo day and the stack's real day.
-    const noBase = ['32-home'];
+    // and who may press, whose lists no company of the walk has.
+    const noBase = [
+      '32-home',
+      '33-who-presses-departments',
+      '34-who-presses-people',
+      '35-order-not-named',
+    ];
     expect([...inSpecs, ...noBase].sort()).toEqual(
       WALKS.flatMap((walk) => walk.screens.map((screen) => screen.id)).sort(),
     );
@@ -738,6 +747,8 @@ describe('the walks', () => {
       expect(scene.path.startsWith('/'), scene.path).toBe(true);
     }
     expect(scenes.filter((scene) => scene.as !== undefined).map((scene) => scene.as)).toEqual([
+      // the order seen by who is not named at its next step
+      'EMP-0002',
       // the passkey's first three, as the person the root gave an email, and the fourth, who holds none
       ...Array<string>(4).fill('EMP-0002'),
       // the person's page as someone without the right to see personal information

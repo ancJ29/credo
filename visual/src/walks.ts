@@ -96,6 +96,10 @@ export type Scene = {
   photoLost?: true;
   /** A company as it is made, its admin alone in it and the first setup in this state: it speaks Vietnamese alone, so its scene and its steps are in Vietnamese whatever language the page draws. */
   firstSetup?: 'open' | 'off' | 'begun';
+  /** The company runs the warehouse's own statuses. */
+  ownStatuses?: 'warehouse';
+  /** The company says who presses some steps. */
+  presses?: true;
   steps?: Step[];
 };
 
@@ -154,6 +158,17 @@ export const PARTS: Part[] = [
 const personAt = (code: string) => `/staff/${DEMO_EMPLOYEES.find((p) => p.code === code)!.id}`;
 
 /** A company's name as its asker types it, which makes the address the data set does not hold. */
+/** The owner's "Who may press" on the order's last step, whose list is the warehouse alone. */
+const WHO_PRESSES_SHEET: Scene = {
+  path: '/settings/flow',
+  ownStatuses: 'warehouse',
+  presses: true,
+  steps: [{ press: 'flow.who.line', with: { who: 'Kho' } }, { wait: 'parts.save' }],
+};
+/** A confirmed order of the demo's today with no delivery yet. */
+const CONFIRMED_TODAY = DEMO_ORDERS.find(
+  (order) => order.day === DEMO_TODAY && order.state === 'confirmed' && order.request === null,
+)!;
 const SIGN_UP_NAME: Step = { fill: 'signUp.name', text: 'Gạch Men Phú Quý' };
 
 /** The other two boxes of a company's sign-up: her own name and the phone. */
@@ -773,6 +788,50 @@ export const WALKS: Walk[] = [
         },
         question:
           'Does the owner’s home show first what needs her this morning, and nothing a shop with a few staff would not use?',
+      },
+      {
+        id: '33-who-presses-departments',
+        number: 33,
+        path: 'main',
+        device: 'phone',
+        scene: WHO_PRESSES_SHEET,
+        sentence: {
+          en: 'On a phone, “Who may press” on a step: the departments to tick, the owner first and always, and the two folds that add a person and leave one out',
+          vi: 'Trên điện thoại, “Ai được bấm” của một bước: các phòng ban để chọn, chủ cửa hàng đứng đầu và luôn được bấm, cùng hai mục thêm người và bớt người',
+        },
+        question: 'Would an owner who is not technical say here who may press this step?',
+      },
+      {
+        id: '34-who-presses-people',
+        number: 34,
+        path: 'main',
+        device: 'phone',
+        scene: {
+          ...WHO_PRESSES_SHEET,
+          steps: [...WHO_PRESSES_SHEET.steps!, { press: 'flow.who.people' }],
+        },
+        sentence: {
+          en: 'On the same sheet, one by one: every working person by name, to tick',
+          vi: 'Cũng trên bảng đó, từng người: mọi người đang làm việc theo tên, để chọn',
+        },
+        question: 'Is a person found and ticked here without searching?',
+      },
+      {
+        id: '35-order-not-named',
+        number: 35,
+        path: 'main',
+        scene: {
+          path: `/orders/${CONFIRMED_TODAY.id}`,
+          as: 'EMP-0002',
+          ownStatuses: 'warehouse',
+          presses: true,
+          steps: [{ see: 'orders.orderTitle', with: { number: CONFIRMED_TODAY.number } }],
+        },
+        sentence: {
+          en: 'An order seen by a person the next step does not name: no button for it, and whose turn it is',
+          vi: 'Đơn hàng khi người xem không có trong danh sách của bước kế tiếp: không có nút bấm, chỉ nói đến lượt ai',
+        },
+        question: 'Would this person know why there is no button, and whom to tell?',
       },
     ],
   },
