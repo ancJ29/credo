@@ -545,7 +545,6 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
           icon={IconTrash}
           to="/48b74d079/gallery/atoms/menu-row"
           danger
-          line={t('operator.deletePurpose')}
         >
           {t('operator.deleteClientMake')}
         </MenuRow>

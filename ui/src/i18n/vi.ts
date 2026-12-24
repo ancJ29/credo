@@ -124,7 +124,6 @@ export const vi: Dictionary = {
     },
     languages: 'Ngôn ngữ đang dùng',
     defaultLanguage: 'Ngôn ngữ mặc định',
-    languageDefaultLine: 'Mặc định, không tắt được.',
     prices: {
       switch: 'Quản lý giá bán',
       required: 'Bắt buộc có giá',
@@ -400,7 +399,6 @@ export const vi: Dictionary = {
     switchesConflict:
       'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
     methodsButton: 'Phương thức đăng nhập',
-    methodsSection: 'Cách đăng nhập',
     methodCode: 'Mã nhân viên và mật khẩu',
     methodEmail: 'Email và mật khẩu',
     methodQr: 'Mã QR',
@@ -461,7 +459,6 @@ export const vi: Dictionary = {
     boxCopying: '{{box}} · đang chuyển sang {{to}}',
     boxSweeping: '{{box}} · đang dọn dẹp {{from}}',
     deleteCompany: 'Xóa công ty',
-    deletePurpose: 'Không thể hoàn tác',
     sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
     shown: 'Tài khoản root được phép cài đặt',
@@ -1483,7 +1480,6 @@ export const vi: Dictionary = {
     doneInvalid: '{{count}} dòng bị bỏ qua do dữ liệu không hợp lệ.',
     deleteTitle: 'Xóa {{name}}?',
     deleteText: 'Không thể hoàn tác. Các đơn hàng đã lập vẫn giữ thông tin như lúc lập.',
-    deleteLine: 'Xóa hẳn, không hoàn tác được',
     deleteConflict: 'Dữ liệu vừa được cập nhật từ phiên khác. Bấm lần nữa để xóa bản mới nhất.',
     deleted: 'Đã xóa {{name}}.',
     customers: {

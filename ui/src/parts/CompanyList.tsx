@@ -178,7 +178,6 @@ export function CompanyList({
               danger
               to={companyAddress(code, DELETE_ROW.id)}
               icon={DELETE_ROW.icon}
-              line={t(DELETE_ROW.purpose)}
             >
               {t(DELETE_ROW.name)}
             </MenuRow>

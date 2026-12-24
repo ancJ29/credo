@@ -123,7 +123,6 @@ export const en = {
     },
     languages: 'Active languages',
     defaultLanguage: 'Default language',
-    languageDefaultLine: "Default; can't be turned off.",
     prices: {
       switch: 'Manage selling prices',
       required: 'Prices required',
@@ -400,7 +399,6 @@ export const en = {
     switchesConflict:
       'These settings were saved by someone else first. Your changes are kept; you can show their version instead.',
     methodsButton: 'Sign-in methods',
-    methodsSection: 'Ways to sign in',
     methodCode: 'Staff code and password',
     methodEmail: 'Email and password',
     methodQr: 'QR code',
@@ -461,7 +459,6 @@ export const en = {
     boxCopying: '{{box}} · moving to {{to}}',
     boxSweeping: '{{box}} · cleaning up {{from}}',
     deleteCompany: 'Delete company',
-    deletePurpose: 'Cannot be undone',
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
     shown: 'What the root account may set',
@@ -1490,7 +1487,6 @@ export const en = {
     doneInvalid: '{{count}} rows skipped due to invalid data format.',
     deleteTitle: 'Delete {{name}}?',
     deleteText: 'This cannot be undone. Orders already made keep the details they were made with.',
-    deleteLine: 'Deleted for good, cannot be undone',
     deleteConflict:
       'This record was just updated in another session. Press again to delete the latest version.',
     deleted: 'Deleted {{name}}.',

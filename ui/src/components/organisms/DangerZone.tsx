@@ -17,11 +17,11 @@ import { useMatches } from '../../useMatches';
 import { IconAction } from '../atoms/IconAction';
 import { Fold } from '../atoms/Fold';
 
-// One act of the zone: its title and the line that says what it does, the icon of its button and what the button does.
+// One act of the zone: its title, the line that says what it does where the act's own dialog does not, the icon of its button and what the button does.
 // A row may carry the colour the company gave the act: on a phone its icon and title are drawn in it in place of red.
 export type DangerRow = {
   title: string;
-  line: string;
+  line?: string;
   icon: ReactNode;
   onAct: () => void;
   colour?: FlowColour;
@@ -38,16 +38,18 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
       <Group justify="space-between" wrap="nowrap" gap="md">
         <Stack gap={2}>
           <Text fw={WEIGHTS.emphasis}>{row.title}</Text>
-          <Text {...TYPE.caption} id={`${id}-${at}`}>
-            {row.line}
-          </Text>
+          {row.line !== undefined && (
+            <Text {...TYPE.caption} id={`${id}-${at}`}>
+              {row.line}
+            </Text>
+          )}
         </Stack>
         <IconAction
           framed
           label={row.title}
           icon={row.icon}
           onClick={row.onAct}
-          describedBy={`${id}-${at}`}
+          describedBy={row.line === undefined ? undefined : `${id}-${at}`}
         />
       </Group>
     </Fragment>
@@ -64,7 +66,7 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                 key={row.title}
                 type="button"
                 aria-label={row.title}
-                aria-describedby={`${id}-${at}`}
+                aria-describedby={row.line === undefined ? undefined : `${id}-${at}`}
                 onClick={row.onAct}
                 c={(row.colour === undefined ? undefined : flowInk(row.colour)) ?? TONES.danger}
                 py="xs"
@@ -80,9 +82,11 @@ export function DangerZone({ rows, collapsible }: { rows: DangerRow[]; collapsib
                   >
                     {row.title}
                   </Text>
-                  <Text {...TYPE.caption} id={`${id}-${at}`}>
-                    {row.line}
-                  </Text>
+                  {row.line !== undefined && (
+                    <Text {...TYPE.caption} id={`${id}-${at}`}>
+                      {row.line}
+                    </Text>
+                  )}
                 </Stack>
               </UnstyledButton>
             ))}

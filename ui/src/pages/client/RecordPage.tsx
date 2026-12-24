@@ -146,7 +146,6 @@ function Record<D extends { v: string }, V>({
       rows={[
         {
           title: t(`lists.${kind}.delete`),
-          line: t('lists.deleteLine'),
           icon: <IconTrash size={ICON_SIZES.field} />,
           onAct: () => setAsking(true),
         },

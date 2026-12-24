@@ -36,12 +36,11 @@ export const OPERATOR_ROWS = [
   { id: 'move', group: 'storage', icon: IconServer, name: 'operator.box' },
 ] as const;
 
-/** The delete, last on the page and in the danger tone, with the line under its name. */
+/** The delete, last on the page and in the danger tone: the page it opens says what it does. */
 export const DELETE_ROW = {
   id: 'delete',
   icon: IconTrash,
   name: 'operator.deleteCompany',
-  purpose: 'operator.deletePurpose',
 } as const;
 
 /** The last part of the address of every page of a company's settings: the eleven sections' (each entry of `GROUPS` names its own), the ticks, the operator's own rows, the delete, and the staff record's items (opened from Nhân viên, no row of the company page). */

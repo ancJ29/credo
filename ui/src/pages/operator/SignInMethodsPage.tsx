@@ -24,7 +24,7 @@ function MethodsForm({ api, client, doc, onSignedOut }: ClientFormProps<ClientSi
       {...page}
       problem={signInMethodsIsValid(ticks) ? null : t('operator.methodsNoWayIn')}
     >
-      <SettingsSection title={t('operator.methodsSection')} split>
+      <SettingsSection split>
         <TickList
           items={METHOD_WORDS.map(([key, label]) => ({ key, label: t(label), ticked: ticks[key] }))}
           onChange={(key, ticked) => tick(key as keyof typeof ticks, ticked)}

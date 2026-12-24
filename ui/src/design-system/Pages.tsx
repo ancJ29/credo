@@ -782,7 +782,6 @@ function RecordListSample({
       rows={[
         {
           title: t(`lists.${kind}.delete`),
-          line: t('lists.deleteLine'),
           icon: <IconTrash size={ICON_SIZES.field} />,
           onAct: NOTHING,
         },
