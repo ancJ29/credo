@@ -113,7 +113,7 @@ const amountOf = (text: string, language: string, left: number) => {
 };
 
 /**
- * The payments taken against an order, a section of its information: what was taken and what is left (or taken over), a
+ * The payments taken against an order, a section of its information: what was taken and what is left (what is left alone while nothing is taken; or what was taken over), a
  * row for each payment, and for whoever holds `payments.canEdit` "Ghi nhận thanh toán" while something is left, and on
  * each payment not cancelled "Hủy khoản thu". Drawn only to whoever sees prices, since it is all sums; the state's words
  * show to everyone in the head (`PaymentTag`). The window's payment gets its id at the first press, so a press again is
@@ -183,11 +183,9 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
             total: money(order.total),
             over: money(over),
           })
-        : t('payments.summary', {
-            paid: money(paidOf(order)),
-            total: money(order.total),
-            left: money(left),
-          });
+        : paidOf(order) === 0
+          ? t('payments.left', { left: money(left) })
+          : t('payments.summary', { paid: money(paidOf(order)), left: money(left) });
   const payments = order.payments ?? [];
   return (
     <SectionCard fold plain title={t('payments.title')} line={summary}>
@@ -210,25 +208,21 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
             </ActionButton>
           </Group>
         )}
-        {payments.length === 0 ? (
-          <Caption>{t('payments.none')}</Caption>
-        ) : (
-          payments.map((one) => (
-            <PaymentRow
-              key={one.id}
-              payment={one}
-              onCancel={
-                mayRecord && !one.cancelled
-                  ? () => {
-                      cancelSave.clear();
-                      setReason('');
-                      setCancelling(one);
-                    }
-                  : undefined
-              }
-            />
-          ))
-        )}
+        {payments.map((one) => (
+          <PaymentRow
+            key={one.id}
+            payment={one}
+            onCancel={
+              mayRecord && !one.cancelled
+                ? () => {
+                    cancelSave.clear();
+                    setReason('');
+                    setCancelling(one);
+                  }
+                : undefined
+            }
+          />
+        ))}
       </Stack>
       {open !== null && (
         <Dialog
