@@ -116,6 +116,7 @@ export function LogoMaker({
       hold={busy}
       wide
       acts={{
+        others: [{ label: t('parts.cancel'), onClick: onClose, disabled: busy }],
         main: {
           label: t('settings.logoMaker.use'),
           onClick: () => void makeSet(),

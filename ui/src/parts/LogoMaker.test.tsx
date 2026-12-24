@@ -82,6 +82,15 @@ describe('the logo maker’s window', () => {
     ).not.toContain('paletteTwo');
   });
 
+  it('closes by “Hủy” in its foot, and sends nothing', async () => {
+    const { onLogoSet, window } = await open();
+
+    await user.click(within(window).getByRole('button', { name: DICTIONARIES.vi.parts.cancel }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onLogoSet).not.toHaveBeenCalled();
+  });
+
   it('says that the pictures stored will be replaced', async () => {
     const { window } = await open({
       pictures: { logo: { address: svgUrl(logoSet('M', '#3e618c').logo), version: 'v1' } },
