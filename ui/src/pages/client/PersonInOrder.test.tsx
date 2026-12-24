@@ -5,7 +5,7 @@ import { act, renderHook, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageProps } from '../../page';
-import { useSendChoice } from '../../parts/OrderParts';
+import { useSendChoice } from '../../parts/OrderSend';
 import { choose } from '../../../tests/choose';
 import { changeSetup, openApp, person, type Spied } from '../../../tests/open';
 import { orderDocsOn } from '../../../tests/orders';

@@ -1,0 +1,530 @@
+import {
+  addDays,
+  can,
+  customerIdOf,
+  customerPlaces,
+  ADDRESS_MAX,
+  type OrderCustomer,
+  type OrderLine,
+  samePlace,
+  SEND_AHEAD_DAYS,
+  SEND_BEHIND_DAYS,
+  sendableOn,
+} from '@credo/shared';
+import { Box, Group, Input, Radio, Stack, Text, TextInput } from '@mantine/core';
+import { IconCalendar, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { MapLink } from '../components/atoms/MapLink';
+import { ChoiceCard } from '../components/molecules/ChoiceCard';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { useCopy } from '../copies';
+import { ICON_SIZES, SEND_WINDOW, TYPE } from '../design-system/tokens';
+import { type Give, giveOf } from '../givePart';
+import { textIn } from '../listSheet';
+import { numberOf } from '../number';
+import type { PageProps } from '../page';
+import { useDrivers } from '../sees';
+import { codeOrNotNamed } from '../staffNames';
+import { DayBox } from './DayBox';
+import { MapBox, mapUrlTyped } from './MapBox';
+import classes from './OrderParts.module.css';
+import { RecordPicker } from './RecordPicker';
+
+/** The part of an order a give carries, by product and quantity; none is the whole rest. */
+export type SendLines = { productId: string; quantity: number }[];
+
+/** The address a delivery goes to, where it is not the order's own. */
+export type SendPlace = { address: string; mapUrl?: string };
+
+/** Whether the send window opens on the order's planned day: it lies in the window's first and last day (as `useSendBoxes` draws them). */
+const opensOn = (today: string, minDay: string, planned: string) => {
+  const least = addDays(today, -SEND_BEHIND_DAYS);
+  return planned >= (minDay > least ? minDay : least) && planned <= addDays(today, SEND_AHEAD_DAYS);
+};
+
+/** What a person has chosen for a step that sends, kept by the page and not by the card or the dialog that asks it: the page draws one or the other by its width, and a change of width must not throw a choice away. The driver (`null` while nobody has touched the box, `''` a choice let go by hand, else the id chosen) and the day picked (none until picked: the day today unless the order's is later); `reset` forgets both, for a new version of the order. The window that adds a person (`adding`, with the words typed) is the page's too, for the same reason: it is drawn once, over the card or the dialog, and a turn of the window across 768 loses nothing typed in it. A person added is chosen at once (`add`), unless the window she was added in has closed; `added` says who and whether an earlier press had saved her, until the next choice. */
+export function useSendChoice(page: PageProps, minDay: string, planned?: string) {
+  const [driverId, setDriverId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ typed: string; window: number } | null>(null);
+  const [added, setAdded] = useState<{ id: string; name: string; already: boolean } | null>(null);
+  /** What each line's box of the give holds as typed, by product; a line not typed is its whole rest. */
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  /** The address the delivery goes to: '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
+  const [placeKey, setPlaceKey] = useState('');
+  const [placeText, setPlaceText] = useState('');
+  const [placeMap, setPlaceMap] = useState('');
+  /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed only fills the list. */
+  const openWindow = useRef<number | null>(null);
+  const windows = useRef(0);
+  const today = page.today();
+  return {
+    driverId,
+    /** The day picked; a day cleared is '', which is before any order's day. */
+    day:
+      picked ??
+      (planned !== undefined && opensOn(today, minDay, planned)
+        ? planned
+        : today < minDay
+          ? minDay
+          : today),
+    onDriver: (id: string) => {
+      setDriverId(id);
+      setAdded(null);
+    },
+    onDay: setPicked,
+    typed,
+    onQuantity: (productId: string, text: string) =>
+      setTyped((now) => ({ ...now, [productId]: text })),
+    placeKey,
+    placeText,
+    placeMap,
+    onPlaceKey: setPlaceKey,
+    onPlaceText: setPlaceText,
+    onPlaceMap: setPlaceMap,
+    adding,
+    /** Opens the window that adds a person, over the order, its name box starting with `typed`. */
+    openAdding: (typed: string) => {
+      windows.current += 1;
+      openWindow.current = windows.current;
+      setAdding({ typed, window: windows.current });
+    },
+    /** Closes the window `window`: one that is no longer the one open closes nothing (an answer that lands late must not close a newer window). */
+    closeAdding: (window: number) => {
+      if (openWindow.current !== window) return;
+      openWindow.current = null;
+      setAdding(null);
+    },
+    added,
+    /** The person the window `window` added: chosen, if that window is still open. */
+    add: (window: number, id: string, name: string, already: boolean) => {
+      if (openWindow.current !== window) return;
+      setDriverId(id);
+      setAdded({ id, name, already });
+    },
+    reset: () => {
+      // A person added in the window still open is chosen again on the newer order.
+      const keep = openWindow.current !== null ? added : null;
+      setDriverId(keep ? keep.id : null);
+      setAdded(keep);
+      setPicked(null);
+      setTyped({});
+      setPlaceKey('');
+      setPlaceText('');
+      setPlaceMap('');
+    },
+  };
+}
+export type SendChoice = ReturnType<typeof useSendChoice>;
+
+/** What a step that sends asks, read once: the people allowed to deliver, the one picked and the day (the page's `choice`), never before the order's. The driver is worked out at each draw: the one chosen; else, with the box untouched and exactly one person who can deliver, that one (`held`); and none where the one chosen can no longer deliver. Nothing is written to the choice, so a name typed over stays let go. `ready` says the step may go: a driver, a day, and not `disabled`. */
+export function useSendBoxes(
+  page: PageProps,
+  minDay: string,
+  disabled: boolean,
+  choice: SendChoice,
+  /** What of the order is left to deliver, for the give's boxes of a part; none draws none. */
+  rest?: readonly OrderLine[],
+  /** The order's customer or buyer: with it the boxes offer the delivery's address (the order's own, the customer's others, one typed). */
+  customer?: OrderCustomer,
+) {
+  const loaded = useDrivers(page);
+  const customerId = customer ? customerIdOf(customer) : null;
+  const customers = useCopy('customers', page, {
+    every: true,
+    enabled: customerId !== null && can(page.user, 'customers.canView'),
+  });
+  const { i18n } = useTranslation();
+  const give = rest && giveOf(rest, choice.typed, i18n.language);
+  const { day, onDriver, onDay, adding, added } = choice;
+  const { drivers } = loaded;
+  const only = drivers.length === 1 ? drivers[0].id : null;
+  const untouched = choice.driverId === null;
+  const driverId = untouched
+    ? (only ?? '')
+    : drivers.some((one) => one.id === choice.driverId)
+      ? choice.driverId!
+      : '';
+  // A delivery is for the order's day or later, at most `SEND_AHEAD_DAYS` after the day it is made (today) and `SEND_BEHIND_DAYS` before it:
+  // one function judges it on the server (`sendableOn`), and the box takes no day outside it.
+  const today = page.today();
+  const least = addDays(today, -SEND_BEHIND_DAYS);
+  const first = minDay > least ? minDay : least;
+  const last = addDays(today, SEND_AHEAD_DAYS);
+  const ownAddress = customer ? textIn(customer.extra['address']) : '';
+  const ownMap = customer ? textIn(customer.extra['mapUrl']) : '';
+  const record =
+    customerId === null
+      ? undefined
+      : customers.data?.records.find(({ record: one }) => one.id === customerId)?.record;
+  const others = (record ? customerPlaces(record) : []).filter(
+    (one) => !samePlace(one, { address: ownAddress }),
+  );
+  // The addresses known, each once: the order's own (key '') first, then the customer's others; the one typed is `other`.
+  const options = customer
+    ? [
+        ...(ownAddress === '' ? [] : [{ key: '', label: ownAddress, mapUrl: ownMap }]),
+        ...others.map((one, at) => ({
+          key: `p${at}`,
+          label: one.address,
+          mapUrl: one.mapUrl ?? '',
+        })),
+      ]
+    : [];
+  // With none known the boxes are there at once; else the first known is chosen until another choice is made.
+  const key =
+    options.length === 0
+      ? 'other'
+      : choice.placeKey === 'other' || options.some((one) => one.key === choice.placeKey)
+        ? choice.placeKey
+        : options[0].key;
+  const typedPlace = choice.placeText.trim();
+  // Typed text may be empty only where no address is known (the delivery then has none).
+  const typedOk =
+    (typedPlace === '' ? options.length === 0 : typedPlace.length <= ADDRESS_MAX) &&
+    mapUrlTyped(choice.placeMap);
+  const chosen = options.find((one) => one.key === key && key.startsWith('p'));
+  const place =
+    key === 'other'
+      ? typedPlace === ''
+        ? undefined
+        : {
+            address: typedPlace,
+            ...(choice.placeMap.trim() ? { mapUrl: choice.placeMap.trim() } : {}),
+          }
+      : chosen
+        ? { address: chosen.label, ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}) }
+        : undefined;
+  return {
+    loaded,
+    drivers: loaded.drivers,
+    places:
+      customer === undefined
+        ? undefined
+        : {
+            options,
+            key,
+            text: choice.placeText,
+            map: choice.placeMap,
+            onKey: choice.onPlaceKey,
+            onText: choice.onPlaceText,
+            onMap: choice.onPlaceMap,
+          },
+    place,
+    driverId,
+    held: untouched && only !== null,
+    day,
+    minDay: first,
+    maxDay: last,
+    onDriver,
+    onDay,
+    /** The row that adds a person: the owner's alone. */
+    add: page.user.root ? { onAdd: choice.openAdding, open: adding !== null } : undefined,
+    added,
+    seesStaff: can(page.user, 'staff.canView'),
+    /** The give's boxes of a part, and what they say to send. */
+    give,
+    onQuantity: choice.onQuantity,
+    // The one judge the server uses: the box's bounds above only keep a person inside it.
+    ready:
+      driverId !== '' &&
+      sendableOn(minDay, today, day) &&
+      !disabled &&
+      (give?.ready ?? true) &&
+      (key !== 'other' || typedOk),
+  };
+}
+
+/** Where a delivery goes: none known, the box and the map link's box at once (left empty, no address) with a line saying the customer has none saved; one known, a card with it and its map link and a press to type another (and one back); several, a list of cards to choose from (the first, the order's own, chosen until another is), whose last types a new one, its boxes right under the list. */
+function PlaceBoxes({
+  places,
+}: {
+  places: {
+    options: readonly { key: string; label: string; mapUrl: string }[];
+    key: string;
+    text: string;
+    map: string;
+    onKey: (key: string) => void;
+    onText: (text: string) => void;
+    onMap: (url: string) => void;
+  };
+}) {
+  const { t } = useTranslation();
+  const { options } = places;
+  const typing = places.key === 'other';
+  const chosen = options.find((one) => one.key === places.key);
+  // The choice's values are never empty: the order's own address (key '') is `own`.
+  const valueOf = (key: string) => (key === '' ? 'own' : key);
+  const boxes = (
+    <Stack gap="sm" w="100%">
+      <TextInput
+        label={t('orders.placeText')}
+        placeholder={t('orders.placeTyped')}
+        autoComplete="off"
+        maxLength={ADDRESS_MAX}
+        value={places.text}
+        onChange={(event) => places.onText(event.currentTarget.value)}
+      />
+      <MapBox
+        value={places.map}
+        onChange={places.onMap}
+        tried
+        shown={{ label: t('orders.placeLink'), placeholder: t('orders.placeLinkHint') }}
+      />
+    </Stack>
+  );
+  if (options.length === 0)
+    return (
+      <Stack gap="xs" w="100%">
+        <Input.Label>{t('orders.place')}</Input.Label>
+        {boxes}
+      </Stack>
+    );
+  if (options.length === 1)
+    return (
+      <Stack gap="xs" w="100%" align="flex-start">
+        <Input.Label>{t('orders.place')}</Input.Label>
+        {typing ? (
+          <>
+            {boxes}
+            <ActionButton
+              meaning="quiet"
+              icon={<IconMapPin size={ICON_SIZES.inline} />}
+              onClick={() => places.onKey(options[0].key)}
+            >
+              {t('orders.placeBack')}
+            </ActionButton>
+          </>
+        ) : (
+          <>
+            <Group
+              gap="sm"
+              wrap="nowrap"
+              align="flex-start"
+              w="100%"
+              p="sm"
+              className={classes.address}
+            >
+              <IconMapPin size={ICON_SIZES.inline} aria-hidden className={classes.pin} />
+              <Stack gap={0} className={classes.words}>
+                <Text {...SEND_WINDOW.address} className={classes.wrap}>
+                  {options[0].label}
+                </Text>
+                {options[0].mapUrl !== '' && <MapLink url={options[0].mapUrl} />}
+              </Stack>
+            </Group>
+            <ActionButton
+              meaning="quiet"
+              icon={<IconPencil size={ICON_SIZES.inline} />}
+              onClick={() => places.onKey('other')}
+            >
+              {t('orders.placeOther')}
+            </ActionButton>
+          </>
+        )}
+      </Stack>
+    );
+  const card = (value: string, text: string) => (
+    <ChoiceCard key={value} value={value} on={valueOf(places.key) === value}>
+      {text}
+    </ChoiceCard>
+  );
+  return (
+    <Stack gap="xs" w="100%">
+      <Radio.Group
+        label={t('orders.place')}
+        value={valueOf(places.key)}
+        onChange={(value) => places.onKey(value === 'own' ? '' : value)}
+      >
+        <Stack gap={6} mt="xs">
+          {options.map((one) => card(valueOf(one.key), one.label))}
+          {card('other', t('orders.placeNew'))}
+        </Stack>
+      </Radio.Group>
+      {chosen && chosen.mapUrl !== '' && <MapLink url={chosen.mapUrl} />}
+      {typing && boxes}
+    </Stack>
+  );
+}
+
+/** The boxes of a step that sends (Confirm, Send again): the driver among the people allowed to deliver and the day, with a line under them when the step cannot be pressed yet; with no one allowed to deliver, it says to ask the admin instead. The submit is the caller's: the panel's own button from 768, a dialog's foot on a phone. */
+export function SendForm({
+  drivers,
+  driverId,
+  day,
+  minDay,
+  maxDay,
+  hint,
+  seesStaff = false,
+  add,
+  added,
+  give,
+  places,
+  onQuantity,
+  onDriver,
+  onDay,
+}: {
+  drivers: readonly { id: string; code: string; name: string }[];
+  driverId: string;
+  day: string;
+  /** The order's own day: a request is for it or a later one. */
+  minDay: string;
+  /** The last day a request may be for: `SEND_AHEAD_DAYS` after the day it is made. */
+  maxDay: string;
+  /** A line under the boxes, when the step cannot be pressed yet. */
+  hint?: string;
+  /** Whoever may see the staff gets a way on to them where nobody can deliver yet. */
+  seesStaff?: boolean;
+  /** The last row of the driver's list, which adds a person (the owner's), and whether its window is open: once it has closed the focus goes back to the step's main act where it can be pressed, else to the driver's box. None: no such row, as before. */
+  add?: { onAdd: (typed: string) => void; open: boolean };
+  /** The person just added in that window: a line says whether she was saved by an earlier press, and where she may not deliver. */
+  added?: { id: string; name: string; already: boolean } | null;
+  /** The boxes of a part, one a line of what is left to deliver; none, the whole rest is given as before. */
+  give?: Give;
+  onQuantity?: (productId: string, text: string) => void;
+  /** Where the delivery goes: the addresses known (the order's own first, the customer's others; none, one or several) and `key` the one chosen, or `other` for one typed with its map link. None: no choice, as before. */
+  places?: {
+    options: readonly { key: string; label: string; mapUrl: string }[];
+    key: string;
+    text: string;
+    map: string;
+    onKey: (key: string) => void;
+    onText: (text: string) => void;
+    onMap: (url: string) => void;
+  };
+  onDriver: (id: string) => void;
+  onDay: (day: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const box = useRef<HTMLDivElement>(null);
+  const open = add?.open ?? false;
+  const chosenName = drivers.find((one) => one.id === driverId)?.name;
+  const wasOpen = useRef(open);
+  const line = useRef<HTMLDivElement>(null);
+  const lacks = added != null && !drivers.some((one) => one.id === added.id);
+  const stands = useRef({ lacks, chosen: driverId !== '' });
+  useEffect(() => {
+    stands.current = { lacks, chosen: driverId !== '' };
+  });
+  // Once the window over the boxes has closed (a moment later, as `focusSoon` of the order's form), the focus is on the main act of the form this stands in where it can be pressed; else on the way to the page of the person added where she may not deliver (the line that says why stands beside it, and no list opens over it); else, with nobody chosen, in the driver's box. A driver chosen with only the save lacking (a draft's unsaved lines) leaves the focus where the closed window left it: the save is the form's, out of this part's reach, and the driver's box would open its list over the day for nothing.
+  useEffect(() => {
+    const closed = wasOpen.current && !open;
+    wasOpen.current = open;
+    if (!closed) return;
+    const timer = window.setTimeout(() => {
+      const main = box.current
+        ?.closest('form')
+        ?.querySelector<HTMLElement>('[type=submit]:not([disabled])');
+      if (main) main.focus();
+      else if (stands.current.lacks) line.current?.querySelector<HTMLElement>('a')?.focus();
+      else if (!stands.current.chosen) box.current?.querySelector<HTMLElement>('input')?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+  if (drivers.length === 0)
+    return (
+      <Stack gap="sm" align="flex-start" w="100%">
+        <FormMessage kind="warning">{t('orders.noDrivers')}</FormMessage>
+        {seesStaff && (
+          <ActionButton meaning="other" to="/staff">
+            {t('orders.openStaff')}
+          </ActionButton>
+        )}
+      </Stack>
+    );
+  return (
+    <Stack ref={box} gap="md" align="flex-start" w="100%">
+      <Box w="100%">
+        <RecordPicker
+          label={t('orders.driver')}
+          icon={<IconUser size={ICON_SIZES.field} aria-hidden />}
+          placeholder={t('orders.chooseDriver')}
+          records={drivers.map((driver) => ({
+            id: driver.id,
+            name: driver.name,
+            line: codeOrNotNamed(driver, t('staffNames.notNamed')),
+            words: [driver.name, driver.code],
+            phone: '',
+          }))}
+          value={driverId}
+          onChange={onDriver}
+          // Typing in the box is a touch: what is typed, not a name chosen, is what the box holds, so nobody is held in its place.
+          onText={(text) => text !== '' && text !== chosenName && onDriver('')}
+          add={add && { bare: t('staff.add'), onAdd: add.onAdd }}
+          noMatch={t('staff.noMatch')}
+        />
+      </Box>
+      {added && !drivers.some((one) => one.id === added.id) && (
+        <Stack ref={line} gap="xs" align="flex-start">
+          <FormMessage kind="warning">
+            {t('orders.mayNotDeliver', { name: added.name })}
+          </FormMessage>
+          <ActionButton meaning="other" to={`/staff/${added.id}`}>
+            {t('addPerson.open')}
+          </ActionButton>
+        </Stack>
+      )}
+      {added?.already && (
+        <FormMessage kind="warning">
+          {t('orders.personSavedBefore', { name: added.name })}
+        </FormMessage>
+      )}
+      <DayBox
+        label={t('orders.sendDay')}
+        leftSection={<IconCalendar size={ICON_SIZES.field} aria-hidden />}
+        w="100%"
+        minDate={minDay}
+        maxDate={maxDay}
+        value={day || null}
+        onChange={(next) => onDay(next ?? '')}
+      />
+      {places && <PlaceBoxes places={places} />}
+      {give !== undefined && give.boxes.length > 0 && (
+        <Stack gap="sm" w="100%" pt="md" className={classes.give}>
+          <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
+          {give.boxes.map((line) => (
+            <Stack key={line.productId} gap={4}>
+              <Group wrap="nowrap" gap="sm" align="center">
+                <Stack gap={0} className={classes.name}>
+                  <Text {...SEND_WINDOW.partName} className={classes.wrap}>
+                    {line.name}
+                  </Text>
+                  <Text {...TYPE.caption}>
+                    {t('orders.giveLeft', {
+                      quantity: numberOf(line.rest, language),
+                      unit: line.unit,
+                    })}
+                  </Text>
+                </Stack>
+                <TextInput
+                  aria-label={`${t('orders.giveQuantity')} · ${line.name}`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  w={SEND_WINDOW.quantityW}
+                  value={line.text}
+                  styles={{
+                    input: {
+                      height: 48,
+                      textAlign: 'right',
+                      fontSize: 'var(--mantine-font-size-md)',
+                    },
+                  }}
+                  error={line.bad}
+                  onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
+                />
+                <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} className={classes.fixed}>
+                  {line.unit}
+                </Text>
+              </Group>
+              {line.bad && <FormMessage kind="error">{t('orders.quantityBad')}</FormMessage>}
+            </Stack>
+          ))}
+        </Stack>
+      )}
+      {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
+    </Stack>
+  );
+}

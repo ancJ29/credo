@@ -40,17 +40,14 @@ import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
 import { movesFor } from '../sees';
 import { OrderMoves } from './StatusMoves';
+import { CancelAsk, hasParts, neverGiven, orderReasons } from './OrderParts';
 import {
-  CancelAsk,
-  hasParts,
-  neverGiven,
-  orderReasons,
   type SendChoice,
   SendForm,
   type SendLines,
   type SendPlace,
   useSendBoxes,
-} from './OrderParts';
+} from './OrderSend';
 import { StepSays } from './StepSays';
 
 /** What the page tells after a step that went through. */

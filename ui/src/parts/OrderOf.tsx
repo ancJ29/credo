@@ -22,7 +22,7 @@ import { IconCalendarEvent, IconCopy, IconPencil, IconPhone } from '@tabler/icon
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
-import { type SendChoice, useSendChoice } from './OrderParts';
+import { type SendChoice, useSendChoice } from './OrderSend';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
 import {

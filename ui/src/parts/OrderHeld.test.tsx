@@ -9,7 +9,7 @@ import type { PageProps } from '../page';
 import { draw as drawScreen } from '../../tests/render';
 import { DICTIONARIES } from '../i18n';
 import { makeQueryClient } from '../queries';
-import { SendForm, useSendBoxes, useSendChoice } from './OrderParts';
+import { SendForm, useSendBoxes, useSendChoice } from './OrderSend';
 
 const user = userEvent.setup({ delay: null });
 
