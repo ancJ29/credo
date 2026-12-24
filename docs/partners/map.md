@@ -32,6 +32,7 @@ A page marked "not yet written" is promised and still empty. A page's name opens
   - [For a new developer](developer.md): for someone joining the code; answers "what is the path to my first change?"
   - [First-time setup](../first-time-setup.md): for a new developer; answers "how do I get the tools and the code on my machine?"
   - [Quick start](../quick-start.md): for a new developer; answers "how do I see the app running with a demo company?"
+  - [How the local copy works](../memo/local-copy.md): for a new developer; answers "what does `pnpm local up` start, what does it keep, and what can surprise me?"
   - [How credo is built](../architecture.md): for a new developer; answers "how does one click on screen become a saved record?"
   - [Where things are in the code](../architecture-detail.md): for a new developer; answers "where in the code does each thing live?"
   - [The BFF's code](../memo/bff-code.md): for a new developer; answers "where does the BFF's code sit, and what road does one call take through it?"
