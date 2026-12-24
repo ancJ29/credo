@@ -75,7 +75,7 @@ describe('MorePage', () => {
   });
 
   it('draws no group with no row in it: two lines around nothing', () => {
-    atWidth('tablet');
+    atWidth('rows');
     more({ menuLinks: [], passwordPath: undefined });
 
     const groups = () => [...document.querySelectorAll('main [class*="group"]')];
