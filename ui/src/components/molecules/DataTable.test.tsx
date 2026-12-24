@@ -251,6 +251,23 @@ describe('DataTable', () => {
         expect(cell.style.overflow, name).toBe('');
         expect(cell.style.whiteSpace, name).toBe('nowrap');
       }
+      // A badge clips itself: its box is as wide as all its words, so the column cannot shrink under it. A text has no box.
+      const box = screen.getByRole('cell', { name: 'A badge' }).firstElementChild!;
+      expect(getComputedStyle(box).width).toBe('max-content');
+      expect(screen.getByRole('cell', { name: '21/08/2023' }).firstElementChild).toBeNull();
+    });
+
+    it('a drawn part in a column that does not give stands in its cell as it is', () => {
+      draw(
+        <Kept
+          columns={two}
+          rows={[{ key: 'a', cells: [<span key="badge">A badge</span>, 'x'] }]}
+        />,
+      );
+
+      const part = screen.getByRole('cell', { name: 'A badge' }).firstElementChild!;
+      expect(part.textContent).toBe('A badge');
+      expect(part.tagName).toBe('SPAN');
     });
 
     it('a table with nowhere to keep widths has no grips', () => {

@@ -165,7 +165,7 @@ export function DataTable({
                       style={cut ? GIVING : give ? ONE_LINE : line(index)}
                       title={give && typeof cell === 'string' ? cell : undefined}
                     >
-                      {cell}
+                      {give && typeof cell !== 'string' ? <div style={WHOLE}>{cell}</div> : cell}
                     </Table.Td>
                   );
                 })}
@@ -251,6 +251,9 @@ const GIVING = {
   overflow: 'hidden' as const,
   textOverflow: 'ellipsis' as const,
 };
+
+/** The box of a drawn part in a giving column: as wide as the part with all its words. A badge clips its own words, so the table counts it as nearly nothing and shrinks the column under it; in this box the column is never narrower than the whole badge. */
+const WHOLE = { width: 'max-content' } as const;
 
 /** A row: its key, and one cell for each column, a name that opens a page being a link; given `band`, a band across the table above it; given `ground`, its own ground. */
 type Row = {

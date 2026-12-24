@@ -139,6 +139,10 @@ describe('the staff list’s columns are each person’s to choose', () => {
       expect(cell.style.maxWidth, found.textContent).toBe('');
       expect(cell.style.overflow, found.textContent).toBe('');
     }
+    // a badge's column is never narrower than the badge: its box is as wide as all its words
+    const badge = shown.find((found) => found.textContent !== shownDay('2023-08-21', 'vi'))!;
+    const box = badge.closest('td')!.firstElementChild!;
+    expect(getComputedStyle(box).width).toBe('max-content');
   });
 
   it('with the default view the columns start and give way as today; with one more shown none goes under what it needs, a day and an ID card are whole, and the table scrolls', async () => {
