@@ -35,7 +35,9 @@ describe('the staff rows', () => {
     for (const row of rows()) expect(within(row).getByText(words.staff.chipInactive)).toBeTruthy();
     // It stands on a line of its own, under the grey line.
     for (const row of rows())
-      expect(within(row).getByText(words.staff.chipInactive).closest('[class*="under"]')).toBeTruthy();
+      expect(
+        within(row).getByText(words.staff.chipInactive).closest('[class*="under"]'),
+      ).toBeTruthy();
   });
 
   it('keeps the tag on a search result of the locked side', async () => {
