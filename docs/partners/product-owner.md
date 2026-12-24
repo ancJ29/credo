@@ -8,7 +8,7 @@ Credo is a small order-and-delivery program for very small companies, about ten 
 
 It runs on a phone, a tablet or a computer, in Vietnamese and English, in a recent Chrome or Safari (an iPhone needs iOS 16.4 or newer; older devices are told so).
 
-**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Ridge runs everything described on this page as of 24 December 2026.
+**Where it stands.** No real company works in it yet. The shared test copy, [ridge](words.md#ridge), holds invented companies. Ridge runs everything described on this page as of 25 December 2026.
 
 ## 2. Who uses it
 
@@ -49,7 +49,7 @@ Each step is saved whole: order, request and stock change together or not at all
 
 | It may make its own | How |
 | --- | --- |
-| Its steps and rules | Under "Trạng thái và quy tắc" the owner adds named steps (in both languages) before an order or delivery is finished, says which may move to which, gives each step one of thirteen colours, and writes rules such as "when the delivery reaches this step, the order moves to that one". She also picks the step an order moves to when it is sent with a carrier, or none. Credo refuses a set that would stop orders. By default two rules run: delivered makes the order delivered; a cancelled request puts it back to confirmed |
+| Its steps and rules | Under "Trạng thái và quy tắc" the owner adds named steps (in both languages) before an order or delivery is finished, says which may move to which, gives each step one of thirteen colours, and writes rules such as "when the delivery reaches this step, the order moves to that one". She also picks the step an order moves to when it is sent with a carrier, or none. Credo refuses a set that would stop orders. By default one rule runs: when the delivery is delivered, the order is delivered |
 | Its step's colour and button | The colour shows on that step's badge wherever an order or a delivery shows. Each step may also name the button that brings a record to it ("Bắt đầu giao" for "Đang giao"); where none is named, the button reads "Chuyển sang" and the step's name. Credo's own buttons ("Tạo phiếu giao", "Báo đã giao", "Hủy đơn hàng") take the name the company gives them. A button takes its step's colour; a cancel stays plain to see as one, its question and last press red. The same button name on two steps of one kind is refused |
 | Where its goods are | At each step of an order: not set aside, "Giữ hàng" (set aside) or "Xuất kho" (out of the warehouse). A new company moves no stock until it turns this on |
 | Its own fields | On staff, customers and products: text, number, date or choice; on customers and products also several choices or a typed list. Not on orders |
