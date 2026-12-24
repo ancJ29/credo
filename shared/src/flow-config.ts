@@ -77,8 +77,15 @@ export type GoodsKind = {
   at: Record<string, readonly GoodsWord[]>;
 };
 
-/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. The ways are 420: 20 statuses and the stage's own, each with a way to every other (21 x 20), so that a stage left free never meets the limit. */
-export const FLOW_LIMITS = { statuses: 20, moves: 420, rules: 20, name: 40, key: 32 } as const;
+const STATUSES = 20;
+/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. The ways are the statuses and the stage's own, each with a way to every other, so that a stage left free never meets the limit. */
+export const FLOW_LIMITS = {
+  statuses: STATUSES,
+  moves: (STATUSES + 1) * STATUSES,
+  rules: 20,
+  name: 40,
+  key: 32,
+} as const;
 
 /** A status's key: 1 to 32 of `a-z`, digits and `-`, a letter first. */
 export const flowKeySchema = z
