@@ -8,6 +8,27 @@
   background: var(--mantine-color-default-hover);
 }
 
+/* A phone's full-screen step: the window and its body are columns, and the foot with `Done` is fixed at the screen's foot, above what scrolls. */
+.step {
+  display: flex;
+  flex-direction: column;
+}
+
+.stepBody {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.foot {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-block: var(--mantine-spacing-xs);
+  border-top: 1px solid var(--credo-border);
+  background: var(--mantine-color-body);
+}
+
 /* A long unbroken name breaks inside its place, with a tick or none, rather than push the row wider than the screen. */
 .name {
   min-width: 0;

@@ -24,7 +24,7 @@ type Tick = {
   onChange: (checked: boolean) => void;
 };
 
-/** A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). On a phone, open draws what it holds as a full-screen step instead (the row's name its title, `Done` at its foot closing it), nothing saved by it; from 768 it stays under the row. The row says only whether it is open; the screen holds that. */
+/** A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). On a phone, open draws what it holds as a full-screen step instead (the row's name its title, `Done` fixed at its foot, above what scrolls, closing it), nothing saved by it; from 768 it stays under the row. The row says only whether it is open; the screen holds that. */
 export function OpenableRow({
   name,
   slot,
@@ -107,14 +107,22 @@ export function OpenableRow({
           withinPortal={false}
           title={name}
           // Rendered inside the page, Mantine's fixed `inner` has no left edge: pinned to the screen's edge, as every full-screen dialog.
-          styles={{ inner: { insetInlineStart: 0 }, title: TOKENS.dialogTitleScreen }}
+          // The window is a column whose body fills it, so the foot stands at the screen's foot under a short step too.
+          classNames={{ content: classes.step, body: classes.stepBody }}
+          styles={{
+            inner: { insetInlineStart: 0 },
+            title: TOKENS.dialogTitleScreen,
+            body: { paddingBottom: 0 },
+          }}
           closeButtonProps={{ 'aria-label': t('parts.close') }}
         >
-          <Stack role="group" aria-label={openLabel}>
+          <Stack role="group" aria-label={openLabel} className={classes.stepBody}>
             {children}
-            <ActionButton meaning="main" wide onClick={onToggle}>
-              {t('parts.done')}
-            </ActionButton>
+            <div className={classes.foot} data-step-foot>
+              <ActionButton meaning="main" wide onClick={onToggle}>
+                {t('parts.done')}
+              </ActionButton>
+            </div>
           </Stack>
         </Modal>
       )}

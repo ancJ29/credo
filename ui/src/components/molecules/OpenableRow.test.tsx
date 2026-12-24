@@ -189,7 +189,11 @@ describe('OpenableRow', () => {
     const step = await screen.findByRole('dialog', { name: 'Kho' });
     expect(within(step).getByText('Under the row')).toBeDefined();
     expect(within(step).getByRole('group', { name: 'Edit Kho' })).toBeDefined();
-    await userEvent.click(within(step).getByRole('button', { name: 'Done' }));
+    // Done stands in the step's foot, after all it holds, which the stylesheet fixes to the screen's foot
+    const done = within(step).getByRole('button', { name: 'Done' });
+    const foot = done.closest('[data-step-foot]')!;
+    expect(foot.parentElement!.lastElementChild).toBe(foot);
+    await userEvent.click(done);
     expect(onToggle).toHaveBeenCalledTimes(1);
     await userEvent.click(within(step).getByRole('button', { name: 'Close' }));
     expect(onToggle).toHaveBeenCalledTimes(2);
