@@ -50,7 +50,22 @@ describe('the own passkeys page, the add', () => {
     expect(main().getAllByRole('link', { name: words.ownPasskey.submit })).toHaveLength(1);
   });
 
-  it('on a PC the add is a button beside the title; the empty line is the empty state', async () => {
+  it('with none held a phone keeps the title row’s add and draws the state’s own, full width', async () => {
+    atWidth('phone');
+    openApp('/passkeys', {
+      as: lan,
+      override: (spied) => {
+        spied.ownPasskeys.mockResolvedValue([]);
+      },
+    });
+
+    expect(await screen.findByRole('heading', { name: words.ownPasskeys.none })).toBeTruthy();
+    const adds = main().getAllByRole('link', { name: words.ownPasskey.submit });
+    expect(adds.map((add) => add.textContent)).toEqual(['', words.ownPasskey.submit]);
+    expect(adds[1].style.width).toBe('100%');
+  });
+
+  it('with none held a PC has one add, the empty state’s own, under its title', async () => {
     openApp('/passkeys', {
       as: lan,
       override: (spied) => {
@@ -61,7 +76,10 @@ describe('the own passkeys page, the add', () => {
     const add = await screen.findByRole('link', { name: words.ownPasskey.submit });
     expect(add.textContent).toBe(words.ownPasskey.submit);
     expect(add.getAttribute('data-meaning')).toBe('main');
-    expect(screen.getByRole('status').textContent).toBe(words.ownPasskeys.none);
+    expect(screen.getByRole('status').contains(add)).toBe(true);
+    expect(within(screen.getByRole('status')).getByRole('heading').textContent).toBe(
+      words.ownPasskeys.none,
+    );
   });
 
   it('where passkeys are off there is no add', async () => {

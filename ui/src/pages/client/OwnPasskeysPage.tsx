@@ -1,5 +1,6 @@
 import { type PasskeyItem, type SessionReply } from '@credo/shared';
 import { Stack } from '@mantine/core';
+import { IconFingerprint, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api';
@@ -7,6 +8,8 @@ import { AddAct } from '../../components/molecules/AddAct';
 import { PageState } from '../../components/organisms/PageState';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { FormMessage } from '../../components/molecules/FormMessage';
+import { ICON_SIZES } from '../../design-system/tokens';
+import { usePhone } from '../../usePhone';
 import { OwnHead } from '../../parts/OwnHead';
 import { Loaded } from '../../frame/Loaded';
 import { type PageProps, useLoad } from '../../page';
@@ -24,11 +27,12 @@ type Read = PasskeyItem[] | null;
 /** One's own passkeys, for anyone signed in: each one's name (the day it was added where it has
  * none), the tag on the one this session was signed in with, day added and day last used, a Rename
  * in a dialog and a Remove that asks first. A removal ends the person's other sessions and answers the one this
- * device keeps. With none held the page says so and leads to the add; where the company has
+ * device keeps. With none held the page shows the nothing-yet state, which holds the add; where the company has
  * passkeys switched off it says that, with no list. */
 export function OwnPasskeysPage(props: Props) {
   const { api, onSession } = props;
   const { t } = useTranslation();
+  const phone = usePhone();
   const columns = props.columnWidths?.('passkeys');
   const loaded = useLoad<Read>(
     ['own-passkeys'],
@@ -79,9 +83,11 @@ export function OwnPasskeysPage(props: Props) {
         title={t('ownPasskeys.title')}
         parent="profile"
         phoneAct={add && <AddAct to="/passkey" label={t('ownPasskey.submit')} />}
+        // With none held a PC's add is the state's own, below.
         act={
-          add && (
-            <ActionButton meaning={list.length === 0 ? 'main' : 'other'} to="/passkey">
+          add &&
+          list.length > 0 && (
+            <ActionButton meaning="other" to="/passkey">
               {t('ownPasskey.submit')}
             </ActionButton>
           )
@@ -99,7 +105,21 @@ export function OwnPasskeysPage(props: Props) {
               <FormMessage kind="error">{t('passkey.removeFailed')}</FormMessage>
             )}
             {list.length === 0 ? (
-              <PageState state="empty">{t('ownPasskeys.none')}</PageState>
+              <PageState
+                state="empty"
+                title={t('ownPasskeys.none')}
+                mark={<IconFingerprint size={ICON_SIZES.mark} />}
+                add={
+                  <ActionButton
+                    meaning="main"
+                    to="/passkey"
+                    wide={phone}
+                    icon={phone ? <IconPlus size={ICON_SIZES.button} /> : undefined}
+                  >
+                    {t('ownPasskey.submit')}
+                  </ActionButton>
+                }
+              />
             ) : (
               <PasskeyList
                 passkeys={list}

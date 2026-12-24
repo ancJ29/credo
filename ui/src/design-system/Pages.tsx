@@ -26,6 +26,7 @@ import {
   IconNote,
   IconPackage,
   IconPhone,
+  IconPlus,
   IconQrcode,
   IconSend,
   IconTrash,
@@ -1526,6 +1527,7 @@ function OwnPasskeysSample({
   state: 'list' | 'asked' | 'removed' | 'renaming' | 'empty';
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const nothing = () => Promise.resolve();
   const rows = state === 'removed' ? PASSKEYS.slice(0, 2) : PASSKEYS;
   return (
@@ -1535,14 +1537,30 @@ function OwnPasskeysSample({
         parent="profile"
         phoneAct={<AddAct to="/passkey" label={t('ownPasskey.submit')} />}
         act={
-          <ActionButton meaning={state === 'empty' ? 'main' : 'other'} to="/passkey">
-            {t('ownPasskey.submit')}
-          </ActionButton>
+          state !== 'empty' && (
+            <ActionButton meaning="other" to="/passkey">
+              {t('ownPasskey.submit')}
+            </ActionButton>
+          )
         }
       />
       {state === 'removed' && <FormMessage kind="success">{t('ownPasskeys.removed')}</FormMessage>}
       {state === 'empty' ? (
-        <PageState state="empty">{t('ownPasskeys.none')}</PageState>
+        <PageState
+          state="empty"
+          title={t('ownPasskeys.none')}
+          mark={<IconFingerprint size={ICON_SIZES.mark} />}
+          add={
+            <ActionButton
+              meaning="main"
+              to="/passkey"
+              wide={phone}
+              icon={phone ? <IconPlus size={ICON_SIZES.button} /> : undefined}
+            >
+              {t('ownPasskey.submit')}
+            </ActionButton>
+          }
+        />
       ) : (
         <PasskeyList
           passkeys={rows}
