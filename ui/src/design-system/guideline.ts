@@ -4694,7 +4694,7 @@ export const GUIDELINE: {
         {
           prop: 'on',
           is: 'meaning',
-          line: 'Whether this is the chosen card: framed in the brand’s colour, its words weightier, on a pale ground.',
+          line: 'Whether this is the chosen card: framed in the brand’s colour, its words weightier, on the brand’s tint.',
         },
         { prop: 'children', is: 'content', line: 'The choice’s words, which wrap at any letter.' },
         {
@@ -4711,13 +4711,14 @@ export const GUIDELINE: {
       decides: [
         { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
         { what: 'Its frame while not chosen.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'Its ground while chosen.', from: [{ table: 'ROLES', key: 'brand-tint' }] },
         { what: 'The chosen words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
       ],
       fixes: ['Its least height is 56 px; the radio’s circle is 22 px.'],
       states: [
         {
           name: 'One chosen',
-          line: 'Two cards, the first framed in the brand’s colour on a pale ground.',
+          line: 'Two cards, the first framed in the brand’s colour on its tint.',
         },
         { name: 'Long words', line: 'A long answer wraps inside its card and the card grows.' },
         { name: 'Small words', line: 'Two cards with a short line at 14 px, each on one line.' },
