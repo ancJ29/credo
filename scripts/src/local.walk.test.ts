@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { deleteClient } from '@credo/bff/clients';
 import { newId } from '@credo/bff/ids';
 import {
@@ -237,7 +237,8 @@ describe('the local environment, whole', () => {
   });
 
   it('takes up a copy made with a demo company, since deleted, and adds the shops to it', async () => {
-    const old = localPaths(await mkdtemp(join(tmpdir(), 'credo-local-old-')));
+    const root = await mkdtemp(join(tmpdir(), 'credo-local-old-'));
+    const old = localPaths(root);
     const [front, cStorage, bff, seedDoor, keyed, open] = await freePorts(6);
     const ports = { front, cStorage, bff };
     const auditPorts = { keyed, open };
@@ -300,7 +301,7 @@ describe('the local environment, whole', () => {
         await keeping;
       }
     } finally {
-      await rm(dirname(old.dir), { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true });
     }
   });
 });
