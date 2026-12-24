@@ -1447,8 +1447,9 @@ describe('A customer’s return of a fulfilled order', () => {
     expect(returnRequestSchema.safeParse({ id: V, lines: [ask(cement.id, 1)] }).success).toBe(
       false,
     );
+    // a page from before the id sends none
     expect(returnRequestSchema.safeParse({ version: V, lines: [ask(cement.id, 1)] }).success).toBe(
-      false,
+      true,
     );
     // a return stored before it carried an id still reads
     const stored = { at: 1, by, lines: [ask(cement.id, 1)] };

@@ -63,6 +63,7 @@ export function registerOrderReturnRoutes(
    * fulfilled and keeps the return; the good part of each product whose stock is kept raises what is in the warehouse,
    * and the change that says why is filed with it, in one write. No money moves. The return's id is the page's, so a
    * press again after a lost answer is the same return and is answered as it stands, whatever the version. A return
+   * with no id, as a page from before the id sends, is judged by its version alone. A return
    * that asks for more than is left to come back, or for a product twice, is a 400; an order that is not fulfilled,
    * or saved since, a 409. */
   app.post(
@@ -90,13 +91,20 @@ export function registerOrderReturnRoutes(
       const [order] = await changeAll(request, [
         part(listOf('orders', id), (list) => {
           const found = mustFind(list, id);
-          again = found.record.returns?.some((one) => one.id === body.id) ?? false;
+          again =
+            body.id !== undefined &&
+            (found.record.returns?.some((one) => one.id === body.id) ?? false);
           if (again) return { answer: found };
           if (found.v !== body.version) throw conflict(found);
           const problem = returnProblem(found.record, body.lines);
           if (problem === 'not-fulfilled') throw conflict(found);
           if (problem) throw new HttpError(400, 'Bad request', { details: `return-${problem}` });
-          saved = withReturn(found.record, { id: body.id, at, by, lines: body.lines });
+          saved = withReturn(found.record, {
+            ...(body.id !== undefined && { id: body.id }),
+            at,
+            by,
+            lines: body.lines,
+          });
           return { put: [saved], answer: found };
         }),
         ...stockParts(

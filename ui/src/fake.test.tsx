@@ -5905,13 +5905,10 @@ describe('the fake Api’s deliveries', () => {
       ).toMatchObject({
         kind: 'conflict',
       });
-      expect(
-        await api.returnOrder(orderId, {
-          id: newId(),
-          version: (await orderNow()).v,
-          lines: lines(1, 0),
-        }),
-      ).toMatchObject({ kind: 'done' });
+      // a page from before the id sends none: its return is judged by its version, so the same body again is a conflict
+      const unnamed = { version: (await orderNow()).v, lines: lines(1, 0) };
+      expect(await api.returnOrder(orderId, unnamed)).toMatchObject({ kind: 'done' });
+      expect(await api.returnOrder(orderId, unnamed)).toMatchObject({ kind: 'conflict' });
       expect(await figures()).toEqual([8.5, 0]);
       expect(
         (await api.getStock(product)).moves.filter(({ cause }) => cause.kind === 'return'),
