@@ -3,6 +3,7 @@ import { personOf } from '../../../tests/staff';
 import { CODE_TAKEN, NO_FIELDS } from '@credo/shared';
 import { DEMO_PHOTOS, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { type Api, ApiError } from '../../api';
+import { createFakeApi } from '../../fake';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
@@ -15,6 +16,7 @@ import {
   openApp,
   openFromList,
   person,
+  type Spied,
   startEditing,
 } from '../../../tests/open';
 import { encodeState, readable, staffAt } from '../../../tests/address';
@@ -1715,6 +1717,17 @@ describe('a person’s short name and personal information', () => {
   const TUNG = '000100000005';
   /** What the data set holds of Tùng that only the right draws. */
   const SECRETS = /000100000005|000 100 000 005|C0054321|1985-01-30|30 Jan 1985|Lê Lợi/;
+  /** A copy kept from before the server withheld the items: the page reads the staff's copy as a holder
+   * of the right is sent it, whoever is signed in. */
+  const keptWhole = async () => {
+    const holder = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => null },
+      cue: null,
+    });
+    const whole = await holder.staffCopy('');
+    expect(JSON.stringify(whole)).toContain(TUNG);
+    return (spied: Spied) => void spied.staffCopy.mockResolvedValue(whole);
+  };
 
   it('draws the personal card, the items the company keeps and the short name for the root, as the person holds them', async () => {
     openApp(at('EMP-0005'));
@@ -1734,8 +1747,8 @@ describe('a person’s short name and personal information', () => {
     expect(input(words.fields.address).value).toBe('45 Lê Lợi, Quận 3, TP. Hồ Chí Minh');
   });
 
-  it('draws none of it to someone without the right in the list, its quick view or its search, though the copy holds it', async () => {
-    openApp('/staff', { as: 'EMP-0003' });
+  it('draws none of it to someone without the right in the list, its quick view or its search, though a copy still holds it', async () => {
+    const { api } = openApp('/staff', { as: 'EMP-0003', override: await keptWhole() });
     const tung = person('EMP-0005');
     await user.click(await screen.findByRole('button', { name: tung.name }));
     const sheet = within(await screen.findByRole('dialog', { name: tung.name }));
@@ -1746,9 +1759,11 @@ describe('a person’s short name and personal information', () => {
 
     await user.type(screen.getByRole('textbox', { name: words.staff.search }), TUNG);
     expect(await screen.findByText(words.staff.noMatch)).toBeTruthy();
+    // nothing has replaced the copy the page was given
+    expect(api.checkCopies).not.toHaveBeenCalled();
   });
 
-  it('draws the card for someone holding the right, and for someone without it neither the card nor any of it, on the page or in its boxes, though the copy holds it', async () => {
+  it('draws the card for someone holding the right; someone without it is sent no personal item, and the page draws neither the card nor any of it, in its text or its boxes, though a copy still holds it', async () => {
     const holder = openApp(at('EMP-0005'), { as: 'EMP-0001' });
     expect(
       await screen.findByRole('heading', { level: 3, name: words.fields.personalCard }),
@@ -1756,16 +1771,21 @@ describe('a person’s short name and personal information', () => {
     expect(input(words.fields.idCard).value).toBe(TUNG);
     holder.unmount();
 
+    const keep = await keptWhole();
+    let fake!: Api;
     const { api } = openApp(at('EMP-0005'), {
       as: 'EMP-0003',
-      override: (spied) =>
+      override: (spied, original) => {
+        fake = original;
+        keep(spied);
         spied.me.mockResolvedValue({
           user: {
             name: 'Lê Minh Châu',
             root: false,
             permissions: { 'staff.canView': true, 'staff.canEdit': true },
           },
-        }),
+        });
+      },
     });
     // the short name is the company's to show; the personal part is the right's
     expect((await screen.findByLabelText<HTMLInputElement>(words.person.shortName)).value).toBe(
@@ -1773,8 +1793,10 @@ describe('a person’s short name and personal information', () => {
     );
     expect(heading()).toBeNull();
     expect(screen.queryByLabelText(words.fields.idCard)).toBeNull();
-    const sent = await personOf(api, person('EMP-0005').id);
-    expect(sent.employee.personal?.idCard).toBe(TUNG);
+    // what this person is sent holds no personal item; what the page was given still does
+    const sent = await personOf(fake, person('EMP-0005').id);
+    expect(sent.employee).not.toHaveProperty('personal');
+    expect(api.checkCopies).not.toHaveBeenCalled();
     const boxes = [...document.querySelectorAll('input, textarea')].map(
       (box) => (box as HTMLInputElement).value,
     );

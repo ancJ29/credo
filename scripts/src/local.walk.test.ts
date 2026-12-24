@@ -67,6 +67,7 @@ describe('the local environment, whole', () => {
       ports,
       auditPorts: { keyed: keyed, open: open },
       build: () => Promise.reject(new Error('built already')),
+      code: () => ({ worktree: '', commit: '', clean: false }),
       keeper: () => Promise.reject(new Error('the keeper runs in this process')),
       clock: () => '00:00',
       waitMs: 1000,

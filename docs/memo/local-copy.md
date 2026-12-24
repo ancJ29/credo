@@ -10,8 +10,10 @@
 flowchart TD
   up["pnpm local up"] --> check{"already up,<br/>or a port taken?"}
   check -- "yes" --> refuse["refuses, changes nothing"]
-  check -- "no" --> kept{"stopped earlier,<br/>data whole?"}
-  kept -- "yes" --> keeper
+  check -- "no" --> kept{"data kept from<br/>an earlier run?"}
+  kept -- "yes" --> same{"built from<br/>this same code?"}
+  same -- "yes" --> keeper
+  same -- "no, or not sure" --> build
   kept -- "no" --> build["builds the storage, the record of changes<br/>and the screens"]
   build --> keeper["starts the keeper"]
   keeper --> parts["storage, record of changes, photo store,<br/>screens, server"]
@@ -28,7 +30,7 @@ All of it sits in one folder, `.local-env`, beside the worktrees. There is **one
 | In `.local-env` | What it is |
 | --- | --- |
 | `data` | The records, the record of changes, and each part's log |
-| `build` | The built storage and screens the copy runs from |
+| `build` | The built storage and screens the copy runs from, and a note of the code they were made from |
 | `handle.json` | What is running, and the keys that open the data. Private: never share or print it |
 | The keeper's own log | Why the copy did not come up again after a `stop` ([which log to read](#when-something-fails-what-to-read)) |
 
@@ -104,7 +106,8 @@ Running it again adds only what is missing. To see what it would add without add
 | --- | --- |
 | `up` refuses | The terminal: it names what is in the way. Nothing was started |
 | `up` says "did not come up", the first time or after `down` | The terminal only: it says why, with the end of the failing part's log when a part ended by itself. The folder is then removed, logs included |
-| `up` says "did not come up" after `stop` | The terminal, then the keeper's own log. The data is kept |
+| `up` says "the new build failed" | The terminal: it says why. The copy and its data are left as they were |
+| `up` says "did not come up" after `stop`, a crash or a restart | The terminal, then the keeper's own log. The data is kept. If the newer code cannot read it, `down` then `up` makes the data new |
 | The address does not open | `pnpm local status`, then the keeper's own log |
 | The screens open, but nothing loads or signs in | `pnpm local status`, then the log of the part marked `DOWN` |
 | One action fails, the rest works | The server's log, its last lines; then the storage's log at the same time |
@@ -127,16 +130,16 @@ You will see up to five long lines, the newest last; the words after `"msg"` say
 | Command | Running parts | Data | Built screens |
 | --- | --- | --- | --- |
 | `up`, first time or after `down` | started | made new | built from your folder |
-| `up` after `stop` | started | kept | **kept, not rebuilt** |
-| `up --watch` | started, or left as they are | as `up` | rebuilt at each saved change |
+| `up` after `stop`, a crash or a restart | started | kept | kept if the code is the same, otherwise built again first |
+| `up --watch` | started, or left as they are | as `up` | rebuilt at each saved change; the next `up` after `stop` builds them all again |
 | `stop` | ended | kept, except delivery photos | kept |
 | `down` | ended | **deleted** | deleted |
 
 ## What can surprise you
 
-- **`up` after `stop` does not take new code for the screens or the storage.** The server does start from the code of the folder you are in, so old screens can meet a newer server. After a code change, run `down`, then `up`: the data is made new.
+- **`up` after `stop` can take minutes.** It builds the storage and the screens again unless it can tell the code is the same: the same worktree, at the same commit, with nothing uncommitted. With uncommitted changes, even a new file, it builds every time.
 - **The local photo store does not survive `stop`.** Delivery photos are held in memory: the deliveries stay, their photos do not.
-- **After a crash or a restart of the Mac, `up` says the copy is already up.** Its note still says it is running. Run `pnpm local stop`, then `pnpm local up`: the data is kept.
+- **After a crash, `up` may refuse because a part is still running or a port is taken.** It names which. Run `pnpm local stop`, then `pnpm local up`: the data is kept. When everything is gone, as after a restart of the Mac, `up` alone brings it back.
 - **A part that dies is not started again.** `pnpm local status` shows it as `DOWN`; run `stop`, then `up`.
 - **The root's password is always the same here; the other demo people's are not printed.** Sign in as the root and set one when you need to sign in as a driver, for example.
 - **The demo's orders sit around the day the copy was made.** They run about a week ahead, so an older copy has none for today: `down`, then `up`.
