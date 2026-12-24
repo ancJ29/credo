@@ -412,11 +412,10 @@ export const vi: Dictionary = {
     methodsFailed: 'Không lưu được. Thử lại.',
     ticksReload: 'Xem bản của họ',
     deleteClient: 'Xóa',
-    deleteClientIntro:
-      'Xóa vĩnh viễn {{name}} cùng toàn bộ dữ liệu liên quan (nhân viên, đơn hàng, giao hàng, hình ảnh và cài đặt).',
+    deleteClientIntro: 'Xóa {{name}} cùng nhân viên, đơn hàng, giao hàng, hình ảnh và cài đặt.',
     deleteClientCodeLabel: 'Nhập mã công ty để xác nhận xóa',
     deleteClientCodeHint: 'Mã công ty: {{code}}',
-    undoneTitle: 'Thao tác này không thể hoàn tác',
+    undoneTitle: 'Không thể hoàn tác',
     deleteClientMake: 'Xóa công ty',
     deleteClientLeft: 'Đang xóa… còn {{count}} bản ghi. Vui lòng giữ trang này mở.',
     deleteClientFailed:
@@ -535,7 +534,7 @@ export const vi: Dictionary = {
     deleteIntro:
       'Thu hồi mọi khóa truy cập, lời mời và phiên đăng nhập. Quản trị viên do người này thêm vẫn được giữ.',
     deleteMake: 'Xóa quản trị viên',
-    undoneTitle: 'Thao tác này không thể hoàn tác',
+    undoneTitle: 'Không thể hoàn tác',
     deleteFailed: 'Không thể xóa quản trị viên. Vui lòng kiểm tra danh sách và thử lại.',
   },
   passkey: {
