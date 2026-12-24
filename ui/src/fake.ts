@@ -171,7 +171,6 @@ import {
   personActorId,
   personLineOf,
   type ReadEntry,
-  type PermissionId,
   type PhotoReply,
   type PhotoSource,
   GONE_CUSTOMER,
@@ -276,6 +275,7 @@ import {
   run,
   NO_DOCUMENT_SETUPS,
   PREFIX_TAKEN,
+  PERMISSIONS,
 } from '@credo/shared';
 import {
   DEMO_BOXES,
@@ -335,6 +335,7 @@ import {
 import { createDeviceStore } from './device';
 import { newId, newVersion } from './ids';
 import { type Passkeys, PasskeyAlreadyHere, PasskeyNotGiven } from './passkeys';
+import { CALL_RIGHTS, type CallGuard, type CallRight } from './fakeRights';
 import { sameWhateverTheKeyOrder } from './rightsParent';
 
 /** The statuses the address may ask the fake to answer, once. */
@@ -1104,6 +1105,9 @@ export function createFakeApi({
     onConflict?: () => T,
     onForbidden?: () => T,
   ): Promise<Awaited<T>> {
+    // Refused before anything is read, as the server's guard refuses it.
+    const guard = (CALL_RIGHTS as Partial<Record<string, CallGuard>>)[name];
+    if (guard) mustMay(guard.right);
     if (pending?.call === name && pending.status !== NOT_GIVEN) {
       const { status } = pending;
       pending = null;
@@ -1265,18 +1269,15 @@ export function createFakeApi({
     return handle.startsWith(STAFF_HANDLE) && person ? staffUser(person) : rootView();
   };
   const isRoot = () => !device.authId()?.startsWith(STAFF_HANDLE);
-  /** The imports are the root's alone, as the BFF checks. */
-  const rootOnly = () => {
-    if (!isRoot()) throw new ApiError(403);
-  };
-  /** Whoever the permission lets, as the BFF checks it on every call. */
-  const mayOnly = (id: PermissionId) => {
-    if (!isRoot() && !can(signedInUser(device.authId()!), id)) throw new ApiError(403);
+  /** Whoever the right lets, as the BFF checks it on every call: a 403 for anybody else. */
+  const mustMay = (right: CallRight) => {
+    if (isRoot()) return;
+    const user = signedInUser(device.authId()!);
+    if (right === 'root' || ![right].flat().some((id) => can(user, id))) throw new ApiError(403);
   };
   /** The signed-in driver: a staff member whom their layers allow to deliver, never the root (it
    * holds no employee, and no request names it). */
   const mayDeliver = () => {
-    mayOnly('deliveries.canDeliver');
     if (isRoot()) {
       // The owner is the root with a person: she delivers as herself.
       if (!ownerOn) throw new ApiError(403);
@@ -1589,7 +1590,6 @@ export function createFakeApi({
     asked: ConfirmOrderRequest,
     confirming: boolean,
   ): OrderResult => {
-    mayOnly('orders.canEdit');
     const { v, record: found } = orderAt(day, id);
     if (!('id' in asked)) return confirmAlone(day, id, asked.version);
     const request = asked;
@@ -1799,7 +1799,6 @@ export function createFakeApi({
     }
   };
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
-    mayOnly('deliveries.canEdit');
     if (!reconcileOn(config)) throw new ApiError(400, true, null, RECONCILE_OFF);
     const lists = madeDaysFor(day, addDays(DEMO_TODAY, 1)).map(dayAt);
     const asked = dueOn(day);
@@ -2269,7 +2268,6 @@ export function createFakeApi({
     ) => Line | null,
   ) => {
     if (!device.authId()) throw signedOut();
-    mayOnly('staff.canView');
     // A deleted person's history is still read.
     if (!staff.at(id)) throw notFound();
     const mine = logged.filter(belongs).reverse();
@@ -2590,7 +2588,6 @@ export function createFakeApi({
     personPasskeys: (id) =>
       call('personPasskeys', () => {
         if (!device.authId()) throw signedOut();
-        rootOnly();
         notTheOwner(id);
         if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         return ownList(`${STAFF_HANDLE}${person(id).id}`).length;
@@ -2599,7 +2596,6 @@ export function createFakeApi({
     removePersonPasskeys: (id) =>
       call('removePersonPasskeys', () => {
         if (!device.authId()) throw signedOut();
-        rootOnly();
         notTheOwner(id);
         if (!staffConfig(servedSetup()).fields.passkey) throw notFound();
         ownLists.set(`${STAFF_HANDLE}${person(id).id}`, []);
@@ -3147,6 +3143,12 @@ export function createFakeApi({
       call(
         'addEmployee',
         () => {
+          const root = isRoot();
+          // Only the root gives a department or a position, and personal items only from who sees
+          // them, as the BFF refuses, an add pressed again too.
+          if (!root && (request.departmentId != null || request.positionId != null))
+            throw new ApiError(403);
+          if (request.personal !== undefined && !sees()) throw new ApiError(403);
           // An id the list holds is an add pressed again: nothing is written, and no password is shown.
           const held = request.id === undefined ? undefined : staff.at(request.id)?.record;
           if (held) {
@@ -3174,15 +3176,12 @@ export function createFakeApi({
           ) {
             return { kind: 'taken' as const };
           }
-          const root = isRoot();
-          // Personal items only from who sees them, as the BFF refuses.
-          if (request.personal !== undefined && !sees()) throw new ApiError(403);
           const added: Employee = {
             id: request.id ?? newId(),
             code,
             name: request.name,
-            department: root ? linkOf(setup.departments, request.departmentId) : null,
-            position: root ? linkOf(setup.positions, request.positionId) : null,
+            department: linkOf(setup.departments, request.departmentId),
+            position: linkOf(setup.positions, request.positionId),
             permissions: {},
             archived: false,
             signedIn: false,
@@ -3340,7 +3339,6 @@ export function createFakeApi({
       call(
         'addCustomer',
         () => {
-          mayOnly('customers.canCreate');
           return addInto(
             'customer.create',
             customers,
@@ -3364,7 +3362,6 @@ export function createFakeApi({
       call(
         'saveCustomer',
         () => {
-          mayOnly('customers.canEdit');
           return saveIn(
             'customer.save',
             customers,
@@ -3387,7 +3384,6 @@ export function createFakeApi({
       call(
         'deleteCustomer',
         () => {
-          mayOnly('customers.canDelete');
           return deleteFrom('customer.delete', customers, id, version, CUSTOMER_NUMBERING);
         },
         () => metIn(customers, id),
@@ -3397,7 +3393,6 @@ export function createFakeApi({
       call(
         'addProduct',
         () => {
-          mayOnly('products.canCreate');
           return addInto(
             'product.create',
             products,
@@ -3424,7 +3419,6 @@ export function createFakeApi({
       call(
         'saveProduct',
         () => {
-          mayOnly('products.canEdit');
           // Who is sent no price names none and keeps the one stored, as the BFF has it.
           const keeps = sightOf() !== 'prices';
           if (keeps && price !== undefined) throw new ApiError(403);
@@ -3449,7 +3443,6 @@ export function createFakeApi({
 
     getStock: (id) =>
       call('getStock', () => {
-        mayOnly('products.canView');
         const product = products.at(id);
         if (!product) throw notFound();
         return stockReplyOf(id, stockKept(stockOn(config), product.record));
@@ -3459,7 +3452,6 @@ export function createFakeApi({
       call(
         'countStock',
         () => {
-          mayOnly('products.canEdit');
           const product = products.at(id);
           if (!product) throw notFound();
           // Stock is kept for the product, or there is nothing to count.
@@ -3498,7 +3490,6 @@ export function createFakeApi({
       call(
         'receiveStock',
         () => {
-          mayOnly('products.canEdit');
           const product = products.at(id);
           if (!product) throw notFound();
           if (!stockKept(stockOn(config), product.record)) throw new ApiError(400);
@@ -3533,7 +3524,6 @@ export function createFakeApi({
       call(
         'deleteProduct',
         () => {
-          mayOnly('products.canDelete');
           return deleteFrom('product.delete', products, id, version, PRODUCT_NUMBERING);
         },
         () => metIn(products, id),
@@ -3541,7 +3531,6 @@ export function createFakeApi({
 
     importCustomers: (rows) =>
       call('importCustomers', () => {
-        rootOnly();
         const { results } = importInto(
           customers,
           rows,
@@ -3560,7 +3549,6 @@ export function createFakeApi({
 
     importProducts: (rows) =>
       call('importProducts', () => {
-        rootOnly();
         const { results } = importInto(
           products,
           rows,
@@ -3582,7 +3570,6 @@ export function createFakeApi({
 
     createOrder: (request) =>
       call('createOrder', () => {
-        mayOnly('orders.canCreate');
         // An id sent before is an add pressed again: its order is on the day its id says, and nothing is
         // written or entered; the date is judged after that, as the BFF does.
         const day = madeOn(request.id);
@@ -3641,7 +3628,6 @@ export function createFakeApi({
     // What the fake's own writes did to the order and to each delivery it had, as the BFF reads them.
     orderHistory: (id) =>
       call('orderHistory', () => {
-        mayOnly('orders.canView');
         const own = logged
           .filter((entry) => entry.targetId === orderAt(dayOfOrder(id), id).record.id)
           .reverse();
@@ -3654,7 +3640,6 @@ export function createFakeApi({
       call(
         'saveOrder',
         () => {
-          mayOnly('orders.canEdit');
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);
@@ -3708,7 +3693,6 @@ export function createFakeApi({
       call(
         'cancelOrder',
         (): OrderResult => {
-          mayOnly('orders.canDelete');
           return withdraw(dayOfOrder(id), id, request.version, request.reason);
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
@@ -3718,7 +3702,6 @@ export function createFakeApi({
       call(
         'reopenOrder',
         (): OrderResult => {
-          mayOnly('orders.canEdit');
           const day = dayOfOrder(id);
           const found = orderAt(day, id);
           const { record } = found;
@@ -3878,7 +3861,6 @@ export function createFakeApi({
       call<OrderResult>(
         'moveOrderStatus',
         () => {
-          mayOnly('orders.canEdit');
           const list = ordersAt(dayOfOrder(id));
           const moved = moveStatus('order', id, request);
           if (moved === 'moved') return metIn(list, id);
@@ -3922,7 +3904,6 @@ export function createFakeApi({
       call<DeliveryResult>(
         'cancelDelivery',
         () => {
-          mayOnly('deliveries.canDelete');
           return settle(
             'delivery.cancel',
             id,
@@ -3956,7 +3937,6 @@ export function createFakeApi({
       call<OrderResult>(
         'receiveOrderBack',
         () => {
-          mayOnly('products.canEdit');
           const list = ordersAt(dayOfOrder(id));
           const found = orderAt(dayOfOrder(id), id);
           const { returning: _back, ...next } = found.record;
@@ -3988,7 +3968,6 @@ export function createFakeApi({
       call<OrderResult>(
         'correctOrder',
         () => {
-          mayOnly('orders.canEdit');
           if (!correctOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4061,7 +4040,6 @@ export function createFakeApi({
       call<OrderResult>(
         'seenOrder',
         () => {
-          mayOnly('orders.canView');
           if (!seenRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4083,7 +4061,6 @@ export function createFakeApi({
       call<OrderResult>(
         'markOrderUrgent',
         () => {
-          mayOnly('orders.canEdit');
           if (!urgentOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4133,7 +4110,6 @@ export function createFakeApi({
       call<OrderResult>(
         'recordPayment',
         () => {
-          mayOnly('payments.canEdit');
           if (!paymentRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4164,7 +4140,6 @@ export function createFakeApi({
       call<OrderResult>(
         'sendOrderOutside',
         () => {
-          mayOnly('orders.canEdit');
           if (!outsideOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4204,7 +4179,6 @@ export function createFakeApi({
       call<OrderResult>(
         'cancelPayment',
         () => {
-          mayOnly('payments.canEdit');
           if (!cancelPaymentRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4229,7 +4203,6 @@ export function createFakeApi({
       call<OrderResult>(
         'outsideDelivered',
         () => {
-          mayOnly('orders.canEdit');
           if (!outsideDoneRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4262,7 +4235,6 @@ export function createFakeApi({
       call<OrderResult>(
         'markDelivered',
         () => {
-          mayOnly('orders.canEdit');
           if (!officeDeliveredRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const found = orderAt(day, id);
@@ -4324,7 +4296,6 @@ export function createFakeApi({
       call<OrderResult>(
         'returnOrder',
         () => {
-          mayOnly('orders.canEdit');
           if (!returnRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
@@ -4396,7 +4367,6 @@ export function createFakeApi({
       call<DeliveryResult>(
         'moveDelivery',
         () => {
-          mayOnly('orders.canEdit');
           const list = dayAt(madeOn(id)!);
           const found = requestAt(id);
           const { record } = found;
@@ -4460,17 +4430,30 @@ export function createFakeApi({
             // what the save keeps is written whole: an item it does not keep is gone
             const { shortName: _name, personal: _personal, ...base } = found;
             const kept = keptPerson(request, found, { setup: servedSetup(), sees: sees() });
+            const moves = (sent: string | null | undefined, linked: { id: string } | null) =>
+              sent !== undefined && sent !== (linked?.id ?? null);
+            const layered =
+              permissions !== undefined &&
+              PERMISSIONS.some((right) => permissions[right] !== found.permissions[right]);
+            // Whoever is not the root changes a person's details alone.
+            if (
+              !isRoot() &&
+              (moves(departmentId, found.department) ||
+                moves(positionId, found.position) ||
+                layered)
+            )
+              throw new ApiError(403);
             return {
               ...base,
               code: request.code === undefined ? found.code : normaliseEmployeeCode(request.code),
               name: request.name,
               ...structuredClone(kept),
-              ...(departmentId === undefined || departmentId === (found.department?.id ?? null)
-                ? {}
-                : { department: linkOf(setup.departments, departmentId) }),
-              ...(positionId === undefined || positionId === (found.position?.id ?? null)
-                ? {}
-                : { position: linkOf(setup.positions, positionId) }),
+              ...(moves(departmentId, found.department)
+                ? { department: linkOf(setup.departments, departmentId) }
+                : {}),
+              ...(moves(positionId, found.position)
+                ? { position: linkOf(setup.positions, positionId) }
+                : {}),
               ...(permissions ? { permissions: { ...permissions } } : {}),
             };
           });
@@ -4658,7 +4641,6 @@ export function createFakeApi({
       call(
         'deleteEmployee',
         () => {
-          rootOnly();
           notTheOwner(id);
           // No one there, or deleted before: the BFF answers a 404 marked `RECORD_DELETED` and the real client reads it as the same end.
           const there = staff.at(id)?.record;

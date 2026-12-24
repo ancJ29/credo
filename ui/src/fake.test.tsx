@@ -174,6 +174,7 @@ const nextRequestCode = (day: string, after = 0) =>
 import { App } from './App';
 import { DICTIONARIES } from './i18n';
 import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
+import { CALL_RIGHTS } from './fakeRights';
 import { PasskeyNotGiven } from './passkeys';
 
 const user = userEvent.setup({ delay: null });
@@ -1457,7 +1458,9 @@ describe('the fake Api', () => {
     const api = fake('', held);
 
     expect(await api.ownActs()).toEqual({ lines: [] });
+    held.client = 'fake.session';
     await api.issueQr(hung.id);
+    held.client = `fake.session.${lan.id}`;
     for (let n = 0; n < 11; n += 1) {
       await api.addEmployee({ name: `Mới ${n}`, code: `EMP-02${n}`, extra: {} });
     }
@@ -1467,7 +1470,7 @@ describe('the fake Api', () => {
     held.client = 'fake.session';
     await api.addEmployee({ name: 'Của gốc', code: 'EMP-0300', extra: {} });
     const root = await api.ownActs();
-    expect(root.lines).toHaveLength(1);
+    expect(root.lines.map((line) => line.action)).toEqual(['employee.create', 'employee.qr']);
     expect(root.lines[0]?.id).not.toBe(own.lines[0]?.id);
     held.client = `fake.session.${lan.id}`;
     expect((await api.ownActs()).lines).toEqual(own.lines);
@@ -1651,10 +1654,13 @@ describe('the fake Api', () => {
       day: DEMO_TODAY,
     });
     await api.cancelOrder(draft.id, { version: read.v });
+    // the settings and the setup are the root's here, so its saves stand in no person's history
+    held.client = 'fake.session';
     await api.saveConfig(DEMO_CONFIG, 'v1');
     await api.savePicture('logo-on-colour', 'data:image/png;base64,iVBORw0KGgo=', null);
     const config = await api.getStaffSetup();
     await api.saveStaffSetup(config.setup, config.version);
+    held.client = `fake.session.${lanId}`;
     const added = await api.addEmployee({ name: 'Mới', code: 'EMP-0100', extra: {} });
     if (added.kind !== 'added') throw new Error('a free code is added');
     const newcomer = added.reply.employee.employee;
@@ -1679,9 +1685,6 @@ describe('the fake Api', () => {
       'delivery.cancel',
       'order.send',
       'order.cancel',
-      'config.save',
-      'config.picture',
-      'staff.setup',
       'employee.create',
       'employee.save',
       'employee.save',
@@ -1739,9 +1742,10 @@ describe('the fake Api', () => {
       await api.saveCustomer(record.id, { version: v, name: `N${n}`, extra: {} });
     }
     // an act on an item the company keeps, then switches off, is no line
-    await api.issueQr(hungId);
+    const { version } = await api.getPhoto(hungId);
+    await api.savePhoto(hungId, { version, photo: DEMO_PHOTO ?? '' });
     held.client = 'fake.session';
-    expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('employee.qr');
+    expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('employee.photo');
     const first = await api.personHistoryBy(lanId);
     expect(first.lines).toHaveLength(20);
     expect(first.next).toBe(first.lines.at(-1)?.id);
@@ -1751,10 +1755,14 @@ describe('the fake Api', () => {
     expect(await status(api.personHistoryBy(lanId, 'not-a-line'))).toBe(400);
 
     held.operator = 'fake.operator';
-    await operatorSets(api, { qr: false });
+    const switches = await api.getStaffSwitches(DEMO_CODE);
+    await api.setStaffSwitches(DEMO_CODE, {
+      switches: { ...switches.switches, avatar: false },
+      version: switches.version,
+    });
     expect((await api.personHistoryBy(lanId)).lines[0]?.action).toBe('customer.save');
     expect((await api.personHistoryBy(lanId)).lines.map((one) => one.action)).not.toContain(
-      'employee.qr',
+      'employee.photo',
     );
 
     expect(await status(fake('').personHistoryBy(lanId))).toBe(401);
@@ -1983,7 +1991,10 @@ describe('the fake Api', () => {
     const secretOf = (link: string) =>
       new URL(link, 'http://x').searchParams.get('invite')!.split('.')[1];
     const closed = async (act: () => Promise<unknown>) => {
+      const acting = held.client;
+      held.client = 'fake.session';
       const sent = await api.issueInvite(bao.id);
+      held.client = acting;
       await act();
       return await status(api.signInQr(bao.id, secretOf(sent.link)));
     };
@@ -2014,6 +2025,7 @@ describe('the fake Api', () => {
     expect(await closed(() => api.ownPasskeyRemove(CREDENTIAL.id))).toBe(401);
 
     // untouched, it opens once; a QR code, never an invitation, is left alone by the same acts
+    held.client = 'fake.session';
     const sent = await api.issueInvite(bao.id);
     expect((await api.signInQr(bao.id, secretOf(sent.link))).user.name).toBe(bao.name);
     const code = await api.issueQr(bao.id);
@@ -2318,11 +2330,10 @@ describe('the fake Api’s staff', () => {
     const api = fake('', held);
     const request = { name: 'Mới', code: 'new-1', extra: {} };
 
-    const given = await api.addEmployee({
-      ...request,
-      departmentId: lan?.department?.id,
-      positionId: lan?.position?.id,
-    });
+    for (const link of [{ departmentId: lan?.department?.id }, { positionId: lan?.position?.id }]) {
+      expect(await status(api.addEmployee({ ...request, ...link }))).toBe(403);
+    }
+    const given = await api.addEmployee(request);
     expect(given.kind === 'added' && given.reply.password).toBeNull();
     expect(given.kind === 'added' && given.reply.employee.employee).toMatchObject({
       department: null,
@@ -3328,7 +3339,17 @@ describe('the fake’s short name and personal information', () => {
   });
 
   it('refuses a save or an add carrying `personal` from who lacks the right, 403, and a save without it keeps what is stored', async () => {
-    const api = as(chau);
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    // Châu may add and change people, without the sight of their personal details
+    const given = await personOf(api, chau?.id ?? '');
+    await api.saveEmployee(chau?.id ?? '', {
+      version: given.version,
+      name: given.employee.name,
+      extra: given.employee.extra,
+      permissions: { 'staff.canCreate': true, 'staff.canEdit': true },
+    });
+    held.client = `fake.session.${chau?.id}`;
     const found = await personOf(api, tung?.id ?? '');
     const save = { version: found.version, name: found.employee.name, extra: found.employee.extra };
     expect(
@@ -3341,9 +3362,8 @@ describe('the fake’s short name and personal information', () => {
     const saved = await api.saveEmployee(tung?.id ?? '', { ...save, shortName: 'Tùng K.' });
     expect(saved.kind === 'saved' && saved.doc.employee.shortName).toBe('Tùng K.');
     // the office reads what was stored, nothing lost
-    expect((await personOf(as(lan), tung?.id ?? '')).employee.personal?.idCard).toBe(
-      '000100000005',
-    );
+    held.client = `fake.session.${lan?.id}`;
+    expect((await personOf(api, tung?.id ?? '')).employee.personal?.idCard).toBe('000100000005');
   });
 
   it('writes the items sent and keeps one switched off or left out as the BFF does, and `shortName: null` empties it', async () => {
@@ -4905,8 +4925,10 @@ describe('the fake Api’s orders and delivery requests', () => {
   });
 
   it('numbers the next order and request by the code format the root saved, the count going on, the codes made before untouched', async () => {
-    const api = fake('', office);
+    const held = { client: office.client };
+    const api = fake('', held);
     const before = await firstMade(api.createOrder(adding()));
+    held.client = 'fake.session';
     const read = await api.getDocumentSetup('orders');
     await api.saveDocumentSetup(
       'orders',
@@ -4919,6 +4941,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       { numbering: { prefix: 'GV-', digits: 2 } },
       deliveries.version,
     );
+    held.client = office.client;
 
     const after = await firstMade(api.createOrder(adding()));
     const sent = await api.confirmOrder(after.record.id, {
@@ -5966,17 +5989,20 @@ describe('the fake Api’s deliveries', () => {
     });
 
     it('flow-editor#11: a status the root saves is offered on an order at once', async () => {
+      const held = { client: office.client };
       const api = createFakeApi({
-        device: { authId: () => office.client, operatorAuthId: () => null },
+        device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
       });
       const { v } = await orderAt(api, waiting.order.day, waiting.order.id);
       expect(
         await status(api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' })),
       ).toBe(409);
+      held.client = 'fake.session';
       expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toMatchObject({
         kind: 'saved',
       });
+      held.client = office.client;
       expect(
         await api.moveOrderStatus(waiting.order.id, { version: v, status: 'on-the-way' }),
       ).toMatchObject({ kind: 'done', doc: { record: { status: 'on-the-way' } } });
@@ -8910,5 +8936,71 @@ describe('the fake Api’s company as it is made', () => {
 
     await api.saveConfig({ ...made.config, stock: true, reconcile: true }, made.version);
     expect((await api.getConfig()).config).toMatchObject({ stock: true, reconcile: true });
+  });
+});
+
+describe('the fake refuses what the server refuses', () => {
+  const [lan, hung] = DEMO_EMPLOYEES;
+
+  it('every call the server guards by a right is a 403 to a person who holds none', async () => {
+    const held = { client: 'fake.session' };
+    const api = fake('', held);
+    const added = await api.addEmployee({ name: 'Mới', code: 'EMP-0400', extra: {} });
+    if (added.kind !== 'added') throw new Error('a free code is added');
+    held.client = `fake.session.${added.reply.employee.employee.id}`;
+
+    for (const name of Object.keys(CALL_RIGHTS) as (keyof typeof CALL_RIGHTS)[]) {
+      // refused before its arguments are read
+      const calls = api as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+      expect(await status(calls[name]('x', {}, {})), name).toBe(403);
+    }
+  });
+
+  it('a department, a position and a person’s own rights are the root’s to change', async () => {
+    const held = { client: `fake.session.${lan.id}` };
+    const api = fake('', held);
+    const found = await personOf(api, hung.id);
+    const save = { version: found.version, name: found.employee.name, extra: found.employee.extra };
+
+    for (const change of [
+      { departmentId: DEMO_STAFF_SETUP.departments[0].id },
+      { positionId: null },
+      { permissions: {} },
+    ]) {
+      expect(await status(api.saveEmployee(hung.id, { ...save, ...change }))).toBe(403);
+    }
+    // sent as they stand, they are no change
+    const kept = await api.saveEmployee(hung.id, {
+      ...save,
+      departmentId: found.employee.department?.id,
+      positionId: found.employee.position?.id,
+      permissions: found.employee.permissions,
+    });
+    expect(kept.kind).toBe('saved');
+
+    held.client = 'fake.session';
+    const moved = await api.saveEmployee(hung.id, {
+      ...save,
+      version: (await personOf(api, hung.id)).version,
+      departmentId: DEMO_STAFF_SETUP.departments[0].id,
+      positionId: null,
+      permissions: {},
+    });
+    expect(moved.kind === 'saved' && moved.doc.employee).toMatchObject({
+      department: { id: DEMO_STAFF_SETUP.departments[0].id },
+      position: null,
+      permissions: {},
+    });
+    held.client = `fake.session.${lan.id}`;
+    // to a person who holds no position, naming none is no change
+    expect(
+      await status(
+        api.saveEmployee(hung.id, {
+          ...save,
+          version: (await personOf(api, hung.id)).version,
+          positionId: null,
+        }),
+      ),
+    ).toBe('answered');
   });
 });
