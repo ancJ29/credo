@@ -1,4 +1,4 @@
-import { type DeliveryPhotoItem, type DeliveryRequest, type Language } from '@credo/shared';
+import { type DeliveryPhotoItem, type Language } from '@credo/shared';
 import { Image, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,29 +66,6 @@ export function ProofPhotos({ page, id }: { page: PageProps; id: string }) {
         </Stack>
       )}
     </Loaded>
-  );
-}
-
-/** A delivered note's proof: its photos, or for a note the office marked delivered in its driver's place, the line saying who and when (it has no photos). */
-export function ProofOrMarked({
-  page,
-  request,
-}: {
-  page: PageProps;
-  request: Pick<DeliveryRequest, 'id' | 'markedBy' | 'deliveredAt'>;
-}) {
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
-  const { markedBy, deliveredAt: at } = request;
-  if (markedBy === undefined) return <ProofPhotos page={page} id={request.id} />;
-  return (
-    <Text>
-      {t('orders.markedDelivered', {
-        name: markedBy.name,
-        time: minuteOf(at!, language),
-        day: dayOf(at!, language),
-      })}
-    </Text>
   );
 }
 
