@@ -88,7 +88,7 @@ export function PageSample() {
       <BackLink href="#">{t('staff.back')}</BackLink>
       <PageShell
         title={words.staffMember}
-        actions={<Button>{t('person.save')}</Button>}
+        actions={<Button>{t('settings.save')}</Button>}
         status="ready"
         onRetry={NOTHING}
       >

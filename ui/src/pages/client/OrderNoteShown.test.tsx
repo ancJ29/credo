@@ -21,7 +21,6 @@ import { DICTIONARIES } from '../../i18n';
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const NOTE = 'Gọi trước khi giao';
-const said = words.orders.noteShown.replace('{{note}}', NOTE);
 const LAN = 'EMP-0001';
 const TUNG = 'EMP-0005';
 const waiting = DEMO_DELIVERIES.find(
@@ -44,7 +43,7 @@ describe('the note of an order is read where the order and its delivery are', ()
       atWidth(width);
       const { unmount } = openApp('/my-deliveries', { as: TUNG, language: 'vi', override: noted });
       await screen.findAllByTestId('driver-card');
-      expect(screen.queryByText(said)).toBeNull();
+      expect(screen.queryByText(NOTE, { exact: false })).toBeNull();
       unmount();
       const page = openApp(`/my-deliveries/${waiting.id}`, {
         as: TUNG,

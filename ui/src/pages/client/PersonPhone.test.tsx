@@ -254,7 +254,7 @@ describe('a person’s page on a phone', () => {
     const box = await screen.findByLabelText(words.person.phone);
     await user.clear(box);
     await user.type(box, '0903111999');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     expect(open(words.person.contacts)).toBe('true');
@@ -276,7 +276,7 @@ describe('a person’s page on a phone', () => {
     const box = await screen.findByLabelText(words.person.phone);
     await user.clear(box);
     await user.type(box, '0903111999');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(open(words.person.contacts)).toBe('true');
 
@@ -532,7 +532,7 @@ describe('a person edited on a phone keeps the sections folded', () => {
     if (text !== '') await user.type(field, text);
     await user.click(screen.getByRole('button', { name: title }));
     expect(isOpen(title)).toBe(false);
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
   };
 
   it('a press opens the section to change and no other', async () => {
@@ -572,7 +572,7 @@ describe('a person edited on a phone keeps the sections folded', () => {
     const name = await screen.findByRole('textbox', { name: new RegExp(`^${words.person.name}`) });
     await user.type(name, ' x');
     await user.click(screen.getByRole('button', { name: words.person.basic }));
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     await screen.findByRole('alert');
 
@@ -626,7 +626,7 @@ describe('one edit of a person on a phone, both tabs', () => {
       words.settings.dirtyMany.replace('{{count}}', '2'),
     );
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     sent(api);
@@ -639,7 +639,7 @@ describe('one edit of a person on a phone, both tabs', () => {
       words.settings.dirtyMany.replace('{{count}}', '2'),
     );
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     sent(api);
@@ -663,7 +663,7 @@ describe('one edit of a person on a phone, both tabs', () => {
     await user.type(box, '12');
     await tab(words.person.tab.permissions);
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     await waitFor(() =>
       expect(

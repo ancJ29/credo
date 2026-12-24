@@ -40,10 +40,6 @@ export const TERMS: Term[] = [
       { at: 'lists.customers', why: "a company's own customers, their list and import" },
       { at: 'orders.customer', why: "an order's customer, its column" },
       { at: 'orders.barAllCustomer', why: "an order's customer, the filter's word for every one" },
-      {
-        at: 'orders.walkInLine',
-        why: "a company's own customer list, said of a walk-in buyer who is not on it",
-      },
       { at: 'orders.stage1', why: "an order's customer, the first stage of its form on a phone" },
       {
         at: 'landing.home.howto1',

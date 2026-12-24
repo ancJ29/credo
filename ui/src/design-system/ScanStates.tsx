@@ -74,13 +74,13 @@ export function ScanCard({ state }: { state: ScanState }) {
         )}
         {state === 'camera' && (
           <>
-            <DoorHeading title={t('qrScan.camera')} />
+            <DoorHeading title={t('qrScan.title')} />
             <CameraFrame />
           </>
         )}
         {state === 'picture' && (
           <>
-            <DoorHeading title={t('qrScan.picture')} />
+            <DoorHeading title={t('qrScan.title')} />
             <PictureChoice />
           </>
         )}
@@ -108,7 +108,7 @@ export function ScanCard({ state }: { state: ScanState }) {
         )}
         {state === 'noCamera' && (
           <Stack gap="sm" align="center" w="100%">
-            <DoorHeading title={t('qrScan.camera')} />
+            <DoorHeading title={t('qrScan.title')} />
             <FormMessage kind="error">{t('qrScan.noCamera')}</FormMessage>
             <PictureChoice />
             <PasteLink />

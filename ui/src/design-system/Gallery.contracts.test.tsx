@@ -339,7 +339,7 @@ describe('Gallery', () => {
     const page = within(part().getByRole('figure', { name: 'A page, from parts' }));
     expect(page.getByRole('link', { name: DICTIONARIES.vi.staff.back })).toBeDefined();
     expect(page.getByRole('heading', { level: 2, name: SAMPLES.vi.staffMember })).toBeDefined();
-    expect(page.getByRole('button', { name: DICTIONARIES.vi.person.save })).toBeDefined();
+    expect(page.getByRole('button', { name: DICTIONARIES.vi.settings.save })).toBeDefined();
     expect(page.getAllByRole('heading', { level: 3 })).toHaveLength(3);
     expect(page.getByRole('table')).toBeDefined();
     expect(page.getAllByRole('row')).toHaveLength(4);
@@ -651,7 +651,6 @@ describe('Gallery', () => {
     expect(
       phone.getByRole('button', { name: new RegExp(`^${en.staff.filterButton}`) }),
     ).toBeDefined();
-    expect(phone.queryByRole('group', { name: en.staff.filters })).toBeNull();
     expect(phone.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
     expect(phone.queryByText(/0901 234 567/)).toBeNull();
     expect(phone.getByRole('button', { name: SAMPLES.vi.person })).toBeDefined();
@@ -1964,7 +1963,6 @@ describe('the draft on a phone and the goods being edited', () => {
   it('draws a draft being edited: Hủy in the pencil’s place, every row open with its boxes, a moved price said, each line with its removal, the save full width, no quick act', () => {
     const onPhone = stateOf('A draft being edited on a phone');
     expect(onPhone.getByRole('button', { name: words.person.stopEdit })).toBeDefined();
-    expect(onPhone.queryByRole('group', { name: words.orders.acts })).toBeNull();
     expect(onPhone.getByRole('combobox', { name: words.orders.customer })).toBeDefined();
     expect(onPhone.getByRole('combobox', { name: words.orders.product })).toBeDefined();
     expect(onPhone.getAllByText(priceMoved)).toHaveLength(1);

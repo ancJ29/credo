@@ -1019,7 +1019,6 @@ describe('an order read', () => {
     const back = screen.getByRole('link', { name: words.orders.back });
     expect(back.getAttribute('href')).toBe('/orders');
     expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByRole('group', { name: words.orders.acts })).toBeNull();
     await userEvent.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     const ask = await screen.findByRole('dialog');
     expect(within(ask).getByRole('button', { name: words.orders.sendAgainSubmit })).toBeTruthy();
