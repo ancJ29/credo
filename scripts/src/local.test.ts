@@ -1,17 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { newId } from '@credo/bff/ids';
-import {
-  createActivityClient,
-  passwordIsValid,
-  recordKeys,
-  storedClientSchema,
-  tenantConfigSchema,
-} from '@credo/shared';
+import { createActivityClient, passwordIsValid, recordKeys } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
-import { listClients } from '@credo/bff/clients';
 import { type RunningAudit, startAudit } from '@credo/bff/tests/audit';
 import { buildAudit } from '@credo/bff/tests/build';
 import { memoryStorage } from '@credo/bff/tests/memory-storage';
@@ -27,8 +20,7 @@ import {
   writeHandle,
 } from './local';
 import { freePort, freePorts, type Started, startProcess } from './running/processes';
-import { seedDemo } from './generator';
-import type { StartedStack } from './stack';
+import type { StartedStack, StartOptions } from './stack';
 import { until } from './until-support';
 
 // Root ignores a folder's permission bits (act runs as root), so a removal that must fail is refused
@@ -50,16 +42,16 @@ let paths: LocalPaths;
 let ports: LocalIo['ports'];
 let auditPorts: LocalIo['auditPorts'];
 beforeEach(async () => {
-  const [keyed, open, front, cStorage, bff, seedDoor] = await freePorts(6);
+  const [keyed, open, front, cStorage, bff] = await freePorts(5);
   auditPorts = { keyed: keyed, open: open };
-  ports = { front: front, cStorage: cStorage, bff: bff, seedDoor: seedDoor };
+  ports = { front: front, cStorage: cStorage, bff: bff };
   root = await mkdtemp(join(tmpdir(), 'credo-local-test-'));
   paths = localPaths(root);
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
 
 const handleOf = (over: Partial<Handle> = {}): Handle => ({
-  ports: { front: 3180, cStorage: 3181, bff: 3182, seedDoor: 3183 },
+  ports: { front: 3180, cStorage: 3181, bff: 3182 },
   pids: { cStorage: 41, audit: 43, bff: 42 },
   cStorage: { url: 'http://127.0.0.1:3181', internalAccessKey: 'ik', superAdminKey: 'sk' },
   service: { code: 'demo', accessKey: 'ak' },
@@ -67,12 +59,7 @@ const handleOf = (over: Partial<Handle> = {}): Handle => ({
   keeper: 40,
   dataDir: '/data',
   url: 'http://localhost:3180',
-  demo: {
-    clientCode: 'demo',
-    rootName: 'root',
-    rootPassword: 'pw-1',
-    operatorLink: 'http://localhost:3180/operator/join#tok',
-  },
+  demo: { operatorLink: 'http://localhost:3180/operator/join#tok' },
   ...over,
 });
 
@@ -131,7 +118,7 @@ const baseIo = (said: ReturnType<typeof lines>, over: Partial<LocalIo> = {}): Lo
 
 describe('the fixed ports', () => {
   it('put the front at 3180 and c-storage at 3181, the port five ops scripts already reserve for it', () => {
-    expect(LOCAL_PORTS).toEqual({ front: 3180, cStorage: 3181, bff: 3182, seedDoor: 3183 });
+    expect(LOCAL_PORTS).toEqual({ front: 3180, cStorage: 3181, bff: 3182 });
   });
 });
 
@@ -204,10 +191,7 @@ describe('local keep', () => {
         dataDir: paths.data,
         ports,
         auditPorts,
-        localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
-        moreDemoPeople: true,
-        daysAround: true,
-        demoLog: true,
+        localCopy: true,
       },
     );
     // the handle keeps the operator's passkey, for the next start and for the front
@@ -245,10 +229,7 @@ describe('local keep', () => {
       dataDir: paths.data,
       ports,
       auditPorts,
-      localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
-      moreDemoPeople: true,
-      daysAround: true,
-      demoLog: true,
+      localCopy: true,
       resume: {
         internalAccessKey: 'ik',
         superAdminKey: 'sk',
@@ -262,6 +243,33 @@ describe('local keep', () => {
     expect(now.keeper).toBe(process.pid);
     // the resumed stack hands its passkey back, so the handle keeps it
     expect(now.demo.operatorPasskey).toBe(PASSKEY);
+  });
+
+  it('takes up a handle written while the copy held a demo company: its operator’s sign-ins are kept', async () => {
+    const said = lines();
+    const start = vi.fn(() => Promise.resolve(stubStack(() => Promise.resolve())));
+    const old = {
+      ...handleOf().demo,
+      clientCode: 'demo',
+      rootName: 'root',
+      rootPassword: 'pw-1',
+      operatorPasskey: PASSKEY,
+    };
+    await writeHandle(
+      paths,
+      handleOf({
+        ports: { ...ports, seedDoor: 3183 },
+        dataDir: paths.data,
+        stopped: { at: '09:00' },
+        demo: old,
+      }),
+    );
+
+    expect(await runLocal(['keep'], baseIo(said, { start }))).toBe(0);
+
+    const [, told] = start.mock.calls[0] as unknown as [unknown, StartOptions];
+    expect(told.resume?.demo).toEqual(old);
+    expect(((await readHandle()) as Handle).demo.operatorPasskey).toBe(PASSKEY);
   });
 
   it('says why when the stack will not start, publishes no handle, and exits 1', async () => {
@@ -296,9 +304,7 @@ describe('local status', () => {
   const serve = async (answerFor: (part: string) => number) => {
     const servers: Server[] = [];
     const listening = [
-      ...(['front', 'cStorage', 'bff', 'seedDoor'] as const).map(
-        (part) => [part, ports[part]] as const,
-      ),
+      ...(['front', 'cStorage', 'bff'] as const).map((part) => [part, ports[part]] as const),
       ['auditKeyed', auditPorts.keyed] as const,
       ['auditOpen', auditPorts.open] as const,
     ];
@@ -310,7 +316,7 @@ describe('local status', () => {
     return () => Promise.all(servers.map((s) => new Promise((resolve) => s.close(resolve))));
   };
   // The BFF's own answer to a call without the front door's key is a refusal.
-  const own = (part: string) => (part === 'seedDoor' ? 404 : part === 'bff' ? 403 : 200);
+  const own = (part: string) => (part === 'bff' ? 403 : 200);
   const written = () =>
     writeHandle(
       paths,
@@ -337,7 +343,7 @@ describe('local status', () => {
     expect(said.out).toEqual(['nothing is up: there is no handle']);
   });
 
-  it('prints six up lines when every part answers its own way and its process runs', async () => {
+  it('prints five up lines when every part answers its own way and its process runs', async () => {
     const said = lines();
     await written();
     const close = await serve(own);
@@ -351,7 +357,6 @@ describe('local status', () => {
       `c-storage: up on port ${ports.cStorage}`,
       `the BFF: up on port ${ports.bff}`,
       `the front: up on port ${ports.front}`,
-      `the seed door: up on port ${ports.seedDoor}`,
       `the audit service: up on port ${auditPorts.keyed}`,
       `the audit service's read side: up on port ${auditPorts.open}`,
       'tenants: 0',
@@ -364,7 +369,7 @@ describe('local status', () => {
 
     expect(await runLocal(['status'], baseIo(said))).toBe(1);
     expect(said.out.every((line) => line.includes(': DOWN on port'))).toBe(true);
-    expect(said.out).toHaveLength(6);
+    expect(said.out).toHaveLength(5);
     expect(said.out.join()).not.toContain('tenants');
   });
 
@@ -595,144 +600,6 @@ describe('local activity', () => {
   });
 });
 
-describe('local seed', () => {
-  const envOf = (port: number) => ({ C_STORAGE_URL: `http://127.0.0.1:${port}` });
-
-  it('makes a tenant under the name given on the handle’s stack, prints its link and passwords, and status counts four', async () => {
-    const said = lines();
-    const { records, storage } = memoryStorage();
-    await seedDemo(storage);
-    await writeHandle(paths, handleOf({ ports, url: 'http://localhost:3180' }));
-    const connect = vi.fn(() => storage);
-
-    const status = await runLocal(['seed', 'acme', 'Acme Foods'], baseIo(said, { connect }));
-
-    expect(status).toBe(0);
-    expect(connect).toHaveBeenCalledWith({
-      baseUrl: 'http://127.0.0.1:3181',
-      internalAccessKey: 'ik',
-      serviceCode: 'demo',
-      accessKey: 'ak',
-      origin: 'http://localhost:3180',
-    });
-    expect(said.out[0]).toBe('acme (Acme Foods): http://localhost:3180/login?client-code=acme');
-    expect(said.out[1]).toMatch(/^sign in as root with the password \S+$/);
-    expect(said.out.slice(2).every((line) => /^EMP-\d+: \S+$/.test(line))).toBe(true);
-    expect(said.out.length).toBeGreaterThan(5);
-    const index = storedClientSchema.parse(records.get(recordKeys.client('acme')));
-    const { config } = records.get(recordKeys.tenant(index.id).settings) as {
-      config: { record: unknown };
-    };
-    expect(tenantConfigSchema.parse(config.record).name).toBe('Acme Foods');
-    expect(index.name).toBe('Acme Foods');
-
-    // The same storage, read back by status: the three demo tenants and acme.
-    const pulse = lines();
-    await rm(paths.handle);
-    await writeHandle(
-      paths,
-      handleOf({
-        ports,
-        url: `http://localhost:${ports.front}`,
-        cStorage: {
-          url: `http://127.0.0.1:${ports.cStorage}`,
-          internalAccessKey: 'i',
-          superAdminKey: 's',
-        },
-        audit: {
-          url: `http://127.0.0.1:${auditPorts.keyed}`,
-          readUrl: `http://127.0.0.1:${auditPorts.open}`,
-          key: 'audit-key',
-        },
-      }),
-    );
-    const close = await (async () => {
-      const server = createHttpServer((_, reply) => reply.writeHead(200).end('{}'));
-      await new Promise<void>((resolve) => server.listen(ports.cStorage, '127.0.0.1', resolve));
-      return () => new Promise((resolve) => server.close(resolve));
-    })();
-    try {
-      await runLocal(['status'], baseIo(pulse, { connect }));
-    } finally {
-      await close();
-    }
-    expect(pulse.out.at(-1)).toBe('tenants: 4');
-  });
-
-  it('refuses when the environment names a store: exit 2, nothing written, connect never called', async () => {
-    const said = lines();
-    const { records, storage } = memoryStorage();
-    await writeHandle(paths, handleOf({ ports }));
-    const connect = vi.fn(() => storage);
-
-    const status = await runLocal(['seed', 'ridge-one'], baseIo(said, { connect, env: envOf(9) }));
-
-    expect(status).toBe(2);
-    expect(connect).not.toHaveBeenCalled();
-    expect(said.out).toEqual([]);
-    expect(said.err.join()).toContain('seed fills this Mac’s local stack alone');
-    expect(records.size).toBe(0);
-  });
-
-  it('refuses a handle that cannot be read: exit 2, connect never called', async () => {
-    const said = lines();
-    const connect = vi.fn(() => memoryStorage().storage);
-    await mkdir(dirname(paths.handle), { recursive: true });
-    await writeFile(paths.handle, '{not json');
-
-    expect(await runLocal(['seed', 'acme'], baseIo(said, { connect }))).toBe(2);
-    expect(connect).not.toHaveBeenCalled();
-  });
-
-  it('refuses before writing when there is no handle or the code is not one', async () => {
-    const connect = vi.fn(() => memoryStorage().storage);
-    const cases: [string[], Partial<LocalIo>, string][] = [
-      [['seed', 'acme'], {}, 'there is nowhere to seed'],
-      [['seed', 'Not A Code'], {}, 'is not a client code'],
-      [['seed'], {}, 'no code is not a client code'],
-    ];
-    for (const [argv, over, words] of cases) {
-      const said = lines();
-
-      expect(await runLocal(argv, baseIo(said, { connect, ...over })), argv.join(' ')).toBe(2);
-      expect(said.err.join()).toContain(words);
-    }
-    expect(connect).not.toHaveBeenCalled();
-  });
-
-  it('refuses a code that holds a tenant already: exit 2, its code named, nothing written', async () => {
-    const said = lines();
-    const { records, storage } = memoryStorage();
-    await writeHandle(paths, handleOf({ ports }));
-    await runLocal(['seed', 'acme'], baseIo(said, { connect: () => storage }));
-    const before = JSON.stringify([...records]);
-    const count = () => listClients(storage).then((clients) => clients.length);
-    const second = lines();
-
-    const status = await runLocal(['seed', 'acme'], baseIo(second, { connect: () => storage }));
-
-    expect(status).toBe(2);
-    expect(second.out).toEqual([]);
-    expect(second.err).toEqual([
-      'acme is a tenant here already: nothing was seeded and nothing was changed',
-    ]);
-    expect(JSON.stringify([...records])).toBe(before);
-    expect(await count()).toBe(1);
-  });
-
-  it('ends 1, not 2, on a failure that is not a held code', async () => {
-    const said = lines();
-    const { storage } = memoryStorage();
-    await writeHandle(paths, handleOf({ ports }));
-    const broken = { ...storage, getRecord: () => Promise.reject(new Error('c-storage went')) };
-
-    const status = await runLocal(['seed', 'acme'], baseIo(said, { connect: () => broken }));
-
-    expect(status).toBe(1);
-    expect(said.err).toEqual(['acme was not seeded: c-storage went']);
-  });
-});
-
 describe('local down', () => {
   const commandsOf = (): Record<number, string> => ({
     40: 'node --import tsx /x/scripts/src/local-main.ts keep /x',
@@ -799,7 +666,7 @@ describe('local down', () => {
       '  c-storage: gone',
       '  the audit service: gone',
       '  the BFF: gone',
-      `  ports ${ports.front}, ${ports.cStorage}, ${ports.bff}, ${ports.seedDoor}, ${auditPorts.keyed}, ${auditPorts.open}: nothing is listening`,
+      `  ports ${ports.front}, ${ports.cStorage}, ${ports.bff}, ${auditPorts.keyed}, ${auditPorts.open}: nothing is listening`,
       '  data folder and its database: gone',
       '  build folder: gone',
       '  handle: gone',
@@ -1067,7 +934,7 @@ describe('local down', () => {
       '  c-storage: gone',
       '  the audit service: gone',
       '  the BFF: gone',
-      `  ports ${ports.front}, ${ports.cStorage}, ${ports.bff}, ${ports.seedDoor}, ${auditPorts.keyed}, ${auditPorts.open}: nothing is listening`,
+      `  ports ${ports.front}, ${ports.cStorage}, ${ports.bff}, ${auditPorts.keyed}, ${auditPorts.open}: nothing is listening`,
       '  data folder and its database: kept',
       '  build folder: kept',
       'stop: the environment is stopped and its data is kept; pnpm local up resumes it, pnpm local down deletes it',
@@ -1490,7 +1357,7 @@ describe('local up', () => {
   it('builds, starts the keeper, waits for the front and prints where to go and how to sign in', async () => {
     const port = await freePort();
     const said = lines();
-    const keeper = await standIn(port, 80, { rootPassword: LOCAL_ROOT_PASSWORD });
+    const keeper = await standIn(port, 80);
     const kept: { current: Started | null } = { current: null };
     const build = vi.fn(() =>
       Promise.resolve({ cStorage: 'c', audit: 'a', uiDir: 'u', dir: paths.build }),
@@ -1512,10 +1379,8 @@ describe('local up', () => {
       );
       expect(said.out).toContain('still working');
       // a stopped environment from before this piece holds no passkey, so no operator line
-      expect(said.out.slice(-4)).toEqual([
+      expect(said.out.slice(-2)).toEqual([
         `the environment is up at http://localhost:${port}`,
-        `the demo client's link is http://localhost:${port}/login?client-code=demo`,
-        'sign in as root with the password Demo1234!',
         'the invited operator joins by http://localhost:3180/operator/join#tok, which makes a real passkey on this device',
       ]);
       expect(said.err).toEqual([]);
@@ -1527,10 +1392,7 @@ describe('local up', () => {
   it('prints the operator’s line when the handle holds a passkey', async () => {
     const port = await freePort();
     const said = lines();
-    const keeper = await standIn(port, 60, {
-      rootPassword: LOCAL_ROOT_PASSWORD,
-      operatorPasskey: PASSKEY,
-    });
+    const keeper = await standIn(port, 60, { operatorPasskey: PASSKEY });
     const kept: { current: Started | null } = { current: null };
     try {
       const status = await runLocal(
@@ -1543,10 +1405,8 @@ describe('local up', () => {
       );
 
       expect(status).toBe(0);
-      expect(said.out.slice(-5)).toEqual([
+      expect(said.out.slice(-3)).toEqual([
         `the environment is up at http://localhost:${port}`,
-        `the demo client's link is http://localhost:${port}/login?client-code=demo`,
-        'sign in as root with the password Demo1234!',
         `the operator signs in at http://localhost:${port}/operator with the sign-in button alone: this local stack answers for its passkey, and no device is asked`,
         'the invited operator joins by http://localhost:3180/operator/join#tok, which makes a real passkey on this device',
       ]);
@@ -1723,7 +1583,7 @@ describe('local up', () => {
     expect(await runLocal(['up', '--wach'], baseIo(said, { build }))).toBe(2);
     expect(said.err).toEqual([
       'unknown flag --wach',
-      'usage: pnpm local up [--watch] | status | seed <code> [<name>] | activity <code> <record id> | stop | down',
+      'usage: pnpm local up [--watch] | status | activity <code> <record id> | stop | down',
     ]);
     expect(build).not.toHaveBeenCalled();
   });
@@ -1899,7 +1759,7 @@ describe('a verb it does not know', () => {
 
     expect(await runLocal(['sideways'], baseIo(said))).toBe(2);
     expect(said.err).toEqual([
-      'usage: pnpm local up [--watch] | status | seed <code> [<name>] | activity <code> <record id> | stop | down',
+      'usage: pnpm local up [--watch] | status | activity <code> <record id> | stop | down',
     ]);
   });
 });

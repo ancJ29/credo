@@ -5,7 +5,6 @@ import { listClients } from '@credo/bff/clients';
 import {
   ActivityError,
   type CStorageClient,
-  clientAddress,
   clientCodeSchema,
   createActivityClient,
   type createCStorageClient,
@@ -14,7 +13,6 @@ import {
   recordKeys,
   storedClientSchema,
 } from '@credo/shared';
-import { ROOT_NAME, SeededAlready, seedClient } from './generator';
 import {
   type ActivityTarget,
   activityTargetOf,
@@ -27,22 +25,21 @@ import {
 import { type Started, waitUntilUp } from './running/processes';
 import type { Code } from './running/source';
 
-/** The four ports of the local environment, fixed so one address is bookmarked and every command
+/** The three ports of the local environment, fixed so one address is bookmarked and every command
  * finds the others. c-storage's is the one five `ops/` scripts already reserve as "the local
  * stack's port" and refuse to use; the others sit beside it. */
 export const LOCAL_PORTS: StackFacts['ports'] = {
   front: 3180,
   cStorage: 3181,
   bff: 3182,
-  seedDoor: 3183,
 };
 
-/** The demo root's password on `pnpm local`, the same on every run: a person can remember and type
- * it, and it meets the app's rule (`passwordIsValid`). Sign-in does not apply the rule, so the
- * record is the product's own write of it. Local alone: `pnpm stack` and the walks make a new one. */
+/** The first password of each shop's root on `pnpm local`, the same on every run: a person can
+ * remember and type it, and it meets the app's rule (`passwordIsValid`). Local alone: `pnpm stack`
+ * and the walks make a new one. */
 export const LOCAL_ROOT_PASSWORD = 'Demo1234!';
 
-/** The audit service's two ports, the keyed one and the open one, fixed beside the four. */
+/** The audit service's two ports, the keyed one and the open one, fixed beside the three. */
 export const LOCAL_AUDIT_PORTS = { keyed: 3184, open: 3185 };
 
 export type LocalPaths = {
@@ -69,17 +66,16 @@ export const localPaths = (credoRoot: string): LocalPaths => {
 };
 
 /** What one run chose, for the next command to find: where each part listens, which processes hold
- * them, the folder of data, the keys, and what the demo tenant's first sign-in is. It holds
- * c-storage's keys and the root's first password, so it is written for its owner alone. */
+ * them, the folder of data, the keys, and the operator's sign-ins. It holds c-storage's keys, so it
+ * is written for its owner alone. */
 export type Handle = StackFacts & {
   /** The process that keeps the stack standing; ending it takes the whole stack down. */
   keeper: number;
   dataDir: string;
   url: string;
+  /** What the operator signs in with, made at the first start. The key's name is kept: a handle
+   * written while the copy held a demo company has more under it, and still resumes. */
   demo: {
-    clientCode: string;
-    rootName: string;
-    rootPassword: string;
     operatorLink: string;
     /** The data set's operator's walk passkey, as JSON with its private key: under `pnpm local`
      * alone, kept here (0600, with c-storage's keys) for the front to answer the page's passkey
@@ -109,9 +105,6 @@ async function replaceHandle(paths: LocalPaths, handle: Handle) {
 }
 
 type StorageConnection = Parameters<typeof createCStorageClient>[0];
-/** Where a command reaches c-storage, and the address a tenant's link starts with. */
-type StorageTarget = StorageConnection & { origin: string };
-
 export type LocalIo = {
   out: (line: string) => void;
   err: (line: string) => void;
@@ -136,9 +129,9 @@ export type LocalIo = {
   /** `up`: how long the build and the start-up may take, and how often a line says they go on. */
   waitMs: number;
   heartbeatMs: number;
-  /** The variables of this process: `seed` refuses when `C_STORAGE_URL` is among them. */
+  /** The variables of this process: `activity` takes its target from `CREDO_AUDIT` when set. */
   env: Record<string, string | undefined>;
-  /** `status` and `seed`: the c-storage client for a target. */
+  /** `status` and `activity`: the c-storage client for a target. */
   connect: (target: StorageConnection) => CStorageClient;
   /** `down`: asks a process to end (SIGTERM), never to be killed. */
   signal: (pid: number) => void;
@@ -161,8 +154,7 @@ export type LocalIo = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const USAGE =
-  'usage: pnpm local up [--watch] | status | seed <code> [<name>] | activity <code> <record id> | stop | down';
+const USAGE = 'usage: pnpm local up [--watch] | status | activity <code> <record id> | stop | down';
 
 const exists = (path: string) =>
   access(path).then(
@@ -173,17 +165,16 @@ const exists = (path: string) =>
 /** Every failure met here is an Error: a file's, a fetch's, or `waitUntilUp`'s own. */
 const messageOf = (error: unknown) => (error as Error).message;
 
-const PARTS = ['front', 'cStorage', 'bff', 'seedDoor'] as const;
+const PARTS = ['front', 'cStorage', 'bff'] as const;
 const AUDIT_NAME = 'the audit service';
 const AUDIT_READ_NAME = "the audit service's read side";
 const PART_NAMES = {
   front: 'the front',
   cStorage: 'c-storage',
   bff: 'the BFF',
-  seedDoor: 'the seed door',
 };
 
-/** Every port the environment holds, by part: the four, then the audit service's keyed and open. */
+/** Every port the environment holds, by part: the three, then the audit service's keyed and open. */
 const partsOf = ({
   ports,
   auditPorts,
@@ -193,7 +184,7 @@ const partsOf = ({
   [AUDIT_READ_NAME, auditPorts.open],
 ];
 
-/** The ports among the environment's six that something already listens on, by part, found by
+/** The ports among the environment's five that something already listens on, by part, found by
  * binding each. */
 async function takenPorts(io: Pick<LocalIo, 'ports' | 'auditPorts'>) {
   const taken: [string, number][] = [];
@@ -463,8 +454,6 @@ async function up(io: LocalIo, flags: string[]) {
   }
   clearInterval(beat);
   io.out(`the environment is up at ${handle.url}`);
-  io.out(`the demo client's link is ${handle.url}/login?client-code=${handle.demo.clientCode}`);
-  io.out(`sign in as ${handle.demo.rootName} with the password ${handle.demo.rootPassword}`);
   if (handle.demo.operatorPasskey) {
     io.out(
       `the operator signs in at ${handle.url}/operator with the sign-in button alone: this local stack answers for its passkey, and no device is asked`,
@@ -501,10 +490,7 @@ async function keep(io: LocalIo) {
         dataDir: paths.data,
         ports,
         auditPorts,
-        localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
-        moreDemoPeople: true,
-        demoLog: true,
-        daysAround: true,
+        localCopy: true,
         ...(resume && {
           resume: {
             internalAccessKey: resume.cStorage.internalAccessKey,
@@ -522,9 +508,6 @@ async function keep(io: LocalIo) {
       dataDir: stack.dataDir,
       url: stack.url,
       demo: {
-        clientCode: stack.clientCode,
-        rootName: stack.rootName,
-        rootPassword: stack.rootPassword,
         operatorLink: stack.operatorLink,
         ...(stack.operatorPasskey && { operatorPasskey: stack.operatorPasskey }),
       },
@@ -539,20 +522,18 @@ async function keep(io: LocalIo) {
   return status;
 }
 
-/** Whether `url` answers with `status`, the part's own answer to a request (a door that takes only a
- * POST answers a GET with 404, which is still its own voice). */
+/** Whether `url` answers with `status`, the part's own answer to a request. */
 const answers = (url: string, status: number, headers: Record<string, string> = {}) =>
   fetch(url, { headers }).then(
     (reply) => reply.status === status,
     () => false,
   );
 
-const targetOfHandle = (handle: Handle): StorageTarget => ({
+const targetOfHandle = (handle: Handle): StorageConnection => ({
   baseUrl: handle.cStorage.url,
   internalAccessKey: handle.cStorage.internalAccessKey,
   serviceCode: handle.service.code,
   accessKey: handle.service.accessKey,
-  origin: handle.url,
 });
 
 /** `pnpm local status`: one line a part. A part is up only when it answers on its own port with
@@ -589,12 +570,6 @@ async function status(io: LocalIo) {
     ],
     [PART_NAMES.front, ports.front, answers(`${handle.url}/`, 200), handle.keeper],
     [
-      PART_NAMES.seedDoor,
-      ports.seedDoor,
-      answers(`http://127.0.0.1:${ports.seedDoor}/`, 404),
-      handle.keeper,
-    ],
-    [
       AUDIT_NAME,
       Number(new URL(handle.audit.url).port),
       answers(`${handle.audit.url}/health`, 200),
@@ -620,62 +595,6 @@ async function status(io: LocalIo) {
     io.out(`tenants: ${tenants.length}`);
   }
   return allUp ? 0 : 1;
-}
-
-/**
- * `pnpm local seed <code> [<name>]`: one more tenant, filled with the data set, on this Mac's local
- * stack alone: the target is the handle's, never the environment's. When `C_STORAGE_URL` is set the
- * environment names another store, so it is refused, exit 2, and nothing is written. A code that
- * already holds a tenant is refused too, exit 2, and nothing is replaced.
- */
-async function seed(io: LocalIo, code: string | undefined, name: string | undefined) {
-  if (!clientCodeSchema.safeParse(code).success) {
-    io.err(`${USAGE}: ${code ?? 'no code'} is not a client code`);
-    return 2;
-  }
-  if (io.env['C_STORAGE_URL']) {
-    io.err(
-      'seed fills this Mac’s local stack alone, and the environment names another store (C_STORAGE_URL): nothing was seeded',
-    );
-    return 2;
-  }
-  let target: StorageTarget;
-  try {
-    if (!(await exists(io.paths.handle))) {
-      io.err('there is nowhere to seed: no handle (start the local stack first)');
-      return 2;
-    }
-    target = targetOfHandle(JSON.parse(await readFile(io.paths.handle, 'utf8')) as Handle);
-  } catch (error) {
-    io.err(messageOf(error));
-    return 2;
-  }
-  try {
-    const company = name ?? code!;
-    const made = await seedClient(
-      io.connect(target),
-      code!,
-      Date.now(),
-      company,
-      undefined,
-      [],
-      undefined,
-      Date.now(),
-    );
-    io.out(`${made.code} (${company}): ${clientAddress(target.origin, made.code)}`);
-    io.out(`sign in as ${ROOT_NAME} with the password ${made.rootPassword}`);
-    for (const [person, password] of Object.entries(made.people)) {
-      io.out(`${person}: ${password}`);
-    }
-    return 0;
-  } catch (error) {
-    if (error instanceof SeededAlready) {
-      io.err(`${code} is a tenant here already: nothing was seeded and nothing was changed`);
-      return 2;
-    }
-    io.err(`${code} was not seeded: ${messageOf(error)}`);
-    return 1;
-  }
 }
 
 /**
@@ -921,7 +840,7 @@ async function down(io: LocalIo) {
 /**
  * `pnpm local stop`: ends the processes and keeps everything else, then marks the handle stopped so
  * that nothing mistakes it for a crashed run and `up` resumes it. It signals under the same
- * ownership guard as `down` and reads back that each process is gone and the six ports are free,
+ * ownership guard as `down` and reads back that each process is gone and the five ports are free,
  * and that the data and the build are still there. Exit 0 stopped, 1 not, 2 a handle it cannot trust.
  */
 async function stop(io: LocalIo) {
@@ -986,7 +905,6 @@ export async function runLocal(argv: string[], io: LocalIo): Promise<number> {
   if (argv[0] === 'status') return await status(io);
   if (argv[0] === 'stop') return await stop(io);
   if (argv[0] === 'down') return await down(io);
-  if (argv[0] === 'seed') return await seed(io, argv[1], argv[2]);
   if (argv[0] === 'activity') return await activity(io, argv[1], argv[2]);
   if (argv[0] === 'keep') return await keep(io);
   io.err(USAGE);

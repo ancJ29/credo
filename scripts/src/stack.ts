@@ -13,13 +13,14 @@ import {
   createActivityClient,
   FRONT_DOOR_HEADER,
   joinLinkPath,
+  KEPT_CODES,
   ROUTES,
 } from '@credo/shared';
 import { DEMO_CODE, DEMO_MORE_EMPLOYEES, OPERATOR_NAME } from '@credo/shared/demo';
 import { build, type Rollup } from 'vite';
 import { createFront } from './running/front';
 import { createPhotoStore, newPhotoKey, type PhotoSink } from './running/photo-store';
-import { ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
+import { ROOT_NAME, seedClient, seedDemo, seedOperators } from './generator';
 import { newKey, startStore } from './local-store';
 import { freePort, freePorts, startProcess, waitUntilUp } from './running/processes';
 import { createSeeding, logToStderr } from './seeding';
@@ -105,11 +106,11 @@ export async function builtArtifacts(dir: string): Promise<Artifacts> {
 export type RunningStack = {
   /** The front, where a browser goes. */
   url: string;
-  /** The demo client's code, whose link is `/login?client-code=<code>`. */
+  /** The demo client's code, whose link is `/login?client-code=<code>`; empty on the local copy,
+   * which holds no demo company (as its `rootPassword`, `people` and `seedUrl` are). */
   clientCode: string;
   rootName: string;
-  /** Known to this process and to whoever it hands it to; stored nowhere readable (on `pnpm local`
-   * alone it is the fixed local one, which the handle keeps for the command to print). */
+  /** Known to this process and to whoever it hands it to; stored nowhere readable. */
   rootPassword: string;
   /** The data set's active operator, whose two passkeys are the fake's. */
   operatorName: string;
@@ -240,7 +241,8 @@ export function bffEnvironment(settings: {
 /** What a command that outlives the stack needs to find it again: where each part listens, the
  * processes that hold them, and the keys that open c-storage. Secrets: written only to a 0600 file. */
 export type StackFacts = {
-  ports: { cStorage: number; front: number; bff: number; seedDoor: number };
+  /** The local copy has no seed door. */
+  ports: { cStorage: number; front: number; bff: number; seedDoor?: number };
   pids: { cStorage: number; audit: number; bff: number };
   cStorage: { url: string; internalAccessKey: string; superAdminKey: string };
   service: { code: string; accessKey: string };
@@ -265,23 +267,16 @@ export type StartOptions = {
    * own under `dataDir`, the BFF's service registered on it. A stack started again on kept data
    * (`resume`) runs none: its keys are not kept. */
   moreBoxes?: string[];
-  /** `pnpm local` alone: the demo root's password is the one given (set after the data set, when the
-   * stack is not resuming) and the front answers the data set's operator's passkey ceremony with the
-   * stack's own walk passkey. Not in `withStack`'s options, so `pnpm stack`, `pnpm demo` and the walks
-   * cannot carry it. */
-  localSignIns?: { rootPassword: string };
-  /** The demo environment's thirty more people, added after the data set's own so the staff list
-   * shows its pages. `pnpm local` alone sets it, by its own name: it is never read from another
-   * option, and the walks' stacks keep the data set's 8. */
-  moreDemoPeople?: boolean;
-  /** The demo environment's history: two weeks of acts of the demo's people, written to the audit
-   * service after the data set's own records are made (about 144 entries, over a long call). `pnpm
-   * local` alone sets it, by its own name, beside `moreDemoPeople`; neither is read from the other. */
-  demoLog?: boolean;
-  /** The demo company's orders and delivery requests on the days around the day of the run (two weeks
-   * before to one week ahead), made after the data set's own week. `pnpm local` alone sets it, by its own
-   * name; never read from another option, so the fake's and the walks' data stays the data set's week. */
-  daysAround?: boolean;
+  /** `pnpm local` alone: the operators and nothing else (no company, no waiting sign-up, no seed door),
+   * the front answers the data set's operator's passkey ceremony with the stack's own walk passkey,
+   * and the start waits on the back end alone, not on a company's page. Not in `withStack`'s options,
+   * so `pnpm stack` and the walks cannot carry it. */
+  localCopy?: boolean;
+  /** `pnpm stack` alone, under `DEMO_FILL=around-today`: the demo company also holds thirty more
+   * people (so the staff list shows its pages), two weeks of history of their acts (about 144 entries,
+   * over a long call) and orders and requests on the days around the day of the run. None keeps the
+   * data set's own, as the walks and the fake read it. */
+  demoFill?: boolean;
   /** Stands the stack up again on data a stopped stack left: the keys that open it, kept from the
    * first start, and what the first start printed. The demo set is not made again, so the people
    * and the operator's session are not known to the resumed stack. */
@@ -290,7 +285,7 @@ export type StartOptions = {
     superAdminKey: string;
     service: { code: string; accessKey: string };
     auditKey: string;
-    demo: { rootPassword: string; operatorLink: string; operatorPasskey?: string };
+    demo: { rootPassword?: string; operatorLink: string; operatorPasskey?: string };
   };
 };
 
@@ -299,7 +294,7 @@ export type StartedStack = RunningStack & { facts: StackFacts; stop: () => Promi
 /**
  * The local stack, left standing: c-storage on a fresh database in `dataDir`, the BFF's service
  * registered with the super-admin key (which the BFF never holds), the operator and the demo client
- * made, the BFF started, and the front standing before them. It answers the stack and a `stop`
+ * made (the local copy: the operators alone), the BFF started, and the front standing before them. It answers the stack and a `stop`
  * that takes every part down and removes nothing: the data folder is the caller's. A part that
  * fails to start takes down the parts already up before the failure is passed on.
  */
@@ -367,30 +362,33 @@ export async function startStack(
 
     const seededDemo = resume
       ? null
-      : await seedDemo(
-          storage,
-          undefined,
-          photos,
-          options.moreDemoPeople ? DEMO_MORE_EMPLOYEES : [],
-          // the demo environment's history: written over a long call, so the wait is longer than a change's
-          options.demoLog
-            ? createActivityClient({ baseUrl: auditUrl, key: auditKey, timeoutMs: 30_000 })
-            : undefined,
-          options.daysAround ? Date.now() : undefined,
-        );
-    if (seededDemo && options.localSignIns) {
-      await setDemoRootPassword(storage, options.localSignIns.rootPassword);
-    }
+      : options.localCopy
+        ? { ...(await seedOperators(storage, Date.now())), rootPassword: '', people: {} }
+        : await seedDemo(
+            storage,
+            undefined,
+            photos,
+            options.demoFill ? DEMO_MORE_EMPLOYEES : [],
+            // the history is written over a long call, so the wait is longer than a change's
+            options.demoFill
+              ? createActivityClient({ baseUrl: auditUrl, key: auditKey, timeoutMs: 30_000 })
+              : undefined,
+            options.demoFill ? Date.now() : undefined,
+          );
     const operatorPasskey = seededDemo
       ? JSON.stringify(seededDemo.operatorPasskey)
       : (resume?.demo.operatorPasskey ?? '');
-    let seeded = 0;
-    const seeding = createSeeding(
-      () => (options.seed ?? seedClient)(storage, `walk-${++seeded}`, undefined, undefined, photos),
-      logToStderr,
-    );
-    stops.unshift(() => new Promise((resolve) => seeding.close(resolve)));
-    const { port: seedPort } = await listening(seeding, options.ports?.seedDoor);
+    let seedPort: number | undefined;
+    if (!options.localCopy) {
+      let seeded = 0;
+      const seeding = createSeeding(
+        () =>
+          (options.seed ?? seedClient)(storage, `walk-${++seeded}`, undefined, undefined, photos),
+        logToStderr,
+      );
+      stops.unshift(() => new Promise((resolve) => seeding.close(resolve)));
+      seedPort = (await listening(seeding, options.ports?.seedDoor)).port;
+    }
 
     // A passkey is bound to a name and no IP address has one: the operator opens `localhost`, on the
     // front's port, which the BFF checks every ceremony against. The front binds first, so a port
@@ -406,7 +404,7 @@ export async function startStack(
       bffUrl,
       frontDoorKey,
       bodyEncoding: options.bodyEncoding,
-      ...(options.localSignIns && operatorPasskey
+      ...(options.localCopy && operatorPasskey
         ? {
             localPasskey: {
               held: JSON.parse(operatorPasskey) as {
@@ -445,12 +443,24 @@ export async function startStack(
     stops.unshift(bff.stop);
     // The probe is the phone-app manifest of the demo company: a plain route the encoded BFF answers
     // plain too (PLAIN_ROUTES), so the same probe serves `on` and `off`; a plain `/api/config` is a 406 when on.
-    await waitUntilUp(`${bffUrl}${ROUTES.manifest}/${DEMO_CODE}`, bff, 'the BFF', undefined, {
-      [FRONT_DOOR_HEADER]: frontDoorKey,
-    });
+    // The local copy has no company to ask for: it asks for a code kept from every company, and waits
+    // for the back end's own 404.
+    await waitUntilUp(
+      `${bffUrl}${ROUTES.manifest}/${options.localCopy ? KEPT_CODES[0] : DEMO_CODE}`,
+      bff,
+      'the BFF',
+      undefined,
+      { [FRONT_DOOR_HEADER]: frontDoorKey },
+      options.localCopy ? 404 : undefined,
+    );
 
     const facts: StackFacts = {
-      ports: { cStorage: store.port, front: frontPort, bff: bffPort, seedDoor: seedPort },
+      ports: {
+        cStorage: store.port,
+        front: frontPort,
+        bff: bffPort,
+        ...(seedPort !== undefined && { seedDoor: seedPort }),
+      },
       // A child that has started has a pid: spawn answers none only for one that never ran.
       pids: { cStorage: store.pid, audit: auditProcess.child.pid!, bff: bff.child.pid! },
       cStorage: { url: cStorageUrl, internalAccessKey, superAdminKey },
@@ -459,11 +469,9 @@ export async function startStack(
     };
     return {
       url: appOrigin,
-      clientCode: DEMO_CODE,
+      clientCode: options.localCopy ? '' : DEMO_CODE,
       rootName: ROOT_NAME,
-      rootPassword: seededDemo
-        ? (options.localSignIns?.rootPassword ?? seededDemo.rootPassword)
-        : resume!.demo.rootPassword,
+      rootPassword: seededDemo ? seededDemo.rootPassword : (resume!.demo.rootPassword ?? ''),
       operatorName: OPERATOR_NAME,
       operatorHandle: seededDemo ? seededDemo.operatorHandle : '',
       operatorPasskey,
@@ -474,7 +482,7 @@ export async function startStack(
       ...(options.bodyEncoding === 'on'
         ? { plainKey: readPlainKey({ INTERNAL_ACCESS_KEY: internalAccessKey }) }
         : {}),
-      seedUrl: `http://127.0.0.1:${seedPort}/seed`,
+      seedUrl: seedPort === undefined ? '' : `http://127.0.0.1:${seedPort}/seed`,
       dataDir,
       activityTarget: activityTargetOf(facts),
       storage,
@@ -497,7 +505,7 @@ export async function startStack(
 export async function withStack<T>(
   artifacts: Artifacts,
   use: (stack: RunningStack) => Promise<T>,
-  options: Pick<StartOptions, 'seed' | 'bodyEncoding' | 'signUpFixedTime'> = {},
+  options: Pick<StartOptions, 'seed' | 'bodyEncoding' | 'signUpFixedTime' | 'demoFill'> = {},
 ): Promise<T> {
   const dataDir = await mkdtemp(join(tmpdir(), 'credo-stack-'));
   try {

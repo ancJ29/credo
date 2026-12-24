@@ -155,12 +155,18 @@ const demoTodayAtTen = () => {
  * `signUpDay` is the `SIGN_UP_DAY` of the environment: `demo-today` holds the BFF's sign-up stamps at the
  * data set's today at ten in the morning, this machine's time (a walk's), as the fake's page holds it; any
  * other word is refused by name (2).
+ * `fill` is the `DEMO_FILL` of the environment: `around-today` fills the demo company as `StartOptions.demoFill`
+ * says; any other word is refused by name (2).
  */
 export async function runStack(
   argv: string[],
   build: (dir: string) => Promise<Artifacts>,
   out: (line: string) => void,
-  settings: { bodyEncoding?: string | undefined; signUpDay?: string | undefined } = {},
+  settings: {
+    bodyEncoding?: string | undefined;
+    signUpDay?: string | undefined;
+    fill?: string | undefined;
+  } = {},
 ) {
   const encoding = bodyEncodingSchema.safeParse(settings.bodyEncoding ?? 'off');
   if (!encoding.success) {
@@ -172,6 +178,11 @@ export async function runStack(
     out(`error: SIGN_UP_DAY must be demo-today, not "${settings.signUpDay}"`);
     return 2;
   }
+  if (settings.fill !== undefined && settings.fill !== 'around-today') {
+    out(`error: DEMO_FILL must be around-today, not "${settings.fill}"`);
+    return 2;
+  }
+  const demoFill = settings.fill !== undefined;
   const signUpFixedTime =
     settings.signUpDay === undefined ? undefined : demoTodayAtTen().toISOString();
   return runUp<Artifacts, RunningStack>(
@@ -181,7 +192,8 @@ export async function runStack(
       building: 'building c-storage and the UI',
       build,
       existing: builtArtifacts,
-      up: (artifacts, use) => withStack(artifacts, use, { bodyEncoding, signUpFixedTime }),
+      up: (artifacts, use) =>
+        withStack(artifacts, use, { bodyEncoding, signUpFixedTime, demoFill }),
       url: (stack) => stack.url,
       env: (stack) => ({
         [STACK_ENV.CREDO_URL]: stack.url,

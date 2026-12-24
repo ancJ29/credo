@@ -731,6 +731,43 @@ describe('pnpm stack -- <command>', () => {
     await rm(file);
   });
 
+  it('under DEMO_FILL=around-today, holds the demo company’s thirty more people and delivery notes on the day of the run', async () => {
+    const file = join(dir, 'filled.mts');
+    const script = `
+      const env = process.env;
+      const call = async (path, auth, body) =>
+        (
+          await fetch(env.CREDO_URL + path, {
+            method: body ? 'POST' : 'GET',
+            body: body && JSON.stringify(body),
+            headers: {
+              ...(body ? { 'content-type': 'application/json' } : {}),
+              'x-device-id': 'device-aaaa-0001',
+              'x-client-code': env.CREDO_CLIENT_CODE,
+              ...(auth ? { 'x-auth-id': auth } : {}),
+            },
+          })
+        ).json();
+      const { authId } = await call('/api/auth/sign-in', null, {
+        name: env.CREDO_ROOT_NAME,
+        password: env.CREDO_ROOT_PASSWORD,
+      });
+      const staff = await call('/api/copies/staff', authId);
+      const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+      const day = await call('/api/copies/deliveries/' + today, authId);
+      process.exit(staff.data.people.length === 38 && day.data.records.length > 0 ? 0 : 1);`;
+    await writeFile(file, script);
+
+    const status = await runStack(
+      ['--', process.execPath, '--import', import.meta.resolve('tsx'), file],
+      build,
+      out,
+      { fill: 'around-today' },
+    );
+
+    expect(status).toBe(0);
+  }, 60_000);
+
   it('reads a command ended by a signal as 128 plus its number', async () => {
     const kill = (signal: string) => [
       '--',

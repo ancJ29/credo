@@ -2,9 +2,6 @@ import { generateKeyPairSync } from 'node:crypto';
 import { buildApp } from '@credo/bff';
 import { newId } from '@credo/bff/ids';
 import { createClient, ROOT_NAME } from '@credo/bff/clients';
-import { hashPassword } from '@credo/bff/password';
-import { tenantStorage } from '@credo/bff/company-copy';
-import { setRootPassword } from '@credo/bff/staff-records';
 import { createOperator, makeLink } from '@credo/bff/operators';
 import { createSessions, OPERATOR_SESSION } from '@credo/bff/sessions';
 import {
@@ -39,7 +36,6 @@ import {
   type StoredRoster,
   AUTH_HEADER,
   recordKeys,
-  storedClientSchema,
   COPIES_ROUTE,
   type CopiesReply,
   copyRoute,
@@ -692,7 +688,7 @@ async function payByHand(
  * device without a ceremony that would stamp today on a passkey); and the invited one, with a link
  * `operator` made. Returns that link's token and the session's handle.
  */
-async function seedOperators(storage: CStorageClient, now: number) {
+export async function seedOperators(storage: CStorageClient, now: number) {
   const taken = () => new Error('the service already holds data: not seeded over');
   const first = DEMO_PASSKEYS[0].addedAt;
   const [operator, colleague, newest] = DEMO_TEAM;
@@ -850,22 +846,4 @@ export async function seedDemo(
     }
   }
   return { rootPassword, people, invitedToken, operatorHandle, operatorPasskey };
-}
-
-/**
- * Gives the demo client's root one password of the caller's choosing, by the product's own write
- * (as `root-password.ts` does for ridge's copies): the hash replaces the first password's, and
- * a fresh generation ends the generator's own root sessions. The root and the index were written
- * moments ago by `seedDemo`, so the record is the root's and the index parses.
- */
-export async function setDemoRootPassword(storage: CStorageClient, password: string) {
-  const index = await storage.getRecord(recordKeys.client(DEMO_CODE));
-  const { id } = storedClientSchema.parse(index!.data);
-  const set = await setRootPassword(
-    tenantStorage(storage, id),
-    await hashPassword(password),
-    Date.now,
-  );
-  /* v8 ignore next -- unreachable: the root's record was written a moment ago and is the root's */
-  if (set === 'not owned') throw new Error('the demo root record changed under the first start');
 }
