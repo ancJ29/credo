@@ -306,14 +306,14 @@ describe('a step a company’s list limits, on the pages', () => {
   it('saves a new order as a draft, and moves it no further, for who may not confirm', async () => {
     atWidth('wide');
     const drawn = open(`/orders/new?copy=${draft.id}`, OFFICE, {
-      'order/confirmed': list({ departments: [KHO!.id] }),
+      'order/confirmed': list({ departments: [KHO.id] }),
     });
 
     await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }));
     expect(screen.queryByRole('button', { name: words.orders.saveOrder })).toBeNull();
 
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
-    expect(await screen.findByText(turn(KHO!.name))).toBeTruthy();
+    expect(await screen.findByText(turn(KHO.name))).toBeTruthy();
     expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
   });
 });

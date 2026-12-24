@@ -94,6 +94,10 @@ describe('the wire contract', () => {
     expect(ROUTES.config).toBe('/api/config');
   });
 
+  it('names who presses each step under the statuses and rules', () => {
+    expect(ROUTES.flowPresses).toBe(`${ROUTES.flowSetup}/presses`);
+  });
+
   it('names a customer’s route under the customers', () => {
     expect(customerRoutes.one('i')).toBe('/api/customers/i');
   });

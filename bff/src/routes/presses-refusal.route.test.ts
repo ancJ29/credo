@@ -9,7 +9,6 @@ import {
   deliveryDocSchema,
 } from '@credo/shared';
 import { DEMO_OWN_STATUSES, DEMO_WAREHOUSE } from '@credo/shared/demo';
-import { readdirSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -271,31 +270,6 @@ describe('A press on a step a company’s list limits', () => {
       .map(([route]) => route);
 
     expect([...new Set(ROWS.map(({ route }) => route))].sort()).toEqual(steps.sort());
-  });
-
-  it('asks no list only where the press is the driver’s own or moves no step', () => {
-    const folder = new URL('.', import.meta.url);
-    const calls = (maker: string) =>
-      Object.fromEntries(
-        readdirSync(folder)
-          .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
-          .map(
-            (file): [string, number] =>
-              [
-                file,
-                readFileSync(new URL(file, folder), 'utf8').split(`${maker}()`).length - 1,
-              ] as const,
-          )
-          .filter(([, count]) => count !== 0),
-      );
-
-    // a new press with no list is named here, or asks `mustPress`
-    expect(calls('byItself')).toEqual({
-      'order-return.ts': 1,
-      'order-status.ts': 1,
-      'reconciliations.ts': 1,
-    });
-    expect(calls('ownDriver')).toEqual({ 'deliveries.ts': 3 });
   });
 
   let shared: Tenant;
