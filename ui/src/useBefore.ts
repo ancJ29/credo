@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 /** What an add pressed again met: `saved`, the record was saved by an earlier press with other content than this press
@@ -32,3 +32,28 @@ export function useBefore(): { before: Before | null; drop: () => void } {
 
 /** The state an add hands the page it opens when it met its own earlier press. */
 export const beforeState = (before: Before) => ({ state: { before } });
+
+/** Why a new order's "Lưu" saved the draft and did not move it on. */
+export type NotMoved = 'refused' | 'forbidden' | 'failed';
+
+/**
+ * The reason a new order's page hands the order's own page in the address's state (`{ notMoved }`). It is taken once, as
+ * the page opens: held while the page stays and removed from the browser's history entry at once, keeping the address and
+ * the rest of its state, so a reload or a way back to the entry says nothing.
+ */
+export function useNotMoved(): NotMoved | null {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state = location.state as Record<string, unknown> | null;
+  const sent = state?.['notMoved'];
+  const [notMoved] = useState<NotMoved | null>(
+    sent === 'refused' || sent === 'forbidden' || sent === 'failed' ? sent : null,
+  );
+  const { pathname, search, hash } = location;
+  useEffect(() => {
+    if (sent === undefined) return;
+    const { notMoved: _gone, ...rest } = state as Record<string, unknown>;
+    void navigate({ pathname, search, hash }, { replace: true, state: rest });
+  }, [sent, state, pathname, search, hash, navigate]);
+  return notMoved;
+}
