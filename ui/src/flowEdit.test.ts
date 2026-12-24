@@ -1345,7 +1345,9 @@ describe('a stored colour of a step’s button, which no page sets', () => {
     expect(at(unnamed)).toEqual(stored.kinds.order.statuses);
     expect(changed(FLOW_KINDS, stored, unnamed)).toEqual([]);
     expect(
-      at(renameStatus(FLOW_KINDS, draftOf(stored), 'order', 'confirmed', { vi: '', en: '' }, credo)),
+      at(
+        renameStatus(FLOW_KINDS, draftOf(stored), 'order', 'confirmed', { vi: '', en: '' }, credo),
+      ),
     ).toEqual(stored.kinds.order.statuses);
   });
 });
