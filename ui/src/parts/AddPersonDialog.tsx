@@ -14,7 +14,7 @@ import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { CopyCard } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
-import { TYPE } from '../design-system/tokens';
+import { PHONE_QUERY, TYPE } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { putDoc } from '../copies';
@@ -29,6 +29,7 @@ import { PersonalCard } from './personalFields';
 import { InviteDialog } from './InviteDialog';
 import { newId } from '../ids';
 import { beforeState } from '../useBefore';
+import { useMatches } from '../useMatches';
 import { useSave } from '../useSave';
 
 const EMPTY = {
@@ -57,6 +58,7 @@ export function AddPersonDialog({
 }) {
   const { api, user } = page;
   const { t, i18n } = useTranslation();
+  const phone = useMatches(null, PHONE_QUERY);
   const navigate = useNavigate();
   const client = useQueryClient();
   // Whoever may add reads the setup when they may see the staff: the fields the company keeps are in
@@ -336,7 +338,7 @@ export function AddPersonDialog({
               {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
             </>
           )}
-          <Fold title={t('addPerson.more')} open={short && foldRefused}>
+          <Fold title={t('addPerson.more')} open={short && foldRefused} last={phone}>
             <Stack>
               {short && (
                 <>

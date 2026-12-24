@@ -43,7 +43,11 @@ export function IdentityFields({
           onChange={(event) => onChange('description', event.currentTarget.value)}
         />
       </ChangedField>
-      <Fold title={t('settings.formattedNameAdvanced')} startOpen={foldOpen === true}>
+      <Fold
+        title={t('settings.formattedNameAdvanced')}
+        startOpen={foldOpen === true}
+        last
+      >
         <Stack gap="xs">
           <ChangedField changed={!!changed.formattedName}>
             <Textarea

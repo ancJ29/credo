@@ -74,6 +74,15 @@ describe('MorePage', () => {
     for (const row of rows) expect(row.parentElement?.className).not.toContain('framed');
   });
 
+  it('draws no group with no row in it: two lines around nothing', () => {
+    atWidth('tablet');
+    more({ menuLinks: [], passwordPath: undefined });
+
+    const groups = () => [...document.querySelectorAll('main [class*="group"]')];
+    expect(groups().length).toBeGreaterThan(0);
+    for (const group of groups()) expect(group.childElementCount).toBeGreaterThan(0);
+  });
+
   it('says the running version at its foot when the shell is given a build, and nothing when it is not', async () => {
     const commit = '6165041c0ffee0123456789abcdef0123456789a';
     more();

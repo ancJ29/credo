@@ -47,6 +47,8 @@ export function PersonPermissions({
       <Stack gap={phone ? 0 : 'lg'}>
         <SectionCard
           record
+          // A phone's boxes are folds, each with a line under it: the last one's line ends the section.
+          unlined
           icon={<IconShieldCheck size={ICON_SIZES.inline} />}
           title={t('person.permissions')}
         >
