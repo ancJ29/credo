@@ -133,6 +133,8 @@ export function staffTable({
             width: 130,
             least: 110,
             fit: 130,
+            // The department and the position stand whole on one line, the column as wide as they need.
+            oneLine: true,
             // The department and the position are read by every search.
             words: () => [],
             cell: (person: Employee) => {

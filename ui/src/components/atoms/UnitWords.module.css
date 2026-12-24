@@ -24,7 +24,8 @@
 .noneUnit {
   display: inline-block;
   max-width: 100%;
-  text-wrap: balance;
+  /* The style alone: the shorthand would let a one-line table cell wrap these words again. */
+  text-wrap-style: balance;
 }
 
 .none {

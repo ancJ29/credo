@@ -156,6 +156,8 @@ describe('the staff table’s columns, declared once', () => {
     for (const key of ['email', 'note', 'idCard', 'address', 'field-plate'])
       expect(find(key).give, key).toBe(true);
     expect(find('unit').give).toBeUndefined();
+    // The department and the position stand whole, on one line.
+    expect(find('unit').oneLine).toBe(true);
   });
 
   it('the cells say each fact as the person’s page does: a day as the language writes it, an ID card in its groups, a choice as its badge, a dash where empty', () => {
