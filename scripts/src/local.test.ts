@@ -92,6 +92,9 @@ const lines = () => {
   };
 };
 
+/** The code the command runs from, as git would read it. */
+const CODE = { worktree: '/x/main', commit: 'c1', clean: true };
+
 const baseIo = (said: ReturnType<typeof lines>, over: Partial<LocalIo> = {}): LocalIo => ({
   out: said.say,
   err: said.complain,
@@ -99,6 +102,7 @@ const baseIo = (said: ReturnType<typeof lines>, over: Partial<LocalIo> = {}): Lo
   ports,
   auditPorts,
   build: () => Promise.reject(new Error('not built here')),
+  code: () => CODE,
   keeper: () => Promise.reject(new Error('no keeper here')),
   alive: () => true,
   signal: () => undefined,
@@ -1189,6 +1193,158 @@ describe('local up', () => {
       startProcess(process.execPath, ['-e', script], { env: {}, logFile: paths.keeperLog });
   };
 
+  /** What an earlier run left: its records, its whole builds noted as made from `CODE`, and a
+   * handle, `stop`'s by default. */
+  async function left(over: Partial<Handle> = { stopped: { at: '09:00' } }) {
+    await mkdir(paths.data, { recursive: true });
+    await mkdir(join(paths.build, 'ui'), { recursive: true });
+    await writeFile(join(paths.data, 'records.db'), 'my rows');
+    await writeFile(join(paths.build, 'c-storage'), 'old build');
+    await writeFile(join(paths.build, 'audit'), 'old build');
+    await writeFile(join(paths.build, 'built-from.json'), JSON.stringify(CODE));
+    await writeFile(paths.keeperLog, 'the run before\n');
+    await writeHandle(paths, handleOf({ ports, dataDir: paths.data, ...over }));
+  }
+
+  const buildNew = vi.fn(async (dir: string) => {
+    await mkdir(join(dir, 'ui'), { recursive: true });
+    await writeFile(join(dir, 'c-storage'), 'new build');
+    await writeFile(join(dir, 'audit'), 'new build');
+    return { cStorage: 'c', audit: 'a', uiDir: 'u', dir };
+  });
+
+  /** `up` with a keeper that comes up, answering what the parts would start from. */
+  async function upAgain(said: ReturnType<typeof lines>, over: Partial<LocalIo> = {}) {
+    const port = await freePort();
+    const keeper = await standIn(port, 60);
+    const kept: { current: Started | null } = { current: null };
+    const startedFrom: { build: string; stopped: Handle['stopped'] }[] = [];
+    buildNew.mockClear();
+    try {
+      const status = await runLocal(
+        ['up'],
+        baseIo(said, {
+          ports: { ...ports, front: port },
+          build: buildNew,
+          keeper: async () => {
+            startedFrom.push({
+              build: await readFile(join(paths.build, 'c-storage'), 'utf8'),
+              stopped: ((await readHandle()) as Handle).stopped,
+            });
+            return (kept.current = await keeper());
+          },
+          ...over,
+        }),
+      );
+      return { status, startedFrom };
+    } finally {
+      await kept.current?.stop();
+    }
+  }
+
+  const records = () => readFile(join(paths.data, 'records.db'), 'utf8');
+  const note = async () =>
+    JSON.parse(await readFile(join(paths.build, 'built-from.json'), 'utf8')) as unknown;
+  const noteOf = (value: string) => () => writeFile(join(paths.build, 'built-from.json'), value);
+
+  it.each<[string, () => Promise<void>, Partial<typeof CODE>]>([
+    ['another commit', async () => {}, { commit: 'c2' }],
+    ['another worktree', async () => {}, { worktree: '/x/wip' }],
+    ['a tree with changes', async () => {}, { clean: false }],
+    ['builds of a tree with changes', noteOf(JSON.stringify({ ...CODE, clean: false })), {}],
+    ['no note', () => rm(join(paths.build, 'built-from.json')), {}],
+    ['a note that is not JSON', noteOf('half'), {}],
+    ['an empty note', noteOf('null'), {}],
+    ['a part of the build gone', () => rm(join(paths.build, 'audit')), {}],
+  ])('builds again before the start, and keeps the data, with %s', async (_, arrange, moved) => {
+    await left();
+    await arrange();
+    const said = lines();
+    const code = { ...CODE, ...moved };
+
+    const { status, startedFrom } = await upAgain(said, { code: () => code });
+
+    expect(status).toBe(0);
+    expect(said.out[0]).toBe(
+      'resuming the stopped environment: its data is kept; its storage and screens may not be of this code, so they are built again first; this may take up to 5 s, until 12:34',
+    );
+    expect(buildNew).toHaveBeenCalledExactlyOnceWith(`${paths.build}.next`);
+    expect(startedFrom).toEqual([{ build: 'new build', stopped: { at: '09:00' } }]);
+    expect(await records()).toBe('my rows');
+    expect(await note()).toEqual(code);
+    await expect(stat(`${paths.build}.next`)).rejects.toThrow('ENOENT');
+  });
+
+  it('notes builds as not clean when the tree moved while they were made', async () => {
+    await left();
+    const said = lines();
+    const code = vi
+      .fn()
+      .mockReturnValueOnce({ ...CODE, commit: 'c2' }) // the kept builds against today's
+      .mockReturnValueOnce({ ...CODE, commit: 'c2' }) // before the build
+      .mockReturnValue({ ...CODE, commit: 'c3' }); // after it
+
+    expect((await upAgain(said, { code })).status).toBe(0);
+    expect(await note()).toEqual({ ...CODE, commit: 'c3', clean: false });
+  });
+
+  it('leaves the stopped environment whole when the new build fails, and says so', async () => {
+    await left();
+    const said = lines();
+    const build = async (dir: string) => {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'c-storage'), 'half a build');
+      throw new Error('no go');
+    };
+
+    const status = await runLocal(
+      ['up'],
+      baseIo(said, { build, code: () => ({ ...CODE, commit: 'c2' }) }),
+    );
+
+    expect(status).toBe(1);
+    expect(said.err).toEqual([
+      'the new build failed: no go',
+      'the environment and its data are left as they were; pnpm local up tries again',
+    ]);
+    expect(await records()).toBe('my rows');
+    expect(await readFile(join(paths.build, 'c-storage'), 'utf8')).toBe('old build');
+    expect(await note()).toEqual(CODE);
+    expect(await readFile(paths.keeperLog, 'utf8')).toBe('the run before\n');
+    expect(await readHandle()).toMatchObject({ stopped: { at: '09:00' } });
+    await expect(stat(`${paths.build}.next`)).rejects.toThrow('ENOENT');
+  });
+
+  it('keeps the data when a stopped environment has lost its build: stop says the next up builds it', async () => {
+    await left({});
+    await rm(paths.build, { recursive: true, force: true });
+    const stopping = lines();
+
+    expect(await runLocal(['stop'], baseIo(stopping, { alive: () => false }))).toBe(0);
+    expect(stopping.out).toContain(
+      '  build folder: not there; the next pnpm local up builds it again',
+    );
+
+    const said = lines();
+    expect((await upAgain(said)).status).toBe(0);
+    expect(await records()).toBe('my rows');
+  });
+
+  it('after a keeper that will not end on a resume, sends the person to up again, not down', async () => {
+    await left();
+    const said = lines();
+    const dead = await startProcess(process.execPath, ['-e', 'process.exit(3)'], {
+      env: {},
+      logFile: join(root, 'keeper-stub.log'),
+    });
+    const stuck = { ...dead, stop: () => new Promise<void>(() => undefined) };
+
+    await runLocal(['up'], baseIo(said, { keeper: () => Promise.resolve(stuck), settleMs: 50 }));
+
+    expect(said.err.at(-1)).toContain('then run pnpm local up again');
+    expect(await records()).toBe('my rows');
+  });
+
   it('builds, starts the keeper, waits for the front and prints where to go and how to sign in', async () => {
     const port = await freePort();
     const said = lines();
@@ -1347,6 +1503,7 @@ describe('local up', () => {
     await writeFile(join(paths.data, 'records.db'), 'my rows');
     await writeFile(join(paths.build, 'c-storage'), 'binary');
     await writeFile(join(paths.build, 'audit'), 'binary');
+    await writeFile(join(paths.build, 'built-from.json'), JSON.stringify(CODE));
     await writeFile(paths.keeperLog, 'listening: the previous run\n');
     await writeHandle(paths, handleOf({ ports, dataDir: paths.data, stopped: { at: '09:00' } }));
     const build = vi.fn(() => Promise.reject(new Error('must not build')));
@@ -1363,7 +1520,7 @@ describe('local up', () => {
 
       expect(status).toBe(0);
       expect(said.out[0]).toBe(
-        'resuming the stopped environment: its data is kept and nothing is rebuilt; this may take up to 5 s, until 12:34',
+        'resuming the stopped environment: its data is kept, and nothing is rebuilt since the code is the same; this may take up to 5 s, until 12:34',
       );
       expect(build).not.toHaveBeenCalled();
       expect(await readFile(join(paths.data, 'records.db'), 'utf8')).toBe('my rows');
@@ -1395,6 +1552,7 @@ describe('local up', () => {
     await writeFile(join(paths.data, 'records.db'), 'my rows');
     await writeFile(join(paths.build, 'c-storage'), 'binary');
     await writeFile(join(paths.build, 'audit'), 'binary');
+    await writeFile(join(paths.build, 'built-from.json'), JSON.stringify(CODE));
     await writeHandle(paths, handleOf({ ports, dataDir: paths.data, stopped: { at: '09:00' } }));
 
     const status = await runLocal(
@@ -1411,6 +1569,9 @@ describe('local up', () => {
     expect(status).toBe(1);
     expect(await readFile(join(paths.data, 'records.db'), 'utf8')).toBe('my rows');
     expect(((await readHandle()) as Handle).stopped).toEqual({ at: '09:00' });
+    expect(said.err[1]).toBe(
+      'its data is kept; if this code cannot read it, run pnpm local down, then pnpm local up, which makes the data new',
+    );
   });
 
   it('refuses a flag it does not know, with the usage, before anything is touched', async () => {
@@ -1477,9 +1638,12 @@ describe('local up', () => {
     const keeper = vi.fn(() => Promise.reject(new Error('must not start')));
     const watchUi = vi.fn(() => Promise.resolve({ close: () => Promise.resolve() }));
     await mkdir(join(paths.build, 'ui'), { recursive: true });
+    await writeFile(join(paths.build, 'built-from.json'), JSON.stringify(CODE));
     await writeHandle(paths, handleOf({ dataDir: paths.data }));
 
     const status = await runLocal(['up', '--watch'], baseIo(said, { build, keeper, watchUi }));
+    // the screens now follow the sources, so no later `up` takes them for a commit's
+    await expect(stat(join(paths.build, 'built-from.json'))).rejects.toThrow('ENOENT');
 
     expect(status).toBe(0);
     expect(build).not.toHaveBeenCalled();

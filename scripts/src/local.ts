@@ -25,6 +25,7 @@ import {
   type UiRebuild,
 } from './stack';
 import { type Started, waitUntilUp } from './running/processes';
+import type { Code } from './running/source';
 
 /** The four ports of the local environment, fixed so one address is bookmarked and every command
  * finds the others. c-storage's is the one five `ops/` scripts already reserve as "the local
@@ -119,6 +120,8 @@ export type LocalIo = {
   auditPorts: typeof LOCAL_AUDIT_PORTS;
   /** `up`: builds c-storage and the UI into the folder given. */
   build: (dir: string) => Promise<Artifacts>;
+  /** `up`: the code this command runs from, which the server is started from. */
+  code: () => Code;
   /** `up --watch`: builds the UI again into the folder given at each change of its sources. */
   watchUi: (
     uiDir: string,
@@ -211,28 +214,84 @@ const portList = (io: Pick<LocalIo, 'ports' | 'auditPorts'>) =>
     .map(([, port]) => port)
     .join(', ');
 
-/** Whether a stopped environment left what it takes to start again: the database, and the built
- * c-storage and UI. */
-const dataIntact = async (paths: LocalPaths) =>
-  (await exists(join(paths.data, 'records.db'))) &&
-  (await exists(join(paths.build, 'c-storage'))) &&
-  (await exists(join(paths.build, 'audit'))) &&
-  (await exists(join(paths.build, 'ui')));
+/** Where c-storage keeps the records: an environment without it has no data to resume. */
+const recordsOf = (paths: LocalPaths) => join(paths.data, 'records.db');
+
+/** Written into the build folder once the builds are whole: the code they were made from. */
+const builtFrom = (dir: string) => join(dir, 'built-from.json');
+
+/** Builds into `dir` and notes what from. A tree that was not clean, or that moved while the build
+ * read it, is noted as not clean, which no later code counts as the same. */
+async function buildNoted(io: LocalIo, dir: string) {
+  const before = io.code();
+  await io.build(dir);
+  const after = io.code();
+  const note: Code = {
+    ...after,
+    clean: before.clean && after.clean && before.commit === after.commit,
+  };
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  await writeFile(builtFrom(dir), JSON.stringify(note));
+}
+
+/** Whether the kept builds are whole and were made from the code this command runs from. Every
+ * doubt is a no: no note, a note that cannot be read, another worktree or commit, a changed tree. */
+async function builtHere(io: LocalIo) {
+  const { build } = io.paths;
+  for (const part of ['c-storage', 'audit', 'ui']) {
+    if (!(await exists(join(build, part)))) return false;
+  }
+  let note: Partial<Code> | null;
+  try {
+    note = JSON.parse(await readFile(builtFrom(build), 'utf8')) as Partial<Code> | null;
+  } catch {
+    return false;
+  }
+  const now = io.code();
+  return (
+    note?.clean === true &&
+    now.clean &&
+    note.worktree === now.worktree &&
+    note.commit === now.commit
+  );
+}
+
+/** Makes the builds again beside the kept ones, which give way only once the new are whole. */
+async function rebuild(io: LocalIo) {
+  const { build } = io.paths;
+  const next = `${build}.next`;
+  try {
+    await rm(next, { recursive: true, force: true });
+    await buildNoted(io, next);
+    await rm(build, { recursive: true, force: true });
+    await rename(next, build);
+  } catch (error) {
+    await rm(next, { recursive: true, force: true });
+    throw error;
+  }
+}
 
 /** `pnpm local up --watch`: stays in the foreground rebuilding the UI into the folder the standing
  * stack's front serves, one line a rebuild, until Ctrl-C, which ends the watcher alone. */
 async function watchFront(io: LocalIo, url: string) {
   const uiDir = join(io.paths.build, 'ui');
+  // From here the screens follow the sources as they are saved, so no commit names them. The note
+  // goes again at each rebuild, lest an `up` in another terminal has written one since.
+  const forget = () => rm(builtFrom(io.paths.build), { force: true });
+  await forget();
   io.out(`watching the UI's sources (ui/); each saved change is rebuilt into ${uiDir}`);
   io.out(`reload ${url} to see it; a rebuild takes a few seconds`);
   io.out('Ctrl-C stops the watcher only: the stack keeps running, and pnpm local down stops it');
   let watcher: { close: () => Promise<void> };
   try {
-    watcher = await io.watchUi(uiDir, (rebuild) =>
-      rebuild.ok
-        ? io.out(`${io.clock(0)} rebuilt the UI in ${(rebuild.ms / 1000).toFixed(1)} s`)
-        : io.err(`${io.clock(0)} the UI did not build, still watching: ${rebuild.message}`),
-    );
+    watcher = await io.watchUi(uiDir, (rebuild) => {
+      void forget();
+      if (rebuild.ok) {
+        io.out(`${io.clock(0)} rebuilt the UI in ${(rebuild.ms / 1000).toFixed(1)} s`);
+      } else {
+        io.err(`${io.clock(0)} the UI did not build, still watching: ${rebuild.message}`);
+      }
+    });
   } catch (error) {
     io.err(`the watcher did not start: ${messageOf(error)}`);
     return 1;
@@ -278,13 +337,27 @@ async function up(io: LocalIo, flags: string[]) {
     io.err('nothing was changed; run pnpm local status to see what is up');
     return 2;
   }
-  const resuming = stopped && (await dataIntact(paths));
+  const resuming = stopped && (await exists(recordsOf(paths)));
+  const current = resuming && (await builtHere(io));
+  const bound = `this may take up to ${io.waitMs / 1000} s, until ${io.clock(io.waitMs)}`;
   io.out(
-    resuming
-      ? `resuming the stopped environment: its data is kept and nothing is rebuilt; this may take up to ${io.waitMs / 1000} s, until ${io.clock(io.waitMs)}`
-      : `${stopped ? 'the stopped environment’s data is not intact, so it starts new: ' : ''}building c-storage and the UI, then starting the stack: this may take up to ${io.waitMs / 1000} s, until ${io.clock(io.waitMs)}`,
+    !resuming
+      ? `${stopped ? 'the stopped environment’s data is not intact, so it starts new: ' : ''}building c-storage and the UI, then starting the stack: ${bound}`
+      : current
+        ? `resuming the stopped environment: its data is kept, and nothing is rebuilt since the code is the same; ${bound}`
+        : `resuming the stopped environment: its data is kept; its storage and screens may not be of this code, so they are built again first; ${bound}`,
   );
   const beat = setInterval(() => io.out('still working'), io.heartbeatMs);
+  if (resuming && !current) {
+    try {
+      await rebuild(io);
+    } catch (error) {
+      clearInterval(beat);
+      io.err(`the new build failed: ${messageOf(error)}`);
+      io.err('the environment and its data are left as they were; pnpm local up tries again');
+      return 1;
+    }
+  }
   let keeper: Started | null = null;
   let handle: Handle;
   try {
@@ -294,7 +367,7 @@ async function up(io: LocalIo, flags: string[]) {
       // A folder left by a run whose removal failed holds a stale log and data: nothing stands on it.
       await rm(paths.dir, { recursive: true, force: true });
       await mkdir(paths.dir, { recursive: true, mode: 0o700 });
-      await io.build(paths.build);
+      await buildNoted(io, paths.build);
     }
     keeper = await io.keeper();
     await waitUntilUp(`http://localhost:${ports.front}/`, keeper, 'the stack', io.waitMs);
@@ -309,9 +382,14 @@ async function up(io: LocalIo, flags: string[]) {
     // A resumed environment's data is not this run's to remove: it stays, stopped, for the next try.
     if (ended && !resuming) await rm(paths.dir, { recursive: true, force: true });
     io.err(`the environment did not come up: ${messageOf(error)}`);
+    if (resuming) {
+      io.err(
+        'its data is kept; if this code cannot read it, run pnpm local down, then pnpm local up, which makes the data new',
+      );
+    }
     if (!ended) {
       io.err(
-        `the keeper (pid ${keeper!.child.pid}) did not end in ${io.settleMs / 1000} s and is left running with ${paths.dir}: end it with kill ${keeper!.child.pid}, then run pnpm local down`,
+        `the keeper (pid ${keeper!.child.pid}) did not end in ${io.settleMs / 1000} s and is left running with ${paths.dir}: end it with kill ${keeper!.child.pid}, then run pnpm local ${resuming ? 'up again' : 'down'}`,
       );
     }
     return 1;
@@ -817,17 +895,18 @@ async function stop(io: LocalIo) {
   if (holding.length === 0) {
     io.out(`  ports ${portList(io)}: nothing is listening`);
   }
-  for (const [what, path] of [
-    ['data folder and its database', join(paths.data, 'records.db')],
-    ['build folder', join(paths.build, 'c-storage')],
-  ] as const) {
-    if (await exists(path)) {
-      io.out(`  ${what}: kept`);
-    } else {
-      io.out(`  ${what}: MISSING at ${path}`);
-      stillThere.push(`${what} is missing, so there is nothing to resume`);
-    }
+  if (await exists(recordsOf(paths))) {
+    io.out('  data folder and its database: kept');
+  } else {
+    io.out(`  data folder and its database: MISSING at ${recordsOf(paths)}`);
+    stillThere.push('data folder and its database is missing, so there is nothing to resume');
   }
+  // A missing build is no loss: `up` makes it again.
+  io.out(
+    (await exists(join(paths.build, 'c-storage')))
+      ? '  build folder: kept'
+      : '  build folder: not there; the next pnpm local up builds it again',
+  );
   if (stillThere.length > 0) {
     io.err(`stop: NOT stopped: ${[...new Set(stillThere)].join('; ')}`);
     return 1;
