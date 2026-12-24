@@ -20,6 +20,7 @@ import {
   type TenantConfig,
   filedKindOf,
   newFiledId,
+  countedPresses,
 } from '@credo/shared';
 import {
   DEMO_DELIVERIES,
@@ -514,7 +515,7 @@ describe('the API client', () => {
 
   it('A client’s lists of who presses are read and saved with the operator’s handle, a 409 a result and a refusal an error', async () => {
     const none = { presses: {}, version: null };
-    const saved = { presses: DEMO_PRESSES, version: demoId(97) };
+    const saved = { presses: countedPresses(DEMO_PRESSES), version: demoId(97) };
     const { calls, api } = fake(
       json(none),
       json(saved),
@@ -523,7 +524,10 @@ describe('the API client', () => {
       json({}, 400),
       json({}, 404),
     );
-    const request = { presses: DEMO_PRESSES, version: null };
+    const request = {
+      presses: { 'order/draft': { departments: [demoId(1)] } },
+      version: null,
+    };
 
     expect(await api.getClientPresses('binh-an')).toEqual(none);
     expect(await api.setClientPresses('binh-an', request)).toEqual({ kind: 'saved', doc: saved });

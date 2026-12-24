@@ -8,6 +8,7 @@ import {
   type CompanyFile,
   DEFAULT_NUMBERING,
   mergePresses,
+  withKeptPeople,
   savedColourSlots,
   type StoredStaffSetup,
   employeeSchema,
@@ -210,7 +211,7 @@ async function writeClient(
       ...(file?.productFields ? { 'product-setup': { customFields: file.productFields } } : {}),
       ...(file?.flow ? { flow: file.flow } : {}),
       ...(staff && file?.presses
-        ? { presses: mergePresses(file.presses, {}, staff.departments) }
+        ? { presses: withKeptPeople(mergePresses(file.presses, {}, staff.departments), {}) }
         : {}),
     }),
   );

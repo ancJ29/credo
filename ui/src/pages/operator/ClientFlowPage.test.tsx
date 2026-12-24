@@ -234,13 +234,12 @@ describe('a client’s statuses and rules, for the operator', () => {
 describe('who presses each step, on the operator’s page of a company’s statuses', () => {
   const who = words.flow.who;
   const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
-  const people = [newId(), newId()];
   const line = (said: string) => who.line.replace('{{who}}', said);
   const counted = (count: number) => who.members.replace('{{count}}', String(count));
   const held = {
     presses: {
-      'order/confirmed': { departments: [kho], people, without: [people[0]] },
-      'order/cancelled': { departments: [newId()], people: [], without: [] },
+      'order/confirmed': { departments: [kho], people: 2, without: 1 },
+      'order/cancelled': { departments: [newId()], people: 0, without: 0 },
     },
     version: null,
   };
@@ -265,10 +264,11 @@ describe('who presses each step, on the operator’s page of a company’s statu
     await user.click(within(sheet).getByRole('checkbox', { name: 'Kho' }));
     await save();
 
+    // departments alone go back: the people are the server's to keep
     expect(api.setClientPresses).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
       presses: {
-        ...held.presses,
-        'order/confirmed': { departments: [], people, without: [people[0]] },
+        'order/confirmed': { departments: [] },
+        'order/cancelled': { departments: held.presses['order/cancelled'].departments },
       },
       version: null,
     });
@@ -291,7 +291,7 @@ describe('who presses each step, on the operator’s page of a company’s statu
     await save();
     expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
     expect(api.setClientPresses.mock.calls[0][1].presses).toEqual({
-      'order/confirmed': held.presses['order/confirmed'],
+      'order/confirmed': { departments: [kho] },
     });
     await save();
 
@@ -299,6 +299,32 @@ describe('who presses each step, on the operator’s page of a company’s statu
     await user.click(screen.getByRole('button', { name: words.parts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('button', { name: confirmed })).toBeNull();
+  });
+
+  it('sends no person on the save after a 409, so whoever the owner left out meanwhile stays out', async () => {
+    const newer = {
+      presses: { 'order/confirmed': { departments: [kho], people: 2, without: 2 } },
+      version: 'newer-version',
+    };
+    const { api } = open({
+      override: (spied) => {
+        spied.getClientPresses.mockResolvedValue(held);
+        spied.setClientPresses
+          .mockResolvedValueOnce({ kind: 'conflict', current: newer })
+          .mockResolvedValueOnce({ kind: 'saved', doc: newer });
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: confirmed }));
+    await save();
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setClientPresses.mock.calls[1][1]).toEqual({
+      presses: { 'order/confirmed': { departments: [kho] } },
+      version: 'newer-version',
+    });
   });
 
   it('opens a delivery note’s step, says a rule’s as automatic, and has nothing to choose without a department', async () => {

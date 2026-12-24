@@ -6185,7 +6185,7 @@ export const GUIDELINE: {
         {
           prop: 'kept',
           is: 'meaning',
-          line: 'The page has no staff to name: no choice of people, and those named show as counts and are kept.',
+          line: 'The page has no staff to name: how many people the stored list names and leaves out, shown as counts; no choice of people, and the list given holds none.',
         },
         { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
         { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },

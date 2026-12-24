@@ -4,6 +4,8 @@ import { type FlowConfig } from './flow-config';
 import { movesFrom } from './flow-read';
 import { DEFAULT_FLOW } from './orders-flow';
 import {
+  clientPressesDocSchema,
+  countedPresses,
   limitsPresses,
   mayPress,
   namedBy,
@@ -13,10 +15,12 @@ import {
   pressesSchema,
   pressesSentTo,
   pressRight,
+  saveClientPressesRequestSchema,
   settledPresses,
   stepsAsked,
   stepsOf,
   type PressWho,
+  withKeptPeople,
 } from './presses';
 
 const [KHO, VAN] = [demoId(1), demoId(2)];
@@ -158,6 +162,32 @@ describe('who may press each step', () => {
     expect(namedBy(both, who({ employeeId: AN, department: null }))).toBe(true);
     expect(settledPresses({ 'order/draft': both })).toEqual({
       'order/draft': { departments: [KHO], people: [AN], without: [TU] },
+    });
+  });
+
+  it('gives the operator counts for people, takes departments alone, and keeps the people stored', () => {
+    const stored = {
+      'order/draft': list({ departments: [KHO], people: [AN], without: [TU, LAN] }),
+      'order/cancelled': list({ people: [AN] }),
+    };
+
+    const counted = countedPresses(stored);
+    expect(counted['order/draft']).toEqual({ departments: [KHO], people: 1, without: 2 });
+    expect(clientPressesDocSchema.parse({ presses: counted, version: null }).presses).toEqual(
+      counted,
+    );
+    expect(() => clientPressesDocSchema.parse({ presses: stored, version: null })).toThrow();
+    expect(() =>
+      saveClientPressesRequestSchema.parse({ presses: stored, version: null }),
+    ).toThrow();
+    expect(
+      withKeptPeople(
+        { 'order/draft': { departments: [VAN] }, 'order/fulfilled': { departments: [KHO] } },
+        stored,
+      ),
+    ).toEqual({
+      'order/draft': list({ departments: [VAN], people: [AN], without: [TU, LAN] }),
+      'order/fulfilled': list({ departments: [KHO] }),
     });
   });
 

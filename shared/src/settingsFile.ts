@@ -24,7 +24,12 @@ import {
 import { checkFlow, type FlowConfig, type FlowProblem } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { type SetupList } from './list-setup';
-import { type PressList, PRESS_LIMITS, type Presses, stepKeySchema, stepsOf } from './presses';
+import {
+  PRESS_LIMITS,
+  type SaveClientPressesRequest,
+  stepKeySchema,
+  stepsOf,
+} from './presses';
 import {
   PERMISSIONS,
   commonLayer,
@@ -643,11 +648,13 @@ export function picturesAgainst(
 }
 
 type Departments = readonly { id?: string | undefined; name: string }[];
+/** A company's lists as far as a file reads them: the steps limited, each with its departments. */
+type ByDepartment = Record<string, { departments: string[] }>;
 
 /** A company's lists as its file writes them: the steps its statuses hold, in order, each with the names of its
  * departments as they are now. None where no step is limited. */
 export function filePressesOf(
-  presses: Presses,
+  presses: ByDepartment,
   departments: Departments,
   flow: FlowConfig,
 ): FilePresses | undefined {
@@ -671,7 +678,11 @@ export function filePressesOf(
  * company may have. */
 export function pressesProblems(
   file: FilePresses | undefined,
-  { stored, departments, flow }: { stored: Presses; departments: Departments; flow: FlowConfig },
+  {
+    stored,
+    departments,
+    flow,
+  }: { stored: ByDepartment; departments: Departments; flow: FlowConfig },
 ): SettingsFileProblem[] {
   if (!file) return [];
   const steps = stepsOf(flow);
@@ -689,26 +700,23 @@ export function pressesProblems(
     : problems;
 }
 
-/** A file's lists laid over a company's: a step the file names takes its departments, by the company's ids, and
- * keeps the people and the left-out people it has; every other step keeps its list. */
+/** A file's lists laid over a company's, by departments alone: a step the file names takes its departments, by
+ * the company's ids; every other step keeps its own. The people a step names or leaves out are not said here:
+ * whoever saves this keeps them (`withKeptPeople`). */
 export function mergePresses(
   file: FilePresses,
-  stored: Presses,
+  stored: ByDepartment,
   departments: Departments,
-): Presses {
-  return {
-    ...stored,
-    ...Object.fromEntries(
-      Object.entries(file).map(([step, names]): [string, PressList] => [
-        step,
-        {
-          departments: departments.flatMap(({ id, name }) =>
-            id !== undefined && names.includes(name) ? [id] : [],
-          ),
-          people: stored[step]?.people ?? [],
-          without: stored[step]?.without ?? [],
-        },
-      ]),
-    ),
-  };
+): SaveClientPressesRequest['presses'] {
+  return Object.fromEntries([
+    ...Object.entries(stored).map(([step, list]) => [step, { departments: list.departments }]),
+    ...Object.entries(file).map(([step, names]) => [
+      step,
+      {
+        departments: departments.flatMap(({ id, name }) =>
+          id !== undefined && names.includes(name) ? [id] : [],
+        ),
+      },
+    ]),
+  ]);
 }

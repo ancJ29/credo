@@ -1,5 +1,6 @@
 import {
   can,
+  type ClientPresses,
   type Employee,
   FLOW_KINDS,
   type FlowConfig,
@@ -89,7 +90,7 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
 
 /** What else a step's line says of who presses it, whoever reads it: the note's own driver, and a press that
  * also gives the order where the give is limited. */
-export const stepNotes = (ask: StepAsk, presses: Presses, t: TFunction) => ({
+export const stepNotes = (ask: StepAsk, presses: Presses | ClientPresses, t: TFunction) => ({
   driver: ask.driver ? [t('flow.who.driver')] : [],
   alsoGives: ask.alsoGives && presses['request/waiting'] ? [t('flow.who.alsoGives')] : [],
 });
@@ -167,7 +168,7 @@ export function whoSaid(
 
 /** The same line for who has no staff to name (credo's console): the departments by name, the people as counts. */
 export function whoCounted(
-  list: PressList | undefined,
+  list: ClientPresses[string] | undefined,
   departments: readonly { id?: string | undefined; name: string }[],
   t: TFunction,
 ): { who: string; nobodyLeft: boolean } {
@@ -176,15 +177,15 @@ export function whoCounted(
   const units = departments
     .filter(({ id }) => id !== undefined && list.departments.includes(id))
     .map(({ name }) => name);
-  const people = list.people.length > 0 ? [counted(list.people.length)] : [];
+  const people = list.people > 0 ? [counted(list.people)] : [];
   if (units.length + people.length === 0) {
     return { who: t('flow.who.owner'), nobodyLeft: list.departments.length > 0 };
   }
   const names = [...units, ...people].join(', ');
   return {
     who:
-      units.length > 0 && list.without.length > 0
-        ? `${names}, ${t('flow.who.without', { names: counted(list.without.length) })}`
+      units.length > 0 && list.without > 0
+        ? `${names}, ${t('flow.who.without', { names: counted(list.without) })}`
         : names,
     nobodyLeft: false,
   };

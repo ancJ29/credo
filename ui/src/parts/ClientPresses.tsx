@@ -2,8 +2,8 @@ import {
   type FlowConfig,
   type Language,
   pressRight,
+  type ClientPressesDoc,
   type PressList,
-  type PressesDoc,
   type StaffSetup,
   statusWord,
 } from '@credo/shared';
@@ -22,7 +22,8 @@ type Asked = { key: string; title: string; record: Kind };
 /**
  * Who presses each step, on the console's page of a company's statuses: each step's line and the sheet it
  * opens, by departments, for the operator has no staff to name. The people a list already names, and leaves
- * out, are counted and kept. A save sends the lists whole over the version read, as the root's page does.
+ * out, are told as counts alone; the server keeps them. A save sends each step's departments over the version
+ * read.
  */
 export function useClientPresses({
   api,
@@ -37,14 +38,14 @@ export function useClientPresses({
   code: string;
   flow: FlowConfig;
   departments: StaffSetup['departments'];
-  doc: PressesDoc;
-  put: (doc: PressesDoc) => void;
+  doc: ClientPressesDoc;
+  put: (doc: ClientPressesDoc) => void;
   onSignedOut: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const stateWord = useStateWord();
-  const write = useSave<PressesDoc>({ onSignedOut }, { refusedOn400: true });
+  const write = useSave<ClientPressesDoc>({ onSignedOut }, { refusedOn400: true });
   const [asked, setAsked] = useState<Asked | null>(null);
 
   const under = (kind: string, step: FlowStep): ReactNode => {
@@ -80,8 +81,11 @@ export function useClientPresses({
   };
 
   const save = async (list: PressList | undefined, at: string) => {
-    const { [at]: _was, ...others } = doc.presses;
-    const presses = list ? { ...others, [at]: list } : others;
+    const presses = Object.fromEntries(
+      Object.entries({ ...doc.presses, [at]: list })
+        .filter(([step]) => step !== at || list !== undefined)
+        .map(([step, held]) => [step, { departments: held!.departments }]),
+    );
     const done = await write.run(
       () => api.setClientPresses(code, { presses, version: doc.version }),
       (current) => current && put(current),
@@ -99,8 +103,17 @@ export function useClientPresses({
       record={asked.record}
       departments={departments}
       people={[]}
-      kept
-      list={doc.presses[asked.key]}
+      kept={{
+        people: doc.presses[asked.key]?.people ?? 0,
+        without: doc.presses[asked.key]?.without ?? 0,
+      }}
+      list={
+        doc.presses[asked.key] && {
+          departments: doc.presses[asked.key].departments,
+          people: [],
+          without: [],
+        }
+      }
       busy={write.busy}
       problem={
         write.outcome === null

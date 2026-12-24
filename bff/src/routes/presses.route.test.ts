@@ -173,32 +173,87 @@ describe('Who presses each step, saved and served', () => {
 });
 
 describe('The operator’s lists of who presses each step', () => {
-  it('reads and saves them over the version, keeps what it was sent, and logs each save', async () => {
+  async function operator() {
     const logged: ActivityEntry[] = [];
-    const { w, read } = await tenant(logged);
+    const held = await tenant(logged);
+    const { w } = held;
     const op = await joinedOperator({ ...w.t, app: w.t.app.app });
     const call = (
       method: 'GET' | 'PUT',
       payload?: object,
       headers: Record<string, string> = withAuth(op.authId),
     ) => w.t.app.app.inject({ method, url: clientPressesRoute(w.t.code), headers, payload });
-    const presses = { 'order/draft': list([TU], [LAN]) };
+    const entries = () => logged.filter(({ action }) => action === 'client.presses');
+    return { ...held, call, entries };
+  }
+  const units = (departments: string[] = [KHO]) => ({ departments });
+  const counted = (people: number, without: number) => ({ departments: [KHO], people, without });
 
+  it('answers and logs departments and counts, never a person’s id, a 409 too', async () => {
+    const { save, call, entries } = await operator();
+    await save({ 'order/draft': list([TU], [LAN]) }, null);
+
+    const read = await call('GET');
+    const { version } = read.json<{ version: string }>();
+    const late = await call('PUT', { presses: {}, version: null });
+    const saved = await call('PUT', { presses: { 'order/draft': units() }, version });
+
+    expect(read.json<{ presses: unknown }>().presses).toEqual({ 'order/draft': counted(1, 1) });
+    expect(late.statusCode).toBe(409);
+    expect(late.json<{ current: unknown }>().current).toEqual(read.json());
+    expect(saved.statusCode).toBe(200);
+    for (const text of [read.body, late.body, saved.body, JSON.stringify(entries())]) {
+      expect(text).not.toContain(TU);
+      expect(text).not.toContain(LAN);
+    }
+    expect(entries()).toMatchObject([
+      { memo: { outcome: 'refused' } },
+      { memo: { outcome: 'saved', after: { 'order/draft': counted(1, 1) } } },
+    ]);
+  });
+
+  it('saves departments over the version, keeping each step’s people, and takes a step off', async () => {
+    const { save, read, call } = await operator();
     expect((await call('GET')).json()).toEqual({ presses: {}, version: null });
-    const saved = await call('PUT', { presses, version: null });
+    await save({ 'order/draft': list([TU], [LAN]), 'order/cancelled': list([TU]) }, null);
+    const { version } = await read();
+    const other = newId();
+
+    const saved = await call('PUT', {
+      presses: { 'order/draft': units([other]), 'order/fulfilled': units() },
+      version,
+    });
 
     expect(saved.statusCode).toBe(200);
-    expect(await read()).toEqual(saved.json());
-    expect((await call('PUT', { presses: {}, version: null })).statusCode).toBe(409);
-    const version = pressesDocSchema.parse(saved.json()).version;
-    expect((await call('PUT', { presses: { 'order/prepared': list() }, version })).statusCode).toBe(
-      400,
-    );
+    expect((await read()).presses).toEqual({
+      'order/draft': { departments: [other], people: [TU], without: [LAN] },
+      'order/fulfilled': list(),
+    });
+  });
+
+  it('keeps whoever the owner left out while the operator’s sheet was open', async () => {
+    const { save, read, call } = await operator();
+    await save({ 'order/draft': list() }, null);
+    const opened = (await call('GET')).json<{ version: string }>();
+    await save({ 'order/draft': list([], [TU]) }, opened.version);
+    const mine = { 'order/draft': units() };
+
+    const late = await call('PUT', { presses: mine, version: opened.version });
+    expect(late.statusCode).toBe(409);
+    const { current } = late.json<{ current: { version: string } }>();
+    expect((await call('PUT', { presses: mine, version: current.version })).statusCode).toBe(200);
+
+    expect((await read()).presses).toEqual({ 'order/draft': list([], [TU]) });
+  });
+
+  it('refuses a person sent, a step the company does not hold, and nobody signed in', async () => {
+    const { read, call, entries } = await operator();
+
+    for (const presses of [{ 'order/draft': list([TU]) }, { 'order/prepared': units() }]) {
+      expect((await call('PUT', { presses, version: null })).statusCode).toBe(400);
+    }
     expect((await call('GET', undefined, {})).statusCode).toBe(401);
-    expect(logged.filter(({ action }) => action === 'client.presses')).toMatchObject([
-      { memo: { outcome: 'saved', before: {}, after: presses } },
-      { memo: { outcome: 'refused' } },
-      { memo: { outcome: 'refused' } },
-    ]);
+    expect(await read()).toEqual({ presses: {}, version: null });
+    expect(JSON.stringify(entries())).not.toContain(TU);
   });
 });

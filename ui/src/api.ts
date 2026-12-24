@@ -178,6 +178,9 @@ import {
   type SetRootPasswordRequest,
   clientFlowReplySchema,
   type PressesDoc,
+  type ClientPressesDoc,
+  clientPressesDocSchema,
+  type SaveClientPressesRequest,
   pressesDocSchema,
   type SavePressesRequest,
   clientFlowRoute,
@@ -396,6 +399,8 @@ export type SaveFlowResult =
   { kind: 'saved'; doc: ClientFlowReply } | { kind: 'conflict'; current: ClientFlowReply };
 export type SavePressesResult =
   { kind: 'saved'; doc: PressesDoc } | { kind: 'conflict'; current: PressesDoc };
+export type SaveClientPressesResult =
+  { kind: 'saved'; doc: ClientPressesDoc } | { kind: 'conflict'; current: ClientPressesDoc };
 /** A customer or a product as a write left it, with how the write moved its list: what the list's copy
  * here takes. */
 type Written<Doc> = { doc: Doc; copy: CopyMoved };
@@ -1217,23 +1222,26 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
     },
 
-    /** A client's lists of who presses each step, whole, as credo's operator reads them. */
-    async getClientPresses(code: string): Promise<PressesDoc> {
+    /** A client's lists of who presses each step as credo's operator reads them: departments and counts. */
+    async getClientPresses(code: string): Promise<ClientPressesDoc> {
       const response = await send('GET', clientPressesRoute(code), undefined, 'operator');
       if (!response.ok) throw new ApiError(response.status);
-      return await read(response, pressesDocSchema);
+      return await read(response, clientPressesDocSchema);
     },
 
-    /** The operator's save of those lists over the version read; a moved one is a conflict holding the lists now. */
-    async setClientPresses(code: string, request: SavePressesRequest): Promise<SavePressesResult> {
+    /** The operator's save of those lists' departments over the version read; a moved one is a conflict holding the lists now. */
+    async setClientPresses(
+      code: string,
+      request: SaveClientPressesRequest,
+    ): Promise<SaveClientPressesResult> {
       const response = await send('PUT', clientPressesRoute(code), request, 'operator');
       if (response.status === 409) {
-        const current = await currentOf(response, pressesDocSchema);
+        const current = await currentOf(response, clientPressesDocSchema);
         if (!current) throw new ApiError(409);
         return { kind: 'conflict', current };
       }
       if (!response.ok) throw new ApiError(response.status);
-      return { kind: 'saved', doc: await read(response, pressesDocSchema) };
+      return { kind: 'saved', doc: await read(response, clientPressesDocSchema) };
     },
 
     /** A client's settings (its brand and languages) as the company is served them, for the operator to take away as a file. */

@@ -33,6 +33,7 @@ import {
   settingsFileOf,
   staffPartsOf,
 } from './settingsFile';
+import { withKeptPeople } from './presses';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -1444,7 +1445,7 @@ describe('who presses each step, in the file', () => {
       'order/cancelled': list([there[0].id], [person], [left]),
       'order/draft': list([], [person]),
     };
-    expect(mergePresses(written, stored, there)).toEqual({
+    expect(withKeptPeople(mergePresses(written, stored, there), stored)).toEqual({
       'order/cancelled': list([there[1].id], [person], [left]),
       'order/draft': list([], [person]),
       'order/confirmed': list([]),

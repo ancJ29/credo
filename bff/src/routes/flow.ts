@@ -2,11 +2,13 @@ import {
   type ClientFlowReply,
   clientFlowRoute,
   clientPressesRoute,
-  type Presses,
+  countedPresses,
   ROUTES,
   saveClientFlowRequestSchema,
+  saveClientPressesRequestSchema,
   savePressesRequestSchema,
   stepsOf,
+  withKeptPeople,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { conflict, forbidden, HttpError, parse } from '../errors';
@@ -62,7 +64,7 @@ export function registerFlowSetupRoutes(app: FastifyInstance) {
 
 /** A list may be saved on a step the company's statuses hold, or on one that had a list already (a status
  * taken off since keeps it): any other key is a 400. */
-async function refuseUnknownStep(storage: TenantStorage, presses: Presses, was: Presses) {
+async function refuseUnknownStep(storage: TenantStorage, presses: object, was: object) {
   const steps = stepsOf((await readFlowHeld(storage)).flow);
   const unknown = Object.keys(presses).find(
     (step) => !steps.has(step) && !Object.hasOwn(was, step),
@@ -72,17 +74,23 @@ async function refuseUnknownStep(storage: TenantStorage, presses: Presses, was: 
   }
 }
 
-/** The same lists as credo's operator reads and saves them, to prepare a group's default: over the
- * version, with the same refusal of a step, and an act of its own in the log. */
+/** The same lists as credo's operator reads and saves them, to prepare a group's default: by departments,
+ * the people as counts, so that no person's id goes out or comes in, and a save keeps the people stored.
+ * Over the version, with the same refusal of a step, and an act of its own in the log, which holds what
+ * the operator is answered. */
 export const registerClientPressesRoutes = (app: FastifyInstance, deps: OperatorDeps) =>
   registerClientSetting(app, deps, {
     route: clientPressesRoute,
     audit: 'client.presses',
-    body: savePressesRequestSchema,
-    read: readPresses,
+    body: saveClientPressesRequestSchema,
+    read: async (held) => {
+      const { presses, version } = await readPresses(held);
+      return { presses: countedPresses(presses), version };
+    },
     write: async (held, body) => {
-      await refuseUnknownStep(held, body.presses, (await readPresses(held)).presses);
-      return await writePresses(held, body.presses, body.version);
+      const stored = (await readPresses(held)).presses;
+      await refuseUnknownStep(held, body.presses, stored);
+      return await writePresses(held, withKeptPeople(body.presses, stored), body.version);
     },
     kept: (reply) => reply.presses,
   });

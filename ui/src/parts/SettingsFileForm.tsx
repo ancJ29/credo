@@ -24,7 +24,7 @@ import {
   type ListFieldPart,
   type ListSetupDoc,
   type PictureKind,
-  type PressesDoc,
+  type ClientPressesDoc,
   type StaffSwitchesReply,
 } from '@credo/shared';
 import { type SubmitEvent, useRef, useState } from 'react';
@@ -55,7 +55,7 @@ export type Docs = {
   customers: ListSetupDoc;
   products: ListSetupDoc;
   flow: ClientFlowReply;
-  presses: PressesDoc;
+  presses: ClientPressesDoc;
 };
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
@@ -438,7 +438,7 @@ export function SettingsFileForm({
       <SettingsFile
         key={cleared}
         config={config}
-        namesPeople={Object.values(docs.presses.presses).some(({ people }) => people.length > 0)}
+        namesPeople={Object.values(docs.presses.presses).some(({ people }) => people > 0)}
         code={client.code}
         read={shownRead}
         pictures={against.rows}

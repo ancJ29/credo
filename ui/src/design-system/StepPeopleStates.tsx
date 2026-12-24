@@ -52,13 +52,9 @@ const SAMPLES_OF = [
   {
     departments: UNITS,
     people: [],
-    list: list({
-      departments: ['unit-2'],
-      people: ['person-0', 'person-3'],
-      without: ['person-1'],
-    }),
+    list: list({ departments: ['unit-2'] }),
     owner: undefined,
-    kept: true,
+    kept: { people: 2, without: 1 },
   },
 ];
 

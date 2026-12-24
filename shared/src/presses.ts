@@ -29,9 +29,13 @@ export const pressListSchema = z.strictObject({
 });
 export type PressList = z.infer<typeof pressListSchema>;
 
-export const pressesSchema = z
-  .record(stepKeySchema, pressListSchema)
-  .refine((presses) => Object.keys(presses).length <= PRESS_LIMITS.steps, 'too many steps');
+/** One entry a step, within the steps a company may limit. */
+const bySteps = <Value extends z.ZodType>(value: Value) =>
+  z
+    .record(stepKeySchema, value)
+    .refine((steps) => Object.keys(steps).length <= PRESS_LIMITS.steps, 'too many steps');
+
+export const pressesSchema = bySteps(pressListSchema);
 export type Presses = z.infer<typeof pressesSchema>;
 
 /** The lists as they are saved and the version they were read at: `null` for a company that saved none. */
@@ -47,6 +51,61 @@ export const savePressesRequestSchema = z.strictObject({
   version: tagSchema.nullable(),
 });
 export type SavePressesRequest = z.infer<typeof savePressesRequestSchema>;
+
+// What credo's operator reads and sends: a step's departments, and its people only as counts. No person's
+// id goes out to them, and none comes in.
+
+const count = z.int().min(0).max(PRESS_LIMITS.people);
+
+/** The lists as the operator is answered them, and as the log keeps a change of theirs: of each step the
+ * departments, how many people are named and how many left out. */
+export const clientPressesSchema = bySteps(
+  z.strictObject({
+    departments: pressListSchema.shape.departments,
+    people: count,
+    without: count,
+  }),
+);
+export type ClientPresses = z.infer<typeof clientPressesSchema>;
+export const clientPressesDocSchema = z.strictObject({
+  presses: clientPressesSchema,
+  version: tagSchema.nullable(),
+});
+export type ClientPressesDoc = z.infer<typeof clientPressesDocSchema>;
+
+/** The operator's save over the version read: the steps that keep a list, each with its departments. A step
+ * left out of it loses its list. */
+export const saveClientPressesRequestSchema = z.strictObject({
+  presses: bySteps(pressListSchema.pick({ departments: true })),
+  version: tagSchema.nullable(),
+});
+export type SaveClientPressesRequest = z.infer<typeof saveClientPressesRequestSchema>;
+
+/** The lists as the operator is answered them. */
+export const countedPresses = (presses: Presses): ClientPresses =>
+  Object.fromEntries(
+    Object.entries(presses).map(([step, { departments, people, without }]) => [
+      step,
+      { departments, people: people.length, without: without.length },
+    ]),
+  );
+
+/** The operator's departments over the stored lists: each step sent keeps the people it names and leaves
+ * out. */
+export const withKeptPeople = (
+  sent: SaveClientPressesRequest['presses'],
+  stored: Presses,
+): Presses =>
+  Object.fromEntries(
+    Object.entries(sent).map(([step, { departments }]) => [
+      step,
+      {
+        departments,
+        people: stored[step]?.people ?? [],
+        without: stored[step]?.without ?? [],
+      },
+    ]),
+  );
 
 /** A press a person makes on an order or a delivery that moves it to a step. */
 export type Press =

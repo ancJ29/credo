@@ -125,7 +125,7 @@ export function StepPeople({
   people,
   list,
   record,
-  kept = false,
+  kept,
   busy,
   problem,
   onSave,
@@ -140,9 +140,9 @@ export function StepPeople({
   /** The stored list; none for a step with today's right. */
   list: PressList | undefined;
   record: 'order' | 'request';
-  /** For who has no staff to name (credo's console): no choice of people, and those the list already
-   * names, or leaves out, show as counts and are kept. */
-  kept?: boolean;
+  /** For who has no staff to name (credo's console): no choice of people, and how many the stored list
+   * names and leaves out, shown as counts; the server keeps them. The list given holds no person. */
+  kept?: { people: number; without: number };
   busy?: boolean;
   problem?: string;
   /** The list to store; none for today's right. */
@@ -178,7 +178,7 @@ export function StepPeople({
       .join(', ');
   const nobody =
     mode !== 'all' &&
-    !(kept ? draft.people.length > 0 : people.some(({ id }) => draft.people.includes(id))) &&
+    !(kept ? kept.people > 0 : people.some(({ id }) => draft.people.includes(id))) &&
     !(mode === 'departments' && departments.some(({ id }) => draft.departments.includes(id)));
   const save = () => {
     if (mode === 'all') return onSave(undefined);
@@ -267,13 +267,13 @@ export function StepPeople({
         )}
         {kept && mode === 'departments' && (
           <>
-            {draft.people.length > 0 && (
-              <Text {...TYPE.caption}>{t('flow.who.members', { count: draft.people.length })}</Text>
+            {kept.people > 0 && (
+              <Text {...TYPE.caption}>{t('flow.who.members', { count: kept.people })}</Text>
             )}
-            {draft.without.length > 0 && (
+            {kept.without > 0 && (
               <Text {...TYPE.caption}>
                 {t('flow.who.without', {
-                  names: t('flow.who.members', { count: draft.without.length }),
+                  names: t('flow.who.members', { count: kept.without }),
                 })}
               </Text>
             )}

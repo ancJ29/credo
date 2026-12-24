@@ -91,6 +91,7 @@ import {
   staffSwitchesReplySchema,
   clientFlowReplySchema,
   pressesDocSchema,
+  clientPressesDocSchema,
   settingsFileOf,
   clientSettingsShownReplySchema,
   DEFAULT_FLOW,
@@ -803,12 +804,16 @@ describe('the fake Api', () => {
     const flowSet = await api.setFlow('hoa-sen', { flow: flowNow.flow, version: flowNow.version });
     parses('setFlow', clientFlowReplySchema, flowSet.kind === 'saved' ? flowSet.doc : null);
     const listsNow = await api.getClientPresses('hoa-sen');
-    parses('getClientPresses', pressesDocSchema, listsNow);
+    parses('getClientPresses', clientPressesDocSchema, listsNow);
     const listsSet = await api.setClientPresses('hoa-sen', {
       presses: {},
       version: listsNow.version,
     });
-    parses('setClientPresses', pressesDocSchema, listsSet.kind === 'saved' ? listsSet.doc : null);
+    parses(
+      'setClientPresses',
+      clientPressesDocSchema,
+      listsSet.kind === 'saved' ? listsSet.doc : null,
+    );
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -9246,7 +9251,7 @@ describe('a company’s lists of who presses, for the operator, in the fake', ()
 
   it('saves over the version read, and refuses no operator, an unknown company and an unknown step', async () => {
     const api = fakeOf('fake.operator');
-    const list = { departments: [], people: [], without: [] };
+    const list = { departments: [] };
     const request = { presses: { 'order/draft': list }, version: null };
 
     const saved = await api.setClientPresses(DEMO_CODE, request);
@@ -9265,6 +9270,35 @@ describe('a company’s lists of who presses, for the operator, in the fake', ()
     ] as const) {
       await expect(call()).rejects.toMatchObject({ status });
     }
+  });
+
+  it('answers counts for people and keeps who the owner left out, over the operator’s save', async () => {
+    const api = fakeOf('fake.operator');
+    const [one, two] = [demoId(101), demoId(102)];
+    const owners = { departments: [], people: [one], without: [] };
+    await api.savePresses({ presses: { 'order/draft': owners }, version: null });
+    const opened = await api.getClientPresses(DEMO_CODE);
+    expect(opened.presses).toEqual({ 'order/draft': { departments: [], people: 1, without: 0 } });
+    await api.savePresses({
+      presses: { 'order/draft': { ...owners, without: [two] } },
+      version: opened.version,
+    });
+    const mine = { 'order/draft': { departments: [] } };
+
+    const late = await api.setClientPresses(DEMO_CODE, { presses: mine, version: opened.version });
+    expect(late).toMatchObject({
+      kind: 'conflict',
+      current: { presses: { 'order/draft': { departments: [], people: 1, without: 1 } } },
+    });
+    const { version } = await api.getClientPresses(DEMO_CODE);
+    await api.setClientPresses(DEMO_CODE, { presses: mine, version });
+
+    expect((await api.getPresses()).presses).toEqual({
+      'order/draft': { departments: [], people: [one], without: [two] },
+    });
+    await expect(
+      api.setClientPresses(DEMO_CODE, { presses: { 'order/draft': owners }, version: null }),
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('answers a cued 409 with the lists now', async () => {

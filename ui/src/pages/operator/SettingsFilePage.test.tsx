@@ -596,14 +596,13 @@ describe('a client’s settings as a file, for the operator', () => {
     afterEach(() => vi.useRealTimers());
 
     const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
-    const person = newId();
     /** The company with one list, which names a person. */
     const limited = () =>
       open({
         override: (spied) => {
           spied.getClientPresses.mockResolvedValue({
             presses: {
-              'order/confirmed': { departments: [], people: [person], without: [person] },
+              'order/confirmed': { departments: [], people: 1, without: 1 },
             },
             version: null,
           });
@@ -612,7 +611,7 @@ describe('a client’s settings as a file, for the operator', () => {
     const presses = (of: Record<string, string[]>) =>
       textFile(settingsFileOf({ presses: of }, 'hoa-sen'));
 
-    it('who presses is saved by the company’s department ids, keeping the people a step has', async () => {
+    it('who presses is saved by the company’s department ids, with no person sent', async () => {
       const { api } = limited();
       expect(await screen.findByText(file.peopleNotHeld)).toBeTruthy();
       await choose(presses({ 'order/confirmed': ['Kho'], 'order/cancelled': [] }));
@@ -629,8 +628,8 @@ describe('a client’s settings as a file, for the operator', () => {
         DEMO_CODE,
         {
           presses: {
-            'order/confirmed': { departments: [kho], people: [person], without: [person] },
-            'order/cancelled': { departments: [], people: [], without: [] },
+            'order/confirmed': { departments: [kho] },
+            'order/cancelled': { departments: [] },
           },
           version: null,
         },

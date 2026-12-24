@@ -295,6 +295,10 @@ import {
   type CompanyFile,
   pressesSentTo,
   settledPresses,
+  type ClientPressesDoc,
+  countedPresses,
+  saveClientPressesRequestSchema,
+  withKeptPeople,
   savePressesRequestSchema,
   stepsOf,
 } from '@credo/shared';
@@ -339,6 +343,7 @@ import {
 import {
   type Api,
   type SavePressesResult,
+  type SaveClientPressesResult,
   ApiError,
   type ChangePasswordResult,
   type CloseDayResult,
@@ -764,6 +769,11 @@ export function createFakeApi({
     return kept.success && kept.data.version !== null
       ? kept.data
       : { presses: (code === DEMO_CODE ? presses : undefined) ?? {}, version: null };
+  };
+  /** The same as credo's operator is answered them: departments and counts. */
+  const clientPressesOf = (code: string): ClientPressesDoc => {
+    const { presses, version } = pressesOf(code);
+    return structuredClone({ presses: countedPresses(presses), version });
   };
   /** Whether the demo company runs a config of its own: one the operator saved, or the fake was made with. */
   const flowSaved = () => {
@@ -2959,29 +2969,34 @@ export function createFakeApi({
       call('getClientPresses', () => {
         if (!device.operatorAuthId()) throw signedOut();
         if (!clients.has(code)) throw notFound();
-        return structuredClone(pressesOf(code));
+        return clientPressesOf(code);
       }),
 
     setClientPresses: (code, request) =>
       call(
         'setClientPresses',
-        (): SavePressesResult => {
+        (): SaveClientPressesResult => {
           if (!device.operatorAuthId()) throw signedOut();
           if (!clients.has(code)) throw notFound();
-          const parsed = savePressesRequestSchema.safeParse(request);
+          const parsed = saveClientPressesRequestSchema.safeParse(request);
           if (!parsed.success) throw new ApiError(400, true);
           const now = pressesOf(code);
-          if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
+          if (parsed.data.version !== now.version) {
+            return { kind: 'conflict', current: clientPressesOf(code) };
+          }
           const steps = stepsOf(flowOf(code).flow);
           const unknown = (step: string) => !steps.has(step) && !Object.hasOwn(now.presses, step);
           if (Object.keys(parsed.data.presses).some(unknown)) throw new ApiError(400, true);
-          const doc = { presses: parsed.data.presses, version: newVersion() };
+          const doc = {
+            presses: settledPresses(withKeptPeople(parsed.data.presses, now.presses)),
+            version: newVersion(),
+          };
           storage.setItem(`${PRESSES_KEY}.${code}`, JSON.stringify(doc));
           // the company's pages read the lists in a copy that this save sends again
           if (code === DEMO_CODE) listFields.version = newVersion();
-          return { kind: 'saved', doc };
+          return { kind: 'saved', doc: clientPressesOf(code) };
         },
-        (): SavePressesResult => ({ kind: 'conflict', current: pressesOf(code) }),
+        (): SaveClientPressesResult => ({ kind: 'conflict', current: clientPressesOf(code) }),
       ),
 
     getClientSettings: (code) =>
