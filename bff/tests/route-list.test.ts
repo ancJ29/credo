@@ -22,6 +22,11 @@ function ruleOf(guard: Guard): Rule {
       return 'operator';
     case 'right':
       return guard.rights.length === 1 ? guard.rights[0] : guard.rights;
+    case 'step':
+      return {
+        step: guard.rights.length === 1 ? guard.rights[0] : guard.rights,
+        sees: guard.sees,
+      };
   }
 }
 

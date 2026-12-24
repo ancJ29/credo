@@ -14,6 +14,7 @@ import {
   operatorOnly,
   right,
   rootOnly,
+  step,
   whoOf,
 } from './guard';
 import type { SignedIn } from './routes/request';
@@ -70,6 +71,10 @@ function appWith() {
       const who = PEOPLE[asked(request)];
       return who ? Promise.resolve(who as unknown as SignedIn) : Promise.reject(unauthorized());
     },
+    limitsSteps: (request) => {
+      order.push('lists');
+      return Promise.resolve(Boolean(request.headers['x-lists']));
+    },
     operatorSignedIn: (request) => {
       order.push('operator');
       return asked(request) === 'operator'
@@ -95,6 +100,22 @@ describe('The steps a route’s guard gives it', () => {
 
     expect(reply.statusCode).toBe(200);
     expect(order).toEqual(['company', 'gate', 'person renew=true', 'handler']);
+  });
+
+  it('lets a step’s route to whoever holds its right, and to whoever sees only where the company has a list', async () => {
+    const { app, order, handler } = appWith();
+    app.get('/step', guarded(step('staff.canView', 'deliveries.canDeliver')), handler('handler'));
+    const call = (who: string, lists: Record<string, string> = {}) =>
+      app.inject({ method: 'GET', url: '/step', headers: as(who, lists) });
+
+    expect((await call('staff')).statusCode).toBe(200);
+    expect(order).not.toContain('lists');
+    expect((await call('deliver')).statusCode).toBe(403);
+    expect((await call('deliver', { 'x-lists': 'yes' })).statusCode).toBe(200);
+    order.length = 0;
+    expect((await call('none', { 'x-lists': 'yes' })).statusCode).toBe(403);
+    // who may not see is refused before the lists are read
+    expect(order).not.toContain('lists');
   });
 
   it('tells a call that names no company what the company step says, before the gate or the person', async () => {

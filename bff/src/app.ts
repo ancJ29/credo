@@ -8,6 +8,7 @@ import {
   DEVICE_HEADER,
   HOME_BOX,
   layersOf,
+  limitsPresses,
   personalSentTo,
   priceSightOf,
   recordKeys,
@@ -29,6 +30,7 @@ import { HttpError, replyFor, unauthorized } from './errors';
 import type { PhotoStore } from './photo-store';
 import { readConfig } from './records/config';
 import { firstSetupTold } from './records/first-setup';
+import { readPresses } from './records/presses';
 import { readOwnerPerson } from './records/owner';
 import { type StoreOfLine, type TenantStorage, tenantStorage } from './records/records';
 import { readEmployee, STAFF_LIST } from './records/staff-list';
@@ -191,6 +193,7 @@ async function viewOf(
       }),
     ),
     employeeId: person.id,
+    department: person.department?.id ?? null,
     code: person.code,
     ...(person.signedIn === false ? { neverSignedIn: true as const } : {}),
     setup: read,
@@ -429,6 +432,7 @@ export function buildApp({
     gate: tunnel.gate,
     signedIn,
     operatorSignedIn: operatorSessions.operatorSignedIn,
+    limitsSteps: async (request) => limitsPresses((await readPresses(request.storage)).presses),
   });
 
   // What every answer to a person holds of money and of a colleague is the person's own to be sent: a record

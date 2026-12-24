@@ -25,12 +25,13 @@ const NOW = Date.UTC(2026, 9, 28, 9, 0, 0);
 const NOBODY = 'nobody-co';
 const DAY = '2026-10-28';
 
-const rightsOf = (rule: Rule): readonly PermissionId[] =>
-  typeof rule === 'string'
-    ? PERMISSIONS.includes(rule as PermissionId)
-      ? [rule as PermissionId]
-      : []
-    : rule;
+const rightsOf = (rule: Rule): readonly PermissionId[] => {
+  if (typeof rule === 'string') {
+    return PERMISSIONS.includes(rule as PermissionId) ? [rule as PermissionId] : [];
+  }
+  // a step's route of a company with no list asks its right alone
+  return 'step' in rule ? [rule.step].flat() : rule;
+};
 
 /** The route with its parts filled in with what no record holds, so that no call changes anything. */
 function urlOf(name: string, id: string) {

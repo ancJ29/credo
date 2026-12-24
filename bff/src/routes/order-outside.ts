@@ -15,10 +15,11 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, forbidden, HttpError, parse } from '../errors';
-import { entryOf, guarded, right, whoOf } from '../guard';
+import { entryOf, guarded, step, whoOf } from '../guard';
+import { mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findFiled, listOf } from '../records/filed';
-import { readFlow } from '../records/flow';
+import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { changeAll, movedOf, mustFind } from '../records/whole';
 import { filedIdOf, type Deps } from './request';
@@ -29,20 +30,23 @@ export function registerOrderOutsideRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
 ) {
-  /** An order handed over with no company delivery ("Giao ngoài", `orders.canEdit`), over the version read, while it is
+  /** An order handed over with no company delivery ("Giao ngoài"; who the list of the step it lands on names, else `orders.canEdit`), over the version read, while it is
    * confirmed with no live delivery (`mayGoOutside`): at the counter it is fulfilled at once (one engine press `fulfil`);
    * with a carrier it is sent (the press `send`) and lands on "Đã gửi" where the company's flow holds it, else keeps its
    * step. No delivery is made. A version moved where the order already stands as asked is answered as it stands; any other
    * moved version, or an order not offered it, is a 409. */
   app.post(
     orderRoutes.outside(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.outside', target: ':id' }),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.outside', target: ':id' }),
     async (request) => {
       const entry = entryOf(request);
       const body = parse(outsideOrderRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
+      const rules = await readFlowAndPresses(request.storage);
+      const { flow } = rules;
+      const press = { press: 'outside', how: body.outside.how } as const;
+      const asked = mustPress(whoOf(request), rules, press);
       await findFiled(request.storage, 'orders', id);
-      const flow = await readFlow(request.storage);
       // no delivery list is read: an order with a delivery is a 409 before the engine looks at its link
       const act = flowAct(
         flow,
@@ -70,6 +74,7 @@ export function registerOrderOutsideRoutes(
           ];
         },
         stampOf(whoOf(request), now(), dateNow()),
+        asked,
       );
       const [saved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
@@ -77,19 +82,25 @@ export function registerOrderOutsideRoutes(
     },
   );
 
-  /** An order sent with a carrier marked delivered (`orders.canEdit`), over the version read: one engine press `fulfil`,
+  /** An order sent with a carrier marked delivered (who the list of "fulfilled" names, else `orders.canEdit`), over
+   * the version read: one engine press `fulfil`,
    * with no driver and no delivery. A version moved where the order is already fulfilled so is answered as it stands;
    * any other moved version, or an order not waiting on a carrier, is a 409. */
   app.post(
     orderRoutes.outsideDone(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.outside-done', target: ':id' }),
+    guarded(step('orders.canEdit', 'orders.canView'), {
+      audit: 'order.outside-done',
+      target: ':id',
+    }),
     async (request) => {
       const entry = entryOf(request);
       const body = parse(outsideDoneRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
+      const rules = await readFlowAndPresses(request.storage);
+      const asked = mustPress(whoOf(request), rules, { press: 'outsideDone' });
       await findFiled(request.storage, 'orders', id);
       const act = flowAct(
-        await readFlow(request.storage),
+        rules.flow,
         [{ kind: 'order', of: listOf('orders', id), pressed: id }],
         (lookup) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
@@ -103,6 +114,7 @@ export function registerOrderOutsideRoutes(
           return [{ kind: 'order', id, button: 'fulfil', next: found.record }];
         },
         stampOf(whoOf(request), now(), dateNow()),
+        asked,
       );
       const [saved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
@@ -110,22 +122,25 @@ export function registerOrderOutsideRoutes(
     },
   );
 
-  /** A waiting delivery note marked delivered in its driver's place (`orders.canEdit`), over the order's version read, where
+  /** A waiting delivery note marked delivered in its driver's place (who the list of the note's "delivered" names, else `orders.canEdit`),
+   * over the order's version read, where
    * the company lets the office (`officeDelivered`; else a 403 and nothing is written): one engine press `deliver` on the
    * note (delivered now, marked by this person), and the order follows by the company's rules, both in one write. A day
    * closed for its driver is refused as the driver's own press is. A note already delivered by the office, the version moved,
    * is answered as it stands; any other moved version, or an order with no waiting note, is a 409. */
   app.post(
     orderRoutes.delivered(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.delivered', target: ':id' }),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.delivered', target: ':id' }),
     async (request) => {
       const entry = entryOf(request);
       const body = parse(officeDeliveredRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const { storage } = request;
       const held = await findFiled(storage, 'orders', id);
-      const flow = await readFlow(storage);
+      const rules = await readFlowAndPresses(storage);
+      const { flow } = rules;
       if (!officeDelivers(flow)) throw forbidden();
+      const asked = mustPress(whoOf(request), rules, { press: 'delivered' });
       const link = held.record.request;
       if (!link) throw conflict(held);
       const note = (await findFiled(storage, 'deliveries', link.id)).record;
@@ -163,6 +178,7 @@ export function registerOrderOutsideRoutes(
           ];
         },
         stampOf(who, now(), dateNow()),
+        asked,
       );
       const [moved, saved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());

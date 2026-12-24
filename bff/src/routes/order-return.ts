@@ -17,6 +17,7 @@ import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { readSettingOn } from '../records/config';
 import { actorOf } from '../records/actor';
+import { byItself } from '../records/asked';
 import { findFiled, listOf } from '../records/filed';
 import { PRODUCT_LIST } from '../records/lists';
 import { stockParts } from '../records/stock';
@@ -55,6 +56,7 @@ export function registerOrderReturnRoutes(
           return [{ kind: 'order', id, touch: next }];
         },
         { now, dateNow },
+        byItself(),
       );
     },
   );

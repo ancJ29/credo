@@ -3,6 +3,7 @@ import {
   DEFAULT_FLOW,
   type FlowConfig,
   FLOW_KINDS,
+  type Presses,
   stockOn,
   withoutGoods,
 } from '@credo/shared';
@@ -51,7 +52,18 @@ export async function readFlowHeld(
 /** The config a press runs under: the company's statuses, without their goods table while the company keeps no stock
  * (`stockOn` of its settings, read from the same record; a company holding none keeps it). The table stays stored. */
 export async function readFlow(storage: TenantStorage): Promise<FlowConfig> {
+  return runningFlow(await readSettings(storage));
+}
+
+/** The config a press runs under and who presses each step, from one read of the settings record. */
+export async function readFlowAndPresses(
+  storage: TenantStorage,
+): Promise<{ flow: FlowConfig; presses: Presses | undefined }> {
   const settings = await readSettings(storage);
+  return { flow: runningFlow(settings), presses: settings?.part('presses')?.record };
+}
+
+function runningFlow(settings: Awaited<ReturnType<typeof readSettings>>): FlowConfig {
   const { flow } = flowOf(settings);
   return settingOn(settings, stockOn) ? flow : withoutGoods(flow);
 }

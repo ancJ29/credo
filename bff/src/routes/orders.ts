@@ -8,6 +8,7 @@ import {
   givenAt,
   dayCopy,
   type CopyMoved,
+  type FlowConfig,
   type DeliveryRequest,
   type Driver,
   driversOf,
@@ -55,12 +56,13 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
-import { entryOf, guarded, right, whoOf } from '../guard';
+import { entryOf, guarded, right, step, whoOf } from '../guard';
+import { type Asked, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
 import { readSettingOn } from '../records/config';
-import { readFlow } from '../records/flow';
+import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { readOwnerId } from '../records/owner';
@@ -319,7 +321,12 @@ export function registerOrderRoutes(
   /** A draft confirmed with no driver and no day: the order stands confirmed with no request, its goods as the
    * company's table says, and the day it was confirmed on. A press again after its answer was lost, the order
    * already standing so, is answered as it stands. */
-  async function confirmAlone(request: FastifyRequest, version: string) {
+  async function confirmAlone(
+    request: FastifyRequest,
+    version: string,
+    asked: Asked,
+    flow: FlowConfig,
+  ) {
     const { storage } = request;
     const id = filedIdOf(request, 'orders');
     const held = await findFiled(storage, 'orders', id);
@@ -346,6 +353,8 @@ export function registerOrderRoutes(
         return [{ kind: 'order', id, button: 'confirm', next: confirmed }];
       },
       { now, dateNow },
+      asked,
+      flow,
     );
   }
 
@@ -361,9 +370,16 @@ export function registerOrderRoutes(
       confirming ? confirmOrderRequestSchema : sendOrderRequestSchema,
       request.body,
     );
-    if (!('id' in said)) return confirmAlone(request, said.version);
-    const body = said;
     const { storage } = request;
+    const rules = await readFlowAndPresses(storage);
+    // A confirm with a driver and a day is two presses in one, the confirm and the give.
+    const asked = mustPress(
+      whoOf(request),
+      rules,
+      confirming ? { press: 'confirm', given: 'id' in said } : { press: 'send' },
+    );
+    if (!('id' in said)) return confirmAlone(request, said.version, asked, rules.flow);
+    const body = said;
     const id = filedIdOf(request, 'orders');
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
@@ -397,7 +413,7 @@ export function registerOrderRoutes(
       });
     }
     await mustBeOpen(storage, body.day, driver);
-    const flow = await readFlow(storage);
+    const { flow } = rules;
     const givenStatus = givenAt(flow);
     // How the request's code is made, read once with the flow: a save of it during this press applies to the next.
     const numbering = (await readDocumentSetup(storage, 'deliveries')).setup.numbering;
@@ -481,6 +497,7 @@ export function registerOrderRoutes(
         ];
       },
       stampOf(whoOf(request), now(), dateNow()),
+      asked,
     );
     const [second, first] = await changeAll(request, act.parts, act.fresh);
     entry.flowed(act.flowed());
@@ -494,20 +511,22 @@ export function registerOrderRoutes(
 
   app.post(
     orderRoutes.confirm(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.confirm', target: ':id' }),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.confirm', target: ':id' }),
     (request) => issue(request, true),
   );
   app.post(
     orderRoutes.send(':id'),
-    guarded(right('orders.canEdit'), { audit: 'order.send', target: ':id' }),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.send', target: ':id' }),
     (request) => issue(request, false),
   );
 
   app.post(
     orderRoutes.cancel(':id'),
-    guarded(right('orders.canDelete'), { audit: 'order.cancel', target: ':id' }),
+    guarded(step('orders.canDelete', 'orders.canView'), { audit: 'order.cancel', target: ':id' }),
     async (request) => {
       const body = parse(cancelRequestSchema, request.body);
+      const rules = await readFlowAndPresses(request.storage);
+      const asked = mustPress(whoOf(request), rules, { press: 'cancel' });
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
       /** A draft or a confirmed order cancelled over the version read. */
@@ -557,6 +576,8 @@ export function registerOrderRoutes(
             : [];
         },
         { now, dateNow },
+        asked,
+        rules.flow,
       );
     },
   );

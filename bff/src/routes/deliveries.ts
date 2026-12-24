@@ -15,20 +15,21 @@ import {
   moveStatusRequestSchema,
   orderDayOf,
   sendableOn,
+  type FlowConfig,
   FLOW_KINDS,
-  mayMove,
   statusOf,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, entered } from '../audit';
 import { conflict, forbidden, HttpError, parse } from '../errors';
-import { entryOf, guarded, right, whoOf } from '../guard';
+import { entryOf, guarded, right, step, whoOf } from '../guard';
+import { type Asked, mustPress, ownDriver } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { keepPhotos } from '../records/delivery-photos';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
-import { readFlow } from '../records/flow';
+import { readFlow, readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { ordersOf } from '../records/orders';
 import {
@@ -146,6 +147,7 @@ export function registerDeliveryRoutes(
           return step.put ? [{ kind: 'request', id, button: 'deliver', next: step.put[0] }] : [];
         },
         stampOf(whoOf(request), now(), dateNow()),
+        ownDriver(),
       );
       const [saved, fulfilled] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
@@ -213,11 +215,13 @@ export function registerDeliveryRoutes(
   );
 
   /** A waiting delivery cancelled over the version read, its order freed with it in one write: by the office
-   * (`deliveries.canDelete`), or, with `own`, by its own driver who could not make it. Goods that are out
+   * (who the list of the note's "cancelled" names, else `deliveries.canDelete`), or, with `own`, by its own driver who could not make it. Goods that are out
    * leave the order `returning` (the engine's own code). */
   async function cancelling(
     request: FastifyRequest,
     body: { version: string; reason?: string },
+    asked: Asked,
+    flow: FlowConfig,
     own?: string,
   ) {
     const entry = entryOf(request);
@@ -225,7 +229,7 @@ export function registerDeliveryRoutes(
     const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
     // The request and its order are one write: it is cancelled and the order freed, or neither.
     const act = flowAct(
-      await readFlow(request.storage),
+      flow,
       [
         { kind: 'request', of: listOf('deliveries', id), pressed: id },
         { kind: 'order', of: ordersOf(linked.day) },
@@ -239,6 +243,7 @@ export function registerDeliveryRoutes(
         return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
       },
       stampOf(whoOf(request), now(), dateNow()),
+      asked,
     );
     const [saved, freed] = await changeAll(request, act.parts, act.fresh);
     entry.flowed(act.flowed());
@@ -247,8 +252,16 @@ export function registerDeliveryRoutes(
 
   app.post(
     deliveryRoutes.cancel(':id'),
-    guarded(right('deliveries.canDelete'), { audit: 'delivery.cancel', target: ':id' }),
-    (request) => cancelling(request, parse(cancelRequestSchema, request.body)),
+    guarded(step('deliveries.canDelete', 'deliveries.canView'), {
+      audit: 'delivery.cancel',
+      target: ':id',
+    }),
+    async (request) => {
+      const body = parse(cancelRequestSchema, request.body);
+      const rules = await readFlowAndPresses(request.storage);
+      const asked = mustPress(whoOf(request), rules, { press: 'cancelNote' });
+      return await cancelling(request, body, asked, rules.flow);
+    },
   );
 
   /** The driver's own waiting delivery that could not be made: cancelled with the reason they give (never the
@@ -256,19 +269,21 @@ export function registerDeliveryRoutes(
   app.post(
     deliveryRoutes.fail(':id'),
     guarded(right('deliveries.canDeliver'), { audit: 'delivery.cancel', target: ':id' }),
-    (request) => {
+    async (request) => {
       const { driverId } = mustBeDriver(request);
-      return cancelling(request, parse(failDeliveryRequestSchema, request.body), driverId);
+      const body = parse(failDeliveryRequestSchema, request.body);
+      const flow = await readFlow(request.storage);
+      return await cancelling(request, body, ownDriver(), flow, driverId);
     },
   );
 
-  /** A delivery moved to another of the company's statuses inside its stage, by its own driver or whoever
-   * edits deliveries, over the version read: the engine says whether the company's map allows it, and what the
+  /** A delivery moved to another of the company's statuses inside its stage, by its own driver, or who the
+   * step's list names, else whoever edits deliveries, over the version read: the engine says whether the company's map allows it, and what the
    * move sets off (a rule of the company's on the order) is written with it. A move pressed again after its
    * answer was lost, the delivery already standing there, is answered as it stands. */
   app.post(
     deliveryRoutes.status(':id'),
-    guarded(right('deliveries.canDeliver', 'deliveries.canEdit'), {
+    guarded(step(['deliveries.canDeliver', 'deliveries.canEdit'], 'deliveries.canView'), {
       audit: 'delivery.status',
       target: ':id',
     }),
@@ -277,8 +292,15 @@ export function registerDeliveryRoutes(
       const body = parse(moveStatusRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
       const who = whoOf(request);
-      const { order: linked } = (await findFiled(request.storage, 'deliveries', id)).record;
-      const flow = await readFlow(request.storage);
+      const { order: linked, driver } = (await findFiled(request.storage, 'deliveries', id)).record;
+      const rules = await readFlowAndPresses(request.storage);
+      const { flow } = rules;
+      // The driver's own delivery asks no list; it asks the right the route did before there were lists.
+      const own =
+        who.employeeId === driver.id &&
+        (can(who, 'deliveries.canDeliver') || can(who, 'deliveries.canEdit'));
+      const press = { press: 'move', kind: 'request', to: body.status } as const;
+      const asked = own ? ownDriver() : mustPress(who, rules, press);
       const act = flowAct(
         flow,
         [
@@ -287,7 +309,6 @@ export function registerDeliveryRoutes(
         ],
         (lookup) => {
           const found = mustFind(lookup(listOf('deliveries', id)), id);
-          if (!mayMove('request', found.record, who)) throw forbidden();
           if (found.v !== body.version) {
             if (statusOf(FLOW_KINDS, flow, 'request', found.record) === body.status) return [];
             throw conflict(found);
@@ -295,6 +316,7 @@ export function registerDeliveryRoutes(
           return [{ kind: 'request', id, move: body.status }];
         },
         stampOf(whoOf(request), now(), dateNow()),
+        asked,
       );
       const [saved, moved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());

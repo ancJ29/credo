@@ -2,9 +2,17 @@ import type { PermissionId } from '@credo/shared';
 
 /** Who may call a route: `open` anybody, `company` anybody who names a company, `person` whoever
  * is signed in to the company, `root` the company's root, `operator` a signed-in operator, or the
- * right (or any one of the rights) a person holds, the root always. */
+ * right (or any one of the rights) a person holds, the root always; `step` a press a company's list may
+ * give to somebody else: that right, or, where the company has a list, whoever holds `sees` and is named. */
 export type Rule =
-  'open' | 'company' | 'person' | 'root' | 'operator' | PermissionId | readonly PermissionId[];
+  | 'open'
+  | 'company'
+  | 'person'
+  | 'root'
+  | 'operator'
+  | PermissionId
+  | readonly PermissionId[]
+  | { step: PermissionId | readonly PermissionId[]; sees: PermissionId };
 
 /** Every route and who may call it: one line a route, the one place a reviewer reads it. The
  * route-list test holds it to the routes the app registers, and the rights test calls each one. */
@@ -85,15 +93,15 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/products/import': 'root',
   'POST /api/orders': 'orders.canCreate',
   'PUT /api/orders/:id': 'orders.canEdit',
-  'POST /api/orders/:id/confirm': 'orders.canEdit',
-  'POST /api/orders/:id/send': 'orders.canEdit',
-  'POST /api/orders/:id/cancel': 'orders.canDelete',
-  'POST /api/orders/:id/reopen': 'orders.canEdit',
+  'POST /api/orders/:id/confirm': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/send': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/cancel': { step: 'orders.canDelete', sees: 'orders.canView' },
+  'POST /api/orders/:id/reopen': { step: 'orders.canEdit', sees: 'orders.canView' },
   'POST /api/orders/:id/urgent': 'orders.canEdit',
-  'POST /api/orders/:id/outside': 'orders.canEdit',
-  'POST /api/orders/:id/outside-done': 'orders.canEdit',
-  'POST /api/orders/:id/delivered': 'orders.canEdit',
-  'POST /api/orders/:id/status': 'orders.canEdit',
+  'POST /api/orders/:id/outside': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/outside-done': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/delivered': { step: 'orders.canEdit', sees: 'orders.canView' },
+  'POST /api/orders/:id/status': { step: 'orders.canEdit', sees: 'orders.canView' },
   'POST /api/orders/:id/received-back': 'products.canEdit',
   'PUT /api/orders/:id/correct': 'orders.canEdit',
   'POST /api/orders/:id/seen': 'orders.canView',
@@ -102,10 +110,16 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/orders/:id/payments/:paymentId/cancel': 'payments.canEdit',
   'GET /api/orders/:id/history': 'orders.canView',
   'POST /api/deliveries/:id/deliver': 'deliveries.canDeliver',
-  'POST /api/deliveries/:id/cancel': 'deliveries.canDelete',
+  'POST /api/deliveries/:id/cancel': {
+    step: 'deliveries.canDelete',
+    sees: 'deliveries.canView',
+  },
   'POST /api/deliveries/:id/fail': 'deliveries.canDeliver',
   'POST /api/deliveries/:id/seen': 'deliveries.canDeliver',
-  'POST /api/deliveries/:id/status': ['deliveries.canDeliver', 'deliveries.canEdit'],
+  'POST /api/deliveries/:id/status': {
+    step: ['deliveries.canDeliver', 'deliveries.canEdit'],
+    sees: 'deliveries.canView',
+  },
   'POST /api/deliveries/:id/day': 'orders.canEdit',
   'POST /api/deliveries/:id/photo-address': 'deliveries.canDeliver',
   'GET /api/deliveries/:id/photo': ['deliveries.canView', 'deliveries.canDeliver'],
