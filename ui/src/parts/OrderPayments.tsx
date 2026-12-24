@@ -28,7 +28,6 @@ import { Caption } from '../components/atoms/Caption';
 import { SideSwitch } from '../components/atoms/SideSwitch';
 import { Tag } from '../components/atoms/Tag';
 import { Dialog } from '../components/organisms/Dialog';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { putOrder } from '../copies';
 import { TYPE } from '../design-system/tokens';
@@ -40,6 +39,7 @@ import { seesPrices } from '../sees';
 import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { DayBox } from './DayBox';
+import { StepSays } from './StepSays';
 
 /** The tone of each payment state: red stays the urgent's and the late's. */
 const TONE = { unpaid: 'brand', partial: 'warning', paid: 'success' } as const;
@@ -189,8 +189,6 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
             left: money(left),
           });
   const payments = order.payments ?? [];
-  const { outcome } = save;
-  const cancelOutcome = cancelSave.outcome;
   return (
     <SectionCard fold plain title={t('payments.title')} line={summary}>
       <Stack gap="xs">
@@ -279,15 +277,12 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
               value={note}
               onChange={(event) => setNote(event.currentTarget.value)}
             />
-            <SaveMessage
-              outcome={outcome?.kind ?? null}
-              words={{
-                failed: t('payments.failed'),
-                forbidden: t('payments.forbidden'),
-                conflict: t('payments.conflict'),
-                reload: t('payments.reload'),
-              }}
-              onReload={() => setOpen(null)}
+            <StepSays
+              save={save}
+              failed={t('payments.failed')}
+              forbidden={t('payments.forbidden')}
+              words={{ conflict: t('payments.conflict'), reload: t('payments.reload') }}
+              onClose={() => setOpen(null)}
             />
           </Stack>
         </Dialog>
@@ -315,15 +310,12 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
               value={reason}
               onChange={(event) => setReason(event.currentTarget.value)}
             />
-            <SaveMessage
-              outcome={cancelOutcome?.kind ?? null}
-              words={{
-                failed: t('payments.cancelFailed'),
-                forbidden: t('payments.forbidden'),
-                conflict: t('payments.conflict'),
-                reload: t('payments.reload'),
-              }}
-              onReload={() => setCancelling(null)}
+            <StepSays
+              save={cancelSave}
+              failed={t('payments.cancelFailed')}
+              forbidden={t('payments.forbidden')}
+              words={{ conflict: t('payments.conflict'), reload: t('payments.reload') }}
+              onClose={() => setCancelling(null)}
             />
           </Stack>
         </Dialog>

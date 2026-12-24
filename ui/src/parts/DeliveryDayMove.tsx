@@ -1,5 +1,4 @@
 import {
-  DAY_CLOSED,
   dayCopy,
   type DeliveryDoc,
   type Language,
@@ -11,12 +10,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import { putDelivery, putDoc } from '../copies';
 import { shownDay } from '../day';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { MovePanel } from './OrderParts';
+import { StepSays } from './StepSays';
 
 /**
  * The change of a waiting delivery's day, on its own page and on its order's: `box` is the day's card with its press,
@@ -62,7 +61,6 @@ export function useDayMove(
       />
     );
   };
-  const { outcome } = moving;
   return {
     box: box(),
     says: (
@@ -72,19 +70,11 @@ export function useDayMove(
             {t('orders.dayMoved', { day: shownDay(movedTo, language) })}
           </FormMessage>
         )}
-        <SaveMessage
-          outcome={outcome?.kind ?? null}
-          words={{
-            failed: t(moving.detail === DAY_CLOSED ? 'orders.moveClosed' : 'orders.moveFailed'),
-            forbidden: t('orders.moveForbidden'),
-            conflict: t('orders.conflict'),
-            reload: t('orders.showTheirs'),
-          }}
-          onReload={() => {
-            if (outcome?.kind !== 'conflict' || !outcome.current) return;
-            moving.clear();
-            onTheirs(outcome.current);
-          }}
+        <StepSays
+          save={moving}
+          failed={t('orders.moveFailed')}
+          forbidden={t('orders.moveForbidden')}
+          onTheirs={onTheirs}
         />
       </>
     ),

@@ -19,9 +19,7 @@ import { newId } from '../ids';
 import type { RowAct, RowTake } from '../components/molecules/MoveRow';
 import { BottomBar } from '../components/organisms/BottomBar';
 import { Dialog } from '../components/organisms/Dialog';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
-import { failedWords } from '../failedWords';
 import {
   nextMoveFor,
   useFlow,
@@ -56,6 +54,7 @@ import {
   type SendPlace,
   useSendBoxes,
 } from './OrderParts';
+import { StepSays } from './StepSays';
 
 /** What the page tells after a step that went through. */
 export type Done = 'given' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened';
@@ -175,33 +174,6 @@ export function useConfirmsAlone(page: PageProps): boolean {
 }
 
 export type Steps = ReturnType<typeof useSteps>;
-
-/** What a step left, over its button: failed (a deleted record named), not allowed, or over someone else's newer
- * order, which its press shows. */
-function StepSays({
-  outcome,
-  forbidden,
-  onTheirs,
-}: {
-  outcome: Outcome<OrderDoc>;
-  forbidden: string;
-  onTheirs: (current: OrderDoc) => void;
-}) {
-  const { t } = useTranslation();
-  const detail = outcome?.kind === 'failed' ? outcome.detail : null;
-  return (
-    <SaveMessage
-      outcome={outcome?.kind ?? null}
-      words={{
-        failed: failedWords(t, t('orders.stepFailed'), detail),
-        forbidden,
-        conflict: t('orders.conflict'),
-        reload: t('orders.showTheirs'),
-      }}
-      onReload={() => outcome?.kind === 'conflict' && onTheirs(outcome.current!)}
-    />
-  );
-}
 
 /** The act that takes a confirmed order back to draft, for the page's "⋯" menu (its press is `reopenPressed` of `OrderStatusRow`, whose confirm window it opens); none where it may not be offered. */
 export function useReopenAct(
@@ -424,7 +396,8 @@ export function OrderStatusRow({
           {take.word}
         </ActionButton>
         <StepSays
-          outcome={steps.cancelling.outcome}
+          save={steps.cancelling}
+          failed={t('orders.stepFailed')}
           forbidden={t('orders.cancelOrderForbidden')}
           onTheirs={onTheirs}
         />
@@ -444,7 +417,8 @@ export function OrderStatusRow({
         below={
           <>
             <StepSays
-              outcome={said.outcome}
+              save={said}
+              failed={t('orders.stepFailed')}
               forbidden={t('orders.cancelOrderForbidden')}
               onTheirs={onTheirs}
             />
@@ -584,7 +558,12 @@ function SendDialog({
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         <SendForm {...boxes} />
       </Loaded>
-      <StepSays outcome={outcome} forbidden={t('orders.sendForbidden')} onTheirs={onTheirs} />
+      <StepSays
+        save={{ outcome }}
+        failed={t('orders.stepFailed')}
+        forbidden={t('orders.sendForbidden')}
+        onTheirs={onTheirs}
+      />
     </Dialog>
   );
 }

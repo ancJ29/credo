@@ -13,7 +13,6 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { seesPrices } from '../sees';
@@ -24,6 +23,7 @@ import { rowInHand } from './orderFormState';
 import { QuantityBox } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
 import { type Pickable, RecordPicker } from './RecordPicker';
+import { StepSays } from './StepSays';
 
 /** A line the correction holds: the product and the quantity as typed. */
 type Row = { productId: string; text: string };
@@ -157,17 +157,12 @@ export function OrderCorrect({
       )
       .then((done) => done && onDone(done.doc));
   };
-  const { outcome } = save;
   const says = (
-    <SaveMessage
-      outcome={outcome?.kind ?? null}
-      words={{
-        failed: t('orders.correctFailed'),
-        forbidden: t('orders.correctForbidden'),
-        conflict: t('orders.conflict'),
-        reload: t('orders.showTheirs'),
-      }}
-      onReload={() => outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)}
+    <StepSays
+      save={save}
+      failed={t('orders.correctFailed')}
+      forbidden={t('orders.correctForbidden')}
+      onTheirs={onTheirs}
     />
   );
   if (!open) {
