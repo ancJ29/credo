@@ -153,17 +153,22 @@ export function DataTable({
                 </Table.Tr>
               )}
               <Table.Tr {...(ground !== undefined ? { bg: ground } : {})}>
-                {cells.map((cell, index) => (
-                  <Table.Td
-                    key={ids[index]}
-                    ta={side(index)}
-                    className={stickyFirst && index === 0 ? classes.first : undefined}
-                    style={columns[index].give ? GIVING : line(index)}
-                    title={columns[index].give && typeof cell === 'string' ? cell : undefined}
-                  >
-                    {cell}
-                  </Table.Td>
-                ))}
+                {cells.map((cell, index) => {
+                  const { give, whole } = columns[index];
+                  // Only a long text is cut: a drawn part (a badge) and a value of a fixed form stay whole, the column never narrower than they are.
+                  const cut = give && !whole && typeof cell === 'string';
+                  return (
+                    <Table.Td
+                      key={ids[index]}
+                      ta={side(index)}
+                      className={stickyFirst && index === 0 ? classes.first : undefined}
+                      style={cut ? GIVING : give ? ONE_LINE : line(index)}
+                      title={give && typeof cell === 'string' ? cell : undefined}
+                    >
+                      {cell}
+                    </Table.Td>
+                  );
+                })}
               </Table.Tr>
             </Fragment>
           ))}
@@ -196,8 +201,10 @@ export type Column = {
   width?: number;
   /** The least the column may be drawn or resized to, in px, in place of the one its heading gives. */
   least?: number;
-  /** The column gives way where the table is short of room: its heading may wrap (its control staying with the last word) and a value too long for it is cut with an ellipsis, its whole text on hover. */
+  /** The column gives way where the table is short of room: its heading may wrap (its control staying with the last word) and a text too long for it is cut with an ellipsis, its whole text on hover; a cell that is a drawn part (a badge) is never cut. */
   give?: boolean;
+  /** The column's values are of a fixed form (a day, a phone): never cut, in a giving column too. */
+  whole?: boolean;
   /** The heading is said to a reader alone, the column holding only a mark or an icon (a cross to take a line away): its place is the cell's own width. */
   silent?: boolean;
   /** The column is never drawn narrower than its start width until a person drags it (its least still bounds the drag), so a table of many such columns scrolls in its frame instead of squeezing them. */

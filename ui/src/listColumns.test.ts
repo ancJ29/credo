@@ -79,7 +79,7 @@ describe('a list’s columns as data', () => {
       { ...column('c', 'two', false), give: true, fit: 140 },
     ];
     expect(sizedColumns(mixed.slice(0, 2))).toEqual([
-      { key: 'a', label: 'A', width: 100, least: 80, give: true, oneLine: undefined },
+      { key: 'a', label: 'A', width: 100, least: 80, give: true, oneLine: undefined, whole: true },
       { key: 'b', label: 'B', width: 100, least: undefined, give: undefined, oneLine: true },
     ]);
     expect(sizedColumns(mixed)).toEqual([
