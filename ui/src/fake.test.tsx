@@ -91,6 +91,7 @@ import {
   staffSwitchesReplySchema,
   clientFlowReplySchema,
   pressesDocSchema,
+  settingsFileOf,
   clientSettingsShownReplySchema,
   DEFAULT_FLOW,
   clientSignInMethodsReplySchema,
@@ -9185,6 +9186,53 @@ describe('the fake refuses what the server refuses', () => {
     expect((await docsIn(api, 'customers'))[0]).toEqual(customer);
     expect((await docsIn(api, 'products'))[0]).toEqual(product);
     expect((await personOf(api, hung.id)).employee.name).toBe(person.employee.name);
+  });
+});
+
+describe('a company made from a group’s file in the fake', () => {
+  const SHOWN_ALL = { ...STARTING_SHOWN, flow: true };
+  const api = () =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: null,
+      storage: memory(),
+    });
+  const file = settingsFileOf(
+    {
+      settings: { ...DEMO_CONFIG, colour: '#2f7d6d' },
+      shown: SHOWN_ALL,
+      signInMethods: { code: true, email: true, qr: false, passkey: false },
+      staffSwitches: DEMO_STAFF_SWITCHES,
+      flow: DEMO_OWN_STATUSES,
+    },
+    DEMO_CODE,
+  );
+
+  it('starts with the parts the fake keeps by company', async () => {
+    const fake = api();
+
+    expect((await fake.makeClient('tu-tep', 'Hoa Sen', 'Hoa', undefined, file)).kind).toBe('made');
+
+    expect((await fake.getClientSettings('tu-tep')).config).toMatchObject({
+      name: 'Hoa Sen',
+      colour: '#2f7d6d',
+    });
+    expect((await fake.getClientSignInMethods('tu-tep')).methods.email).toBe(true);
+    expect((await fake.getStaffSwitches('tu-tep')).switches).toEqual(DEMO_STAFF_SWITCHES);
+    expect((await fake.getFlow('tu-tep')).flow).toEqual(DEMO_OWN_STATUSES);
+    expect((await fake.getSettingsShown('tu-tep')).shown).toEqual(SHOWN_ALL);
+  });
+
+  it('a file with no part leaves the start as it is, and one refused makes nothing', async () => {
+    const fake = api();
+
+    await fake.makeClient('plain', 'Plain', 'Hoa', undefined, settingsFileOf({}, DEMO_CODE));
+    expect((await fake.getFlow('plain')).version).toBeNull();
+
+    await expect(fake.makeClient('bad', 'Bad', 'Hoa', undefined, '{')).rejects.toMatchObject({
+      status: 400,
+    });
+    expect((await fake.listClients()).map(({ code }) => code)).not.toContain('bad');
   });
 });
 

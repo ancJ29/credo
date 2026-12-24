@@ -291,6 +291,8 @@ import {
   type Presses,
   type PressesDoc,
   pressesDocSchema,
+  readCompanyFile,
+  type CompanyFile,
   pressesSentTo,
   savePressesRequestSchema,
   stepsOf,
@@ -1228,6 +1230,21 @@ export function createFakeApi({
       version: 'v1',
       pictures: docNow().pictures,
     });
+  /** What a company made from a group's file starts with, of the parts the fake keeps by company. */
+  const keepFile = (code: string, file: CompanyFile) => {
+    const held = settingsOf(code);
+    otherSettings.set(code, { ...held, config: { ...held.config, ...file.settings } });
+    if (file.signInMethods) keepMethods(code, file.signInMethods);
+    const parts = [
+      [SHOWN_KEY, { shown: { ...shownOf(code).shown, ...file.shown } }],
+      [SWITCHES_KEY, file.staffSwitches && { switches: file.staffSwitches }],
+      [FLOW_KEY, file.flow && { flow: file.flow }],
+    ] as const;
+    for (const [key, part] of parts) {
+      if (part)
+        storage.setItem(`${key}.${code}`, JSON.stringify({ ...part, version: newVersion() }));
+    }
+  };
   /** A client's settings as the operator reads them: the demo company's own are the ones its app wears; another client's are credo's start, under its name, until a save. */
   const settingsOf = (code: string): ConfigDoc => {
     const client = clients.get(code);
@@ -5013,16 +5030,19 @@ export function createFakeApi({
         }));
       }),
 
-    makeClient: (code, name, _ownerName, box) =>
+    makeClient: (code, name, _ownerName, box, file) =>
       call(
         'makeClient',
         () => {
           if (clients.has(code)) return { kind: 'taken' as const };
+          const read = file === undefined ? null : readCompanyFile(file);
+          if (read?.kind === 'refused') throw new ApiError(400, true);
           if (box !== undefined && box !== HOME_BOX) boxOf.set(code, box);
           clients.set(code, { code, name, madeAt: stamp(), link: clientLinkPath(code) });
           keepMethods(code, STARTING_SIGN_IN_METHODS);
           keepShown(code);
           keepStarting(code, name);
+          if (read) keepFile(code, read.company);
           return {
             kind: 'made' as const,
             client: {

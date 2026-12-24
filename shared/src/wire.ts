@@ -523,6 +523,8 @@ export const createClientRequestSchema = z.strictObject({
   ownerName: nameSchema,
   /** The box the company's records sit on; absent is the home box. */
   box: boxNameSchema.optional(),
+  /** The text of a group's settings file the company starts from, read by `readCompanyFile`, which bounds it. */
+  file: z.string().optional(),
 });
 export type CreateClientRequest = z.infer<typeof createClientRequestSchema>;
 

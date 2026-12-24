@@ -3,18 +3,22 @@ import {
   createClientRequestSchema,
   HOME_BOX,
   normaliseClientCode,
+  readCompanyFile,
+  type CompanyFileRead,
 } from '@credo/shared';
-import { Stack, TextInput } from '@mantine/core';
+import { FileInput, Stack, Text, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoxChoice } from './BoxChoice';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { CopyText } from '../components/molecules/CopyText';
 import { Panel } from '../components/organisms/Panel';
-import { WIDTHS } from '../design-system/tokens';
+import { chosenText } from '../chosenFile';
+import { TYPE, WIDTHS } from '../design-system/tokens';
 import { PageShell } from './PageShell';
+import { problemLine } from './SettingsFile';
 
 type Props = {
   /** Idle, waiting on the service, the last attempt failed, or the code was already taken. */
@@ -23,17 +27,43 @@ type Props = {
   boxes?: BoxItem[];
   /** The address a company signs itself up at, under the form with a press that copies it; none, no row. */
   signUpLink?: string;
-  /** The box is given only when it is not the home box, so a form with no choice sends none. */
-  onSubmit: (code: string, name: string, ownerName: string, box?: string) => void;
+  /** The box is given only when it is not the home box, and the file's text only when one was chosen, so a
+   * form with no choice sends neither. */
+  onSubmit: (code: string, name: string, ownerName: string, box?: string, file?: string) => void;
 };
 
-/** The operator's form: a code, the company's name and its owner's full name, and nothing else a client needs to start. */
+type Problems = Extract<CompanyFileRead, { kind: 'refused' }>['problems'];
+/** The group's file chosen: still being read, refused with why, or read, with the text to send. */
+type Group =
+  { kind: 'reading' } | { kind: 'refused'; problems: Problems } | { kind: 'read'; text: string };
+
+/** A chosen file read at once, by the function the back end reads it by again. */
+async function readGroup(file: File): Promise<Group> {
+  const chosen = await chosenText(file);
+  if (chosen.kind === 'refused') return chosen;
+  const read = readCompanyFile(chosen.text);
+  return read.kind === 'refused' ? read : { kind: 'read', text: chosen.text };
+}
+
+/** The operator's form: a code, the company's name and its owner's full name, and nothing else a client needs to start. A group's settings file may be picked for it to start from; one refused is told, and nothing is made while it stays. */
 export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
   const { t } = useTranslation();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [box, setBox] = useState(HOME_BOX);
+  const [group, setGroup] = useState<Group | null>(null);
+  /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
+  const chosenLast = useRef<File | null>(null);
+  const choose = (file: File | null) => {
+    chosenLast.current = file;
+    setGroup(file && { kind: 'reading' });
+    if (file) {
+      void readGroup(file).then((read) => {
+        if (chosenLast.current === file) setGroup(read);
+      });
+    }
+  };
 
   /** Which fields the last submit found wrong, by the same schema the BFF parses with. */
   const [wrong, setWrong] = useState<{ code: boolean; name: boolean; ownerName: boolean }>({
@@ -56,9 +86,10 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
       name: fields.has('name'),
       ownerName: fields.has('ownerName'),
     });
-    if (!checked.success) return;
+    if (!checked.success || (group && group.kind !== 'read')) return;
     const { code: made, name: named, ownerName: owner, box: chosen } = checked.data;
-    if (chosen === undefined) onSubmit(made, named, owner);
+    if (group) onSubmit(made, named, owner, chosen, group.text);
+    else if (chosen === undefined) onSubmit(made, named, owner);
     else onSubmit(made, named, owner, chosen);
   };
 
@@ -103,6 +134,28 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
               {boxes.length > 1 && (
                 <BoxChoice label={t('operator.box')} boxes={boxes} value={box} onChange={setBox} />
               )}
+              <Stack gap="xs">
+                <FileInput
+                  accept=".json,application/json"
+                  clearable
+                  label={t('operator.groupFile')}
+                  fileInputProps={{ 'aria-label': t('operator.groupFile') }}
+                  placeholder={t('import.pickFile')}
+                  onChange={choose}
+                />
+                {group?.kind === 'read' && (
+                  <Text {...TYPE.caption}>{t('operator.groupFileNoPictures')}</Text>
+                )}
+                {group?.kind === 'refused' && (
+                  <FormMessage kind="error" title={t('settings.file.problems')}>
+                    <Stack gap={0}>
+                      {group.problems.map((problem, at) => (
+                        <span key={at}>{problemLine(t, problem)}</span>
+                      ))}
+                    </Stack>
+                  </FormMessage>
+                )}
+              </Stack>
               <ActionRow>
                 <ActionButton meaning="other" to="/operator/clients">
                   {t('parts.cancel')}

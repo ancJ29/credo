@@ -353,6 +353,8 @@ export const vi: Dictionary = {
     codeHint:
       '3–32 ký tự: chữ thường, số, dấu gạch ngang, bắt đầu bằng chữ cái. Không đổi được sau.',
     companyName: 'Tên công ty',
+    groupFile: 'Tệp mặc định của nhóm',
+    groupFileNoPictures: 'Không gồm hình ảnh.',
     ownerName: 'Họ và tên quản trị công ty',
     make: 'Tạo công ty',
     box: 'Máy chủ lưu trữ',

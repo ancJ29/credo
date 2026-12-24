@@ -352,6 +352,8 @@ export const en = {
     codeHint:
       '3–32 characters: lowercase letters, numbers, hyphens, starting with a letter. Cannot be changed later.',
     companyName: 'Company name',
+    groupFile: "Group's default file",
+    groupFileNoPictures: 'No pictures are taken.',
     ownerName: "Company admin's full name",
     make: 'Create client',
     box: 'Server host',

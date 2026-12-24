@@ -10,7 +10,6 @@ import {
   picturesAgainst,
   picturesOf,
   readSettingsFile,
-  SETTINGS_FILE_MAX_BYTES,
   settingsAfterFile,
   STAFF_PARTS,
   staffPartsOf,
@@ -33,6 +32,7 @@ import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { companyAddress } from '../companyGroups';
 import { ApiError, type Api } from '../api';
+import { chosenText } from '../chosenFile';
 import { type ClientFormProps, useLoad } from '../page';
 import {
   changedItems,
@@ -252,18 +252,10 @@ async function savePart(
   );
 }
 
-/** A chosen file read at once: refused unread when it is over the bound, a decode that fails (not UTF-8) read as text that is not JSON, else the file's text read. (Never `FileReader`: the walks page's jsdom refuses it for a file of another realm.) */
+/** A chosen file read at once. */
 async function readChosen(file: File): Promise<ChosenRead> {
-  if (file.size > SETTINGS_FILE_MAX_BYTES) {
-    return { kind: 'refused', problems: [{ kind: 'tooBig' }] };
-  }
-  let text: string;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-  } catch {
-    return { kind: 'refused', problems: [{ kind: 'not-json' }] };
-  }
-  return readSettingsFile(text);
+  const chosen = await chosenText(file);
+  return chosen.kind === 'refused' ? chosen : readSettingsFile(chosen.text);
 }
 
 /** The file read, without the pictures copied from it: each is at a version of its own here, never its source's, so the compare would name it again. */

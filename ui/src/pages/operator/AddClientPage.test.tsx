@@ -1,3 +1,4 @@
+import { settingsFileOf } from '@credo/shared';
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,6 +54,29 @@ describe('AddClientPage', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('a group’s file picked goes with the create, the box left as it was', async () => {
+    const makeClient = vi.fn<Api['makeClient']>(() =>
+      Promise.resolve({ kind: 'made', client: made }),
+    );
+    page(makeClient);
+    const text = settingsFileOf({ departments: [] }, 'mau');
+
+    await user.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File([text], 'mau.json', { type: 'application/json' }),
+    );
+    await screen.findByText(words.operator.groupFileNoPictures);
+    await fillAndMake();
+
+    expect(makeClient).toHaveBeenCalledExactlyOnceWith(
+      'minh-phat',
+      'Minh Phát',
+      'Nguyễn Thị Hoa',
+      undefined,
+      text,
+    );
   });
 
   it('Added: the link, the root’s name and the first password are shown once, then the operator adds another and the password is gone', async () => {

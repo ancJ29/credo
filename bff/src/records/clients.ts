@@ -5,7 +5,11 @@ import {
   clientLinkPath,
   CStorageError,
   baseSetup,
+  type CompanyFile,
   DEFAULT_NUMBERING,
+  mergePresses,
+  savedColourSlots,
+  type StoredStaffSetup,
   employeeSchema,
   EVERY_SIGN_IN_METHOD,
   HOME_BOX,
@@ -110,7 +114,23 @@ type NewClient = {
    * give her, the data set, the demo and the terminal's making none, which leaves a root with no
    * person. `phone` is her number, kept only where it is a real one. */
   owner?: { name: string; phone?: string };
+  /** A group's settings file the company starts from, laid over what it starts with without one. */
+  file?: CompanyFile;
 };
+
+/** The staff setup of a company made from a file: its departments and positions with ids and colours made
+ * here, over the new company's common layer, with its own fields and numbering. */
+function setupOfFile({ departments, positions, customFields, numbering }: CompanyFile['staff']) {
+  const made = <T extends object>(unit: T) => ({ ...unit, id: newId() });
+  return {
+    departments: savedColourSlots(departments.map(made), []),
+    positions: positions.map(made),
+    ...(customFields ? { customFields } : {}),
+    ...(numbering ? { numbering } : {}),
+    base: baseSetup().base,
+    extra: {},
+  } as StoredStaffSetup;
+}
 
 /** What a new company starts with, however it is made: by the operator's create or by a sign-up's approval. */
 export const STARTING_COMPANY = {
@@ -141,6 +161,7 @@ async function writeClient(
     switches = NO_SWITCHES,
     ownerPhone,
     owner,
+    file,
   }: NewClient,
   rootHash: () => Promise<string>,
   ownRequest: boolean,
@@ -151,12 +172,13 @@ async function writeClient(
   const id = newId();
   const keys = recordKeys.tenant(id);
   const company = tenantStorage(box?.storage ?? storage, id);
-  const config = startingConfig(name, settings);
+  const config = startingConfig(name, { ...settings, ...file?.settings });
+  const staff = file ? setupOfFile(file.staff) : base ? baseSetup() : null;
   // The owner is the first person: her number is the first the code's numbering gives.
   const person = owner
     ? employeeSchema.parse({
         id: newId(),
-        code: nextCode(DEFAULT_NUMBERING, []),
+        code: nextCode(staff?.numbering ?? DEFAULT_NUMBERING, []),
         name: owner.name,
         department: null,
         position: null,
@@ -178,12 +200,18 @@ async function writeClient(
     keys.settings,
     newSettings({
       config,
-      'signin-methods': methods,
-      'staff-switches': switches,
-      ...(shown ? { 'settings-shown': shown } : {}),
-      ...(base ? { 'staff-setup': baseSetup() } : {}),
+      'signin-methods': file?.signInMethods ?? methods,
+      'staff-switches': file?.staffSwitches ?? switches,
+      ...(shown ? { 'settings-shown': { ...shown, ...file?.shown } } : {}),
+      ...(staff ? { 'staff-setup': staff } : {}),
       // The first setup is asked of the owner of a company made so, never of the data set's or the terminal's.
       ...(firstSetup ? { 'first-setup': { made: { state: 'open' as const }, quiet: [] } } : {}),
+      ...(file?.customerFields ? { 'customer-setup': { customFields: file.customerFields } } : {}),
+      ...(file?.productFields ? { 'product-setup': { customFields: file.productFields } } : {}),
+      ...(file?.flow ? { flow: file.flow } : {}),
+      ...(staff && file?.presses
+        ? { presses: mergePresses(file.presses, {}, staff.departments) }
+        : {}),
     }),
   );
   // Her person, then the root's with the link: she signs in by the root's record, and no sign-in is

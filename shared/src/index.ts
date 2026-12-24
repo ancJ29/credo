@@ -40,6 +40,7 @@ export * from './schema-forms';
 export * from './search';
 export * from './settings-shown';
 export * from './settingsFile';
+export * from './company-file';
 export * from './sign-in-methods';
 export * from './signins';
 export * from './signups';

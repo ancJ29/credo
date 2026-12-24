@@ -540,6 +540,15 @@ describe('the API client', () => {
     expect(calls[1]?.init.method).toBe('PUT');
   });
 
+  it('a create carries a group’s file in its body', async () => {
+    const made = { link: '/login?client-code=minh-phat', rootName: 'root', password: 'x' };
+    const { calls, api } = fake(json(made, 201));
+
+    await api.makeClient('minh-phat', 'A', 'B', undefined, '{}');
+
+    expect(calls[0]?.init.body).toBe('{"code":"minh-phat","name":"A","ownerName":"B","file":"{}"}');
+  });
+
   it('A client’s statuses and rules are read and saved with the operator’s handle and no client code; a 409 is a result holding the config as now, and a refusal or a wrong shape is an error', async () => {
     const tag = demoId(99);
     const { calls, api } = fake(

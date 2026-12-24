@@ -1033,8 +1033,16 @@ export function createApi({
       name: string,
       ownerName: string,
       box?: string,
+      file?: string,
     ): Promise<MakeResult> {
-      const body = box === undefined ? { code, name, ownerName } : { code, name, ownerName, box };
+      // a box or a file not chosen is no key of the body
+      const body = {
+        code,
+        name,
+        ownerName,
+        ...(box === undefined ? {} : { box }),
+        ...(file === undefined ? {} : { file }),
+      };
       const response = await send('POST', ROUTES.operatorClients, body, 'operator');
       if (response.status === 409) return { kind: 'taken' };
       if (!response.ok) throw new ApiError(response.status);

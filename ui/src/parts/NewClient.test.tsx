@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { SETTINGS_FILE_MAX_BYTES, settingsFileOf } from '@credo/shared';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -15,6 +16,8 @@ const widest = (from: HTMLElement) =>
 const words = DICTIONARIES.en.operator;
 /** A label that carries a star is found by its word inside it, as the dictionary spells it. */
 const labelled = (word: string) => new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+const fileBox = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
 
 describe('NewClient', () => {
   it('has a way back to the list above its title', () => {
@@ -152,5 +155,72 @@ describe('NewClient', () => {
       screen.getByLabelText(labelled(words.companyName)).getAttribute('aria-invalid'),
     ).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('a group’s file read is sent with the form, said without pictures, and dropped when cleared', async () => {
+    const onSubmit = vi.fn();
+    draw(<NewClient status="idle" onSubmit={onSubmit} />);
+    const text = settingsFileOf({ departments: [] }, 'mau');
+    const make = () => userEvent.click(screen.getByRole('button', { name: words.make }));
+
+    await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
+    await user.upload(fileBox(), new File([text], 'mau.json', { type: 'application/json' }));
+    expect(await screen.findByText(words.groupFileNoPictures)).toBeTruthy();
+    await make();
+
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      'minh-phat',
+      'Minh Phát',
+      'Nguyễn Thị Hoa',
+      undefined,
+      text,
+    );
+
+    fireEvent.change(fileBox(), { target: { files: [] } });
+    await make();
+
+    expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
+  });
+
+  it('a group’s file refused is told at once, and nothing is sent while it stays', async () => {
+    const onSubmit = vi.fn();
+    draw(<NewClient status="idle" onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText(labelled(words.code)), 'minh-phat');
+    await user.type(screen.getByLabelText(labelled(words.companyName)), 'Minh Phát');
+    await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
+    const file = DICTIONARIES.en.settings.file;
+
+    for (const [text, said] of [
+      ['{', file.notJson],
+      [
+        settingsFileOf({ presses: { 'order/cancelled': ['Kho'] } }, 'mau'),
+        file.pressDepartment.replace('{{name}}', 'Kho').replace('{{step}}', 'order/cancelled'),
+      ],
+    ]) {
+      await user.upload(fileBox(), new File([text], 'mau.json', { type: 'application/json' }));
+      expect(await screen.findByText(said)).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: words.make }));
+    }
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('a file over the bound is refused unread, and a read overtaken by another choice is dropped', async () => {
+    const onSubmit = vi.fn();
+    draw(<NewClient status="idle" onSubmit={onSubmit} />);
+    const chosen = (text: string) =>
+      fireEvent.change(fileBox(), { target: { files: [new File([text], 'mau.json')] } });
+
+    chosen('x'.repeat(SETTINGS_FILE_MAX_BYTES + 1));
+    expect(
+      await screen.findByText(DICTIONARIES.en.settings.file.tooBig.replace('{{max}}', '256')),
+    ).toBeTruthy();
+
+    chosen('{');
+    chosen(settingsFileOf({}, 'mau'));
+    expect(await screen.findByText(words.groupFileNoPictures)).toBeTruthy();
+    expect(screen.queryByText(DICTIONARIES.en.settings.file.notJson)).toBeNull();
   });
 });

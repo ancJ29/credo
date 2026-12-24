@@ -162,7 +162,10 @@ function itemName(t: TFunction, part: FilePart, item: string): string {
 }
 
 /** One problem as a line of words, naming its part and item. */
-function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBig' }): string {
+export function problemLine(
+  t: TFunction,
+  problem: SettingsFileProblem | { kind: 'tooBig' },
+): string {
   switch (problem.kind) {
     case 'tooBig':
       return t('settings.file.tooBig', { max: SETTINGS_FILE_MAX_BYTES / 1024 });
@@ -377,7 +380,7 @@ export function changedItems(
       return sameValue(config.flow, file.flow) ? [] : [{ part, item: 'flow' }];
     }
     if (part === 'presses') {
-      return Object.entries(file.presses ?? {})
+      return Object.entries(held as NonNullable<ClientConfiguration['presses']>)
         .filter(([step, listed]) => !sameValue(config.presses?.[step], listed))
         .map(([step]) => ({ part, item: step }));
     }
