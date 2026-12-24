@@ -201,7 +201,6 @@ export function OrdersPage(page: PageProps) {
   const pager = found.length > 0 && narrowing.pager(found.length, at);
   const from = addDays(today, 1 - weeksRead * ORDER_LIST_DAYS);
 
-  /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
   /** An order's customer cell: the name, with "Khách lẻ" beside it for a walk-in buyer. */
   const customerCell = (order: Order) =>
     isWalkIn(order.customer) ? (
@@ -212,6 +211,7 @@ export function OrdersPage(page: PageProps) {
     ) : (
       order.customer.name
     );
+  /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
   const marked = (order: Order) => (
     <StatusMarked
       status={order.state}

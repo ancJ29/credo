@@ -50,7 +50,7 @@ import {
   ALL_SHOWN,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { deliveriesAddress } from '../pages/client/DeliveriesPage';
+import { deliveriesAddress } from '../parts/DayDeliveries';
 import { MOST_DAYS } from '../copies';
 import { lineParts } from '../lineParts';
 import { DaysBox } from '../parts/DaysBox';
