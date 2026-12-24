@@ -225,6 +225,10 @@ describe('a driver’s day opened', () => {
 
     openApp(`/deliveries/${DEMO_TODAY}/drivers/${demoId(999)}`, { as: LAN });
     expect(await screen.findByText(words.reconcile.noRequests)).toBeTruthy();
+    // the way back to the day's list, the only one a phone has here
+    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
+      deliveriesAddress(DEMO_TODAY),
+    );
   });
 });
 

@@ -42,6 +42,7 @@ import {
 } from '../../parts/DayClose';
 import { deliveriesAddress, deliveryPath } from '../../parts/DayDeliveries';
 import { MadeDays } from '../../parts/MadeDays';
+import { NotThere } from '../../parts/NotThere';
 import { PageShell } from '../../parts/PageShell';
 import { useStatusWords } from '../../flow';
 
@@ -240,7 +241,12 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
       {driver === undefined ? (
         <>
           <MadeDays {...made.line} />
-          {made.whole && <Placeholder>{t('reconcile.noRequests')}</Placeholder>}
+          {/* A record's address has no app bar on a phone: the way back is the page's own. */}
+          {made.whole && (
+            <NotThere back={{ href: back, children: t('reconcile.back') }}>
+              {t('reconcile.noRequests')}
+            </NotThere>
+          )}
         </>
       ) : (
         <PageShell
