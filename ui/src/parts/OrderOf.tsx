@@ -40,7 +40,7 @@ import { NoteMark } from '../components/atoms/NoteMark';
 import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { textIn } from '../listSheet';
-import { useStatusWords } from '../flow';
+import { useStateWord, useStatusWords } from '../flow';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
@@ -126,10 +126,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const client = useQueryClient();
   const copy = useOrder(page, id);
   const { doc } = copy;
-  const [done, setDone] = useState<Done | null>(null);
+  // What a step left, with the order as the step left it: its message names the status reached then.
+  const [done, setDone] = useState<{ what: Done; record: OrderDoc['record'] } | null>(null);
   const editor = can(page.user, 'orders.canEdit');
   const canceller = can(page.user, 'orders.canDelete');
   const words = useStatusWords(page);
+  const stateWord = useStateWord();
   const turns = useTurns(page, words.flow);
   const today = page.today();
   const held = doc ? heldDays(doc.record, today) : null;
@@ -173,7 +175,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     record.clear();
     putOrder(client, saved);
     setAsking(null);
-    setDone(what);
+    setDone({ what, record: saved.record });
   };
   // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
   // since the card or dialog that shows it is drawn by the window's width, which can change under a
@@ -462,7 +464,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             <CopyFailed failed={copy.checkFailed} />
             {done && (
               <FormMessage kind="success">
-                {t(`orders.done.${done}`, { number: doc.record.request?.number })}
+                {t(`orders.done.${done.what}`, {
+                  number: doc.record.request?.number,
+                  step: words.of('order', done.record) ?? stateWord(done.record.state),
+                })}
               </FormMessage>
             )}
             {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}

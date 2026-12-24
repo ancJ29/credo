@@ -339,7 +339,9 @@ async function walk(page: Page, language: Language, width: number) {
   /** A draft confirmed on its page, as a company that sets nothing does: one press, with no driver and no day. */
   const confirmAlone = async () => {
     await press(confirmAct);
-    await expect(page.getByRole('status')).toContainText(words.orders.done.confirmedAlone);
+    await expect(page.getByRole('status')).toContainText(
+      words.orders.done.confirmedAlone.replace('{{step}}', statusOf('confirmed')),
+    );
   };
   const listed = async (opening: Opening = { path: '/orders' }) => {
     const office = await open(page, language, opening);
@@ -387,7 +389,7 @@ async function walk(page: Page, language: Language, width: number) {
     .getByRole('button', { name: words.orders.confirmSubmit, exact: true })
     .click();
   await expect(page.getByRole('status')).toContainText(
-    words.orders.done.sent.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
+    words.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
   );
   await at('orders-4-confirmed');
 

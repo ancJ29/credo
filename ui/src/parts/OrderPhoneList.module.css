@@ -119,6 +119,11 @@
   white-space: nowrap;
 }
 
+.payment {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .more {
   width: 100%;
   border: 0;

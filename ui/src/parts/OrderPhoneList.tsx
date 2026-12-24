@@ -54,13 +54,14 @@ export function OrderChips({
   );
 }
 
-/** One order's row: where it opens, the customer (whole, wrapping), the grey line under it as its parts (it breaks between them, never inside one), the total (none where the person sees no prices) and the status badge with its marks. */
+/** One order's row: where it opens, the customer (whole, wrapping), the grey line under it as its parts (it breaks between them, never inside one), the total (none where the person sees no prices), the payment words on a line of their own under it (none where there is nothing to ask) and the status badge with its marks. */
 export type OrderRow = {
   key: string;
   to: string;
   name: string;
   line: string[];
   total?: string | undefined;
+  payment?: string | undefined;
   badge: ReactNode;
   /** An order marked urgent and not finished: its row on the red ground. */
   urgent?: boolean;
@@ -88,7 +89,7 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
           <Text component="h3" className={classes.head} size="xs" fw={WEIGHTS.emphasis}>
             {title}
           </Text>
-          {rows.map(({ key: row, to, name, line, total, badge, urgent }) => (
+          {rows.map(({ key: row, to, name, line, total, payment, badge, urgent }) => (
             <Link
               key={row}
               to={to}
@@ -113,6 +114,11 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
                 {total !== undefined && (
                   <Text component="span" className={classes.total} size="sm" {...TYPE.bodyStrong}>
                     {total}
+                  </Text>
+                )}
+                {payment !== undefined && (
+                  <Text component="span" className={classes.payment} size="sm">
+                    {payment}
                   </Text>
                 )}
                 {badge}

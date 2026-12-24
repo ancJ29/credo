@@ -34,6 +34,76 @@ const PART = {
 beforeEach(hideByWidthNow);
 
 describe('the order page’s tabs', () => {
+  it('folds the customer’s block on a phone, its line the phone and the address, draws it open from 768, and draws none where the head says all', async () => {
+    const PHONE = '0905123456';
+    const ADDRESS = '12 Lê Lợi, Quận 1';
+    /** The order without a phone or address of its own, its delivery’s customer holding both. */
+    const filled =
+      (kept: boolean) => (spied: Spied, original: Parameters<typeof changeOrders>[1]) =>
+        changeOrders(spied, original, (doc) =>
+          doc.record.id === unsent.id
+            ? {
+                ...doc,
+                record: {
+                  ...doc.record,
+                  customer: {
+                    ...doc.record.customer,
+                    extra: kept ? { phone: PHONE, address: ADDRESS } : {},
+                  },
+                },
+              }
+            : doc,
+        );
+    const fold = () => screen.queryByRole('button', { name: words.orders.customer });
+    const open = (kept: boolean) =>
+      openApp(`/orders/${unsent.id}`, { as: 'EMP-0001', language: 'vi', override: filled(kept) });
+
+    atWidth('phone');
+    // the head's card draws nothing, so the block holds the phone and the address the list has
+    const view = open(false);
+    const press = await screen.findByRole('button', { name: words.orders.customer });
+    expect(press.getAttribute('aria-expanded')).toBe('false');
+    const line = document.getElementById(press.getAttribute('aria-describedby')!)!;
+    expect(line.textContent).toMatch(/^[\d-]+ · .+/);
+    view.unmount();
+
+    // the head says both already: nothing left but the code, so no block and no fold
+    const said = open(true);
+    await screen.findByRole('tab', { name: words.orders.tabInfo });
+    await screen.findByRole('button', { name: words.orders.daysTitle });
+    expect(fold()).toBeNull();
+    said.unmount();
+
+    // a walk-in buyer is marked in the fold, and its line says what they left alone
+    const buyer = openApp(`/orders/${unsent.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) =>
+        changeOrders(spied, original, (doc) =>
+          doc.record.id === unsent.id
+            ? {
+                ...doc,
+                record: {
+                  ...doc.record,
+                  customer: { walkIn: true, name: 'Chị Hai', extra: { address: ADDRESS } },
+                },
+              }
+            : doc,
+        ),
+    });
+    const marked = await screen.findByRole('button', { name: words.orders.customer });
+    expect(document.getElementById(marked.getAttribute('aria-describedby')!)!.textContent).toBe(
+      ADDRESS,
+    );
+    buyer.unmount();
+
+    atWidth('wide');
+    open(false);
+    await screen.findByText(words.lists.columns.address);
+    expect(fold()).toBeNull();
+    expect(screen.getAllByText(words.orders.customer).length).toBeGreaterThan(0);
+  });
+
   it('open on the information whatever tab the address names, and on the one it names where there is one', async () => {
     atWidth('wide');
     openApp(`/orders/${order.id}?tab=nonsense`, { as: 'EMP-0001', language: 'vi' });

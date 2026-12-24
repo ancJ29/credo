@@ -3,6 +3,7 @@ import { firstMade } from '../../tests/made';
 import { newId } from '../ids';
 import { driversIn } from '../../tests/staff';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { isWalkIn, type OrderAct } from '@credo/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -185,29 +186,61 @@ describe('the history of an order, on a phone', () => {
     expect(owner.closest('div')?.textContent).toContain(vi.history.byWho);
   });
 
-  it('words each act: changed, given again, either cancel, and a gift with no driver named by the act alone', async () => {
+  it('words each act: changed, given and given again, and either cancel', async () => {
     openApp(at, {
       language: 'vi',
       override: reading([
         act({ id: 'w5', action: 'delivery.cancel' }),
         act({ id: 'w4', action: 'order.cancel' }),
         act({ id: 'w3', action: 'order.send', to: 'Cường' }),
-        act({ id: 'w2', action: 'order.confirm' }),
+        act({ id: 'w2', action: 'order.send', to: 'Bình' }),
         act({ id: 'w1', action: 'order.save' }),
       ]),
     });
     await user.click(await fold());
 
+    // the older line gave the order to nobody before it: a first give reads "given", the next "given again"
     await screen.findByText(vi.history.order.givenAgain.replace('{{name}}', 'Cường'));
+    expect(screen.getByRole('heading', { name: given('Bình') })).toBeTruthy();
     for (const word of [
       vi.history.by.deliveryCancel,
       vi.history.by.orderCancel,
-      vi.history.by.orderConfirm,
       vi.history.by.orderSave,
     ]) {
       expect(screen.getByRole('heading', { name: word })).toBeTruthy();
     }
   });
+
+  it.each([
+    ['a company that sets nothing', {}, 'Mới'],
+    // a shop with steps of its own, as its entry writes them (the flow alone is read)
+    ['a company with its own steps', { flow: DEMO_KINDS[1].flow!.config }, 'Chờ soạn hàng'],
+    ['a company with no steps', { bareFlow: true }, vi.orders.state.confirmed],
+  ] as const)(
+    'reads %s’s confirm with nobody chosen as the step reached, and its first give as a give',
+    async (_name, company, word) => {
+      openApp(at, {
+        language: 'vi',
+        ...('bareFlow' in company ? { bareFlow: company.bareFlow } : {}),
+        override: (spied, original) => {
+          if ('flow' in company) {
+            spied.listFieldsCopy.mockImplementation(async (version) => {
+              const read = await original.listFieldsCopy(version);
+              return read.changed ? { ...read, data: { ...read.data, flow: company.flow } } : read;
+            });
+          }
+          reading([
+            act({ id: 'f2', action: 'order.send', to: 'Cường' }),
+            act({ id: 'f1', action: 'order.confirm' }),
+          ])(spied);
+        },
+      });
+      await user.click(await fold());
+
+      expect(await screen.findByRole('heading', { name: moveTo(word) })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: given('Cường') })).toBeTruthy();
+    },
+  );
 
   it('words the urgent mark and the taking of it off, each as the line the mark made', async () => {
     openApp(at, {
