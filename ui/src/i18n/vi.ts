@@ -357,6 +357,7 @@ export const vi: Dictionary = {
     companyName: 'Tên công ty',
     groupFile: 'Tệp mặc định của nhóm',
     groupFileNoPictures: 'Không gồm hình ảnh.',
+    groupFileOff: 'Tệp không nói về {{parts}}: công ty mới sẽ không bật.',
     ownerName: 'Họ và tên quản trị công ty',
     make: 'Tạo công ty',
     box: 'Máy chủ lưu trữ',

@@ -356,6 +356,7 @@ export const en = {
     companyName: 'Company name',
     groupFile: "Group's default file",
     groupFileNoPictures: 'No pictures are taken.',
+    groupFileOff: 'The file says nothing of {{parts}}: the new company starts with it off.',
     ownerName: "Company admin's full name",
     make: 'Create client',
     box: 'Server host',

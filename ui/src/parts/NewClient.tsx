@@ -37,14 +37,20 @@ type Props = {
 type Problems = Extract<CompanyFileRead, { kind: 'refused' }>['problems'];
 /** The group's file chosen: still being read, refused with why, or read, with the text to send. */
 type Group =
-  { kind: 'reading' } | { kind: 'refused'; problems: Problems } | { kind: 'read'; text: string };
+  | { kind: 'reading' }
+  | { kind: 'refused'; problems: Problems }
+  /** `unsaid`: of stock and reconciliation, what the file names no choice of: a new company starts with it off. */
+  | { kind: 'read'; text: string; unsaid: ('stock' | 'reconcile')[] };
 
 /** A chosen file read at once, by the function the back end reads it by again. */
 async function readGroup(file: File): Promise<Group> {
   const chosen = await chosenText(file);
   if (chosen.kind === 'refused') return chosen;
   const read = readCompanyFile(chosen.text);
-  return read.kind === 'refused' ? read : { kind: 'read', text: chosen.text };
+  if (read.kind === 'refused') return read;
+  const { settings } = read.company;
+  const unsaid = (['stock', 'reconcile'] as const).filter((key) => settings[key] === undefined);
+  return { kind: 'read', text: chosen.text, unsaid };
 }
 
 /** The operator's form: a code, the company's name and its owner's full name, and nothing else a client needs to start. A group's settings file may be picked for it to start from; one refused is told, and nothing is made while it stays. */
@@ -149,6 +155,13 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
                 />
                 {group?.kind === 'read' && (
                   <Text {...TYPE.caption}>{t('operator.groupFileNoPictures')}</Text>
+                )}
+                {group?.kind === 'read' && group.unsaid.length > 0 && (
+                  <Text {...TYPE.caption}>
+                    {t('operator.groupFileOff', {
+                      parts: group.unsaid.map((key) => t(`settings.group.${key}.name`)).join(', '),
+                    })}
+                  </Text>
                 )}
                 {group?.kind === 'refused' && (
                   <FormMessage kind="error" title={t('settings.file.problems')}>

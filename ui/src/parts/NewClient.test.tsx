@@ -1,5 +1,6 @@
+import { DEMO_CONFIG } from '@credo/shared/demo';
 import { SETTINGS_FILE_MAX_BYTES, settingsFileOf } from '@credo/shared';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -182,6 +183,23 @@ describe('NewClient', () => {
     await make();
 
     expect(onSubmit).toHaveBeenLastCalledWith('minh-phat', 'Minh Phát', 'Nguyễn Thị Hoa');
+  });
+
+  it('says which of stock and reconciliation the new company starts without, where the file names no choice', async () => {
+    draw(<NewClient status="idle" onSubmit={vi.fn()} />);
+    const settings = DICTIONARIES.en.settings.group;
+    const off = (...parts: string[]) => words.groupFileOff.replace('{{parts}}', parts.join(', '));
+    const chosen = (text: string) =>
+      user.upload(fileBox(), new File([text], 'mau.json', { type: 'application/json' }));
+    const said = (stock: object) =>
+      settingsFileOf({ settings: { ...DEMO_CONFIG, ...stock } }, 'mau');
+
+    await chosen(settingsFileOf({ departments: [] }, 'mau'));
+    expect(await screen.findByText(off(settings.stock.name, settings.reconcile.name))).toBeTruthy();
+    await chosen(said({ stock: true, reconcile: undefined }));
+    expect(await screen.findByText(off(settings.reconcile.name))).toBeTruthy();
+    await chosen(said({ stock: true, reconcile: false }));
+    await waitFor(() => expect(screen.queryByText(/says nothing of/)).toBeNull());
   });
 
   it('a group’s file refused is told at once, and nothing is sent while it stays', async () => {
