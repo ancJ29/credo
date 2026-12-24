@@ -18,6 +18,10 @@ export type Io = {
   /** The tracked files of the repository, by path from its root. */
   tracked: () => string[];
   read: (path: string) => string;
+  /** The last week's tag, `weekly-<day>`, where there is one. */
+  weekTag: () => string | undefined;
+  /** A file as it stood at a tag; undefined where it was not there. */
+  readAt: (tag: string, path: string) => string | undefined;
   out: (line: string) => void;
   err: (line: string) => void;
 };
@@ -46,6 +50,8 @@ export type Rules = {
   errors: { where: RegExp; registration: RegExp; writes: RegExp[] };
   /** C1's `refusal`: the pages and parts, where a call to it is a page answering a refusal by hand. */
   refusals: { where: RegExp; call: RegExp };
+  /** C10 and C19: the size past which a route file, or a screen, a part or an app file, is listed. */
+  bound: { lines: number; screens: RegExp; routes: RegExp; registration: RegExp };
 };
 
 /** The code of a file: its lines but the comments, which may name an old copy without being one. */
@@ -129,6 +135,12 @@ export const RULES: Rules = {
     writes: [/\.(status|code)\(\s*[45]\d\d\s*\)/, /statusCode\s*=\s*[45]\d\d/],
   },
   refusals: { where: /^ui\/src\/(pages|parts)\/.+\.tsx?$/, call: /\brefusal\(/ },
+  bound: {
+    lines: 400,
+    screens: /^ui\/src\/(?!mock\/|i18n\/|design-system\/(?!Pages\.tsx$)).+\.tsx?$/,
+    routes: BFF_SOURCES,
+    registration: /^\s*\w+\.(get|put|post|delete|patch)\(/m,
+  },
 };
 
 const USAGE = 'usage: counts [rules|citations]';
@@ -308,6 +320,38 @@ function countRefusals(io: Io, tracked: string[], rules: Rules): Count {
   };
 }
 
+/** How long a text is, as `wc -l` counts it. */
+const linesOf = (text: string) => text.split('\n').length - 1;
+
+/** C10 and C19: the files past the size bound, each with its size at the last week's tag. */
+function countLong(io: Io, tracked: string[], rules: Rules): Count {
+  const { lines, screens, routes, registration } = rules.bound;
+  const files = tracked.filter(
+    (path) =>
+      !isTest(path) &&
+      (screens.test(path) || (routes.test(path) && registration.test(io.read(path)))),
+  );
+  const long = files
+    .map((path) => ({ path, size: linesOf(io.read(path)) }))
+    .filter(({ size }) => size > lines)
+    .sort((a, b) => b.size - a.size);
+  const tag = io.weekTag();
+  const then = (path: string) => {
+    if (tag === undefined) return '';
+    const text = io.readAt(tag, path);
+    return text === undefined ? `, not there at ${tag}` : `, ${linesOf(text)} at ${tag}`;
+  };
+  return {
+    id: 'C10, C19',
+    followed: files.length - long.length,
+    total: files.length,
+    what: `route files, screens, parts and app files are within ${lines} lines`,
+    notes: long.map(({ path, size }) => `${path}: ${size}${then(path)}`),
+    blind:
+      'every file past the bound is listed, one of small parts with no state too, which C19 splits by what it draws; a file renamed or split since the tag reads as not there then; the dictionaries, the mock and the gallery but its page samples are not in it.',
+  };
+}
+
 /** The citation check's table, which a passing test does not print. */
 function citationTable(io: Io, tracked: string[]): string[] {
   const report = checkCitations(tracked, io.read);
@@ -335,6 +379,7 @@ export function runCounts(argv: string[], io: Io, rules: Rules = RULES): number 
         countScreens(io, tracked, rules),
         countErrors(io, tracked, rules),
         countRefusals(io, tracked, rules),
+        countLong(io, tracked, rules),
       ]) {
         for (const line of show(count)) io.out(line);
       }
@@ -362,6 +407,23 @@ export function repoIo(
         .split('\0')
         .filter(Boolean),
     read: (path) => readFileSync(`${root}/${path}`, 'utf8'),
+    weekTag: () =>
+      execFileSync('git', ['tag', '--list', 'weekly-*', '--sort=-refname'], {
+        cwd: root,
+        encoding: 'utf8',
+      }).split('\n')[0] || undefined,
+    readAt: (tag, path) => {
+      try {
+        return execFileSync('git', ['show', `${tag}:${path}`], {
+          cwd: root,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          maxBuffer: 64 * 1024 * 1024,
+        });
+      } catch {
+        return undefined;
+      }
+    },
     out,
     err,
   };

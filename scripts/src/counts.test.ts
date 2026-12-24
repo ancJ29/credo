@@ -41,6 +41,12 @@ const FIXTURE: Rules = {
     writes: [/\.status\(4\d\d\)/],
   },
   refusals: { where: /^r\/[^/]+\.tsx$/, call: /\brefusal\(/ },
+  bound: {
+    lines: 4,
+    screens: /^u\/[^/]+\.tsx$/,
+    routes: /^s\/[^/]+\.ts$/,
+    registration: /^\s*app\.(get|post)\(/m,
+  },
 };
 
 const FILES: Record<string, string> = {
@@ -78,6 +84,8 @@ function run(argv: string[], files: Record<string, string> = FILES, rules: Rules
   const io: Io = {
     tracked: () => Object.keys(files),
     read: (path) => files[path],
+    weekTag: () => undefined,
+    readAt: () => undefined,
     out: (line) => out.push(line),
     err: (line) => err.push(line),
   };
@@ -119,6 +127,9 @@ describe('counts, on a repository the test controls', () => {
       'C1 refusal  1 of 2  pages and parts leave a refusal to `useSave` and the read hooks',
       '      calling it by hand: r/page.tsx',
       '      blind spot: …',
+      'C10, C19  2 of 3  route files, screens, parts and app files are within 4 lines',
+      '      s/routes.ts: 5',
+      '      blind spot: …',
     ]);
   });
 
@@ -129,7 +140,7 @@ describe('counts, on a repository the test controls', () => {
 
   it('prints a blind spot beside every count, and names what each cannot see', () => {
     const blind = run(['rules']).out.filter((line) => line.includes('blind spot: '));
-    expect(blind).toHaveLength(6);
+    expect(blind).toHaveLength(7);
     expect(blind.join('\n')).toMatch(/by not holding the old copy/);
     expect(blind.join('\n')).toMatch(/only through a wrapper or only as a type/);
     expect(blind.join('\n')).toMatch(/can never fire/);
@@ -151,6 +162,25 @@ describe('counts, on a repository the test controls', () => {
     const out = run(['rules'], files).out.join('\n');
     expect(out).toContain('C5  3 of 5');
     expect(out).toContain('calls counted: get, put, remove');
+  });
+
+  it('lists a file past the bound with its size at the last week’s tag, or that it was not there', () => {
+    const files = { ...FILES, 'u/long.tsx': '\n'.repeat(9), 'u/new.tsx': '\n'.repeat(7) };
+    const out: string[] = [];
+    runCounts(
+      ['rules'],
+      {
+        tracked: () => Object.keys(files),
+        read: (path) => files[path as keyof typeof files],
+        weekTag: () => 'weekly-1',
+        readAt: (_tag, path) => (path === 'u/long.tsx' ? '\n'.repeat(3) : undefined),
+        out: (line) => out.push(line),
+        err: () => undefined,
+      },
+      FIXTURE,
+    );
+    expect(out).toContain('      u/long.tsx: 9, 3 at weekly-1');
+    expect(out).toContain('      u/new.tsx: 7, not there at weekly-1');
   });
 
   it('prints the citation table on its own, with the path set and the documents found', () => {
@@ -250,6 +280,8 @@ describe('counts, on a repository the test controls', () => {
         throw new Error('git is not here');
       },
       read: () => '',
+      weekTag: () => undefined,
+      readAt: () => undefined,
       out: () => undefined,
       err: () => undefined,
     };
@@ -273,6 +305,12 @@ describe('counts, over a made-up git repository', () => {
     const io = repoIo(root, (line) => lines.push(line));
     expect(io.tracked()).toEqual(['u/a.tsx']);
     expect(io.read('u/a.tsx')).toBe("import { x } from './api';");
+    expect(io.weekTag()).toBeUndefined();
+    git('commit', '-qm', 'one');
+    git('tag', 'weekly-1');
+    expect(io.weekTag()).toBe('weekly-1');
+    expect(io.readAt('weekly-1', 'u/a.tsx')).toBe("import { x } from './api';");
+    expect(io.readAt('weekly-1', 'gone.ts')).toBeUndefined();
     io.out('x');
     io.err('y');
     expect(lines).toEqual(['x']);
@@ -281,7 +319,7 @@ describe('counts, over a made-up git repository', () => {
 });
 
 describe('counts, over this repository', () => {
-  it('runs and prints the six counts and the citation table, whatever their numbers', () => {
+  it('runs and prints the seven counts and the citation table, whatever their numbers', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const out: string[] = [];
     const code = runCounts(
@@ -291,7 +329,7 @@ describe('counts, over this repository', () => {
     );
     expect(code).toBe(0);
     const text = out.join('\n');
-    for (const id of ['C1', 'C4', 'C5', 'C6', 'C7', 'C1 refusal']) {
+    for (const id of ['C1', 'C4', 'C5', 'C6', 'C7', 'C1 refusal', 'C10, C19']) {
       expect(text).toMatch(new RegExp(`^${id}  \\d+ of \\d+  `, 'm'));
     }
     expect(text).toContain('path set:');
