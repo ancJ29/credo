@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TOKENS } from '../../design-system/tokens';
 
-/** A company's logo in a small tile with a pale brand line; with no logo, or one that fails to load, the drawn one where given, else nothing. */
+/** See its gallery entry. */
 export function LogoTile({ logo, drawn, alt }: { logo?: string; drawn?: string; alt: string }) {
   const [failed, setFailed] = useState<string[]>([]);
   const shown = logo === undefined || failed.includes(logo) ? drawn : logo;

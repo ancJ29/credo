@@ -17,7 +17,7 @@ export type HomeRow = {
 };
 
 /**
- * A block of the home: a title over what it holds. Below 768 it is plain, edge to edge, its rows the phone's rows; from 768 a
+ * A block of the home: a title over what it holds. On a phone it is plain, edge to edge, its rows the phone's rows; from a tablet up a
  * card, its rows each a link. `children` come before the rows (a card of the block).
  */
 export function HomeBlock({

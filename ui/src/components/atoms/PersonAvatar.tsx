@@ -9,7 +9,7 @@ import classes from './PersonAvatar.module.css';
 // The padlock mark of a locked person: its round size and its icon's, by place.
 const LOCK_MARK = { row: 14, list: 18, page: 24 } as const;
 
-/** A person’s picture: their photo, or their one letter in white on their department’s colour (`slot`, 1 to 9: `--credo-dept-<slot>`, the colour of the department’s name beside it). A person with no department (`slot` null) is a white avatar in a 1.5-px dashed ring with a muted letter; a locked one is pale grey (`--credo-avatar-off`) with a muted letter and a small padlock at its corner. Where the caller does not know the department (`slot` not given) the colour is the one the person’s name hashes to (`colourSlotOfName`), a colour of the same nine. It is drawn small in a table’s row, medium (`SIZES.avatarList`, its letter at the medium text size and `WEIGHTS.emphasis`) in a phone list’s row and large and round on the person’s page (`SIZES.avatarPagePhone` on a phone, its letter at `SIZES.avatarLetterPhone` and `WEIGHTS.emphasis`); its letters are a mark beside the name, so a reader of the screen skips them, and its photo is named by the person. A person not named yet (`nameless`) draws the person icon in place of the letter, since a code has no first letter to give, about half the circle (`SIZES.avatarIconRow`, `avatarIconList`, `avatarIconPage`, `avatarIconPagePhone`). Given an act to change the photo, it draws a camera at its corner, named for what it does, drawn 28 px and pressed over 44. */
+/** See its gallery entry. */
 export function PersonAvatar({
   name,
   letters,

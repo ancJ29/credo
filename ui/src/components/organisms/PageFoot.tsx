@@ -64,7 +64,7 @@ function useBoxClear(foot: HTMLElement | null, on: boolean, covered: number, hei
   }, [foot, on, covered, height]);
 }
 
-/** The foot of a page that has no bar of its own under it: the message over the acts, the one main act and the quiet one beside it. From a tablet's width it is the page's last block, one row at the end with the quiet act first and the main one last, each as wide as its words; on a phone the main act then the quiet one stand one under another at full width, pinned to the foot of the screen, over the keyboard when one is open, and the page is padded by its height so no box is covered, and the frame is told it is drawn so that the app's bar is left out under it for as long as it is; the box being typed in is scrolled clear of it, where the focus moves into a box, the keyboard opens or its height changes, and never while the page is only read. The reading order is the seen order. */
+/** See its gallery entry. */
 export function PageFoot({
   message,
   main,

@@ -63,7 +63,7 @@ function clean(formatted: string, colours: boolean) {
   return built.text ? nodes : null;
 }
 
-/** The company name, plain, or formatted where one is typed as HTML: cleaned at each draw to bold, line breaks and one colour on a span, built as elements, hidden from a reader beside the plain name; colours false lets the colour of the text show. */
+/** See its gallery entry. */
 export function BrandName({
   name,
   formatted,

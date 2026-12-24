@@ -35,7 +35,7 @@ import {
   drawn,
 } from '../../tests/gallery';
 
-/** What a part's doc comment says once its description is written in the gallery's row alone. */
+/** A part's whole doc comment: its description is written in the gallery's row alone (C1). */
 const SEE_ENTRY = 'See its gallery entry.';
 
 // The side list remembers its folds in the browser: none carries over to the next test.
@@ -185,7 +185,7 @@ describe('Gallery', () => {
   // gate's load (cmd-bc9ee9); the runner's whole ui step ran about six times slower than the Mac's
   // (527 s against 85 s, 2026-12-01), so atoms would take about 18 s there: 30 s keeps the margin.
   it.each([...new Set(Object.keys(SOURCES).map((path) => path.split('/').slice(-2)[0]))])(
-    'each component’s description and props in the table are its file’s doc comment and props, %s',
+    'each component’s doc comment points at its entry, and its props in the table are its file’s, %s',
     async (level) => {
       open(BASE);
 
@@ -205,7 +205,7 @@ describe('Gallery', () => {
           `export function ${name}\\(\\{[^}]*\\}: \\{([\\s\\S]*?)\\}\\) \\{`,
         ).exec(text);
         expect(typedMatch, `${path}: props typed inline as \`({ ... }: { ... })\``).not.toBeNull();
-        const doc = docMatch![1];
+        expect(docMatch![1], path).toBe(SEE_ENTRY);
         const typed = typedMatch![1];
         // A comment is one piece: a `;` or a line end inside it splits nothing.
         const props = typed
@@ -218,11 +218,6 @@ describe('Gallery', () => {
           .join(' · ');
 
         await user.click(list().getByRole('link', { name }));
-        // A description of more than a sentence shows its first, the whole behind "More".
-        const more = part().queryByRole('button', { name: 'More' });
-        if (more !== null) await user.click(more);
-        // A doc comment that says `See its gallery entry.` holds no description: the entry's row is the one copy.
-        if (doc !== SEE_ENTRY) expect(part().getByText(doc)).toBeDefined();
         expect(part().getByText(props)).toBeDefined();
       }
     },

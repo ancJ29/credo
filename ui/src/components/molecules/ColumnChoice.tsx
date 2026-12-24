@@ -14,7 +14,7 @@ export type ColumnTicks = {
 /** The words the part says: the button’s, its name for a reader of the screen and the foot’s “back to default”. */
 export type ColumnWords = { button: string; name: string; reset: string };
 
-/** The button that lets a person choose which facts of a list’s records stand as columns of its table: “Columns” (an icon and the word), opening a popover (`ButtonPopover`, `WIDTHS.popover` wide), scrolling inside where it is long, with the ticks under their groups’ small headings. A press on a tick applies at once; “Back to default” stands at the foot only while the screen gives it a press (the choice differs from the default); the popover closes as `ButtonPopover` says. It knows no record: the screen gives its words, its groups and what a tick does. */
+/** See its gallery entry. */
 export function ColumnChoice({
   words,
   groups,

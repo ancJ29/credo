@@ -27,7 +27,7 @@ function Art({ language }: { language: Language }) {
   );
 }
 
-/** A language's flag as a small picture, Vietnam's for Vietnamese and the United Kingdom's for English, named by the language's own name for a screen reader. */
+/** See its gallery entry. */
 export function LanguageFlag({ language, name }: { language: Language; name: string }) {
   return (
     <svg

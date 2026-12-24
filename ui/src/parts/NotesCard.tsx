@@ -30,10 +30,10 @@ export function sortedNotes(notes: readonly DeliveryRequest[], today: string): D
 }
 
 /**
- * One driver's card on the delivery notes list: the driver's circle and name with how many notes they hold (and, from
- * 1200, how many are delivered), the day's close row inside it where the company reconciles (a link to the close: open, grey, with the sum to bring
+ * One driver's card on the delivery notes list: the driver's circle and name with how many notes they hold (and, on a
+ * computer, how many are delivered), the day's close row inside it where the company reconciles (a link to the close: open, grey, with the sum to bring
  * back; closed, green, with the time and whether the cash matched), then the notes: a phone's row is the customer over
- * the number (the marks before it) and the total over the badge, a tablet's has the total and the badge beside both (the name wraps, never cut), and from 1200 a table.
+ * the number (the marks before it) and the total over the badge, a tablet's has the total and the badge beside both (the name wraps, never cut), and on a computer a table.
  */
 export function NotesCard({
   driver,
@@ -63,7 +63,7 @@ export function NotesCard({
   today: string;
   /** Every day is read: the count and the sum are of all the notes, so they are drawn only then. */
   whole: boolean;
-  /** From 1200: the table and the close pill in the head. */
+  /** On a computer: the table and the close pill in the head. */
   wide: boolean;
   /** The sum a note collects is drawn to this person. */
   collects: boolean;

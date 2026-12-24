@@ -13,8 +13,8 @@ const nameOf = (colour: FlowColour, language: string) =>
   flowTone(colour)?.label[language === 'en' ? 'en' : 'vi'] ?? colour;
 
 /**
- * The picker of a status's one colour: a trigger 44 px high (a 26 px swatch, the colour's name, where `keys` asks its code name, a chevron) that
- * opens thirteen swatches of 44 × 44, the chosen one ringed and ticked. Choosing sets the one stored value and closes it; there
+ * The picker of a status's one colour: a trigger (a small swatch, the colour's name, where `keys` asks its code name, a chevron) that
+ * opens a swatch for each of `FLOW_COLOURS`, the chosen one ringed and ticked. Choosing sets the one stored value and closes it; there
  * is no free colour code. `name` is the status's word, for the trigger's label.
  */
 export function ColourPicker({

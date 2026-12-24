@@ -24,7 +24,7 @@ type Tick = {
   onChange: (checked: boolean) => void;
 };
 
-/** A row of a list that opens in place: its name (in a department's colour where it has a `slot`), then a note (a count), a mark and a tick where it has them, and a pencil that shows it opens (a row with a tick, at every width, puts its name on a line of its own with the pencil at its end, and its mark in a light tag, note and tick with its words on a line under it); the whole row is the press that opens what the screen puts under it, and the tick keeps a press of its own (44 px on a phone). On a phone, open draws what it holds as a full-screen step instead (the row's name its title, `Done` fixed at its foot, above what scrolls, closing it), nothing saved by it; from 768 it stays under the row. The row says only whether it is open; the screen holds that. */
+/** See its gallery entry. */
 export function OpenableRow({
   name,
   slot,

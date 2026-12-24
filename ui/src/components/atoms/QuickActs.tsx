@@ -21,7 +21,7 @@ export type QuickAct = {
   colour?: FlowColour;
 };
 
-/** A record’s acts in one row: equal columns (up to four), each an icon over its words, 64 px tall, a press or a link to an address outside the app (a phone call’s `tel:`). The words are whole, wrapping to a second line and never cut. The row is named for a reader of the screen by `label`. An act that has `short` draws it under its icon, and is still named by its whole `label`. An act that is `only: 'pc'` is left out of the row: it is the head's (`RecordActs`). An act given a `colour` draws its icon in it. */
+/** See its gallery entry. */
 export function QuickActs({ label, acts }: { label: string; acts: QuickAct[] }) {
   const sized = useSizedIcon();
   return (

@@ -30,7 +30,7 @@ function useSheetPull(onClose: () => void) {
   };
 }
 
-/** The frame of every bottom sheet on a phone, drawn where it stands, never in a portal: the scrim, a panel as tall as what it holds (never over nine tenths of the screen) pinned to the screen’s foot, the grab handle (a pull of its strip down closes the sheet), and the title with its close; what the sheet holds follows as `children`, a drawer body of its own. A `hold`ing sheet is shut only by its own act: not by the scrim, Escape, the handle or a close. `closeLabel` names the close for a reader of the screen where it is not the app’s own word. */
+/** See its gallery entry. */
 export function BottomSheet({
   opened,
   onClose,

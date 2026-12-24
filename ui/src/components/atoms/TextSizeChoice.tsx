@@ -1,7 +1,7 @@
 import { SegmentedControl, Text } from '@mantine/core';
 import { PRESS, WEIGHTS } from '../../design-system/tokens';
 
-/** The user menu's text-size row on a phone: its name and the sizes as a segmented control, each segment 44 px tall; a press applies at once. It holds nothing: the screen gives the choices and says which is chosen. */
+/** See its gallery entry. */
 export function TextSizeChoice({
   label,
   value,

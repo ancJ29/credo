@@ -14,7 +14,7 @@ const OUTLINE: CSSProperties = {
   borderRadius: 'var(--mantine-radius-sm)',
 };
 
-/** The company logo tile beside its name as the first heading, formatted where a formatted name is given, with a short description in a caption under the name, bold and centred on the brand palest shade, a brand-1 line beneath; where the name or the description is marked changed, that text is outlined with a dashed line. */
+/** See its gallery entry. */
 export function BrandBand({
   name,
   logo,

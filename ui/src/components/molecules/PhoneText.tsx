@@ -6,7 +6,7 @@ import { ICON_SIZES, PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { IconAction } from '../atoms/IconAction';
 
-/** A phone as it is read, `0912-345-678`. On a phone (below `sm`, by the stylesheet) a call button stands beside it: 44 px, a phone icon, a `tel:` link named "Call 0912-345-678". No number draws a dash. */
+/** See its gallery entry. */
 export function PhoneText({ phone }: { phone: string }) {
   const { t } = useTranslation();
   const phoneSize = useMatches(null, PHONE_QUERY);

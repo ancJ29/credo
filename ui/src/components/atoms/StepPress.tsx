@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import classes from './StepPress.module.css';
 
-/** A square press with an icon alone (the day control's back and forward), named for a screen reader by its `label`; its size is the `--day-h` its parent sets. */
+/** See its gallery entry. */
 export function StepPress({
   label,
   onClick,

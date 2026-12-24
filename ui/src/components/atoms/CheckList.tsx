@@ -6,7 +6,7 @@ import { ICON_SIZES, TONES } from '../../design-system/tokens';
 // One rule, in words, and whether it is met now.
 export type CheckLine = { text: string; met: boolean };
 
-/** A framed list of rules, each ticked in the success tone when it is met and marked dimmed with a square dashed box when it is not, as a password is typed; a reader of the screen hears each one's state. */
+/** See its gallery entry. */
 export function CheckList({ lines }: { lines: CheckLine[] }) {
   const { t } = useTranslation();
   return (

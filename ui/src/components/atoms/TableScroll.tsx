@@ -2,7 +2,7 @@ import { Table } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { WIDTHS } from '../../design-system/tokens';
 
-/** A frame for a table (its `least` width the table’s own, else `WIDTHS.table`): below its least width the table scrolls sideways inside it and its columns keep their room, never the page. Mantine table scroll container, at the width it decides. */
+/** See its gallery entry. */
 export function TableScroll({
   children,
   least = WIDTHS.table,

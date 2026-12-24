@@ -45,7 +45,7 @@ function TightAct({
 // Acts that keep their place in the row unseen and out of reach: no box of their own, so each stands as it would.
 const KEPT = { display: 'contents', visibility: 'hidden' } as const;
 
-/** A record's acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone's) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing; then the "⋯" menu, where it holds acts. Given `keepPlace` (a record being edited), the acts and the menu keep their place unseen and unpressable, so "stop" stands in the acts' row where the edit stood. */
+/** See its gallery entry. */
 export function RecordActs({
   acts,
   edit,

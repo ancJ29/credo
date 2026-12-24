@@ -19,7 +19,7 @@ const ISO = 'YYYY-MM-DD';
 /**
  * The delivery notes list's day control: a press back and a press forward (each moves the days shown by as many days as
  * they hold, one for one day) and between them the date box (its calendar gains the six presets of `dayPresets`), which draws "Hôm nay", "Hôm qua" or "Ngày mai" before the
- * date where it applies and opens the range calendar. It is 44 px tall below 1200 and 40 from it.
+ * date where it applies and opens the range calendar. It is as tall as a press on a phone and a tablet, lower on a computer.
  */
 export function NotesDay({
   day,

@@ -23,9 +23,9 @@ export const initialsOf = (name: string) =>
     .join('');
 
 /**
- * An order's head, at every width: its number (22 px, bold, tabular) with the "⋯" menu beside it, under it the status's badge and the day and total, the
+ * An order's head, at every width: its number (large, bold, tabular) with the "⋯" menu beside it, under it the status's badge and the day and total, the
  * customer's card (the initials, the name bold in the link colour and a link where the reader may open the customer, the phone and place, a chevron), then the buttons.
- * Below 1200 that is one column (a tablet keeps the phone's order, its width held by the page); from 1200 the number, the badge and the line are on the left and the
+ * On a phone and a tablet that is one column (a tablet keeps the phone's order, its width held by the page); on a computer the number, the badge and the line are on the left and the
  * buttons on the right, on one line, the card under them. There is no step bar and no way back drawn in it on a phone (the dock's); a tablet and a computer
  * keep their link back above it, and a phone editing a draft keeps its title row (the way back and "Cancel"), since the dock is not drawn then.
  */

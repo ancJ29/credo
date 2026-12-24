@@ -2,7 +2,7 @@ import { Anchor, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import { TYPE } from '../../design-system/tokens';
 
-/** A person's or a customer's name as an order or a delivery names them: bold, and a link to their page where `to` says it (whoever may open it); a name with no page to go to (a walk-in buyer, a person with no right to open it, a name the log kept with no id) is bold alone. `onClick` is for a window that closes as the link is followed. */
+/** See its gallery entry. */
 export function PersonName({
   name,
   to,

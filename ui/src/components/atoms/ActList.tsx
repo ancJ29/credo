@@ -41,7 +41,7 @@ export type ActLine = {
   to?: string;
 };
 
-/** A record's acts one under another (each title a heading one level under the section's title, which on a phone is the section's own level: the history has no title over its rows there), newest first as it is given, each a plain row across the full width with a hairline between one and the next: the kind's icon, the act's words and what it was done to, the time at the row's end (under the words on a phone, muted), and under them the sentence of the fields a save changed. Rows given a `day` sit under a grey sentence-case heading a day, at every width. A row given `to` is, on a phone, one press of 44 px at least with a chevron at its end. It takes its words as props. */
+/** See its gallery entry. */
 export function ActList({ acts }: { acts: ActLine[] }) {
   const phone = useMatches(null, PHONE_QUERY);
   const grouped = acts.some((act) => act.day !== undefined);

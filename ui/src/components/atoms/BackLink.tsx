@@ -12,7 +12,7 @@ const LOOK = {
   style: { display: 'inline-flex', gap: 6, alignItems: 'center' },
 } as const;
 
-/** A link back to where its caller says: a small arrow before its words, in the brand's shade 7; a caller that gives `onClick` is told the click and may stop the move to ask first. Given `label`, a reader of the screen hears it as the link's name beside the words drawn; given `tall`, the link is a chevron and its words, at most half of its row wide (given `alone`, where no title stands beside it, the room the row leaves before its acts): a long name breaks inside its place, even a word wider than it, never cut, and a short one draws as it is. It is 44 px to press below 1200 (a phone and a tablet), as an icon act is, and its own height from 1200. */
+/** See its gallery entry. */
 export function BackLink({
   href,
   children,
