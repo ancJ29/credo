@@ -1,3 +1,4 @@
+import { CANCEL_REASON_MAX } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -58,6 +59,11 @@ describe('the cancel panel without reasons draws and acts as it did, and with th
     const main = within(sheet).getByRole('button', { name: 'Yes, cancel' });
     expect(main.hasAttribute('disabled')).toBe(true);
     await user.click(within(sheet).getByRole('radio', { name: words.reasonOther }));
+    expect(
+      within(sheet)
+        .getByRole('textbox', { name: words.reasonTyped })
+        .getAttribute('maxlength'),
+    ).toBe(String(CANCEL_REASON_MAX));
     await user.type(
       within(sheet).getByRole('textbox', { name: words.reasonTyped }),
       ' Call later ',

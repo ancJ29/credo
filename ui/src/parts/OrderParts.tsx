@@ -2,6 +2,7 @@ import {
   ADDRESS_MAX,
   addDays,
   can,
+  CANCEL_REASON_MAX,
   customerPlaces,
   customerIdOf,
   type DeliveryRequest,
@@ -319,7 +320,7 @@ function ReasonChoice({
         <TextInput
           aria-label={t('orders.reasonTyped')}
           placeholder={t('orders.reasonTyped')}
-          maxLength={200}
+          maxLength={CANCEL_REASON_MAX}
           value={typed}
           onChange={(event) => onTyped(event.currentTarget.value)}
         />
