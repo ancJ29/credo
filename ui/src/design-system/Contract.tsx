@@ -16,6 +16,7 @@ import classes from './Gallery.module.css';
 import {
   IconKey,
   IconMail,
+  IconPhone,
   IconPlus,
   IconPower,
   IconSettings,
@@ -35,6 +36,7 @@ import { GroupColumns } from '../components/atoms/GroupColumns';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { Fold } from '../components/atoms/Fold';
+import { IconAction } from '../components/atoms/IconAction';
 import { QrCode } from '../components/atoms/QrCode';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { NumberingFields } from '../components/molecules/NumberingFields';
@@ -1000,10 +1002,26 @@ function FoldSample({ state: { name } }: { state: PartState }) {
           line={words.shopAddress}
           titleProps={TYPE.rowTitle}
           ruled
-          once
           startOpen
         >
           <Text>{words.shopAddress}</Text>
+        </Fold>
+      )}
+      {name === 'A number and its call' && (
+        <Fold
+          title={t('person.contacts')}
+          line={words.phone}
+          titleProps={TYPE.rowTitle}
+          ruled
+          call={
+            <IconAction
+              label={t('staff.call')}
+              icon={<IconPhone size={ICON_SIZES.button} />}
+              href={`tel:${words.phone}`}
+            />
+          }
+        >
+          {inside}
         </Fold>
       )}
       {name === 'A row of a list' && (

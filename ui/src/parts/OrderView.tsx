@@ -256,7 +256,7 @@ export function OrderView({
         </SectionCard>
         <OrderPayments page={viewer} doc={doc} />
         {order.note !== undefined && (
-          <SectionCard fold plain once title={t('orders.note')} line={order.note}>
+          <SectionCard fold plain title={t('orders.note')} line={order.note}>
             <Text>{order.note}</Text>
           </SectionCard>
         )}

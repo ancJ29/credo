@@ -211,7 +211,6 @@ export function ProductForm({
     <SectionCard
       fold="unitPrice"
       failed={tried && (!unitValue.success || (prices && !priceValue.success))}
-      once
       icon={<IconAdjustmentsHorizontal size={ICON_SIZES.inline} />}
       title={t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit')}
       line={
@@ -268,7 +267,6 @@ export function ProductForm({
   const stock = stockKept && (
     <SectionCard
       fold="stock"
-      once
       icon={<IconBuildingWarehouse size={ICON_SIZES.inline} />}
       title={t('lists.products.stock')}
       line={t(product.stocked ? 'lists.yes' : 'lists.no')}
@@ -297,7 +295,6 @@ export function ProductForm({
   const notes = (
     <SectionCard
       fold="note"
-      once
       icon={<IconNote size={ICON_SIZES.inline} />}
       title={t('lists.products.note')}
       line={noteLine}
