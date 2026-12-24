@@ -134,6 +134,8 @@ then run this block again.
 
 ## Two things worth knowing
 
+What the copy starts, what each command keeps and what can surprise you is in [how the local copy works](memo/local-copy.md).
+
 A run of [the walk](partners/words.md#walk), the pictures, refuses to start while this copy is up. It stops with the line `== refused: another walk, stack or fake of credo's is running (pids ...): wait for it`. Stop the copy (step 4) or take it down (step 6) first.
 
 Your copy uses six ports. Stop it, or take it down, if something else of yours wants one of them. The ports are written in `scripts/src/local.ts`, as `LOCAL_PORTS` and `LOCAL_AUDIT_PORTS`.
