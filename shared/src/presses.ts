@@ -13,7 +13,7 @@ import { tagSchema } from './wire';
 export const PRESS_LIMITS = { steps: 60, departments: 50, people: 200 } as const;
 
 /** A step: a kind that has stages and one of its statuses, `order/prepared`. */
-const stepKeySchema = z.string().refine((key) => {
+export const stepKeySchema = z.string().refine((key) => {
   const [kind, status, ...more] = key.split('/');
   return (
     Object.hasOwn(FLOW_KINDS, kind) && flowKeySchema.safeParse(status).success && more.length === 0

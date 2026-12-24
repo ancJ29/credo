@@ -16,7 +16,10 @@ import type { SignInMethods } from './sign-in-methods';
 import {
   type ClientConfiguration,
   type FileUnit,
+  filePressesOf,
   mergeFields,
+  mergePresses,
+  pressesProblems,
   mergeStaff,
   pictureCopies,
   picturesAgainst,
@@ -1384,5 +1387,102 @@ describe('a file between companies with and without the layer everybody has', ()
       'staff.canEdit': true,
     });
     expect(setup).not.toHaveProperty('base');
+  });
+});
+
+describe('who presses each step, in the file', () => {
+  // the same department names, ids of each company's own
+  const here = [
+    { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'Kho' },
+    { id: 'bbbbbbbbbbbbbbbbbbbbbbbbbb', name: 'Sales' },
+  ];
+  const there = [
+    { id: 'cccccccccccccccccccccccccc', name: 'Sales' },
+    { id: 'dddddddddddddddddddddddddd', name: 'Kho' },
+  ];
+  const person = 'pppppppppppppppppppppppppp';
+  const left = 'llllllllllllllllllllllllll';
+  const list = (departments: string[], people: string[] = [], without: string[] = []) => ({
+    departments,
+    people,
+    without,
+  });
+  const lists = {
+    'order/cancelled': list(
+      [here[0].id, here[0].id, 'eeeeeeeeeeeeeeeeeeeeeeeeee'],
+      [person],
+      [left],
+    ),
+    'order/confirmed': list([], [person]),
+    'order/nowhere': list([here[1].id]),
+  };
+  const written = { 'order/confirmed': [], 'order/cancelled': ['Kho'] };
+  const read = (presses: unknown) =>
+    readSettingsFile(
+      JSON.stringify({ format: SETTINGS_FILE_FORMAT, version: 4, company: 'acme', presses }),
+    );
+
+  it('writes departments by name, the company’s own steps alone, and no person’s id', () => {
+    const presses = filePressesOf(lists, here, DEFAULT_FLOW);
+    expect(presses).toEqual(written);
+    const text = settingsFileOf({ presses }, 'acme');
+    expect(text).not.toContain(person);
+    expect(text).not.toContain(left);
+    expect(text).not.toContain(here[0].id);
+    expect(readSettingsFile(text)).toEqual({ kind: 'read', company: 'acme', parts: { presses } });
+  });
+
+  it('writes nothing for a company that limits no step: the same bytes as before', () => {
+    expect(filePressesOf({}, here, DEFAULT_FLOW)).toBeUndefined();
+    const before = settingsFileOf({ flow: DEFAULT_FLOW }, 'acme');
+    expect(settingsFileOf({ flow: DEFAULT_FLOW, presses: {} }, 'acme')).toBe(before);
+    expect(settingsFileOf({ flow: DEFAULT_FLOW, presses: undefined }, 'acme')).toBe(before);
+  });
+
+  it('limits the same departments in a company whose ids differ, keeping its own people', () => {
+    const stored = {
+      'order/cancelled': list([there[0].id], [person], [left]),
+      'order/draft': list([], [person]),
+    };
+    expect(mergePresses(written, stored, there)).toEqual({
+      'order/cancelled': list([there[1].id], [person], [left]),
+      'order/draft': list([], [person]),
+      'order/confirmed': list([]),
+    });
+  });
+
+  it('reads a step’s department once, and refuses what is no list of names', () => {
+    expect(read({ 'order/cancelled': ['Kho', 'Kho'] })).toMatchObject({
+      parts: { presses: { 'order/cancelled': ['Kho'] } },
+    });
+    for (const bad of [
+      [],
+      { prepared: ['Kho'] },
+      { 'order/cancelled': 'Kho' },
+      { 'order/cancelled': [''] },
+      Object.fromEntries(Array.from({ length: 61 }, (_, at) => [`order/s${at}`, []])),
+    ]) {
+      expect(read(bad)).toEqual({
+        kind: 'refused',
+        problems: [{ kind: 'invalid', part: 'presses' }],
+      });
+    }
+  });
+
+  it('tells a step the statuses lack and a department nobody holds', () => {
+    const of = { stored: {}, departments: here, flow: DEFAULT_FLOW };
+    expect(pressesProblems(undefined, of)).toEqual([]);
+    expect(
+      pressesProblems({ 'order/confirmed': ['Kho', 'Kế toán'], 'order/packed': ['Kho'] }, of),
+    ).toEqual([
+      { kind: 'pressDepartment', step: 'order/confirmed', name: 'Kế toán' },
+      { kind: 'pressStep', step: 'order/packed' },
+    ]);
+    const stored = Object.fromEntries(
+      Array.from({ length: 60 }, (_, at) => [`order/s${at}`, list([])]),
+    );
+    expect(pressesProblems({ 'order/confirmed': [] }, { ...of, stored })).toEqual([
+      { kind: 'invalid', part: 'presses' },
+    ]);
   });
 });

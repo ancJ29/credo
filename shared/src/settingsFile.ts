@@ -24,6 +24,7 @@ import {
 import { checkFlow, type FlowConfig, type FlowProblem } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { type SetupList } from './list-setup';
+import { type PressList, PRESS_LIMITS, type Presses, stepKeySchema, stepsOf } from './presses';
 import {
   PERMISSIONS,
   commonLayer,
@@ -85,8 +86,14 @@ export type ClientConfiguration = {
   productFields: CustomField[];
   /** The company's statuses, moves and rules, whole: the default for a company that set none. */
   flow: FlowConfig;
+  /** Who presses each limited step; absent for a company that limits none. */
+  presses?: FilePresses;
   pictures: FilePictures;
 };
+
+/** Who presses each limited step as the file carries it: the names of its departments, and never a person. A step
+ * given to people alone names none, which lets the owner alone. */
+export type FilePresses = Record<string, string[]>;
 /** The name of one part of the file. */
 export type FilePart = keyof ClientConfiguration;
 /** The parts, in the order the file writes them and the problems are listed in. */
@@ -102,6 +109,7 @@ export const FILE_PARTS = [
   'customerFields',
   'productFields',
   'flow',
+  'presses',
   'pictures',
 ] as const satisfies readonly FilePart[];
 
@@ -212,6 +220,8 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
     const { kinds, rules, ...unknown } = parts.flow;
     file.flow = { kinds, rules, ...unknown };
   }
+  // no list, no part: a company that limits no step writes the file it always wrote
+  if (parts.presses && Object.keys(parts.presses).length > 0) file.presses = parts.presses;
   if (parts.pictures) {
     const held = parts.pictures;
     file.pictures = Object.fromEntries(
@@ -245,6 +255,8 @@ export type SettingsFileProblem =
   | { kind: 'heldTwice'; part: FilePart; name: string }
   | { kind: 'fieldsMost'; count: number; most: number; part?: FilePart }
   | { kind: 'methodsNone' }
+  | { kind: 'pressStep'; step: string }
+  | { kind: 'pressDepartment'; step: string; name: string }
   | { kind: 'flow'; problem: FlowProblem; at: string };
 
 /** A file read: the code of the company it was copied from and the parts it holds, as the saves' own schemas read them (a part left out is not held); or every problem it holds. */
@@ -368,6 +380,23 @@ function readFlow(value: unknown): { data?: FlowConfig; problems: SettingsFilePr
     : { data: checked.flow, problems: [] };
 }
 
+const filePressesSchema = z
+  .record(stepKeySchema, z.array(nameSchema).max(PRESS_LIMITS.departments))
+  .refine((presses) => Object.keys(presses).length <= PRESS_LIMITS.steps);
+
+/** Who presses, read: each step's departments by name, each once. */
+function readFilePresses(value: unknown): { data?: FilePresses; problems: SettingsFileProblem[] } {
+  const parsed = filePressesSchema.safeParse(value);
+  return parsed.success
+    ? {
+        data: Object.fromEntries(
+          Object.entries(parsed.data).map(([step, names]) => [step, [...new Set(names)]]),
+        ),
+        problems: [],
+      }
+    : { problems: [{ kind: 'invalid', part: 'presses' }] };
+}
+
 /** The keys a file may hold. */
 const FILE_KEYS: readonly string[] = ['format', 'version', 'company', ...FILE_PARTS];
 
@@ -458,9 +487,11 @@ export function readSettingsFile(text: string): SettingsFileRead {
             ? readPictures(file[part])
             : part === 'flow'
               ? readFlow(file[part])
-              : part in LIST_FIELD_PARTS
-                ? readOwnFields(part, file[part])
-                : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
+              : part === 'presses'
+                ? readFilePresses(file[part])
+                : part in LIST_FIELD_PARTS
+                  ? readOwnFields(part, file[part])
+                  : readStaffPart(part as (typeof STAFF_PARTS)[number], file[part]);
     problems.push(...read.problems);
     if (read.data !== undefined) {
       // A group the file does not name is no answer of the file's: the schema's default for it is dropped.
@@ -609,4 +640,75 @@ export function picturesAgainst(
     } else problems.push({ kind: 'pictureGone', picture, company: from.code });
   }
   return { rows, problems };
+}
+
+type Departments = readonly { id?: string | undefined; name: string }[];
+
+/** A company's lists as its file writes them: the steps its statuses hold, in order, each with the names of its
+ * departments as they are now. None where no step is limited. */
+export function filePressesOf(
+  presses: Presses,
+  departments: Departments,
+  flow: FlowConfig,
+): FilePresses | undefined {
+  const steps = stepsOf(flow);
+  const held = Object.keys(presses)
+    .filter((step) => steps.has(step))
+    .sort();
+  if (held.length === 0) return undefined;
+  return Object.fromEntries(
+    held.map((step) => [
+      step,
+      departments
+        .filter(({ id }) => id !== undefined && presses[step].departments.includes(id))
+        .map(({ name }) => name),
+    ]),
+  );
+}
+
+/** What keeps a file's lists out of a company, told before anything is saved: a step its statuses (the file's,
+ * else its own) lack, a department that neither the file nor the company holds, and more limited steps than a
+ * company may have. */
+export function pressesProblems(
+  file: FilePresses | undefined,
+  { stored, departments, flow }: { stored: Presses; departments: Departments; flow: FlowConfig },
+): SettingsFileProblem[] {
+  if (!file) return [];
+  const steps = stepsOf(flow);
+  const names = new Set(departments.map(({ name }) => name));
+  const problems = Object.entries(file).flatMap(([step, listed]): SettingsFileProblem[] =>
+    steps.has(step)
+      ? listed
+          .filter((name) => !names.has(name))
+          .map((name) => ({ kind: 'pressDepartment', step, name }))
+      : [{ kind: 'pressStep', step }],
+  );
+  const limited = new Set([...Object.keys(stored), ...Object.keys(file)]).size;
+  return limited > PRESS_LIMITS.steps
+    ? [...problems, { kind: 'invalid', part: 'presses' }]
+    : problems;
+}
+
+/** A file's lists laid over a company's: a step the file names takes its departments, by the company's ids, and
+ * keeps the people and the left-out people it has; every other step keeps its list. */
+export function mergePresses(
+  file: FilePresses,
+  stored: Presses,
+  departments: Departments,
+): Presses {
+  return {
+    ...stored,
+    ...Object.fromEntries(
+      Object.entries(file).map(([step, names]): [string, PressList] => [
+        step,
+        {
+          departments: departments.flatMap(({ id, name }) =>
+            id !== undefined && names.includes(name) ? [id] : [],
+          ),
+          people: stored[step]?.people ?? [],
+          without: stored[step]?.without ?? [],
+        },
+      ]),
+    ),
+  };
 }

@@ -78,6 +78,7 @@ const PART_WORDS = {
   customFields: 'setup.ownTitle',
   numbering: 'setup.numberingTitle',
   flow: 'operator.flow',
+  presses: 'settings.file.presses',
   pictures: 'settings.pictures',
 } as const;
 
@@ -155,6 +156,7 @@ function itemName(t: TFunction, part: FilePart, item: string): string {
   if (part === 'pictures')
     return `${t(PART_WORDS[part])} › ${t(PICTURE_WORDS[item as PictureKind])}`;
   if (part === 'flow') return t(PART_WORDS[part]);
+  if (part === 'presses') return `${t(PART_WORDS[part])} › ${item}`;
   if (isListPart(part)) return `${partName(t, part)} › ${item}`;
   return `${t(PART_WORDS[part])} › ${t(ITEM_WORDS[part][item])}`;
 }
@@ -176,6 +178,10 @@ function problemLine(t: TFunction, problem: SettingsFileProblem | { kind: 'tooBi
         : t('settings.file.unknownIn', { part: partName(t, problem.part), key: problem.key });
     case 'methodsNone':
       return t('settings.file.methodsNone');
+    case 'pressStep':
+      return t('settings.file.pressStep', { step: problem.step });
+    case 'pressDepartment':
+      return t('settings.file.pressDepartment', { step: problem.step, name: problem.name });
     case 'flow':
       return t('settings.file.flow', {
         why: t(`settings.file.flowWhy.${problem.problem}`),
@@ -299,6 +305,15 @@ function valueWords(
       rules: rules.length,
     });
   }
+  if (part === 'presses') {
+    const names = config.presses?.[item];
+    if (names === undefined) return t('flow.who.everybody');
+    return names.length === 0 ? (
+      <Placeholder inline>{t('settings.file.noDepartment')}</Placeholder>
+    ) : (
+      names.join(', ')
+    );
+  }
   if (part === 'numbering') {
     const value = config.numbering[item as keyof typeof NUMBERING_WORDS];
     return value === '' ? (
@@ -361,6 +376,11 @@ export function changedItems(
     if (part === 'flow') {
       return sameValue(config.flow, file.flow) ? [] : [{ part, item: 'flow' }];
     }
+    if (part === 'presses') {
+      return Object.entries(file.presses ?? {})
+        .filter(([step, listed]) => !sameValue(config.presses?.[step], listed))
+        .map(([step]) => ({ part, item: step }));
+    }
     if (part === 'pictures') {
       return pictureCopies(file.pictures, config.pictures).map(({ picture }) => ({
         part,
@@ -395,7 +415,7 @@ function rowName(t: TFunction, part: Exclude<FilePart, 'pictures'>, item: string
   if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
   if (part === 'numbering') return t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS]);
   if (part === 'flow') return partName(t, part);
-  if (isListPart(part)) return item;
+  if (part === 'presses' || isListPart(part)) return item;
   return t(ITEM_WORDS[part][item]);
 }
 
@@ -426,7 +446,8 @@ function Changes({
     (change): change is Change & { part: Exclude<FilePart, 'pictures'> } =>
       change.part !== 'pictures',
   );
-  const absent = partsNotHeld(read.parts);
+  // a file with no list leaves the company's alone, which is said only to a company that holds one
+  const absent = partsNotHeld(read.parts).filter((part) => part !== 'presses' || !!config.presses);
   const file: ClientConfiguration = {
     ...config,
     ...read.parts,
