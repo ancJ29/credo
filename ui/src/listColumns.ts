@@ -79,6 +79,7 @@ type Sized = {
   number?: boolean;
   give?: boolean;
   oneLine?: boolean;
+  whole?: boolean;
   firm?: boolean;
 };
 
@@ -97,6 +98,6 @@ export function sizedColumns<Row>(drawn: readonly ListColumn<Row>[]): Sized[] {
           oneLine: whole ? true : oneLine,
           firm: true,
         }
-      : { key, label, width, least, number, give, oneLine },
+      : { key, label, width, least, number, give, oneLine, whole },
   );
 }
