@@ -565,9 +565,9 @@ export function CancelPanel({
   );
 }
 
-/** The card that changes a waiting delivery's day: the day's box, taken from the day it has now, the last day allowed
- * said under it, and one press that appears once another day is chosen (a press of the day it already has is not
- * offered). The day is the page's own (`day`), so a change of width does not throw it away. */
+/** The card that changes a waiting delivery's day: the day's box, taken from the day it has now, and one press, always
+ * drawn, that waits until another day inside the days allowed is chosen. The day is the page's own (`day`), so a change
+ * of width does not throw it away. */
 export function MovePanel({
   title,
   label,
@@ -576,14 +576,13 @@ export function MovePanel({
   current,
   day,
   busy,
-  filled = true,
   onDay,
   onMove,
 }: {
   title: string;
   /** The box's own label. */
   label: string;
-  /** The first and the last day the box takes (`sendableOn`). */
+  /** The first and the last day the box takes (`sendableDays`). */
   minDay: string;
   maxDay: string;
   /** The day the delivery has now. */
@@ -591,8 +590,6 @@ export function MovePanel({
   /** The day chosen: the current one until another is picked; '' for a box cleared. */
   day: string;
   busy: boolean;
-  /** The press is the page's filled button; false where the page has another main act (an order's page). */
-  filled?: boolean;
   onDay: (day: string) => void;
   onMove: (day: string) => void;
 }) {
@@ -615,11 +612,9 @@ export function MovePanel({
             value={day || null}
             onChange={(next) => onDay(next ?? '')}
           />
-          {offered && (
-            <ActionButton meaning={filled ? 'main' : 'other'} submit busy={busy}>
-              {t('orders.moveDaySubmit')}
-            </ActionButton>
-          )}
+          <ActionButton meaning="other" submit busy={busy} disabled={!offered}>
+            {t('orders.moveDaySubmit')}
+          </ActionButton>
         </Stack>
       </form>
     </SectionCard>

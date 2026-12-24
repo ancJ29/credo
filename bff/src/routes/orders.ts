@@ -72,7 +72,6 @@ import {
   change,
   changeAll,
   type Doc,
-  movedOf,
   mustFind,
   mustHold,
   readWhole,
@@ -81,6 +80,7 @@ import {
   type Whole,
 } from '../records/whole';
 import { registerListCopy } from './copies';
+import { pressOrder } from './press-order';
 import { dayOf, filedIdOf, type Deps } from './request';
 
 /** The customer of this id in the company's list as it stands, or none. */
@@ -504,7 +504,6 @@ export function registerOrderRoutes(
     orderRoutes.cancel(':id'),
     guarded(right('orders.canDelete'), { audit: 'order.cancel', target: ':id' }),
     async (request) => {
-      const entry = entryOf(request);
       const body = parse(cancelRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
@@ -537,13 +536,9 @@ export function registerOrderRoutes(
       // Judged on the order alone before its request is touched.
       cancelling({ records: [held] });
       // The request is cancelled with the order, in one write: one delivered stands, and so does its order.
-      const link = held.record.request;
-      const act = flowAct(
-        await readFlow(request.storage),
-        [
-          ...(link ? [{ kind: 'request' as const, of: listOf('deliveries', link.id) }] : []),
-          { kind: 'order', of: listOf('orders', id), pressed: id },
-        ],
+      return pressOrder(
+        request,
+        held.record,
         (lookup) => {
           const step = cancelling(lookup(listOf('orders', id)));
           // the rest cancelled finishes the order (`fulfil`); any other cancel is the order's
@@ -558,15 +553,8 @@ export function registerOrderRoutes(
               ]
             : [];
         },
-        stampOf(whoOf(request), now(), dateNow()),
+        { now, dateNow },
       );
-      const done = await changeAll(request, act.parts, act.fresh);
-      entry.flowed(act.flowed());
-      const [withdrawn, saved] = link ? done : [null, done[0]];
-      return {
-        ...entered(request, entry, saved),
-        request: withdrawn && movedOf(withdrawn),
-      };
     },
   );
 }

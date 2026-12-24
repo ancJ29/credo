@@ -53,15 +53,16 @@ export function PermissionEditor({
         ? 'permissions.differsPerson'
         : 'permissions.differsDepartment',
   );
+  // The key says only the marks the boxes can wear: the dot once a right has one, the dash on a position.
+  const marked = rightsBoxes(t).some((box) =>
+    [...box.first, ...box.second].some(({ id }) => differsFrom(layer[id], above?.(id))),
+  );
+  const depends =
+    kind === 'position' && !againstBase ? t('permissions.dependsDepartment') : undefined;
   return (
     <Stack gap="xs" role="group" aria-label={label}>
-      {(kind !== 'department' || above) && (
-        <RightsKey
-          depends={
-            kind === 'position' && !againstBase ? t('permissions.dependsDepartment') : undefined
-          }
-          differs={differs}
-        />
+      {(kind !== 'department' || above) && (marked || depends !== undefined) && (
+        <RightsKey depends={depends} differs={marked ? differs : undefined} />
       )}
       {rightsBoxes(t).map((box) => (
         <RightsBox

@@ -109,7 +109,7 @@ function StaffImport({
       page={page}
       words={{
         title: t('import.title'),
-        back: t('staff.back'),
+        back: t('staff.title'),
         name: t('staff.colName'),
         noColumn: () => t('import.noName', { name: headingOf(columnsOf(setup)[0], language) }),
         add: (count) => t('import.add', { count }),

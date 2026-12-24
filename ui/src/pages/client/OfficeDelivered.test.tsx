@@ -4,10 +4,11 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
-import { openApp, type Spied } from '../../../tests/open';
+import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { dayOf, minuteOf } from '../../day';
+import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -47,19 +48,23 @@ const on =
     },
   });
 /** The page reads the company's flow as `change` leaves it, and so does the fake's own press. */
-const flowIs = (change: (flow: FlowConfig) => FlowConfig) => (spied: Spied, original: Api) => {
-  spied.listFieldsCopy.mockImplementation(async (version) => {
-    const read = await original.listFieldsCopy(version);
-    return read.changed
-      ? { ...read, data: { ...read.data, flow: change(read.data.flow ?? DEFAULT_FLOW) } }
-      : read;
-  });
-  spied.markDelivered.mockImplementation(async (id, request) => {
-    const own = await original.getFlowSetup();
-    await original.saveFlowSetup({ flow: change(own.flow), version: own.version });
-    return await original.markDelivered(id, request);
-  });
-};
+const flowIs =
+  (change: (flow: FlowConfig) => FlowConfig) =>
+  (spied: Spied, original: Api, device: DeviceStore) => {
+    spied.listFieldsCopy.mockImplementation(async (version) => {
+      const read = await original.listFieldsCopy(version);
+      return read.changed
+        ? { ...read, data: { ...read.data, flow: change(read.data.flow ?? DEFAULT_FLOW) } }
+        : read;
+    });
+    spied.markDelivered.mockImplementation(async (id, request) => {
+      const own = await byRoot(device, () => original.getFlowSetup());
+      await byRoot(device, () =>
+        original.saveFlowSetup({ flow: change(own.flow), version: own.version }),
+      );
+      return await original.markDelivered(id, request);
+    });
+  };
 
 describe('the order page’s report of a delivery, in the driver’s place', () => {
   it.each([

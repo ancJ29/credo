@@ -1,5 +1,5 @@
 import { PERMISSIONS, type PermissionLayer } from '@credo/shared';
-import { screen } from '@testing-library/react';
+import { screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -273,8 +273,23 @@ describe('PermissionEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith({});
   });
 
+  it('draws no key while no right carries a dot, and a position’s dash keeps its own', () => {
+    editor({ kind: 'person', parent: () => true });
+    expect(screen.queryByText(words.differsPerson)).toBeNull();
+    cleanup();
+
+    editor({ kind: 'position', parent: () => true });
+    expect(screen.getByText(words.dependsDepartment)).toBeTruthy();
+    expect(screen.queryByText(words.differsDepartment)).toBeNull();
+  });
+
   it('a position with no department says so in the layer’s words and has no key for the dash', () => {
-    editor({ kind: 'position', parent: () => true, againstBase: true });
+    editor({
+      kind: 'position',
+      parent: () => true,
+      againstBase: true,
+      layer: { 'staff.canView': false },
+    });
     expect(screen.getAllByText(words.differsBase).length).toBeGreaterThan(0);
     expect(screen.queryByText(words.dependsDepartment)).toBeNull();
   });

@@ -787,7 +787,7 @@ describe('cancelling a request', () => {
 describe('a waiting delivery’s day changed on its own page', () => {
   const moveBox = () =>
     screen.findByLabelText<HTMLInputElement>(starting(words.orders.moveDayLabel));
-  const moveButton = () => screen.findByRole('button', { name: words.orders.moveDayButton });
+  const moveButton = () => screen.findByRole('button', { name: words.orders.moveDaySubmit });
   /** The press is drawn all the while and takes no press until another day, inside the days allowed, is chosen. */
   const waitsForDay = async () => {
     const press = await moveButton();
@@ -803,7 +803,7 @@ describe('a waiting delivery’s day changed on its own page', () => {
     return drawn;
   };
 
-  it('is a card under the status row for whoever may send an order: the day’s box with the day it has, and a press that comes only once another day is chosen', async () => {
+  it('is a card under the status row for whoever may send an order: the day’s box with the day it has, and a press that waits until another day is chosen', async () => {
     const drawn = await opened();
 
     const box = await moveBox();

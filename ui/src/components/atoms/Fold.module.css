@@ -1,0 +1,38 @@
+/* The call of a folded row, laid over its head: a copy of the title and of the number's line, unseen, and the call at the number's end. The padding is the accordion label's own. */
+.over {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0 36px;
+  padding-block-start: var(--mantine-spacing-sm);
+  pointer-events: none;
+}
+
+.copy {
+  display: block;
+  visibility: hidden;
+}
+
+.copy::before {
+  content: attr(data-copy);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.number {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* No height of its own: the 44 px press is centred on the line without moving it. */
+.call {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 0;
+  pointer-events: auto;
+}

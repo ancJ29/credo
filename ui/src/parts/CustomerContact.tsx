@@ -24,6 +24,7 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { failedWords } from '../failedWords';
 import { newId } from '../ids';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -147,7 +148,11 @@ function CustomerContact({
           value: said === 'phone' ? phoneShown(theirs.phone!) : theirs.address!,
         })
       : outrun || outcome?.kind === 'failed'
-        ? t('lists.customers.saveFailed')
+        ? failedWords(
+            t,
+            t('lists.customers.saveFailed'),
+            outcome?.kind === 'failed' ? outcome.detail : null,
+          )
         : outcome?.kind === 'forbidden'
           ? t('lists.customers.saveForbidden')
           : undefined;
@@ -382,7 +387,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
 
   const problem =
     outcome?.kind === 'failed'
-      ? t('lists.customers.saveFailed')
+      ? failedWords(t, t('lists.customers.saveFailed'), outcome.detail)
       : outcome?.kind === 'forbidden'
         ? t('lists.customers.saveForbidden')
         : undefined;

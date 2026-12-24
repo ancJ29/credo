@@ -10,38 +10,33 @@ import {
   type OrderHistoryReply,
   phoneShown,
 } from '@credo/shared';
-import { Divider, Group, Stack, Text } from '@mantine/core';
-import {
-  IconCalendar,
-  IconCircleX,
-  IconClock,
-  IconPackageExport,
-  IconPhone,
-} from '@tabler/icons-react';
+import { Group, Stack, Text } from '@mantine/core';
+import { IconCircleX, IconClock, IconPackageExport, IconPhone } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import classes from './DeliveryNote.module.css';
-import { ActionButton } from '../../components/atoms/ActionButton';
-import { ActionMenu, type MenuAct } from '../../components/atoms/ActionMenu';
-import { BackLink } from '../../components/atoms/BackLink';
-import { IconAction } from '../../components/atoms/IconAction';
-import { NoteMark } from '../../components/atoms/NoteMark';
-import { NAME_MARK, NamedIn, PersonName } from '../../components/atoms/PersonName';
-import { CustomerBox } from '../../components/atoms/CustomerBox';
-import { LineRows, type LineRow } from '../../components/atoms/LineRows';
-import { TitleRow } from '../../components/molecules/TitleRow';
-import { ToneBox } from '../../components/atoms/ToneBox';
-import { flowIconNode, ICON_SIZES, TYPE } from '../../design-system/tokens';
-import { dayOf, minuteOf, shownDay } from '../../day';
-import { useCollectWords, useMoney, numberOf } from '../../number';
-import { textIn } from '../../listSheet';
-import { type PageProps, useLoad } from '../../page';
-import { DayBox } from '../../parts/DayBox';
-import { customerPathFor } from '../../parts/personPaths';
-import type { CodesNow } from '../../codeNow';
-import { callHref } from '../../staffNames';
-import { useStatusWords } from '../../flow';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { ActionMenu, type MenuAct } from '../components/atoms/ActionMenu';
+import { BackLink } from '../components/atoms/BackLink';
+import { IconAction } from '../components/atoms/IconAction';
+import { NoteMark } from '../components/atoms/NoteMark';
+import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
+import { CustomerBox } from '../components/atoms/CustomerBox';
+import { LineRows, type LineRow } from '../components/atoms/LineRows';
+import { TitleRow } from '../components/molecules/TitleRow';
+import { ToneBox } from '../components/atoms/ToneBox';
+import { flowIconNode, ICON_SIZES, TYPE } from '../design-system/tokens';
+import { dayOf, minuteOf, shownDay } from '../day';
+import { useCollectWords, useMoney, numberOf } from '../number';
+import { textIn } from '../listSheet';
+import { type PageProps, useLoad } from '../page';
+import { customerPathFor } from './personPaths';
+import type { CodesNow } from '../codeNow';
+import { callHref } from '../staffNames';
+import { useStatusWords } from '../flow';
+import { isLate, isUrgent } from '../deliveryMarks';
+import { initialsOf } from './OrderHead';
 
 /** The words a delivery note's state falls back on where the company gave none: its colour and its icon, as the status box draws them. */
 const BOX_OF = {
@@ -55,19 +50,6 @@ const BOX_OF = {
 
 /** A number written inside a sentence with its hyphens non-breaking, so it never breaks across two lines. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
-
-/** The two letters a customer's circle holds: the first letters of the last two words of their name (one word, its first letter). */
-function initialsOf(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean).slice(-2);
-  return words
-    .map((word) => [...word].slice(0, 1).join(''))
-    .join('')
-    .toLocaleUpperCase();
-}
-
-/** Whether a note is late: it still waits and its day has passed. */
-const isLate = (request: Pick<DeliveryRequest, 'state' | 'day'>, today: string) =>
-  request.state === 'waiting' && request.day < today;
 
 /** The head of a delivery note's page: the way back (from 768), the number with its "⋯" menu, the badge with its marks and the day, then the driver's and the order's lines. */
 export function NoteHead({
@@ -106,7 +88,7 @@ export function NoteHead({
       <Group gap="xs" align="center">
         {badge}
         {isLate(request, today) && <NoteMark kind="late" />}
-        {request.state === 'waiting' && request.order.urgent === true && <NoteMark kind="urgent" />}
+        {isUrgent(request) && <NoteMark kind="urgent" />}
         <Text {...TYPE.caption}>
           {dayWords ?? t('orders.forDay', { day: shownDay(request.day, language) })}
         </Text>
@@ -338,7 +320,7 @@ function CancelledBox({
   );
 }
 
-/** The "Thông tin" tab: the money to collect and the note for the driver, and for a waiting note under a divider the day's change. */
+/** The "Thông tin" tab: the money to collect and the note for the driver, and for a waiting note the day's change. */
 export function NoteInfo({
   total,
   collects,
@@ -371,58 +353,6 @@ export function NoteInfo({
       )}
       {move}
     </Stack>
-  );
-}
-
-/** The change of a waiting note's day: its own box and press on one row, the last day it takes said under them. The press waits until another day, inside the days allowed, is picked. */
-export function MoveDay({
-  minDay,
-  maxDay,
-  current,
-  day,
-  busy,
-  onDay,
-  onMove,
-}: {
-  minDay: string;
-  maxDay: string;
-  current: string;
-  day: string;
-  busy: boolean;
-  onDay: (day: string) => void;
-  onMove: (day: string) => void;
-}) {
-  const { t } = useTranslation();
-  const offered = day !== '' && day !== current && day >= minDay && day <= maxDay;
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (offered) onMove(day);
-      }}
-    >
-      <Stack gap="xs">
-        <Divider />
-        <Text {...TYPE.bodyStrong}>{t('orders.moveDay')}</Text>
-        <Group gap="xs" wrap="nowrap" align="flex-start">
-          <div className={classes.grow}>
-            <DayBox
-              aria-label={t('orders.moveDayLabel')}
-              leftSection={<IconCalendar size={ICON_SIZES.button} />}
-              minDate={minDay}
-              maxDate={maxDay}
-              value={day || null}
-              onChange={(next) => onDay(next ?? '')}
-            />
-          </div>
-          <div className={classes.fixed}>
-            <ActionButton meaning="plain" submit busy={busy} disabled={!offered}>
-              {t('orders.moveDayButton')}
-            </ActionButton>
-          </div>
-        </Group>
-      </Stack>
-    </form>
   );
 }
 

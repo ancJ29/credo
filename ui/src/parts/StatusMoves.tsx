@@ -9,11 +9,11 @@ import {
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MoveRow, type RowAct, type RowTake } from '../components/molecules/MoveRow';
-import { SaveMessage } from '../components/organisms/SaveMessage';
 import { nextMoveFor, useFlow, useStateWord } from '../flow';
 import type { PageProps } from '../page';
 import { movesFor } from '../sees';
 import { useSave } from '../useSave';
+import { StepSays } from './StepSays';
 
 const REFUSED = 'flow:';
 
@@ -73,7 +73,6 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
     }),
   );
   const next = filled ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
-  const { outcome } = save;
   const refused = save.detail?.startsWith(REFUSED);
   return (
     <MoveRow
@@ -91,17 +90,11 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       }}
       says={
         <>
-          <SaveMessage
-            outcome={outcome?.kind ?? null}
-            words={{
-              failed: refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed'),
-              forbidden: t('orders.statusMoveForbidden'),
-              conflict: t('orders.conflict'),
-              reload: t('orders.showTheirs'),
-            }}
-            onReload={() =>
-              outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
-            }
+          <StepSays
+            save={save}
+            failed={refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed')}
+            forbidden={t('orders.statusMoveForbidden')}
+            onTheirs={onTheirs}
           />
           {below}
         </>

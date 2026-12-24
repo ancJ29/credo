@@ -1,16 +1,10 @@
 import {
-  orderDayOf,
-  addDays,
   can,
-  DAY_CLOSED,
   dayCopy,
   type DeliveryDoc,
   type DeliveryRequest,
   filedKindOf,
-  type Language,
   madeOn,
-  SEND_AHEAD_DAYS,
-  SEND_BEHIND_DAYS,
   toCollectOf,
 } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
@@ -23,17 +17,16 @@ import { deliveriesBack } from './DeliveriesPage';
 import {
   CancelPress,
   CustomerCard,
-  MoveDay,
   NoteHead,
   noteLinks,
   NoteInfo,
   NoteLines,
   NoteStatusBox,
-} from './DeliveryNote';
+} from '../../parts/DeliveryNote';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves } from '../../parts/StatusMoves';
-import { shownDay } from '../../day';
+import { useDayMove } from '../../parts/DeliveryDayMove';
 import { Loaded } from '../../frame/Loaded';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
@@ -76,8 +69,7 @@ export function DeliveryPage(page: PageProps) {
 /** The page of a delivery whose id is one, the day it was made read from it. */
 function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
+  const { t } = useTranslation();
   const prices = seesPrices(page.user);
   const collects = seesCollect(page.user);
   const client = useQueryClient();
@@ -89,14 +81,11 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(page);
   const [cancelled, setCancelled] = useState(false);
   const [asking, setAsking] = useState(false);
-  // The day's box of the card that moves a waiting delivery (the day picked, none until picked), and the day it was last moved to.
-  const moving = useSave<DeliveryDoc>(page);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [movedTo, setMovedTo] = useState<string | null>(null);
   // The tab the person opened; until one is, a delivered note opens its proof and any other its information.
   const [opened, setOpened] = useState<string | null>(null);
   const { doc } = copy;
   const request = doc?.record;
+  const dayMove = useDayMove(page, doc, showTheirs);
   const codes = useCodesNow(page, ['products']);
   const words = useStatusWords(page);
   const cancelAct = usePressActs(page)('request', 'cancel');
@@ -116,20 +105,10 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     }
   }
 
-  async function move(version: string, day: string) {
-    setMovedTo(null);
-    const result = await moving.run(() => api.moveDelivery(id, { version, day }));
-    if (result) {
-      putDelivery(client, result.doc);
-      setPicked(null);
-      setMovedTo(result.doc.record.day);
-    }
-  }
-
   /** Their newer record is shown: a refusal here always carries it. */
   function showTheirs(current: DeliveryDoc) {
     clear();
-    moving.clear();
+    dayMove.clear();
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   }
 
@@ -164,24 +143,11 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       ) : (
         <CustomerCard page={page} customer={one.customer} />
       );
-    const move_ =
-      one.state === 'waiting' && can(page.user, 'orders.canEdit') ? (
-        <MoveDay
-          minDay={
-            [orderDayOf(one.order), addDays(madeOn(one.id) as string, -SEND_BEHIND_DAYS)].sort()[1]
-          }
-          maxDay={addDays(madeOn(one.id) as string, SEND_AHEAD_DAYS)}
-          current={one.day}
-          day={picked ?? one.day}
-          busy={moving.busy}
-          onDay={setPicked}
-          onMove={(day) => void move(note.v, day)}
-        />
-      ) : null;
+    const move = one.state === 'waiting' && can(page.user, 'orders.canEdit') ? dayMove.box : null;
     const info: PageTab = {
       value: 'info',
       label: t('orders.tabInfo'),
-      panel: <NoteInfo total={toCollectOf(one)} collects={collects} note={one.note} move={move_} />,
+      panel: <NoteInfo total={toCollectOf(one)} collects={collects} note={one.note} move={move} />,
     };
     const lines: PageTab = {
       value: 'lines',
@@ -259,23 +225,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           }}
           onReload={() => outcome?.kind === 'conflict' && showTheirs(outcome.current!)}
         />
-        {movedTo !== null && (
-          <FormMessage kind="success">
-            {t('orders.dayMoved', { day: shownDay(movedTo, language) })}
-          </FormMessage>
-        )}
-        <SaveMessage
-          outcome={moving.outcome?.kind ?? null}
-          words={{
-            failed: t(moving.detail === DAY_CLOSED ? 'orders.moveClosed' : 'orders.moveFailed'),
-            forbidden: t('orders.moveForbidden'),
-            conflict: t('orders.conflict'),
-            reload: t('orders.showTheirs'),
-          }}
-          onReload={() =>
-            moving.outcome?.kind === 'conflict' && showTheirs(moving.outcome.current!)
-          }
-        />
+        {dayMove.says}
       </>
     );
     const cancelRow = mayCancel && (

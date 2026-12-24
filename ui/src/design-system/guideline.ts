@@ -1138,7 +1138,7 @@ export const GUIDELINE: {
         {
           prop: 'card',
           is: 'content',
-          line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the unit’s words below, the list’s name and its edit.',
+          line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the unit’s words below (a locked record’s chip on their line), the list’s name and its edit.',
         },
         {
           prop: 'docked',
@@ -1253,14 +1253,9 @@ export const GUIDELINE: {
           line: 'The grey line under the folded title; empty, the page’s `nothing` words in italic.',
         },
         {
-          prop: 'once',
-          is: 'meaning',
-          line: 'That the row holds one fact its line already says whole (a note): the line is drawn only while the row is folded.',
-        },
-        {
           prop: 'call',
           is: 'content',
-          line: 'The words and the `tel:` address of the number the line says: the folded row draws a phone icon beside its chevron.',
+          line: 'The words and the `tel:` address of the number the line says: the folded row draws a phone icon right after the number.',
         },
         {
           prop: 'failed',
@@ -3179,7 +3174,7 @@ export const GUIDELINE: {
       fixes: [
         'It takes the size and the line it stands in, in a row, a table’s cell, a head’s line or a card’s field; it draws words, never a badge.',
         'Each word is its own element, so a lookup by the department’s or the position’s words finds it.',
-        'The words give way to nothing: they wrap and are never cut; a line breaks before a position, never inside it, and the separator stays at the department’s end (the app’s words for no department too).',
+        'The words give way to nothing: they wrap and are never cut; a line breaks between the department and the position, never inside either, and the separator stays at the department’s end (the app’s words for no department too).',
         'Its missing department is one plain phrase, never italic, in the placeholder’s grey (4.5 to 1 on white); its missing position is nothing.',
       ],
       states: [
@@ -3409,14 +3404,9 @@ export const GUIDELINE: {
           line: 'The fold is a row of a list: a thin line under it only, the next row’s line being its top.',
         },
         {
-          prop: 'once',
-          is: 'meaning',
-          line: 'What is inside is the one fact the line already says whole: the line is drawn only while the fold is closed.',
-        },
-        {
           prop: 'call',
           is: 'content',
-          line: 'The call of the number the line says: drawn beside the chevron, outside the press, only while the row is closed with its line.',
+          line: 'The call of the number the line says: drawn right after the number on the line’s row, outside the press, only while the row is closed with its line.',
         },
         { prop: 'children', is: 'content', line: 'What is inside: the fields it hides.' },
       ],
@@ -3426,17 +3416,21 @@ export const GUIDELINE: {
       ],
       fixes: [
         'Its frame: Mantine’s accordion with one item as a row across the full width with a thin line above and below and no box, or ruled as a row of a list (a line under it); the chevron at the end.',
-        'Its press: the whole head, 44 px tall at least and never shorter as it opens (but for a fold given `once`, which drops its line, and so its height and its description, while open), which says whether it is open to a reader of the screen; it is named by the title alone, and the line is its description while the line is drawn.',
+        'Its press: the whole head, 44 px tall at least, which says whether it is open to a reader of the screen; it is named by the title alone. The line is drawn only while the fold is closed, and is then the press’s description.',
       ],
       states: [
         {
           name: 'Closed',
           line: 'The name and its line, the fields hidden until a press opens them.',
         },
-        { name: 'Open', line: 'The fields shown under the name, the line kept.' },
+        { name: 'Open', line: 'The fields shown under the name, the line left out.' },
         {
           name: 'One fact, open',
           line: 'A row whose content is the one fact its line says: open, the line is left out and the fact is said once.',
+        },
+        {
+          name: 'A number and its call',
+          line: 'A closed row whose line is a number: the call right after it, a press of its own.',
         },
         {
           name: 'A row of a list',
@@ -5631,6 +5625,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The “⋯” menu: its name and its acts; none, or no act, draws none.',
         },
+        {
+          prop: 'keepPlace',
+          is: 'meaning',
+          line: 'That the record is being edited: the acts and the menu keep their place unseen and unpressable, so “stop” stands where the edit stood.',
+        },
       ],
       decides: [
         { what: 'The gap between the acts.', from: [{ table: 'SPACING', key: 'xs' }] },
@@ -5644,9 +5643,12 @@ export const GUIDELINE: {
       states: [
         {
           name: 'A person’s acts',
-          line: 'Two tight acts, the edit, then the menu with the code’s change.',
+          line: 'Two tight acts, the edit, then the menu of the invitation and the email’s change.',
         },
-        { name: 'Editing', line: 'The quiet “stop” alone.' },
+        {
+          name: 'Editing',
+          line: 'The quiet “stop” where the edit stood, the others’ places kept unseen.',
+        },
         { name: 'A locked person', line: 'The unlock, a framed button, and no edit.' },
       ],
       serves: 'A screen picks parts, never a style',

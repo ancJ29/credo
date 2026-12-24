@@ -14,9 +14,9 @@ const status = async (answer: Promise<unknown>) =>
     () => 'answered',
     (error: unknown) => (error instanceof ApiError ? error.status : 'not an ApiError'),
   );
-const made = (prices?: 'off' | 'some' | 'none', as = office) =>
+const made = (prices?: 'off' | 'some' | 'none', as = office, held = { client: as }) =>
   createFakeApi({
-    device: { authId: () => as, operatorAuthId: () => null },
+    device: { authId: () => held.client, operatorAuthId: () => null },
     cue: null,
     prices,
   });
@@ -120,7 +120,8 @@ describe('the fake Api’s rule about prices, as the back end holds it', () => {
   });
 
   it('refuses a save and a correction naming a product with no price while prices are required', async () => {
-    const api = made('none');
+    const held = { client: office };
+    const api = made('none', office, held);
     const draft = await firstMade(
       api.createOrder({
         id: newFiledId('orders', DEMO_TODAY, newId()),
@@ -129,8 +130,11 @@ describe('the fake Api’s rule about prices, as the back end holds it', () => {
         extra: {},
       }),
     );
-    const held = await api.getConfig();
-    await api.saveConfig({ ...held.config, prices: true }, held.version);
+    // the settings are the root's to save here: this office person may not
+    held.client = 'fake.session';
+    const read = await api.getConfig();
+    await api.saveConfig({ ...read.config, prices: true }, read.version);
+    held.client = office;
     const error = await api
       .saveOrder(draft.record.id, {
         version: draft.v,
@@ -144,7 +148,8 @@ describe('the fake Api’s rule about prices, as the back end holds it', () => {
   });
 
   it('refuses a correction that adds a product with no price while prices are required, and keeps a line the order held as it was', async () => {
-    const api = made('some');
+    const held = { client: office };
+    const api = made('some', office, held);
     const draft = await firstMade(
       api.createOrder({
         id: newFiledId('orders', DEMO_TODAY, newId()),
@@ -160,8 +165,11 @@ describe('the fake Api’s rule about prices, as the back end holds it', () => {
       day: DEMO_TODAY,
     });
     if (sent.kind !== 'done') throw new Error('sent');
-    const held = await api.getConfig();
-    await api.saveConfig({ ...held.config, prices: true }, held.version);
+    // the settings are the root's to save here: this office person may not
+    held.client = 'fake.session';
+    const read = await api.getConfig();
+    await api.saveConfig({ ...read.config, prices: true }, read.version);
+    held.client = office;
     const error = await api
       .correctOrder(draft.record.id, {
         version: sent.doc.v,

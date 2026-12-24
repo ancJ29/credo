@@ -51,19 +51,20 @@ function RecordActsSample({ state }: { state: 'A person’s acts' | 'Editing' | 
     onEdit: NOTHING,
     onStop: NOTHING,
   });
+  // A tablet's menu holds the invitation beside the email's change; a lone act is a button of its own, never a menu of one.
+  const menu = {
+    label: t('person.moreActs'),
+    acts: [
+      { label: t('invite.act'), onClick: NOTHING },
+      { label: t('person.emailChange'), onClick: NOTHING },
+    ],
+  };
   return (
     <Box w={640} maw="100%">
       {state === 'A person’s acts' ? (
-        <RecordActs
-          acts={acts}
-          edit={edit(false)}
-          menu={{
-            label: t('person.moreActs'),
-            acts: [{ label: t('person.emailChange'), onClick: NOTHING }],
-          }}
-        />
+        <RecordActs acts={acts} edit={edit(false)} menu={menu} />
       ) : state === 'Editing' ? (
-        <RecordActs acts={[]} edit={edit(true)} />
+        <RecordActs acts={acts} edit={edit(true)} menu={menu} keepPlace />
       ) : (
         <RecordActs
           acts={[

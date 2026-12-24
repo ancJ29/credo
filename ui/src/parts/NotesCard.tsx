@@ -20,18 +20,8 @@ import { isLate, isUrgent } from '../deliveryMarks';
 import { minuteOf } from '../day';
 import { useCollectWords, useMoney } from '../number';
 import { type Cell, DeliveryTable, deliveryPath, driverDayPath } from './DayDeliveries';
+import { initialsOf } from './OrderHead';
 import classes from './NotesCard.module.css';
-
-/** The letters of a driver's circle: the first letters of the last two words of the name ("Đặng Hoài Nam" is HN). */
-const lettersOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .flatMap((word) => {
-      const letter = /\p{L}/u.exec(word);
-      return letter ? [letter[0].toUpperCase()] : [];
-    })
-    .slice(-2)
-    .join('');
 
 /** The notes of a day in the order a driver's card draws them: late first, then urgent, then the rest by number. */
 export function sortedNotes(notes: readonly DeliveryRequest[], today: string): DeliveryRequest[] {
@@ -143,7 +133,7 @@ export function NotesCard({
     <CardFrame label={driver.name}>
       <div className={classes.head}>
         <span className={classes.letters} aria-hidden>
-          {lettersOf(driver.name)}
+          {initialsOf(driver.name)}
         </span>
         <div className={classes.who}>
           <h3 className={classes.name}>{driver.name}</h3>
