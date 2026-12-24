@@ -197,7 +197,7 @@ without() {
   rm -rf "$T/copy"
   mkdir -p "$T/copy"
   cp "$OPS_DIR/lib.sh" "$OPS_DIR/deploy-gate.sh" "$OPS_DIR"/*.service "$T/copy/"
-  FIND=$1 PUT=${3:-:} awk 'index($0, ENVIRON["FIND"]) && !d { d = 1; print ENVIRON["PUT"]; next } 1 END { exit !d }' "$OPS_DIR/$2" >"$T/copy/$2" || {
+  FIND=$1 PUT=${3:-:} awk 'index($0, ENVIRON["FIND"]) && !d { d = 1; print ENVIRON["PUT"]; next }; { print }; END { exit !d }' "$OPS_DIR/$2" >"$T/copy/$2" || {
     echo "  FAIL no line of $2 holds: $1"
     fail=1
   }
