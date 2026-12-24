@@ -599,7 +599,7 @@ describe('FlowPath', () => {
 });
 
 describe('the line a page adds under a step', () => {
-  it('leaves the markup as it is where none is added, and draws it under each step where one is', async () => {
+  it('leaves the markup as it is where none is added, and draws it under each step where one is', () => {
     const html = (node: ReactNode) => {
       const drawn = draw(node);
       const out = drawn.container.innerHTML.replace(/mantine-[a-z0-9]+/g, 'm');

@@ -214,6 +214,7 @@ describe('Who may press, on the statuses page', () => {
               rules: [
                 ...doc.flow.rules,
                 {
+                  key: 'ghost',
                   when: { kind: 'order', status: 'confirmed' },
                   then: { link: 'request', status: 'ghost' },
                 },

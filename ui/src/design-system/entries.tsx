@@ -1119,8 +1119,10 @@ export const ENTRIES: Entry[] = [
     description:
       'Who may press one step’s button, set in one window that is a sheet on a phone: everybody with the right, by department (the departments ticked, with a fold that adds people and one that leaves people out) or one by one, the owner first and always ticked. People are listed whole by name, with a search only above twenty. A person who cannot see the records is said so on their row, and a list that ticks nobody says that only the owner may press. Under each step the line StepLine says who may press and opens it.',
     props:
-      'title: string · owner: string · departments: Unit[] · people: Person[] · list: PressList | undefined · record: \'order\' | \'request\' · busy?: boolean · problem?: string · onSave: (list: PressList | undefined) => void · onClose: () => void',
-    useWhen: ['The owner says who may press the button of one step of an order or a delivery note.'],
+      "title: string · owner: string · departments: Unit[] · people: Person[] · list: PressList | undefined · record: 'order' | 'request' · busy?: boolean · problem?: string · onSave: (list: PressList | undefined) => void · onClose: () => void",
+    useWhen: [
+      'The owner says who may press the button of one step of an order or a delivery note.',
+    ],
     dontUseWhen: ['A person’s rights by feature: that is PermissionEditor’s.'],
     instead: 'RightsBox',
     states: StepPeopleStates,

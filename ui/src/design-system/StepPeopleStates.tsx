@@ -84,7 +84,10 @@ function Lines() {
   return (
     <Stack p="md" gap="md">
       <StepLine who={t('flow.who.everybody')} onOpen={() => setOpened(!opened)} />
-      <StepLine who={`Kho, ${t('flow.who.without', { names: 'Tú' })}`} notes={[t('flow.who.driver')]} />
+      <StepLine
+        who={`Kho, ${t('flow.who.without', { names: 'Tú' })}`}
+        notes={[t('flow.who.driver')]}
+      />
       <StepLine
         who={t('flow.who.owner')}
         notes={[t('flow.who.nobodyLeft'), t('flow.who.blockedOrders', { count: 2 })]}

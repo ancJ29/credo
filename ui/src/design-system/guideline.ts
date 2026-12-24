@@ -6157,7 +6157,11 @@ export const GUIDELINE: {
       part: 'StepPeople',
       takes: [
         { prop: 'title', is: 'content', line: 'The press the list is for: the dialog’s title.' },
-        { prop: 'owner', is: 'content', line: 'The owner’s name, who stands first, ticked for good.' },
+        {
+          prop: 'owner',
+          is: 'content',
+          line: 'The owner’s name, who stands first, ticked for good.',
+        },
         {
           prop: 'departments',
           is: 'content',

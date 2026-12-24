@@ -157,7 +157,6 @@ export const PARTS: Part[] = [
 /** A data-set person's page, by their code. */
 const personAt = (code: string) => `/staff/${DEMO_EMPLOYEES.find((p) => p.code === code)!.id}`;
 
-/** A company's name as its asker types it, which makes the address the data set does not hold. */
 /** The owner's "Who may press" on the order's last step, whose list is the warehouse alone. */
 const WHO_PRESSES_SHEET: Scene = {
   path: '/settings/flow',
@@ -169,6 +168,8 @@ const WHO_PRESSES_SHEET: Scene = {
 const CONFIRMED_TODAY = DEMO_ORDERS.find(
   (order) => order.day === DEMO_TODAY && order.state === 'confirmed' && order.request === null,
 )!;
+
+/** A company's name as its asker types it, which makes the address the data set does not hold. */
 const SIGN_UP_NAME: Step = { fill: 'signUp.name', text: 'Gạch Men Phú Quý' };
 
 /** The other two boxes of a company's sign-up: her own name and the phone. */

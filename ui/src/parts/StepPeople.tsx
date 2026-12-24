@@ -40,7 +40,14 @@ export function StepLine({
         (onOpen === undefined ? (
           <Text {...TYPE.caption}>{line}</Text>
         ) : (
-          <Anchor component="button" type="button" size="sm" ta="start" mih={PRESS} onClick={onOpen}>
+          <Anchor
+            component="button"
+            type="button"
+            size="sm"
+            ta="start"
+            mih={PRESS}
+            onClick={onOpen}
+          >
             {line}
           </Anchor>
         ))}
@@ -173,11 +180,9 @@ export function StepPeople({
   const first: ReactNode = (
     <Checkbox checked disabled label={owner} description={t('flow.who.always')} readOnly />
   );
-  const modes: [Mode, string][] = [
-    ['all', t('flow.who.everybody')],
-    ...(units ? [['departments', t('flow.who.departments')] as [Mode, string]] : []),
-    ['people', t('flow.who.people')],
-  ];
+  const modes: [Mode, string][] = [['all', t('flow.who.everybody')]];
+  if (units) modes.push(['departments', t('flow.who.departments')]);
+  modes.push(['people', t('flow.who.people')]);
   return (
     <Dialog
       opened
@@ -192,7 +197,7 @@ export function StepPeople({
       }}
     >
       <Stack gap="md">
-        <Radio.Group value={mode} onChange={(value) => setMode(value as Mode)} aria-label={title}>
+        <Radio.Group value={mode} onChange={setMode} aria-label={title}>
           <Stack gap="xs">
             {modes.map(([value, words]) => (
               <ChoiceCard key={value} value={value} on={mode === value}>
@@ -241,7 +246,12 @@ export function StepPeople({
           </>
         )}
         {mode === 'people' && (
-          <PeopleTicks people={people} held={draft.people} onTick={tick('people')} unseen={unseen} />
+          <PeopleTicks
+            people={people}
+            held={draft.people}
+            onTick={tick('people')}
+            unseen={unseen}
+          />
         )}
         {nobody && <Text {...TYPE.caption}>{t('flow.who.nobody')}</Text>}
       </Stack>
