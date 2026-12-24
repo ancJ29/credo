@@ -128,13 +128,13 @@ describe('a company that confirms first, from 768', () => {
 });
 
 describe('a company that sets nothing, from 768', () => {
-  it('confirm-first#6: confirms a draft with its one press, which reads “Mới”, and gives it with “Giao đơn này”, a driver and a day', async () => {
+  it('confirm-first#6: confirms a draft with its one press, which reads “Chốt đơn”, and gives it with “Giao đơn này”, a driver and a day', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: onlyTung });
     const status = () => document.querySelector('[data-status]')?.textContent;
 
     // the draft's one press confirms at once, asking neither a driver nor a day
-    await user.click(await screen.findByRole('button', { name: 'Mới' }));
+    await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
     expect(await screen.findByText(reached('Mới'))).toBeTruthy();
     expect(Object.keys(drawn.api.confirmOrder.mock.calls[0][1])).toEqual(['version']);
     await waitFor(() => expect(status()).toBe('Mới'));

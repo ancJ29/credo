@@ -885,7 +885,12 @@ describe('an order opened a second time', () => {
 });
 
 /** The words of the acts a company that sets nothing sees on the status row: the legacy statuses' own buttons. */
-const DEFAULT_ACTS = { draft: 'New', next: 'Confirm', reopen: 'Back to draft', cancel: 'Cancel' };
+const DEFAULT_ACTS = {
+  draft: 'Place order',
+  next: 'Confirm',
+  reopen: 'Back to draft',
+  cancel: 'Cancel',
+};
 const block = (name: string) => screen.getByRole('heading', { level: 3, name });
 /** Blocks read top to bottom: each follows the one before it in the page. */
 const inOrder = (...blocks: HTMLElement[]) =>
