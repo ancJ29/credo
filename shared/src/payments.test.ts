@@ -111,7 +111,7 @@ describe('An order’s payments', () => {
     );
   });
 
-  it('refuses a payment by its reason: no open order, too many, a day ahead or too far back, more than is left', () => {
+  it('refuses a payment by its reason: no open order, too many, more than a day ahead or too far back, more than is left', () => {
     const today = '2026-12-20';
     const order = { state: 'confirmed' as const, total: 1_000_000, payments: [] as Payment[] };
     const ask = { amount: 500_000, day: today };
@@ -134,7 +134,8 @@ describe('An order’s payments', () => {
         today,
       ),
     ).toBe('too-many');
-    expect(paymentProblem(order, { ...ask, day: '2026-12-21' }, today)).toBe('day-ahead');
+    expect(paymentProblem(order, { ...ask, day: '2026-12-21' }, today)).toBeUndefined();
+    expect(paymentProblem(order, { ...ask, day: '2026-12-22' }, today)).toBe('day-ahead');
     expect(paymentProblem(order, { ...ask, day: '2026-12-13' }, today)).toBeUndefined();
     expect(ORDER_BEHIND_DAYS).toBe(7);
     expect(paymentProblem(order, { ...ask, day: '2026-12-12' }, today)).toBe('day-behind');

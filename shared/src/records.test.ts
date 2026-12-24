@@ -11,7 +11,6 @@ import {
   normaliseSignInName,
   PASSKEY_NAME_MAX,
   PHOTO_EXT,
-  photoDay,
   photoKindSchema,
   photoObjectKey,
   passkeyNameSchema,
@@ -367,13 +366,5 @@ describe('a photo’s object key', () => {
       { type: 'text/html' },
     ])
       expect(() => photoObjectKey({ ...parts, ...bad } as never), JSON.stringify(bad)).toThrow();
-  });
-
-  it('files by the day in Vietnam (UTC+7), so a 1 a.m. photo is not filed under the day before', () => {
-    // 18:30 UTC on the 18th is 01:30 on the 19th in Vietnam
-    expect(photoDay(Date.UTC(2026, 11, 18, 18, 30))).toBe('2026-12-19');
-    expect(photoDay(Date.UTC(2026, 11, 18, 16, 59))).toBe('2026-12-18');
-    expect(photoDay(Date.UTC(2026, 11, 19, 16, 59))).toBe('2026-12-19');
-    expect(photoDay(Date.UTC(2026, 11, 19, 17, 0))).toBe('2026-12-20');
   });
 });

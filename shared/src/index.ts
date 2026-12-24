@@ -46,5 +46,6 @@ export * from './staff-names';
 export * from './stock';
 export * from './stored';
 export * from './tunnel';
+export * from './vietnam';
 export * from './widths';
 export * from './wire';

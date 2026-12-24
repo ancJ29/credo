@@ -315,6 +315,9 @@ export const PAYMENT_METHODS = ['cash', 'transfer'] as const;
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 
+/** The most characters of why something was cancelled. */
+export const CANCEL_REASON_MAX = 200;
+
 /** The person who recorded or cancelled a payment, as a record names a person (the root holds no id and no code). */
 const paymentPersonSchema = z.strictObject({
   id: idSchema.nullable(),
@@ -341,14 +344,14 @@ export const paymentSchema = z.strictObject({
     .strictObject({
       at: z.number(),
       by: paymentPersonSchema,
-      reason: z.string().trim().min(1).max(200).optional(),
+      reason: z.string().trim().min(1).max(CANCEL_REASON_MAX).optional(),
     })
     .optional(),
 });
 export type Payment = z.infer<typeof paymentSchema>;
 
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
-export const cancelReasonSchema = z.string().trim().min(1).max(200);
+export const cancelReasonSchema = z.string().trim().min(1).max(CANCEL_REASON_MAX);
 
 /** That an order was put right (its lines, its note) or its delivery moved to another day while it waited, for the
  * person who acts next to read and press "understood": when, and by whom (a name, as the history keeps it). */
@@ -1232,7 +1235,8 @@ export function sharedOut<T extends CollectNote>(
 }
 
 /** Why an order refuses a payment, or none: `not-open` (a draft or cancelled order, or one with no total: a 409), `too-many` (the order holds
- * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` and `day-behind` (the day is not today or up to
+ * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` (more than a day ahead of `today`: the server's date is
+ * a day behind a device's in Vietnam for some hours of each morning) and `day-behind` (more than
  * `ORDER_BEHIND_DAYS` back). */
 export function paymentProblem(
   order: Pick<Order, 'state' | 'total' | 'payments'>,
@@ -1241,7 +1245,7 @@ export function paymentProblem(
 ): 'not-open' | 'too-many' | 'over' | 'day-ahead' | 'day-behind' | undefined {
   if (!mayTakePayment(order)) return 'not-open';
   if ((order.payments ?? []).length >= PAYMENTS_MAX) return 'too-many';
-  if (request.day > today) return 'day-ahead';
+  if (request.day > addDays(today, 1)) return 'day-ahead';
   if (request.day < addDays(today, -ORDER_BEHIND_DAYS)) return 'day-behind';
   if (request.amount > leftOf(order)) return 'over';
   return undefined;

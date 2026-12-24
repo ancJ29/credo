@@ -1,4 +1,13 @@
-import { addDays, type Order, type OrderDoc, type Payment, type UserView } from '@credo/shared';
+import {
+  addDays,
+  CANCEL_REASON_MAX,
+  NOTE_MAX,
+  type Order,
+  ORDER_BEHIND_DAYS,
+  type OrderDoc,
+  type Payment,
+  type UserView,
+} from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -248,6 +257,44 @@ describe('an order’s payment section', () => {
       method: 'transfer',
       note: 'chuyển khoản',
     });
+  });
+
+  it('refuses on the day box a day further back than the server takes, with its words, and the record cannot be pressed', async () => {
+    const recordPayment = vi.fn<Api['recordPayment']>();
+    drawn(orderOf(), { api: { recordPayment } });
+    await user.click(screen.getByRole('button', { name: words.payments.record }));
+    const window = within(await dialog());
+    const day = window.getByRole('textbox', { name: words.payments.day });
+    const inBox = (back: number) => addDays(DEMO_TODAY, -back).split('-').reverse().join('/');
+
+    await user.clear(day);
+    await user.type(day, inBox(ORDER_BEHIND_DAYS + 1));
+    await user.tab();
+
+    expect(
+      window.getByText(words.fields.beforeDay.replaceAll('{{day}}', inBox(ORDER_BEHIND_DAYS))),
+    ).toBeTruthy();
+    expect(window.getByRole('button', { name: words.payments.record })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(recordPayment).not.toHaveBeenCalled();
+  });
+
+  it('holds the note and a cancel’s reason to the most letters the server takes', async () => {
+    drawn(orderOf({ payments: [payment()] }));
+    const boundOf = (name: string) =>
+      screen.getByRole<HTMLInputElement>('textbox', { name }).maxLength;
+
+    await user.click(screen.getByRole('button', { name: words.payments.record }));
+    await dialog();
+    expect(boundOf(words.payments.note)).toBe(NOTE_MAX);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: words.payments.cancel }));
+    await dialog();
+    expect(boundOf(words.payments.cancelReason)).toBe(CANCEL_REASON_MAX);
   });
 
   it('says a refused record is not allowed and offers the newer order after a conflict, which closes the window', async () => {
