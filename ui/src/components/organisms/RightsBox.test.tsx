@@ -120,6 +120,14 @@ describe('RightsBox', () => {
     expect(document.querySelector('[data-head-dot]')).toBeNull();
   });
 
+  it('with `fold` on a phone says it depends on the department where every right does, not "no permissions"', () => {
+    atWidth('phone');
+    box({ fold: true, reading: true, shown: () => undefined });
+
+    expect(screen.getByText(words.dependsDepartment)).toBeTruthy();
+    expect(screen.queryByText(words.none)).toBeNull();
+  });
+
   it('with `fold` on a phone, read, no tick for the whole area is drawn inside', async () => {
     atWidth('phone');
     const onPressAll = vi.fn();
