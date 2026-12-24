@@ -107,7 +107,7 @@ export function Fold({
       {folded}
       {lineShown && (
         // Laid over the head as a copy of it, unseen and without text of its own (a lookup by the number's words finds it once), so the call stands after the number's real width; only the call takes a press.
-        <div className={classes.over} data-fold-call>
+        <div className={classes.over}>
           <Text
             component="span"
             {...style}
