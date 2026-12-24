@@ -17,6 +17,7 @@ import {
   sameOperatorName,
   isMoving,
   storedClientSchema,
+  type StoredMove,
 } from '@credo/shared';
 import { OPERATOR_NAME } from '@credo/shared/demo';
 import { SEAL_CLAUSE, sealedCall } from './ridge-seal';
@@ -39,6 +40,13 @@ export type RidgeIo = {
 
 /** The box a restore's hold names in the line's `copying` mark: no box is made by that name. */
 const HOLD_BOX = 'restore';
+
+/** Whether a line's move is a restore's own hold, which a run cut off leaves behind: the `copying` mark to
+ * {@link HOLD_BOX}, or the sweep of it that the console's "stop the move" makes of that mark. No back end
+ * holds a box of that name, so nothing is lost by lifting it. */
+const isRestoreHold = (move: StoredMove | undefined) =>
+  (move?.form === 'copying' && move.to === HOLD_BOX) ||
+  (move?.form === 'sweeping' && move.box === HOLD_BOX);
 
 /** The codes ops/check.sh gives its client: check-20261107t085500z. */
 const CHECK_CODE = /^check-(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})(\d{2})z$/;
@@ -139,12 +147,13 @@ const storageNames = {
 };
 
 /** The id of the company `code` names on this store, which a hash reads; a company that is not here,
- * is moving to another box or lives on one is refused by name, before anything is read. */
+ * is moving to another box or lives on one is refused by name, before anything is read. A restore's own
+ * hold is no move: the run that finishes a restore reads over it. */
 async function homeCompany(store: CStorageClient, code: string) {
   const held = await store.getRecord(recordKeys.client(code));
   if (!held) throw new Refused(`${code} is not on this service`);
   const line = storedClientSchema.parse(held.data);
-  if (isMoving(line))
+  if (isMoving(line) && !isRestoreHold(line.move))
     throw new Refused(`${code}'s line is moving to another box: nothing was read`);
   if ((line.box ?? HOME_BOX) !== HOME_BOX)
     throw new Refused(`${code}'s line names box ${line.box}: nothing was read`);
@@ -349,7 +358,7 @@ export async function runRidge(
       if (!held) throw new Refused(`the source holds no company with the code ${code}`);
       const line = storedClientSchema.parse(held.data);
       const { id, box = HOME_BOX } = line;
-      if (isMoving(line))
+      if (isMoving(line) && !isRestoreHold(line.move))
         throw new Refused(
           `the source's line for ${code} is moving to another box: nothing was written`,
         );
@@ -369,8 +378,8 @@ export async function runRidge(
 
     if (command === 'hold-company') {
       // Holds a company for a restore: its line carries a `copying` mark to the box `restore`, so every call of the company
-      // is told to try again while the copy writes (the mark a move uses, which `storeOfLine` answers 503 to). `off` removes
-      // that mark alone, and only that one.
+      // is told to try again while the copy writes (the mark a move uses, which `storeOfLine` answers 503 to). `on` writes it
+      // afresh over one a run cut off left; `off` removes a restore's mark, and no other move.
       const [code, mode, ...extra] = rest;
       if (
         !clientCodeSchema.safeParse(code).success ||
@@ -382,8 +391,8 @@ export async function runRidge(
       const held = await client().getRecord(key);
       if (!held) throw new Refused(`${code} is not on this service`);
       const { move, ...plain } = storedClientSchema.parse(held.data);
-      const mine = move?.form === 'copying' && move.to === HOLD_BOX;
-      if (mode === 'on' && move !== undefined)
+      const mine = isRestoreHold(move);
+      if (mode === 'on' && move !== undefined && !mine)
         throw new Refused(`${code}'s line is moving to another box: nothing was written`);
       if (mode === 'off' && !mine) {
         io.out(`${code} holds no restore mark`);
