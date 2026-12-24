@@ -816,7 +816,10 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
 
   // 30. A person with no passkey yet: told so, and the way to add one.
   await open(page, language, { path: '/passkeys', as: 'EMP-0002' });
-  await expect(title(words.ownPasskeys.title)).toBeVisible();
+  // the exact name: the empty list's own heading holds the title's words
+  await expect(
+    page.getByRole('heading', { level: 2, name: words.ownPasskeys.title, exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(words.ownPasskeys.none)).toBeVisible();
   await at('staff-30-no-passkey');
 
