@@ -44,7 +44,7 @@ import {
   sendableOn,
   sendOrderRequestSchema,
   withPlace,
-  serverDay,
+  vietnamDay,
   byHandOf,
   freeOf,
   withToCollect,
@@ -327,7 +327,7 @@ export function registerOrderRoutes(
       ...order,
       state: 'confirmed',
       request: null,
-      confirmedOn: serverDay(dateNow()),
+      confirmedOn: vietnamDay(dateNow()),
     };
     const act = flowAct(
       await readFlow(storage),
@@ -462,7 +462,7 @@ export function registerOrderRoutes(
           ...rest,
           state: 'confirmed',
           request: link,
-          ...(confirming ? { confirmedOn: serverDay(dateNow()) } : {}),
+          ...(confirming ? { confirmedOn: vietnamDay(dateNow()) } : {}),
         };
         return [
           {

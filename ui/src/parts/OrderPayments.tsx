@@ -1,9 +1,13 @@
 import {
+  addDays,
+  CANCEL_REASON_MAX,
   can,
   type Language,
   leftOf,
   mayTakePayment,
+  NOTE_MAX,
   type Order,
+  ORDER_BEHIND_DAYS,
   type OrderDoc,
   overOf,
   paidOf,
@@ -254,6 +258,7 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
             />
             <DayBox
               label={t('payments.day')}
+              minDate={addDays(today, -ORDER_BEHIND_DAYS)}
               maxDate={today}
               value={day}
               onChange={(next) => setDay(next)}
@@ -270,6 +275,7 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
             <TextInput
               label={t('payments.note')}
               autoComplete="off"
+              maxLength={NOTE_MAX}
               value={note}
               onChange={(event) => setNote(event.currentTarget.value)}
             />
@@ -305,6 +311,7 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
             <TextInput
               label={t('payments.cancelReason')}
               autoComplete="off"
+              maxLength={CANCEL_REASON_MAX}
               value={reason}
               onChange={(event) => setReason(event.currentTarget.value)}
             />

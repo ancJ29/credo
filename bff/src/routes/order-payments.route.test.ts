@@ -24,8 +24,11 @@ afterAll(async () => {
 });
 
 /** A tenant, and a cashier: the office's rights and the one to record payments. */
-async function cashTenant(logged: ActivityEntry[] = []) {
-  const w = await ordersTenant(cs, { activity: logTo(logged) });
+async function cashTenant(logged: ActivityEntry[] = [], today?: () => number) {
+  const w = await ordersTenant(cs, {
+    activity: logTo(logged),
+    ...(today === undefined ? {} : { today }),
+  });
   const cashier = await w.t.staff('CASHIER', {
     department: { ...OFFICE_RIGHTS, 'payments.canEdit': true },
   });
@@ -90,7 +93,7 @@ describe('A payment recorded against an order', () => {
     expect(savedOrderSchema.parse(again.json()).record.payments).toHaveLength(1);
   });
 
-  it('is refused by its reason: 409 to a draft or a cancelled order, 400 to more than is left, a day ahead or a week back, and to a body that is no payment', async () => {
+  it('is refused by its reason: 409 to a draft or a cancelled order, 400 to more than is left, more than a day ahead or a week back, and to a body that is no payment', async () => {
     const { w, pay } = await cashTenant();
     const draft = await w.made();
     const cancelled = await w.cancelled(await w.made());
@@ -109,6 +112,19 @@ describe('A payment recorded against an order', () => {
     expect((await pay(sent, { method: 'card' })).statusCode).toBe(400);
     expect((await pay(sent, { day: DAY, extra: 1 })).statusCode).toBe(400);
     expect((await w.storedOrder(sent.record.id)).payments).toBeUndefined();
+  });
+
+  it('takes a payment dated today in Vietnam while the server’s date is still the day before, and none two days ahead of it', async () => {
+    // 06:30 in Vietnam on the 29th, 23:30 UTC on the 28th
+    const { w, pay } = await cashTenant([], () => Date.parse(`${DAY}T23:30:00Z`));
+    const sent = await w.confirmed(await w.made());
+
+    expect((await pay(sent, { day: addDays(DAY, 1) })).statusCode).toBe(200);
+    const ahead = await pay(sent, { day: addDays(DAY, 2) });
+
+    expect(ahead.statusCode).toBe(400);
+    expect(ahead.json<{ details: string }>().details).toBe('payment-day-ahead');
+    expect((await w.storedOrder(sent.record.id)).payments).toHaveLength(1);
   });
 
   it('is taken to the limit of payments an order keeps, then refused', async () => {

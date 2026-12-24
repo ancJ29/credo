@@ -52,6 +52,8 @@ import {
   driverDay,
   type DeliveryRequest,
   closeRequestFor,
+  vietnamAt,
+  vietnamDay,
 } from '@credo/shared';
 import {
   DEMO_CLIENTS,
@@ -471,15 +473,6 @@ async function replayWeek(
   }
   return made;
 }
-
-/** A day as the app reads it in Vietnam (UTC+7). */
-const vietnamDay = (at: number) => new Date(at + 7 * 3_600_000).toISOString().slice(0, 10);
-/** A Vietnam time of day on a calendar day, in milliseconds. */
-const vietnamAt = (day: string, time: string) => {
-  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
-  const [hour, minute] = time.split(':').map(Number) as [number, number];
-  return Date.UTC(year, month - 1, date, hour - 7, minute);
-};
 
 /**
  * The local copy's days around today (`daysAround`), made as the week's replay makes its own: each

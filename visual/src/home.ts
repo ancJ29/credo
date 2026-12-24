@@ -1,16 +1,15 @@
 import { execFile } from 'node:child_process';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { VIETNAM_MS } from '@credo/shared';
 
 const run = promisify(execFile);
 
-const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
-
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** An instant in Vietnam's time, from the date's parts (UTC+7, with no daylight saving). */
+/** An instant in Vietnam's time, from the date's parts. */
 export function vietnamTime(at: Date) {
-  const local = new Date(at.getTime() + VIETNAM_OFFSET_MS);
+  const local = new Date(at.getTime() + VIETNAM_MS);
   const date = `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}`;
   const clock = `${pad(local.getUTCHours())}${pad(local.getUTCMinutes())}${pad(local.getUTCSeconds())}`;
   return {
