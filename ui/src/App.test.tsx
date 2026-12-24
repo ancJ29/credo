@@ -15,6 +15,7 @@ import { barColour } from './design-system/barColour';
 import { DICTIONARIES, LANGUAGE_NAMES } from './i18n';
 import { createDeviceStore, type DeviceStore } from './device';
 import { PasskeyNotGiven, type Passkeys } from './passkeys';
+import { SLOW } from '../tests/wait';
 
 const user = userEvent.setup({ delay: null });
 
@@ -948,9 +949,7 @@ describe('the app', () => {
   it('The gallery opens at its own address, asks nobody to sign in and calls no API', async () => {
     const { api } = setup({}, unlinked, '/48b74d079/gallery');
 
-    expect(
-      await screen.findByRole('heading', { name: 'Design system' }, { timeout: 20_000 }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Design system' }, SLOW)).toBeTruthy();
     for (const call of Object.values(api)) {
       if (vi.isMockFunction(call)) expect(call).not.toHaveBeenCalled();
     }
@@ -995,9 +994,7 @@ describe('the app', () => {
     try {
       setup({}, unlinked, '/48b74d079/gallery');
 
-      expect(
-        await screen.findByRole('heading', { name: 'Design system' }, { timeout: 20_000 }),
-      ).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Design system' }, SLOW)).toBeTruthy();
       expect(screen.queryByRole('heading', { name: wordsVi.unknownClient.title })).toBeNull();
     } finally {
       vi.unstubAllGlobals();

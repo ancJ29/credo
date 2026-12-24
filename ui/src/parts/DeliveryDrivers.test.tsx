@@ -7,10 +7,10 @@ import { openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import { withTicks } from './DeliveryDrivers';
+import { SLOW } from '../../tests/wait';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 const PATH = '/settings/deliveries';
 const RIGHT = 'deliveries.canDeliver';
 const company = { language: 'vi' } as const;

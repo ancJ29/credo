@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 const NAME = 'Minh Phát';
@@ -14,7 +15,6 @@ const DELIVERIES = `/operator/clients/${DEMO_CODE}/delivery-setup`;
 const open = (path = ORDERS, options: Parameters<typeof openApp>[1] = {}) =>
   openApp(path, { operator: true, ...options });
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 const prefix = async () =>
   await screen.findByRole<HTMLInputElement>('textbox', { name: words.setup.numberingPrefix });
 const digits = () =>

@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../tests/open';
 import { DICTIONARIES } from '../i18n';
+import { SLOW } from '../../tests/wait';
 
 const words = DICTIONARIES.en;
 const PATH = '/settings/customers';
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const save = () => screen.getByRole('button', { name: words.settings.save });

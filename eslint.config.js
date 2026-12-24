@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
+import { TEST_LIMIT } from './ui/tests/wait.ts';
 
 // The design system's direction: a component imports only from the levels below its own (none of its own level), the tokens
 // and packages (the design guideline's levels rule, `ui/src/design-system/guideline.ts`). Tests are outside it.
@@ -421,6 +422,11 @@ export default defineConfig(
           selector: "CallExpression[callee.object.name='userEvent'][callee.property.name='type']",
           message:
             'Type through `const user = userEvent.setup({ delay: null })`: a bare `userEvent.type` fails under load.',
+        },
+        {
+          selector: `Property[key.name='timeout'] > Literal[value>=${TEST_LIMIT}]`,
+          message:
+            "A wait ends before the test's limit, so that the red names what was not found: pass `SLOW` of `ui/tests/wait.ts` (qa.md rule 6).",
         },
       ],
     },

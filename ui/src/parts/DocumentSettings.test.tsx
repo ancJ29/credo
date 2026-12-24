@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
+import { SLOW } from '../../tests/wait';
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 const ORDERS = '/settings/orders';
 const DELIVERIES = '/settings/deliveries';
 

@@ -13,11 +13,11 @@ import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import { customerKeyOf, WALK_IN } from '../../listChoices';
 import { deliveriesAddress } from '../../parts/DayDeliveries';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 const LAN = 'EMP-0001';
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 const flowWord = (status: string) => statusWord(DEFAULT_FLOW, 'request', status, 'en')!;
 const today = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY);
 const TUNG = 'Võ Thanh Tùng';

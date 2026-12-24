@@ -8,11 +8,11 @@ import { openApp } from '../../tests/open';
 import { DICTIONARIES } from '../i18n';
 import { StaffForm } from './StaffSettings';
 import { RIGHT_TICKS } from '../../tests/rights';
+import { SLOW } from '../../tests/wait';
 
 const words = DICTIONARIES.vi;
 const PATH = '/settings/staff';
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const save = () => screen.getByRole('button', { name: words.settings.save });
