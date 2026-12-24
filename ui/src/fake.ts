@@ -295,6 +295,7 @@ import {
   type CompanyFile,
   pressesSentTo,
   settledPresses,
+  mergePresses,
   type ClientPressesDoc,
   countedPresses,
   saveClientPressesRequestSchema,
@@ -1241,15 +1242,44 @@ export function createFakeApi({
       version: 'v1',
       pictures: docNow().pictures,
     });
-  /** What a company made from a group's file starts with, of the parts the fake keeps by company. */
+  /** What a company made from a group's file starts with, of the parts the fake keeps by company: as the BFF
+   * writes it, its departments and positions under ids made here. */
   const keepFile = (code: string, file: CompanyFile) => {
     const held = settingsOf(code);
     otherSettings.set(code, { ...held, config: { ...held.config, ...file.settings } });
     if (file.signInMethods) keepMethods(code, file.signInMethods);
+    const { departments, positions, customFields, numbering } = file.staff;
+    const made = <T extends object>(unit: T) => ({ ...unit, id: newId() });
+    const staffSetup: StoredStaffSetup = {
+      departments: savedColourSlots(departments.map(made), []),
+      positions: positions.map(made),
+      ...(customFields ? { customFields } : {}),
+      ...(numbering ? { numbering } : {}),
+      base: baseSetup().base,
+      extra: {},
+    };
+    otherSetups.set(code, { setup: staffSetup, version: newVersion() });
+    for (const [list, fields] of [
+      ['customers', file.customerFields],
+      ['products', file.productFields],
+    ] as const) {
+      if (fields) {
+        otherListSetups[list].set(code, {
+          setup: { customFields: fields },
+          version: newVersion(),
+        });
+      }
+    }
     const parts = [
       [SHOWN_KEY, { shown: { ...shownOf(code).shown, ...file.shown } }],
       [SWITCHES_KEY, file.staffSwitches && { switches: file.staffSwitches }],
       [FLOW_KEY, file.flow && { flow: file.flow }],
+      [
+        PRESSES_KEY,
+        file.presses && {
+          presses: withKeptPeople(mergePresses(file.presses, {}, staffSetup.departments), {}),
+        },
+      ],
     ] as const;
     for (const [key, part] of parts) {
       if (part)

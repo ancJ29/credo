@@ -9195,6 +9195,13 @@ describe('the fake refuses what the server refuses', () => {
 });
 
 describe('a company made from a group’s file in the fake', () => {
+  const OWN_FIELD = {
+    key: 'zone',
+    label: { vi: 'Khu', en: 'Zone' },
+    kind: 'text' as const,
+    options: [],
+    inList: false,
+  };
   const SHOWN_ALL = { ...STARTING_SHOWN, flow: true };
   const api = () =>
     createFakeApi({
@@ -9209,9 +9216,33 @@ describe('a company made from a group’s file in the fake', () => {
       signInMethods: { code: true, email: true, qr: false, passkey: false },
       staffSwitches: DEMO_STAFF_SWITCHES,
       flow: DEMO_OWN_STATUSES,
+      departments: [{ name: 'Kho', permissions: { 'orders.canView': true } }],
+      positions: [{ name: 'Trưởng kho', permissions: {} }],
+      customFields: [OWN_FIELD],
+      numbering: { prefix: 'NS', digits: 3 },
+      customerFields: [OWN_FIELD],
+      productFields: [OWN_FIELD],
+      presses: { 'order/draft': ['Kho'] },
     },
     DEMO_CODE,
   );
+
+  it('keeps the file’s departments, own fields and lists, under ids made there, as the server', async () => {
+    const fake = api();
+
+    await fake.makeClient('tu-tep', 'Hoa Sen', 'Hoa', undefined, file);
+
+    const { setup } = await fake.getClientStaffSetup('tu-tep');
+    expect(setup.departments.map(({ name }) => name)).toEqual(['Kho']);
+    expect(setup.positions.map(({ name }) => name)).toEqual(['Trưởng kho']);
+    expect(setup.customFields).toEqual([OWN_FIELD]);
+    expect(setup.numbering).toEqual({ prefix: 'NS', digits: 3 });
+    expect((await fake.getClientCustomerSetup('tu-tep')).setup.customFields).toEqual([OWN_FIELD]);
+    expect((await fake.getClientProductSetup('tu-tep')).setup.customFields).toEqual([OWN_FIELD]);
+    expect((await fake.getClientPresses('tu-tep')).presses).toEqual({
+      'order/draft': { departments: [setup.departments[0].id], people: 0, without: 0 },
+    });
+  });
 
   it('starts with the parts the fake keeps by company', async () => {
     const fake = api();
