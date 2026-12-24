@@ -22,6 +22,14 @@
   flex: 0 0 auto;
 }
 
+/* A filter that gave way to "More": out of the line and unseen, its width still read. */
+.slot[data-squeezed] {
+  position: absolute;
+  visibility: hidden;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+
 /* The columns' button, from a PC's width, before the clear button. */
 .columns {
   flex: 0 0 auto;

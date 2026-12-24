@@ -5770,7 +5770,7 @@ export const GUIDELINE: {
         {
           prop: 'filters',
           is: 'content',
-          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, in the row unless the clear button is drawn (then as the one from a PC), or in “More” only.',
+          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, in the row unless the clear button is drawn (then as the one from a PC), or in “More” only; one that gives way (`gives`) waits in “More” from a PC too where the row has no room for every control on one line.',
         },
         {
           prop: 'columns',
