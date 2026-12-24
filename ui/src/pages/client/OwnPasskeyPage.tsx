@@ -94,10 +94,9 @@ function Adder({
   async function add() {
     setSaid(null);
     const done = await save.run(async () => {
-      let { reply, at } = first;
-      if (spent.current || Date.now() - at > OPTIONS_LIFE) {
+      let { reply } = first;
+      if (spent.current || Date.now() - first.at > OPTIONS_LIFE) {
         reply = await api.ownPasskeyOptions();
-        at = Date.now();
         spent.current = false;
       }
       let response;
