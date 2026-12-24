@@ -15,7 +15,7 @@
 
 **The three orders.** Order A is the one that is delivered with a photo in script 05. Order B is the one that cannot be delivered in script 05. Order C is moved to tomorrow, then cancelled by the office; the driver sees it among the ones not delivered.
 
-**Words to know.** An order is numbered by its day, for example `DH-261219-001`. A delivery note is `GH-` and the day, for example `GH-261219-001`. An order is "Nháp" (Draft), then "Mới" (New) when the draft's first button "Mới" is pressed, then "Đã xác nhận" (Confirmed), "Có hàng" (In stock) and "Đã gửi" (Shipped) by the buttons "Xác nhận", "Có hàng" and "Gửi hàng", then "Đã giao" (Delivered), or "Đã hủy" (Cancelled). Each state has its own colour: grey, blue, cyan, teal, orange, green and red. Giving an order to a driver is its own button, "Giao đơn này", pressed at any of the steps from "Mới" to "Đã gửi".
+**Words to know.** An order is numbered by its day, for example `DH-261219-001`. A delivery note is `GH-` and the day, for example `GH-261219-001`. An order is "Nháp" (Draft), then "Mới" (New) when the draft's first button "Chốt đơn" (Place order) is pressed, then "Đã xác nhận" (Confirmed), "Có hàng" (In stock) and "Đã gửi" (Shipped) by the buttons "Xác nhận", "Có hàng" and "Gửi hàng", then "Đã giao" (Delivered), or "Đã hủy" (Cancelled). Each state has its own colour: grey, blue, cyan, teal, orange, green and red. Giving an order to a driver is its own button, "Giao đơn này", pressed at any of the steps from "Mới" to "Đã gửi".
 
 ## Write an order, and save it as a draft
 
@@ -44,12 +44,12 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 14 | Open order A from the list. Press "Mới": the order is "Mới" (blue) and nothing goes to a driver yet. Then press "Giao đơn này" (Deliver this order) | A window ("Giao đơn này") with "Chọn tài xế" (Assign driver) and "Ngày giao hàng" (Delivery date). On a computer it is a part of the page; on a phone it is a window over it | Both | [ ] | Note: |
+| 14 | Open order A from the list. Press "Chốt đơn": the order is "Mới" (blue) and nothing goes to a driver yet. Then press "Giao đơn này" (Deliver this order) | A window ("Giao đơn này") with "Chọn tài xế" (Assign driver) and "Ngày giao hàng" (Delivery date). On a computer it is a part of the page; on a phone it is a window over it | Both | [ ] | Note: |
 | 15 | Open the list of drivers | The people who may deliver, the owner always among them, and at its foot "Thêm nhân viên" (Add employee) for the owner. A person who has not the right to deliver is not offered | Both | [ ] | Note: |
 | 16 | Choose `Võ Thanh Tùng`, leave the day as proposed, press "Giao" (Deliver) | "Đã xác nhận đơn hàng. Đã tạo phiếu giao hàng GH-…" (The order is confirmed. A delivery note is made). The order stays "Mới" and its lines can no longer be changed. Write the request's number down: this is request A | Both | [ ] | Note: |
 | 17 | Look at the order's part "Phiếu giao hàng" (Delivery note) | The number, the driver, the day, and "Tiền cần thu" (Amount to collect) equal to the order's total | Both | [ ] | Note: |
-| 18 | Open order B and give it to `Võ Thanh Tùng` for the same day, the same way | Request B is made. Order B is "Mới" (press "Mới" first, then "Giao đơn này") | Both | [ ] | Note: |
-| 19 | Write a third order, C: customer `Công ty Xây dựng An Phú`, product `Xi măng PCB40`, quantity `4`, "Lưu nháp", then press "Mới" and give it to `Võ Thanh Tùng` for today | Request C is made | Both | [ ] | Note: |
+| 18 | Open order B and give it to `Võ Thanh Tùng` for the same day, the same way | Request B is made. Order B is "Mới" (press "Chốt đơn" first, then "Giao đơn này") | Both | [ ] | Note: |
+| 19 | Write a third order, C: customer `Công ty Xây dựng An Phú`, product `Xi măng PCB40`, quantity `4`, "Lưu nháp", then press "Chốt đơn" and give it to `Võ Thanh Tùng` for today | Request C is made | Both | [ ] | Note: |
 | 20 | Open "Đơn hàng" and look at the list | Orders A, B and C appear with their state, customer, total and driver. A search for the driver's name or an order's number finds them | Both | [ ] | Note: |
 
 ## Move the day, correct, and cancel
@@ -71,6 +71,6 @@
 
 ## On a phone
 
-Do steps 1 to 4, 7, 14 and 16 to 19 at the phone width. On a phone "Mới" is the first act under a draft's card and "Giao đơn này" opens a window; the list of drivers is a list in the window; the bottom bar holds "Trang chủ", pages and "Khác".
+Do steps 1 to 4, 7, 14 and 16 to 19 at the phone width. On a phone "Chốt đơn" is the first act under a draft's card and "Giao đơn này" opens a window; the list of drivers is a list in the window; the bottom bar holds "Trang chủ", pages and "Khác".
 
 **What it leaves:** orders A, B and C and requests A and B for `Võ Thanh Tùng` today, request C cancelled. Script 05 uses A (delivered), B (not delivered) and C (the one the office cancelled).

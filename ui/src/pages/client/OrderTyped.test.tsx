@@ -46,8 +46,8 @@ const SECOND = DEMO_CUSTOMERS[1].name;
 const PRODUCT = DEMO_PRODUCTS[0].name;
 const draftToday = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const DRIVER = 'Võ Thanh Tùng';
-/** What a company that sets nothing sees on a draft: its one press is the legacy statuses' first, "Mới". */
-const NEW = 'Mới';
+/** What a company that sets nothing sees on a draft: its one press is the default flow's confirm, "Chốt đơn". */
+const NEW = 'Chốt đơn';
 
 const customerBox = () =>
   screen.findByRole<HTMLInputElement>('combobox', { name: starting(words.orders.customer) });

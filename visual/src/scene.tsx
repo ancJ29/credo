@@ -1,17 +1,19 @@
 import { DICTIONARIES } from '@credo/ui/words';
 import { App, sceneParts } from '@credo/ui/scene';
-import type { Language } from '@credo/shared';
+import { DEFAULT_FLOW, type Language, statusAct } from '@credo/shared';
 import { DEMO_CUSTOM_FIELDS } from '@credo/shared/demo';
 import { useEffect, useMemo, useState } from 'react';
 import { demoImportFile } from '@credo/ui/import-demo';
 import { type Limits, LIMITS, runSteps, stepLabel } from './steps';
 import type { Scene } from './walks';
 
-/** The words a step names: the app's dictionary, and under `field` the name of each of the demo
- * company's own fields in the language, which no dictionary holds. */
+/** The words a step names: the app's dictionary, and what no dictionary holds, in the language: under
+ * `field` the name of each of the demo company's own fields, under `flowAct` the press of the default
+ * flow's confirm. */
 export const stepWords = (language: Language) => ({
   ...DICTIONARIES[language],
   field: Object.fromEntries(DEMO_CUSTOM_FIELDS.map((field) => [field.key, field.label[language]])),
+  flowAct: { confirmed: statusAct(DEFAULT_FLOW, 'order', 'confirmed', language)! },
 });
 
 type Status = { phase: 'running' | 'done' } | { phase: 'failed'; why: string };
