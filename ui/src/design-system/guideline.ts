@@ -5586,6 +5586,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The “⋯” menu: its name and its acts; none, or no act, draws none.',
         },
+        {
+          prop: 'keepPlace',
+          is: 'meaning',
+          line: 'That the record is being edited: the acts and the menu keep their place unseen and unpressable, so “stop” stands where the edit stood.',
+        },
       ],
       decides: [
         { what: 'The gap between the acts.', from: [{ table: 'SPACING', key: 'xs' }] },
@@ -5599,9 +5604,12 @@ export const GUIDELINE: {
       states: [
         {
           name: 'A person’s acts',
-          line: 'Two tight acts, the edit, then the menu with the code’s change.',
+          line: 'Two tight acts, the edit, then the menu of the invitation and the email’s change.',
         },
-        { name: 'Editing', line: 'The quiet “stop” alone.' },
+        {
+          name: 'Editing',
+          line: 'The quiet “stop” where the edit stood, the others’ places kept unseen.',
+        },
         { name: 'A locked person', line: 'The unlock, a framed button, and no edit.' },
       ],
       serves: 'A screen picks parts, never a style',

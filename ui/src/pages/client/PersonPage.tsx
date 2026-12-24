@@ -36,7 +36,8 @@ import { RecordSections } from '../../components/organisms/SectionCard';
 import { SaveBar } from '../../components/organisms/SaveBar';
 import { PageState } from '../../components/organisms/PageState';
 import { Loaded } from '../../frame/Loaded';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TABLET_QUERY } from '../../design-system/tokens';
+import { useMatches } from '../../useMatches';
 import { shownDay } from '../../day';
 import { type PageProps, useLoad } from '../../page';
 import { dropDoc, putDoc, putPerson, useSought } from '../../copies';
@@ -292,17 +293,9 @@ function PersonForm({
   const everyChange = [...names(changed), ...(permissionsChanged ? [t('person.permissions')] : [])];
 
   const phone = usePhone();
+  const tablet = useMatches(null, TABLET_QUERY);
   // The acts a place of the page picks, in its order, each shown to whom the server lets do it, as the person stands.
   const acts = <Key extends ActKey>(...keys: Key[]) => personActs(user, employee, fields, keys);
-  // A phone has no menu: its acts are the row's, and the email's change is in the sign-in tab.
-  const more =
-    phone || editing
-      ? []
-      : acts('email').map(({ key, label, icon: Icon }) => ({
-          label: t(label),
-          icon: <Icon size={ICON_SIZES.field} />,
-          onClick: () => setDialog(key),
-        }));
   /** The email's change as an act beside its value. */
   const fieldAct = (key: 'email'): FieldAct | undefined =>
     acts(key).map(({ label }) => ({ words: t(label), onPress: () => setDialog(key) }))[0];
@@ -318,21 +311,40 @@ function PersonForm({
     icon: <Icon size={ICON_SIZES.field} />,
     onAct: () => setDialog(key),
   }));
-  // The acts of the head, one list: on a PC they are the head's buttons (`RecordActs`), on a phone the row under the card (`QuickActs`): the sign-in acts (a locked person's unlock instead of them; the call is the number's own, beside it in the contact row); none while the details are boxes. The edit, the page's main act, is its own (`edit`).
-  const quick: QuickAct[] = editing
-    ? []
-    : [
-        ...acts('invite', 'qr', 'password', ...(working ? [] : (['switch'] as const))).map(
-          ({ key, label, short, icon: Icon }) => ({
-            key,
-            label: t(label),
-            short: short && t(short),
-            icon: <Icon size={ICON_SIZES.button} />,
-            onClick: () => setDialog(key),
-            tight: key !== 'switch',
-          }),
-        ),
-      ];
+  // The acts of the person's sign-in (a locked person's unlock instead of them; the call is the number's own, beside it in the contact row): a phone's are the row under the card (`QuickActs`), from 768 the head's buttons (`RecordActs`). The edit, the page's main act, is its own (`edit`).
+  const signing: QuickAct[] = acts(
+    'invite',
+    'qr',
+    'password',
+    ...(working ? [] : (['switch'] as const)),
+  ).map(({ key, label, short, icon: Icon }) => ({
+    key,
+    label: t(label),
+    short: short && t(short),
+    icon: <Icon size={ICON_SIZES.button} />,
+    onClick: () => setDialog(key),
+    tight: key !== 'switch',
+  }));
+  // Beyond the head's buttons: the email's change, and at a tablet, whose head is narrower, the invitation. A lone one is its own button, two are the "⋯" menu. A phone has no menu: its acts are the row's, and the email's change is in the sign-in tab.
+  const beyond = phone ? [] : acts(...(tablet ? (['invite'] as const) : []), 'email');
+  const more =
+    beyond.length > 1
+      ? beyond.map(({ key, label, icon: Icon }) => ({
+          label: t(label),
+          icon: <Icon size={ICON_SIZES.field} />,
+          onClick: () => setDialog(key),
+        }))
+      : [];
+  const lone: QuickAct[] =
+    beyond.length === 1
+      ? beyond.map(({ key, label, icon: Icon }) => ({
+          key,
+          label: t(label),
+          icon: <Icon size={ICON_SIZES.button} />,
+          onClick: () => setDialog(key),
+        }))
+      : [];
+  const head = [...signing.filter(({ key }) => !(tablet && key === 'invite')), ...lone];
   const edit: EditAct | undefined = editable
     ? {
         editing,
@@ -343,7 +355,9 @@ function PersonForm({
       }
     : undefined;
   const actsRow =
-    phone && quick.length > 0 ? <QuickActs label={t('person.acts')} acts={quick} /> : null;
+    phone && !editing && signing.length > 0 ? (
+      <QuickActs label={t('person.acts')} acts={signing} />
+    ) : null;
   // A pull from the page's top checks the staff copy while the person is read, never over typed boxes.
   const pulling = usePullMark(actions.onRefresh, phone && !editing, t('common.copyRefresh'));
   const close = () => setDialog(null);
@@ -477,7 +491,12 @@ function PersonForm({
     <PageShell
       title={employee.name}
       actions={
-        <RecordActs acts={quick} edit={edit} menu={{ label: t('person.moreActs'), acts: more }} />
+        <RecordActs
+          acts={head}
+          edit={edit}
+          menu={{ label: t('person.moreActs'), acts: more }}
+          keepPlace={editing}
+        />
       }
       back={{ href: backTo, children: t('staff.back') }}
       card={card}

@@ -53,9 +53,13 @@ const openUserMenu = (name: string) =>
 /** The Sign-in tab's email button, named for the act: add where none is held, change where one is. */
 const emailButton = new RegExp(`^(${words.person.emailAdd}|${words.person.emailChange})$`);
 
+/** The tab's own button, beside the email's value: from a PC the head holds the same act as a button too. */
+const tabEmail = async () =>
+  within(await screen.findByRole('tabpanel')).findByRole('button', { name: emailButton });
+
 /** The login email's dialog, opened by the Sign-in tab's button, and the dialog drawn. */
 const openEmail = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: emailButton }));
+  await userEvent.click(await tabEmail());
   return within(await screen.findByRole('dialog'));
 };
 
@@ -107,10 +111,11 @@ describe('an email on a person', () => {
     ).toBeNull();
   });
 
-  it('C: The page’s ⋯ menu and the list’s row menu each open the same dialog, for the root where the company keeps the email', async () => {
+  it('C: The page’s own button and the list’s row menu each open the same dialog, for the root where the company keeps the email', async () => {
     const page = openApp(at('EMP-0002'));
-    await userEvent.click(await screen.findByRole('button', { name: words.person.moreActs }));
-    await userEvent.click(screen.getByRole('menuitem', { name: words.person.emailAdd }));
+    // the only act beyond the head's buttons is a button of its own, never a menu of one
+    await userEvent.click(await screen.findByRole('button', { name: words.person.emailAdd }));
+    expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     expect(
       within(await screen.findByRole('dialog')).getByLabelText(words.person.emailNew),
     ).toBeTruthy();
@@ -150,7 +155,7 @@ describe('an email on a person', () => {
   it('C: A company without the email sign-in, and anyone but the root, is offered the email in neither menu', async () => {
     const off = openApp(at('EMP-0002'), { override: emailOff });
     await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
-    // the menu held the email alone: with none to offer it is not drawn
+    // the head held the email alone beyond its buttons: with none to offer no menu is drawn
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     off.unmount();
 
@@ -165,7 +170,7 @@ describe('an email on a person', () => {
     const page = openApp(at('EMP-0002'), { override: held });
     await toSignIn();
     expect(screen.queryByRole('button', { name: words.person.emailAdd })).toBeNull();
-    await userEvent.click(await screen.findByRole('button', { name: words.person.emailChange }));
+    await userEvent.click(await tabEmail());
     expect(
       within(await screen.findByRole('dialog')).getByText(words.person.emailChange),
     ).toBeTruthy();
@@ -173,9 +178,8 @@ describe('an email on a person', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: words.person.moreActs }));
-    expect(screen.getByRole('menuitem', { name: words.person.emailChange })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
+    // the head's button and the tab's own
+    expect(screen.getAllByRole('button', { name: words.person.emailChange })).toHaveLength(2);
     page.unmount();
 
     openApp('/staff', { override: held });
@@ -254,7 +258,7 @@ describe('an email on a person', () => {
     openApp(at('EMP-0002'));
     await toSignIn();
     expect(await screen.findByText(words.person.emailTitle)).toBeTruthy();
-    expect(screen.getByRole('button', { name: emailButton })).toBeTruthy();
+    expect(await tabEmail()).toBeTruthy();
     expect(screen.getByRole('button', { name: words.person.openQr })).toBeTruthy();
   });
 
@@ -302,7 +306,7 @@ describe('an email on a person', () => {
     await userEvent.click(menu().getByRole('link', { name: words.nav.staff }));
     await openFromList('Trần Văn Hùng');
     await toSignIn();
-    expect(await screen.findByRole('button', { name: emailButton })).toBeTruthy();
+    expect(await tabEmail()).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.openQr })).toBeNull();
   });
 });

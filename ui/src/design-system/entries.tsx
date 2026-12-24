@@ -3384,8 +3384,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordActs',
     kind: 'Buttons',
     description:
-      'A record\'s acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone\'s) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing; then the "⋯" menu, where it holds acts.',
-    props: 'acts: QuickAct[] · edit?: EditAct · menu?: { label: string · acts: MenuAct[] }',
+      'A record\'s acts in the head from 768, one row: each act of the list (the ones that are not `only` a phone\'s) as a framed button with its icon and words, a `tight` one as `TightAct` is; then the edit, the main act, or "stop" in a quiet button while editing; then the "⋯" menu, where it holds acts. Given `keepPlace` (a record being edited), the acts and the menu keep their place unseen and unpressable, so "stop" stands in the acts\' row where the edit stood.',
+    props:
+      'acts: QuickAct[] · edit?: EditAct · menu?: { label: string · acts: MenuAct[] } · keepPlace?: boolean',
     useWhen: ['A record’s page lists its acts in its head, from 768, beside the title.'],
     dontUseWhen: [
       'A phone’s acts: that is QuickActs’, drawn from the same list.',
