@@ -1969,8 +1969,8 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late` and `orders.urgent`; it is never cut.',
-    props: "kind: 'late' | 'urgent'",
+      'The mark a delivery note wears when it is late (`late`, "Trễ") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late` and `orders.urgent`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: "kind: 'late' | 'urgent' · words?: string",
     useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -1991,6 +1991,15 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="urgent" />
+          </Group>
+        ),
+      },
+      {
+        name: 'A count in place of the word',
+        node: (
+          <Group>
+            <NoteMark kind="urgent" words="5" />
+            <NoteMark kind="late" words="2" />
           </Group>
         ),
       },
@@ -2873,7 +2882,7 @@ export const ENTRIES: Entry[] = [
     name: 'CustomerBox',
     kind: 'Marks',
     description:
-      "A person's card on a sunken ground: their round letters, their name and under it grey lines, a press at the far end. In the short look it is one row and the words are cut with dots; given acts it is drawn whole, the words wrap and the acts stand under them.",
+      "A person's card on a sunken ground: their round letters, their name and under it grey lines, a press at the far end. Its words wrap, never cut; in the short look it is one row, and given acts they stand under them.",
     props:
       'letters: string · name: ReactNode · lines: string[] · end?: ReactNode · acts?: ReactNode',
     useWhen: ['A delivery shows its customer: their name, where and how to reach them.'],
@@ -3370,7 +3379,8 @@ export const ENTRIES: Entry[] = [
     kind: 'Navigation',
     description:
       'A phone page’s one title row, at least 44 px tall: the way back at its start where the page has a parent (a chevron and the parent’s name, the full words its name for a reader, on every page, whatever the title’s length; beside a title it takes at most half the row, with none the room the acts leave, and a long name breaks inside its place), the title where it has one (a level-2 heading at the size of its page’s `level`: a list’s or a tab page’s, the default, at the list title’s size, a form’s or a record’s at the page title’s, with a way back before it or not; it takes a second line where it is long, never cut), and the page’s icon acts at its end (drawn after the way back and before the title, so a reader of the screen meets them in the order the eye does), the last of them its main act in the brand’s colour. A list’s title is `TYPE.listTitle`, and the acts reach 8 px into the page’s side, so the last stands 8 px from the screen’s edge.',
-    props: "title?: string · level?: 'list' | 'page' · back?: TitleBack · acts?: ReactNode",
+    props:
+      "title?: string · level?: 'list' | 'page' · whole?: string · back?: TitleBack · acts?: ReactNode",
     useWhen: ['A phone page needs its title and its icon acts on one line.'],
     dontUseWhen: [
       'A page on a tablet or a PC: that is PageHeader’s.',

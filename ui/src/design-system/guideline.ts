@@ -2702,6 +2702,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Which mark a delivery note wears: `late` (“Trễ”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
         },
+        {
+          prop: 'words',
+          is: 'content',
+          line: 'The words in place of the mark’s own (the home’s count, its row already naming the mark); none draws the mark’s word.',
+        },
       ],
       decides: [
         {
@@ -2720,6 +2725,10 @@ export const GUIDELINE: {
       states: [
         { name: 'Late', line: 'A waiting note past its day: “Trễ” on amber.' },
         { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the danger’s solid.' },
+        {
+          name: 'A count in place of the word',
+          line: 'The home’s counts in the two marks’ pills.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
@@ -5023,7 +5032,7 @@ export const GUIDELINE: {
       states: [
         {
           name: 'One row, with a call press',
-          line: 'The name and the line cut with dots, the call press at the end.',
+          line: 'The name and the line wrap, the call press at the end.',
         },
         { name: 'Whole, with its acts', line: 'The name and each line wrap, the acts under them.' },
       ],
@@ -5150,6 +5159,11 @@ export const GUIDELINE: {
           prop: 'title',
           is: 'content',
           line: 'The page’s title; none draws no heading (a record’s row starts with its way back).',
+        },
+        {
+          prop: 'whole',
+          is: 'content',
+          line: 'A piece of the title never broken across two lines (a record’s number); none leaves the title as it is.',
         },
         {
           prop: 'level',
@@ -5759,7 +5773,7 @@ export const GUIDELINE: {
         {
           prop: 'filters',
           is: 'content',
-          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, in the row unless the clear button is drawn (then as the one from a PC), or in “More” only.',
+          line: 'The filters, each its key, its name, the control that draws it, whether it is set, and where it sits: always in the row, in the row from a PC and in “More” below it, in the row unless the clear button is drawn (then as the one from a PC), or in “More” only; one that gives way (`gives`) waits in “More” from a PC too where the row has no room for every control on one line.',
         },
         {
           prop: 'columns',

@@ -141,7 +141,6 @@ describe('a driver’s day while the days are read five at a time', () => {
     expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();
     expect(screen.queryByRole('button', { name: words.reconcile.close })).toBeNull();
     expect(screen.queryByText(words.reconcile.noDelivered)).toBeNull();
-    expect(screen.queryByText(words.reconcile.totalNotes.replace('{{n}}', '1'))).toBeNull();
 
     letGo();
 

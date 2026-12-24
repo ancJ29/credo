@@ -62,6 +62,7 @@ export function NoteHead({
   driver,
   order,
   dayWords,
+  delivered,
 }: {
   request: DeliveryRequest;
   today: string;
@@ -76,6 +77,8 @@ export function NoteHead({
   order?: ReactNode;
   /** The day line in the driver's own words ("Giao hôm nay · 20/12"), where it is not the office's date. */
   dayWords?: string;
+  /** When a delivered note was delivered, after the day (`deliveredWords`). */
+  delivered?: string;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -84,7 +87,11 @@ export function NoteHead({
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
         <div className={classes.grow}>
-          <TitleRow title={t('orders.requestTitle', { number: request.number })} level="page" />
+          <TitleRow
+            title={t('orders.requestTitle', { number: request.number })}
+            whole={request.number}
+            level="page"
+          />
         </div>
         {loneAct && menu.length === 1 ? (
           <IconAction framed label={menu[0].label} icon={menu[0].icon} onClick={menu[0].onClick} />
@@ -99,6 +106,7 @@ export function NoteHead({
         <Text {...TYPE.caption}>
           {dayWords ?? t('orders.forDay', { day: shownDay(request.day, language) })}
         </Text>
+        {delivered !== undefined && <Text {...TYPE.caption}>{delivered}</Text>}
       </Group>
       {(driver !== undefined || order !== undefined) && (
         <Stack gap={2}>
@@ -135,7 +143,7 @@ export function noteLinks(
   };
 }
 
-/** The customer's card: their circle of letters, their name (a link where the reader may open them), the phone and the address on one line that is cut with dots, and a round call button where there is a number. Given `acts` (the driver's two buttons, "Gọi khách" and "Bản đồ") it is drawn whole instead: the name wraps, the address and the phone each have their own line, the acts stand under them and there is no round call button. */
+/** The customer's card: their circle of letters, their name (a link where the reader may open them), the phone and the address on one line, and a round call button where there is a number; the name and the line wrap, never cut. Given `acts` (the driver's two buttons, "Gọi khách" and "Bản đồ") the address and the phone each have their own line, the acts stand under them and there is no round call button. */
 export function CustomerCard({
   page,
   customer,
@@ -242,39 +250,31 @@ function cancelOf(history: OrderHistoryReply | null, id: string) {
   };
 }
 
-/** The status box of a note in its state: waiting and delivered say what the record holds; a cancelled one adds who cancelled it and when, read from its order's history where it can be read. */
+/** When a delivered note was delivered, and who marked it where the office did; none for any other note, or one that
+ * holds no time. */
+export function deliveredWords(t: TFunction, request: DeliveryRequest, language: Language) {
+  const at = request.deliveredAt;
+  if (request.state !== 'delivered' || at === undefined) return undefined;
+  const when = { time: minuteOf(at, language), day: dayOf(at, language) };
+  return request.markedBy
+    ? t('orders.markedDelivered', { name: request.markedBy.name, ...when })
+    : t('orders.deliveredAt', when);
+}
+
+/** The box of a cancelled note: its reason, and who cancelled it and when, read from its order's history where it can be
+ * read. A waiting note and a delivered one have none: their badge's line says where they stand. */
 export function NoteStatusBox({ page, doc }: { page: PageProps; doc: DeliveryDoc }) {
-  const request = doc.record;
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
   const words = useStatusWords(page);
-  const colour = words.colourOf('request', request);
-  const icon = words.iconOf('request', request);
-  if (request.state === 'waiting') {
-    return <StatusBox state="waiting" colour={colour} icon={icon} title={t('orders.boxWaiting')} />;
-  }
-  if (request.state === 'delivered') {
-    const at = request.deliveredAt;
-    return (
-      <StatusBox
-        state="delivered"
-        colour={colour}
-        icon={icon}
-        title={
-          at === undefined
-            ? (words.of('request', request) ?? t('orders.state.delivered'))
-            : request.markedBy
-              ? t('orders.markedDelivered', {
-                  name: request.markedBy.name,
-                  time: minuteOf(at, language),
-                  day: dayOf(at, language),
-                })
-              : t('orders.boxDelivered', { time: minuteOf(at, language), day: dayOf(at, language) })
-        }
-      />
-    );
-  }
-  return <CancelledBox page={page} doc={doc} colour={colour} icon={icon} />;
+  const request = doc.record;
+  if (request.state !== 'cancelled') return null;
+  return (
+    <CancelledBox
+      page={page}
+      doc={doc}
+      colour={words.colourOf('request', request)}
+      icon={words.iconOf('request', request)}
+    />
+  );
 }
 
 function CancelledBox({

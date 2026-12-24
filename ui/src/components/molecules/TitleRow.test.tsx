@@ -13,6 +13,14 @@ describe('TitleRow', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('holds the piece it is given on one line inside the title, the heading reading as before', () => {
+    draw(<TitleRow title="Note GH-1 today" whole="GH-1" level="page" />);
+
+    const title = screen.getByRole('heading', { level: 2, name: 'Note GH-1 today' });
+    expect(screen.getByText('GH-1').className).toContain('whole');
+    expect(title.textContent).toBe('Note GH-1 today');
+  });
+
   it('draws the way back as a chevron and the parent’s name, named by its full label, 44 px to press, and no heading where it has no title', () => {
     draw(
       <TitleRow back={{ to: '/staff', label: 'Back to staff', words: 'Staff' }} />,

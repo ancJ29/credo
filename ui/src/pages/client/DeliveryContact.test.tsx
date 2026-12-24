@@ -114,6 +114,24 @@ describe('a phone and an address added from the delivery', () => {
     });
   });
 
+  it('neither held: the card says so with “Thêm” beside it, which opens the same window; one held is its press alone', async () => {
+    rights();
+    record.extra = {};
+    const none = open({});
+    expect(await screen.findByText(words.contact.none)).toBeTruthy();
+    await press(words.contact.add);
+    expect(
+      (await windowOf()).getByRole('textbox', { name: words.lists.columns.phone }),
+    ).toBeTruthy();
+    none.unmount();
+
+    record.extra = { phone: PHONE };
+    open({ phone: PHONE });
+    expect(await screen.findByRole('link', { name: words.myDeliveries.call })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: words.myDeliveries.mapButton })).toBeNull();
+    expect(screen.queryByText(words.contact.none)).toBeNull();
+  });
+
   it('keeps the customer’s own fields as they stand: a phone and an address saved from the delivery take none of them away', async () => {
     rights();
     record.extra = { taxId: '0312345678', group: 'dealer' };

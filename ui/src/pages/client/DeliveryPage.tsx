@@ -4,6 +4,7 @@ import {
   type DeliveryDoc,
   type DeliveryRequest,
   filedKindOf,
+  type Language,
   madeOn,
   toCollectOf,
 } from '@credo/shared';
@@ -17,6 +18,7 @@ import { deliveriesBack } from './DeliveriesPage';
 import {
   CancelPress,
   CustomerCard,
+  deliveredWords,
   NoteHead,
   noteLinks,
   NoteInfo,
@@ -53,7 +55,7 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './DeliveryPage.module.css';
 
-/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks and the day, the driver and the order it came from, the customer's card with the round call, a box that says where it stands, and tabs (a delivered note's proof first). A waiting one changes its day inside the information tab and ends with the cancel, which asks for a reason. From 1200 the head, the card, the box and the cancel stand in a column of 360 and the tabs beside it. */
+/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks and the day, the driver and the order it came from, the customer's card with the round call, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). A waiting one changes its day inside the information tab and ends with the cancel, which asks for a reason. From 1200 the head, the card, the box and the cancel stand in a column of 360 and the tabs beside it. */
 export function DeliveryPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -70,7 +72,7 @@ export function DeliveryPage(page: PageProps) {
 /** The page of a delivery whose id is one, the day it was made read from it. */
 function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { api } = page;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const prices = seesPrices(page.user);
   const collects = seesCollect(page.user);
   const client = useQueryClient();
@@ -183,6 +185,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           />
         }
         menu={menu}
+        delivered={deliveredWords(t, one, i18n.language as Language)}
         driver={links.driver}
         order={links.order}
       />

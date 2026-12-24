@@ -22,4 +22,11 @@ describe('NoteMark', () => {
     expect(urgent.style.getPropertyValue('--mark-bg')).toBe(flowTone('danger')?.solid);
     expect(urgent.style.getPropertyValue('--mark-ink')).toBe(NOTE_MARKS.urgent.ink);
   });
+
+  it('draws the words it is given in place of the mark’s own', () => {
+    draw(<NoteMark kind="urgent" words="5" />, 'vi');
+
+    expect(screen.getByText('5').getAttribute('data-mark')).toBe('urgent');
+    expect(screen.queryByText(DICTIONARIES.vi.orders.urgent)).toBeNull();
+  });
 });

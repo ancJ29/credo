@@ -166,57 +166,59 @@ describe('the status box of a cancelled delivery note', () => {
   });
 });
 
-describe('the status box of a delivered note with no time kept', () => {
-  const noTime = (spied: Spied) => {
+describe('a note that waits, and one that was delivered', () => {
+  const line = () =>
+    words.orders.deliveredAt
+      .replace('{{time}}', minuteOf(delivered.deliveredAt!, 'en'))
+      .replace('{{day}}', dayOf(delivered.deliveredAt!, 'en'));
+
+  it('have no box: the badge says where each stands, and its line when it was delivered', async () => {
+    const open = openApp(at(waiting), { as: LAN });
+    await heading(waiting.number);
+    expect(statusBox()).toBeNull();
+    expect(screen.queryByText(words.orders.boxWaiting)).toBeNull();
+    open.unmount();
+
+    openApp(at(delivered), { as: LAN });
+    await heading(delivered.number);
+    expect(screen.getByText(line())).toBeTruthy();
+    expect(statusBox()).toBeNull();
+  });
+
+  it('a delivered note with no time kept says no time', async () => {
     const bare: DeliveryRequest = { ...delivered };
     delete bare.deliveredAt;
-    holdRequests(spied, [bare]);
-  };
-
-  it('says the company’s word for delivered where it set one, and the state’s own word where it set none', async () => {
-    const own = openApp(at(delivered), { as: LAN, override: noTime });
+    openApp(at(delivered), { as: LAN, override: (spied) => holdRequests(spied, [bare]) });
     await heading(delivered.number);
-    expect(within(statusBox()).getByText(/^Delivered$/)).toBeTruthy();
-    own.unmount();
-
-    openApp(at(delivered), { as: LAN, bareFlow: true, override: noTime });
-    await heading(delivered.number);
-    expect(within(statusBox()).getByText(words.orders.state.delivered)).toBeTruthy();
-    // a company that set nothing has neither a colour nor an icon for the box: the state's own are drawn
-    expect(statusBox().getAttribute('data-state')).toBe('delivered');
+    expect(screen.queryByText(line())).toBeNull();
   });
 });
 
-describe('the status box of a note at a status the company gave no colour and no icon', () => {
+describe('the box of a note at a status the company gave no colour and no icon', () => {
   it('draws the state’s own colour and icon in its place', async () => {
     const flow: FlowConfig = {
       kinds: {
         order: { statuses: [], moves: [] },
         request: {
-          statuses: [
-            { key: 'carrying', stage: 'waiting', word: { vi: 'Đang chở', en: 'Carrying' } },
-          ],
+          statuses: [{ key: 'dropped', stage: 'cancelled', word: { vi: 'Bỏ', en: 'Dropped' } }],
           moves: [],
         },
       },
       rules: [],
     };
-    openApp(at(waiting), {
+    openApp(at(cancelled), {
       as: LAN,
       override: (spied, original) => {
-        holdRequests(spied, [{ ...waiting, status: 'carrying' }]);
+        holdRequests(spied, [{ ...cancelled, status: 'dropped' }]);
         spied.listFieldsCopy.mockImplementation(async (version) => {
           const read = await original.listFieldsCopy(version);
           return read.changed ? { ...read, data: { ...read.data, flow } } : read;
         });
       },
     });
-    await heading(waiting.number);
+    await heading(cancelled.number);
 
-    await waitFor(() =>
-      expect(within(statusBox()).getByText(words.orders.boxWaiting)).toBeTruthy(),
-    );
-    expect(statusBox().querySelector('svg')).not.toBeNull();
+    await waitFor(() => expect(statusBox().querySelector('svg')).not.toBeNull());
   });
 });
 

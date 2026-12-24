@@ -3,7 +3,6 @@ import { Stack } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
-import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { shownDay } from '../day';
 import { MOST_DAYS } from '../copies';
@@ -146,7 +145,6 @@ function OneDay({ closed, asked }: { closed?: boolean; asked?: boolean }) {
         card={{ words: `${driver} · ${day}`, parent: t('nav.short.deliveries') }}
         status="ready"
       >
-        {closed && <FormMessage kind="success">{t('reconcile.closedNow')}</FormMessage>}
         <DayLayout
           side={
             <>
@@ -162,7 +160,6 @@ function OneDay({ closed, asked }: { closed?: boolean; asked?: boolean }) {
                 />
               )}
               <MoneyCard
-                count={delivered.length}
                 toCollect={toCollect}
                 cash={cash}
                 onCash={setCash}

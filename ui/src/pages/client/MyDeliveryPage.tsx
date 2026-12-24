@@ -423,7 +423,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 <CustomerCard
                   page={page}
                   customer={customer}
-                  acts={<CallAndMap customer={customer} />}
+                  acts={<CallAndMap customer={customer} onAdd={fix.act?.onClick} />}
                 />
               )}
             </FilledCustomer>

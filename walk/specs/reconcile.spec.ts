@@ -206,7 +206,6 @@ async function walk(page: Page, language: Language, width: number) {
   // 5. Closed: to collect, handed in, the gap, who closed it.
   await asked({ path: DAY_PATH });
   await press(words.reconcile.closeConfirm);
-  await expect(page.getByText(words.reconcile.closedNow, { exact: true })).toBeVisible();
   // At every width the closed box leads the money card, and the cash is read as text beside its label (no box).
   await expect(page.getByText(words.reconcile.closedTitle, { exact: true })).toBeVisible();
   await expect(page.getByText(words.reconcile.cash, { exact: true })).toBeVisible();

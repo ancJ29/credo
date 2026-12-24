@@ -40,6 +40,11 @@ describe('the owner’s home', () => {
     expect(await screen.findByRole('heading', { name: new RegExp(words.home.today) })).toBeTruthy();
     const draft = screen.getByText(words.home.draft).closest('button')!;
     expect(within(draft).getByText('3')).toBeTruthy();
+    // a count beside a sum says what it counts
+    const orders = '\\d+ orders?';
+    expect(screen.getByText(words.home.unpaid).closest('button')!.textContent).toMatch(
+      new RegExp(`${orders} · [\\d,]+ VND`),
+    );
     await userEvent.click(draft);
     expect(await screen.findByRole('heading', { level: 2, name: words.nav.orders })).toBeTruthy();
     await waitFor(() => expect(screen.getAllByText(/^DH-\d+/)).toHaveLength(3));
@@ -206,7 +211,9 @@ describe('the owner’s home, at every width and for every kind of person', () =
     openApp('/home', { override: (spied) => holdOrders(spied, [late]) });
     await home();
     const row = (await screen.findByText(words.home.late)).closest('button')!;
-    expect(within(row).getByText(words.orders.late)).toBeTruthy();
+    // the count stands in the mark's own pill, with no second word
+    expect(row.querySelector('[data-mark="late"]')!.textContent).toBe('1');
+    expect(within(row).queryByText(words.orders.late)).toBeNull();
   });
 });
 
@@ -258,6 +265,37 @@ describe('the driver’s home', () => {
     expect(
       await screen.findByText(new RegExp(`^${words.home.left.replace('{{n}}', '\\d+')} · `)),
     ).toBeTruthy();
+  });
+
+  it('a next note whose customer has no phone and no address says so, and whoever may change customers adds them from the home', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      override: (spied, original) => {
+        spied.me.mockImplementation(async () => {
+          const { user } = await original.me();
+          const rights = { 'customers.canView': true, 'customers.canEdit': true };
+          return { user: { ...user, permissions: { ...user.permissions, ...rights } } };
+        });
+        notesOf((note) => ({ ...note, customer: { ...note.customer, extra: {} } }))(
+          spied,
+          original,
+        );
+        spied.customersCopy.mockImplementation(async (version) => {
+          const read = await original.customersCopy(version);
+          if (!read.changed) return read;
+          const records = read.data.records.map((one) => ({
+            ...one,
+            record: { ...one.record, extra: {} },
+          }));
+          return { ...read, data: { ...read.data, records } };
+        });
+      },
+    });
+    await home();
+    expect(await screen.findByText(words.contact.none)).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: words.contact.add }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('home-pages#10b: with one note left no line repeats the card’s own money over it', async () => {

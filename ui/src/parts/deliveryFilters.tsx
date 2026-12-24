@@ -79,7 +79,7 @@ const OTHER_DAYS = Number.POSITIVE_INFINITY;
 /** A filter's drop-down is drawn inside the "Thêm" popover below a PC, so its list is drawn there too. */
 const IN_BAR = { withinPortal: false };
 
-/** The bar's filters: the statuses counted in the row; the driver and the customer in the row from a PC's width and in "Thêm" below it. */
+/** The bar's filters: the statuses counted in the row; the driver and the customer in the row from a PC's width and in "Thêm" below it, the customer in "Thêm" from a PC too where the line has no room for all three. */
 export function noteBarFilters(
   criteria: DeliveryCriteria,
   choices: NoteChoices,
@@ -147,6 +147,7 @@ export function noteBarFilters(
             label: t('notesBar.customer'),
             set: criteria.customer !== '',
             row: 'wide' as const,
+            gives: true as const,
             control: select(
               t('notesBar.customer'),
               t('notesBar.customerAll'),
