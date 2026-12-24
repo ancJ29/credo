@@ -1,5 +1,5 @@
 import { type DeliveryRequest, FLOW_KINDS, type FlowConfig, statusOf } from '@credo/shared';
-import { readState, textOf, writeState } from './addressState';
+import { readState, statusesOf, textOf, writeState } from './addressState';
 import { customerKeyOf } from './listChoices';
 import type { KeptList, ListKeep } from './listKeep';
 import { type SearchCriteria, searchCriteriaOf, searchParamsOf } from './listSearch';
@@ -14,12 +14,6 @@ export type DeliveryCriteria = SearchCriteria & {
   driver: string;
   customer: string;
 };
-
-/** The statuses a state's `s` holds: a text is the one status, a list several; anything else is none. */
-const statusesOf = (part: unknown): string[] =>
-  Array.isArray(part)
-    ? part.filter((one): one is string => typeof one === 'string' && one !== '')
-    : [textOf(part) ?? ''].filter((one) => one !== '');
 
 /** The criteria an address holds in its `f` (`s` the statuses, `r` the driver, `c` the customer, with the search's keys beside them); anything it does not name, or names wrongly, is not set. */
 export function deliveryCriteriaOf(params: URLSearchParams): DeliveryCriteria {

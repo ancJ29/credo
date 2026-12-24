@@ -154,8 +154,8 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
 
 /** An order by its id, which says its day: a draft is changed, confirmed or cancelled by whoever may edit; any
  * other is read, with its request, and offers what its state allows. On a phone a draft is read
- * first, as the register, with the pencil in the card; the pencil opens every box and a save
- * leaves the rows it changed open. From 768 the form is open. */
+ * first, as the register; the edit in "⋯" opens every box and a save leaves the rows it changed
+ * open. From 768 the form is open. */
 export function OrderPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();

@@ -38,6 +38,7 @@ import { dayOf } from '../../day';
 import { mayOpen } from '../../nav';
 import { ownValueShown } from '../../ownValue';
 import { useRows } from '../../parts/PersonHistory';
+import { recordAddress } from '../../parts/recordPages';
 import { type PageProps, useLoad } from '../../page';
 import { DetailColumns, FieldPair } from '../../parts/DetailCards';
 import { PageShell } from '../../parts/PageShell';
@@ -237,23 +238,7 @@ export function ProfilePage({
 
   // A record's page is a link only where this person may open that kind of record (the server names a
   // record's code wherever they made the act); a delivery they cannot open as the office leads to their own.
-  const refTo = ({ kind, id, day }: Ref) => {
-    switch (kind) {
-      case 'order':
-        return mayOpen(user, 'orders') ? `/orders/${id}` : undefined;
-      case 'delivery':
-        if (mayOpen(user, 'deliveries')) return `/deliveries/${id}`;
-        return mayOpen(user, 'my-deliveries') ? `/my-deliveries/${id}` : undefined;
-      case 'driverDay':
-        return mayOpen(user, 'deliveries') ? `/deliveries/${day}/drivers/${id}` : undefined;
-      case 'customer':
-        return mayOpen(user, 'customers') ? `/customers/${id}` : undefined;
-      case 'product':
-        return mayOpen(user, 'products') ? `/products/${id}` : undefined;
-      default:
-        return undefined;
-    }
-  };
+  const refTo = (ref: Ref) => recordAddress(ref, (right) => mayOpen(user, right));
   const lines = recent.data?.lines ?? [];
   let recentBody: ReactNode;
   if (recent.status === 'failed') {

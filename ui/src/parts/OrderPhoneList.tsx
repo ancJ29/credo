@@ -1,7 +1,8 @@
 import { Text } from '@mantine/core';
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ORDER_ROWS, TYPE, WEIGHTS } from '../design-system/tokens';
+import { lineParts } from '../lineParts';
 import classes from './OrderPhoneList.module.css';
 
 /** One status chip: its key, its word, the orders it would keep and the `solid` of its colour. */
@@ -100,14 +101,7 @@ export function OrderPhoneList({ groups }: { groups: OrderGroup[] }) {
                   {name}
                 </Text>
                 <Text component="span" className={classes.line} size="sm">
-                  {line.map((part, at) => (
-                    <Fragment key={part}>
-                      {at > 0 && ' '}
-                      <span className={classes.part}>
-                        {at < line.length - 1 ? `${part} ·` : part}
-                      </span>
-                    </Fragment>
-                  ))}
+                  {lineParts(line, classes.part)}
                 </Text>
               </span>
               <span className={classes.right}>

@@ -24,6 +24,7 @@ import { dayOf, minuteOf, nearDay } from '../day';
 import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
 import { FIELD, KIND, OWN } from './actWords';
+import { recordAddress } from './recordPages';
 
 /** The day a line falls on as its heading reads ("Today", "Yesterday", else the date in the language's own writing) and its time to the minute, drawn by the day's own words. */
 export function useStamp(today: string) {
@@ -94,25 +95,6 @@ export function Named({
   );
 }
 
-/** The page of a record an act was on, inside the app. */
-const pageOf = ({ kind, id, day }: Ref) => {
-  switch (kind) {
-    case 'order':
-      return `/orders/${id}`;
-    case 'delivery':
-      return `/deliveries/${id}`;
-    case 'driverDay':
-      return `/deliveries/${day}/drivers/${id}`;
-    case 'customer':
-      return `/customers/${id}`;
-    case 'product':
-      return `/products/${id}`;
-    default:
-      // a kind a newer release added: its code is drawn, with no link
-      return undefined;
-  }
-};
-
 /** One row of the history, whichever side it came from: the act, who did it (an act done to the
  * person) or whom it was on (an act the person did on another), the time. */
 type Row = {
@@ -151,7 +133,8 @@ export function useRows(today: string) {
         // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
         const gone = row.action === 'customer.delete' || row.action === 'product.delete';
         const personTo = links.person === false ? undefined : `/staff/${row.target}`;
-        const refTo = row.ref === undefined || gone ? undefined : (links.ref ?? pageOf)(row.ref);
+        const refTo =
+          row.ref === undefined || gone ? undefined : (links.ref ?? recordAddress)(row.ref);
         const to = row.by !== undefined ? undefined : name !== null ? personTo : refTo;
         return {
           id: row.id,

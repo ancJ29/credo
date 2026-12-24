@@ -14,7 +14,8 @@ import { DAYS_A_BATCH } from '../../copies';
 import { shownDay } from '../../day';
 import { DICTIONARIES } from '../../i18n';
 import type { PageProps } from '../../page';
-import { deliveriesAddress, deliveriesBack } from './DeliveriesPage';
+import { deliveriesAddress } from '../../parts/DayDeliveries';
+import { deliveriesBack } from './DeliveriesPage';
 
 const words = DICTIONARIES.en;
 const LAN = 'EMP-0001';

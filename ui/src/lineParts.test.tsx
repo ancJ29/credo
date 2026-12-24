@@ -17,6 +17,15 @@ describe('lineParts', () => {
     expect(pieces.every((piece) => piece.style.whiteSpace === 'nowrap')).toBe(true);
   });
 
+  it('takes a row’s class for its parts in place of the unbroken rule', () => {
+    const { container } = render(<p>{lineParts(['DH-261104-002', 'Đặng Hoài Nam'], 'part')}</p>);
+    const pieces = [...container.querySelectorAll('span')];
+    expect(pieces.map((piece) => piece.outerHTML)).toEqual([
+      '<span class="part">DH-261104-002 ·</span>',
+      '<span class="part">Đặng Hoài Nam</span>',
+    ]);
+  });
+
   it('leaves out a part that is empty or missing, and draws one part alone with no dot', () => {
     const { container } = render(<p>{lineParts(['GH-261103-002', undefined, ''])}</p>);
     expect(container.textContent).toBe('GH-261103-002');
