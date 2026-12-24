@@ -66,7 +66,8 @@ export function Named({
   to,
   nameless,
 }: {
-  word: string;
+  /** None where the act's own title already joins to the name. */
+  word?: string;
   name: string;
   to?: string;
   /** The person is not named yet: the person icon stands for their letter. */
@@ -76,7 +77,7 @@ export function Named({
   const finger = useMatches(null, PRESS_QUERY);
   return (
     <Group gap="xs" wrap="nowrap">
-      <Text {...TYPE.caption}>{word}</Text>
+      {word !== undefined && <Text {...TYPE.caption}>{word}</Text>}
       <PersonAvatar name={name} letters={avatarLetters(name)} nameless={nameless} place="row" />
       {to === undefined || phone ? (
         <Text {...TYPE.bodyStrong}>{name}</Text>
@@ -153,6 +154,8 @@ export function useRows(today: string) {
         const personTo = links.person === false ? undefined : `/staff/${row.target}`;
         const refTo = row.ref === undefined || gone ? undefined : (links.ref ?? pageOf)(row.ref);
         const to = row.by !== undefined ? undefined : name !== null ? personTo : refTo;
+        // A closed day is the driver's: named as a person is, its link the day. One the staff copy lacks keeps the code.
+        const driver = row.ref?.kind === 'driverDay' ? nameOf(row.ref.id) : null;
         return {
           id: row.id,
           kind: KIND[row.action],
@@ -171,6 +174,8 @@ export function useRows(today: string) {
                 nameless={notNamed(found!)}
                 to={personTo}
               />
+            ) : driver !== null ? (
+              <Named name={driver.name} nameless={notNamed(driver)} to={refTo} />
             ) : row.ref !== undefined ? (
               <RecordCode code={row.ref.code} to={phone || gone ? undefined : refTo} />
             ) : undefined,

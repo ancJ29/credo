@@ -449,6 +449,28 @@ describe('the history tab of a person’s page', () => {
       expect(screen.getByRole('heading', { name: '28 Nov 2026' })).toBeTruthy();
     });
 
+    it('names the driver of a closed day as a person, the link that day, with no code and no joining word', async () => {
+      openApp(at, {
+        override: (spied) =>
+          spied.personHistoryBy.mockResolvedValue({
+            lines: [
+              own({
+                id: 'o1',
+                action: 'reconciliation.close',
+                ref: { kind: 'driverDay', id: lan.id, code: lan.code, day: '2026-11-04' },
+              }),
+            ],
+            next: null,
+          }),
+      });
+      await open();
+
+      const link = await screen.findByRole('link', { name: lan.name });
+      expect(link.getAttribute('href')).toBe(`/deliveries/2026-11-04/drivers/${lan.id}`);
+      expect(screen.queryByText(lan.code)).toBeNull();
+      expect(screen.queryByText(words.history.for)).toBeNull();
+    });
+
     it('draws the person icon, not a letter, beside a person not named yet', async () => {
       openApp(at, {
         override: (spied, original) => {
