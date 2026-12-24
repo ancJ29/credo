@@ -239,7 +239,7 @@ function Held({ count }: { count: number }) {
       alt={t('myDeliveries.photoAlt')}
       thumb={(n) => t('myDeliveries.photoThumb', { n })}
       remove={t('myDeliveries.removePhoto')}
-      caption={`${t('myDeliveries.photoCount', { count, max: 5 })} · ${t('myDeliveries.photoReview')}`}
+      caption={t('myDeliveries.photoCount', { count, max: 5 })}
     />
   );
 }

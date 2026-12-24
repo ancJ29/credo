@@ -2095,7 +2095,6 @@ export const en = {
     photoCount: 'Photo {{count}}/{{max}}',
     photoThumb: 'Photo {{n}}',
     resend: 'Send again',
-    photoReview: 'Check the photo before you report it delivered.',
     unsent: 'Not sent yet',
     unsentText: 'The photo is kept. Check the network, then press Send again.',
     toList: 'Back to the list',

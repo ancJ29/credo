@@ -2085,7 +2085,6 @@ export const vi: Dictionary = {
     photoCount: 'Ảnh {{count}}/{{max}}',
     photoThumb: 'Ảnh {{n}}',
     resend: 'Gửi lại',
-    photoReview: 'Xem lại ảnh trước khi báo đã giao.',
     unsent: 'Chưa gửi được',
     unsentText: 'Ảnh vẫn được giữ. Kiểm tra mạng rồi bấm Gửi lại.',
     toList: 'Về danh sách',

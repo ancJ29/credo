@@ -687,8 +687,8 @@ describe('Delivered', () => {
     // the picture is shown, with Send and a way to take another
     const preview = await take();
     expect(preview.getAttribute('src')).toBe(DEMO_WALK_PROOF);
-    // the line under it asks to check it before it is reported delivered
-    expect(screen.getByText(new RegExp(`${words.myDeliveries.photoReview}$`))).toBeTruthy();
+    // the line under it counts the photos, and says no more
+    expect(screen.getByText('Photo 1/5')).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
     expect(drawn.api.deliver).not.toHaveBeenCalled();
     clicked.mockClear();
@@ -721,11 +721,11 @@ describe('Delivered', () => {
   it('several photos to one note: each shot is added and counted, one is drawn whole and the others are thumbnails, a × lets one go, the sixth is not offered, and the send puts each kept photo in turn then names the kept ids', async () => {
     const drawn = openApp(at(waiting), { as: TUNG });
     await take();
-    expect(screen.getByText(/^Photo 1\/5 · /)).toBeTruthy();
+    expect(screen.getByText('Photo 1/5')).toBeTruthy();
     // no thumbnails while there is one
     expect(screen.queryByRole('img', { name: 'Photo 1' })).toBeNull();
     for (let at = 2; at <= 3; at++) await userEvent.upload(await cameraField(), picture());
-    expect(await screen.findByText(/^Photo 3\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 3/5')).toBeTruthy();
     // the newest is drawn whole, the two before it are thumbnails
     expect(screen.getAllByRole('img', { name: words.myDeliveries.photoAlt })).toHaveLength(1);
     expect(screen.getByRole('img', { name: 'Photo 1' })).toBeTruthy();
@@ -739,18 +739,18 @@ describe('Delivered', () => {
     await userEvent.click(
       screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[1],
     );
-    expect(await screen.findByText(/^Photo 2\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 2/5')).toBeTruthy();
     // the shown one's × falls back to the newest
     await userEvent.click(
       screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[0],
     );
-    expect(await screen.findByText(/^Photo 1\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 1/5')).toBeTruthy();
     // up to five, the add press gone at five
     for (let at = 2; at <= 5; at++) await userEvent.upload(await cameraField(), picture());
-    expect(await screen.findByText(/^Photo 5\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 5/5')).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.addPhoto })).toBeNull();
     await userEvent.upload(await cameraField(), picture());
-    expect(screen.getByText(/^Photo 5\/5 · /)).toBeTruthy();
+    expect(screen.getByText('Photo 5/5')).toBeTruthy();
     await userEvent.click(
       screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[0],
     );
