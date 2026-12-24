@@ -33,6 +33,15 @@ describe('initialsOf', () => {
     expect(initialsOf('  ')).toBe('');
     expect(initialsOf('')).toBe('');
   });
+
+  it('reads the name before its first comma, and the whole name where nothing there holds a letter', () => {
+    expect(initialsOf('Anh Tuấn, thầu xây nhà')).toBe('AT');
+    expect(initialsOf('Cô Hạnh, sửa nhà')).toBe('CH');
+    expect(initialsOf('Nhà thầu Bảo Long')).toBe('BL');
+    expect(initialsOf('Chị Lan, chợ Lớn, sạp mới')).toBe('CL');
+    expect(initialsOf(', sửa nhà')).toBe('SN');
+    expect(initialsOf('24/7, Phát Đạt')).toBe('PĐ');
+  });
 });
 
 describe('OrderHead', () => {
