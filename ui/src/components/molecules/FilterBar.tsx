@@ -1,7 +1,7 @@
 import { Box, Indicator, Stack, Text } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconFilterOff, IconLink } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, SIZES, TONES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
@@ -28,42 +28,56 @@ export function FilterBar({
   // Only the badge's count reads the width; which filters sit in the row is the stylesheet's.
   const wide = useMatches(null, WIDE_QUERY);
   const filters = given;
+  const { row: line, squeezed } = useSqueezed(filters.some(({ gives }) => gives));
+  const gone = ({ gives }: BarFilter) => squeezed && gives === true;
   const left = filters.filter(({ row }) => row !== 'always');
-  const inMore = left.filter(({ row }) => row === 'never' || !wide);
+  const inMore = left.filter((one) => one.row === 'never' || !wide || gone(one));
   const count = inMore.filter(({ set }) => set).length;
   // Below a PC everything that is not `always` is left over; from a PC only `never` is, so with none of those the button is not drawn there.
   const onlyBelow = !filters.some(({ row }) => row === 'never');
   // Ranges stand in a column of their own: the popover is then two columns.
   const ranges = left.filter(({ look }) => look === 'range');
-  const field = ({ key, label, control, row, look }: BarFilter) => (
-    <Box
-      key={key}
-      className={classes.field}
-      data-look={look}
-      hiddenFrom={row === 'wide' ? 'lg' : undefined}
-    >
-      {look === undefined && (
-        <Text {...TYPE.fieldLabel} aria-hidden>
-          {label}
-        </Text>
-      )}
-      {control}
-    </Box>
-  );
+  const field = (one: BarFilter) => {
+    const { key, label, control, row, look } = one;
+    return (
+      <Box
+        key={key}
+        className={classes.field}
+        data-look={look}
+        hiddenFrom={row === 'wide' && !gone(one) ? 'lg' : undefined}
+      >
+        {look === undefined && (
+          <Text {...TYPE.fieldLabel} aria-hidden>
+            {label}
+          </Text>
+        )}
+        {control}
+      </Box>
+    );
+  };
   return (
-    <div className={classes.row}>
+    <div className={classes.row} ref={line}>
       <Box className={classes.search} miw={SIZES.searchLeast}>
         {search}
       </Box>
       {filters
         .filter(({ row }) => row !== 'never')
-        .map(({ key, control, row }) => (
-          <Box key={key} className={classes.slot} visibleFrom={row === 'wide' ? 'lg' : undefined}>
-            {control}
+        .map((one) => (
+          <Box
+            key={one.key}
+            className={classes.slot}
+            visibleFrom={one.row === 'wide' ? 'lg' : undefined}
+            data-squeezed={gone(one) || undefined}
+          >
+            {one.control}
           </Box>
         ))}
       {left.length > 0 && (
-        <Box className={classes.more} hiddenFrom={onlyBelow ? 'lg' : undefined}>
+        <Box
+          className={classes.more}
+          data-more
+          hiddenFrom={onlyBelow && !filters.some(gone) ? 'lg' : undefined}
+        >
           <ButtonPopover
             wide={ranges.length > 0}
             button={(opened) => (
@@ -114,6 +128,38 @@ export function FilterBar({
   );
 }
 
+/** Whether the line has no room for every control of its row, the search at its least: then a filter that gives way waits
+ * in “More”. It is measured, since a select is as wide as its longest option, which the company's own records give. A
+ * filter that gave way stays drawn, unseen and out of the line, so its width is still read. */
+function useSqueezed(gives: boolean) {
+  const row = useRef<HTMLDivElement>(null);
+  const [squeezed, setSqueezed] = useState(false);
+  useLayoutEffect(() => {
+    if (!gives) return;
+    const box = row.current!;
+    const measure = () => setSqueezed(overflows(box));
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  });
+  return { row, squeezed: gives && squeezed };
+}
+
+/** Whether the controls drawn in the row, the search counted at its least and “More” not counted, are wider than the row.
+ * A row not yet laid out has no width, and nothing is said to overflow it. */
+function overflows(row: HTMLDivElement) {
+  // the search is first
+  const [, ...rest] = [...row.children] as HTMLElement[];
+  const widths = rest
+    .filter((one) => !one.hasAttribute('data-more'))
+    .map((one) => one.offsetWidth)
+    .filter((width) => width > 0);
+  const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+  const need = widths.reduce((sum, width) => sum + width + gap, SIZES.searchLeast);
+  return row.clientWidth > 0 && need > row.clientWidth;
+}
+
 /** The link icon: a press copies the page's address and its tip and name say "Copied" for two seconds. */
 function LinkCopy({ address }: { address: () => string }) {
   const { t } = useTranslation();
@@ -135,6 +181,8 @@ export type BarFilter = {
   control: ReactNode;
   set: boolean;
   row: 'always' | 'wide' | 'never';
+  // From a PC's width it waits in “More” where the row has no room for every control on one line.
+  gives?: true;
   // How "More" draws it: none, its name above its control; `switch`, a switch that says its own sentence beside it, no name above (a press tall below a PC); `range`, a range of days that names itself, in the popover's right column.
   look?: 'switch' | 'range';
 };

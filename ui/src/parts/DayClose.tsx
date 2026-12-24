@@ -1,4 +1,4 @@
-import { TOTAL_MAX } from '@credo/shared';
+import { handedInSchema, TOTAL_MAX } from '@credo/shared';
 import { NumberInput } from '@mantine/core';
 import {
   IconAlertTriangle,
@@ -105,7 +105,6 @@ function GapBox({ gap }: { gap: number | null }) {
 
 /** The money card: the sum to collect, the cash box (dots as thousands, the numeric keyboard; the amount as text once the day is closed) and the gap under it, worked out on every keystroke. */
 export function MoneyCard({
-  count,
   toCollect,
   cash,
   onCash,
@@ -114,7 +113,6 @@ export function MoneyCard({
   gap,
   children,
 }: {
-  count: number;
   toCollect: number;
   cash: number | '';
   onCash: (value: number | '') => void;
@@ -132,10 +130,7 @@ export function MoneyCard({
   return (
     <div className={`${classes.card} ${classes.money}`}>
       <div className={classes.moneyHead}>
-        <div>
-          <div className={classes.label}>{t('reconcile.collect')}</div>
-          <div className={classes.small}>{t('reconcile.totalNotes', { n: count })}</div>
-        </div>
+        <div className={classes.label}>{t('reconcile.collect')}</div>
         <div className={classes.amount}>{money(toCollect)}</div>
       </div>
       <div className={classes.line} />
@@ -145,26 +140,30 @@ export function MoneyCard({
           <div className={classes.closedCash}>{money(closed.handedIn)}</div>
         </>
       ) : (
-        <>
-          <NumberInput
-            label={t('reconcile.cash')}
-            classNames={{ label: classes.label, input: classes.cash, description: classes.small }}
-            allowDecimal={false}
-            allowNegative={false}
-            thousandSeparator={marks.group}
-            decimalSeparator={marks.decimal}
-            min={0}
-            max={TOTAL_MAX}
-            suffix={unit}
-            placeholder={`0${unit}`}
-            inputMode="numeric"
-            hideControls
-            readOnly={readOnly}
-            value={cash}
-            onChange={(value) => onCash(typeof value === 'number' ? value : '')}
-          />
-          <p className={`${classes.small} ${classes.help}`}>{t('reconcile.wholeDong')}</p>
-        </>
+        <NumberInput
+          label={t('reconcile.cash')}
+          classNames={{ label: classes.label, input: classes.cash }}
+          mb="sm"
+          // the rule is said once it is broken
+          error={
+            cash !== '' && !handedInSchema.safeParse(cash).success
+              ? t('reconcile.wholeDong')
+              : undefined
+          }
+          allowDecimal={false}
+          allowNegative={false}
+          thousandSeparator={marks.group}
+          decimalSeparator={marks.decimal}
+          min={0}
+          max={TOTAL_MAX}
+          suffix={unit}
+          placeholder={`0${unit}`}
+          inputMode="numeric"
+          hideControls
+          readOnly={readOnly}
+          value={cash}
+          onChange={(value) => onCash(typeof value === 'number' ? value : '')}
+        />
       )}
       <GapBox gap={gap} />
       {children}

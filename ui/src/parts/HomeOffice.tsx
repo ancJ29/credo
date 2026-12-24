@@ -87,14 +87,17 @@ export function HomeOrders({ orders }: { orders: HomeOrdersRead }) {
   const marks: HomeRow[] = orders.rows.map(({ key, count, link, sum }) => ({
     key,
     name: t(ORDER_WORDS[key]),
-    side: (
-      <>
-        {key === 'urgent' && <NoteMark kind="urgent" />}
-        {key === 'late' && <NoteMark kind="late" />}
-        {key === 'unpaid' && <span>{money(sum)}</span>}
+    // A marked row's count stands in its mark's own pill; a count beside a sum says what it counts.
+    side:
+      key === 'urgent' || key === 'late' ? (
+        <NoteMark kind={key} words={String(count)} />
+      ) : key === 'unpaid' ? (
+        <span>
+          {t(count === 1 ? 'home.unpaidSumOne' : 'home.unpaidSum', { count, sum: money(sum) })}
+        </span>
+      ) : (
         <strong>{count}</strong>
-      </>
-    ),
+      ),
     to: link,
   }));
   return (

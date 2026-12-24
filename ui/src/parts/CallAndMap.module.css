@@ -4,3 +4,16 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--credo-px-10);
 }
+
+/* One press alone takes the whole width. */
+.one {
+  grid-template-columns: 1fr;
+}
+
+/* Nothing to call or map: the line that says so, and "Thêm" at its side. */
+.none {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--credo-px-10);
+}

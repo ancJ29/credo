@@ -16,7 +16,7 @@ import { CallAndMap } from './CallAndMap';
 import { CopyFailed } from './CopyAge';
 import { deliveryPath } from './DayDeliveries';
 import { ClosedBox } from './DayClose';
-import { FilledCustomer } from './CustomerContact';
+import { FilledCustomer, useContactFix } from './CustomerContact';
 import { HomeBlock, type HomeRow } from './HomeBlock';
 import { MadeDays } from './MadeDays';
 import { SectionCard } from '../components/organisms/SectionCard';
@@ -87,6 +87,8 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
   const { made } = carried;
   const language = i18n.language as Language;
   const { next, rest, left, delivered } = figures;
+  // The next one's missing phone and address are added from here, by the delivery page's own window.
+  const fix = useContactFix(page, next?.customer, true);
   const failure = <CopyFailed failed={carried.checkFailed} />;
   const reading = !made.stopped && <MadeDays {...made.line} />;
   const rows: HomeRow[] = [
@@ -112,6 +114,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
     <HomeBlock title={t('nav.myDeliveries')} rows={rows}>
       {failure}
       {reading}
+      {fix.dialog}
       {next && (
         <>
           {/* With one note the line would only repeat the card under it. */}
@@ -127,7 +130,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
               {(customer) => (
                 <>
                   <Text {...TYPE.caption}>{textIn(customer.extra['address'])}</Text>
-                  <CallAndMap customer={customer} />
+                  <CallAndMap customer={customer} onAdd={fix.act?.onClick} />
                 </>
               )}
             </FilledCustomer>

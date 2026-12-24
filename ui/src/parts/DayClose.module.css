@@ -66,11 +66,6 @@
   color: var(--credo-day-ink);
 }
 
-.small {
-  font-size: var(--credo-fs-0_8125rem);
-  color: var(--credo-day-muted);
-}
-
 .amount {
   font-size: var(--credo-fs-1_375rem);
   font-weight: var(--credo-fw-800);
@@ -101,10 +96,6 @@
 
 .cash::placeholder {
   color: var(--credo-day-edge);
-}
-
-.help {
-  margin-block: var(--credo-px-6) var(--mantine-spacing-sm);
 }
 
 .gap {

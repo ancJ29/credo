@@ -260,6 +260,38 @@ describe('FilterBar', () => {
     expect(fields.map((field) => field.children[0].textContent)).toEqual(['Position', 'Contract']);
   });
 
+  it('a filter that gives way waits in “More” from a PC only while the row has no room for every control', async () => {
+    let room = 800;
+    // the layout the test page has none of: each control 200 wide in a row of `room`
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+      .mockImplementation(() => 200);
+    const row = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => room);
+    const list = filters({ position: { gives: true } }).slice(0, 3);
+    const { rerender } = bar(list);
+
+    // the search at its least (240) and three controls of 200 are 840: too wide for 800
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const popover = await screen.findByRole('dialog');
+    expect(within(popover).getByRole('combobox', { name: 'Position' })).toBeDefined();
+    expect(within(popover).queryByRole('combobox', { name: 'Status' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    room = 840;
+    rerender(<FilterBar search={search} filters={list} />);
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(document.querySelector('[data-squeezed]')).toBeNull();
+
+    // a row not laid out yet has no width, and nothing overflows it
+    room = 0;
+    rerender(<FilterBar search={search} filters={list} />);
+    expect(document.querySelector('[data-squeezed]')).toBeNull();
+    width.mockRestore();
+    row.mockRestore();
+  });
+
   const SWITCH: BarFilter = {
     key: 'late',
     label: 'Late',

@@ -193,7 +193,6 @@ describe('a driver’s day opened', () => {
     ]);
     expect(within(deliveredCard).getByText(words.reconcile.collect)).toBeTruthy();
     // the sum to collect stands in the money card
-    expect(screen.getByText(words.reconcile.totalNotes.replace('{{n}}', '1'))).toBeTruthy();
     expect(screen.getAllByText(TUNG_COLLECT)).toHaveLength(2);
     // those still waiting are apart, with no total
     const waitingCard = await cardOf(waitingHead(1));
@@ -351,7 +350,7 @@ describe('closing the day', () => {
       handedIn: 47_380_000,
       shown: 47_400_000,
     });
-    expect(await screen.findByText(words.reconcile.closedNow)).toBeTruthy();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
     const closed = await closedBox();
     expect(closed.textContent).toContain('EMP-0001 · Nguyễn Thị Lan');
     // the sum to collect, the cash handed in and the gap, as written
@@ -469,7 +468,7 @@ describe('a day that moved, a close that failed', () => {
       within(ask).queryByText(words.reconcile.cancelWarn.replace('{{count}}', '1')),
     ).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
-    expect(await screen.findByText(words.reconcile.closedNow)).toBeTruthy();
+    expect(await screen.findByText(words.reconcile.closedTitle)).toBeTruthy();
     expect((await closedBox()).textContent).toContain(
       words.reconcile.byRoot.replace('{{name}}', 'root'),
     );
@@ -675,7 +674,6 @@ describe('a driver’s day on a phone', () => {
     expect(await cardOf(waitingHead(1))).toBeTruthy();
     expect(screen.getAllByText(words.reconcile.collect).length).toBeGreaterThan(0);
     expect(screen.getAllByText(TUNG_COLLECT).length).toBeGreaterThan(0);
-    expect(screen.getByText(words.reconcile.totalNotes.replace('{{n}}', '1'))).toBeTruthy();
     // the cash and the close stand open, the close in the bar at the foot
     expect(await cashField()).toBeTruthy();
     expect(screen.getAllByRole('button', { name: words.reconcile.close })).toHaveLength(1);
