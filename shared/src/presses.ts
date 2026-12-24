@@ -84,7 +84,10 @@ export function stepsAsked(flow: FlowConfig, press: Press): string[] {
     case 'send':
       return ['request/waiting'];
     case 'move':
-      return [`${press.kind}/${press.to}`];
+      // the give's list has one home: a plain move of an order to the given step asks it too
+      return press.kind === 'order' && press.to === givenAt(flow)
+        ? ['request/waiting']
+        : [`${press.kind}/${press.to}`];
     case 'reopen':
       return ['order/draft'];
     case 'cancel':

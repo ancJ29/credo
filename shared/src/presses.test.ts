@@ -77,6 +77,18 @@ const TABLE: [string, Press, FlowConfig, string[]][] = [
     DEMO_OWN_STATUSES,
     ['request/picked-up'],
   ],
+  [
+    'a move to the given step',
+    { press: 'move', kind: 'order', to: 'on-the-way' },
+    sentFlow,
+    ['request/waiting'],
+  ],
+  [
+    'a note’s move to a key the order gives by',
+    { press: 'move', kind: 'request', to: 'on-the-way' },
+    sentFlow,
+    ['request/on-the-way'],
+  ],
   ['back to draft', { press: 'reopen' }, DEFAULT_FLOW, ['order/draft']],
   ['the cancel', { press: 'cancel' }, DEFAULT_FLOW, ['order/cancelled']],
   [

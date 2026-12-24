@@ -122,6 +122,14 @@ const OFFICE_ON: FlowConfig = {
     order: { ...DEFAULT_FLOW.kinds.order, officeDelivered: true },
   },
 };
+/** A company that names a status as where a give lands, with a way to it by hand. */
+const GIVEN_ON_THE_WAY: FlowConfig = {
+  ...DEMO_WAREHOUSE,
+  kinds: {
+    ...DEMO_WAREHOUSE.kinds,
+    order: { ...DEMO_WAREHOUSE.kinds.order, given: 'on-the-way' },
+  },
+};
 const CARRIER = { how: 'carrier', carrier: 'GHN' } as const;
 
 const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
@@ -159,6 +167,15 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
     async (s) => {
       const doc = await alone(s);
       return () => s.api.moveOrderStatus(doc.record.id, { version: doc.v, status: 'prepared' });
+    },
+  ],
+  [
+    'a plain move to the given step, by the give’s list',
+    GIVEN_ON_THE_WAY,
+    ['request/waiting'],
+    async (s) => {
+      const doc = await alone(s);
+      return () => s.api.moveOrderStatus(doc.record.id, { version: doc.v, status: 'on-the-way' });
     },
   ],
   [

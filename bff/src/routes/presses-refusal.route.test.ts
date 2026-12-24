@@ -34,6 +34,14 @@ const OFFICE_ON: FlowConfig = {
     order: { ...DEFAULT_FLOW.kinds.order, officeDelivered: true },
   },
 };
+/** A company that names a status as where a give lands, with a way to it by hand. */
+const GIVEN_ON_THE_WAY: FlowConfig = {
+  ...DEMO_WAREHOUSE,
+  kinds: {
+    ...DEMO_WAREHOUSE.kinds,
+    order: { ...DEMO_WAREHOUSE.kinds.order, given: 'on-the-way' },
+  },
+};
 const SEES = { 'orders.canView': true, 'deliveries.canView': true };
 const list = (named: Partial<PressList> = {}): PressList => ({
   departments: [],
@@ -148,6 +156,16 @@ const ROWS: Row[] = [
         }),
       );
       return post(orderRoutes.status(doc.record.id), { version: moved.v, status: 'confirmed' });
+    },
+  },
+  {
+    route: 'POST /api/orders/:id/status',
+    what: 'a plain move to the given step, which asks the give’s list',
+    flow: GIVEN_ON_THE_WAY,
+    steps: ['request/waiting'],
+    ready: async (t) => {
+      const doc = await alone(t);
+      return post(orderRoutes.status(doc.record.id), { version: doc.v, status: 'on-the-way' });
     },
   },
   {
