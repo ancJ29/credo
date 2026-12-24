@@ -212,6 +212,17 @@ describe('order-correct: a confirmed order put right', () => {
     expect(screen.queryByText(words.orders.correctFailed)).toBeNull();
   });
 
+  it('"Sửa đơn" pressed again while the form is open keeps what was typed', async () => {
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await screen.findByLabelText(words.orders.note), 'Gọi trước');
+    await pressMenuAct(user, words.orders.correct);
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(
+      `${order.note ?? ''}Gọi trước`,
+    );
+  });
+
   it('opened after a newer order arrived, the form holds the newer lines and note', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
