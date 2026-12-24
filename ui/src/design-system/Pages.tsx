@@ -1,4 +1,20 @@
-import { Checkbox, ColorInput, FileInput, Group, Image, Paper, NumberInput, Radio, Select, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
+import {
+  Checkbox,
+  ColorInput,
+  FileInput,
+  Group,
+  Image,
+  Paper,
+  NumberInput,
+  Radio,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
   IconBuildingStore,

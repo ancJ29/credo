@@ -541,11 +541,7 @@ function MenuRowSample({ state: { name } }: { state: PartState }) {
           {t('settings.group.branding.name')}
         </MenuRow>
       ) : name === 'A danger' ? (
-        <MenuRow
-          icon={IconTrash}
-          to="/48b74d079/gallery/atoms/menu-row"
-          danger
-        >
+        <MenuRow icon={IconTrash} to="/48b74d079/gallery/atoms/menu-row" danger>
           {t('operator.deleteClientMake')}
         </MenuRow>
       ) : name === 'A tick' ? (

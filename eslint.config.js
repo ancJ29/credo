@@ -319,7 +319,9 @@ export default defineConfig(
   // The files that may name what the lint above refuses elsewhere, and the one place a bordered paper or the tokens' tables are checked.
   {
     files: ['ui/src/sees.ts', 'ui/src/fake.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...OWN_PART_RULES] },
+    rules: {
+      'no-restricted-syntax': ['error', ...COLOUR_RULES, ...WIDTH_RULES, ...OWN_PART_RULES],
+    },
   },
   {
     files: ['ui/src/nav.ts'],

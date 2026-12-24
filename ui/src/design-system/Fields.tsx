@@ -1,4 +1,14 @@
-import { ColorInput, FileInput, Group, MultiSelect, NumberInput, Select, Stack, Textarea, TextInput } from '@mantine/core';
+import {
+  ColorInput,
+  FileInput,
+  Group,
+  MultiSelect,
+  NumberInput,
+  Select,
+  Stack,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import { IconSearch } from '@tabler/icons-react';
 import type { ReactNode } from 'react';

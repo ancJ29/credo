@@ -3680,7 +3680,11 @@ export const GUIDELINE: {
         { prop: 'description', is: 'content', line: 'A hint under the label.' },
         { prop: 'error', is: 'content', line: 'What is wrong with what was typed.' },
         { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
-        { prop: 'door', is: 'meaning', line: 'That the box stands on a door’s card, a step taller.' },
+        {
+          prop: 'door',
+          is: 'meaning',
+          line: 'That the box stands on a door’s card, a step taller.',
+        },
         { prop: 'withAsterisk', is: 'meaning', line: 'Whether a required box shows its mark.' },
         { prop: 'value', is: 'content', line: 'What the screen holds.' },
         { prop: 'defaultValue', is: 'content', line: 'What a box that holds itself starts with.' },

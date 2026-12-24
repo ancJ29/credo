@@ -173,12 +173,7 @@ export function CompanyList({
       <Block heading={t('operator.sectionDanger')} phoneHead>
         <GroupColumns>
           <Rows>
-            <MenuRow
-              even
-              danger
-              to={companyAddress(code, DELETE_ROW.id)}
-              icon={DELETE_ROW.icon}
-            >
+            <MenuRow even danger to={companyAddress(code, DELETE_ROW.id)} icon={DELETE_ROW.icon}>
               {t(DELETE_ROW.name)}
             </MenuRow>
           </Rows>
