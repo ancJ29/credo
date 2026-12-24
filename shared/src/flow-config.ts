@@ -77,8 +77,15 @@ export type GoodsKind = {
   at: Record<string, readonly GoodsWord[]>;
 };
 
-/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. The ways are 420: 20 statuses and the stage's own, each with a way to every other (21 x 20), so that a stage left free never meets the limit. */
-export const FLOW_LIMITS = { statuses: 20, moves: 420, rules: 20, name: 40, key: 32 } as const;
+const STATUSES = 20;
+/** The bounds the config's schema holds: a kind's statuses and ways, the rules in all, a status's name, a key's length. The ways are the statuses and the stage's own, each with a way to every other, so that a stage left free never meets the limit. */
+export const FLOW_LIMITS = {
+  statuses: STATUSES,
+  moves: (STATUSES + 1) * STATUSES,
+  rules: 20,
+  name: 40,
+  key: 32,
+} as const;
 
 /** A status's key: 1 to 32 of `a-z`, digits and `-`, a letter first. */
 export const flowKeySchema = z
@@ -144,6 +151,8 @@ const kindConfigSchema = z.strictObject({
   confirmFirst: z.literal(true).optional(),
   /** The status a give to a driver lands the order on: a status of the confirmed stage, whose act is the give's word. */
   given: flowKeySchema.optional(),
+  /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, `outsideSentAt` says which. */
+  carrierSent: flowKeySchema.nullable().optional(),
   /** The office may mark a waiting delivery note delivered in its driver's place: a switch of the company's, off by default. */
   officeDelivered: z.literal(true).optional(),
 });
@@ -182,6 +191,7 @@ export type FlowProblem =
   | 'goods-unsaid'
   | 'confirm-first'
   | 'given-status'
+  | 'carrier-status'
   | 'office-delivered';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
@@ -211,7 +221,7 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
   for (const [
     kind,
-    { statuses, moves, goods, confirmFirst, given, officeDelivered },
+    { statuses, moves, goods, confirmFirst, given, carrierSent, officeDelivered },
   ] of Object.entries(flow.kinds)) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
@@ -224,6 +234,15 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
       const at = statuses.find(({ key }) => key === given);
       if (!kinds[kind].buttons.send || at?.stage !== kinds[kind].buttons.send.to)
         return bad('given-status', `${kind}/${given}`);
+    }
+    // a carrier's send lands as a give does, or nowhere
+    if (carrierSent !== undefined) {
+      const at = statuses.find(({ key }) => key === carrierSent);
+      if (
+        !kinds[kind].buttons.send ||
+        (carrierSent !== null && at?.stage !== kinds[kind].buttons.send.to)
+      )
+        return bad('carrier-status', `${kind}/${carrierSent}`);
     }
     const seen = new Set<string>();
     for (const { key, stage } of statuses) {

@@ -112,6 +112,37 @@ async function stockTenant(
 }
 
 describe('An order’s goods under a company’s table', () => {
+  it('outside#8: a carrier’s send of a prepared order takes its goods out of the warehouse where the company names the carrier’s step, and keeps the step where it names none', async () => {
+    const order = DEMO_WAREHOUSE.kinds['order'];
+    for (const [carrierSent, status, figures] of [
+      ['on-the-way', 'on-the-way', [7, 0]],
+      [undefined, 'prepared', [10, 3]],
+    ] as const) {
+      const s = await stockTenant({
+        ...DEMO_WAREHOUSE,
+        kinds: {
+          ...DEMO_WAREHOUSE.kinds,
+          order: { ...order, ...(carrierSent ? { carrierSent } : {}) },
+        },
+      });
+      const draft = await s.draft();
+      await s.w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+        version: draft.v,
+      });
+      await s.w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+        version: await s.orderV(draft.record.id),
+        status: 'prepared',
+      });
+      expect(await s.figures()).toEqual([10, 3]);
+      const sent = await s.w.office.call.send('POST', orderRoutes.outside(draft.record.id), {
+        version: await s.orderV(draft.record.id),
+        outside: { how: 'carrier', carrier: 'GHN' },
+      });
+      expect(sent.json<{ record: { status?: string } }>().record.status).toBe(status);
+      expect(await s.figures()).toEqual(figures);
+    }
+  });
+
   it.each(Object.entries(OWN_STOCK_STORIES))(
     'own-stock#S3: %s, the two figures standing as the table says after each press, each change naming the order',
     async (_name, { company, steps }) => {
