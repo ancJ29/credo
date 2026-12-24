@@ -50,7 +50,7 @@
   justify-content: center;
 }
 
-@media (max-width: 74.99em) {
+@media (--not-wide) {
   .field[data-look='switch'] {
     min-height: var(--credo-press);
   }

@@ -13,6 +13,7 @@ import type { Api, DeleteRecordResult, SaveRecordResult } from '../../api';
 import { type CopyData, putDoc } from '../../copies';
 import type { ListKind } from '../../listSheet';
 import { textIn } from '../../listSheet';
+import { sameValue } from '../../settingsGroups';
 import type { PageProps } from '../../page';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { ProductForm } from '../../parts/ProductForm';
@@ -75,6 +76,9 @@ const ownChanged = (
   [...new Set([...Object.keys(was), ...Object.keys({ ...now })])].some(
     (key) => !built.includes(key) && JSON.stringify(was[key]) !== JSON.stringify(now?.[key]),
   );
+/** The keys of a customer's bag its address section draws. */
+const ADDRESS_KEYS = ['address', 'mapUrl', 'addresses'];
+
 type CustomerValues = { code: string; name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;
 
@@ -93,22 +97,18 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
     code: customer.code,
     line: [customer.code, phoneShown(textIn(customer.extra['phone']))].filter(Boolean).join(' · '),
   }),
-  changed: (read, { extra }) => [
-    ...(
-      [
-        ['contacts', 'phone'],
-        ['address', 'address'],
-        ['note', 'note'],
-      ] as const
-    )
-      .filter(([, key]) => {
-        const was = textIn(read.record.extra[key]);
-        const now = textIn(extra[key]);
-        return key === 'phone' ? normalisePhone(was) !== normalisePhone(now) : was !== now;
-      })
-      .map(([section]) => section),
-    ...(ownChanged(read.record.extra, extra, ['phone', 'address', 'note']) ? ['own'] : []),
-  ],
+  changed: (read, { extra }) => {
+    const moved = (key: string) => !sameValue(read.record.extra[key], extra[key]);
+    return [
+      ...(normalisePhone(textIn(read.record.extra['phone'])) !==
+      normalisePhone(textIn(extra['phone']))
+        ? ['contacts']
+        : []),
+      ...(ADDRESS_KEYS.some(moved) ? ['address'] : []),
+      ...(textIn(read.record.extra['note']) !== textIn(extra['note']) ? ['note'] : []),
+      ...(ownChanged(read.record.extra, extra, ['phone', ...ADDRESS_KEYS, 'note']) ? ['own'] : []),
+    ];
+  },
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
   stock: () => null,

@@ -38,6 +38,7 @@ import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
 import { CustomerCard, NoteHead, StatusBox } from './DeliveryNote';
+import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
@@ -92,7 +93,7 @@ export function MyDeliveryPage(page: PageProps) {
   const { t } = useTranslation();
   // An address that is no delivery's id (an old one with a day in it, from a kept link) names none, and asks nothing.
   return madeOn(id) === null || filedKindOf(id) !== 'deliveries' ? (
-    <NotThere back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}>
+    <NotThere back={{ href: myDeliveriesBack(page.lists), children: t('myDeliveries.back') }}>
       {t('orders.requestNotThere')}
     </NotThere>
   ) : (
@@ -138,6 +139,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const [reason, setReason] = useState('');
   const { doc } = copy;
   const request = doc?.record;
+  // The reasons are open only while the delivery still waits: sent, or cancelled by the office meanwhile, the goods show again.
+  const reasonsOpen = failOpen && request?.state === 'waiting';
   if (request !== undefined && shownFor === null) setShownFor(request.day);
   const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
@@ -260,8 +263,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           ? t('myDeliveries.forYesterday', { date })
           : t('myDeliveries.forOtherDay', { date });
   };
+  // The list as the driver left it, every way back to it.
+  const list = myDeliveriesBack(page.lists);
   const back = (
-    <Link to="/my-deliveries" className={classes.back} aria-label={t('myDeliveries.back')}>
+    <Link to={list} className={classes.back} aria-label={t('myDeliveries.back')}>
       <IconArrowLeft size={ICON_SIZES.bar} aria-hidden />
     </Link>
   );
@@ -278,13 +283,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {request === undefined ? (
-        <NotThere back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}>
+        <NotThere back={{ href: list, children: t('myDeliveries.back') }}>
           {t('orders.requestNotThere')}
         </NotThere>
       ) : (
         <PageShell
           title={t('orders.requestTitle', { number: request.number })}
-          back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}
+          back={{ href: list, children: t('myDeliveries.back') }}
           card={{
             words: t('orders.forDay', { day: dayWords(request.day) }),
             parent: t('nav.myDeliveries'),
@@ -426,7 +431,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 amount={collectWords(toCollectOf(request))!}
               />
             )}
-            {!failOpen && (
+            {!reasonsOpen && (
               <>
                 <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
                 <LineRows
@@ -463,12 +468,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 <OpenPress
                   stepColour="danger"
                   icon={<IconCircleX size={ICON_SIZES.button} aria-hidden />}
-                  open={failOpen}
+                  open={reasonsOpen}
                   onToggle={() => setFailOpen(!failOpen)}
                 >
                   {t('myDeliveries.fail')}
                 </OpenPress>
-                {failOpen && (
+                {reasonsOpen && (
                   <>
                     <Radio.Group
                       aria-label={t('orders.cancelWhy')}
@@ -524,13 +529,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 {back}
                 <BarPress
                   tone="main"
-                  to="/my-deliveries"
+                  to={list}
                   icon={<IconList size={ICON_SIZES.bar} aria-hidden />}
                 >
                   {t('myDeliveries.toList')}
                 </BarPress>
               </>
-            ) : failOpen ? (
+            ) : reasonsOpen ? (
               <>
                 {back}
                 <BarPress

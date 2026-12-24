@@ -29,6 +29,11 @@ describe('ChoiceCard', () => {
     expect(frame('First choice')).toContain('1.5px');
     expect(frame('Second choice')).toContain('1px');
     expect(frame('Second choice')).not.toContain('1.5px');
+    // The chosen card's ground follows the company's colour, not a fixed pale blue.
+    const ground = (text: string) =>
+      (screen.getByText(text).closest('[style*="border"]') as HTMLElement).getAttribute('style');
+    expect(ground('First choice')).toContain('var(--credo-brand-tint)');
+    expect(ground('Second choice')).not.toContain('var(--credo-brand-tint)');
     await userEvent.click(screen.getByText('Second choice'));
     expect(frame('Second choice')).toContain('1.5px');
     expect(frame('First choice')).not.toContain('1.5px');

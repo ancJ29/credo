@@ -2,7 +2,8 @@ import { type PasskeyItem } from '@credo/shared';
 import { IconFingerprint } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PasskeyAlreadyHere, PasskeyNotGiven, type Passkeys } from '../../passkeys';
+import { PasskeyAlreadyHere, type Passkeys } from '../../passkeys';
+import { useSave } from '../../useSave';
 import { refusal, useLoad, type OperatorPageProps } from '../../page';
 import { touch } from '../../touch';
 import { usePhone } from '../../usePhone';
@@ -38,8 +39,19 @@ export function PasskeysPage({
   const columns = columnWidths?.('passkeys');
   const loaded = useLoad(['operator-passkeys'], () => api.operatorPasskeys(), { onSignedOut });
   const [changed, setChanged] = useState<PasskeyItem[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const save = useSave<never>({ onSignedOut });
+  const { busy } = save;
+  /** The act last pressed, and the call's own answer; a call that failed is the save's outcome. */
+  const [act, setAct] = useState<'add' | 'remove'>('add');
+  const [said, setSaid] = useState<'alreadyHere' | 'lastOne' | null>(null);
+  const notice: Notice =
+    save.outcome === null
+      ? said
+      : save.outcome.kind === 'failed' && save.outcome.why === 'notGiven'
+        ? 'notGiven'
+        : act === 'add'
+          ? 'addFailed'
+          : 'removeFailed';
   const list = changed ?? loaded.data ?? [];
   async function rename(passkey: PasskeyItem, name: string) {
     try {
@@ -51,34 +63,35 @@ export function PasskeysPage({
   }
 
   async function add() {
-    setBusy(true);
-    setNotice(null);
-    try {
+    setAct('add');
+    setSaid(null);
+    const done = await save.run(async () => {
       const confirm = await touch(api, passkeys, 'add');
       const { options, token } = await api.operatorPasskeyAddOptions();
-      const response = await passkeys.register(options);
-      setChanged(await api.operatorPasskeyAdd({ token, response, confirm }));
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      if (error instanceof PasskeyNotGiven) setNotice('notGiven');
-      else if (error instanceof PasskeyAlreadyHere) setNotice('alreadyHere');
-      else setNotice('addFailed');
-    }
-    setBusy(false);
+      let response;
+      try {
+        response = await passkeys.register(options);
+      } catch (error) {
+        if (error instanceof PasskeyAlreadyHere) return { kind: 'alreadyHere' as const };
+        throw error;
+      }
+      return {
+        kind: 'added' as const,
+        passkeys: await api.operatorPasskeyAdd({ token, response, confirm }),
+      };
+    });
+    if (done?.kind === 'added') setChanged(done.passkeys);
+    else if (done) setSaid(done.kind);
   }
 
   async function remove(id: string) {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const result = await api.operatorPasskeyRemove(id, await touch(api, passkeys, 'remove'));
-      if (result.kind === 'removed') setChanged(result.passkeys);
-      else setNotice('lastOne');
-    } catch (error) {
-      refusal(error, { onSignedOut });
-      setNotice(error instanceof PasskeyNotGiven ? 'notGiven' : 'removeFailed');
-    }
-    setBusy(false);
+    setAct('remove');
+    setSaid(null);
+    const done = await save.run(async () =>
+      api.operatorPasskeyRemove(id, await touch(api, passkeys, 'remove')),
+    );
+    if (done?.kind === 'removed') setChanged(done.passkeys);
+    else if (done) setSaid('lastOne');
   }
 
   return (

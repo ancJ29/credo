@@ -1,7 +1,7 @@
 /** How long a list's narrowing is kept after the list was last used: 4 hours, so a person who goes home and opens it again next day finds it clean. */
 export const KEEP_MS = 4 * 60 * 60 * 1000;
 
-/** The lists that keep their narrowing (`deliveries`: the delivery notes' narrowing, the days not in it; `orderWeeks`: how many weeks of orders the list has read, a thing of the orders' own, not of the address; `deliveryDays`: the range of days the delivery requests' list was last drawn for, so a request opened from it goes back to it); a sign-out forgets each. */
+/** The lists that keep their narrowing (`deliveries`: the delivery notes' narrowing, the days not in it; `orderWeeks`: how many weeks of orders the list has read, a thing of the orders' own, not of the address; `deliveryDays`: the range of days the delivery requests' list was last drawn for, so a request opened from it goes back to it; `myDeliveries`: the driver's own list, its tab and its narrowing, so a delivery opened from it goes back to the list as it was left); a sign-out forgets each. */
 const KEPT_LISTS = [
   'staff',
   'customers',
@@ -10,6 +10,7 @@ const KEPT_LISTS = [
   'deliveries',
   'orderWeeks',
   'deliveryDays',
+  'myDeliveries',
 ] as const;
 export type KeptList = (typeof KEPT_LISTS)[number];
 

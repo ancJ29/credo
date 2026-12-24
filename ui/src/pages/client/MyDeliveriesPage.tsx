@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { toCollectOf } from '@credo/shared';
 import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import { shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useCollectWords } from '../../number';
+import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { NoteMark } from '../../components/atoms/NoteMark';
@@ -21,7 +22,6 @@ import {
   firstFilled,
   groupOf,
   isWaitingTab,
-  NO_FILTER,
   passes,
   tabRows,
   WAITING_GROUPS,
@@ -41,6 +41,33 @@ import { usePhone } from '../../usePhone';
 import classes from './MyDeliveriesPage.module.css';
 
 const TAB_KEY = 'tab';
+
+/** What "Lọc" holds in a state: the group of days and whether only the urgent show; a part it does not know is not set. */
+const filterOf = (state: Record<string, unknown>): DriverFilter => ({
+  day: WAITING_GROUPS.find((group) => group === state['day']) ?? '',
+  urgent: state['urgent'] === true,
+});
+
+/** The filter as a state, a part that is not set left out. */
+const stateOf = ({ day, urgent }: DriverFilter) => ({
+  ...(day === '' ? {} : { day }),
+  ...(urgent ? { urgent } : {}),
+});
+
+/** The list's address query: the filter in the address's state, the tab beside it, neither where not set. */
+function paramsOf(filter: DriverFilter, tab: string | null) {
+  const params = writeState(stateOf(filter));
+  if (tab !== null) params.set(TAB_KEY, tab);
+  return params;
+}
+
+/** Where a delivery's way back goes: the list as it was last drawn, kept on the device (its tab and filter), or the bare list. */
+export function myDeliveriesBack(lists: PageProps['lists']) {
+  const kept = lists?.read('myDeliveries') ?? {};
+  const tab = kept['tab'];
+  const query = paramsOf(filterOf(kept), typeof tab === 'string' ? tab : null).toString();
+  return query === '' ? '/my-deliveries' : `/my-deliveries?${query}`;
+}
 
 /** The signed-in driver's own requests as tabs by where each stands (each status of the waiting stage, "Đã giao", "Không giao"), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect. */
 export function MyDeliveriesPage(page: PageProps) {
@@ -62,11 +89,19 @@ export function MyDeliveriesPage(page: PageProps) {
   const phone = usePhone();
   const correctedWords = useCorrectedWords();
   const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState<DriverFilter>(NO_FILTER);
   const shown = (one: string) => shownDay(one, i18n.language as Language);
   const keys = driverTabKeys(words.flow);
   const rowsOf = (tab: string) => tabRows(words.flow, all, tab, day);
   const asked = params.get(TAB_KEY);
+  const filter = filterOf(readState(params));
+  const setFilter = (next: DriverFilter) => setParams(paramsOf(next, asked), { replace: true });
+  // Kept on the device as drawn, so a delivery opened from the list goes back to it as it was left.
+  useEffect(() => {
+    page.lists?.write('myDeliveries', {
+      ...stateOf({ day: filter.day, urgent: filter.urgent }),
+      ...(asked === null ? {} : { tab: asked }),
+    });
+  }, [page.lists, filter.day, filter.urgent, asked]);
   const open =
     asked !== null && keys.includes(asked) ? asked : firstFilled(keys, (tab) => rowsOf(tab).length);
   const label = (tab: string) =>
@@ -187,7 +222,7 @@ export function MyDeliveriesPage(page: PageProps) {
             ...(made.whole ? { count: rowsOf(tab).length } : {}),
           }))}
           value={open}
-          onChange={(next) => setParams({ [TAB_KEY]: next }, { replace: true })}
+          onChange={(next) => setParams(paramsOf(filter, next), { replace: true })}
         />
         <MadeDays {...made.line} />
       </Loaded>

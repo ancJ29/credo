@@ -42,7 +42,7 @@
 .address {
   overflow: hidden;
   color: var(--credo-day-muted);
-  font-size: var(--credo-fs-14px);
+  font-size: var(--credo-fs-0_875rem);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -53,10 +53,10 @@
   align-items: center;
   gap: var(--credo-px-6);
   color: var(--credo-day-quiet);
-  font-size: var(--credo-fs-13px);
+  font-size: var(--credo-fs-0_8125rem);
 }
 
 .why {
   color: var(--credo-day-muted);
-  font-size: var(--credo-fs-13px);
+  font-size: var(--credo-fs-0_8125rem);
 }

@@ -66,10 +66,11 @@ export function FilterBar({
         <Box className={classes.more} hiddenFrom={onlyBelow ? 'lg' : undefined}>
           <ButtonPopover
             wide={ranges.length > 0}
-            button={
+            button={(opened) => (
               <Indicator label={count} color={TONES.danger} size={16} disabled={count === 0} inline>
                 <ActionButton
                   meaning="other"
+                  expanded={opened}
                   icon={<IconAdjustmentsHorizontal size={ICON_SIZES.button} />}
                   label={
                     count > 0
@@ -80,7 +81,7 @@ export function FilterBar({
                   {t('staff.filterMore')}
                 </ActionButton>
               </Indicator>
-            }
+            )}
           >
             {ranges.length === 0 ? (
               <Stack gap="sm">{left.map(field)}</Stack>

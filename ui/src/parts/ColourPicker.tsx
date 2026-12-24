@@ -30,9 +30,10 @@ export function ColourPicker({
   const icons = useIconSizes();
   return (
     <ButtonPopover
-      button={
+      button={(opened) => (
         <UnstyledButton
           type="button"
+          aria-expanded={opened}
           className={classes.trigger}
           aria-label={t('flow.edit.colourOf', { name })}
         >
@@ -43,7 +44,7 @@ export function ColourPicker({
           </span>
           <IconChevronDown size={icons.field} aria-hidden />
         </UnstyledButton>
-      }
+      )}
     >
       {(close) => (
         <div className={classes.grid} role="group" aria-label={t('flow.edit.colourOf', { name })}>
