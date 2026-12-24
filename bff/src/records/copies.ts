@@ -97,6 +97,17 @@ function setupOnce(
 export type SentTo = (name: CopyName) => boolean;
 const EVERYBODY: SentTo = () => true;
 
+/** The version a copy is told under to the person asking, and whether its list is withheld from them: a list
+ * that holds money (`priced`) is told by a version that names their sight, and a copy kept from them
+ * (`sent` false) by one that says so. */
+export function toldVersion(
+  version: string,
+  { priced = false, sight, sent }: { priced?: boolean; sight: PriceSight; sent: boolean },
+) {
+  const marked = priced ? markedVersion(version, sight) : version;
+  return { version: sent ? marked : withheldVersion(marked), withheld: !sent };
+}
+
 /** A copy as it stands: its version now, and what reads its data. Its tags are read before the records
  * the data is made of, so a write that lands while these are read moves a tag the version already
  * passed: the version sent is older than the data, and the next check brings the copy again. The
@@ -106,18 +117,11 @@ export async function copyNow(
   name: CopyName,
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
-  sight: PriceSight = 'prices',
-  sentTo: SentTo = EVERYBODY,
 ) {
-  const { names, version, data, priced } = versionedOf(name);
+  const { names, version, data } = versionedOf(name);
   const setup = setupOnce(storage, handed);
   const tags = await storage.tags(names(storage.tenantId));
-  const now = await version(tags, build, setup);
-  const shown = priced ? markedVersion(now, sight) : now;
-  // A copy kept from the person is read as empty, under a version that says so.
-  if (!sentTo(name))
-    return { version: withheldVersion(shown), data: () => Promise.resolve(WITHHELD_DATA) };
-  return { version: shown, data: () => data(storage, tags, setup) };
+  return { version: await version(tags, build, setup), data: () => data(storage, tags, setup) };
 }
 
 /** The most text of copies one answer holds: what a Lambda may send is 6 MB, and the text is sealed and
@@ -160,17 +164,20 @@ export async function movedOf(
       faults.set(name, version.reason);
       return [];
     }
-    const marked = versioned.priced ? markedVersion(version.value, sight) : version.value;
-    // A copy kept from the person is read as empty, under a version that says so: no list is read for it.
-    const kept = !sentTo(name);
-    const shown = kept ? withheldVersion(marked) : marked;
-    return held[name] === shown
+    const told = toldVersion(version.value, {
+      priced: versioned.priced,
+      sight,
+      sent: sentTo(name),
+    });
+    return held[name] === told.version
       ? []
       : [
           {
             name,
-            version: shown,
-            data: async () => (kept ? WITHHELD_DATA : await versioned.data(storage, tags, setup)),
+            version: told.version,
+            // A copy kept from the person is read as empty: no list is read for it.
+            data: async () =>
+              told.withheld ? WITHHELD_DATA : await versioned.data(storage, tags, setup),
           },
         ];
   });
