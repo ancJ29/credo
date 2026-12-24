@@ -315,6 +315,9 @@ export const PAYMENT_METHODS = ['cash', 'transfer'] as const;
 export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 
+/** The most characters of why something was cancelled. */
+export const CANCEL_REASON_MAX = 200;
+
 /** The person who recorded or cancelled a payment, as a record names a person (the root holds no id and no code). */
 const paymentPersonSchema = z.strictObject({
   id: idSchema.nullable(),
@@ -341,14 +344,14 @@ export const paymentSchema = z.strictObject({
     .strictObject({
       at: z.number(),
       by: paymentPersonSchema,
-      reason: z.string().trim().min(1).max(200).optional(),
+      reason: z.string().trim().min(1).max(CANCEL_REASON_MAX).optional(),
     })
     .optional(),
 });
 export type Payment = z.infer<typeof paymentSchema>;
 
 /** Why an order or a delivery was cancelled, as the person gave it in their own words. */
-export const cancelReasonSchema = z.string().trim().min(1).max(200);
+export const cancelReasonSchema = z.string().trim().min(1).max(CANCEL_REASON_MAX);
 
 /** That an order was put right (its lines, its note) or its delivery moved to another day while it waited, for the
  * person who acts next to read and press "understood": when, and by whom (a name, as the history keeps it). */
