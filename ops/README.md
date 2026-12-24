@@ -53,7 +53,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | to read ridge's c-storage from this Mac, with Bruno or curl | `ops/tunnel.sh ridge` ([the tunnel](#the-tunnel)) | until Ctrl-C, an hour at most |
 | the records back from the copy, to a new file, or onto the live one | `ops/restore.sh <env> [--at <time>] [--onto-live | --onto-blank] [--box <name>]` ([restoring the records](#restoring-the-records)) | about a minute |
 | one company back to a moment (the newest copy, or `--at <time>`), alone, on any environment | `ops/company-restore.sh <env> <code> [--at <time>]` ([restoring the records](#restoring-the-records)) | about two minutes |
-| the alarms (five, a sixth with the night on) and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
+| the alarms and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
 ## Before any step
@@ -201,7 +201,7 @@ Each is a comment of the template, moved whole, under the resource it stood in (
 - **Box, before `CopyBucket`.** The copy of the records, one path a box (Box/records). Kept on a stack delete and a replacement; public access blocked; copies expire after thirty days by this rule, Litestream's own deleting off.
 - **BoxProfile, before `RecordsVolume`.** The records' own disk, in the box's zone. Kept on a stack delete (a snapshot is taken) and on a replacement. A disk attached after launch is kept when the instance terminates unless its attachment says otherwise; the attachment below does not.
 - **BffGroup, before `GroupDescription`.** The text is no longer the whole truth (the group also sends to the activity log's port) and stays as it is: a change to GroupDescription replaces the group, and with it the function's network interface.
-- **BffRole, before `Bff`.** The code is a stub that answers 503 until the first deploy (ops/app.sh), and the function has no Environment: the deploy sets the four variables from the box's files, so no key is in the template, the change set or git. An update of this resource may put the stub or an empty environment back; the next deploy sets them again.
+- **BffRole, before `Bff`.** The code is a stub that answers 503 until the first deploy (ops/app.sh), and the function has no Environment: the deploy sets its variables from the box's files, so no key is in the template, the change set or git. An update of this resource may put the stub or an empty environment back; the next deploy sets them again.
 - **Bff, before `WatchRole`.** The watch (ops/README.md, "The watch"): the back end's own function is handed a `watch` event every 10 minutes (9:00 to 21:50 +07 with the night on, so a sleeping box raises nothing) and reads the copy's two folders of daily full copies, the records disk and the system disk (bff/src/watch.ts). The box reaches neither CloudWatch nor Slack; this function reaches the box and S3's free door. No retry: the next run is ten minutes away, and a late retry would stand for a watch that did not run.
 - **WatchSchedule, before `Api`.** Payload 2.0, the one catch-all route, the one stage, throttled: 25 a second, bursts of 100. The API's own address answers only a call that carries the front door's key (the origin's header below), which the BFF checks first; the throttle bounds the rest. The stage's access log is ApiLogs (AccessLogSettings below); the function's own log is BffLogs.
 - **UiBucketPolicy, before `UiRewrite`.** A path whose last segment has no dot is a page of the app: it is served as /index.html. A file is itself. The query string is kept. Only the files' behaviour carries it, so the BFF's own 404 under /api/ stays a 404 (error pages would turn it into the app's page, with 200). On a host whose first label is `app` or `www` (LANDING_LABELS of shared/src/landing.ts, which this code repeats: a function imports nothing), / is the landing page in Vietnamese and /en and /en/ the same in English; no slug of a later page is read here yet. Any other host is the app's.
@@ -1152,15 +1152,15 @@ The drill reads the copy for real.
    The restored file is removed at the end; if the connection is gone by then, a `WARN` line in the log names the file and the time the second c-storage ends by itself. A neighbour whose own people write during the run reads as changed: read its count.
 ## The watch
 
-Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms, seven and an eighth with the night on, and what each means.
+Use this when an alarm has gone to the topic, or you set up where alarms go: it names the alarms and what each means.
 
-Seven alarms on an environment, all to one topic, `Alerts`: the app's calls failing inside (`AlarmCalls` counts the back end's own `request completed` log lines answered at 500 or above, in `BffCallErrorsFilter`: a deployed page's calls are sealed in a 200, so the API's own `5xx` never sees a handled 503 or a route's 500, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says; each line of a company's call names the company by its minted `company` id, so the log says whose calls failed), the front gate refusing calls (`AlarmGate`: `ApiGateFilter` counts the access log's `429`s, calls the back end never saw),
+The alarms of an environment all go to one topic, `Alerts`: the app's calls failing inside (`AlarmCalls` counts the back end's own `request completed` log lines answered at 500 or above, in `BffCallErrorsFilter`: a deployed page's calls are sealed in a 200, so the API's own `5xx` never sees a handled 503 or a route's 500, as [the index](../docs/README.md#where-the-system-answers-faster-than-any-file) says; each line of a company's call names the company by its minted `company` id, so the log says whose calls failed), the front gate refusing calls (`AlarmGate`: `ApiGateFilter` counts the access log's `429`s, calls the back end never saw),
 the back end's own errors, the back end refusing work under load (its function's `Errors` and
 `Throttles`), the box failing its health check (`StatusCheckFailed`), and `AlarmLostEntry`: one or more
 activity entries the back end could not write in five minutes (the change stands, its entry is missing from
 the history; the metric counts the function's `audit entry lost` log lines), and `AlarmSignUp`, which tells credo that a company
-asks to start (below). While the stack's `NightStop` is on, a
-seventh, `AlarmStart`, sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
+asks to start (below); and the watch's `AlarmWatch` and `AlarmWatchSilent` (below). While the stack's `NightStop` is on,
+`AlarmStart` sends one message when the morning start fails: start the box with `ops/night.sh ridge start`
 ([ridge asleep at night](#ridge-asleep-at-night)). Each alarm, and its return to
 normal (`AlarmSignUp` sends none), goes to the topic. With a Slack workspace ID and a channel ID the stack also makes AWS's Slack
 app's channel configuration, which carries the topic into your channel; with neither, the topic and the

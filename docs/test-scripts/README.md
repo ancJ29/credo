@@ -44,7 +44,7 @@ To test another folder's code, put that worktree's folder name in place of `wip-
 
 ## Sign in
 
-The address is http://localhost:3180. The copy holds an invented company, "Minh Phát" (the demo company), already filled in: people, customers, products and some old orders from early November.
+The address is http://localhost:3180. The copy holds an invented company, "Minh Phát" (the demo company), already filled in: people, customers, products some old orders from early November, and orders of the two weeks before today and the week after.
 
 | What | Value |
 | --- | --- |

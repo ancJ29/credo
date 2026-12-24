@@ -77,10 +77,9 @@ reach us" faster than reading anything.
 - **Nothing shows a trend.** CloudFront keeps no access log and neither template configures
   tracing or a dashboard — searched in [`ops/env.yml`](../ops/env.yml) and
   [`ops/network.yml`](../ops/network.yml). One metric filter, `BffLostEntryFilter`, counts the back
-  end's lost-entry lines for `AlarmLostEntry`. The template holds six alarms to one topic (the app's
-  calls, the front gate's refusals, the back end's errors and refusals, the box, and `AlarmLostEntry` for an activity entry lost; a
-  sixth, `AlarmStart`, with the night on) and, given two Slack IDs, a channel for it ([the
-  watch](../ops/README.md#the-watch), [open item 1](open-items.md); what runs on ridge is
+  end's lost-entry lines for `AlarmLostEntry`. The template holds its alarms to one topic
+  and, given two Slack IDs, a channel for it ([the watch](../ops/README.md#the-watch) names each alarm; [open item
+  1](open-items.md); what runs on ridge is
   [`products.md`](products.md)'s). **The app's-calls alarm, `AlarmCalls`, counts the back end's own "request completed" lines answered at 500 or above** (the filter `BffCallErrorsFilter`), because a deployed environment's calls are sealed in a 200 and the API's own `5xx` never sees a handled 503 or a route's 500; a store that stopped, a full disk or a list that cannot be read now raise it. The front gate's own refusals (a `429`, a call the back end never saw) raise `AlarmGate`, from the access log. Each line of a company's call carries its minted `company` id, never its code, name or a person.
 
 ## The documents, and what each answers

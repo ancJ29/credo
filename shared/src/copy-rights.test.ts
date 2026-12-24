@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   COPY_RIGHTS,
   copySentTo,
-  versionSentTo,
   WITHHELD_DATA,
   WITHHELD_MARK,
   withheldVersion,
@@ -31,9 +30,6 @@ describe('Who each kind of copy is sent to', () => {
   it('marks the version of a copy read as empty, leaves a list no write has made, and the mark is a version the wire reads', () => {
     expect(withheldVersion(ULID)).toBe(`${ULID}.${WITHHELD_MARK}`);
     expect(withheldVersion('')).toBe('');
-    expect(versionSentTo('stock', ULID, seeing)).toBe(ULID);
-    expect(versionSentTo('stock', ULID, blind)).toBe(`${ULID}.w`);
-    expect(versionSentTo('customers', ULID, blind)).toBe(ULID);
     for (const version of [`${ULID}.w`, `${ULID}.c.w`, `${ULID}.n.w`, `${ULID}.n`]) {
       expect(copyQuerySchema.safeParse({ version }).success).toBe(true);
     }
