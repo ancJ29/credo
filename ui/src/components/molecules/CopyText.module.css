@@ -34,6 +34,35 @@
   word-break: break-all;
 }
 
+/* A web address: the field lies over the drawn words in one cell, its own words unseen, and the drawn words give the height. */
+.link {
+  display: grid;
+}
+
+.link > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.link .value {
+  height: 100%;
+  overflow: hidden;
+  color: transparent;
+}
+
+/* Each part moves to the next line whole (it is a part that ends in "/" or starts with "?"); only one longer than the line breaks inside. */
+.drawn {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  min-height: var(--credo-press);
+}
+
+.part {
+  max-width: 100%;
+  word-break: break-all;
+}
+
 /*
  * The focus is the row's, not the value's: the theme's `.pressInput:focus` (a border and a 1 px ring in the company's colour) drew tight round the text when the value was tapped. The value draws no edge or ring of its own, and the row shows where the focus is with `:has(.value:focus)`, in the same colour, inside the card (an outline drawn inward), so a keyboard person still sees it. It is the value's focus alone: `:focus-within` would draw the row's outline too when the copy button takes the focus, two marks for one focus. `.row .value:focus` is three classes' worth of weight against the theme's two (`.pressInput:focus`), so it wins whatever order the stylesheets load in.
  */

@@ -357,7 +357,7 @@ export const vi: Dictionary = {
     taken: 'Mã này đã được công ty khác sử dụng. Vui lòng chọn mã khác.',
     madeTitle: 'Đã tạo công ty thành công',
     madeIntro:
-      'Gửi đường dẫn đăng nhập và mật khẩu khởi tạo của tài khoản quản trị cho công ty. Mật khẩu chỉ hiển thị một lần duy nhất.',
+      'Gửi đường dẫn đăng nhập và mật khẩu khởi tạo của tài khoản quản trị cho công ty. Mật khẩu chỉ hiện một lần.',
     link: 'Đường dẫn đăng nhập',
     rootName: 'Tên đăng nhập tài khoản quản trị',
     firstPassword: 'Mật khẩu khởi tạo',
@@ -490,7 +490,7 @@ export const vi: Dictionary = {
     approved: '{{name}} đã được duyệt và mở tại địa chỉ của mình.',
     approvedTitle: 'Đã duyệt {{name}}',
     approvedIntro:
-      'Gửi đường dẫn, số điện thoại và mật khẩu khởi tạo cho {{contactName}}. Mật khẩu chỉ hiển thị một lần duy nhất.',
+      'Gửi đường dẫn, số điện thoại và mật khẩu khởi tạo cho {{contactName}}. Mật khẩu chỉ hiện một lần.',
     ownerPhone: 'Số điện thoại đăng nhập',
     approveFailed: 'Không thể tạo công ty. Vui lòng thử lại.',
   },

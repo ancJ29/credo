@@ -2620,7 +2620,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of `RADII.lg`), a row: the label over the value, large in `TYPE.credential`’s style, and the button at the row’s end (a press of `PRESS` below the wide break, Mantine’s `sm` from it) with its own whole width, so its word is never cut; a long value (past `LONG_VALUE` characters) wraps whole under itself, never cut, and on a phone takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of `RADII.lg`), a row: the label over the value, large in `TYPE.credential`’s style, and the button at the row’s end (a press of `PRESS` below the wide break, Mantine’s `sm` from it) with its own whole width, so its word is never cut; a long value (past `LONG_VALUE` characters) wraps whole under itself, never cut (a web address is drawn smaller and breaks only after a “/” or before a “?”, its field lying over it unseen), and on a phone takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',

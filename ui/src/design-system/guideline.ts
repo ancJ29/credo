@@ -2145,11 +2145,15 @@ export const GUIDELINE: {
           what: 'The value’s size and weight: 20 px, semibold.',
           from: [{ table: 'TYPE', key: 'credential' }],
         },
+        {
+          what: 'A web address’s smaller size.',
+          from: [{ table: 'TYPE', key: 'caption' }],
+        },
         { what: 'The card’s corners: the theme’s `lg`.', from: [{ table: 'RADII', key: 'lg' }] },
       ],
       fixes: [
         'Its button, an `ActionButton` of the other meaning, saying the copied word for a moment after a press.',
-        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px below 1200 and Mantine’s `sm` from 1200) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut, and a long value wraps whole under itself (a read-only text box that grows), never cut. On a phone (below 768) a long value, past 20 characters, takes the row’s whole width and its button stands under it, as wide as the row; a short one (a name, a password) stays beside its button.',
+        'Its card: one frame with a row a value (its label, the value large, the button in words at the row’s end, a press of 44 px below 1200 and Mantine’s `sm` from 1200) and a hairline between rows, at every width; the button has its own whole width, so “Copy” and “Copied” are never cut, and a long value wraps whole under itself (a read-only text box that grows), never cut; a web address is drawn smaller and breaks only after a “/” or before a “?” (its field lies over it, its own words unseen). On a phone (below 768) a long value, past 20 characters, takes the row’s whole width and its button stands under it, as wide as the row; a short one (a name, a password) stays beside its button.',
       ],
       states: [
         { name: 'Alone in a row', line: 'The button alone, as a table row draws it.' },
