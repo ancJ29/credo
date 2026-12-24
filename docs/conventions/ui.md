@@ -45,10 +45,10 @@ made exact.
    last press and the danger zone stay red (the human, 2026-12-19: "Should a company also pick a colour for each button → yes").
 6. **Calm surfaces.** White page, thin grey lines, one brand colour made into every other by rule. Any other colour means
    something (section 5).
-7. **Nothing cut, nothing too small.** Names wrap; a press is at least the touch size below the computer's width (`PRESS`, from
+7. **Nothing cut, nothing too small.** Names wrap; a code or a number is never broken across two lines; a press is at least the touch size below the computer's width (`PRESS`, from
    `ui/src/design-system/tokens.ts`).
 8. **Never lose a person's work.** What they typed, chose or narrowed survives a turn of the tablet, a way back and a failed save;
-   it belongs to the page, never to a part that one width draws.
+   it belongs to the page, never to a part that one width draws. A cancel drops what was typed; a failure keeps it.
 9. **A screen picks parts, never a style.** A new look becomes a shared part, with its gallery entry, first; then the screen uses
    it (the human, 2026-11-29: even at its first use). This is how the charter's rules in `GUIDELINE` are held.
 10. **One screen, then a press.** On a phone, a page that is not a list, read and not edited, fits one screen as it opens, folds
@@ -111,6 +111,7 @@ A page made only for a computer (the import) shows a short note and the way back
 - **A computer has no "Khác" page** (2026-12-04): what it holds is the side menu and the user menu.
 - **The user menu** (header) holds the person's own pages and, on a phone, "Cỡ chữ". A control used rarely never takes the
   phone's header: the language lives on "Khác" there, and the flag shows in the header from the small break up (2026-12-01).
+  From 768 the user menu's own pages need no way back.
 - **"Cỡ chữ"** (Thường, Lớn, Rất lớn) is a phone's own: it scales text, spacing and icons together; the bottom bar's words stay
   held (`ui/src/textScale.ts`). Nothing at "Rất lớn" is cut or loses its way back.
 - **A record's page on a phone** has no app bar and no bottom bar; the dock is described in section 4.4.
@@ -192,7 +193,7 @@ From the top, at every width:
    (`PullMark`) and has no refresh icon. A bar-tab list's title is the list's title style; a record's name is one level down.
 2. **The search and the filters** (4.2).
 3. **The records.** A phone: plain white rows to the screen's edges (`GroupedList` of `ListRow`), a hairline between rows, a group
-   under a small grey capital heading ("KHO · 2"); a list is never bordered cards. A tablet: one frame holding the rows, a hairline between them, except
+   under a small grey capital heading ("KHO · 2"); a list is never bordered cards (the one exception: the driver's list by day, section 4.10). A tablet: one frame holding the rows, a hairline between them, except
    orders, which draw the phone's grouped plain rows at 768 too (2026-12-20). A computer: a
    table (`DataTable` inside `RecordList`, the same parts at every width: `ui/src/components/organisms/RecordList.tsx`).
 4. **The foot.** A list that is paged has a pager above a phone (the range, "1–20 / 33"; the range shows even for one page while a
@@ -204,7 +205,7 @@ From the top, at every width:
 person's alone: `PersonAvatar`, one letter on the department's colour; the other records start with their name), the name, one
 grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or more (one act is its own button).
 
-- **The name** is dark on a phone and never a link; from 768 a table's name may be the record's link in the brand's text colour.
+- **The name** is dark on a phone and never a link; from 768 a table's name may be the record's link in the brand's text colour, and a tablet's framed rows count as a table here.
   A row stays one whole press.
 - **The grey line** says only what the screen and its group do not already say, at every width. A phone row's code is the first
   part of the line, never beside the name; the line breaks between parts, never inside one; its tags go under it (2026-12-19).
@@ -222,7 +223,7 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
   computer's column can be resized, the width kept on the device only (2026-11-30). A column that holds a number has its heading,
   cells and total at the right.
 - **Urgent first** where a list is by day: urgent orders on top, on a light red ground, with "Gấp" red and "Trễ" amber
-  (2026-12-19). A flag of this kind is a `NoteMark` (a solid pill, a flag and never a status), the single exception to "no solid
+  (2026-12-19). A flag stays on its row inside its own group ("Trễ" under the "Trễ" heading). A flag of this kind is a `NoteMark` (a solid pill, a flag and never a status), the single exception to "no solid
   badge" (section 5).
 
 **Sorting** is one arrow icon on a column's heading that cycles none, A→Z, Z→A; there is no sort menu (2026-12-03). With no sort
@@ -255,7 +256,7 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 - **The drawer** is a bottom sheet, "Lọc nhân viên": a section a filter, its chips wrapping, "Tất cả" first, the two-sided status
   last. It works on a draft: nothing narrows until "Xem N nhân viên"; closing drops the draft. When the draft keeps nobody the act
   reads "Không có nhân viên" and is disabled. "Bỏ lọc" sits in its foot. Where records lack the filtered value, "Chưa có …" is a
-  choice that groups last.
+  choice that groups last. A chosen chip rings its department's dot in white (the ring is still to be drawn).
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
 - **Every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in the
@@ -283,7 +284,8 @@ A panel from the list's right edge over the list, so that a person looks at one 
   alone; the order's head: its status, "Gấp", payment, customer, day, total); the acts used every day, with their words, "Sửa"
   first, never one that takes something away nor one that asks for a person, a day or a photo; the page's sections in the same
   order, only the fields that hold a value; one foot act that opens the full page ("Mở hồ sơ đầy đủ" for a person or a customer,
-  "Mở trang đầy đủ" for the rest).
+  "Mở trang đầy đủ" for the rest). The operator's console draws side views for its lists too, and a foot there may carry the
+  page's own name ("Cài đặt công ty").
 - **It is drawn at once** from what the list already has, with no wait; its width is the sheet's, whatever it holds. Escape, the
   cross or a press beside it closes it and the list is as it was.
 
@@ -304,14 +306,15 @@ From the top:
    has no app bar, no bottom bar and no way back in its title row: a dock floats at its foot** (`RecordDock`, drawn by
    `ui/src/parts/PageDock.tsx`; 2026-12-18: "no header and footer / add icons on bottom of page: back, home page, list page"): the
    round way back at one end, one pill of the kind's list and home at the other. A page that failed or is not there keeps the bars
-   as its way out. A record is marked once in `ui/src/nav.ts` (`record: true`).
+   as its way out. A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
+   beside it.
 2. **The head** (`PageHeader`, and on a phone the record's card). The picture (a person), the name, the code in the code face
    (`RecordCode`; a record named by its number draws no code line) and the one or two facts that identify it. The first card
    repeats no name, code, department or position (2026-12-20). A state shows only if it is the exception.
 3. **The acts.** From 768 the quick acts with their words beside the title (`RecordActs`), "Sửa" as the main one, the rare ones in
    "⋯". An act marked `tight` is a framed icon named by its tip at a tablet's width and takes its words from 1200 (a person's "Mã QR"
    and "Đặt mật khẩu", 2026-12-02). On a phone the pencil is the title row's last icon and the quick acts sit under the head, icon over words
-   (`QuickActs`). **The call is not a quick act: it is the phone number's own icon, next to the number**, a phone only; "Xem bản
+   (`QuickActs`). **The call is not a quick act: it is the phone number's own icon, next to the number**, a phone only, on the number's line while its section is folded too; "Xem bản
    đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Đổi ngày giao", "Chuyển về
    nháp") is inside "⋯" at every width, the day as a small window; the status step that moves the record on is the main press on
    top (2026-12-19/20). A person's or a customer's name on a record is bold and links to their page (the order's customer,
@@ -367,6 +370,7 @@ ticks them all, a dot marks a level that differs from the one above it.
   than that is stages.
 - **Edit** happens on the record's own page, in the same sections, on the page's own form (`ui/src/useRecordEdit.ts`). "Hủy"
   stands where "Sửa" was. Editing keeps what was typed across a change of width (rule 8).
+- **Nothing opens over a window's title** until a press: no calendar or list opens by itself as the window does.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
   under its box with an icon, in red, and replaces nothing. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
   sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.
@@ -398,7 +402,7 @@ ticks them all, a dot marks a level that differs from the one above it.
 [office settings at 390](../../walk/specs/piece-2.spec.ts-snapshots/office-5-settings-vi-390-full-linux.png) (the 1280 bases still draw the landing as cards: a departure, D4 of the drift list).
 
 - **The landing** ("Cài đặt", `ui/src/pages/client/SettingsPage.tsx`) is a menu list: plain grouped rows, each with an icon, a title
-  and a grey line of what it holds ("Đang bật"), an arrow at the end. The rows are what the company's `SettingsShown` shows
+  and, only where there is a value to say, a grey line of what it holds ("Đang bật"), an arrow at the end. The rows are what the company's `SettingsShown` shows
   (section 7), grouped by `ui/src/settingsGroups.ts`. A menu row's grey line wraps to two lines at most, ending in "…"; its icon
   and arrow keep their size.
 - **A settings list** (the landing, the operator's company page and its ticks page) is one column of plain rows at most
@@ -408,12 +412,12 @@ ticks them all, a dot marks a level that differs from the one above it.
   alone beside an empty half (2026-12-22, `settings-balance`: "maybe 2 columns is better, too many white space on the right
   (PC)").
 - **A setting's page** is a way back ("‹ Cài đặt"), a title, then a section's head in its own column beside its content from
-  1280 (`SettingsSection`); below that the label above the box. Boxes are the width of what they hold; no framed panels; a switch
-  sits at its row's end beside its sentence; a tick sits near its name; "Chọn ảnh" at the end of its row; "Xóa logo" is a red word.
+  1280 (`SettingsSection`); below that the label above the box. Boxes are the width of what they hold; no framed panels (the operator console's forms included; their frames go when the held staff boxes are released); a switch
+  sits at its row's end beside its sentence; a tick sits near its name, but a list of settings may put it at the row's end, as a switch; "Chọn ảnh" at the end of its row; "Xóa logo" is a red word.
   A page keeps what a person typed while a save bar is up; one save bar, the same as a record's.
 - **On a phone a settings page folds its sections** (decided 2026-12-23; `SettingsSection`'s `fold`): closed as the page opens, each
-  with a grey line of what it holds. A row's own form (a department's or a position's rights, a custom field) opens as a full-screen
-  step with "Xong" at its foot (`OpenableRow`), which closes it and saves nothing by itself. From 768 both stay in place.
+  with a grey line that names only what its section holds, drawn only where there is a value to say. A row's own form (a department's or a position's rights, a custom field) opens as a full-screen
+  step with "Xong" fixed at its foot, above what scrolls (`OpenableRow`), which closes it and saves nothing by itself. From 768 both stay in place.
 - **A live preview** sits beside its form at 1280 and folds into a drawer ("Xem trước", its words kept, never a bare eye icon) on
   a phone. On a tablet a preview that is not the form's own folds as on a phone or sits beside the form; the first box starts near the title.
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
@@ -434,7 +438,7 @@ ticks them all, a dot marks a level that differs from the one above it.
 | The act that opens the question | red words in the danger zone or "⋯", never a filled button; a company's step colour may dress it |
 | The question | a dialog from 768 and a sheet on a phone (`ui/src/components/organisms/Dialog.tsx`): the kind's icon on the title row, "Khóa tài khoản?", the record's name and code, one line each of what will happen |
 | The last press | a filled red button that repeats the act ("Khóa tài khoản", "Xóa nhân viên"), above "Hủy" in a sheet |
-| What cannot be undone | says so once, in the dialog; the person's delete also asks for the code to be typed (a full screen on a phone, since a box is typed in) |
+| What cannot be undone | says so once, in the dialog, or on the act's own page where it has one; the person's delete also asks for the code to be typed (a full screen on a phone, since a box is typed in) |
 
 A milder way out is named where there is one ("Nếu chỉ cần chặn đăng nhập, hãy khóa tài khoản"). An act that cannot run now is
 drawn disabled with its reason beside it. Deleting a saved thing is red; removing a line from the form being edited is a plain
@@ -453,7 +457,8 @@ button. A company's removal is a page of its own, a red notice and a typed code.
 | An old copy | the list stays, the icon is the age (the words from a minute old); "Không thể kiểm tra; đang hiển thị bản đã lưu." in red when a check fails | `ui/src/parts/CopyAge.tsx` |
 | A newer version | an offer in the page's flow, or a warning fixed at the top edge, each with its reload act | `NewVersion` |
 
-A page that holds nothing yet ("Sắp ra mắt") draws the nothing-yet state. A phone's states are listed in full; **the tablet's and
+A page that holds nothing yet ("Sắp ra mắt") needs its title alone; the round mark, the grey line and the button are the
+nothing-yet state of a list that holds no record. A phone's states are listed in full; **the tablet's and
 the computer's nothing-matches is a departure until the phone's form is drawn there** (departures list, held for the partners).
 
 **How fresh the data is.** The app keeps the lists people open all day (staff, customers, products) on the device, so a list is
@@ -485,7 +490,8 @@ time, by week, and draws the last answer while it reads again. How it works insi
 [the day's delivery notes at 1280](../../walk/specs/reconcile.spec.ts-snapshots/reconcile-1-requests-vi-1280-reconcile-full-linux.png).
 
 A role whose work is on the move (a driver) has its own home and its own bar, built from the same parts. A day's work is cards by
-day, a late group in red; a delivery's page is the customer card (initials, address, phone), "Gọi khách" and "Bản đồ", the amount to
+day, a late group in red (these cards are the one exception to "a list is never bordered cards", section 4.1); the driver's
+home marks every late delivery, the rows under the big card too (still to be drawn); a delivery's page is the customer card (initials, address, phone), "Gọi khách" and "Bản đồ", the amount to
 collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng") beside the back square; a delivery
 that cannot be made is an outlined red fold, not a main press. A phone's filter is a sheet of radios. Money is shown only to a
 person whose right allows it. The driver's screens are the model of section 3.1: one delivery is one screen, its one press fixed at the foot. Everything above about widths, presses and words holds; the screens are drawn at 390 first, the
@@ -497,8 +503,11 @@ A screen never names a colour, a size or a gap: it names a meaning, and a part t
 holds the part that code can hold (no hex or rgb outside `ui/src/design-system/`, no numbered shade, no number in `fw=` or
 `fz=`, no palette name in `c=`; `Intl.` only in `ui/src/day.ts`, `ui/src/number.ts` and `ui/src/order.ts`).
 
-**Every colour is made from the company's one colour** by the rules of `ui/src/design-system/brandPalette.ts`; nothing is a fixed
-hex, so a company's colour changes them all.
+**Every colour is made from the company's one colour** by the rules of `ui/src/design-system/brandPalette.ts`, so a company's
+colour changes them all. **Fixed colours are named sets only:** a step's (`shared/src/status-colours.ts`'s `STATUS_COLOURS`),
+a note's mark (`ui/src/design-system/tokens.ts`'s `NOTE_MARKS`), the photo's stamp, and the warning dot's orange and the white
+on a tip. The greys the driver's, the day close's and the order's screens still type are an open question, not yet
+answered: whether they join the sets or go.
 
 | Meaning | Where it is used |
 | --- | --- |
@@ -516,10 +525,11 @@ hex, so a company's colour changes them all.
 - **Text.** One typeface, Be Vietnam Pro, bundled; the styles are the type table `TYPE` in `ui/src/design-system/tokens.ts` (a list's title, a page's
   title, a state's or a sheet's title, a row's name, a value, a row's grey line, a badge, a group label). A group head's and a
   settings list's heads are small grey capitals; **a record's card titles and field labels at 768 and 1280 are also small
-  capitals today, and are held for the partners** (decided 2026-12-22; the departure list keeps it). Muted words are one caption
+  capitals today, and are held for the partners** (decided 2026-12-22; the departure list keeps it). **A text size is in rem and grows with "Cỡ chữ", and a height that holds text grows by `--credo-scale`**; the test that
+  holds it (no `fs-` token in px, `components/` read as screens are) is still to be built. Muted words are one caption
   part (`Caption`), and no `c="dimmed"` stands in a screen (decided 2026-12-22).
 - **Space and lines.** Gaps, the page's side, a card's inside, corners and shadows are named in `tokens.ts` (`SPACING`, `RADII`,
-  `WIDTHS`, `TOKENS`); rows are parted by one thin grey line; shadows belong to what floats (a dialog, a menu, the save bar),
+  `WIDTHS`, `TOKENS`); rows are parted by one thin grey line; one line stands between two things and none around nothing; a card at a door (sign-in, sign-up, waiting) uses one alignment; shadows belong to what floats (a dialog, a menu, the save bar),
   never to a card. `Stack`, `Group` and `SimpleGrid` with a named gap (`xs` to `xl`) are allowed in a screen (decided 2026-12-22). A number, a colour, a weight or a `style={{}}` is a look and belongs in a part.
 - **Pictures and icons.** Only a person has a picture: a round photo, or one letter on their department's colour. Every other
   record starts with its name. Icons come from one set, at the sizes `ICON_SIZES` names, one size step larger on a phone and
@@ -542,7 +552,7 @@ A screen holds no sentence: it writes `t('group.key')` and both dictionaries hol
   A press is named by its button's words.
 - **A missing value is words**, never a gap: "Chưa có phòng ban".
 - **A state is said only where exceptional.** An explanation only where needed, then short; an irreversible warning once, in the
-  act's dialog.
+  act's dialog or on its own page.
 - **Both dictionaries.** `ui/src/i18n/en.ts` and `ui/src/i18n/vi.ts` have the same keys; a Vietnamese value is never left the
   same as the English one except the listed names; a missing key shows as itself. Add the English key, the Vietnamese at the same
   path, then use it; if the word names a thing in `TERMS`, use its one name, and add a `TERMS` line when a thing is named two ways.
@@ -682,3 +692,5 @@ None today. A difference or a gap nobody has decided is written here with a reco
 answers; the answer then moves into the section it touches. The seven points of the first look were decided on 2026-12-22 and
 the three of the phone-first revision on 2026-12-23, all as recommended. The machine decided the layout primitives (a screen may
 use them) and the test for rem and pixel sizes on 2026-12-22.
+
+Revised 2026-12-24, the human's words "yes to both, as recommended" to the week's review: a code or number is never broken (R27); a cancel drops what was typed (R16); the user menu's pages need no way back from 768 (R34); the driver's list is the exception to no bordered cards (R30); a tablet's framed rows count as a table (R31); a flag stays on its row in its own group (R32); a chosen chip's dot is ringed (R35); the console's lists are named for side views (R41); one named way back on a finished page (R44); the call stays on the number's line while folded (R36); nothing opens over a window's title (R26); a settings grey line only where there is a value, naming only its section (R40); a settings tick may end its row (R37); no framed panels on the console's forms (R38); "Xong" fixed at a step's foot (R42); a title alone for "coming soon" (R39); the driver's home marks late rows (R33); one line between two things (R25); one alignment at a door (R43); fixed colours are named sets (R10); a text size grows with "Cỡ chữ" (R11). Where a screen does not yet do what a sentence says, the screen is still to be changed.
