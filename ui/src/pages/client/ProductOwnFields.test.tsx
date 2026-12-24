@@ -3,9 +3,10 @@ import { DEMO_PRODUCTS } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { openApp, type Spied } from '../../../tests/open';
+import { byRoot, openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
+import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
@@ -33,10 +34,10 @@ beforeEach(hideByWidthNow);
 /** The root has saved these fields for the products before the app opens; the first product holds `extra` more, or less where a value is undefined. */
 export const withProductFields =
   (fields: object[], extra: Record<string, unknown> = {}) =>
-  (spied: Spied, original: Api) => {
-    void original
-      .getProductSetup()
-      .then(({ version }) => original.saveProductSetup({ customFields: fields as never }, version));
+  (spied: Spied, original: Api, device: DeviceStore) => {
+    void byRoot(device, () => original.getProductSetup()).then(({ version }) =>
+      byRoot(device, () => original.saveProductSetup({ customFields: fields as never }, version)),
+    );
     spied.productsCopy.mockImplementationOnce(async (version) => {
       const read = await original.productsCopy(version);
       return read.changed
@@ -257,13 +258,14 @@ describe('a product’s own fields, on its page', () => {
     };
     openApp(`/products/${product.id}`, {
       language: 'vi',
-      override: (spied, original) => {
+      override: (spied, original, device) => {
         spied.me.mockResolvedValue({
           user: { name: 'Xem', root: false, permissions: { 'products.canView': true } },
         });
         withProductFields([BRAND, TIER, SINCE], { tier: 'a', since: '2026-10-29' })(
           spied,
           original,
+          device,
         );
       },
     });
@@ -283,8 +285,8 @@ describe('a product’s own fields, on its page', () => {
     atWidth('wide');
     const drawn = openApp(`/products/${product.id}`, {
       language: 'vi',
-      override: (spied, original) => {
-        withProductFields([], { brand: 'Hà Tiên' })(spied, original);
+      override: (spied, original, device) => {
+        withProductFields([], { brand: 'Hà Tiên' })(spied, original, device);
         spied.listFieldsCopy.mockRejectedValue(new ApiError(503));
       },
     });
