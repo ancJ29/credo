@@ -372,7 +372,7 @@ const IMPORT_CHOSEN: Step[] = [{ attach: 'import.file', file: 'import' }];
 const RENAMED: Step[] = [
   { press: 'person.edit' },
   { fill: 'person.name', text: 'Trần Hùng' },
-  { press: 'person.save' },
+  { press: 'settings.save' },
 ];
 
 /** The customers' file, then the products', chosen on their import pages. */
@@ -1840,7 +1840,7 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'person.edit' },
             { fill: 'person.code', text: 'nv-12' },
-            { press: 'person.save' },
+            { press: 'settings.save' },
             { see: 'person.saved' },
           ],
         },
@@ -2138,7 +2138,7 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'person.edit' },
             { fill: 'person.phone', text: '0909 555 777' },
-            { press: 'person.save' },
+            { press: 'settings.save' },
             { see: 'person.saved' },
             { press: 'person.tab.history' },
             { see: 'history.did.save' },
@@ -2170,7 +2170,7 @@ export const WALKS: Walk[] = [
           steps: [
             { press: 'person.edit' },
             { fill: 'person.code', text: 'EMP-0003' },
-            { press: 'person.save' },
+            { press: 'settings.save' },
           ],
         },
         sentence: {

@@ -124,7 +124,7 @@ describe('a person’s page, edited in place', () => {
       positionId: null,
     });
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(
       await screen.findByText(words.person.latest.replace('{{value}}', '9 Trần Phú')),
@@ -143,7 +143,7 @@ describe('a person’s page, edited in place', () => {
       extra: { ...tung.extra, plate: '99A-000.00' },
     });
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(
       await screen.findByText(words.person.latest.replace('{{value}}', '99A-000.00')),
@@ -176,7 +176,7 @@ describe('a person’s permissions tab', () => {
     expect(tick().checked).toBe(false);
 
     await user.click(tick());
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
@@ -191,7 +191,7 @@ describe('a person’s permissions tab', () => {
     const { api } = openApp(editing(at('EMP-0004')));
     await user.type(await screen.findByLabelText(words.person.note), '!');
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledTimes(1);
@@ -218,7 +218,7 @@ describe('a person’s permissions tab, the department or position changed', () 
     await user.click(tickOf(words.permissions.staff_canCreate));
     expect(tickOf(words.permissions.staff_canCreate).checked).toBe(false);
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(
       person('EMP-0004').id,
@@ -309,7 +309,7 @@ describe('a person’s page where the company or the person lacks something', ()
         })),
     });
     await user.type(await screen.findByLabelText(words.person.note), '!');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(off.api.saveEmployee.mock.calls[0]?.[1]).not.toHaveProperty('shortName');
     off.unmount();
@@ -326,7 +326,7 @@ describe('a person’s page where the company or the person lacks something', ()
     await toTab(words.person.tab.permissions);
     await user.click(screen.getByRole('checkbox', { name: words.permissions.staff_canDelete }));
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(

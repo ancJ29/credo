@@ -1295,7 +1295,7 @@ describe('a person’s page', () => {
     await user.clear(name);
     await user.type(name, 'Trần Hùng');
     await user.clear(screen.getByLabelText(words.person.phone));
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
     const saved = (await personOf(api, person('EMP-0002').id)).employee;
@@ -1320,7 +1320,7 @@ describe('a person’s page', () => {
     expect(await screen.findByText(words.person.signInNotYet)).toBeTruthy();
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
-    expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     // none of the header's acts: no password, no code, no switching off
     expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
@@ -1332,7 +1332,7 @@ describe('a person’s page', () => {
     await user.clear(name);
     await user.type(name, 'Tên mới');
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.person.name)).value).toBe(
@@ -1355,7 +1355,7 @@ describe('a person’s page', () => {
     await user.clear(name);
     await user.type(name, 'Tên mới');
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.person.saveFailed);
     expect(screen.getByLabelText<HTMLInputElement>(starting(words.person.name)).value).toBe(
@@ -1404,10 +1404,10 @@ describe('a person’s page', () => {
     await user.clear(name);
     await user.type(name, 'Tên mới');
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: words.person.save })).toBeNull(),
+      expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull(),
     );
     expect((await screen.findByRole('alert')).textContent).toBe(words.person.saveForbidden);
     // they may no longer change the person: the boxes close and the person reads as they were
@@ -1437,7 +1437,7 @@ describe('a person’s page', () => {
     expect(dots()).toHaveLength(2);
     await user.click(tick(words.permissions.staff_canView));
     expect(dots()).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     // only what differs is stored
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
@@ -1460,7 +1460,7 @@ describe('a person’s page', () => {
       'Văn phòng',
     );
     await choose(user, screen.getByRole('combobox', { name: words.person.position }), 'Thực tập');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     await toTab(words.person.tab.permissions);
 
@@ -1476,7 +1476,7 @@ describe('a person’s page', () => {
     expect(screen.getByTestId('save-bar').textContent).toContain(
       words.settings.dirty.replace('{{count}}', '1'),
     );
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     // what the levels above refuse, the person's Allow differs from, so it is stored
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
@@ -1496,7 +1496,7 @@ describe('a person’s page', () => {
     );
     await choose(user, screen.getByRole('combobox', { name: words.person.position }), 'Quản lý');
     await user.type(screen.getByLabelText(words.person.note), 'Chuyển lên văn phòng.');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
     const saved = (await personOf(api, person('EMP-0004').id)).employee;
@@ -1513,7 +1513,7 @@ describe('a person’s page', () => {
       screen.getByRole('combobox', { name: words.person.department }),
       words.person.noneChosen,
     );
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await waitFor(async () =>
       expect((await personOf(api, person('EMP-0004').id)).employee.department).toBeNull(),
     );
@@ -1525,7 +1525,7 @@ describe('a person’s page', () => {
     expect(screen.queryByTestId('save-bar')).toBeNull();
 
     await user.type(screen.getByLabelText(words.person.note), 'Mới.');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
     expect(api.saveEmployee).toHaveBeenCalledWith(
@@ -1664,7 +1664,7 @@ describe('a person’s page', () => {
     expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.openPassword })).toBeNull();
     expect(screen.getByRole('button', { name: words.person.switchOn })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     expect((await personOf(api, person('EMP-0006').id)).employee).toMatchObject({
       archived: true,
       code: 'EMP-0006',
@@ -1700,7 +1700,7 @@ describe('a person’s page', () => {
     const { api } = open('EMP-0008', { as: 'EMP-0001' });
     await screen.findByRole('heading', { level: 2, name: 'Hoàng Gia Huy' });
     expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
 
     // the check first: nobody is switched on until it is answered
     await user.click(screen.getByRole('button', { name: words.person.switchOn }));
@@ -1750,7 +1750,7 @@ describe('a person’s page', () => {
     expect((await inDialog().findByRole('alert')).textContent).toBe(words.person.restoreFailed);
     await user.click(inDialog().getByRole('button', { name: words.parts.cancel }));
     expect(screen.getByText(words.staff.chipInactive)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     failing.unmount();
 
     open('EMP-0008', { cue: 'restoreEmployee:409' });
@@ -1961,7 +1961,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     const { api } = openApp(TUNG_BOXES);
     typeDay(await screen.findByLabelText(words.fields.startDate), '2024-01-02');
     await user.clear(screen.getByLabelText(words.fields.address));
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     const personal = api.saveEmployee.mock.calls[0]?.[1].personal;
     expect(personal).toMatchObject({ startDate: '2024-01-02', birthDate: '1985-01-30' });
@@ -1974,7 +1974,7 @@ describe('the personal card: the ID card, the licence, the two dates and the add
     ) as HTMLElement;
     await user.type(name, ' B');
     await user.click(
-      screen.getAllByRole('button', { name: words.person.save }).at(-1) as HTMLElement,
+      screen.getAllByRole('button', { name: words.settings.save }).at(-1) as HTMLElement,
     );
     await waitFor(() => expect(off.api.saveEmployee).toHaveBeenCalled());
     expect(off.api.saveEmployee.mock.calls[0]?.[1]).not.toHaveProperty('personal');

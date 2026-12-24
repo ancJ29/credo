@@ -122,7 +122,7 @@ describe('the company’s optional fields', () => {
       await startEditing();
       await user.clear(await screen.findByLabelText(starting(words.person.name)));
       await enter(screen.getByLabelText(starting(words.person.name)), 'Bảo');
-      await user.click(screen.getByRole('button', { name: words.person.save }));
+      await user.click(screen.getByRole('button', { name: words.settings.save }));
       await screen.findByText(words.person.saved);
       expect((await personOf(api, person('EMP-0004').id)).employee.extra).toMatchObject({
         personalPhone: '0903 222 004',
@@ -234,7 +234,7 @@ describe('the company’s own fields', () => {
     expect(second.value).toBe('0909000111');
     await user.clear(second);
     await user.type(second, '0909 000 222');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledWith(
       expect.any(String),
@@ -346,7 +346,7 @@ describe('the company’s own fields', () => {
     fireEvent.change(screen.getByLabelText('Vehicle plate'), {
       target: { value: 'x'.repeat(501) },
     });
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
     expect(screen.getByText(words.fields.invalidText)).toBeTruthy();
@@ -367,7 +367,7 @@ describe('the company’s own fields', () => {
     });
     const plate = await screen.findByLabelText('Vehicle plate');
     await user.clear(plate);
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     const extra = api.saveEmployee.mock.calls[0]?.[1].extra;
@@ -389,7 +389,7 @@ describe('the company’s own fields', () => {
     const started = await screen.findByLabelText<HTMLInputElement>('Contract date');
     expect(started.value).toBe(boxDay('2023-08-21'));
     typeDay(started, '2024-02-29');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee.mock.calls[0]?.[1].extra).toMatchObject({ started: '2024-02-29' });
   });
@@ -397,7 +397,7 @@ describe('the company’s own fields', () => {
   it('A company’s own date that is emptied removes its key', async () => {
     const { api } = openApp(at('EMP-0005'));
     typeDay(await screen.findByLabelText('Contract date'), '');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(Object.keys(api.saveEmployee.mock.calls[0]?.[1].extra ?? {})).not.toContain('started');
   });
@@ -578,7 +578,7 @@ describe('the numbering', () => {
 
 /** The code's box of the person's page, drawn while the details are boxes. */
 const codeBox = () => screen.findByLabelText<HTMLInputElement>(starting(words.person.code));
-const saveDetails = () => user.click(screen.getByRole('button', { name: words.person.save }));
+const saveDetails = () => user.click(screen.getByRole('button', { name: words.settings.save }));
 /** What a refusal of the save as a code another holds is, as the service marks it. */
 const taken = () => new ApiError(409, false, null, CODE_TAKEN);
 
@@ -616,7 +616,7 @@ describe('a code changed', () => {
     await user.type(box, 'emp-0004');
 
     expect(screen.queryByText(words.person.codeSignIn)).toBeNull();
-    expect(screen.queryByRole('button', { name: words.person.save })).toBeNull();
+    expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
     await user.clear(box);
     await user.type(box, 'nv-12');
     expect(screen.getByText(words.person.codeSignIn)).toBeTruthy();
@@ -1090,7 +1090,7 @@ describe('the person’s page keeps what the person did', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await typePhone('0903 999 000');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     expect(screen.getAllByRole('img', { name: 'Trần Văn Hùng' })[0].getAttribute('src')).toBe(
@@ -1169,7 +1169,7 @@ describe('the person’s page keeps what the person did', () => {
     const box = await codeBox();
     await user.clear(box);
     await user.type(box, 'emp-0008');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     const refused = words.person.codeTakenBy
       .replace('{{code}}', 'EMP-0008')
       .replace('{{name}}', person('EMP-0008').name);
@@ -1177,7 +1177,7 @@ describe('the person’s page keeps what the person did', () => {
 
     await user.clear(box);
     await user.type(box, 'nv-12');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.person.saved)).toBeTruthy();
     expect(screen.queryByText(refused)).toBeNull();
@@ -1216,7 +1216,7 @@ describe('the person’s page keeps what the person did', () => {
     expect(licence.value).toBe('probation');
     await typePhone('0903 999 000');
 
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee).toHaveBeenCalledTimes(1);
@@ -1230,7 +1230,7 @@ describe('the person’s page keeps what the person did', () => {
     const dependants = screen.getByLabelText('Dependants');
     await user.clear(dependants);
     await user.type(dependants, 'two');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
     expect(api.saveEmployee).toHaveBeenCalledTimes(1);
   });
@@ -1785,7 +1785,7 @@ describe('a person’s short name and personal information', () => {
     expect(`${document.body.innerHTML} ${boxes.join(' ')}`).not.toMatch(SECRETS);
     // saving sends no `personal` and keeps the short name
     await enter(screen.getByLabelText(words.person.phone, { exact: true }), '0903 999 000');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await waitFor(() => expect(api.saveEmployee).toHaveBeenCalledTimes(1));
     expect(api.saveEmployee.mock.calls[0]?.[1]).not.toHaveProperty('personal');
     expect(api.saveEmployee.mock.calls[0]?.[1]).toMatchObject({ shortName: 'Tùng' });
@@ -1797,14 +1797,14 @@ describe('a person’s short name and personal information', () => {
 
     await user.clear(input(words.fields.idCard));
     await enter(input(words.fields.idCard), '12345678901');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.fields.invalidIdCard)).toBeTruthy();
     expect(api.saveEmployee).not.toHaveBeenCalled();
     // fixed, it goes
     await user.clear(input(words.fields.idCard));
     await enter(input(words.fields.idCard), '000123456789');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     expect(api.saveEmployee.mock.calls[0]?.[1].personal?.idCard).toBe('000123456789');
   });
@@ -1815,7 +1815,7 @@ describe('a person’s short name and personal information', () => {
 
     await user.clear(input(words.fields.licenceNumber));
     await enter(input(words.fields.licenceNumber), 'a b');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect(await screen.findByText(words.fields.invalidLicenceNumber)).toBeTruthy();
     expect(api.saveEmployee).not.toHaveBeenCalled();
@@ -1829,7 +1829,7 @@ describe('a person’s short name and personal information', () => {
     typeDay(input(words.fields.birthDate), '');
     await choose(user, screen.getByRole('combobox', { name: words.fields.licenceClass }), 'B');
     await user.clear(input(words.person.shortName));
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     const request = api.saveEmployee.mock.calls[0]?.[1];
@@ -1856,7 +1856,7 @@ describe('a person’s short name and personal information', () => {
     });
     await screen.findByLabelText(starting(words.person.name));
     await enter(screen.getByLabelText(words.person.phone, { exact: true }), '0903 999 000');
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     const request = api.saveEmployee.mock.calls[0]?.[1];
@@ -1870,7 +1870,7 @@ describe('a person’s short name and personal information', () => {
     const { api } = openApp(at('EMP-0004'));
     const box = await screen.findByLabelText<HTMLInputElement>(words.person.personalPhone);
     await user.clear(box);
-    await user.click(screen.getByRole('button', { name: words.person.save }));
+    await user.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
 
     expect(api.saveEmployee.mock.calls[0]?.[1].extra).toHaveProperty('personalPhone', null);

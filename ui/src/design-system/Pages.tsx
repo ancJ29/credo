@@ -817,7 +817,6 @@ function Choose() {
             fileInputProps={{ 'aria-label': t('import.file') }}
             placeholder={t('import.pickFile')}
           />
-          <Text>{t('import.chosen', { name: 'staff.xlsx' })}</Text>
           <ActionButton meaning="main">{t('import.read')}</ActionButton>
         </Stack>
       </Panel>

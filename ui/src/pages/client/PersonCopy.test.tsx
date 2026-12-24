@@ -174,7 +174,7 @@ describe('a person’s page over the staff copy', () => {
     await userEvent.clear(name);
     await user.type(name, 'Tên mới');
 
-    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     await screen.findByText(words.person.saved);
     const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key);
@@ -206,7 +206,7 @@ describe('a person’s page over the staff copy', () => {
     await userEvent.clear(name);
     await user.type(name, 'Tên mới');
 
-    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
     // the save went out over the version the form was drawn from, not the copy's newest
@@ -266,7 +266,7 @@ describe('a person’s page over the staff copy', () => {
     expect(api.setEmail).toHaveBeenCalledOnce();
 
     await userEvent.click(screen.getByRole('tab', { name: words.person.tab.profile }));
-    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.person.conflict);
     expect(api.saveEmployee).toHaveBeenLastCalledWith(
@@ -283,7 +283,7 @@ describe('a person’s page over the staff copy', () => {
     const name = await screen.findByDisplayValue(lan.name);
     await user.type(name, ' x');
     expect(screen.queryByText(/^Latest: /)).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByRole('alert');
 
     expect(
@@ -299,7 +299,7 @@ describe('a person’s page over the staff copy', () => {
     expect(screen.getByDisplayValue(lan.name)).toBeTruthy();
     expect(screen.queryByText(/^Latest: /)).toBeNull();
     await user.type(phone, '0');
-    await userEvent.click(screen.getByRole('button', { name: words.person.save }));
+    await userEvent.click(screen.getByRole('button', { name: words.settings.save }));
     await screen.findByText(words.person.saved);
     const refused = await (api.saveEmployee.mock.results[0].value as ReturnType<
       Api['saveEmployee']
