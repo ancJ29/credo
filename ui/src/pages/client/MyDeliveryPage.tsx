@@ -138,6 +138,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const [reason, setReason] = useState('');
   const { doc } = copy;
   const request = doc?.record;
+  // The reasons are open only while the delivery still waits: sent, or cancelled by the office meanwhile, the goods show again.
+  const reasonsOpen = failOpen && request?.state === 'waiting';
   if (request !== undefined && shownFor === null) setShownFor(request.day);
   const movedTo = request?.state === 'waiting' && request.day !== shownFor ? request.day : null;
   const codes = useCodesNow(page, ['products']);
@@ -426,7 +428,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 amount={collectWords(toCollectOf(request))!}
               />
             )}
-            {!failOpen && (
+            {!reasonsOpen && (
               <>
                 <h2 className={classes.goodsTitle}>{t('myDeliveries.goods')}</h2>
                 <LineRows
@@ -463,12 +465,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 <OpenPress
                   stepColour="danger"
                   icon={<IconCircleX size={ICON_SIZES.button} aria-hidden />}
-                  open={failOpen}
+                  open={reasonsOpen}
                   onToggle={() => setFailOpen(!failOpen)}
                 >
                   {t('myDeliveries.fail')}
                 </OpenPress>
-                {failOpen && (
+                {reasonsOpen && (
                   <>
                     <Radio.Group
                       aria-label={t('orders.cancelWhy')}
@@ -530,7 +532,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {t('myDeliveries.toList')}
                 </BarPress>
               </>
-            ) : failOpen ? (
+            ) : reasonsOpen ? (
               <>
                 {back}
                 <BarPress
