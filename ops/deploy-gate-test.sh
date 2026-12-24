@@ -102,12 +102,11 @@ passed "  a press's green counts" "$RIDGE" "$REF"
 
 echo "== the ref"
 fresh
-for ref in refs/heads/deploy/production; do
-  refused "deploy/production, which has a Region and is not in the table, is refused" "'production' is not deployed from GitHub" "$ref"
-done
+refused "deploy/production, which has a Region and is not in the table, is refused" "'production' is not deployed from GitHub" refs/heads/deploy/production
 refused "deploy/nowhere is refused" "'nowhere' is not deployed from GitHub" refs/heads/deploy/nowhere
 refused "deploy/ with no name is refused" "names no environment" refs/heads/deploy/
 refused "deploy/a/b is refused" "names no environment" refs/heads/deploy/a/b
+# shellcheck disable=SC2016 # the ref's text, never run
 refused "  a name with a shell's characters is refused, unrun" "names no environment" 'refs/heads/deploy/ridge$(touch${IFS}x)'
 refused "main is refused" "not from 'refs/heads/main'" refs/heads/main
 refused "a tag is refused" "not from 'refs/tags/deploy/ridge'" refs/tags/deploy/ridge
@@ -224,6 +223,14 @@ passed "deploy/harbour passes, with its Region" "env=harbour region=eu-west-1" r
 sed 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$OPS_DIR/lib.sh" >"$T/copy/lib.sh"
 refused "  a listed name with no Region is refused" "'harbour' has no Region" refs/heads/deploy/harbour
 GATE_OPS=$OPS_DIR
+# names_in <deploy.yml>: the lines, comments aside, that name an environment of either list: a next one is no edit there
+# shellcheck disable=SC2016 # lib.sh's own text, expanded in the shell that sources it
+names=$(bash -c '. "$1"; for p in $ENV_REGIONS; do echo "${p%%=*}"; done; for e in $DEPLOY_ENVS; do echo "$e"; done' _ "$OPS_DIR/lib.sh" | sort -u | tr '\n' '|' | sed 's/|$//')
+names_in() { grep -vE '^[[:space:]]*#' "$1" | grep -cwE "$names|harbour"; }
+YML=$OPS_DIR/../.github/workflows/deploy.yml
+check "  and deploy.yml, comments aside, holds no environment's name" 0 "$(names_in "$YML")"
+sed 's/^    environment: .*$/    environment: ridge/' "$YML" >"$T/named.yml"
+check "  one named there is found" 1 "$(names_in "$T/named.yml")"
 
 TESTS_ENDED=1
 [ "$fail" = 0 ] || { echo "ops/deploy-gate-test.sh: a check failed"; exit 1; }
