@@ -7,7 +7,7 @@
 # (ops/lib.sh); a commit main on GitHub does not hold; a commit on which ci is not green. An answer it cannot read is a
 # refusal. ci is read on this very commit, from a push or a press alone (a pull request's run tests a merge, not the
 # commit): a red or timed-out run refuses; else one success passes; else it waits, 30 minutes at most. No run listed after
-# 3 minutes refuses. DEPLOY_GATE_TICK, DEPLOY_GATE_NONE_S and DEPLOY_GATE_LIMIT_S (seconds) are the tests'.
+# 3 minutes refuses. A call to GitHub that fails is made up to 3 times, a tick apart, before it refuses. DEPLOY_GATE_TICK, DEPLOY_GATE_NONE_S and DEPLOY_GATE_LIMIT_S (seconds) are the tests'.
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -28,8 +28,23 @@ region=$(env_region_of "$name")
 [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "GITHUB_REPOSITORY is not owner/name"
 [ -n "${GITHUB_OUTPUT:-}" ] || die "GITHUB_OUTPUT is not set: this runs in a workflow's step alone"
 
+# asked <path>: GitHub's answer, printed, from the first of up to 3 tries a tick apart that gh ends well; fails when none does
+asked() {
+  local n=1 out
+  while :; do
+    if out=$(gh api "$1"); then
+      printf '%s\n' "$out"
+      return 0
+    fi
+    [ "$n" -lt 3 ] || return 1
+    echo "GitHub did not answer (try $n of 3, $(date '+%H:%M:%S'))" >&2
+    n=$((n + 1))
+    sleep "$tick"
+  done
+}
+
 # main holds the commit: compared from main, it is main's tip ('identical') or an ancestor of it ('behind')
-body=$(gh api "repos/$repo/compare/main...$sha") || die "GitHub did not answer whether main holds $sha"
+body=$(asked "repos/$repo/compare/main...$sha") || die "GitHub did not answer whether main holds $sha"
 status=$(jq -r '.status // empty' <<<"$body" 2>/dev/null) || status=''
 case $status in
   identical | behind) ;;
@@ -54,7 +69,7 @@ started=$SECONDS
 end=$(($(date +%s) + limit_s))
 echo "ci on $sha is waited for at most $((limit_s / 60)) minutes, until $(date -d "@$end" '+%H:%M:%S %Z' 2>/dev/null || date -r "$end" '+%H:%M:%S %Z')"
 while :; do
-  body=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100") || die "GitHub did not answer with ci's runs of $sha"
+  body=$(asked "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=100") || die "GitHub did not answer with ci's runs of $sha"
   say=$(runs_say "$body")
   case $say in
     green) break ;;

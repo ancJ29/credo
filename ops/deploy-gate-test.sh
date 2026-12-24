@@ -30,14 +30,25 @@ SHA=0123456789abcdef0123456789abcdef01234567
 OTHER=89abcdef0123456789abcdef0123456789abcdef
 mkdir -p "$T/bin"
 # The stand-in answers from $FAKE: compare (the file compare.json), ci's runs (runs.<n>.json for the nth call, else
-# runs.json); a missing file is GitHub not answering. It takes exactly the two requests the gate makes.
+# runs.json); a missing file is GitHub not answering, and so is a call while fail.compare or fail.runs holds a count of
+# failures still to come. It takes exactly the two requests the gate makes.
 cat >"$T/bin/gh" <<'STANDIN'
 #!/bin/bash
 echo "gh $*" >>"$FAKE/calls"
 [ "$1" = api ] && [ $# = 2 ] || exit 1
+failing() { # <file>: succeeds, and counts one off, while the file holds a number above 0
+  local left
+  left=$(cat "$1" 2>/dev/null || echo 0)
+  [ "$left" -gt 0 ] || return 1
+  echo $((left - 1)) >"$1"
+}
 case $2 in
-  "repos/owner/name/compare/main...$FAKE_SHA") cat "$FAKE/compare.json" 2>/dev/null || exit 1 ;;
+  "repos/owner/name/compare/main...$FAKE_SHA")
+    ! failing "$FAKE/fail.compare" || exit 1
+    cat "$FAKE/compare.json" 2>/dev/null || exit 1
+    ;;
   "repos/owner/name/actions/workflows/ci.yml/runs?head_sha=$FAKE_SHA&per_page=100")
+    ! failing "$FAKE/fail.runs" || exit 1
     n=$(($(cat "$FAKE/n" 2>/dev/null || echo 0) + 1))
     echo "$n" >"$FAKE/n"
     cat "$FAKE/runs.$n.json" 2>/dev/null || cat "$FAKE/runs.json" 2>/dev/null || exit 1
@@ -162,6 +173,24 @@ refused "an empty answer is refused" "could not be read" "$REF"
 rm "$T/fake/runs.json"
 refused "no answer is refused" "did not answer with ci's runs" "$REF"
 
+echo "== a call that fails is tried 3 times, and an answer that cannot be read is not"
+for what in compare runs; do
+  fresh
+  echo 2 >"$T/fake/fail.$what"
+  passed "two failures of the $what call, then an answer, pass" "$RIDGE" "$REF"
+  check "  after a line a try" 2 "$(grep -c '^GitHub did not answer (try [12] of 3' <<<"$OUT")"
+done
+fresh
+echo 3 >"$T/fake/fail.compare"
+refused "three failures of the compare call refuse" "did not answer whether main holds" "$REF"
+fresh
+echo 3 >"$T/fake/fail.runs"
+refused "three failures of the runs call refuse" "did not answer with ci's runs" "$REF"
+fresh
+echo '{"message":"Not Found"}' >"$T/fake/runs.json"
+refused "an unread answer refuses at once" "could not be read" "$REF"
+check "  asked once" 1 "$(grep -c 'actions/workflows' "$T/fake/calls")"
+
 echo "== each refusal is the work of its line: without it, on a copy, the case goes through"
 # without <text of the one line> <file of ops/> [<what stands there>]: a copy of the gate with that line gone, as GATE_OPS
 without() {
@@ -209,6 +238,17 @@ fresh
   echo '{"total_count":101,"workflow_runs":[]}' >"$T/fake/runs.1.json"
   without '*) die "ci'"'"'s runs of $sha could not be read' deploy-gate.sh '    *) ;;'
   passed "the unread answer" "$RIDGE" "$REF"
+  for what in compare runs; do
+    fresh
+    echo 3 >"$T/fake/fail.$what"
+    without '[ "$n" -lt 3 ] || return 1' deploy-gate.sh
+    passed "the third failure of the $what call: without its line a fourth try goes through" "$RIDGE" "$REF"
+    fresh
+    echo 2 >"$T/fake/fail.$what"
+    without '[ "$n" -lt 3 ] || return 1' deploy-gate.sh '    return 1'
+    gate "$REF"
+    check "  and with no retry at all two failures of it refuse" "1 none" "$RC ${GOT:-none}"
+  done
 }
 GATE_OPS=$OPS_DIR
 
