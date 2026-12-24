@@ -1387,13 +1387,22 @@ export const SEND_BEHIND_DAYS = 29;
 /** How many made-days hold every delivery for one delivery day: 60 before it to 29 after. */
 export const MADE_DAYS = SEND_AHEAD_DAYS + SEND_BEHIND_DAYS + 1;
 
-/** Whether a delivery made on `madeDay` for an order of `orderDay` may be for `day`: never before the order's
- * day, at most `SEND_AHEAD_DAYS` after the day it was made and `SEND_BEHIND_DAYS` before. The one judge, for the
- * send and for a move; with it every list by delivery day is whole in `madeDaysFor`'s days. */
-export const sendableOn = (orderDay: string, madeDay: string, day: string) =>
-  day >= orderDay &&
-  day <= addDays(madeDay, SEND_AHEAD_DAYS) &&
-  day >= addDays(madeDay, -SEND_BEHIND_DAYS);
+/** The first and the last day a delivery made on `madeDay` for an order of `orderDay` may be for: never before the
+ * order's day, at most `SEND_AHEAD_DAYS` after the day it was made and `SEND_BEHIND_DAYS` before. */
+export function sendableDays(orderDay: string, madeDay: string) {
+  const behind = addDays(madeDay, -SEND_BEHIND_DAYS);
+  return {
+    first: orderDay > behind ? orderDay : behind,
+    last: addDays(madeDay, SEND_AHEAD_DAYS),
+  };
+}
+
+/** Whether such a delivery may be for `day` (`sendableDays`). The one judge, for the send and for a move; with it
+ * every list by delivery day is whole in `madeDaysFor`'s days. */
+export const sendableOn = (orderDay: string, madeDay: string, day: string) => {
+  const { first, last } = sendableDays(orderDay, madeDay);
+  return day >= first && day <= last;
+};
 
 /** The made-days whose lists may hold a delivery for a delivery day, newest first: `MADE_DAYS` days ending
  * `SEND_BEHIND_DAYS` after the delivery day, or at `today` where that is sooner (the server's own

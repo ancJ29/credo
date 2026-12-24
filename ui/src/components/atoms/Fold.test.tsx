@@ -62,7 +62,7 @@ describe('Fold', () => {
     expect(press.getAttribute('aria-describedby')).toBeNull();
   });
 
-  it('as a ruled row: its head is one press named by the title alone, the line stays under it as it opens and the head never shrinks, and what is inside stays mounted while closed', async () => {
+  it('as a ruled row: its head is one press named by the title alone, the line is drawn while it is closed alone, and what is inside stays mounted while closed', async () => {
     draw(
       <Fold title="Contact" line="0903 111 001" titleProps={TYPE.rowTitle} ruled>
         <input aria-label="Inside" />
@@ -79,12 +79,14 @@ describe('Fold', () => {
     const line = screen.getByText('0903 111 001');
     expect(line.className).toContain('mantine-Text-root');
     expect(screen.getByLabelText('Inside')).toBeTruthy();
-    const heightClosed = press.style.minHeight || getComputedStyle(press).minHeight;
+    expect(line).toBeTruthy();
 
     await userEvent.click(press);
     expect(press.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('0903 111 001')).toBe(line);
-    expect(press.style.minHeight || getComputedStyle(press).minHeight).toBe(heightClosed);
+    expect(screen.queryByText('0903 111 001')).toBeNull();
+    expect(press.getAttribute('aria-describedby')).toBeNull();
+    await userEvent.click(press);
+    expect(screen.getByText('0903 111 001')).toBeTruthy();
   });
 
   it('holds itself open with `open`: a plain title and its fields, no press, and the leave of it returns what the person chose', () => {
@@ -123,14 +125,15 @@ describe('Fold', () => {
     expect(panelContent().style.paddingInline).toBe('');
   });
 
-  it('sets its line in italic where nothing is held and opens as first drawn with `startOpen`', () => {
+  it('sets its line in italic where nothing is held and opens as first drawn with `startOpen`', async () => {
     draw(
       <Fold title="Note" line="Nothing yet" lineEmpty startOpen>
         <input aria-label="Inside" />
       </Fold>,
     );
+    const press = screen.getByRole('button', { name: 'Note', expanded: true });
+    await userEvent.click(press);
     expect(screen.getByText('Nothing yet').style.fontStyle).toBe('italic');
-    expect(screen.getByRole('button', { name: 'Note', expanded: true })).toBeTruthy();
   });
 
   it('opens as `reveal` turns true, as first drawn or later, and a press may close it again', async () => {
@@ -152,44 +155,30 @@ describe('Fold', () => {
     expect(screen.getByRole('button', { name: 'Note', expanded: true })).toBeTruthy();
   });
 
-  it('told `once`, draws its line only while closed: an open row says its one fact once, and a press that closes it brings the line back', async () => {
+  it('opened as first drawn, draws no line at all', () => {
     draw(
-      <Fold title="Ghi chú" line="Giao hàng buổi sáng" titleProps={TYPE.rowTitle} ruled once>
-        <p>Giao hàng buổi sáng</p>
-      </Fold>,
-    );
-    const press = screen.getByRole('button', { name: /^Ghi chú/ });
-    expect(document.getElementById(press.getAttribute('aria-describedby')!)?.textContent).toBe(
-      'Giao hàng buổi sáng',
-    );
-    await userEvent.click(press);
-    expect(press.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getAllByText('Giao hàng buổi sáng')).toHaveLength(1);
-    expect(press.getAttribute('aria-describedby')).toBeNull();
-    await userEvent.click(press);
-    expect(press.getAttribute('aria-describedby')).toBeTruthy();
-    expect(screen.getAllByText('Giao hàng buổi sáng').length).toBeGreaterThan(1);
-  });
-
-  it('told `once` and opened as first drawn, draws no line at all', () => {
-    draw(
-      <Fold title="Ghi chú" line="Giao hàng buổi sáng" once startOpen>
+      <Fold title="Ghi chú" line="Giao hàng buổi sáng" startOpen>
         <p>Giao hàng buổi sáng</p>
       </Fold>,
     );
     expect(screen.getAllByText('Giao hàng buổi sáng')).toHaveLength(1);
   });
 
-  it('given `call`, a closed row with its line draws a tel link beside the number, outside the press, and an open row or a row with no line draws none', async () => {
+  it('given `call`, a closed row with its line draws a tel link right after the number, outside the press, and an open row or a row with no line draws none', async () => {
     const call = <a href="tel:0908220002">Gọi 0908-220-002</a>;
     const closed = draw(
-      <Fold title="Liên hệ" line="0908-220-002" call={call} once>
+      <Fold title="Liên hệ" line="0908-220-002" call={call}>
         <p>Inside</p>
       </Fold>,
     );
     const link = screen.getByRole('link', { name: 'Gọi 0908-220-002' });
     expect(link.getAttribute('href')).toBe('tel:0908220002');
     expect(screen.getByRole('button', { name: 'Liên hệ' }).contains(link)).toBe(false);
+    // on the number's line: after an unseen copy of the number, which holds no words a lookup finds
+    const copy = link.parentElement!.previousElementSibling!;
+    expect(copy.getAttribute('data-copy')).toBe('0908-220-002');
+    expect(copy.textContent).toBe('');
+    expect(screen.getAllByText('0908-220-002')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Liên hệ' }));
     expect(screen.queryByRole('link', { name: 'Gọi 0908-220-002' })).toBeNull();
     closed.unmount();

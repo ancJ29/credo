@@ -5,6 +5,7 @@ import {
   type Order,
   ORDER_BEHIND_DAYS,
   type OrderDoc,
+  PAGE_BEHIND,
   type Payment,
   type UserView,
 } from '@credo/shared';
@@ -340,6 +341,24 @@ describe('an order’s payment section', () => {
     expect(cancelPayment.mock.calls[2]).toEqual([confirmed.id, ID, { reason: 'sai' }]);
     expect(cancelPayment.mock.calls[0]).toEqual([confirmed.id, ID, {}]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says to reload, in both windows, where the page is too old to save', async () => {
+    const behind = () => Promise.reject(new ApiError(412, true, null, PAGE_BEHIND));
+    drawn(orderOf({ payments: [payment()] }), {
+      api: { recordPayment: behind, cancelPayment: behind },
+    });
+    for (const [open, press] of [
+      [words.payments.record, words.payments.record],
+      [words.payments.cancel, words.payments.cancelConfirm],
+    ] as const) {
+      await user.click(screen.getByRole('button', { name: open }));
+      const window = within(await dialog());
+      await user.click(window.getByRole('button', { name: press }));
+      expect(await window.findByText(words.newVersion.failed)).toBeTruthy();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
   });
 
   it('closes the record window and the cancel window without pressing', async () => {

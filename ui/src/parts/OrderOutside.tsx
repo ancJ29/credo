@@ -14,11 +14,10 @@ import { useState } from 'react';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
-import { SaveMessage } from '../components/organisms/SaveMessage';
-import { failedWords } from '../failedWords';
 import { useFlow, usePressActs } from '../flow';
 import type { PageProps } from '../page';
 import { type Outcome, useSave } from '../useSave';
+import { StepSays } from './StepSays';
 
 /** The window of "Giao ngoài": how the order leaves with no company delivery, none chosen first (the counter finishes the order with no way back, so a slip never finishes one); for a carrier its name and, if it has one, its code. */
 function OutsideDialog({
@@ -102,21 +101,11 @@ function OutsideDialog({
             />
           </>
         )}
-        <SaveMessage
-          outcome={outcome?.kind ?? null}
-          words={{
-            failed: failedWords(
-              t,
-              t('orders.outsideFailed'),
-              outcome?.kind === 'failed' ? outcome.detail : null,
-            ),
-            forbidden: t('orders.outsideForbidden'),
-            conflict: t('orders.conflict'),
-            reload: t('orders.showTheirs'),
-          }}
-          onReload={() =>
-            outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)
-          }
+        <StepSays
+          save={{ outcome }}
+          failed={t('orders.outsideFailed')}
+          forbidden={t('orders.outsideForbidden')}
+          onTheirs={onTheirs}
         />
       </Stack>
     </Dialog>
@@ -202,24 +191,11 @@ export function useOutside(
         />
       ) : null,
     says: (
-      <SaveMessage
-        outcome={finishing.outcome?.kind ?? null}
-        words={{
-          failed: failedWords(
-            t,
-            t('orders.outsideFailed'),
-            finishing.outcome?.kind === 'failed' ? finishing.outcome.detail : null,
-          ),
-          forbidden: t('orders.outsideForbidden'),
-          conflict: t('orders.conflict'),
-          reload: t('orders.showTheirs'),
-        }}
-        onReload={() => {
-          const { outcome } = finishing;
-          if (outcome?.kind !== 'conflict' || !outcome.current) return;
-          onTheirs(outcome.current);
-          finishing.clear();
-        }}
+      <StepSays
+        save={finishing}
+        failed={t('orders.outsideFailed')}
+        forbidden={t('orders.outsideForbidden')}
+        onTheirs={onTheirs}
       />
     ),
   };

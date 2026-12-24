@@ -5,13 +5,16 @@
 
 .department {
   font-weight: var(--credo-weight-emphasis);
+  display: inline-block;
+  max-width: 100%;
 }
 
 .separator {
   white-space: nowrap;
 }
 
-/* One piece the line breaks before, not inside; longer than its place it still wraps within it, never cut. */
+/* Each a piece the line breaks around, not inside; longer than its place it still wraps within it, never cut. */
+.piece,
 .position {
   display: inline-block;
   max-width: 100%;
@@ -26,4 +29,9 @@
 
 .none {
   color: var(--mantine-color-placeholder);
+}
+
+/* A head's plain word (a code, a phone): never broken, at a hyphen or a space. */
+.head {
+  white-space: nowrap;
 }

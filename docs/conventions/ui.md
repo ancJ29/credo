@@ -335,7 +335,7 @@ directly above its labels (2026-12-07), and a page's title is the name of the ro
 
 **On a phone, "thẻ và sổ"** (2026-12-05): the head is the record's card, the one bold place; under the tabs one ruled register, edge
 to edge, a thin line between rows. **Each section folds**, closed when the page opens, its folded row saying in a grey line what it
-holds; where that line already says all the row holds, it is drawn only while the row is folded, so an open row says it once.
+holds; **the grey line is drawn only while the row is folded**, so an open row says it once (2026-12-24).
 **While a record is edited its sections stay folded on a phone** (decided 2026-12-23), a press opening the one to change; a section
 whose box is refused opens and stays open. From 768 every section stands open. After a save the sections it changed stay open and the rest fold. A value's own
 act ("Đổi mã nhân viên", "Thêm email") sits at the end of its value's row, its words kept.

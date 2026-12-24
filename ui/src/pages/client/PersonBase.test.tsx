@@ -68,6 +68,10 @@ describe('the permissions tab of a person, in a company that holds the layer eve
       withTuan(false);
       await permissionsTab();
 
+      // the key comes with the first dot: a right set away from the level above
+      await screen.findAllByRole('heading', { level: 4 });
+      expect(screen.queryByText(words.permissions.differsBase)).toBeNull();
+      await user.click(screen.getByRole('checkbox', { name: words.permissions.staff_canView }));
       expect((await screen.findAllByText(words.permissions.differsBase)).length).toBeGreaterThan(0);
       expect(screen.queryByText(words.permissions.differsPerson)).toBeNull();
     },
@@ -81,6 +85,10 @@ describe('the permissions tab of a person, in a company that holds the layer eve
       withTuan(true);
       await permissionsTab();
 
+      // the key comes with the first dot: a right set away from the level above
+      await screen.findAllByRole('heading', { level: 4 });
+      expect(screen.queryByText(words.permissions.differsPerson)).toBeNull();
+      await user.click(screen.getByRole('checkbox', { name: words.permissions.staff_canView }));
       expect((await screen.findAllByText(words.permissions.differsPerson)).length).toBeGreaterThan(
         0,
       );

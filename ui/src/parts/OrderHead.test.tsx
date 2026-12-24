@@ -21,8 +21,9 @@ const head = (over: Partial<Parameters<typeof OrderHead>[0]> = {}) => (
 );
 
 describe('initialsOf', () => {
-  it('takes the first letter of the first two words, in capitals', () => {
-    expect(initialsOf('Cửa hàng Hưng Thịnh')).toBe('CH');
+  it('takes the first letter of the last two words, in capitals', () => {
+    expect(initialsOf('Cửa hàng Hưng Thịnh')).toBe('HT');
+    expect(initialsOf('Cửa hàng Minh Anh')).toBe('MA');
     expect(initialsOf('minh')).toBe('M');
     expect(initialsOf('đại lý')).toBe('ĐL');
   });
@@ -63,7 +64,7 @@ describe('OrderHead', () => {
     expect(within(title.parentElement!).getByRole('button', { name: 'menu' })).toBeTruthy();
     expect(screen.getByText('Mới')).toBeTruthy();
     expect(screen.getByText('19/12/2026 · 1.200.000')).toBeTruthy();
-    expect(screen.getByText('CH').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByText('HT').getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByRole('link', { name: 'Cửa hàng Hưng Thịnh' }).getAttribute('href')).toBe(
       '/customers/c1',
     );

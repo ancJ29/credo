@@ -37,7 +37,7 @@ import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
-import { CustomerCard, NoteHead, StatusBox } from './DeliveryNote';
+import { CustomerCard, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
 import type { PageProps } from '../../page';

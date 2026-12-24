@@ -8,7 +8,7 @@ import { draw } from '../../../tests/render';
 import { openApp, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { dayOf, minuteOf } from '../../day';
-import { CancelPress } from './DeliveryNote';
+import { CancelPress } from '../../parts/DeliveryNote';
 import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.en;

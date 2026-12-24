@@ -46,7 +46,8 @@ import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
 import { useUrgent } from './OrderUrgent';
 import { useOutside } from './OrderOutside';
-import { OrderCorrect, OrderMoveDay } from './OrderCorrect';
+import { DeliveryDayMove } from './DeliveryDayMove';
+import { OrderCorrect } from './OrderCorrect';
 import { PaymentTag } from './OrderPayments';
 import { useTurns } from '../turns';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
@@ -521,7 +522,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             )}
             {mayMoveDay && movingDay && (
               <Dialog opened sheet onClose={() => setMovingDay(false)} title={t('orders.moveDay')}>
-                <OrderMoveDay page={page} doc={copy.live!} />
+                <DeliveryDayMove page={page} doc={copy.live!} />
               </Dialog>
             )}
             {drafting && (!phone || editing) ? (

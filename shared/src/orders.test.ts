@@ -97,6 +97,7 @@ import {
   madeDaysFor,
   serverDay,
   moveDeliveryRequestSchema,
+  sendableDays,
   sendableOn,
   SEND_AHEAD_DAYS,
   sendOrderRequestSchema,
@@ -633,6 +634,14 @@ describe('how far a delivery day may be', () => {
     // never before the order's own day, whatever the 29 days allow
     expect(sendableOn('2026-12-10', made, '2026-12-09')).toBe(false);
     expect(sendableOn('2026-12-10', made, '2026-12-10')).toBe(true);
+  });
+
+  it('The first and the last day of a delivery: the order’s day or 29 days before it was made, the later, to 60 days after', () => {
+    expect(sendableDays('2026-12-10', '2026-12-15')).toEqual({
+      first: '2026-12-10',
+      last: '2027-02-13',
+    });
+    expect(sendableDays('2026-11-01', '2026-12-15').first).toBe('2026-11-16');
   });
 
   it('Every delivery day a delivery may be for finds that delivery in its 90 made-days, newest first, the last 90 for any day since a month ago', () => {

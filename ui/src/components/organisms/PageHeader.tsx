@@ -16,7 +16,7 @@ import { TitleRow, type TitleBack } from '../molecules/TitleRow';
 import { PersonName } from '../atoms/PersonName';
 import classes from './PageHeader.module.css';
 
-/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `tag`, a word beside the title (the console's Root, on a page the root may set) is drawn after it where the title is drawn in the page (a PC's), and not in a phone's title row. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
+/** A page's heading, with what acts on the page beside it; given `level` `'list'` (a tab page's), a phone draws the title at the list title's size. A record's status is a chip beside the title, and a subtitle the line under it, dimmed and close to it; a record's picture (`lead`) stands before the title. The title, its chip and its line are one block and the acts another, which wraps under the whole block where the width runs out, so a wrap never splits the title from its line. On a phone the acts are one row below the block, and a record's picture stays at the left of its words. Given `back` and `card` (a record's), a phone draws the title row (the way back named by `card.parent`, at its end the brand's pencil, or its cancel while editing) over the lead block (given `docked`, the way back is the page's dock's and no row is drawn: the edit stands at the end of the title's own line, via `headAct`, the chip after the title where it fits): the picture, the title, the chip of a status other than active, and the line of words, the code in the code face and the unit's words below (a locked record's chip stands on the unit's line, under the code) (a record named by its number has no code, and its line is its words alone); the other forms are as before. Given `tag`, a word beside the title (the console's Root, on a page the root may set) is drawn after it where the title is drawn in the page (a PC's), and not in a phone's title row. Given `phoneBack` and no `back`, a phone draws the same title row with that way back before the title (More's, for a page a row of the More page opened). */
 export function PageHeader({
   title,
   actions,
@@ -54,7 +54,7 @@ export function PageHeader({
   headAct?: ReactNode;
   tag?: string | undefined;
 }) {
-  // `phoneBack`: the way back a phone's title row draws where the page has no `back` of its own (More's, for a page a row of the More page opened), the page's title at its side. `level`: the title's size, the page's own: `'list'` (a tab page's or a list's) draws the list title's size on a phone, `'page'` (a form's or a record's, the default) the page title's, with a way back before it or not. `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and unit; without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name always drawn, the title taking a second line where it is long). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
+  // `phoneBack`: the way back a phone's title row draws where the page has no `back` of its own (More's, for a page a row of the More page opened), the page's title at its side. `level`: the title's size, the page's own: `'list'` (a tab page's or a list's) draws the list title's size on a phone, `'page'` (a form's or a record's, the default) the page title's, with a way back before it or not. `card`: a record's head on a phone (with `back`): the title row (the way back named by `card.parent`, the edit's pencil or its cancel at its end) over the lead block, which keeps the title, the chip of a status other than `'active'`, and the line of words, code and unit (a locked record's chip stands on the unit's line, not beside the title); without `card` every form is as before. `back`: the way back to the parent: a link above the heading on a PC, on a phone the chevron and the parent's name in the one title row that holds the title (the name always drawn, the title taking a second line where it is long). `phoneAct`: the page's main act on a phone, the accent icon at the title row's end. `titleless`: the title is already drawn (a phone's title row).
   const [node, watch] = useState<HTMLDivElement | null>(null);
   const phone = useMatches(node, PHONE_QUERY);
   if (back && card && phone && !titleless) {
@@ -65,7 +65,16 @@ export function PageHeader({
     ) : (
       card.words
     );
-    const line = (card.code || card.words || card.unit) && (
+    // A locked record's chip stands on the unit's line, under the code, not beside the name.
+    const locked = status === 'inactive' && (
+      <StatusBadge
+        status={status}
+        word={statusWord}
+        stepColour={statusColour}
+        stepIcon={statusIcon}
+      />
+    );
+    const line = (card.code || card.words || card.unit || locked) && (
       <Stack component="span" gap={4} align="flex-start">
         {card.code ? (
           // One inline piece, so the line's column never stacks the words and the code apart, leaving the dot hanging at a line's end.
@@ -79,7 +88,14 @@ export function PageHeader({
         ) : (
           words
         )}
-        {card.unit && <UnitWords {...card.unit} />}
+        {locked ? (
+          <Group component="span" gap="xs">
+            {card.unit && <UnitWords {...card.unit} />}
+            {locked}
+          </Group>
+        ) : (
+          card.unit && <UnitWords {...card.unit} />
+        )}
       </Stack>
     );
     const { edit } = card;
@@ -123,7 +139,7 @@ export function PageHeader({
         )}
         <PageHeader
           title={title}
-          status={status === 'active' ? undefined : status}
+          status={status === 'active' || status === 'inactive' ? undefined : status}
           statusWord={statusWord}
           statusColour={statusColour}
           statusIcon={statusIcon}

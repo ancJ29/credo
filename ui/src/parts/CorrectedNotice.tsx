@@ -8,10 +8,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
-import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
 import { minuteOf } from '../day';
 import type { PageProps } from '../page';
-import { useSave } from '../useSave';
+import { type Outcome, useSave } from '../useSave';
+import { StepSays } from './StepSays';
 
 /** When a correction was made, as the line says it. */
 export function useCorrectedWords() {
@@ -20,13 +20,13 @@ export function useCorrectedWords() {
 }
 
 /** The line, its "Đã hiểu" for whoever acts next (none for one who only reads), and what the press left. */
-function CorrectedLine({
+function CorrectedLine<Doc>({
   at,
   onSeen,
   filled,
   busy,
-  outcome,
-  onReload,
+  save,
+  onTheirs,
 }: {
   at: number;
   /** The press that reads the mark away; none for a reader who may not. */
@@ -34,8 +34,8 @@ function CorrectedLine({
   /** "Đã hiểu" is the page's one filled button; else it is drawn as another act. */
   filled: boolean;
   busy: boolean;
-  outcome: RecordOutcome;
-  onReload: () => void;
+  save: { outcome: Outcome<Doc>; clear: () => void };
+  onTheirs: (current: Doc) => void;
 }) {
   const { t } = useTranslation();
   const said = useCorrectedWords();
@@ -54,15 +54,11 @@ function CorrectedLine({
       >
         {said(at)}
       </FormMessage>
-      <SaveMessage
-        outcome={outcome}
-        words={{
-          failed: t('orders.seenFailed'),
-          forbidden: t('orders.seenForbidden'),
-          conflict: t('orders.conflict'),
-          reload: t('orders.showTheirs'),
-        }}
-        onReload={onReload}
+      <StepSays
+        save={save}
+        failed={t('orders.seenFailed')}
+        forbidden={t('orders.seenForbidden')}
+        onTheirs={onTheirs}
       />
     </>
   );
@@ -92,13 +88,12 @@ export function OrderCorrected({
   const save = useSave<OrderDoc>(page);
   const { corrected } = doc.record;
   if (corrected === undefined) return null;
-  const { outcome } = save;
   return (
     <CorrectedLine
       at={corrected.at}
       filled={filled}
       busy={save.busy}
-      outcome={outcome?.kind ?? null}
+      save={save}
       onSeen={
         mayRead
           ? () =>
@@ -107,7 +102,7 @@ export function OrderCorrected({
                 .then((done) => done && onDone(done.doc))
           : undefined
       }
-      onReload={() => outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)}
+      onTheirs={onTheirs}
     />
   );
 }
@@ -130,20 +125,19 @@ export function DeliveryCorrected({
   const save = useSave<DeliveryDoc>(page);
   const { corrected, state } = doc.record;
   if (corrected === undefined || state !== 'waiting') return null;
-  const { outcome } = save;
   return (
     <CorrectedLine
       at={corrected.at}
       // the driver's page keeps its one filled button for the photo
       filled={false}
       busy={save.busy}
-      outcome={outcome?.kind ?? null}
+      save={save}
       onSeen={() =>
         void save
           .run(() => page.api.seenDelivery(doc.record.id, { version: doc.v }))
           .then((done) => done && onDone(done.doc))
       }
-      onReload={() => outcome?.kind === 'conflict' && outcome.current && onTheirs(outcome.current)}
+      onTheirs={onTheirs}
     />
   );
 }
