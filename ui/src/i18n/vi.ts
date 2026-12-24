@@ -1818,7 +1818,6 @@ export const vi: Dictionary = {
     restCancelled: 'Đã hủy phần còn lại.',
     restNotGiven: 'Phần còn lại chưa được giao.',
     confirmAlone: 'Xác nhận đơn',
-    notGiven: 'Chưa chọn người giao và ngày giao.',
     heldDays: 'Giữ {{count}} ngày',
     done: {
       confirmedAlone: 'Đơn đã chuyển sang {{step}}.',

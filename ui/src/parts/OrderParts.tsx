@@ -408,8 +408,7 @@ export function noRequestOf(t: TFunction, order: Order) {
         : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
     }
   }
-  if (order.state !== 'confirmed') return t('orders.noRequest');
-  if (neverGiven(order)) return t('orders.notGiven');
+  if (order.state !== 'confirmed' || neverGiven(order)) return t('orders.noRequest');
   return dropped?.reason === undefined
     ? t('orders.notSent')
     : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;

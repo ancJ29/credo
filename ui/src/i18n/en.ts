@@ -1830,7 +1830,6 @@ export const en = {
     restCancelled: 'The rest was cancelled.',
     restNotGiven: 'The rest is not delivered yet.',
     confirmAlone: 'Confirm the order',
-    notGiven: 'No one to deliver it and no day yet.',
     heldDays: 'Held {{count}} days',
     done: {
       confirmedAlone: 'The order moved to {{step}}.',
