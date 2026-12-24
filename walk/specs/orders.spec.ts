@@ -402,7 +402,9 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 6. A delivery request opened.
   await openRequest(waiting.number);
-  await expect(title(words.orders.requestHead.replace('{{number}}', waiting.number))).toBeVisible();
+  await expect(
+    title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
+  ).toBeVisible();
   await at('orders-6-request');
 
   // 7. A request cancelled; its order offers to send it again. The cancel is the red button of the request's status row at every
@@ -491,7 +493,7 @@ async function walk(page: Page, language: Language, width: number) {
   await open(page, language, { path: '/deliveries' });
   await openRequest(delivered.number);
   await expect(
-    title(words.orders.requestHead.replace('{{number}}', delivered.number)),
+    title(words.orders.requestTitle.replace('{{number}}', delivered.number)),
   ).toBeVisible();
   // A delivered note opens on its proof tab at every width: its photo is drawn at once.
   const proof = page.getByRole('img', { name: words.orders.proofAlt });
@@ -532,7 +534,9 @@ async function walk(page: Page, language: Language, width: number) {
   // delivered without sending, so the office reads that it did not arrive, never a broken picture.
   await open(page, language, { path: '/deliveries', photoLost: true });
   await openRequest(waiting.number);
-  await expect(title(words.orders.requestHead.replace('{{number}}', waiting.number))).toBeVisible();
+  await expect(
+    title(words.orders.requestTitle.replace('{{number}}', waiting.number)),
+  ).toBeVisible();
   // A delivered note opens on its proof tab at every width: its photo is drawn at once.
   await expect(page.getByRole('alert')).toContainText(words.orders.proofMissing);
   // The box's title says the minute and the day the server took the delivery: the fake's story clock on one side, the real clock on the stack. It is one block of the title's own words on both sides, so the mask hides the time and moves nothing.

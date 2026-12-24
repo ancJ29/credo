@@ -1315,7 +1315,7 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'The record’s dangerous acts: for each, its title, the line that says what it does, the icon of its button, what the button does and, where a company picked one, its colour: on a phone the row’s icon and title wear it in place of red (the zone’s title, triangle and fold stay red).',
+          line: 'The record’s dangerous acts: for each, its title, the line that says what it does where its dialog does not, the icon of its button, what the button does and, where a company picked one, its colour: on a phone the row’s icon and title wear it in place of red (the zone’s title, triangle and fold stay red).',
         },
         {
           prop: 'collapsible',
@@ -3665,6 +3665,45 @@ export const GUIDELINE: {
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/PhoneInput.test.tsx' },
+      followed: 'yes',
+    },
+    {
+      part: 'PasswordBox',
+      takes: [
+        { prop: 'label', is: 'content', line: 'The field’s name.' },
+        { prop: 'description', is: 'content', line: 'A hint under the label.' },
+        { prop: 'error', is: 'content', line: 'What is wrong with what was typed.' },
+        { prop: 'leftSection', is: 'content', line: 'An icon at the start of the box.' },
+        {
+          prop: 'door',
+          is: 'meaning',
+          line: 'That the box stands on a door’s card, a step taller.',
+        },
+        { prop: 'withAsterisk', is: 'meaning', line: 'Whether a required box shows its mark.' },
+        { prop: 'value', is: 'content', line: 'What the screen holds.' },
+        { prop: 'defaultValue', is: 'content', line: 'What a box that holds itself starts with.' },
+        { prop: 'onChange', is: 'content', line: 'Gets every change.' },
+        { prop: 'placeholder', is: 'content', line: 'What the empty box asks.' },
+        { prop: 'autoComplete', is: 'meaning', line: 'Which password the browser may offer.' },
+        { prop: 'required', is: 'meaning', line: 'That the form needs it.' },
+        { prop: 'disabled', is: 'meaning', line: 'That it cannot be typed in now.' },
+        { prop: 'readOnly', is: 'meaning', line: 'That it is read, not typed.' },
+      ],
+      decides: [],
+      fixes: [
+        'The eye’s name: one word of the dictionary, in the person’s language.',
+        'Mantine’s `PasswordInput` is imported nowhere else, the theme aside, and the lint refuses it.',
+      ],
+      states: [
+        { name: 'Empty', line: 'A box with nothing typed.' },
+        {
+          name: 'Typed, hidden until the eye is pressed',
+          line: 'What is typed, drawn as dots.',
+        },
+        { name: 'Refused', tone: 'danger', line: 'The box with its one sentence under it.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/components/atoms/PasswordBox.test.tsx' },
       followed: 'yes',
     },
     {

@@ -1,5 +1,6 @@
 import { passwordIsValid, type SessionReply } from '@credo/shared';
-import { Box, PasswordInput, Stack } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
+import { PasswordBox } from '../../components/atoms/PasswordBox';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PageProps } from '../../page';
@@ -69,20 +70,20 @@ export function OwnPasswordPage(props: Props) {
           <Panel>
             <form onSubmit={(event) => void change(event)}>
               <Stack gap="sm">
-                <PasswordInput
+                <PasswordBox
                   label={t('ownPassword.current')}
                   autoComplete="current-password"
                   value={typed.current}
                   onChange={(event) => setTyped({ ...typed, current: event.currentTarget.value })}
                 />
-                <PasswordInput
+                <PasswordBox
                   label={t('ownPassword.new')}
                   description={t('person.passwordHint')}
                   autoComplete="new-password"
                   value={typed.next}
                   onChange={(event) => setTyped({ ...typed, next: event.currentTarget.value })}
                 />
-                <PasswordInput
+                <PasswordBox
                   label={t('ownPassword.again')}
                   autoComplete="new-password"
                   value={typed.again}

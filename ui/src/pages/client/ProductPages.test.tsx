@@ -329,10 +329,10 @@ describe('a product’s page, read first', () => {
       );
       const bar = within(screen.getByTestId('save-bar'));
       expect(bar.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
-      await user.click(screen.getByRole('switch', { name: words.lists.columns.stocked }));
+      await user.click(screen.getByRole('switch', { name: words.lists.products.keepStock }));
       expect(bar.getByText(words.settings.dirtyMany.replace('{{count}}', '2'))).toBeTruthy();
       // a switch put back to what it was is no change
-      await user.click(screen.getByRole('switch', { name: words.lists.columns.stocked }));
+      await user.click(screen.getByRole('switch', { name: words.lists.products.keepStock }));
       expect(bar.getByText(words.settings.dirty.replace('{{count}}', '1'))).toBeTruthy();
 
       await user.click(bar.getByRole('button', { name: words.settings.undo }));
@@ -470,10 +470,10 @@ describe('a product’s page, read first', () => {
     ).toHaveLength(1);
 
     await edit();
-    // edited: the title, and a switch named for a screen reader with no label of its own in sight
+    // edited: the title, and the switch with its own sentence beside it
     const card = section(words.lists.products.stock);
     expect(card.getAllByText(words.lists.columns.stocked)).toHaveLength(1);
-    expect(card.getByRole('switch', { name: words.lists.columns.stocked })).toBeTruthy();
+    expect(card.getByRole('switch', { name: words.lists.products.keepStock })).toBeTruthy();
     expect(document.querySelector('.mantine-NumberInput-controls')).toBeNull();
   });
 
@@ -482,7 +482,7 @@ describe('a product’s page, read first', () => {
     const drawn = openApp(`/products/${first.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: first.name });
     await edit();
-    await user.click(screen.getByRole('switch', { name: words.lists.columns.stocked }));
+    await user.click(screen.getByRole('switch', { name: words.lists.products.keepStock }));
     await user.click(screen.getByRole('button', { name: words.settings.save }));
 
     expect((await screen.findByRole('status')).textContent).toBe(words.lists.products.saved);

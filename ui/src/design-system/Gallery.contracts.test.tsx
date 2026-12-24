@@ -916,7 +916,7 @@ describe('Gallery', () => {
     const change = figure('A change');
     expect(change.queryByRole('note')).toBeNull();
     expect(
-      change.getByText(/The root account is signed out of every device at once/),
+      change.getByText(/The admin account is signed out of every device at once/),
     ).toBeDefined();
     expect(change.getByRole('textbox', { name: /Type client code to confirm/ })).toBeDefined();
     const update = change.getByRole('button', { name: 'Set password' });
@@ -2028,7 +2028,6 @@ describe('the draft on a phone and the goods being edited', () => {
     expect(zone.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(zone);
     expect(await page.findByRole('button', { name: words.lists.products.delete })).toBeDefined();
-    expect(page.getByText(words.lists.deleteLine)).toBeDefined();
   });
 
   it('draws a draft read: the pencil in its card, the call and Confirm, the three rows folded, the danger row last', () => {

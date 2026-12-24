@@ -44,7 +44,6 @@ export const TERMS: Term[] = [
         at: 'orders.placeNone',
         why: "a company's own customer, said where the address pick has none saved",
       },
-      { at: 'orders.searchPlaceholder', why: "an order's customer, the search box's hint" },
       {
         at: 'orders.walkInLine',
         why: "a company's own customer list, said of a walk-in buyer who is not on it",
@@ -62,7 +61,6 @@ export const TERMS: Term[] = [
         at: 'notesBar.customer',
         why: "a delivery note's customer, its filter and the filter's “all”",
       },
-      { at: 'notesBar.searchHint', why: "a delivery note's customer, the search box's hint" },
     ],
   },
   {
@@ -133,6 +131,17 @@ export const TERMS: Term[] = [
     use: 'tiền cần thu',
     variants: [/tiền cần nộp/i, /\bCOD\b/],
   },
+  {
+    thing: 'a delivery note',
+    use: 'phiếu giao',
+    variants: [/đơn giao/i],
+    kept: [
+      {
+        at: 'nav.myDeliveries',
+        why: "the driver's menu name, in the partner's words file, changed when it is back",
+      },
+    ],
+  },
   { thing: 'a product', use: 'sản phẩm', variants: [/hàng hóa/i] },
   {
     thing: 'a web address',
@@ -152,8 +161,15 @@ export const TERMS: Term[] = [
   },
   {
     thing: "a company's owner account",
-    use: 'tài khoản root',
-    variants: [/tài khoản chủ/i],
+    use: 'tài khoản quản trị',
+    variants: [/tài khoản chủ/i, /tài khoản root/i],
+    kept: [
+      { at: 'forbidden.text', why: 'a key of the partner’s words file, changed when it is back' },
+      {
+        at: 'person.signInNotYet',
+        why: 'a key of the partner’s words file, changed when it is back',
+      },
+    ],
   },
   { thing: 'a position', use: 'vị trí', variants: [/chức vụ/i] },
   { thing: 'the console', use: 'bảng điều khiển', variants: [/\bconsole\b/i] },

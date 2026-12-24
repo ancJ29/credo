@@ -6,7 +6,6 @@ import {
   Image,
   Paper,
   NumberInput,
-  PasswordInput,
   Radio,
   Select,
   Stack,
@@ -16,6 +15,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
   IconBuildingStore,
   IconFingerprint,
@@ -782,7 +782,6 @@ function RecordListSample({
       rows={[
         {
           title: t(`lists.${kind}.delete`),
-          line: t('lists.deleteLine'),
           icon: <IconTrash size={ICON_SIZES.field} />,
           onAct: NOTHING,
         },
@@ -918,9 +917,9 @@ function OneBlock() {
       <Text c="dimmed">{t('ownPassword.text')}</Text>
       <Paper withBorder p="md">
         <Stack gap="sm">
-          <PasswordInput label={t('ownPassword.current')} defaultValue={words.secretValue} />
-          <PasswordInput label={t('ownPassword.new')} description={words.passwordHint} />
-          <PasswordInput label={t('ownPassword.again')} />
+          <PasswordBox label={t('ownPassword.current')} defaultValue={words.secretValue} />
+          <PasswordBox label={t('ownPassword.new')} description={words.passwordHint} />
+          <PasswordBox label={t('ownPassword.again')} />
           <ActionButton meaning="main" submit>
             {t('ownPassword.submit')}
           </ActionButton>

@@ -1174,7 +1174,7 @@ describe('Gallery', () => {
         page.getByRole('textbox', { name: new RegExp(`^${en.lists.columns.code}`) }),
       ).toBeDefined();
       expect(page.getByRole('textbox', { name: en.lists.columns.unit })).toBeDefined();
-      expect(page.getByRole('switch', { name: en.lists.columns.stocked })).toBeDefined();
+      expect(page.getByRole('switch', { name: en.lists.products.keepStock })).toBeDefined();
       fireEvent.change(page.getByRole('textbox', { name: en.lists.columns.unit }), {
         target: { value: 'bao' },
       });

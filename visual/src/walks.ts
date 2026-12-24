@@ -818,7 +818,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Made: the link, the root’s name and its first password, once, to copy',
-          vi: 'Đã tạo: đường dẫn, tên đăng nhập của tài khoản root và mật khẩu đầu tiên, chỉ một lần, để sao chép',
+          vi: 'Đã tạo: đường dẫn, tên đăng nhập của tài khoản quản trị và mật khẩu đầu tiên, chỉ một lần, để sao chép',
         },
         question:
           'Would you know what to send the client, and that the password is not shown again?',
@@ -1117,8 +1117,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'operator.companyTitle', with: { name: 'Minh Phát', code: 'demo' } }],
         },
         sentence: {
-          en: 'A company’s page in three blocks, its groups two columns on a computer and one on a phone: what its root may set (the count, then the eleven sections in four groups, “Root” on the ones ticked while not all eleven are), the operator’s own rows, and the delete last in red',
-          vi: 'Trang của một công ty có ba khối, các nhóm xếp hai cột trên máy tính và một cột trên điện thoại: những gì tài khoản root được phép cài đặt (số lượng, rồi mười một mục trong bốn nhóm, mục nào được phép thì có nhãn “Root” khi chưa đủ cả mười một), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
+          en: 'A company’s page in three blocks, its groups two columns on a computer and one on a phone: what its root may set (the count, then the eleven sections in four groups, “Admin” on the ones ticked while not all eleven are), the operator’s own rows, and the delete last in red',
+          vi: 'Trang của một công ty có ba khối, các nhóm xếp hai cột trên máy tính và một cột trên điện thoại: những gì tài khoản quản trị được phép cài đặt (số lượng, rồi mười một mục trong bốn nhóm, mục nào được phép thì có nhãn “Quản trị” khi chưa đủ cả mười một), các mục riêng của quản trị viên, và mục xóa ở cuối màu đỏ',
         },
         question:
           'Does it read as one list, what the root may set first, then the operator’s own rows, with the delete last and in red?',
@@ -1186,7 +1186,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s Branding, set from credo’s console on its root’s own page: its name, colour, layout and pictures, with the preview',
-          vi: 'Thương hiệu của một công ty, đặt từ bảng điều khiển của Credo trên chính trang của tài khoản root: tên, màu, bố cục và hình ảnh, cùng bản xem trước',
+          vi: 'Thương hiệu của một công ty, đặt từ bảng điều khiển của Credo trên chính trang của tài khoản quản trị: tên, màu, bố cục và hình ảnh, cùng bản xem trước',
         },
         question: 'Would you know this is that company’s own Branding, saved in its root’s place?',
       },
@@ -1201,7 +1201,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s languages and its default, set as its root would',
-          vi: 'Ngôn ngữ và ngôn ngữ mặc định của một công ty, đặt như tài khoản root',
+          vi: 'Ngôn ngữ và ngôn ngữ mặc định của một công ty, đặt như tài khoản quản trị',
         },
         question: 'Would you know these are the company’s own languages?',
       },
@@ -1216,7 +1216,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s departments and positions with the people in each, its custom fields and numbering, set as its root would',
-          vi: 'Phòng ban và vị trí của một công ty cùng số người ở mỗi nơi, trường tùy chỉnh và cách đánh mã, đặt như tài khoản root',
+          vi: 'Phòng ban và vị trí của một công ty cùng số người ở mỗi nơi, trường tùy chỉnh và cách đánh mã, đặt như tài khoản quản trị',
         },
         question: 'Would you see where the company’s people work before changing a department?',
       },
@@ -1231,7 +1231,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Which of its eleven Settings sections a company’s root may set, in the same four groups as the company’s page (two columns on a computer, one on a phone), each ticked or not; credo sees them all',
-          vi: 'Mười một mục trong Cài đặt mà tài khoản root của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty (hai cột trên máy tính, một cột trên điện thoại), mỗi mục có chọn hoặc không; Credo thấy tất cả',
+          vi: 'Mười một mục trong Cài đặt mà tài khoản quản trị của công ty được phép cài đặt, trong cùng bốn nhóm như trang của công ty (hai cột trên máy tính, một cột trên điện thoại), mỗi mục có chọn hoặc không; Credo thấy tất cả',
         },
         question: 'Would you know unticking a group hides it from the company and not from credo?',
       },
@@ -1250,7 +1250,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s department opened on credo’s page: every right a tick in its feature’s box, ticked as its root would tick them',
-          vi: 'Một phòng ban của công ty được mở trên trang của Credo: mỗi quyền của công ty là một ô tick trong khung của tính năng, được chọn như tài khoản root sẽ chọn',
+          vi: 'Một phòng ban của công ty được mở trên trang của Credo: mỗi quyền của công ty là một ô tick trong khung của tính năng, được chọn như tài khoản quản trị sẽ chọn',
         },
         question: 'Is it clear these are the company’s ticks, set in its root’s place?',
       },
@@ -1354,7 +1354,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s statuses and rules, set from credo’s console in its root’s place: each status with its key beside its word',
-          vi: 'Trạng thái và quy tắc của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản root: mỗi trạng thái kèm mã của nó cạnh tên',
+          vi: 'Trạng thái và quy tắc của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: mỗi trạng thái kèm mã của nó cạnh tên',
         },
         question:
           'Would you know these are that company’s own statuses, saved in its root’s place?',
@@ -1370,7 +1370,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s own customer fields, set from credo’s console in its root’s place: the form its root sees',
-          vi: 'Trường tùy chỉnh của khách hàng một công ty, đặt từ bảng điều khiển của Credo thay tài khoản root: cùng biểu mẫu mà tài khoản root thấy',
+          vi: 'Trường tùy chỉnh của khách hàng một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: cùng biểu mẫu mà tài khoản quản trị thấy',
         },
         question:
           'Would you know this is the form the company’s root sees, saved in the root’s place?',
@@ -1386,7 +1386,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A company’s order codes, set from credo’s console in its root’s place: the form its root sees, with the first code of the day under it',
-          vi: 'Mã đơn hàng của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản root: cùng biểu mẫu mà tài khoản root thấy, bên dưới là mã đầu tiên trong ngày',
+          vi: 'Mã đơn hàng của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: cùng biểu mẫu mà tài khoản quản trị thấy, bên dưới là mã đầu tiên trong ngày',
         },
         question: 'Would you know what the next order’s code of this company looks like?',
       },
@@ -1986,7 +1986,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'A person the root gave an email signs in by it, in the box where others type their code',
-          vi: 'Người được tài khoản root cấp email đăng nhập bằng email đó, ở ô mà người khác gõ mã của họ',
+          vi: 'Người được tài khoản quản trị cấp email đăng nhập bằng email đó, ở ô mà người khác gõ mã của họ',
         },
         question:
           'Would a person whose root gave them an email sign in by it here, in the box where others type their code?',
@@ -2092,7 +2092,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'The root on a person’s page: the passkeys they hold, and when to remove them all',
-          vi: 'Tài khoản root xem trang của một người: số khóa truy cập họ có, và khi nào nên gỡ hết',
+          vi: 'Tài khoản quản trị xem trang của một người: số khóa truy cập họ có, và khi nào nên gỡ hết',
         },
         question:
           'Would the root see that this person holds passkeys, and how to remove them for a lost phone?',
@@ -2359,7 +2359,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Adding a person without a sign-in, which the root gives',
-          vi: 'Thêm một người chưa có đăng nhập, do tài khoản root cấp',
+          vi: 'Thêm một người chưa có đăng nhập, do tài khoản quản trị cấp',
         },
         question: 'Is it clear who gives the sign-in?',
       },
@@ -3275,7 +3275,7 @@ export const WALKS: Walk[] = [
         },
         sentence: {
           en: 'Signed in by the code, then my deliveries from the menu: the driver’s deliveries in tabs by status with their counts, the waiting tab open first, grouped by how soon',
-          vi: 'Đăng nhập bằng mã rồi vào đơn giao của tôi từ menu: các đơn giao của tài xế chia thẻ theo trạng thái kèm số lượng, thẻ đơn đang chờ mở trước, chia nhóm theo ngày giao',
+          vi: 'Đăng nhập bằng mã rồi vào đơn giao của tôi từ menu: các phiếu giao của tài xế chia thẻ theo trạng thái kèm số lượng, thẻ đơn đang chờ mở trước, chia nhóm theo ngày giao',
         },
         question: 'Would the driver know what to deliver today, and where?',
       },
@@ -3504,7 +3504,7 @@ export const WALKS: Walk[] = [
     part: 'setup',
     title: {
       en: 'Set a client’s root password anew',
-      vi: 'Đặt lại mật khẩu tài khoản root của công ty',
+      vi: 'Đặt lại mật khẩu tài khoản quản trị của công ty',
     },
     screens: [
       {

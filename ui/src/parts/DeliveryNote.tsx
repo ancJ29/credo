@@ -81,7 +81,7 @@ export function NoteHead({
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
         <div className={classes.grow}>
-          <TitleRow title={t('orders.requestHead', { number: request.number })} level="page" />
+          <TitleRow title={t('orders.requestTitle', { number: request.number })} level="page" />
         </div>
         <ActionMenu label={t('orders.requestActs')} acts={menu} />
       </Group>

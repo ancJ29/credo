@@ -8,7 +8,7 @@ import { SettingsSection } from '../components/molecules/SettingsSection';
 import { WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
-/** The languages in use, each with its line (the default one cannot be turned off, and says why), and the default among those in use. */
+/** The languages in use, the default one ticked and greyed (it cannot be turned off), and the default among those in use. */
 export function LanguagesPage({ draft, change }: GroupPageProps) {
   const { t } = useTranslation();
   return (
@@ -20,8 +20,6 @@ export function LanguagesPage({ draft, change }: GroupPageProps) {
             label: LANGUAGE_NAMES[language],
             ticked: draft.languages.includes(language),
             disabled: language === draft.defaultLanguage,
-            description:
-              language === draft.defaultLanguage ? t('settings.languageDefaultLine') : undefined,
           }))}
           onChange={(key, ticked) =>
             change({

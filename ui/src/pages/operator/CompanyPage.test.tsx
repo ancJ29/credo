@@ -240,11 +240,11 @@ describe('one company’s settings, for the operator', () => {
     );
   });
 
-  it('draws the delete last, in the danger tone, with its line', async () => {
+  it('draws the delete last, in the danger tone, with no line under it', async () => {
     open();
 
     const remove = await row(words.operator.deleteCompany);
-    expect(remove.textContent).toContain(words.operator.deletePurpose);
+    expect(remove.textContent).toBe(words.operator.deleteCompany);
     expect(remove.className).toContain('danger');
     const links = screen.getAllByRole('link').filter((link) => link.className.includes('row'));
     expect(links.at(-1)).toBe(remove);
