@@ -644,8 +644,10 @@ copy, and every act on them answers 404.
 `copyRoute`) for `staff`, `customers` and `products`: the call is signed in, a version that is no
 version is a 400, and a version equal to the one the records stand at now is answered
 `{ changed: false }` without the data being read. No right is asked: each list is one record
-(`bff/src/records/whole.ts`), the same for everybody of the company, and the app draws what each person
-may see (`ui/src/sees.ts`). The customers' and the products' are sent as they are stored, and their
+(`bff/src/records/whole.ts`), and every person of the company is sent the same records; the app draws what
+each may see (`ui/src/sees.ts`), and what a right keeps from a person is taken off on the way out
+(`bff/src/app.ts`): prices, and the colleagues' personal items (`shared/src/personal.ts`), each under a
+version that says so. The customers' and the products' are sent as they are stored, and their
 version is the record's tag (`versionOfList`). The staff's is put together, from their list, the sign-ins
 (who can sign in) and the setup's three records, so its version is those five tags side by side, the
 list's first, then the BFF's build (`bff/src/records/copies.ts`'s `copyNow`). The UI's side is in

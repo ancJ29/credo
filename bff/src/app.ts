@@ -8,6 +8,7 @@ import {
   DEVICE_HEADER,
   HOME_BOX,
   layersOf,
+  personalSentTo,
   priceSightOf,
   recordKeys,
   resolvePermissions,
@@ -16,6 +17,7 @@ import {
   storedClientSchema,
   type StoredUser,
   withheldFrom,
+  withoutPersonal,
 } from '@credo/shared';
 import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
 import { type Declared, type Entry, LOST_ENTRY_MESSAGES } from './audit';
@@ -429,12 +431,16 @@ export function buildApp({
     operatorSignedIn: operatorSessions.operatorSignedIn,
   });
 
-  // What every answer to a person holds of money is the person's own to be sent: a record that carries a price,
-  // an amount or a total loses them on the way out for who holds no right to them, whatever route answers
-  // (a copy, a write's answer, a conflict's current record). A person who sees prices is sent the answer itself.
-  app.addHook('preSerialization', async (request, _reply, payload) =>
-    request.who ? withheldFrom(payload, priceSightOf(request.who)) : payload,
-  );
+  // What every answer to a person holds of money and of a colleague is the person's own to be sent: a record
+  // that carries a price, an amount or a total loses them on the way out for who holds no right to them, and a
+  // person's record its personal items for who may not see them, whatever route answers (a copy, a write's
+  // answer, a conflict's current record). A person who holds both rights is sent the answer itself.
+  app.addHook('preSerialization', async (request, _reply, payload) => {
+    const { who } = request;
+    return who
+      ? withoutPersonal(withheldFrom(payload, priceSightOf(who)), personalSentTo(who))
+      : payload;
+  });
 
   registerConfigRoutes(app);
   registerManifestRoute(app, { readConfig, tenantOfCode });

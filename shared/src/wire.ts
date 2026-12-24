@@ -359,7 +359,8 @@ export const STAFF_COPY_TAGS = 5;
 /** A copy's version, compared with another and never worked out: a list's is the tag its record is at
  * in the store. The staff's copy is put together, so its version is the tags and the versions of what it
  * is made from side by side, the list's first and a part not there leaving its place empty, then the
- * back end's build: `<tag>.<tag>.….<build>`. */
+ * back end's build: `<tag>.<tag>.….<build>`, and after it, for a person who is not sent the personal
+ * items, their mark (`PERSONAL_MARK`). */
 const copyVersionSchema = tagSchema
   .or(
     // A list made for a person who is not sent every price or the copy itself: its tag, the sight's letter
@@ -370,7 +371,9 @@ const copyVersionSchema = tagSchema
     z
       .string()
       .regex(
-        new RegExp(`^(?:(?:${ULID.source.slice(1, -1)})?\\.){${STAFF_COPY_TAGS}}[\\w-]{1,64}$`),
+        new RegExp(
+          `^(?:(?:${ULID.source.slice(1, -1)})?\\.){${STAFF_COPY_TAGS}}[\\w-]{1,64}(?:\\.p)?$`,
+        ),
         'a version',
       ),
   );

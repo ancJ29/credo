@@ -3325,7 +3325,7 @@ describe('the fake’s short name and personal information', () => {
   const as = (who: (typeof DEMO_EMPLOYEES)[number] | undefined) =>
     fake('', { client: `fake.session.${who?.id}` });
 
-  it('sends everybody the same person, whole, whatever their rights', async () => {
+  it('sends a person whole to who may see personal items, and without them to who may not', async () => {
     const api = fake();
     const sent = await personOf(api, tung?.id ?? '');
     expect(sent.employee.shortName).toBe('Tùng');
@@ -3337,9 +3337,10 @@ describe('the fake’s short name and personal information', () => {
     const office = await api.signIn('EMP-0001', 'pw');
     expect(office.user.permissions['staff.canSeePersonal']).toBe(true);
 
-    // Châu is in the warehouse, without the right: her app holds the same copy and draws less of it
+    // Châu is in the warehouse, without the right: her device is sent him without them
     const warehouse = await personOf(as(chau), tung?.id ?? '');
-    expect(warehouse.employee).toEqual(sent.employee);
+    const { personal: _personal, ...bare } = sent.employee;
+    expect(warehouse.employee).toEqual(bare);
   });
 
   it('refuses a save or an add carrying `personal` from who lacks the right, 403, and a save without it keeps what is stored', async () => {
@@ -7295,7 +7296,7 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     expect(saved.doc.setup.extra).toEqual({ note: 'kept' });
   });
 
-  it('gives a person added with no department every right but payments, and a place in the drivers’ list', async () => {
+  it('gives a person added with no department every right but payments and personal items, and a place in the drivers’ list', async () => {
     const api = fresh();
     const added = await api.addEmployee({ name: 'Tuấn', extra: {} });
     if (added.kind !== 'added') throw new Error('not added');
@@ -7303,6 +7304,7 @@ describe('The fake keeps a company’s layer as the BFF does', () => {
     const session = await api.signIn(added.reply.employee.signIn.name, added.reply.password ?? '');
     expect(session.user.permissions['deliveries.canDeliver']).toBe(true);
     expect(session.user.permissions['payments.canEdit']).toBe(false);
+    expect(session.user.permissions['staff.canSeePersonal']).toBe(false);
     expect((await driversIn(api)).map(({ name }) => name)).toContain('Tuấn');
   });
 });

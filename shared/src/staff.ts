@@ -14,7 +14,7 @@ import {
   NO_FIELDS,
 } from './fields';
 import { idSchema } from './ids';
-import { PERMISSIONS, permissionLayerSchema } from './permissions';
+import { type PermissionId, PERMISSIONS, permissionLayerSchema } from './permissions';
 import { emailSchema, nameSchema } from './records';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
@@ -339,14 +339,17 @@ export type StaffSetup = z.infer<typeof staffSetupSchema>;
 export const storedStaffSetupSchema = staffSetupSchema.omit({ fields: true });
 export type StoredStaffSetup = z.infer<typeof storedStaffSetupSchema>;
 
+/** The rights a new company's layer leaves off, until the owner gives them. */
+const NOT_AT_START: readonly PermissionId[] = ['payments.canEdit', 'staff.canSeePersonal'];
+
 /** A new company's setup: no department, no position, and the layer every person has with every right
- * ticked but `payments.canEdit`, so a person given no department can do all but the owner's own acts
- * and record or cancel payments, until the owner gives that. */
+ * ticked but those of `NOT_AT_START`, so a person given no department can do all but the owner's own
+ * acts, record or cancel payments and see the colleagues' personal items, until the owner gives those. */
 export function baseSetup(): StoredStaffSetup {
   return {
     departments: [],
     positions: [],
-    base: Object.fromEntries(PERMISSIONS.map((right) => [right, right !== 'payments.canEdit'])),
+    base: Object.fromEntries(PERMISSIONS.map((right) => [right, !NOT_AT_START.includes(right)])),
     extra: {},
   };
 }

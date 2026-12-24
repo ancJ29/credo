@@ -46,10 +46,17 @@ const ticksEverything = (base: Record<string, boolean | undefined>) =>
     (right) => base[right] === true || (LATER_RIGHTS.includes(right) && base[right] === undefined),
   );
 
-/** Whether a company's common rights (Quyền chung) are still a starting layer, the earlier one (every right) or the one a
- * company is made with now (`baseSetup`); the settings page stores a layer as its ticked rights alone. */
-const isStartingLayer = (base: Record<string, boolean | undefined>) =>
-  ticksEverything(base) || sameLayer(base, baseSetup().base!);
+/** Whether a company's common rights (Quyền chung) are still a starting layer: an earlier one (every right; from
+ * 2026-12-23, every right but recording payments) or the one a company is made with now (`baseSetup`); the settings
+ * page stores a layer as its ticked rights alone. */
+const isStartingLayer = (base: Record<string, boolean | undefined>) => {
+  const now = baseSetup().base!;
+  return (
+    ticksEverything(base) ||
+    sameLayer(base, now) ||
+    sameLayer(base, { ...now, 'staff.canSeePersonal': true })
+  );
+};
 
 /**
  * The staff area of `pnpm seed`: adds the kind's departments, positions and people to the company

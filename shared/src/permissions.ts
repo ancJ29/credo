@@ -12,8 +12,8 @@ import { z } from 'zod';
  * cancels a request;
  * `deliveries.canDeliver` marks a person the office may name as a request's driver;
  * `prices.canView` sees prices, amounts and totals (the sum a delivery collects is drawn to a driver and the office besides);
- * `payments.canEdit` records and cancels the payments taken against an order; the one right a new company's layer leaves off
- * (`baseSetup`), until the owner gives it; the root always may. */
+ * `payments.canEdit` records and cancels the payments taken against an order; the root always may. A new company's
+ * layer leaves it and `staff.canSeePersonal` off (`baseSetup`), until the owner gives them. */
 export const PERMISSIONS = [
   'staff.canView',
   'staff.canCreate',

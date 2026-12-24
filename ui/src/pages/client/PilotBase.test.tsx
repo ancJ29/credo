@@ -56,6 +56,7 @@ describe('a new company adds a person by the name alone, on a phone', () => {
     expect(setup.departments).toEqual([]);
     expect(setup.positions).toEqual([]);
     expect(Object.entries(setup.base ?? {}).filter(([, on]) => !on)).toEqual([
+      ['staff.canSeePersonal', false],
       ['payments.canEdit', false],
     ]);
     expect(setup.extra).toEqual({});

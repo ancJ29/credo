@@ -159,11 +159,14 @@ describe('The staff copy is the setup and every person in one answer, or "no cha
     }
   });
 
-  it('is one answer under one version for everybody of the company, whatever they may do, and a 401 to no one signed in', async () => {
+  it('is one answer under one version for everybody who may see personal items, the same people under a marked one for who may not, and a 401 to no one signed in', async () => {
     const t = await staffTenant(cs);
     await added(t.rootCall, { name: 'One' });
     const plain = await t.staff('PLAIN');
-    expect(await whole(plain.call)).toEqual(await whole(t.rootCall));
+    const seeing = await t.staff('SEEING', { own: { 'staff.canSeePersonal': true } });
+    const root = await whole(t.rootCall);
+    expect(await whole(seeing.call)).toEqual(root);
+    expect(await whole(plain.call)).toEqual({ ...root, version: `${root.version}.p` });
     expect((await t.as('nobody').get(ROUTE)).statusCode).toBe(401);
   });
 

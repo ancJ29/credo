@@ -7,6 +7,9 @@ import {
   WITHHELD_DATA,
   withheldFrom,
   withheldVersion,
+  personalSentTo,
+  personalVersion,
+  withoutPersonal,
   confirmOptionsRequestSchema,
   foldGoods,
   holdsOfProduct,
@@ -1101,10 +1104,19 @@ export function createFakeApi({
     return handle ? priceSightOf(signedInUser(handle)) : 'prices';
   };
 
+  /** Whether the signed-in person is sent the personal items of the company's people. */
+  const personalNow = () => {
+    const handle = device.authId();
+    return handle ? personalSentTo(signedInUser(handle)) : true;
+  };
+  /** An answer as the BFF sends it to the person signed in. */
+  const asSentNow = <T>(value: T) => withoutPersonal(withheldFrom(value, sightOf()), personalNow());
+
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. What it answers
-   * is what the BFF sends the person: the money their sight does not hold is taken off, in a
-   * copy, a write's answer and a conflict's current record alike. */
+   * is what the BFF sends the person: the money their sight does not hold, and a person's personal items
+   * where they may not see them, are taken off, in a copy, a write's answer and a conflict's current record
+   * alike. */
   async function call<T>(
     name: string,
     answer: () => T | Promise<T>,
@@ -1119,12 +1131,12 @@ export function createFakeApi({
       pending = null;
       // Nothing answers: the request failed, or the edge's own error came back.
       if (status === SILENT) throw new ApiError(null);
-      if (status === 409 && onConflict) return withheldFrom(await onConflict(), sightOf());
-      if (status === 403 && onForbidden) return withheldFrom(await onForbidden(), sightOf());
+      if (status === 409 && onConflict) return asSentNow(await onConflict());
+      if (status === 403 && onForbidden) return asSentNow(await onForbidden());
       // The fake's BFF answered, in its own error shape.
       throw new ApiError(status, true);
     }
-    return withheldFrom(await answer(), sightOf());
+    return asSentNow(await answer());
   }
 
   /** A copy of a list that holds money, as the BFF sends it: asked for by the tag the device's version names where
@@ -2064,11 +2076,11 @@ export function createFakeApi({
     return found;
   };
   /** Whether the signed-in person may change personal information: the root, or a holder of the right. */
-  const sees = () => isRoot() || can(signedInUser(device.authId()!), 'staff.canSeePersonal');
+  const sees = personalNow;
   /** A person as an answer says them: the owner's says so, and no other's does. */
   const asOwner = (found: Employee): Employee =>
     ownerOn && found.id === OWNER_ID ? { ...found, owner: true } : found;
-  /** A person as everybody of the company is sent them: whole, the app drawing what each may see. */
+  /** A person as an answer holds them before what the one asking may not see is taken off (`call`). */
   const docOf = (found: Employee): EmployeeDoc => ({
     employee: structuredClone(asOwner(found)),
     version: staff.at(found.id)!.v,
@@ -3068,9 +3080,10 @@ export function createFakeApi({
         const handle = device.authId();
         if (!handle) throw signedOut();
         const people = await staffNow();
+        const toldPeople = { ...people, version: personalVersion(people.version, personalNow()) };
         const now = (name: CopyName) => {
           const { kind, day } = copyPartsOf(name);
-          if (kind === 'staff') return people;
+          if (kind === 'staff') return toldPeople;
           if (kind === 'list-fields') return listFields.copy('');
           if (day === undefined) return { customers, products, stock }[kind].copy('');
           const lists = { orders: ordersAt, deliveries: dayAt, 'closed-days': closedAt };
@@ -3095,7 +3108,8 @@ export function createFakeApi({
 
     staffCopy: (held) =>
       call('staffCopy', async () => {
-        const { version, data } = await staffNow();
+        const { version: now, data } = await staffNow();
+        const version = personalVersion(now, personalNow());
         return held === version
           ? { changed: false as const, version }
           : { changed: true as const, version, data };

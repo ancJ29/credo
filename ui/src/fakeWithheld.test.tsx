@@ -152,4 +152,68 @@ describe('the fake Api sends the money its person’s sight holds, as the back e
       whole.version,
     );
   });
+
+  it('sends the staff’s personal items to the root and to who may see them, and to a driver none, their own among them, under a version that says so', async () => {
+    const { api, as } = shop('fake.root');
+    const whole = await api.staffCopy('');
+    if (!whole.changed) throw new Error('whole');
+    expect(JSON.stringify(whole.data)).toContain('000100000002');
+    as(office);
+    expect(await api.staffCopy(whole.version)).toEqual({ changed: false, version: whole.version });
+
+    as(driver);
+    const bare = await api.staffCopy('');
+    if (!bare.changed) throw new Error('whole');
+    expect(bare.version).toBe(`${whole.version}.p`);
+    expect(JSON.stringify(bare.data.people)).not.toContain('"personal"');
+    expect(bare.data.people.map(({ employee }) => employee.id)).toEqual(
+      whole.data.people.map(({ employee }) => employee.id),
+    );
+    expect(await api.staffCopy(bare.version)).toEqual({ changed: false, version: bare.version });
+    expect(await api.staffCopy(whole.version)).toMatchObject({
+      changed: true,
+      version: bare.version,
+    });
+    const asked = (await api.checkCopies({ staff: '' })).moved['staff'];
+    expect(asked?.version).toBe(bare.version);
+    expect(JSON.stringify(asked?.data)).not.toContain('000100000002');
+    expect((await api.checkCopies({ staff: bare.version })).moved).toEqual({});
+
+    // the right given brings the copy whole at the next ask
+    as(office);
+    expect((await api.checkCopies({ staff: bare.version })).moved['staff']?.version).toBe(
+      whole.version,
+    );
+  });
+
+  it('answers a write of who may not see them, and a conflict, without the items, keeps every stored one, and refuses a body that names one', async () => {
+    const { api, as } = shop('fake.root');
+    const clerk = warehouse.slice('fake.session.'.length);
+    const target = DEMO_EMPLOYEES.find((one) => one.personal?.idCard !== undefined)!;
+    const own = await personOf(api, clerk);
+    await api.saveEmployee(clerk, {
+      version: own.version,
+      name: own.employee.name,
+      extra: own.employee.extra,
+      permissions: { 'staff.canView': true, 'staff.canEdit': true },
+    });
+    const stored = (await personOf(api, target.id)).employee.personal;
+    expect(stored).toBeDefined();
+
+    as(warehouse);
+    const held = await personOf(api, target.id);
+    expect(held.employee).not.toHaveProperty('personal');
+    const send = { version: held.version, name: 'Tên mới', extra: held.employee.extra };
+    const saved = await api.saveEmployee(target.id, send);
+    if (saved.kind !== 'saved') throw new Error('saved');
+    expect(saved.doc.employee).not.toHaveProperty('personal');
+    const late = await api.saveEmployee(target.id, { ...send, name: 'Tên khác' });
+    if (late.kind !== 'conflict') throw new Error('conflict');
+    expect(late.current.employee.name).toBe('Tên mới');
+    expect(late.current.employee).not.toHaveProperty('personal');
+    expect(await status(api.saveEmployee(target.id, { ...send, personal: {} }))).toBe(403);
+
+    as(office);
+    expect((await personOf(api, target.id)).employee.personal).toEqual(stored);
+  });
 });

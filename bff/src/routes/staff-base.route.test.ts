@@ -34,8 +34,8 @@ const unit = (name: string, permissions: PermissionLayer = {}) => ({
   extra: {},
 });
 
-/** What `baseSetup` stores: every right ticked but recording payments. */
-const STARTING = { ...ALL, 'payments.canEdit': false };
+/** What `baseSetup` stores: every right ticked but recording payments and seeing personal items. */
+const STARTING = { ...ALL, 'payments.canEdit': false, 'staff.canSeePersonal': false };
 
 /** A company made as the operator makes one: the starting layer stored, no department. */
 async function newCompany() {
@@ -81,7 +81,7 @@ describe('A company that exists holds no layer and everybody keeps the rights th
   });
 });
 
-describe('A new company has the layer, and a person in no department holds every right but payments and the owner’s acts', () => {
+describe('A new company has the layer, and a person in no department holds every right but payments, personal items and the owner’s acts', () => {
   it('is stored whole, a field of the setup, and served as it is', async () => {
     const t = await newCompany();
     expect(await storedRaw(t)).toMatchObject({ base: STARTING, extra: {} });
@@ -92,7 +92,7 @@ describe('A new company has the layer, and a person in no department holds every
     expect(read.setup.positions).toEqual([]);
   });
 
-  it('gives a person added by name alone every right but payments, a place in the drivers’ list, and none of the owner’s acts', async () => {
+  it('gives a person added by name alone every right but payments and personal items, a place in the drivers’ list, and none of the owner’s acts', async () => {
     const t = await newCompany();
     const reply = await added(t.rootCall, { code: 'TUAN' });
     expect(reply.employee.employee.department).toBeNull();
