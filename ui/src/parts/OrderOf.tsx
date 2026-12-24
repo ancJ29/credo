@@ -6,6 +6,7 @@ import {
   statusTurn,
   dayCopy,
   orderDayOf,
+  phoneShown,
   type EmployeeDoc,
   type Language,
   type OrderDoc,
@@ -153,7 +154,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       },
       { replace: true },
     );
-  // A draft opens editing where the address's state says so (the quick view's "Sửa"); from 768 its form is open anyway.
+  // A draft opens editing where the address's state says so (the quick view's "Sửa đơn"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
   // An add pressed again that met its earlier press opened this page: said until the order is saved here.
@@ -282,7 +283,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const edit: EditAct | undefined = drafting
     ? {
         editing,
-        edit: t('person.edit'),
+        // the draft's edit reads as the correction of a confirmed order does
+        edit: t('orders.correct'),
         stop: t('person.stopEdit'),
         onEdit: () => record.edit(true),
       }
@@ -413,7 +415,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   name: doc.record.customer.name,
                   to: customerPathFor(page.user, doc.record.customer),
                   reach: [
-                    textIn(doc.record.customer.extra['phone']),
+                    phoneShown(textIn(doc.record.customer.extra['phone'])),
                     textIn(doc.record.customer.extra['address']),
                   ]
                     .filter((one) => one !== '')
@@ -520,8 +522,15 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 pressed={askedCorrect}
               />
             )}
+            {/* quiet: the box's calendar opens at a press, never by the window's own focus */}
             {mayMoveDay && movingDay && (
-              <Dialog opened sheet onClose={() => setMovingDay(false)} title={t('orders.moveDay')}>
+              <Dialog
+                opened
+                sheet
+                quiet
+                onClose={() => setMovingDay(false)}
+                title={t('orders.moveDay')}
+              >
                 <DeliveryDayMove page={page} doc={copy.live!} />
               </Dialog>
             )}

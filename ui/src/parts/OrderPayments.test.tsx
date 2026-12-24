@@ -122,7 +122,6 @@ describe('an order’s payment section', () => {
       screen.getByText(
         words.payments.summary
           .replace('{{paid}}', money(500_000))
-          .replace('{{total}}', money(TOTAL))
           .replace('{{left}}', money(500_000)),
       ),
     ).toBeTruthy();
@@ -163,9 +162,10 @@ describe('an order’s payment section', () => {
     expect(screen.queryByRole('button', { name: words.payments.record })).toBeNull();
   });
 
-  it('says none taken yet, and draws nothing for a draft with no payment or for whoever sees no prices', () => {
+  it('says what is left alone while nothing is taken, and draws nothing for a draft with no payment or for whoever sees no prices', () => {
     drawn(orderOf());
-    expect(screen.getByText(words.payments.none)).toBeTruthy();
+    expect(screen.getByText(words.payments.left.replace('{{left}}', money(TOTAL)))).toBeTruthy();
+    expect(screen.queryByTestId('payment')).toBeNull();
     document.body.innerHTML = '';
 
     const draft = drawn(orderOf({ state: 'draft' }));

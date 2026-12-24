@@ -57,7 +57,7 @@ describe('a draft that names a product deleted since', () => {
       if (width === 'phone') {
         // the phone's draft is read first: its edit is in the ⋯ menu
         await user.click(await screen.findByRole('button', { name: vi.person.moreActs }));
-        await user.click(await screen.findByRole('button', { name: vi.person.edit }));
+        await user.click(await screen.findByRole('button', { name: vi.orders.correct }));
       }
 
       const note = await screen.findByText(vi.orders.productGone.replace('{{code}}', gone.code));

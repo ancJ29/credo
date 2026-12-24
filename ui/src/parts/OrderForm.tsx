@@ -58,10 +58,11 @@ import { textIn } from '../listSheet';
 import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
+import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
 import { useConfirmsAlone } from './OrderSteps';
-import { ICON_SIZES, TYPE, WIDTHS } from '../design-system/tokens';
+import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
 import { MapBox, mapUrlTyped } from './MapBox';
@@ -120,6 +121,7 @@ function FormFields({
   const language = i18n.language as Language;
   const money = useMoney();
   const phone = usePhone();
+  const wide = useMatches(null, WIDE_QUERY);
   const headings = useLineHeadings();
   // Without the right to see prices the form draws none; the lines keep the prices they hold.
   const prices = seesPrices(page.user);
@@ -452,6 +454,8 @@ function FormFields({
         <RecordLines
           headings={headings}
           lines={rows}
+          // below 1200 the card is narrower than the table with its unit's column
+          unitUnder={!wide}
           prices={
             prices &&
             // While prices are required the column is drawn, so that a line with no price can say so.

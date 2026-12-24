@@ -251,4 +251,33 @@ describe('RecordLines', () => {
     expect(screen.queryByText('Total')).toBeNull();
     expect(within(rows[0]).getByText('12 box × 40,000 VND')).toBeDefined();
   });
+
+  it.each([
+    ['with prices', true, ['Product', 'Price', 'Quantity', 'Amount', ''], 'Total'],
+    ['without prices', false, ['Product', 'Quantity', ''], 'Total'],
+  ])(
+    'with the unit under the name, %s: no unit column, no least width, the total under its columns',
+    (_, prices, headed, label) => {
+      atWidth('rows');
+      draw(
+        <RecordLines
+          headings={headings}
+          lines={edited(() => {})}
+          total={total}
+          prices={prices}
+          unitUnder
+        />,
+      );
+
+      expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(headed);
+      const [first, , foot] = screen.getAllByRole('row').slice(1);
+      expect(within(first).getAllByRole('cell')[0].textContent).toBe('Sticky ricebox');
+      const cells = within(foot)
+        .getAllByRole('cell')
+        .map((one) => one.textContent);
+      expect(cells).toHaveLength(headed.length);
+      expect(cells.indexOf(label)).toBe(prices ? 2 : 0);
+      expect(cells[cells.indexOf(label) + 1]).toBe(total.amount);
+    },
+  );
 });

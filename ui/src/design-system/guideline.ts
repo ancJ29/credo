@@ -1819,6 +1819,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Whether the total row is drawn; false leaves it out where the sum is not for this person to see (default: drawn).',
         },
+        {
+          prop: 'unitUnder',
+          is: 'content',
+          line: 'For a card narrower than the table: the unit under the name in place of its column, and the table at the card’s width (default: a column of its own).',
+        },
       ],
       decides: [
         {
@@ -1850,6 +1855,10 @@ export const GUIDELINE: {
         {
           name: 'In a narrow panel',
           line: 'From 768, the goods as the phone’s ruled list in a panel `WIDTHS.sheet` wide, the total last.',
+        },
+        {
+          name: 'Being edited, in a narrow card',
+          line: 'The goods being edited as a table below 1200, the unit under the name, every removal whole.',
         },
       ],
       serves: 'A screen picks parts, never a style',

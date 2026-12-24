@@ -101,7 +101,7 @@ describe('an order’s page', () => {
     await user.click(
       within(await screen.findByRole('dialog', { name: words.person.moreActs })).getByRole(
         'button',
-        { name: words.person.edit },
+        { name: words.orders.correct },
       ),
     );
     // the title row's own “Hủy” is the first of the page’s: the take-away of the order is the last

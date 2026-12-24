@@ -86,7 +86,7 @@ describe('the orders’ quick view', () => {
     expect((await sheetOf(parted)).getAllByText(/\b2,5\b/).length).toBeGreaterThan(0);
   });
 
-  it('heads with the status, “Gấp” and the payment state, then the day and the total; its customer part starts with the name and phone and ends with the code', async () => {
+  it('heads with the status, “Gấp” and the payment state, then the day and the total; its customer part, with no name of its own, starts with the phone and ends with the code', async () => {
     if (!unsent) throw new Error('no such order in the data set');
     const urgent = { ...unsent, urgent: true as const };
     openApp('/orders', { as: LAN, language: 'vi', override: listing(urgent) });
@@ -103,8 +103,9 @@ describe('the orders’ quick view', () => {
       (await screen.findByRole('dialog', { name: orderTitle(urgent.number) })).textContent ?? '';
     const part = text.slice(text.indexOf(words.orders.customer));
     const at = (label: string) => part.indexOf(label);
-    expect(at(words.lists.columns.name)).toBeGreaterThan(-1);
-    expect(at(words.lists.columns.name)).toBeLessThan(at(words.lists.columns.phone));
+    // the head's line names the customer already
+    expect(at(words.lists.columns.name)).toBe(-1);
+    expect(at(words.lists.columns.phone)).toBeGreaterThan(-1);
     expect(at(words.lists.columns.phone)).toBeLessThan(at(words.lists.columns.code));
   });
 
@@ -178,7 +179,7 @@ describe('the orders’ quick view', () => {
     for (const order of orders) {
       await user.click(await numberOf(order));
       const sheet = await sheetOf(order);
-      expect(!!sheet.queryByRole('button', { name: words.person.edit })).toBe(order === draft);
+      expect(!!sheet.queryByRole('button', { name: words.orders.correct })).toBe(order === draft);
       expect(sheet.getByRole('button', { name: words.parts.openPage })).toBeTruthy();
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -192,7 +193,7 @@ describe('the orders’ quick view', () => {
     const sheet = await sheetOf(delivered);
     // a company that sets nothing says it as the legacy app did
     expect(sheet.getByText('Đã giao')).toBeTruthy();
-    expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
+    expect(sheet.queryByRole('button', { name: words.orders.correct })).toBeNull();
   });
 
   it('has no “Sửa” on a draft for one who may only read, the foot still leading to the page', async () => {
@@ -206,7 +207,7 @@ describe('the orders’ quick view', () => {
     await user.click(await numberOf(draft));
 
     const sheet = await sheetOf(draft);
-    expect(sheet.queryByRole('button', { name: words.person.edit })).toBeNull();
+    expect(sheet.queryByRole('button', { name: words.orders.correct })).toBeNull();
     await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
     await onPage();
   });
@@ -222,7 +223,7 @@ describe('the orders’ quick view', () => {
   it('opens a draft’s page from “Sửa”, closing the panel first', async () => {
     openApp('/orders', { as: LAN, language: 'vi', override: listing(draft) });
     await user.click(await numberOf(draft));
-    await user.click((await sheetOf(draft)).getByRole('button', { name: words.person.edit }));
+    await user.click((await sheetOf(draft)).getByRole('button', { name: words.orders.correct }));
 
     expect(await screen.findByRole('button', { name: words.orders.saveDraft })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();

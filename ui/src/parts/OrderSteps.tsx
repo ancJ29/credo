@@ -27,15 +27,12 @@ import {
   usePressActs,
   usePressColours,
   usePressIcons,
-  useStateWord,
   useStatusWords,
 } from '../flow';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { STATUS_COLOUR } from '../components/atoms/StatusBadge';
 import { flowIconNode, ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
-import { StatusNote } from './OrderHead';
 import { type useOutside } from './OrderOutside';
 import { IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
@@ -249,8 +246,6 @@ export function OrderStatusRow({
   const colourOf = usePressColours(page);
   const iconOf = usePressIcons(page);
   const flow = useFlow(page);
-  const words = useStatusWords(page);
-  const stateWord = useStateWord();
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
   const rest = restOf(order);
@@ -350,15 +345,6 @@ export function OrderStatusRow({
   const closeAsk = () => onAsk(null);
   // the confirm made at once says what it left under the row, else the reopen's outcome; the give's dialog says its own, and the cancel's outcome is said under the cancel
   const said = alone ? steps.sending : steps.reopening;
-  // Where no step is left to press, the row says why, in the status's own look: the end of the road (delivered, cancelled, a company's own last step) or a sent order that moves by itself.
-  const note =
-    order.state === 'cancelled'
-      ? t('orders.endNote.cancelled')
-      : order.request !== null && order.state !== 'fulfilled' && !hasNext && !gives
-        ? t('orders.endNote.sent', {
-            word: words.named('order', 'fulfilled') ?? stateWord('fulfilled'),
-          })
-        : undefined;
   const cancelling = take !== undefined && (
     <CancelAsk
       asking={asking === 'cancel'}
@@ -428,14 +414,6 @@ export function OrderStatusRow({
         onDone={onDone}
         onTheirs={onTheirs}
       />
-      {note !== undefined && (
-        <StatusNote
-          colour={words.colourOf('order', order) ?? STATUS_COLOUR[order.state]}
-          icon={words.iconOf('order', order)}
-        >
-          {note}
-        </StatusNote>
-      )}
       {gives && asking === 'give' && !alone && (
         <SendDialog
           page={page}

@@ -1,4 +1,11 @@
-import { type Language, type OrderAct, type OrderAction } from '@credo/shared';
+import {
+  addDays,
+  HISTORY_DAYS,
+  type Language,
+  madeOn,
+  type OrderAct,
+  type OrderAction,
+} from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -141,7 +148,7 @@ function useLines(page: PageProps) {
 }
 
 /** The order's history, read when this is first drawn: the lines newest first, or the failure with a
- * press to read again, or the words for a log that holds nothing. */
+ * press to read again, or the words for a log that holds nothing: none yet, or, for an order older than the log keeps, that it kept none. */
 function Body({ page, id, version }: { page: PageProps; id: string; version: string }) {
   const { t } = useTranslation();
   const linesOf = useLines(page);
@@ -163,8 +170,10 @@ function Body({ page, id, version }: { page: PageProps; id: string; version: str
       </ActionButton>
     );
   }
+  // An order younger than the log keeps has simply none; only an older one's may have run out.
+  const young = (madeOn(id) as string) > addDays(page.today(), -HISTORY_DAYS);
   return loaded.data.lines.length === 0 ? (
-    <Placeholder>{t('history.order.none')}</Placeholder>
+    <Placeholder>{t(young ? 'orders.historyNone' : 'history.order.none')}</Placeholder>
   ) : (
     <ActList acts={linesOf(loaded.data.lines)} />
   );

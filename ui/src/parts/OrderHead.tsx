@@ -3,11 +3,10 @@ import { Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { BackLink } from '../components/atoms/BackLink';
-import { ToneFrame } from '../components/atoms/ToneFrame';
 import { PersonName } from '../components/atoms/PersonName';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { TitleRow } from '../components/molecules/TitleRow';
-import { flowIconNode, WIDE_QUERY } from '../design-system/tokens';
+import { WIDE_QUERY } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
@@ -22,27 +21,6 @@ export const initialsOf = (name: string) =>
     .slice(-2)
     .map((letter) => letter.toUpperCase())
     .join('');
-
-/** The note an order's page says where no step is left to press, in its status's own tint, words and icon. */
-export function StatusNote({
-  colour,
-  icon,
-  children,
-}: {
-  colour: FlowColour;
-  icon?: FlowIcon | undefined;
-  children: string;
-}) {
-  const icons = useIconSizes();
-  return (
-    <ToneFrame tone={colour} className={classes.note} role="note">
-      {icon !== undefined && (
-        <span className={classes.noteIcon}>{flowIconNode(icon, icons.button)}</span>
-      )}
-      <span>{children}</span>
-    </ToneFrame>
-  );
-}
 
 /**
  * An order's head, at every width: its number (22 px, bold, tabular) with the "⋯" menu beside it, under it the status's badge and the day and total, the

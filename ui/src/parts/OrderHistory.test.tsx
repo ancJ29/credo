@@ -1,4 +1,4 @@
-import { newFiledId } from '@credo/shared';
+import { addDays, HISTORY_DAYS, newFiledId } from '@credo/shared';
 import { firstMade } from '../../tests/made';
 import { newId } from '../ids';
 import { driversIn } from '../../tests/staff';
@@ -23,6 +23,8 @@ const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === '
 if (isWalkIn(sent.customer)) throw new Error('a walk-in buyer');
 const sentCustomerId = sent.customer.id;
 const at = `/orders/${sent.id}`;
+/** The day on which the order is as old as the log keeps. */
+const AGED = addDays(sent.day, HISTORY_DAYS);
 const NOW = `${DEMO_TODAY}T09:00:00.000Z`;
 const act = (over: Partial<OrderAct> & Pick<OrderAct, 'id' | 'action'>): OrderAct => ({
   at: NOW,
@@ -385,13 +387,21 @@ describe('the history of an order, on a phone', () => {
     expect(screen.getAllByText(vi.history.byWho)).toHaveLength(1);
   });
 
-  it('says that history is kept 180 days when the answer holds no line', async () => {
+  it('says there is no history yet for an order younger than the log keeps, with no line', async () => {
     openApp(at, { language: 'vi', override: reading([]) });
     await user.click(await fold());
 
-    expect((await screen.findByText(vi.history.order.none)).getAttribute('style')).toContain(
+    expect((await screen.findByText(vi.orders.historyNone)).getAttribute('style')).toContain(
       'italic',
     );
+    expect(screen.queryByText(vi.history.order.none)).toBeNull();
+  });
+
+  it('says that history is kept 180 days for an order made that long ago, with no line', async () => {
+    openApp(at, { language: 'vi', today: AGED, override: reading([]) });
+    await user.click(await fold());
+
+    expect(await screen.findByText(vi.history.order.none)).toBeTruthy();
   });
 
   it('says it could not load, keeps the order readable, and reads again at a press', async () => {

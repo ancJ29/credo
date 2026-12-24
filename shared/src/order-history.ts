@@ -9,6 +9,9 @@ export const ORDER_HISTORY_PAGE = 100;
  * handful of entries, so a source that goes on past this is an error, never a part of the list. */
 export const ORDER_HISTORY_PAGES = 5;
 
+/** How many days the audit service keeps a line of the log (its `RetentionDays`). */
+export const HISTORY_DAYS = 180;
+
 /** The acts an order's history names: the order written, changed, given to a driver (confirmed),
  * given again (sent), cancelled, moved to another of the company's statuses, a customer's return recorded, and its delivery delivered,
  * cancelled, moved to another day or to another status. */

@@ -1,5 +1,5 @@
 import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
-import { addDays, isWalkIn, type OrderDoc } from '@credo/shared';
+import { addDays, isWalkIn, type OrderDoc, phoneShown } from '@credo/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -110,7 +110,7 @@ describe('an order on a phone, read', () => {
     // a company that sets nothing names a confirmed order's first status "Mới"
     expect(head).toContain('Mới');
     expect(head).toContain(sentToday.customer.name);
-    expect(head).toContain(sentToday.customer.extra['phone'] as string);
+    expect(head).toContain(phoneShown(sentToday.customer.extra['phone'] as string));
     expect(head).not.toContain(customerOf(sentToday).code);
   });
 
@@ -164,12 +164,14 @@ describe('an order on a phone, read', () => {
     ).toBeTruthy();
   });
 
-  it('says in its information tab that an unsent order has no request, and has no step', async () => {
+  it('draws no delivery block in the information of a cancelled order that never had a note, and has no step', async () => {
     atWidth('phone');
     openApp(at(cancelled), { as: LAN, language: 'vi' });
     await heading(cancelled.number);
 
-    expect(await within(panel()).findByText(vi.orders.noRequest)).toBeTruthy();
+    expect(await within(panel()).findByText(vi.orders.daysTitle)).toBeTruthy();
+    expect(within(panel()).queryByText(vi.orders.sentTitle)).toBeNull();
+    expect(within(panel()).queryByText(vi.orders.noRequest)).toBeNull();
     // a cancelled order has no step left
     expect(moves()).toEqual([]);
     expect(screen.queryByRole('button', { name: vi.parts.dangerZone })).toBeNull();
@@ -485,7 +487,7 @@ const draftYesterday = DEMO_ORDERS.find(
   (one) => one.day === addDays(DEMO_TODAY, -1) && one.state === 'draft',
 )!;
 /** The edit of a draft is the first act of the ⋯ menu: pressed, the boxes open. */
-const pencil = () => inMenu(vi.person.edit);
+const pencil = () => inMenu(vi.orders.correct);
 
 describe('a draft on a phone', () => {
   it('is read first: the status row with "Mới", the three tabs, the cancel last, the edit in the ⋯ menu, and no box', async () => {
@@ -498,7 +500,7 @@ describe('a draft on a phone', () => {
     expect(cancelIsLast('Hủy')).toBe(true);
     // the phone's menu holds the urgent mark too (the page's other presses have none for it)
     expect(await menu()).toEqual([
-      vi.person.edit,
+      vi.orders.correct,
       vi.orders.urgentOn,
       vi.orders.copy,
       vi.staff.call,
@@ -513,7 +515,7 @@ describe('a draft on a phone', () => {
     openApp(at(draftToday), { language: 'vi', ...MAY_SEE });
     await heading(draftToday.number);
 
-    expect(await menu()).not.toContain(vi.person.edit);
+    expect(await menu()).not.toContain(vi.orders.correct);
   });
 
   it('opens every box behind the edit: the customer, the product with its quantity and add, each line with its removal, the save full width at the foot, and the way out in the title row', async () => {

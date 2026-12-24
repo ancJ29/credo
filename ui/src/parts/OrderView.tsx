@@ -156,6 +156,14 @@ export function OrderView({
       <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled headed />
     </CustomerFrame.Provider>
   );
+  // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. A cancelled order keeps its block where it has a reason to say.
+  const noteBlock =
+    (order.state !== 'draft' && order.state !== 'cancelled') ||
+    request !== null ||
+    outside !== undefined ||
+    hasParts(order) ||
+    order.dropped !== undefined ||
+    order.cancelReason !== undefined;
   // A delivered order says so in its request row, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
   const driver = (rest: string[]) =>
@@ -231,7 +239,10 @@ export function OrderView({
           t('orders.byDriver', { name: request.driver.name }),
           t('orders.forDay', { day: shownDay(request.day, language) }),
         ].join(' · ')
-      : undefined;
+      : // a block that holds nothing yet says so while it is folded
+        none === t('orders.noRequest') && !parted
+        ? none
+        : undefined;
   const info = (
     <RecordSections editing={false}>
       <Stack gap={phone ? 0 : 'md'}>
@@ -243,29 +254,31 @@ export function OrderView({
             {dayAsked && <DetailField label={t('orders.deliverOn')} value={planned} />}
           </Stack>
         </SectionCard>
-        <SectionCard
-          fold
-          plain
-          title={t(outside ? 'orders.outside' : 'orders.sentTitle')}
-          line={sentLine}
-        >
-          {outside ? (
-            <Stack gap="xs">
-              {outside.how === 'counter' ? (
-                <Text>{t('orders.outsideCounter')}</Text>
-              ) : (
-                <>
-                  <DetailField label={t('orders.outsideCarrierName')} value={outside.carrier} />
-                  {outside.code !== undefined && (
-                    <DetailField label={t('orders.outsideCode')} value={outside.code} />
-                  )}
-                </>
-              )}
-            </Stack>
-          ) : (
-            sentOf(sentRow, <DeliveredBody page={viewer} order={order} fallback={sentRow} />)
-          )}
-        </SectionCard>
+        {noteBlock && (
+          <SectionCard
+            fold
+            plain
+            title={t(outside ? 'orders.outside' : 'orders.sentTitle')}
+            line={sentLine}
+          >
+            {outside ? (
+              <Stack gap="xs">
+                {outside.how === 'counter' ? (
+                  <Text>{t('orders.outsideCounter')}</Text>
+                ) : (
+                  <>
+                    <DetailField label={t('orders.outsideCarrierName')} value={outside.carrier} />
+                    {outside.code !== undefined && (
+                      <DetailField label={t('orders.outsideCode')} value={outside.code} />
+                    )}
+                  </>
+                )}
+              </Stack>
+            ) : (
+              sentOf(sentRow, <DeliveredBody page={viewer} order={order} fallback={sentRow} />)
+            )}
+          </SectionCard>
+        )}
         <OrderPayments page={viewer} doc={doc} />
         {order.note !== undefined && (
           <SectionCard fold plain title={t('orders.note')} line={order.note}>

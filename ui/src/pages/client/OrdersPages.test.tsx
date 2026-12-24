@@ -942,13 +942,16 @@ describe('the order’s page on the cards', () => {
       const cancel = screen.queryByRole('button', { name: DEFAULT_ACTS.cancel });
       expect(cancel === null).toBe(order === cancelledOrder);
       expect(screen.queryByRole('button', { name: DEFAULT_ACTS.reopen })).toBeNull();
-      expect(
-        inOrder(...acts, ...tabs, block(words.orders.sentTitle), ...(cancel ? [cancel] : [])),
-      ).toBe(true);
+      // a cancelled order that never had a note has no delivery block
+      const sent = screen.queryByRole('heading', { level: 3, name: words.orders.sentTitle });
+      expect(sent === null).toBe(order === cancelledOrder);
+      expect(inOrder(...acts, ...tabs, ...(sent ? [sent] : []), ...(cancel ? [cancel] : []))).toBe(
+        true,
+      );
     },
   );
 
-  it('A draft read by someone who may only see keeps the request below the details', async () => {
+  it('A draft read by someone who may only see has its details under the tabs, and no delivery block', async () => {
     openApp(at(draftToday), {
       override: (spied) =>
         spied.me.mockResolvedValue({
@@ -960,9 +963,10 @@ describe('the order’s page on the cards', () => {
     expect(
       inOrder(
         screen.getByRole('tab', { name: words.orders.tabInfo }),
-        block(words.orders.sentTitle),
+        block(words.orders.daysTitle),
       ),
     ).toBe(true);
+    expect(screen.queryByRole('heading', { level: 3, name: words.orders.sentTitle })).toBeNull();
   });
 });
 
@@ -991,7 +995,9 @@ describe('an order read', () => {
     // the head's card names them, once: the information tab does not say them again
     expect(screen.getAllByText(sentToday.customer.name)).toHaveLength(1);
     // the head's customer line holds the phone with the address
-    expect(document.body.textContent).toContain(sentToday.customer.extra['phone'] as string);
+    expect(document.body.textContent).toContain(
+      phoneShown(sentToday.customer.extra['phone'] as string),
+    );
     const link = screen.getByRole('link', { name: new RegExp(sentToday.request!.number) });
     expect(link.getAttribute('href')).toBe(`/deliveries/${sentToday.request!.id}`);
     expect(document.body.textContent).toContain(
@@ -1018,7 +1024,7 @@ describe('an order read', () => {
     openApp(at(cancelledOrder), { as: LAN });
     expect(await heading(orderTitle(cancelledOrder.number))).toBeTruthy();
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
-    expect(screen.getByText(words.orders.noRequest)).toBeTruthy();
+    expect(screen.queryByText(words.orders.noRequest)).toBeNull();
     expect(screen.queryByRole('button', { name: starting(words.orders.cancelOrder) })).toBeNull();
     cleanupPage();
 
