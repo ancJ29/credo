@@ -26,7 +26,7 @@
 #      anything it cannot attribute to ridge, and at a workflow run still in progress or queued.
 #   3. Prints "RE-UP": the commands that bring ridge back, and what nothing re-creates.
 #   4. Asks you to type the environment's name. Anything else stops the run, with nothing changed.
-#   5. Switches off the workflows that name `environment: ridge` (ci.yml today, read
+#   5. Switches off the workflows that name `environment: ridge` (deploy.yml today, read
 #      from the files), reads each back, and looks again for a run in progress. Others stay on.
 #   6. Destroys, each step followed by a read-back that it is gone: the box (CloudFormation keeps
 #      it on a stack delete), its root disk, the UI bucket's files, the copy bucket's files and the
@@ -102,6 +102,10 @@ cleanup_extra() {
 [ -t 0 ] || [ "${OPS_TEST_NO_TTY:-}" = 1 ] || die "no terminal on the input: the confirmation has to be typed by you"
 WF_FILES=$(workflows_of "$ENVNAME")
 [ -n "$WF_FILES" ] || die "no workflow file in $REPO_DIR/.github/workflows names environment: $ENVNAME"
+# deploy.yml deploys every environment of DEPLOY_ENVS, so switching it off for this one would stop the others' deploys too.
+for other in $DEPLOY_ENVS; do
+  [ "$other" = "$ENVNAME" ] || die "ops/lib.sh's DEPLOY_ENVS also lists $other, and switching deploy.yml off would stop its deploys too: that environment's own piece decides how a destroy goes. Nothing was changed."
+done
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/null) ||
   die "no working AWS session in this terminal (sign in first); the identity is not printed"
 mask "$ACCOUNT" "the AWS account id"

@@ -231,6 +231,13 @@ YML=$OPS_DIR/../.github/workflows/deploy.yml
 check "  and deploy.yml, comments aside, holds no environment's name" 0 "$(names_in "$YML")"
 sed 's/^    environment: .*$/    environment: ridge/' "$YML" >"$T/named.yml"
 check "  one named there is found" 1 "$(names_in "$T/named.yml")"
+mkdir -p "$T/next/ops" "$T/next/.github/workflows"
+cp "$T/copy/"*.service "$T/next/ops/"
+sed 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$OPS_DIR/lib.sh" >"$T/next/ops/lib.sh"
+cp "$YML" "$T/next/.github/workflows/"
+# shellcheck disable=SC2016 # expanded in the shell that sources lib.sh
+reached() { bash -c '. "$1"; workflows_of harbour' _ "$1/ops/lib.sh" 2>&1 | tr '\n' ' ' | sed 's/ $//'; }
+check "  and the destroy and the remake find harbour's deploys in deploy.yml" deploy.yml "$(reached "$T/next")"
 
 TESTS_ENDED=1
 [ "$fail" = 0 ] || { echo "ops/deploy-gate-test.sh: a check failed"; exit 1; }

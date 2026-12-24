@@ -2399,20 +2399,30 @@ door_reads() {
 }
 
 # workflows_of <env>: the workflow files (basenames, sorted) in .github/workflows whose jobs name
-# `environment: <env>`, the only ones that reach that environment. Read from the files here.
+# `environment: <env>`, the only ones that reach that environment, and deploy.yml for every name of DEPLOY_ENVS, since its
+# job takes the environment the gate gives. Read from the files here.
 workflows_of() {
-  local dir=$REPO_DIR/.github/workflows f odd
+  local dir=$REPO_DIR/.github/workflows f base odd gated
   [ -d "$dir" ] || return 0
-  # Fails closed, as push_paths does: only the plain line `environment: <name>` is read. GitHub also takes a
-  # mapping (`environment:` then `name:`), a quoted name and a trailing comment, and a workflow in one of
-  # those shapes would be missed and stay on through a destroy, so any other `environment:` line stops here.
+  # Fails closed, as push_paths does: only the plain line `environment: <name>` is read, and in deploy.yml alone the one
+  # line naming the gate's output. GitHub also takes a mapping (`environment:` then `name:`), a quoted name, a trailing
+  # comment and any other expression, and a workflow in one of those shapes would be missed and stay on through a
+  # destroy, so any other `environment:` line stops here.
+  gated='^[0-9]+:[[:space:]]*environment:[[:space:]]+\$\{\{ needs\.gate\.outputs\.env \}\}[[:space:]]*$'
   for f in "$dir"/*.yml "$dir"/*.yaml; do
     [ -f "$f" ] || continue
-    odd=$(grep -nE '^[[:space:]]*environment:' "$f" | grep -vE '^[0-9]+:[[:space:]]*environment:[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*$' | head -n 1 || true)
-    [ -z "$odd" ] || die "$(basename "$f") has an environment: line that is not the plain form 'environment: <name>' (line $odd), so which environment the workflow reaches is not known and it might stay on through a destroy: nothing was changed"
+    base=$(basename "$f")
+    odd=$(grep -nE '^[[:space:]]*environment:' "$f" | grep -vE '^[0-9]+:[[:space:]]*environment:[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*$' |
+      { if [ "$base" = deploy.yml ]; then grep -vE "$gated"; else cat; fi; } | head -n 1 || true)
+    [ -z "$odd" ] || die "$base has an environment: line that is not the plain form 'environment: <name>' (line $odd), so which environment the workflow reaches is not known and it might stay on through a destroy: nothing was changed"
   done
   for f in "$dir"/*.yml "$dir"/*.yaml; do
     [ -f "$f" ] || continue
-    if grep -qE "^[[:space:]]*environment:[[:space:]]*$1[[:space:]]*\$" "$f"; then basename "$f"; fi
+    base=$(basename "$f")
+    if grep -qE "^[[:space:]]*environment:[[:space:]]*$1[[:space:]]*\$" "$f"; then
+      echo "$base"
+    elif [ "$base" = deploy.yml ] && [[ " $DEPLOY_ENVS " == *" $1 "* ]] && grep -n '' "$f" | grep -qE "$gated"; then
+      echo "$base"
+    fi
   done | sort
 }
