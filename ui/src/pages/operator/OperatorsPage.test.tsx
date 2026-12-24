@@ -84,7 +84,9 @@ describe('the operators of the console', () => {
       const drawn = open();
       // someone never seen says no last sign-in, and each part is kept on one line
       const unseen = await screen.findByText(line('operator', '29 Oct 2026', 0));
-      expect(unseen.textContent).toContain(`${words.team.colPasskeys}:\u00a00`.replaceAll(' ', '\u00a0'));
+      expect(unseen.textContent).toContain(
+        `${words.team.colPasskeys}:\u00a00`.replaceAll(' ', '\u00a0'),
+      );
       expect(screen.getByText(line(null, '12 Oct 2026', 1, '27 Oct 2026'))).toBeTruthy();
       expect(screen.getByText(line(null, '5 Oct 2026', 2, '30 Oct 2026'))).toBeTruthy();
       drawn.unmount();
