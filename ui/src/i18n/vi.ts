@@ -1569,6 +1569,7 @@ export const vi: Dictionary = {
       toList: 'Xem danh sách sản phẩm',
       basic: 'Thông tin sản phẩm',
       unitPrice: 'Đơn vị và giá',
+      price: 'Đơn giá',
       stock: 'Quản lý tồn kho',
       note: 'Ghi chú',
       notThere: 'Không tìm thấy sản phẩm này hoặc đường dẫn không đúng.',

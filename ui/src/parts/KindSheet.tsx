@@ -40,7 +40,7 @@ const KINDS: Record<
           ...(prices && record.price !== undefined
             ? [
                 {
-                  label: t('lists.columns.price'),
+                  label: t('lists.products.price'),
                   value: t('orders.money', { amount: record.price }),
                 },
               ]

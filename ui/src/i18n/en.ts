@@ -1577,6 +1577,7 @@ export const en = {
       toList: 'View products',
       basic: 'Product details',
       unitPrice: 'Unit and price',
+      price: 'Unit price',
       stock: 'Inventory status',
       note: 'Notes',
       notThere: 'Product not found or invalid URL.',

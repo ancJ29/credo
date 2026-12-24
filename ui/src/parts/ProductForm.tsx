@@ -255,7 +255,7 @@ export function ProductForm({
           <DetailField label={t('lists.columns.unit')} value={product.unit} />
           {prices && (product.price !== undefined || pricesRequired) && (
             <DetailField
-              label={t('lists.columns.price')}
+              label={t('lists.products.price')}
               value={
                 product.price === undefined ? t('lists.products.noPrice') : money(product.price)
               }
