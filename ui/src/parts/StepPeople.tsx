@@ -1,4 +1,4 @@
-import { folded, type PressList } from '@credo/shared';
+import { folded, type PressList, settledList } from '@credo/shared';
 import { Anchor, Checkbox, Radio, Stack, Text } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -114,8 +114,9 @@ const toggled = (ids: string[], id: string, on: boolean) =>
 /**
  * "Ai được bấm": who may press one step, a sheet on a phone and a window from 768. Everybody with the right,
  * or the owner with the departments and people ticked. The list is the stored one with the ticks changed, so
- * that an id the staff no longer holds stays in it untouched; nothing is saved before "Lưu". Mount it anew
- * for each step.
+ * that an id the staff no longer holds stays in it untouched; a tick that leaves a person out takes their
+ * own name off, and a tick that names them takes them off the left out. Nothing is saved before "Lưu". Mount
+ * it anew for each step.
  */
 export function StepPeople({
   title,
@@ -157,12 +158,17 @@ export function StepPeople({
       ? 'departments'
       : 'people';
   });
-  const [draft, setDraft] = useState<PressList>(
-    () => list ?? { departments: [], people: [], without: [] },
+  const [draft, setDraft] = useState<PressList>(() =>
+    settledList(list ?? { departments: [], people: [], without: [] }),
   );
   const unseen = t(record === 'order' ? 'flow.who.noOrders' : 'flow.who.noNotes');
   const tick = (part: keyof PressList) => (id: string, on: boolean) =>
-    setDraft((was) => ({ ...was, [part]: toggled(was[part], id, on) }));
+    setDraft((was) => {
+      const next = { ...was, [part]: toggled(was[part], id, on) };
+      if (!on || part === 'departments') return next;
+      const other = part === 'people' ? 'without' : 'people';
+      return { ...next, [other]: toggled(was[other], id, false) };
+    });
   const inTicked = ({ department }: Person) =>
     department !== null && draft.departments.includes(department);
   const chosen = (part: 'people' | 'without', among: Person[]) =>

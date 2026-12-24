@@ -91,6 +91,36 @@ describe('the sheet of who may press a step', () => {
     );
   });
 
+  it('takes a person’s own name off as they are left out, so that left out they are', async () => {
+    const { onSave } = draw({ list: undefined });
+    await user.click(radio(who.people));
+    await user.click(box('An Nguyen'));
+    await user.click(radio(who.departments));
+    await user.click(box('Kho'));
+    await user.click(screen.getByRole('button', { name: who.remove }));
+    await user.click(await screen.findByRole('checkbox', { name: 'An Nguyen' }));
+    await save();
+
+    expect(onSave).toHaveBeenCalledWith(list({ departments: ['unit-1'], without: ['a'] }));
+  });
+
+  it('takes a person off the left out as they are named again', async () => {
+    const { onSave } = draw({ departments: [], list: list({ people: ['b'], without: ['a'] }) });
+    await user.click(box('An Nguyen'));
+    await save();
+
+    expect(onSave).toHaveBeenCalledWith(list({ people: ['b', 'a'] }));
+  });
+
+  it('shows a stored person both named and left out as left out', async () => {
+    const { onSave } = draw({
+      list: list({ departments: ['unit-1'], people: ['a'], without: ['a'] }),
+    });
+    await save();
+
+    expect(onSave).toHaveBeenCalledWith(list({ departments: ['unit-1'], without: ['a'] }));
+  });
+
   it('one by one, names no department, and keeps them where the company has none', async () => {
     const first = draw({ list: list({ departments: ['unit-1'], without: ['a'] }) });
     await user.click(radio(who.people));

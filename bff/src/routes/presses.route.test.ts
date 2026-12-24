@@ -74,6 +74,14 @@ describe('Who presses each step, saved and served', () => {
     ]);
   });
 
+  it('keeps nobody both named and left out: left out wins', async () => {
+    const { save, read } = await tenant();
+
+    expect((await save({ 'order/draft': list([TU, LAN], [TU]) }, null)).statusCode).toBe(200);
+
+    expect((await read()).presses).toEqual({ 'order/draft': list([LAN], [TU]) });
+  });
+
   it('answers 409 with the lists now to a save over an older version, writing nothing', async () => {
     const { save, read } = await tenant();
     const first = pressesDocSchema.parse((await save({ 'order/draft': list() }, null)).json());

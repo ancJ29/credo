@@ -124,15 +124,23 @@ export type PressWho = {
   department?: string | null;
 };
 
-/** Whether a list names this person, by their own id or their department's. */
+/** The lists as they are stored: nobody is both named by themselves and left out, and left out wins. */
+export const settledPresses = (presses: Presses): Presses =>
+  Object.fromEntries(Object.entries(presses).map(([step, list]) => [step, settledList(list)]));
+
+export const settledList = (list: PressList): PressList => ({
+  ...list,
+  people: list.people.filter((id) => !list.without.includes(id)),
+});
+
+/** Whether a list names this person, by their own id or their department's. Left out wins over both. */
 export const namedBy = (
   { departments, people, without }: PressList,
   { employeeId, department }: PressWho,
 ): boolean =>
-  (!!employeeId && people.includes(employeeId)) ||
-  (!!department &&
-    departments.includes(department) &&
-    !(!!employeeId && without.includes(employeeId)));
+  !(!!employeeId && without.includes(employeeId)) &&
+  ((!!employeeId && people.includes(employeeId)) ||
+    (!!department && departments.includes(department)));
 
 /** Whether this person is let by one step of a press: with no list, by today's right; with one, the owner,
  * or a person it names who may see the record. */

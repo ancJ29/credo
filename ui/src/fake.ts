@@ -294,6 +294,7 @@ import {
   readCompanyFile,
   type CompanyFile,
   pressesSentTo,
+  settledPresses,
   savePressesRequestSchema,
   stepsOf,
 } from '@credo/shared';
@@ -3132,7 +3133,7 @@ export function createFakeApi({
             (step) => !steps.has(step) && !Object.hasOwn(now.presses, step),
           );
           if (unknown) throw new ApiError(400, true);
-          const doc = { presses: parsed.data.presses, version: newVersion() };
+          const doc = { presses: settledPresses(parsed.data.presses), version: newVersion() };
           storage.setItem(`${PRESSES_KEY}.${DEMO_CODE}`, JSON.stringify(doc));
           // the company's pages read the lists in a copy that this save sends again
           listFields.version = newVersion();

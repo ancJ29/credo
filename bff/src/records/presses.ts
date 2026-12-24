@@ -1,4 +1,4 @@
-import type { Presses, PressesDoc } from '@credo/shared';
+import { type Presses, type PressesDoc, settledPresses } from '@credo/shared';
 import type { TenantStorage } from './records';
 import { readSettings, writePart } from './settings';
 
@@ -9,12 +9,12 @@ export async function readPresses(storage: TenantStorage): Promise<PressesDoc> {
   return held ? { presses: held.record, version: held.v } : { presses: {}, version: null };
 }
 
-/** The root's save of the lists over the version read (`null`: none saved yet): `moved` where they have
- * changed since. The route has checked them. */
+/** A save of the lists over the version read (`null`: none saved yet): `moved` where they have changed
+ * since. The route has checked them; nobody is kept both named and left out. */
 export async function writePresses(
   storage: TenantStorage,
   presses: Presses,
   version: string | null,
 ) {
-  return await writePart(storage, 'presses', presses, version);
+  return await writePart(storage, 'presses', settledPresses(presses), version);
 }

@@ -382,6 +382,16 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     });
   });
 
+  it('keeps nobody both named and left out, as the server does', async () => {
+    const s = shop();
+    const [one, two] = [person('EMP-0003').id, person('EMP-0004').id];
+    await s.limit({ 'order/draft': list({ people: [one, two], without: [one] }) });
+
+    expect((await s.api.getPresses()).presses).toEqual({
+      'order/draft': list({ people: [two], without: [one] }),
+    });
+  });
+
   it('answers a save of the lists over a cue as a conflict holding them', async () => {
     const api = createFakeApi({
       device: { authId: () => ROOT, operatorAuthId: () => null },

@@ -13,6 +13,7 @@ import {
   pressesSchema,
   pressesSentTo,
   pressRight,
+  settledPresses,
   stepsAsked,
   stepsOf,
   type PressWho,
@@ -130,7 +131,7 @@ describe('who may press each step', () => {
       expect(mayPress({}, flow, seer, press)).toBe(false);
       // the right, and not named
       expect(mayPress(at(list({ people: [LAN] })), flow, holder, press)).toBe(false);
-      // named without the right; by department; left out of it; named by themselves though left out
+      // named without the right; by department; left out of it; left out though named by themselves too
       expect(mayPress(at(list({ people: [TU] })), flow, seer, press)).toBe(true);
       expect(mayPress(at(list({ departments: [KHO] })), flow, seer, press)).toBe(true);
       expect(mayPress(at(list({ departments: [KHO], without: [TU] })), flow, seer, press)).toBe(
@@ -138,7 +139,7 @@ describe('who may press each step', () => {
       );
       expect(
         mayPress(at(list({ departments: [KHO], without: [TU], people: [TU] })), flow, seer, press),
-      ).toBe(true);
+      ).toBe(false);
       // named without the right to see it
       expect(mayPress(at(list({ people: [TU] })), flow, who({ permissions: rights }), press)).toBe(
         false,
@@ -148,6 +149,17 @@ describe('who may press each step', () => {
       expect(mayPress(at(list()), flow, who({ root: true }), press)).toBe(true);
     },
   );
+
+  it('leaves out whoever a list both names and leaves out, as it is judged and as it is stored', () => {
+    const both = list({ departments: [KHO], people: [TU, AN], without: [TU] });
+
+    expect(namedBy(both, who())).toBe(false);
+    expect(namedBy(both, who({ department: null }))).toBe(false);
+    expect(namedBy(both, who({ employeeId: AN, department: null }))).toBe(true);
+    expect(settledPresses({ 'order/draft': both })).toEqual({
+      'order/draft': { departments: [KHO], people: [AN], without: [TU] },
+    });
+  });
 
   it('asks both lists of a confirm that gives, each step with no list asking the right', () => {
     const press: Press = { press: 'confirm', given: true };
