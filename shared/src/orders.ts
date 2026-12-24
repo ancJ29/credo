@@ -1232,7 +1232,8 @@ export function sharedOut<T extends CollectNote>(
 }
 
 /** Why an order refuses a payment, or none: `not-open` (a draft or cancelled order, or one with no total: a 409), `too-many` (the order holds
- * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` and `day-behind` (the day is not today or up to
+ * `PAYMENTS_MAX`), `over` (more than is left), `day-ahead` (more than a day ahead of `today`: the server's date is
+ * a day behind a device's in Vietnam for some hours of each morning) and `day-behind` (more than
  * `ORDER_BEHIND_DAYS` back). */
 export function paymentProblem(
   order: Pick<Order, 'state' | 'total' | 'payments'>,
@@ -1241,7 +1242,7 @@ export function paymentProblem(
 ): 'not-open' | 'too-many' | 'over' | 'day-ahead' | 'day-behind' | undefined {
   if (!mayTakePayment(order)) return 'not-open';
   if ((order.payments ?? []).length >= PAYMENTS_MAX) return 'too-many';
-  if (request.day > today) return 'day-ahead';
+  if (request.day > addDays(today, 1)) return 'day-ahead';
   if (request.day < addDays(today, -ORDER_BEHIND_DAYS)) return 'day-behind';
   if (request.amount > leftOf(order)) return 'over';
   return undefined;

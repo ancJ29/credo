@@ -79,7 +79,8 @@ export function registerOrderPaymentRoutes(
 ) {
   /** A payment recorded against a confirmed or fulfilled order: its id is the page's, so a press again after a lost
    * answer is the same payment and is answered as it stands. A draft or cancelled order is a 409; an amount past what is
-   * left, a day ahead of today or more than a week back, or an order already holding the most payments, a 400. */
+   * left, a day more than a day ahead of today or more than a week back, or an order already holding the most
+   * payments, a 400. */
   app.post(
     orderRoutes.payments(':id'),
     guarded(right('payments.canEdit'), { audit: 'order.payment', target: ':id' }),
