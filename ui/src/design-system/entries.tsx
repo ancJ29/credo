@@ -1223,6 +1223,7 @@ export const ENTRIES: Entry[] = [
       'PageHeader',
       'SectionCard',
       'FieldPair',
+      'PasswordBox',
       'Fields',
       'Choices',
       'FormMessage',
