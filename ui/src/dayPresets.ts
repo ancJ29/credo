@@ -5,6 +5,24 @@ const ISO = 'YYYY-MM-DD';
 /** A range of days, both ends counted, each `YYYY-MM-DD`. */
 export type DayRange = { day: string; to: string };
 
+/** A range as one text, `day..to`: how an address and a filter's draft hold it. */
+export const rangeText = ({ day, to }: DayRange) => `${day}..${to}`;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The range a text written `day..to` holds (the first day not after the last); anything else is none. */
+export function rangeOf(part: unknown): DayRange | null {
+  const [day, to, ...rest] = (typeof part === 'string' ? part : '').split('..');
+  return rest.length === 0 &&
+    day !== undefined &&
+    to !== undefined &&
+    DAY.test(day) &&
+    DAY.test(to) &&
+    day <= to
+    ? { day, to }
+    : null;
+}
+
 /** The presets of a day range, in the order a list draws them. */
 export const DAY_PRESETS = [
   'today',

@@ -12,7 +12,7 @@ import { pickDays } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import { customerKeyOf, WALK_IN } from '../../listChoices';
-import { deliveriesAddress } from './DeliveriesPage';
+import { deliveriesAddress } from '../../parts/DayDeliveries';
 
 const words = DICTIONARIES.en;
 const LAN = 'EMP-0001';

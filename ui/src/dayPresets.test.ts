@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_PRESETS, presetOf, presetRange } from './dayPresets';
+import { DAY_PRESETS, presetOf, presetRange, rangeOf, rangeText } from './dayPresets';
 
 // 2026-12-22 is a Tuesday; its week runs Monday the 21st to Sunday the 27th.
 const TODAY = '2026-12-22';
@@ -29,5 +29,25 @@ describe('the presets of a day range', () => {
       presetOf({ day: '2026-12-23', to: '2026-12-23' }, TODAY, ['today', 'thisWeek']),
     ).toBeNull();
     expect(presetOf({ day: '2026-12-21', to: '2026-12-26' }, TODAY)).toBeNull();
+  });
+});
+
+describe('a range as one text', () => {
+  it('reads what it writes, and nothing from a text that is no range', () => {
+    const range = { day: '2026-12-21', to: '2026-12-27' };
+    expect(rangeText(range)).toBe('2026-12-21..2026-12-27');
+    expect(rangeOf(rangeText(range))).toEqual(range);
+    for (const bad of [
+      '',
+      '2026-12-21',
+      '2026-12-27..2026-12-21',
+      '2026-12-21..x',
+      'x..2026-12-21',
+      '2026-12-21..2026-12-22..2026-12-23',
+      undefined,
+      7,
+    ]) {
+      expect(rangeOf(bad)).toBeNull();
+    }
   });
 });

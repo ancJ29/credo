@@ -63,6 +63,23 @@ describe('the driver’s list comes back as it was left', () => {
     expect(await dayFilter(words.orders.dayToday)).toBeTruthy();
   });
 
+  it('says nothing matches the filter, and “Bỏ lọc” clears the day and “only urgent” but keeps the tab', async () => {
+    atWidth('phone');
+    const tab = 'waiting';
+    openApp(`/my-deliveries?tab=${tab}&f=${encodeState({ day: 'later', urgent: true })}`, {
+      as: TUNG,
+      language: 'vi',
+    });
+    expect(await screen.findByText(words.notesBar.noMatch)).toBeTruthy();
+    expect(screen.queryByText(words.myDeliveries.tabEmpty)).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.staff.filtersClear }));
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0));
+    expect((await urgentToggle()).getAttribute('aria-pressed')).toBe('false');
+    expect(await dayFilter(words.myDeliveries.allDays)).toBeTruthy();
+    expect(screen.getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByText(words.notesBar.noMatch)).toBeNull();
+  });
+
   it('reads its filter from the address, and a part it does not know is not set', async () => {
     atWidth('phone');
     openApp(`/my-deliveries?f=${encodeState({ day: 'someday', urgent: true })}`, {

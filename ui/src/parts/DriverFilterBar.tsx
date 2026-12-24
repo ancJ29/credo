@@ -1,13 +1,15 @@
 import { IconBolt, IconFilter2 } from '@tabler/icons-react';
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PickerSheet } from '../components/organisms/PickerSheet';
+import { ButtonPopover } from '../components/atoms/ButtonPopover';
+import { PickerChoices, PickerSheet } from '../components/organisms/PickerSheet';
 import { flowTone } from '../design-system/tokens';
 import { WAITING_GROUPS, type DriverFilter } from '../driverTabs';
 import { useIconSizes } from '../iconSizes';
+import { usePhone } from '../usePhone';
 import classes from './DriverFilterBar.module.css';
 
-/** The two filters of a waiting tab on the driver's list: "Lọc · <day>" opening the app's sheet of the delivery day as radios (every day, late, today, tomorrow, later), and "Chỉ gấp", a toggle of the urgent alone (an amber bolt; on, an amber ground and edge). */
+/** The two filters of a waiting tab on the driver's list: "Lọc · <day>" opening the delivery day as radios (every day, late, today, tomorrow, later), in the app's sheet on a phone and in a popover under the button from 768, and "Chỉ gấp", a toggle of the urgent alone (an amber bolt; on, an amber ground and edge). */
 export function DriverFilterBar({
   filter,
   onChange,
@@ -18,6 +20,7 @@ export function DriverFilterBar({
   const { t } = useTranslation();
   const icons = useIconSizes();
   const [opened, setOpened] = useState(false);
+  const phone = usePhone();
   const warning = flowTone('warning');
   const dayWords = {
     '': t('myDeliveries.allDays'),
@@ -26,18 +29,45 @@ export function DriverFilterBar({
     tomorrow: t('orders.dayTomorrow'),
     later: t('myDeliveries.later'),
   };
+  const choices = (['', ...WAITING_GROUPS] as const).map((value) => ({
+    value,
+    label: dayWords[value],
+  }));
+  const pick = (value: string) => onChange({ ...filter, day: value as DriverFilter['day'] });
+  const dayButton = (expanded?: boolean) => (
+    <button
+      type="button"
+      className={`${classes.filter} ${classes.day}`}
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
+      onClick={phone ? () => setOpened(true) : undefined}
+    >
+      <IconFilter2 size={icons.field} aria-hidden />
+      {t('myDeliveries.filterDay', { day: dayWords[filter.day] })}
+    </button>
+  );
   return (
     <>
       <div className={classes.filters}>
-        <button
-          type="button"
-          className={`${classes.filter} ${classes.day}`}
-          aria-haspopup="dialog"
-          onClick={() => setOpened(true)}
-        >
-          <IconFilter2 size={icons.field} aria-hidden />
-          {t('myDeliveries.filterDay', { day: dayWords[filter.day] })}
-        </button>
+        {phone ? (
+          dayButton()
+        ) : (
+          <div className={classes.under}>
+            <ButtonPopover button={dayButton}>
+              {(close) => (
+                <PickerChoices
+                  label={t('myDeliveries.filterTitle')}
+                  choices={choices}
+                  chosen={filter.day}
+                  onPick={(value) => {
+                    pick(value);
+                    close();
+                  }}
+                />
+              )}
+            </ButtonPopover>
+          </div>
+        )}
         <button
           type="button"
           className={filter.urgent ? `${classes.filter} ${classes.on}` : classes.filter}
@@ -49,20 +79,19 @@ export function DriverFilterBar({
           {t('myDeliveries.onlyUrgent')}
         </button>
       </div>
-      <PickerSheet
-        opened={opened}
-        onClose={() => setOpened(false)}
-        title={t('myDeliveries.filterTitle')}
-        choices={(['', ...WAITING_GROUPS] as const).map((value) => ({
-          value,
-          label: dayWords[value],
-        }))}
-        chosen={filter.day}
-        onPick={(value) => {
-          onChange({ ...filter, day: value as DriverFilter['day'] });
-          setOpened(false);
-        }}
-      />
+      {phone && (
+        <PickerSheet
+          opened={opened}
+          onClose={() => setOpened(false)}
+          title={t('myDeliveries.filterTitle')}
+          choices={choices}
+          chosen={filter.day}
+          onPick={(value) => {
+            pick(value);
+            setOpened(false);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { deliveriesAddress } from './DeliveriesPage';
+import { deliveriesAddress } from '../../parts/DayDeliveries';
 import { daysRead, holdRequests, wholeLine, windowFor } from '../../../tests/deliveries';
 import { changeCodes } from '../../../tests/codes';
 import { openApp, person, type Spied } from '../../../tests/open';

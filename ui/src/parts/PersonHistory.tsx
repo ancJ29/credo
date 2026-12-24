@@ -24,6 +24,7 @@ import { dayOf, minuteOf, nearDay } from '../day';
 import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
 import { FIELD, KIND, OWN } from './actWords';
+import { recordAddress } from './recordPages';
 
 /** The day a line falls on as its heading reads ("Today", "Yesterday", else the date in the language's own writing) and its time to the minute, drawn by the day's own words. */
 export function useStamp(today: string) {
@@ -66,7 +67,8 @@ export function Named({
   to,
   nameless,
 }: {
-  word: string;
+  /** None where the act's own title already joins to the name. */
+  word?: string;
   name: string;
   to?: string;
   /** The person is not named yet: the person icon stands for their letter. */
@@ -76,7 +78,7 @@ export function Named({
   const finger = useMatches(null, PRESS_QUERY);
   return (
     <Group gap="xs" wrap="nowrap">
-      <Text {...TYPE.caption}>{word}</Text>
+      {word !== undefined && <Text {...TYPE.caption}>{word}</Text>}
       <PersonAvatar name={name} letters={avatarLetters(name)} nameless={nameless} place="row" />
       {to === undefined || phone ? (
         <Text {...TYPE.bodyStrong}>{name}</Text>
@@ -93,25 +95,6 @@ export function Named({
     </Group>
   );
 }
-
-/** The page of a record an act was on, inside the app. */
-const pageOf = ({ kind, id, day }: Ref) => {
-  switch (kind) {
-    case 'order':
-      return `/orders/${id}`;
-    case 'delivery':
-      return `/deliveries/${id}`;
-    case 'driverDay':
-      return `/deliveries/${day}/drivers/${id}`;
-    case 'customer':
-      return `/customers/${id}`;
-    case 'product':
-      return `/products/${id}`;
-    default:
-      // a kind a newer release added: its code is drawn, with no link
-      return undefined;
-  }
-};
 
 /** One row of the history, whichever side it came from: the act, who did it (an act done to the
  * person) or whom it was on (an act the person did on another), the time. */
@@ -151,8 +134,11 @@ export function useRows(today: string) {
         // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
         const gone = row.action === 'customer.delete' || row.action === 'product.delete';
         const personTo = links.person === false ? undefined : `/staff/${row.target}`;
-        const refTo = row.ref === undefined || gone ? undefined : (links.ref ?? pageOf)(row.ref);
+        const refTo =
+          row.ref === undefined || gone ? undefined : (links.ref ?? recordAddress)(row.ref);
         const to = row.by !== undefined ? undefined : name !== null ? personTo : refTo;
+        // A closed day is the driver's: named as a person is, its link the day. One the staff copy lacks keeps the code.
+        const driver = row.ref?.kind === 'driverDay' ? nameOf(row.ref.id) : null;
         return {
           id: row.id,
           kind: KIND[row.action],
@@ -171,6 +157,8 @@ export function useRows(today: string) {
                 nameless={notNamed(found!)}
                 to={personTo}
               />
+            ) : driver !== null ? (
+              <Named name={driver.name} nameless={notNamed(driver)} to={refTo} />
             ) : row.ref !== undefined ? (
               <RecordCode code={row.ref.code} to={phone || gone ? undefined : refTo} />
             ) : undefined,

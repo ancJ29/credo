@@ -201,9 +201,9 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   // the camera's line says its picture is live, as the steps wait for
   'driver-deliveries:driver-3-camera': (w) => `status: ${w.camera.live}`,
   // the preview and its buttons exist only once the photo was chosen
-  // the count and the line that asks to check the photo are one caption
+  // the count is the caption
   'driver-deliveries:driver-3-photo': (w) =>
-    `main: ${w.myDeliveries.photoCount.replace('{{count}}', '1').replace('{{max}}', String(PROOF_MAX))} · ${w.myDeliveries.photoReview}`,
+    `main: ${w.myDeliveries.photoCount.replace('{{count}}', '1').replace('{{max}}', String(PROOF_MAX))}`,
   'driver-deliveries:driver-4-delivered': (w) => `main: ${w.myDeliveries.done}`,
   // the failure is an alert with its title and its text
   'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentText}`,

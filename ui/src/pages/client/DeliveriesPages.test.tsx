@@ -28,7 +28,7 @@ import {
   wholeLine,
   windowFor,
 } from '../../../tests/deliveries';
-import { deliveriesAddress } from './DeliveriesPage';
+import { deliveriesAddress } from '../../parts/DayDeliveries';
 import { choose, named } from '../../../tests/choose';
 import { DAYS_A_BATCH } from '../../copies';
 import { openApp, type Spied } from '../../../tests/open';

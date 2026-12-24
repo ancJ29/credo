@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe('the photo and its buttons on one screen', () => {
-  it('draws the picture with the line that asks to check it, and Send and Retake in the driver’s fixed bar, the way to take the photo gone', async () => {
+  it('draws the picture with its count, and Send and Retake in the driver’s fixed bar, the way to take the photo gone', async () => {
     atWidth('phone');
     openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     const bar = await screen.findByTestId('bottom-bar');
@@ -30,7 +30,7 @@ describe('the photo and its buttons on one screen', () => {
 
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
     expect(image.closest('[data-testid="bottom-bar"]')).toBeNull();
-    expect(screen.getByText(new RegExp(`${words.myDeliveries.photoReview}$`))).toBeTruthy();
+    expect(screen.getByText('Photo 1/5')).toBeTruthy();
     for (const name of [words.myDeliveries.send, words.myDeliveries.addPhoto]) {
       expect(within(bar).getByRole('button', { name })).toBeTruthy();
     }
