@@ -288,6 +288,8 @@ describe('who presses each step, on the operator’s page of a company’s statu
 
     await user.click(await screen.findByRole('button', { name: cancelled }));
     await user.click(radio(who.everybody));
+    // a list that names nobody has nobody to take off
+    expect(screen.queryByText(who.dropped.replace('{{count}}', '0'))).toBeNull();
     await save();
     expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
     expect(api.setClientPresses.mock.calls[0][1].presses).toEqual({
@@ -299,6 +301,17 @@ describe('who presses each step, on the operator’s page of a company’s statu
     await user.click(screen.getByRole('button', { name: words.parts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('button', { name: confirmed })).toBeNull();
+  });
+
+  it('says how many chosen people go with the list, as everybody with the right is chosen', async () => {
+    open({ override: (spied) => spied.getClientPresses.mockResolvedValue(held) });
+    const gone = who.dropped.replace('{{count}}', '2');
+
+    await user.click(await screen.findByRole('button', { name: confirmed }));
+    expect(screen.queryByText(gone)).toBeNull();
+    await user.click(radio(who.everybody));
+
+    expect(screen.getByText(gone)).toBeTruthy();
   });
 
   it('sends no person on the save after a 409, so whoever the owner left out meanwhile stays out', async () => {

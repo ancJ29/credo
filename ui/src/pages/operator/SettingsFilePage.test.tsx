@@ -619,7 +619,9 @@ describe('a client’s settings as a file, for the operator', () => {
       const table = await screen.findByRole('table');
       expect(table.textContent).toContain(words.flow.who.everybody);
       expect(table.textContent).toContain(file.noDepartment);
-      expect(table.textContent).toContain('order/confirmed');
+      // the status's word beside its key
+      const confirmed = 'New (order/confirmed)';
+      expect(table.textContent).toContain(confirmed);
       expect(bar()?.textContent).toContain('2');
       await userEvent.click(save());
 
@@ -634,6 +636,28 @@ describe('a client’s settings as a file, for the operator', () => {
           version: null,
         },
       ]);
+    });
+
+    it('departments listed in another order are no change', async () => {
+      const units = DEMO_STAFF_SETUP.departments.slice(0, 2);
+      open({
+        override: (spied) => {
+          spied.getClientPresses.mockResolvedValue({
+            presses: {
+              'order/confirmed': {
+                departments: units.map(({ id }) => id),
+                people: 0,
+                without: 0,
+              },
+            },
+            version: null,
+          });
+        },
+      });
+      await choose(presses({ 'order/confirmed': units.map(({ name }) => name).reverse() }));
+
+      expect(await screen.findByText(file.same)).toBeTruthy();
+      expect(bar()).toBeNull();
     });
 
     it('a list for the step the file’s statuses give orders into is told, and nothing is saved', async () => {
@@ -657,7 +681,9 @@ describe('a client’s settings as a file, for the operator', () => {
       );
 
       expect(
-        await screen.findByText(file.pressGiven.replace('{{step}}', 'order/on-the-way')),
+        await screen.findByText(
+          file.pressGiven.replace('{{step}}', 'On its way (order/on-the-way)'),
+        ),
       ).toBeTruthy();
       expect(bar()).toBeNull();
     });
@@ -670,7 +696,7 @@ describe('a client’s settings as a file, for the operator', () => {
         await screen.findByText(
           file.pressDepartment
             .replace('{{name}}', 'Kế toán')
-            .replace('{{step}}', 'order/confirmed'),
+            .replace('{{step}}', 'New (order/confirmed)'),
         ),
       ).toBeTruthy();
       expect(screen.getByText(file.pressStep.replace('{{step}}', 'order/packed'))).toBeTruthy();

@@ -1969,6 +1969,7 @@ export const en = {
       people: 'One by one',
       always: 'the owner · may always press',
       members: '{{count}} people',
+      dropped: 'The people chosen are taken off too: {{count}}.',
       add: 'Add people',
       remove: 'Leave people out',
       search: 'Find a person',

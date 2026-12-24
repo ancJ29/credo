@@ -224,6 +224,9 @@ export function StepPeople({
             ))}
           </Stack>
         </Radio.Group>
+        {mode === 'all' && kept && kept.people > 0 && (
+          <Text {...TYPE.caption}>{t('flow.who.dropped', { count: kept.people })}</Text>
+        )}
         {mode !== 'all' && first}
         {mode === 'departments' && (
           <>

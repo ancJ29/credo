@@ -196,7 +196,9 @@ describe('NewClient', () => {
       ['{', file.notJson],
       [
         settingsFileOf({ presses: { 'order/cancelled': ['Kho'] } }, 'mau'),
-        file.pressDepartment.replace('{{name}}', 'Kho').replace('{{step}}', 'order/cancelled'),
+        file.pressDepartment
+          .replace('{{name}}', 'Kho')
+          .replace('{{step}}', 'Cancelled (order/cancelled)'),
       ],
     ]) {
       await user.upload(fileBox(), new File([text], 'mau.json', { type: 'application/json' }));

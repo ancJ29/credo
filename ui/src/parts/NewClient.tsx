@@ -5,6 +5,7 @@ import {
   normaliseClientCode,
   readCompanyFile,
   type CompanyFileRead,
+  type Language,
 } from '@credo/shared';
 import { FileInput, Stack, Text, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -17,8 +18,9 @@ import { CopyText } from '../components/molecules/CopyText';
 import { Panel } from '../components/organisms/Panel';
 import { chosenText } from '../chosenFile';
 import { TYPE, WIDTHS } from '../design-system/tokens';
+import { useStateWord } from '../flow';
 import { PageShell } from './PageShell';
-import { problemLine } from './SettingsFile';
+import { problemLine, stepName } from './SettingsFile';
 
 type Props = {
   /** Idle, waiting on the service, the last attempt failed, or the code was already taken. */
@@ -47,7 +49,9 @@ async function readGroup(file: File): Promise<Group> {
 
 /** The operator's form: a code, the company's name and its owner's full name, and nothing else a client needs to start. A group's settings file may be picked for it to start from; one refused is told, and nothing is made while it stays. */
 export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // a refused file says a step by credo's word for it, where it has one
+  const step = stepName(undefined, i18n.language as Language, useStateWord());
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
@@ -150,7 +154,7 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
                   <FormMessage kind="error" title={t('settings.file.problems')}>
                     <Stack gap={0}>
                       {group.problems.map((problem, at) => (
-                        <span key={at}>{problemLine(t, problem)}</span>
+                        <span key={at}>{problemLine(t, problem, step)}</span>
                       ))}
                     </Stack>
                   </FormMessage>

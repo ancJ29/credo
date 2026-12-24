@@ -20,6 +20,8 @@ import {
   type SettingsFileProblem,
   type SettingsFileRead,
   type TenantConfig,
+  statusWord,
+  type FlowConfig,
 } from '@credo/shared';
 import { Box, FileInput, Image, Stack, Text } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
@@ -147,8 +149,19 @@ export const partName = (t: TFunction, part: FilePart): string => {
 export const pictureName = (t: TFunction, picture: PictureKind): string =>
   itemName(t, 'pictures', picture);
 
+/** A step as the page names it: the status's word, the company's own or credo's, beside its key; the key alone
+ * where there is no word for it. */
+export const stepName =
+  (flow: FlowConfig | undefined, language: Language, stateWord: (key: string) => string) =>
+  (step: string): string => {
+    const [kind, status] = step.split('/');
+    const word = (flow && statusWord(flow, kind, status, language)) ?? stateWord(status);
+    return word === status ? step : `${word} (${step})`;
+  };
+type StepName = ReturnType<typeof stepName>;
+
 /** An item's name: a setting by its own word, any other by its part's name and its own. */
-function itemName(t: TFunction, part: FilePart, item: string): string {
+function itemName(t: TFunction, part: FilePart, item: string, step?: StepName): string {
   if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
   if (part === 'numbering') {
     return `${t(PART_WORDS[part])} › ${t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS])}`;
@@ -156,7 +169,7 @@ function itemName(t: TFunction, part: FilePart, item: string): string {
   if (part === 'pictures')
     return `${t(PART_WORDS[part])} › ${t(PICTURE_WORDS[item as PictureKind])}`;
   if (part === 'flow') return t(PART_WORDS[part]);
-  if (part === 'presses') return `${t(PART_WORDS[part])} › ${item}`;
+  if (part === 'presses') return `${t(PART_WORDS[part])} › ${step?.(item) ?? item}`;
   if (isListPart(part)) return `${partName(t, part)} › ${item}`;
   return `${t(PART_WORDS[part])} › ${t(ITEM_WORDS[part][item])}`;
 }
@@ -165,6 +178,7 @@ function itemName(t: TFunction, part: FilePart, item: string): string {
 export function problemLine(
   t: TFunction,
   problem: SettingsFileProblem | { kind: 'tooBig' },
+  step: StepName,
 ): string {
   switch (problem.kind) {
     case 'tooBig':
@@ -182,11 +196,11 @@ export function problemLine(
     case 'methodsNone':
       return t('settings.file.methodsNone');
     case 'pressStep':
-      return t('settings.file.pressStep', { step: problem.step });
+      return t('settings.file.pressStep', { step: step(problem.step) });
     case 'pressGiven':
-      return t('settings.file.pressGiven', { step: problem.step });
+      return t('settings.file.pressGiven', { step: step(problem.step) });
     case 'pressDepartment':
-      return t('settings.file.pressDepartment', { step: problem.step, name: problem.name });
+      return t('settings.file.pressDepartment', { step: step(problem.step), name: problem.name });
     case 'flow':
       return t('settings.file.flow', {
         why: t(`settings.file.flowWhy.${problem.problem}`),
@@ -382,8 +396,10 @@ export function changedItems(
       return sameValue(config.flow, file.flow) ? [] : [{ part, item: 'flow' }];
     }
     if (part === 'presses') {
+      // departments as a set: the file's order of them is none of the company's
+      const set = (names: string[] | undefined) => names && [...names].sort();
       return Object.entries(held as NonNullable<ClientConfiguration['presses']>)
-        .filter(([step, listed]) => !sameValue(config.presses?.[step], listed))
+        .filter(([step, listed]) => !sameValue(set(config.presses?.[step]), set(listed)))
         .map(([step]) => ({ part, item: step }));
     }
     if (part === 'pictures') {
@@ -412,15 +428,23 @@ const partsNotHeld = (file: Partial<ClientConfiguration>): FilePart[] =>
   FILE_PARTS.filter((part) => !file[part]);
 
 /** A change as one name for the save bar: a setting by its word, any other item by its part's name and its own. */
-export const changeName = (t: TFunction, { part, item, isNew }: Change): string =>
-  isNew ? t('settings.file.newItem', { item: itemName(t, part, item) }) : itemName(t, part, item);
+export const changeName = (t: TFunction, { part, item, isNew }: Change, step: StepName): string => {
+  const name = itemName(t, part, item, step);
+  return isNew ? t('settings.file.newItem', { item: name }) : name;
+};
 
 /** The second column's name of an item: a setting or a tick by its word, a unit or an own field by its name, the numbering's item by its word. */
-function rowName(t: TFunction, part: Exclude<FilePart, 'pictures'>, item: string): string {
+function rowName(
+  t: TFunction,
+  part: Exclude<FilePart, 'pictures'>,
+  item: string,
+  step: StepName,
+): string {
   if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
   if (part === 'numbering') return t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS]);
   if (part === 'flow') return partName(t, part);
-  if (part === 'presses' || isListPart(part)) return item;
+  if (part === 'presses') return step(item);
+  if (isListPart(part)) return item;
   return t(ITEM_WORDS[part][item]);
 }
 
@@ -440,11 +464,13 @@ function Changes({
   config,
   code,
   pictures,
+  step,
 }: {
   read: ChosenRead & { kind: 'read' };
   config: ClientConfiguration;
   code: string;
   pictures: readonly PictureRow[];
+  step: StepName;
 }) {
   const { t } = useTranslation();
   const changed = changedItems(config, read.parts).filter(
@@ -487,7 +513,7 @@ function Changes({
               key: `${part}.${item}`,
               cells: [
                 part === 'settings' ? t(settingsGroupWord(item)) : partName(t, part),
-                rowName(t, part, item),
+                rowName(t, part, item, step),
                 valueWords(t, part, item, config),
                 valueWords(t, part, item, file),
               ],
@@ -520,6 +546,7 @@ export function SettingsFile({
   failed = false,
   namesPeople = false,
   onChoose,
+  step,
 }: {
   config: ClientConfiguration;
   /** A step's list names people, whom the file does not carry. */
@@ -531,6 +558,8 @@ export function SettingsFile({
   /** The clients the file's pictures name could not be read: no table is drawn. */
   failed?: boolean;
   onChoose: (file: File | null) => void;
+  /** A step of the statuses by its word and key, as the file's (else the company's) name it. */
+  step: StepName;
 }) {
   const { t } = useTranslation();
   const text = settingsFileOf(config, code);
@@ -591,14 +620,20 @@ export function SettingsFile({
             <FormMessage kind="error" title={t('settings.file.problems')}>
               <Stack gap={0}>
                 {read.problems.map((problem, at) => (
-                  <span key={at}>{problemLine(t, problem)}</span>
+                  <span key={at}>{problemLine(t, problem, step)}</span>
                 ))}
               </Stack>
             </FormMessage>
           )}
           {failed && <FormMessage kind="error">{t('common.loadFailed')}</FormMessage>}
           {read?.kind === 'read' && (
-            <Changes read={read} config={config} code={code} pictures={pictures} />
+            <Changes
+              read={read}
+              config={config}
+              code={code}
+              pictures={pictures}
+              step={step}
+            />
           )}
         </Stack>
       </SettingsSection>

@@ -1958,6 +1958,7 @@ export const vi: Dictionary = {
       people: 'Từng người',
       always: 'chủ cửa hàng · luôn bấm được',
       members: '{{count}} người',
+      dropped: 'Bỏ cả {{count}} người đã chọn.',
       add: 'Thêm người',
       remove: 'Bớt người',
       search: 'Tìm người',

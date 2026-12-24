@@ -21,6 +21,7 @@ import {
   type ConfigDoc,
   type CustomField,
   type FilePart,
+  type Language,
   type ListFieldPart,
   type ListSetupDoc,
   type PictureKind,
@@ -40,11 +41,13 @@ import {
   partName,
   pictureName,
   SettingsFile,
+  stepName,
   type ChosenRead,
 } from './SettingsFile';
 import { TicksPage, useSavedFades } from './TicksPage';
 import { SETUP_CALLS } from '../setupCalls';
 import { useSave } from '../useSave';
+import { useStateWord } from '../flow';
 
 export type Docs = {
   settings: ConfigDoc;
@@ -278,7 +281,8 @@ export function SettingsFileForm({
   check,
   onSignedOut,
 }: ClientFormProps<Docs>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const stateWord = useStateWord();
   const [read, setRead] = useState<ChosenRead | null>(null);
   /** Counts the files cleared, so the file field starts empty again. */
   const [cleared, setCleared] = useState(0);
@@ -333,6 +337,7 @@ export function SettingsFileForm({
         ? null
         : read;
   const changes = file && problems.length === 0 ? changedItems(config, file) : [];
+  const step = stepName(file?.flow ?? docs.flow.flow, i18n.language as Language, stateWord);
   /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
   const chosenLast = useRef<File | null>(null);
   const choose = (picked: File | null) => {
@@ -430,13 +435,14 @@ export function SettingsFileForm({
       back={{ href: companyAddress(client.code), children: client.name }}
       saved={saved === 'saved'}
       message={message}
-      changed={changes.map((change) => changeName(t, change))}
+      changed={changes.map((change) => changeName(t, change, step))}
       busy={busy}
       onUndo={drop}
       onSubmit={(event) => void save(event)}
     >
       <SettingsFile
         key={cleared}
+        step={step}
         config={config}
         namesPeople={Object.values(docs.presses.presses).some(({ people }) => people > 0)}
         code={client.code}
