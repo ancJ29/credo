@@ -171,7 +171,7 @@ describe('the day a step that sends starts on', () => {
 });
 
 describe('the focus after the window that adds a person closes', () => {
-  it('stays where it was where someone is chosen and no press can take it', async () => {
+  it('stays where it was where someone is chosen and no press can take it', () => {
     held.drivers = [ann];
     const card = (open: boolean) => (
       <SendForm
@@ -186,9 +186,11 @@ describe('the focus after the window that adds a person closes', () => {
       />
     );
     const view = drawScreen(card(true), 'vi');
+    vi.useFakeTimers();
 
     view.rerender(card(false));
-    await new Promise((done) => window.setTimeout(done, 120));
+    act(() => void vi.advanceTimersByTime(120));
+    vi.useRealTimers();
 
     expect(document.activeElement).toBe(document.body);
   });
