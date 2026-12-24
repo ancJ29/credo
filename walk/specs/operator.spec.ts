@@ -345,9 +345,7 @@ async function walk(page: Page, language: Language, width: number) {
   await at('op-36-client-order-setup');
 
   await open(page, language, { path: '/operator/clients/demo/delivery-setup', operator: true });
-  await expect(
-    page.getByRole('heading', { name: words.drivers.title, exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.drivers.title, exact: true })).toBeVisible();
   await at('op-37-client-delivery-setup');
 
   // 14. A company's staff details: what the operator has switched on for Minh Phát's people.
