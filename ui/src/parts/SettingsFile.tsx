@@ -525,7 +525,13 @@ export function SettingsFile({
       </SettingsSection>
       <SettingsSection split title={t('settings.file.importTitle')}>
         <Stack gap="md">
-          <Text {...TYPE.caption} maw={WIDTHS.field} data-testid="settings-file-line">
+          {/* It says how an import replaces things, so it stands only where the import box does. */}
+          <Text
+            {...TYPE.caption}
+            maw={WIDTHS.field}
+            visibleFrom="lg"
+            data-testid="settings-file-line"
+          >
             {t('settings.file.importLine')}
           </Text>
           <Box visibleFrom="lg" maw={WIDTHS.field} data-testid="settings-file-field">
