@@ -22,6 +22,7 @@ import {
   firstFilled,
   groupOf,
   isWaitingTab,
+  NO_FILTER,
   passes,
   tabRows,
   WAITING_GROUPS,
@@ -30,6 +31,8 @@ import {
 import { isLate, isUrgent } from '../../deliveryMarks';
 import type { PageProps } from '../../page';
 import { PageHeader } from '../../components/organisms/PageHeader';
+import { PageState } from '../../components/organisms/PageState';
+import { ActionButton } from '../../components/atoms/ActionButton';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useCodesNow } from '../../codeNow';
@@ -203,7 +206,22 @@ export function MyDeliveriesPage(page: PageProps) {
           .filter(({ rows: held }) => held.length > 0)
           .map(({ key, title, rows: held }) => group(key, title, held))}
         {/* Until every day is read the list may be missing a request made long ago: no "none" before. */}
-        {rows.length === 0 && made.whole && <Caption>{t('myDeliveries.tabEmpty')}</Caption>}
+        {rows.length === 0 &&
+          made.whole &&
+          // Rows the filter alone leaves out: said as nothing matching, with the way out of the filter.
+          (rowsOf(tab).length > 0 ? (
+            <PageState
+              state="empty"
+              title={t('notesBar.noMatch')}
+              add={
+                <ActionButton meaning="other" onClick={() => setFilter(NO_FILTER)}>
+                  {t('staff.filtersClear')}
+                </ActionButton>
+              }
+            />
+          ) : (
+            <Caption>{t('myDeliveries.tabEmpty')}</Caption>
+          ))}
       </Stack>
     );
   };
