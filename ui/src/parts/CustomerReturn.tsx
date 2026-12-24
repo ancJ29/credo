@@ -6,6 +6,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
 import { TYPE } from '../design-system/tokens';
+import { newId } from '../ids';
 import { numberOf, plainNumberOf } from '../number';
 import type { PageProps } from '../page';
 import { returnOf, type ReturnTyped } from '../returnLines';
@@ -16,7 +17,8 @@ import { StepSays } from './StepSays';
  * A fulfilled order's customer returns: the lines the customer brought back before, said once each, and for whoever may
  * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
  * how much came back and how much of it is still good; the good part goes back on the shelf of a product whose stock is
- * kept. No money moves. The order stays fulfilled.
+ * kept. No money moves. The order stays fulfilled. The return's id is made here and stays while what is typed does, so a
+ * press again after a lost answer records it once; a changed box, or a return saved, takes a new one.
  */
 export function CustomerReturn({
   page,
@@ -35,20 +37,26 @@ export function CustomerReturn({
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState<ReturnTyped>({});
   const [done, setDone] = useState(false);
+  const [returnId, setReturnId] = useState(newId);
   const { record: order } = doc;
   if (order.state !== 'fulfilled') return null;
   const left = returnableOf(order);
   const mayReturn = can(page.user, 'orders.canEdit') && left.length > 0;
   const boxes = returnOf(order.lines, left, typed, language);
-  const type = (productId: string, box: 'quantity' | 'good', text: string) =>
+  const type = (productId: string, box: 'quantity' | 'good', text: string) => {
+    setReturnId(newId());
     setTyped((now) => ({ ...now, [productId]: { ...now[productId], [box]: text } }));
+  };
   const press = () =>
     void save
-      .run(() => page.api.returnOrder(order.id, { version: doc.v, lines: boxes.lines }))
+      .run(() =>
+        page.api.returnOrder(order.id, { id: returnId, version: doc.v, lines: boxes.lines }),
+      )
       .then((saved) => {
         if (!saved) return;
         setOpen(false);
         setTyped({});
+        setReturnId(newId());
         setDone(true);
         onDone(saved.doc);
       });

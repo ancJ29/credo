@@ -292,8 +292,10 @@ export const returnLineSchema = z
   );
 export type ReturnLine = z.infer<typeof returnLineSchema>;
 
-/** A return a customer made of a fulfilled order, kept on it: when, by whom it was recorded and its lines. */
+/** A return a customer made of a fulfilled order, kept on it: its page's id (none on one stored before it had one), when,
+ * by whom it was recorded and its lines. */
 export const orderReturnSchema = z.strictObject({
+  id: idSchema.optional(),
   at: z.number(),
   by: z.strictObject({ id: idSchema.nullable(), code: codeSchema.nullable(), name: nameSchema }),
   lines: z.array(returnLineSchema).min(1).max(LINES_MAX),
@@ -884,6 +886,27 @@ export const correctOrderRequestSchema = z.strictObject({
 });
 export type CorrectOrderRequest = z.infer<typeof correctOrderRequestSchema>;
 
+/** Whether an order already stands as this correction would leave it: confirmed, with the lines asked in their order and
+ * the note asked. A correction over an older version that finds it so is the same press again, answered as it stands. */
+export function correctionStands(
+  order: Pick<Order, 'state' | 'lines' | 'note'>,
+  asked: Pick<CorrectOrderRequest, 'lines' | 'note'>,
+): boolean {
+  return (
+    order.state === 'confirmed' &&
+    order.lines.length === asked.lines.length &&
+    asked.lines.every(
+      ({ productId, quantity }, at) =>
+        order.lines[at].productId === productId && order.lines[at].quantity === quantity,
+    ) &&
+    (asked.note === undefined || asked.note === (order.note ?? ''))
+  );
+}
+
+/** Whether an order stands as a confirm with no driver leaves it: confirmed, with no delivery. */
+export const confirmedAlone = (order: Pick<Order, 'state' | 'request'>): boolean =>
+  order.state === 'confirmed' && order.request === null;
+
 /** The corrected mark read by its next person, cleared: an order's or a delivery's, over the version read. */
 export const seenRequestSchema = z.strictObject({ version: tagSchema });
 export type SeenRequest = z.infer<typeof seenRequestSchema>;
@@ -1049,8 +1072,10 @@ export type FailDeliveryRequest = z.infer<typeof failDeliveryRequestSchema>;
 export const receivedBackRequestSchema = z.strictObject({ version: tagSchema });
 export type ReceivedBackRequest = z.infer<typeof receivedBackRequestSchema>;
 
-/** A customer's return of a fulfilled order, over the version read: per product what came back and how much is still good. */
+/** A customer's return of a fulfilled order, over the version read: per product what came back and how much is still good.
+ * `id` is the return's own, made by the page: the same id again is the same return, another return is another id. */
 export const returnRequestSchema = z.strictObject({
+  id: idSchema,
   version: tagSchema,
   lines: z.array(returnLineSchema).min(1).max(LINES_MAX),
 });

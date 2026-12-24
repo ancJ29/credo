@@ -1,6 +1,7 @@
 import {
   asShown,
   cancelRequestSchema,
+  confirmedAlone,
   confirmOrderRequestSchema,
   DAY_CLOSED,
   FLOW_KINDS,
@@ -316,34 +317,36 @@ export function registerOrderRoutes(
   );
 
   /** A draft confirmed with no driver and no day: the order stands confirmed with no request, its goods as the
-   * company's table says, and the day it was confirmed on. */
+   * company's table says, and the day it was confirmed on. A press again after its answer was lost, the order
+   * already standing so, is answered as it stands. */
   async function confirmAlone(request: FastifyRequest, version: string) {
-    const entry = entryOf(request);
     const { storage } = request;
     const id = filedIdOf(request, 'orders');
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
-    if (held.v !== version || order.state !== 'draft') throw conflict(held);
-    await mustStillHold(storage, order);
-    const confirmed: Order = {
-      ...order,
-      state: 'confirmed',
-      request: null,
-      confirmedOn: vietnamDay(dateNow()),
-    };
-    const act = flowAct(
-      await readFlow(storage),
-      [{ kind: 'order', of: listOf('orders', id), pressed: id }],
+    if (held.v === version || !confirmedAlone(order)) {
+      if (held.v !== version || order.state !== 'draft') throw conflict(held);
+      await mustStillHold(storage, order);
+    }
+    return pressOrder(
+      request,
+      order,
       (lookup) => {
-        mustHold(lookup(listOf('orders', id)), id, version);
+        const orders = lookup(listOf('orders', id));
+        const found = mustFind(orders, id);
+        // two presses at the same moment: the one that wrote second finds the order standing as it asked
+        if (found.v !== version && confirmedAlone(found.record)) return [];
+        mustHold(orders, id, version);
+        const confirmed: Order = {
+          ...found.record,
+          state: 'confirmed',
+          request: null,
+          confirmedOn: vietnamDay(dateNow()),
+        };
         return [{ kind: 'order', id, button: 'confirm', next: confirmed }];
       },
-      stampOf(whoOf(request), now(), dateNow()),
+      { now, dateNow },
     );
-    const [first] = await changeAll(request, act.parts, act.fresh);
-    entry.flowed(act.flowed());
-    entry.saved(order, first.put[0].record);
-    return { ...first.put[0], copy: first.copy, request: null };
   }
 
   /** The request a confirm or a send makes, written with the order that names it. The driver must be

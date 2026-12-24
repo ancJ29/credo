@@ -16,7 +16,7 @@ http:
   body:
     type: json
     data: |-
-      { "version": "{{version}}", "lines": [{ "productId": "{{productId}}", "quantity": 1, "good": 1 }] }
+      { "id": "01JABCDEFGHJKMNPQRSTVWXYZ0", "version": "{{version}}", "lines": [{ "productId": "{{productId}}", "quantity": 1, "good": 1 }] }
 
 settings:
   encodeUrl: true
@@ -26,4 +26,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  A customer's return of a fulfilled order, by whoever may edit orders: per product what came back (up to what was delivered less what came back before) and how much of it is still good. The order stays fulfilled; the good part raises what is in the warehouse of a product whose stock is kept. No money moves. More than is left to come back is a 400; an order that is not fulfilled is a 409.
+  A customer's return of a fulfilled order, by whoever may edit orders: per product what came back (up to what was delivered less what came back before) and how much of it is still good. The id is the page’s own: the same id again is answered as the order stands. The order stays fulfilled; the good part raises what is in the warehouse of a product whose stock is kept. No money moves. More than is left to come back is a 400; an order that is not fulfilled is a 409.
