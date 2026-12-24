@@ -310,7 +310,7 @@ save() {
 }
 
 # judge <workflow> <id>: sets R_TEXT (the verdict's line), R_RED (red jobs) and R_OK (yes only for a run that ended success,
-# read whole, for this commit, with every job but deploy a success and at least one step run)
+# read whole, for this commit, with every job a success and at least one step run)
 judge() {
   local wf=$1 id=$2 f=$CAND_OUT/$1-jobs.json conc mins steps
   R_OK=no R_RED='' R_CONC=''
@@ -321,7 +321,7 @@ judge() {
   R_CONC=$conc
   mins=$(jq -r '[.jobs[] | select((.startedAt // "") != "" and (.startedAt | startswith("0001") | not)) | .startedAt | fromdate] as $s | [.jobs[] | select((.completedAt // "") != "" and (.completedAt | startswith("0001") | not)) | .completedAt | fromdate] as $e | if ($s | length) > 0 and ($e | length) > 0 then ((($e | max) - ($s | min)) / 60 * 10 | round / 10 | tostring) else "?" end' "$f" 2>/dev/null)
   steps=$(jq '[.jobs[].steps // [] | length] | add // 0' "$f" 2>/dev/null)
-  R_RED=$(jq -r '[.jobs[] | select(.name != "deploy" and .conclusion != "success") | .name] | join(", ")' "$f" 2>/dev/null)
+  R_RED=$(jq -r '[.jobs[] | select(.conclusion != "success") | .name] | join(", ")' "$f" 2>/dev/null)
   R_TEXT="run $id, $conc, ${mins:-?} min"
   if [ "$(jq -r .headSha "$f")" != "$SHA" ]; then R_TEXT="run $id is not of this commit"; return 0; fi
   if [ "${steps:-0}" = 0 ]; then R_TEXT="$R_TEXT, GitHub ran no step"; return 0; fi

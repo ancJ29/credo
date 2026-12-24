@@ -138,7 +138,7 @@ fence's kept box.
 
 Every script that acts under an AWS session first refuses unless the tree here is as reviewed:
 `main_synced` in [`ops/lib.sh`](../ops/lib.sh) calls `ops_match_main`, which compares every path
-`ci.yml`'s push trigger deploys on, read from the base's own `ci.yml`, plus the root `.gitignore`,
+`ci.yml`'s push trigger checks, read from the base's own `ci.yml`, plus the root `.gitignore`,
 with `origin/main` by hand or with the checked-out commit in the deploy job. That covers
 `scripts/`, which `ridge_cli` runs, so an uncommitted edit there is refused before any act. This
 was open item 130, fixed in the tree guard ([its recap](recaps/2026-11-07-tree-guard.md)); the
@@ -267,15 +267,15 @@ by the Mac's bash 3.2.
 
 ### The deploy, and the only route back
 
-The gate is five jobs and the deploy needs all five
-(`.github/workflows/ci.yml`'s `deploy` job, its `needs`); the fifth, `app`, waits on seven package jobs
+The gate is five jobs and a deploy needs all five
+green (`.github/workflows/deploy.yml`'s `gate` job takes a commit on which `ci` is green); the fifth, `app`, waits on seven package jobs
 of its own and is green only when all seven are. The app job's 15-minute cap was what
 skipped two deploys (commit 4a15d012 raised it to 25); on 11-13 the 25 cut a run whose tests took about 24 minutes
 on one job running every package. Since the split each package job has its own cap, three times its longest measured time and never under 15 minutes
 (the scripts' shards 28, every other package job 15).
 
 A half-finished deploy leaves a client on a mixed version and **nothing rolls back**: the way back
-is a revert pushed to main (the comment above the renames in [`ops/release.sh`](../ops/release.sh)). c-storage ships first
+is a revert pushed to main and then to the deploy branch (the comment above the renames in [`ops/release.sh`](../ops/release.sh)). c-storage ships first
 and only its renames are atomic (the one `box` command that follows that comment), so a failure before them
 leaves the box running what it ran and a failure after leaves the new binary installed. The BFF's
 environment is written before its code and its description after it
@@ -327,7 +327,7 @@ its steps.
 - **Read whole, first-hand:** `docs/open-items.md` (all 129 items), `docs/architecture.md`,
   `docs/products.md`, `ops/lib.sh`, `ops/check.sh`, `ops/release.sh`, `ops/app.sh`,
   `ops/tunnel.sh`, `ops/root-password.sh`, the seed script (since removed), `ops/operator.sh`, `ops/unsafe-changes.jq`,
-  `.github/workflows/ci.yml`, `bff/src/routes/operator-auth.ts`, `bff/src/calling/challenge.ts`,
+  `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `bff/src/routes/operator-auth.ts`, `bff/src/calling/challenge.ts`,
   `bff/src/records/clients.ts`, `bff/src/routes/clients-delete.ts`, `bff/src/routes/root-password.ts`,
   `scripts/src/ridge-main.ts`.
 - **Read in part, at the lines cited and their neighbourhood:** `bff/src/app.ts` (the tenant and

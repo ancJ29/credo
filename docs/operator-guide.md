@@ -32,7 +32,7 @@ When it is down, its records are gone and the demo copies with them.
 Every block finds the project's folder by itself, so you can paste it from any folder inside a checkout
 of this project. Every block runs from the `main` folder and reads `ops/` there. Each script fetches
 `origin/main` itself and stops, changing nothing, when the code in that folder is not the same as
-`origin/main`'s; it then prints one line, `the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) differs from origin/main's: run the scripts from a worktree at main, never unreviewed ones`, and it counts an edit you have not committed as a difference too.
+`origin/main`'s; it then prints one line, `the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) differs from origin/main's: run the scripts from a worktree at main, never unreviewed ones`, and it counts an edit you have not committed as a difference too.
 
 Every script writes its log to the `logs` folder of the project's root and ends it on `== exit` and the
 code. A line `RED` or a `== red` in it is the thing to read first.
@@ -169,9 +169,15 @@ You will see `ready: http://127.0.0.1:3192 is ridge's c-storage, until Ctrl-C or
 
 ### Deploy a change
 
-A push to `main` that touches the storage service, the activity log's service, `ops/`, the app or the
-workflow deploys onto ridge by itself, once the five gates are green. To deploy without a push, open the
-repository on GitHub, choose the workflow `ci`, press **Run workflow** on `main`. Nothing to paste.
+A push of `main` deploys nothing. Once `main` holds the change, send its tip to ridge's branch, from any worktree; it
+deploys once the gate finds `ci` green on that commit:
+
+```sh
+git fetch origin && git push origin origin/main:refs/heads/deploy/ridge
+```
+
+To deploy the same commit again, open the repository on GitHub, choose the workflow `deploy`, press **Run workflow** with
+the branch `deploy/ridge`. Nothing to paste.
 
 Only while GitHub Actions is down, do the same by hand, these two in order:
 
@@ -190,7 +196,7 @@ Near its end the log says `shipped` and the commit: the app's server code and it
 
 ### Go back to the last good version
 
-Revert the bad commit on `main` and push: the deploy that follows ships the reverted tree onto ridge, as in
+Revert the bad commit on `main`, push `main`, then push `deploy/ridge`: the deploy that follows ships the reverted tree onto ridge, as in
 [Deploy a change](#deploy-a-change). On ridge a revert took 65 minutes 58 seconds from being written to ridge
 running the code from before. A deploy that stopped half way leaves a mixed version until then.
 
@@ -374,12 +380,12 @@ cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" 
 
 About 5 minutes. It lists what it found and what will go, prints the way back, and then asks you to type
 `ridge`. Anything else stops it with nothing changed. Once you type it, it switches off the workflow
-that reaches ridge (`ci`, never `walks`), deletes everything of ridge's one piece at a time and
-reads each back as gone. The log's verdict is `== verdict: ridge is destroyed, ci.yml is off`,
+that reaches ridge (`deploy`; `ci`'s checks stay on), deletes everything of ridge's one piece at a time and
+reads each back as gone. The log's verdict is `== verdict: ridge is destroyed, deploy.yml is off`,
 and it ends `== exit 0`. If it stops part-way, run the same block again: it looks again and skips what is
 gone.
 
-While ridge is down, a push to `main` runs nothing of `ci`, the five gates included.
+While ridge is down, a push of `deploy/ridge` runs nothing; a push to `main` is checked by `ci` as before.
 
 ### Bring ridge back (Monday morning)
 
@@ -585,6 +591,6 @@ treats as untried.
 - A restore onto a box named with `--box` ran only on stand-ins, and no recap records one onto a blank
   disk on ridge.
 - Whether the operator's passkey was made after ridge was remade.
-- The press of **Run workflow** has not yet been recorded as run.
+- The push of `deploy/ridge` and the press of **Run workflow** on `deploy` have not yet been recorded as run.
 - The region block, and every block on this page that names a placeholder in angle brackets, was written
   for this page and has not yet been pasted.

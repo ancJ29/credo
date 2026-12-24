@@ -464,13 +464,13 @@ REMOTE
   gh api -X PUT "repos/$repo/environments/$ENVNAME" --input - >/dev/null <<'JSON'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
-  if ! gh api "repos/$repo/environments/$ENVNAME/deployment-branch-policies" --jq '.branch_policies[].name' | grep -qx main; then
-    gh api -X POST "repos/$repo/environments/$ENVNAME/deployment-branch-policies" -f name=main -f type=branch >/dev/null
+  if ! gh api "repos/$repo/environments/$ENVNAME/deployment-branch-policies" --jq '.branch_policies[].name' | grep -qxF "deploy/$ENVNAME"; then
+    gh api -X POST "repos/$repo/environments/$ENVNAME/deployment-branch-policies" -f name="deploy/$ENVNAME" -f type=branch >/dev/null
   fi
   # The role's ARN holds the account's id: it goes in on stdin, never on a command line or in a log.
   out DeployRoleArn | tr -d '\n' | gh secret set AWS_ROLE_ARN --env "$ENVNAME" --repo "$repo"
   policies=$(gh api "repos/$repo/environments/$ENVNAME/deployment-branch-policies" --jq '[.branch_policies[].name] | join(",")')
-  expect "environment $ENVNAME admits branches" main "$policies"
+  expect "environment $ENVNAME admits branches" "deploy/$ENVNAME" "$policies"
   secrets=$(gh secret list --env "$ENVNAME" --repo "$repo" --json name --jq '[.[].name] | join(",")')
   # The role, and beside it WALKS_URL and DOCS_URL (the human sets them or not); no other name.
   problem=$(secrets_problem "$secrets")

@@ -349,18 +349,20 @@ which the next deploy points the app at: a push that deploys before the records 
 [`ops/stack.sh`](../ops/stack.sh)). Templates are read from `origin/main`, not the working copy
 (`ops/stack.sh`'s `origin/main:ops/`). There is no CDK, SAM or Terraform anywhere.
 
-**What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds fifteen jobs: five
+**What CI does.** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) holds five
 gate jobs that run on a push or pull request changing c-storage, the activity log, ops, the app's packages but `site/`, the root's configs or `ci.yml` itself (`on.push.paths`: a docs-only push runs
 none, and a change to `site/` alone runs [`docs.yml`](../.github/workflows/docs.yml)'s build and none of these) — `check` (`make check` in c-storage), `audit` (the activity log's `make check`),
 `e2e` (c-storage's Bruno collection against its built binary), `app` (waits on seven package jobs, `app-bff` to `app-walk`, each one package's `pnpm check`; the scripts package's job waits on its test shards (`scripts-shard`) and on `scripts-stages`, which runs its typecheck, eslint, prettier and knip) and
 `ops` (ShellCheck at a pinned SHA-256 plus cfn-lint over the three templates, then the guards, `ops/test.sh`, and three
-tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`) — and then,
-on a push to `main` or a press of `ci` on `main` only, `deploy` in the `ridge` GitHub environment. That job ships **code, never stack
-shape** (`ci.yml`'s comment "Releases only: a template change stays the human's change set"): it starts a sleeping box, then ships to each box c-storage's arm64 binary under Litestream, the activity log's
+tests of the scripts' own, `ops/logged-test.sh`, `ops/lock-test.sh` and `ops/check-queue-test.sh`). It deploys nothing.
+[`deploy.yml`](../.github/workflows/deploy.yml) does, on a push of a branch `deploy/<env>` or a press on it: its job `gate`
+refuses all but a commit `main` holds with `ci` green, for an environment `ops/lib.sh`'s `DEPLOY_ENVS` lists, and then its
+job `deploy` runs in that GitHub environment (today `ridge`). That job ships **code, never stack
+shape** (`deploy.yml`'s comment "Releases only: a template change stays the human's change set"): it starts a sleeping box, then ships to each box c-storage's arm64 binary under Litestream, the activity log's
 binary and the night-stop units over an Instance Connect tunnel
 ([`ops/release.sh`](../ops/release.sh)), the BFF bundle to the one Lambda and the UI files to the one
 bucket ([`ops/app.sh`](../ops/app.sh)), then [`ops/check.sh`](../ops/check.sh) verifies it. All
-third-party code builds *before* the AWS role is assumed (`ci.yml`'s comment "The app's builds and installs run third-party code"), and the role names the one function
+third-party code builds *before* the AWS role is assumed (`deploy.yml`'s comment "The app's builds and installs run third-party code"), and the role names the one function
 (`Bff.Arn`) and reaches the environment's boxes by their `Env` tag, so a box added needs no change, and may start them and never stop
 (`ops/env.yml`'s `DeployRole`). Three other workflows:
 [`walk.yml`](../.github/workflows/walk.yml) runs the day's final walk on GitHub's runners, on a push of `candidate` alone
@@ -460,7 +462,7 @@ its costs and its rejected alternatives. These parts of it are no longer true, a
   calls it for every change a person makes, wherever it is handed the log's address ([the activity log](activity-log.md)), and the rest of that decision's list (credo-sso, the upload, Caddy, the
   `x-origin-key`) is unchanged.
 - **"Nothing is built before a client signs"** and **"no code holds it yet"**.
-  ridge is built and deploys on every push to `main` that changes what `ci.yml` gates. What is still unbuilt is production: in the
+  ridge is built and deploys on every push of `deploy/ridge`. What is still unbuilt is production: in the
   pooled shape one more environment's stack holding many tenants, not a stack for each client.
 
 **Not in that list: the nightly backup, which became a continuous copy.** The first plan's diagram showed a

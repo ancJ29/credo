@@ -1,0 +1,183 @@
+# An environment's deploy: a push of its branch deploy/<environment>, or a press of this workflow on it. The job
+# `gate`, with no environment and no role, refuses every ref but such a branch of an environment ops/lib.sh's
+# DEPLOY_ENVS lists, a commit main does not hold, and a commit on which ci is not green (ops/deploy-gate.sh). The job
+# `deploy` then releases c-storage, ships the BFF and the UI, and checks the environment: it never moves it backwards
+# (an older commit arriving late ends green, "superseded"), and a deploy shown cancelled was replaced by a newer push or
+# press. A next environment is its name in that list and its GitHub environment: no job is copied.
+# A red here is a defect to fix, never a run to repeat.
+name: deploy
+
+on:
+  push:
+    branches: ["deploy/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Every refusal comes before any role. The checkout is shallow: the gate asks GitHub what main holds.
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      env: ${{ steps.gate.outputs.env }}
+      region: ${{ steps.gate.outputs.region }}
+    steps:
+      - name: Check out
+        if: ${{ !env.ACT }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The gate
+        id: gate
+        if: ${{ !env.ACT }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ops/deploy-gate.sh
+
+  # The environment's release, the app's ship and the check, after the gate. The push of its branch, or the press of
+  # this workflow on it, is the decision to deploy (docs/decisions.md). It stays off under act (which has no AWS, and
+  # sets ACT: the gate gives no environment there), and by the `if` on every step too: a job's own `if` cannot read
+  # `env`, and ops/test.sh fails when a step lacks it. Releases only: a template change stays the human's change set.
+  # A superseded release (the environment runs a newer commit, whose own deploy shipped the app) ends the job green:
+  # the steps after the release carry that condition as well.
+  deploy:
+    needs: [gate]
+    if: needs.gate.outputs.env != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ needs.gate.outputs.env }}
+    # One deploy at a time, never cancelled; a run waiting behind it is replaced by a newer one (shown
+    # cancelled). The group sits behind `needs`, so deploys queue in the order their gates finish, not
+    # the order of the pushes: release.sh therefore ends green, "superseded", when ridge runs a newer
+    # commit.
+    concurrency:
+      group: ${{ needs.gate.outputs.env }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      DEPLOY_ENV: ${{ needs.gate.outputs.env }}
+    steps:
+      # Full history: the release asks whether its commit is an ancestor of origin/main.
+      - name: Check out
+        if: ${{ !env.ACT }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        if: ${{ !env.ACT }}
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: services/c-storage/go.mod
+          # No cache here: this job holds the role and the environment's credentials.
+          cache: false
+      - name: Set up Node
+        if: ${{ !env.ACT }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Install Bruno CLI
+        if: ${{ !env.ACT }}
+        timeout-minutes: 3
+        run: npm install -g --ignore-scripts @usebruno/cli@4.2.0
+      # The app's builds and installs run third-party code, so they run before the role is taken,
+      # and the scripts that run under the role (ops/lib.sh's clean) drop its credentials.
+      - name: pnpm 12.10.1
+        if: ${{ !env.ACT }}
+        timeout-minutes: 2
+        run: npm install -g --ignore-scripts pnpm@12.10.1
+      - name: Install the workspace
+        if: ${{ !env.ACT }}
+        timeout-minutes: 3
+        run: pnpm install --frozen-lockfile
+      - name: Build the BFF's bundle and the UI
+        if: ${{ !env.ACT }}
+        timeout-minutes: 5
+        # On this step alone: the stamp the Services status page reads back. A job-level value would
+        # reach the tests too, and bff/src/bundle.test.ts expects 'dev'. The two addresses are the
+        # walks page and the docs site, which the console links to; the environment's secrets WALKS_URL
+        # and DOCS_URL, unset: empty here, and the UI draws no link.
+        env:
+          CREDO_BUILD: ${{ github.sha }}
+          CREDO_WALKS_URL: ${{ secrets.WALKS_URL }}
+          CREDO_DOCS_URL: ${{ secrets.DOCS_URL }}
+        run: |
+          pnpm --filter @credo/bff bundle
+          pnpm --filter @credo/ui build
+      # The arm64 binary of this commit, stamped with its sha; the runner cross-compiles.
+      - name: Build the box's binary
+        if: ${{ !env.ACT }}
+        timeout-minutes: 5
+        working-directory: services/c-storage
+        run: make box
+      # The activity log's arm64 binary of this commit, stamped with its sha (the Makefile reads BUILD_COMMIT
+      # from the environment); the release sends it as RELEASE_AUDIT_BINARY.
+      - name: Build the activity log's binary
+        if: ${{ !env.ACT }}
+        timeout-minutes: 5
+        working-directory: services/audit-backbone
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
+        run: make dist
+      # Litestream rides the release beside c-storage: the pinned arm64 archive (the box's), fetched from
+      # its release before the role is taken and refused unless its SHA-256 is ops/litestream.pin's, the
+      # one home of the version and the sum. ops/release.sh checks it again before it sends a byte.
+      - name: Litestream, the pinned archive
+        if: ${{ !env.ACT }}
+        timeout-minutes: 2
+        run: |
+          . ops/litestream.pin
+          archive="$RUNNER_TEMP/litestream.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/benbjohnson/litestream/releases/download/v$LITESTREAM_VERSION/litestream-$LITESTREAM_VERSION-linux-arm64.tar.gz"
+          echo "$LITESTREAM_ARM64_SHA256  $archive" | sha256sum -c -
+      # No stored key: GitHub's token for the environment is exchanged for the role in the
+      # environment's secret. The Region is the gate's, from ops/lib.sh's ENV_REGIONS.
+      # AWS's error text carries the account id outside the secret role ARN, and this repository's
+      # logs are public, so the account id is masked too.
+      - name: Take the deploy role
+        if: ${{ !env.ACT }}
+        timeout-minutes: 2
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ needs.gate.outputs.region }}
+          mask-aws-account-id: true
+          role-skip-session-tagging: true
+          # The session lives as long as the job's timeout, no longer.
+          role-duration-seconds: 1200
+      # A box sleeps from 22:00 to 9:00 +07 (docs/plans/2026-11-18-ridge-night-stop.md): a push that finds the box stopped starts it
+      # first and waits for c-storage; a running box gets no call. The box then stays up until the next 22:00.
+      - name: Start the box if it sleeps
+        if: ${{ !env.ACT }}
+        timeout-minutes: 8
+        run: bash ops/night.sh "$DEPLOY_ENV" start
+      # The scripts mask the keys themselves, before anything is printed.
+      - name: Release
+        id: release
+        if: ${{ !env.ACT }}
+        timeout-minutes: 8
+        env:
+          RELEASE_BINARY: ${{ github.workspace }}/services/c-storage/dist/c-storage
+          RELEASE_AUDIT_BINARY: ${{ github.workspace }}/services/audit-backbone/dist/credo-audit-backbone
+          LITESTREAM_ARCHIVE: ${{ runner.temp }}/litestream.tar.gz
+        run: bash ops/release.sh "$DEPLOY_ENV"
+      # The BFF's code and the UI's files, under the same commit; the keys come from the box's files,
+      # masked first. It skips, saying so, until the stack holds layer four.
+      - name: Ship the BFF and the UI
+        if: ${{ !env.ACT && steps.release.outputs.superseded != 'true' }}
+        timeout-minutes: 8
+        env:
+          APP_BUNDLE: ${{ github.workspace }}/bff/dist/index.js
+          APP_UI_DIR: ${{ github.workspace }}/ui/dist/app
+        run: bash ops/app.sh "$DEPLOY_ENV"
+      - name: Check
+        if: ${{ !env.ACT && steps.release.outputs.superseded != 'true' }}
+        timeout-minutes: 8
+        run: bash ops/check.sh "$DEPLOY_ENV"
