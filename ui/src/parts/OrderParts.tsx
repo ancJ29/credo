@@ -13,6 +13,7 @@ import {
   type OrderCustomer,
   type OrderDoc,
   type OrderLine,
+  phoneShown,
   type Product,
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
@@ -29,7 +30,15 @@ import { codeOrNotNamed } from '../staffNames';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MapLink } from '../components/atoms/MapLink';
 import { IconCalendar, IconCircleX, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  type SubmitEvent,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { dayOf, minuteOf } from '../day';
 import { Loaded } from '../frame/Loaded';
@@ -73,6 +82,13 @@ export const mapTarget = (url: string, address: string) =>
       ? ''
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
+/** A frame round the labelled block where it holds anything, given the customer's phone and address as one line:
+ * a phone's information tab folds the block in it. The block then carries no label of its own, the frame's title being
+ * it. */
+export const CustomerFrame = createContext<
+  ((block: ReactNode, line: string) => ReactNode) | null
+>(null);
+
 /** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
 export function CustomerBlock({
   customer,
@@ -91,6 +107,7 @@ export function CustomerBlock({
   headed?: { phone: string; address: string };
 }) {
   const { t } = useTranslation();
+  const frame = useContext(CustomerFrame);
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
   const mapUrl = address === '' ? '' : mapUrlOf({ customer });
@@ -100,16 +117,16 @@ export function CustomerBlock({
     const addressRow = address !== '' && address !== headed?.address;
     // The head names the customer and opens them: a block of their code alone says nothing more.
     if (headed !== undefined && !walkIn && !phoneRow && !addressRow && mapUrl === '') return null;
-    return (
+    const who = (
+      <Stack gap={2}>
+        {headed === undefined && <PersonName name={customer.name} to={to} />}
+        {walkIn ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
+      </Stack>
+    );
+    const block = (
       <Stack gap="xs">
-        {(headed === undefined || walkIn || code !== '') && (
-          <DetailField label={t('orders.customer')}>
-            <Stack gap={2}>
-              {headed === undefined && <PersonName name={customer.name} to={to} />}
-              {walkIn ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
-            </Stack>
-          </DetailField>
-        )}
+        {(headed === undefined || walkIn || code !== '') &&
+          (frame === null ? <DetailField label={t('orders.customer')}>{who}</DetailField> : who)}
         {phoneRow && (
           <DetailField label={t('lists.columns.phone')}>
             <PhoneText phone={phone} />
@@ -119,6 +136,9 @@ export function CustomerBlock({
         {mapUrl !== '' && <MapLink url={mapUrl} />}
       </Stack>
     );
+    if (frame === null) return block;
+    const line = [phone === '' ? '' : phoneShown(phone), address].filter((one) => one !== '');
+    return frame(block, line.join(' · '));
   }
   return (
     <Stack gap={2}>
