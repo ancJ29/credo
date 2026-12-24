@@ -1,0 +1,250 @@
+import { folded, type PressList } from '@credo/shared';
+import { Anchor, Checkbox, Radio, Stack, Text } from '@mantine/core';
+import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { Fold } from '../components/atoms/Fold';
+import { SearchBox } from '../components/atoms/SearchBox';
+import { TickList } from '../components/atoms/TickList';
+import { ChoiceCard } from '../components/molecules/ChoiceCard';
+import { Dialog } from '../components/organisms/Dialog';
+import { PRESS, TYPE } from '../design-system/tokens';
+
+/** Above this many people a list of them has a search box; under it they are listed whole. */
+const SEARCH_ABOVE = 20;
+
+type Mode = 'all' | 'departments' | 'people';
+type Person = { id: string; name: string; short: string; department: string | null; sees: boolean };
+type Unit = { id: string; name: string };
+
+/** The line under a step that says who may press it and opens the sheet, with what else must be said of it. */
+export function StepLine({
+  who,
+  notes = [],
+  rights,
+  onOpen,
+}: {
+  /** Who may press, as words; none where the step has no press to say it of. */
+  who?: string;
+  notes?: string[];
+  /** The way to the rights of the people who cannot see. */
+  rights?: { text: string; to: string };
+  /** Opens the sheet; none where there is nothing to choose. */
+  onOpen?: () => void;
+}) {
+  const { t } = useTranslation();
+  const line = who === undefined ? null : t('flow.who.line', { who });
+  return (
+    <Stack gap={0} align="flex-start">
+      {line !== null &&
+        (onOpen === undefined ? (
+          <Text {...TYPE.caption}>{line}</Text>
+        ) : (
+          <Anchor component="button" type="button" size="sm" ta="start" mih={PRESS} onClick={onOpen}>
+            {line}
+          </Anchor>
+        ))}
+      {notes.map((note) => (
+        <Text key={note} {...TYPE.caption}>
+          {note}
+        </Text>
+      ))}
+      {rights && (
+        <Anchor component={Link} to={rights.to} size="sm">
+          {rights.text}
+        </Anchor>
+      )}
+    </Stack>
+  );
+}
+
+/** Ticks of people by name, whole while they are few and searched above that. */
+function PeopleTicks({
+  people,
+  held,
+  onTick,
+  unseen,
+}: {
+  people: Person[];
+  held: string[];
+  onTick: (id: string, ticked: boolean) => void;
+  unseen: string;
+}) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState('');
+  const searched = people.length > SEARCH_ABOVE;
+  const found = searched
+    ? people.filter(({ name }) => folded(name).includes(folded(typed.trim())))
+    : people;
+  return (
+    <Stack gap="sm">
+      {searched && (
+        <SearchBox
+          label={t('flow.who.search')}
+          hint={t('flow.who.search')}
+          typed={typed}
+          onType={setTyped}
+          onSearch={setTyped}
+        />
+      )}
+      <TickList
+        spacing="wide"
+        items={found.map(({ id, name, sees }) => ({
+          key: id,
+          label: name,
+          ticked: held.includes(id),
+          description: sees ? undefined : unseen,
+        }))}
+        onChange={onTick}
+      />
+    </Stack>
+  );
+}
+
+const toggled = (ids: string[], id: string, on: boolean) =>
+  on ? [...ids, id] : ids.filter((one) => one !== id);
+
+/**
+ * "Ai được bấm": who may press one step, a sheet on a phone and a window from 768. Everybody with the right,
+ * or the owner with the departments and people ticked. The list is the stored one with the ticks changed, so
+ * that an id the staff no longer holds stays in it untouched; nothing is saved before "Lưu". Mount it anew
+ * for each step.
+ */
+export function StepPeople({
+  title,
+  owner,
+  departments,
+  people,
+  list,
+  record,
+  busy,
+  problem,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  owner: string;
+  departments: Unit[];
+  /** The working people but the owner. */
+  people: Person[];
+  /** The stored list; none for a step with today's right. */
+  list: PressList | undefined;
+  record: 'order' | 'request';
+  busy?: boolean;
+  problem?: string;
+  /** The list to store; none for today's right. */
+  onSave: (list: PressList | undefined) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const units = departments.length > 0;
+  const [mode, setMode] = useState<Mode>(() => {
+    if (list === undefined) return 'all';
+    return units && (list.departments.length > 0 || list.people.length === 0)
+      ? 'departments'
+      : 'people';
+  });
+  const [draft, setDraft] = useState<PressList>(
+    () => list ?? { departments: [], people: [], without: [] },
+  );
+  const unseen = t(record === 'order' ? 'flow.who.noOrders' : 'flow.who.noNotes');
+  const tick = (part: keyof PressList) => (id: string, on: boolean) =>
+    setDraft((was) => ({ ...was, [part]: toggled(was[part], id, on) }));
+  const inTicked = ({ department }: Person) =>
+    department !== null && draft.departments.includes(department);
+  const chosen = (part: 'people' | 'without', among: Person[]) =>
+    among
+      .filter(({ id }) => draft[part].includes(id))
+      .map(({ short }) => short)
+      .join(', ');
+  const nobody =
+    mode !== 'all' &&
+    !people.some(({ id }) => draft.people.includes(id)) &&
+    !(mode === 'departments' && departments.some(({ id }) => draft.departments.includes(id)));
+  const save = () => {
+    if (mode === 'all') return onSave(undefined);
+    // one by one, a company with departments names no department and leaves nobody out
+    onSave(
+      mode === 'people' && units ? { departments: [], people: draft.people, without: [] } : draft,
+    );
+  };
+  const outside = people.filter((one) => !inTicked(one));
+  const within = people.filter(inTicked);
+  const first: ReactNode = (
+    <Checkbox checked disabled label={owner} description={t('flow.who.always')} readOnly />
+  );
+  const modes: [Mode, string][] = [
+    ['all', t('flow.who.everybody')],
+    ...(units ? [['departments', t('flow.who.departments')] as [Mode, string]] : []),
+    ['people', t('flow.who.people')],
+  ];
+  return (
+    <Dialog
+      opened
+      quiet
+      sheet
+      onClose={onClose}
+      title={title}
+      problem={problem}
+      acts={{
+        main: { label: t('parts.save'), onClick: save, busy },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
+      }}
+    >
+      <Stack gap="md">
+        <Radio.Group value={mode} onChange={(value) => setMode(value as Mode)} aria-label={title}>
+          <Stack gap="xs">
+            {modes.map(([value, words]) => (
+              <ChoiceCard key={value} value={value} on={mode === value}>
+                {words}
+              </ChoiceCard>
+            ))}
+          </Stack>
+        </Radio.Group>
+        {mode !== 'all' && first}
+        {mode === 'departments' && (
+          <>
+            <TickList
+              spacing="wide"
+              items={departments.map(({ id, name }) => ({
+                key: id,
+                label: name,
+                ticked: draft.departments.includes(id),
+                description: t('flow.who.members', {
+                  count: people.filter(({ department }) => department === id).length,
+                }),
+              }))}
+              onChange={tick('departments')}
+            />
+            <div>
+              {outside.length > 0 && (
+                <Fold title={t('flow.who.add')} line={chosen('people', outside)}>
+                  <PeopleTicks
+                    people={outside}
+                    held={draft.people}
+                    onTick={tick('people')}
+                    unseen={unseen}
+                  />
+                </Fold>
+              )}
+              {within.length > 0 && (
+                <Fold title={t('flow.who.remove')} line={chosen('without', within)}>
+                  <PeopleTicks
+                    people={within}
+                    held={draft.without}
+                    onTick={tick('without')}
+                    unseen={unseen}
+                  />
+                </Fold>
+              )}
+            </div>
+          </>
+        )}
+        {mode === 'people' && (
+          <PeopleTicks people={people} held={draft.people} onTick={tick('people')} unseen={unseen} />
+        )}
+        {nobody && <Text {...TYPE.caption}>{t('flow.who.nobody')}</Text>}
+      </Stack>
+    </Dialog>
+  );
+}

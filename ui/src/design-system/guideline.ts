@@ -6149,6 +6149,74 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'StepPeople',
+      takes: [
+        { prop: 'title', is: 'content', line: 'The press the list is for: the dialog’s title.' },
+        { prop: 'owner', is: 'content', line: 'The owner’s name, who stands first, ticked for good.' },
+        {
+          prop: 'departments',
+          is: 'content',
+          line: 'The company’s departments; none draws no choice by department.',
+        },
+        {
+          prop: 'people',
+          is: 'content',
+          line: 'The working people but the owner, each with their department and whether they see the records.',
+        },
+        {
+          prop: 'list',
+          is: 'content',
+          line: 'The stored list; none for a step with today’s right.',
+        },
+        {
+          prop: 'record',
+          is: 'meaning',
+          line: 'What the press is made on, an order or a delivery note: the words for who cannot see it.',
+        },
+        { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
+        { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },
+        {
+          prop: 'onSave',
+          is: 'content',
+          line: 'What it does at “Lưu”, handed the list to store, none for today’s right.',
+        },
+        {
+          prop: 'onClose',
+          is: 'content',
+          line: 'What it does when it is closed with nothing saved.',
+        },
+      ],
+      decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
+      fixes: [
+        'A sheet from the bottom on a phone, a window from 768.',
+        'Three choices as cards: everybody with the right, by department (only where the company has one), one by one.',
+        'The owner stands first, ticked and not to be unticked.',
+        'People are listed whole by name; a search box only above twenty of them.',
+        'Nothing is stored before “Lưu”; an id the staff no longer holds stays in the list.',
+      ],
+      states: [
+        { name: 'Four people, no department', line: 'One of them ticked.' },
+        {
+          name: 'Five departments',
+          line: 'One department ticked, with the two folds that add and leave out people.',
+        },
+        { name: 'One added and one left out', line: 'Each fold’s line says who.' },
+        { name: 'Nobody left', line: 'Nothing ticked: it says that only the owner may press.' },
+        {
+          name: 'Somebody who cannot open orders',
+          line: 'Their row says they cannot see orders yet.',
+        },
+        {
+          name: 'The line under a step',
+          line: 'Who may press, as a press that opens the sheet, with what else is said of the step (StepLine).',
+        },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/StepPeople.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'MenuSheet',
       takes: [
         { prop: 'opened', is: 'meaning', line: 'Whether it is open over its page.' },

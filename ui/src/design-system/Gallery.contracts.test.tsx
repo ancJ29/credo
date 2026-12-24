@@ -292,6 +292,7 @@ describe('Gallery', () => {
       'FieldPair',
       'CopyAge',
       'FlowView',
+      'StepPeople',
       'FlowEditor',
       'ProductStock',
       'MadeDays',
