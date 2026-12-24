@@ -9,6 +9,9 @@ import { ROUTES, tagSchema } from './wire';
 /** The route of a client's flow, by the client's code: the operator's alone. */
 export const clientFlowRoute = (code: string) => `${ROUTES.operatorClients}/${code}/flow`;
 
+/** The route of a client's lists of who presses each step, by the client's code: the operator's alone. */
+export const clientPressesRoute = (code: string) => `${clientFlowRoute(code)}/presses`;
+
 /** The company's whole config (the default where it saved none) and the version it was read at: `null`
  * for a company that saved none. */
 export const clientFlowReplySchema = z.strictObject({

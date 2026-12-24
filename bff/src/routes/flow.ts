@@ -1,6 +1,8 @@
 import {
   type ClientFlowReply,
   clientFlowRoute,
+  clientPressesRoute,
+  type Presses,
   ROUTES,
   saveClientFlowRequestSchema,
   savePressesRequestSchema,
@@ -11,6 +13,7 @@ import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, rootOnly } from '../guard';
 import { readFlowHeld, writeFlow } from '../records/flow';
 import { readPresses, writePresses } from '../records/presses';
+import type { TenantStorage } from '../records/records';
 import { groupIsShown } from '../records/settings-shown';
 import { type OperatorDeps, registerClientSetting } from './client-setting';
 
@@ -57,6 +60,33 @@ export function registerFlowSetupRoutes(app: FastifyInstance) {
   );
 }
 
+/** A list may be saved on a step the company's statuses hold, or on one that had a list already (a status
+ * taken off since keeps it): any other key is a 400. */
+async function refuseUnknownStep(storage: TenantStorage, presses: Presses, was: Presses) {
+  const steps = stepsOf((await readFlowHeld(storage)).flow);
+  const unknown = Object.keys(presses).find(
+    (step) => !steps.has(step) && !Object.hasOwn(was, step),
+  );
+  if (unknown !== undefined) {
+    throw new HttpError(400, 'Bad request', { details: `${unknown}: a step of the company` });
+  }
+}
+
+/** The same lists as credo's operator reads and saves them, to prepare a group's default: over the
+ * version, with the same refusal of a step, and an act of its own in the log. */
+export const registerClientPressesRoutes = (app: FastifyInstance, deps: OperatorDeps) =>
+  registerClientSetting(app, deps, {
+    route: clientPressesRoute,
+    audit: 'client.presses',
+    body: savePressesRequestSchema,
+    read: readPresses,
+    write: async (held, body) => {
+      await refuseUnknownStep(held, body.presses, (await readPresses(held)).presses);
+      return await writePresses(held, body.presses, body.version);
+    },
+    kept: (reply) => reply.presses,
+  });
+
 /** Who presses each step, as the company's root reads and saves it: the root's alone and only while credo
  * shows the section "Statuses and rules", over the version (a 409 holding the lists now) and an act of its
  * own in the log. A step the company's statuses do not hold is a 400, unless its list was stored already
@@ -76,13 +106,7 @@ export function registerPressesRoutes(app: FastifyInstance) {
       const body = parse(savePressesRequestSchema, request.body);
       const was = await readPresses(request.storage);
       if (was.version !== body.version) throw conflict(was);
-      const steps = stepsOf((await readFlowHeld(request.storage)).flow);
-      const unknown = Object.keys(body.presses).find(
-        (step) => !steps.has(step) && !Object.hasOwn(was.presses, step),
-      );
-      if (unknown !== undefined) {
-        throw new HttpError(400, 'Bad request', { details: `${unknown}: a step of the company` });
-      }
+      await refuseUnknownStep(request.storage, body.presses, was.presses);
       if ((await writePresses(request.storage, body.presses, body.version)) === 'moved') {
         throw conflict(await readPresses(request.storage));
       }

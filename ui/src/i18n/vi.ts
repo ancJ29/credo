@@ -231,6 +231,8 @@ export const vi: Dictionary = {
       noDepartment: 'Không phòng ban nào',
       pressStep: 'Ai được bấm: không có bước {{step}}.',
       pressDepartment: 'Ai được bấm: không có phòng ban “{{name}}” (bước {{step}}).',
+      peopleNotHeld:
+        'Tên người không đi theo tệp. Bước chỉ giao cho từng người thì chỉ chủ cửa hàng bấm được.',
       methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
       flow: 'Trạng thái và quy tắc: {{why}} (tại {{at}}).',
       flowSummary: '{{statuses}} trạng thái, {{moves}} bước chuyển, {{rules}} quy tắc',

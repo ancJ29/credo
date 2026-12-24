@@ -232,6 +232,8 @@ export const en = {
       noDepartment: 'No department',
       pressStep: 'Who may press: there is no step {{step}}.',
       pressDepartment: 'Who may press: there is no department “{{name}}” (step {{step}}).',
+      peopleNotHeld:
+        "The file holds no person's name. A step given to people alone is then the owner's alone.",
       methodsNone: 'Sign-in methods: at least one method must be on.',
       flow: 'Statuses and rules: {{why}} (at {{at}}).',
       flowSummary: '{{statuses}} statuses, {{moves}} moves, {{rules}} rules',

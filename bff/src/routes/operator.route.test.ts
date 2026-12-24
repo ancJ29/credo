@@ -527,6 +527,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /settings (GET, HEAD, PUT)',
         '│       │   └── -shown (GET, HEAD, PUT)',
         '│       ├── /flow (GET, HEAD, PUT)',
+        '│       │   └── /presses (GET, HEAD, PUT)',
         '│       ├── /pictures/:kind (PUT)',
         '│       ├── /product-setup (GET, HEAD, PUT)',
         '│       ├── /customer-setup (GET, HEAD, PUT)',

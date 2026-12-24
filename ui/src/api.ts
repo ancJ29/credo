@@ -181,6 +181,7 @@ import {
   pressesDocSchema,
   type SavePressesRequest,
   clientFlowRoute,
+  clientPressesRoute,
   type ClientFlowReply,
   clientSettingsShownReplySchema,
   clientSettingsShownRoute,
@@ -1206,6 +1207,25 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
+    },
+
+    /** A client's lists of who presses each step, whole, as credo's operator reads them. */
+    async getClientPresses(code: string): Promise<PressesDoc> {
+      const response = await send('GET', clientPressesRoute(code), undefined, 'operator');
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, pressesDocSchema);
+    },
+
+    /** The operator's save of those lists over the version read; a moved one is a conflict holding the lists now. */
+    async setClientPresses(code: string, request: SavePressesRequest): Promise<SavePressesResult> {
+      const response = await send('PUT', clientPressesRoute(code), request, 'operator');
+      if (response.status === 409) {
+        const current = await currentOf(response, pressesDocSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, pressesDocSchema) };
     },
 
     /** A client's settings (its brand and languages) as the company is served them, for the operator to take away as a file. */

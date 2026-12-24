@@ -99,6 +99,8 @@ function setup(
     countStock: vi.fn(() => Promise.reject(new ApiError(null))),
     receiveStock: vi.fn(() => Promise.reject(new ApiError(null))),
     setFlow: vi.fn(() => Promise.reject(new ApiError(null))),
+    getClientPresses: vi.fn(() => Promise.reject(new ApiError(null))),
+    setClientPresses: vi.fn(() => Promise.reject(new ApiError(null))),
     getFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     reopenOrder: vi.fn(() => Promise.reject(new ApiError(null))),
     markOrderUrgent: vi.fn(() => Promise.reject(new ApiError(null))),

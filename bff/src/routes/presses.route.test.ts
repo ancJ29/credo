@@ -1,5 +1,6 @@
 import {
   type ActivityEntry,
+  clientPressesRoute,
   COPIES_ROUTE,
   copyRoute,
   type Presses,
@@ -11,8 +12,10 @@ import { DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
+import { joinedOperator } from '../../tests/operator';
 import { logTo, ordersTenant } from '../../tests/orders';
 import { partOf, putPart } from '../../tests/settings';
+import { withAuth } from '../../tests/tenant';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -158,5 +161,36 @@ describe('Who presses each step, saved and served', () => {
     await save({}, first.version);
 
     for (const data of await copies(w.office.call)) expect(data).not.toHaveProperty('presses');
+  });
+});
+
+describe('The operator’s lists of who presses each step', () => {
+  it('reads and saves them over the version, keeps what it was sent, and logs each save', async () => {
+    const logged: ActivityEntry[] = [];
+    const { w, read } = await tenant(logged);
+    const op = await joinedOperator({ ...w.t, app: w.t.app.app });
+    const call = (
+      method: 'GET' | 'PUT',
+      payload?: object,
+      headers: Record<string, string> = withAuth(op.authId),
+    ) => w.t.app.app.inject({ method, url: clientPressesRoute(w.t.code), headers, payload });
+    const presses = { 'order/draft': list([TU], [LAN]) };
+
+    expect((await call('GET')).json()).toEqual({ presses: {}, version: null });
+    const saved = await call('PUT', { presses, version: null });
+
+    expect(saved.statusCode).toBe(200);
+    expect(await read()).toEqual(saved.json());
+    expect((await call('PUT', { presses: {}, version: null })).statusCode).toBe(409);
+    const version = pressesDocSchema.parse(saved.json()).version;
+    expect((await call('PUT', { presses: { 'order/prepared': list() }, version })).statusCode).toBe(
+      400,
+    );
+    expect((await call('GET', undefined, {})).statusCode).toBe(401);
+    expect(logged.filter(({ action }) => action === 'client.presses')).toMatchObject([
+      { memo: { outcome: 'saved', before: {}, after: presses } },
+      { memo: { outcome: 'refused' } },
+      { memo: { outcome: 'refused' } },
+    ]);
   });
 });

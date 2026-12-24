@@ -801,6 +801,13 @@ describe('the fake Api', () => {
     parses('receiveStock', stockReplySchema, received.kind === 'received' ? received.reply : null);
     const flowSet = await api.setFlow('hoa-sen', { flow: flowNow.flow, version: flowNow.version });
     parses('setFlow', clientFlowReplySchema, flowSet.kind === 'saved' ? flowSet.doc : null);
+    const listsNow = await api.getClientPresses('hoa-sen');
+    parses('getClientPresses', pressesDocSchema, listsNow);
+    const listsSet = await api.setClientPresses('hoa-sen', {
+      presses: {},
+      version: listsNow.version,
+    });
+    parses('setClientPresses', pressesDocSchema, listsSet.kind === 'saved' ? listsSet.doc : null);
     parses(
       'deleteClient',
       deleteClientReplySchema,
@@ -947,6 +954,8 @@ describe('the fake Api', () => {
         'setSettingsShown',
         'getFlow',
         'setFlow',
+        'getClientPresses',
+        'setClientPresses',
         'deleteClient',
         'moveClient',
         'listOperators',
@@ -9176,5 +9185,50 @@ describe('the fake refuses what the server refuses', () => {
     expect((await docsIn(api, 'customers'))[0]).toEqual(customer);
     expect((await docsIn(api, 'products'))[0]).toEqual(product);
     expect((await personOf(api, hung.id)).employee.name).toBe(person.employee.name);
+  });
+});
+
+describe('a company’s lists of who presses, for the operator, in the fake', () => {
+  const fakeOf = (operator: string | null) =>
+    createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => operator },
+      cue: null,
+      storage: memory(),
+    });
+
+  it('saves over the version read, and refuses no operator, an unknown company and an unknown step', async () => {
+    const api = fakeOf('fake.operator');
+    const list = { departments: [], people: [], without: [] };
+    const request = { presses: { 'order/draft': list }, version: null };
+
+    const saved = await api.setClientPresses(DEMO_CODE, request);
+    expect(saved.kind).toBe('saved');
+    expect(await api.getClientPresses(DEMO_CODE)).toEqual(saved.kind === 'saved' && saved.doc);
+    expect((await api.setClientPresses(DEMO_CODE, request)).kind).toBe('conflict');
+    const nobody = { presses: {}, version: null };
+    const { version } = await api.getClientPresses(DEMO_CODE);
+    for (const [call, status] of [
+      [() => api.getClientPresses('nobody'), 404],
+      [() => api.setClientPresses('nobody', nobody), 404],
+      [() => api.setClientPresses(DEMO_CODE, { presses: { x: list }, version }), 400],
+      [() => api.setClientPresses(DEMO_CODE, { presses: { 'order/ghost': list }, version }), 400],
+      [() => fakeOf(null).getClientPresses(DEMO_CODE), 401],
+      [() => fakeOf(null).setClientPresses(DEMO_CODE, nobody), 401],
+    ] as const) {
+      await expect(call()).rejects.toMatchObject({ status });
+    }
+  });
+
+  it('answers a cued 409 with the lists now', async () => {
+    const api = createFakeApi({
+      device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
+      cue: { call: 'setClientPresses', status: 409 },
+      storage: memory(),
+    });
+
+    expect(await api.setClientPresses(DEMO_CODE, { presses: {}, version: null })).toEqual({
+      kind: 'conflict',
+      current: { presses: {}, version: null },
+    });
   });
 });

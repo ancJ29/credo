@@ -156,6 +156,8 @@ const STALE_AFTER = {
   getFlow: NOTHING,
   getStock: NOTHING,
   setFlow: NOTHING,
+  getClientPresses: NOTHING,
+  setClientPresses: NOTHING,
   getClientSettings: NOTHING,
   setClientSettings: NOTHING,
   setClientPicture: NOTHING,

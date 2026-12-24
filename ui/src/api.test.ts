@@ -512,6 +512,34 @@ describe('the API client', () => {
     expect(JSON.parse(calls[2]?.init.body as string)).toEqual({ counted: 12_000, version });
   });
 
+  it('A client’s lists of who presses are read and saved with the operator’s handle, a 409 a result and a refusal an error', async () => {
+    const none = { presses: {}, version: null };
+    const saved = { presses: DEMO_PRESSES, version: demoId(97) };
+    const { calls, api } = fake(
+      json(none),
+      json(saved),
+      json({ error: 'Conflict', current: none }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({}, 404),
+    );
+    const request = { presses: DEMO_PRESSES, version: null };
+
+    expect(await api.getClientPresses('binh-an')).toEqual(none);
+    expect(await api.setClientPresses('binh-an', request)).toEqual({ kind: 'saved', doc: saved });
+    expect(await api.setClientPresses('binh-an', request)).toEqual({
+      kind: 'conflict',
+      current: none,
+    });
+    await expect(api.setClientPresses('binh-an', request)).rejects.toMatchObject({ status: 409 });
+    await expect(api.setClientPresses('binh-an', request)).rejects.toMatchObject({ status: 400 });
+    await expect(api.getClientPresses('nobody')).rejects.toMatchObject({ status: 404 });
+
+    expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/flow/presses');
+    expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
+    expect(calls[1]?.init.method).toBe('PUT');
+  });
+
   it('A client’s statuses and rules are read and saved with the operator’s handle and no client code; a 409 is a result holding the config as now, and a refusal or a wrong shape is an error', async () => {
     const tag = demoId(99);
     const { calls, api } = fake(

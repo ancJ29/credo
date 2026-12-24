@@ -3,6 +3,7 @@ import { DEMO_OWN_STATUSES } from './demo';
 import {
   clientFlowReplySchema,
   clientFlowRoute,
+  clientPressesRoute,
   saveClientFlowRequestSchema,
 } from './flow-setting';
 import { DEFAULT_FLOW } from './orders-flow';
@@ -10,6 +11,7 @@ import { DEFAULT_FLOW } from './orders-flow';
 describe('a company’s statuses and rules as the operator sets them', () => {
   it('is at the company’s own address under the operator’s', () => {
     expect(clientFlowRoute('acme')).toBe('/api/operator/clients/acme/flow');
+    expect(clientPressesRoute('acme')).toBe('/api/operator/clients/acme/flow/presses');
   });
 
   it('own-statuses#9: reads a save of a config the check passes, and refuses one it does not with the reason and where', () => {

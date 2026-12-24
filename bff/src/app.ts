@@ -68,7 +68,12 @@ import { registerReconciliationRoutes } from './routes/reconciliations';
 import { registerStockRoutes } from './routes/stock';
 import { type Handed, type SignedIn, userViewOf, type Who } from './routes/request';
 import { registerRootPasswordRoutes } from './routes/root-password';
-import { registerFlowRoutes, registerFlowSetupRoutes, registerPressesRoutes } from './routes/flow';
+import {
+  registerClientPressesRoutes,
+  registerFlowRoutes,
+  registerFlowSetupRoutes,
+  registerPressesRoutes,
+} from './routes/flow';
 import { registerSettingsShownRoutes } from './routes/settings-shown';
 import { registerSignInRoutes } from './routes/sign-in';
 import { registerSignInMethodsRoutes } from './routes/sign-in-methods';
@@ -465,6 +470,7 @@ export function buildApp({
   registerSignInMethodsRoutes(app, { storage, storeOfLine });
   registerSettingsShownRoutes(app, { storage, storeOfLine });
   registerFlowRoutes(app, { storage, storeOfLine });
+  registerClientPressesRoutes(app, { storage, storeOfLine });
   registerClientSettingsRoutes(app, { storage, storeOfLine, readConfig });
   registerClientStaffSetupRoutes(app, { storage, storeOfLine });
   registerClientListSetupRoutes(app, { storage, storeOfLine });

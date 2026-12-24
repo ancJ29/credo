@@ -513,9 +513,12 @@ export function SettingsFile({
   read,
   pictures = [],
   failed = false,
+  namesPeople = false,
   onChoose,
 }: {
   config: ClientConfiguration;
+  /** A step's list names people, whom the file does not carry. */
+  namesPeople?: boolean;
   code: string;
   read: ChosenRead | null;
   /** The pictures a file read names that this client does not hold, each with the view now and the file's. */
@@ -546,6 +549,7 @@ export function SettingsFile({
               about={t('settings.file.copyAbout')}
             />
           </ActionRow>
+          {namesPeople && <Text {...TYPE.caption}>{t('settings.file.peopleNotHeld')}</Text>}
         </Box>
       </SettingsSection>
       <SettingsSection

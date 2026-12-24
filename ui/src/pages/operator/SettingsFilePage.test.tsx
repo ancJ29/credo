@@ -594,6 +594,64 @@ describe('a client’s settings as a file, for the operator', () => {
 
   describe('the save', () => {
     afterEach(() => vi.useRealTimers());
+
+    const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
+    const person = newId();
+    /** The company with one list, which names a person. */
+    const limited = () =>
+      open({
+        override: (spied) => {
+          spied.getClientPresses.mockResolvedValue({
+            presses: {
+              'order/confirmed': { departments: [], people: [person], without: [person] },
+            },
+            version: null,
+          });
+        },
+      });
+    const presses = (of: Record<string, string[]>) =>
+      textFile(settingsFileOf({ presses: of }, 'hoa-sen'));
+
+    it('who presses is saved by the company’s department ids, keeping the people a step has', async () => {
+      const { api } = limited();
+      expect(await screen.findByText(file.peopleNotHeld)).toBeTruthy();
+      await choose(presses({ 'order/confirmed': ['Kho'], 'order/cancelled': [] }));
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain(words.flow.who.everybody);
+      expect(table.textContent).toContain(file.noDepartment);
+      expect(table.textContent).toContain('order/confirmed');
+      expect(bar()?.textContent).toContain('2');
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setClientPresses).toHaveBeenCalledOnce());
+      expect(api.setClientPresses.mock.calls[0]).toEqual([
+        DEMO_CODE,
+        {
+          presses: {
+            'order/confirmed': { departments: [kho], people: [person], without: [person] },
+            'order/cancelled': { departments: [], people: [], without: [] },
+          },
+          version: null,
+        },
+      ]);
+    });
+
+    it('a department nobody holds and a step the statuses lack are told, and nothing is saved', async () => {
+      open();
+      await choose(presses({ 'order/confirmed': ['Kế toán'], 'order/packed': ['Kho'] }));
+
+      expect(
+        await screen.findByText(
+          file.pressDepartment
+            .replace('{{name}}', 'Kế toán')
+            .replace('{{step}}', 'order/confirmed'),
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(file.pressStep.replace('{{step}}', 'order/packed'))).toBeTruthy();
+      expect(screen.queryByText(file.peopleNotHeld)).toBeNull();
+      expect(bar()).toBeNull();
+    });
     const bar = () => screen.queryByTestId('save-bar');
     const save = () => screen.getByRole('button', { name: words.settings.save });
     const undo = () => within(bar()!).getByRole('button', { name: words.settings.undo });

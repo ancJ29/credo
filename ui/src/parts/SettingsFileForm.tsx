@@ -3,6 +3,9 @@ import {
   MAX_CUSTOM_FIELDS,
   mergeFields,
   mergeStaff,
+  filePressesOf,
+  mergePresses,
+  pressesProblems,
   pictureCopies,
   picturesAgainst,
   picturesOf,
@@ -22,6 +25,7 @@ import {
   type ListFieldPart,
   type ListSetupDoc,
   type PictureKind,
+  type PressesDoc,
   type StaffSwitchesReply,
 } from '@credo/shared';
 import { type SubmitEvent, useRef, useState } from 'react';
@@ -51,21 +55,24 @@ export type Docs = {
   customers: ListSetupDoc;
   products: ListSetupDoc;
   flow: ClientFlowReply;
+  presses: PressesDoc;
 };
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
 export const readDocs = async (api: Api, code: string): Promise<Docs> => {
-  const [settings, shown, methods, switches, staff, customers, products, flow] = await Promise.all([
-    api.getClientSettings(code),
-    api.getSettingsShown(code),
-    api.getClientSignInMethods(code),
-    api.getStaffSwitches(code),
-    api.getClientStaffSetup(code),
-    SETUP_CALLS.customers.getFor(api, code),
-    SETUP_CALLS.products.getFor(api, code),
-    api.getFlow(code),
-  ]);
-  return { settings, shown, methods, switches, staff, customers, products, flow };
+  const [settings, shown, methods, switches, staff, customers, products, flow, presses] =
+    await Promise.all([
+      api.getClientSettings(code),
+      api.getSettingsShown(code),
+      api.getClientSignInMethods(code),
+      api.getStaffSwitches(code),
+      api.getClientStaffSetup(code),
+      SETUP_CALLS.customers.getFor(api, code),
+      SETUP_CALLS.products.getFor(api, code),
+      api.getFlow(code),
+      api.getClientPresses(code),
+    ]);
+  return { settings, shown, methods, switches, staff, customers, products, flow, presses };
 };
 
 /** The client's parts as the file writes them. */
@@ -79,6 +86,7 @@ const configurationOf = (docs: Docs, code: string): ClientConfiguration => ({
   customerFields: docs.customers.setup.customFields,
   productFields: docs.products.setup.customFields,
   flow: docs.flow.flow,
+  presses: filePressesOf(docs.presses.presses, docs.staff.setup.departments, docs.flow.flow),
 });
 
 /** The clients the file's pictures name, other than this one. */
@@ -120,6 +128,7 @@ const SAVE_ORDER: readonly (readonly FilePart[])[] = [
   ['customerFields'],
   ['productFields'],
   ['flow'],
+  ['presses'],
   ['staffSwitches'],
   ['signInMethods'],
   ['shown'],
@@ -205,6 +214,19 @@ async function savePart(
     const flow = file.flow as ClientConfiguration['flow'];
     return after(docs, 'flow', await api.setFlow(code, { flow, version: docs.flow.version }));
   }
+  if (part === 'presses') {
+    // after the staff's and the statuses' steps: the departments have their ids and the steps are there
+    const presses = mergePresses(
+      file.presses as NonNullable<ClientConfiguration['presses']>,
+      docs.presses.presses,
+      docs.staff.setup.departments,
+    );
+    return after(
+      docs,
+      'presses',
+      await api.setClientPresses(code, { presses, version: docs.presses.version }),
+    );
+  }
   if (part === 'staffSwitches') {
     const switches = file.staffSwitches as ClientConfiguration['staffSwitches'];
     return after(
@@ -254,7 +276,7 @@ const withoutPictures = (
 };
 
 /**
- * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the customers' own fields, the products' own fields, the statuses and rules, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
+ * The page of one client's settings file: its title, what it is for, the way back, the file, and the file chosen to read, saved as the staff switches are: the save bar names the items the file would change, "Lưu thay đổi" sends each part that differs over the version read, one after another (the settings, the pictures, the staff setup, the customers' own fields, the products' own fields, the statuses and rules, who presses each step, the staff record's items, the sign-in methods, the groups shown), "Hoàn tác" drops the file. All saved, the answer is the parts now and the file is cleared; a part not saved stops there: the page says which parts saved and which did not, reads every part again, compares the file anew and keeps it, so Save sends the rest.
  */
 export function SettingsFileForm({
   api,
@@ -304,6 +326,11 @@ export function SettingsFileForm({
       return count > MAX_CUSTOM_FIELDS
         ? [{ kind: 'fieldsMost' as const, count, most: MAX_CUSTOM_FIELDS, part }]
         : [];
+    }),
+    ...pressesProblems(file?.presses, {
+      stored: docs.presses.presses,
+      departments: merged?.setup.departments ?? [],
+      flow: file?.flow ?? docs.flow.flow,
     }),
     ...against.problems,
   ];
@@ -419,6 +446,7 @@ export function SettingsFileForm({
       <SettingsFile
         key={cleared}
         config={config}
+        namesPeople={Object.values(docs.presses.presses).some(({ people }) => people.length > 0)}
         code={client.code}
         read={shownRead}
         pictures={against.rows}
