@@ -86,7 +86,7 @@ describe('the orders’ quick view', () => {
     expect((await sheetOf(parted)).getAllByText(/\b2,5\b/).length).toBeGreaterThan(0);
   });
 
-  it('heads with the status, “Gấp” and the payment state, then the day and the total; its customer part starts with the name and phone and ends with the code', async () => {
+  it('heads with the status, “Gấp” and the payment state, then the day and the total; its customer part, with no name of its own, starts with the phone and ends with the code', async () => {
     if (!unsent) throw new Error('no such order in the data set');
     const urgent = { ...unsent, urgent: true as const };
     openApp('/orders', { as: LAN, language: 'vi', override: listing(urgent) });
@@ -103,8 +103,9 @@ describe('the orders’ quick view', () => {
       (await screen.findByRole('dialog', { name: orderTitle(urgent.number) })).textContent ?? '';
     const part = text.slice(text.indexOf(words.orders.customer));
     const at = (label: string) => part.indexOf(label);
-    expect(at(words.lists.columns.name)).toBeGreaterThan(-1);
-    expect(at(words.lists.columns.name)).toBeLessThan(at(words.lists.columns.phone));
+    // the head's line names the customer already
+    expect(at(words.lists.columns.name)).toBe(-1);
+    expect(at(words.lists.columns.phone)).toBeGreaterThan(-1);
     expect(at(words.lists.columns.phone)).toBeLessThan(at(words.lists.columns.code));
   });
 
