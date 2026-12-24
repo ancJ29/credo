@@ -417,7 +417,8 @@ export const NOTE_MARKS = {
 export const BOTTOM_BAR = {
   bg: '#ffffff',
   line: GREYS.line,
-  padding: '12px 16px 20px',
+  /** The room above the presses, at their sides and below them. */
+  padding: { top: 12, side: 16, bottom: 20 },
   /** The back press's square, and the gap to the main press. */
   back: 52,
   gap: 12,
@@ -480,12 +481,15 @@ const SIZE_VALUES: Record<string, string> = Object.fromEntries(
     `${SIZES[name]}px`,
   ]),
 );
+/** The one column's width in rem, as the sheets that hold a page to it read it (`--credo-size-column`). */
+const COLUMN = `${WIDTHS.column / 16}rem`;
 
 /** The frame's sizes, weights, lines and shadows that Mantine has no slot for, written as
  * `--credo-<name>` variables by the theme's resolver beside the colours. */
 export const FRAME_VALUES = {
   ...PIXEL_VALUES,
   ...SIZE_VALUES,
+  'size-column': COLUMN,
   /** The press: 44 px, grown by the text size (`PRESS` reads it). */
   press: `calc(${PRESS_PX}px * var(${SCALE_VAR}, 1))`,
   /** A field and a full-width button on a phone: 48 px, grown by the text size (`SIZES.field`). */
