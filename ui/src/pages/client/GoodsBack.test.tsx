@@ -62,7 +62,7 @@ describe('a driver says a delivery could not be made', () => {
       expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
       // the goods to bring back stay on the page
       expect(screen.getByRole('heading', { name: words.myDeliveries.goods })).toBeTruthy();
-      expect(screen.getByText(mine.lines[0]!.name)).toBeTruthy();
+      expect(screen.getByText(mine.lines[0].name)).toBeTruthy();
     },
   );
 

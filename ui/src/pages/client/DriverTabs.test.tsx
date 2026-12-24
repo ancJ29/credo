@@ -15,8 +15,7 @@ const dayFilter = (day: string) =>
 const tabNamed = (name: string) => screen.findByRole('tab', { name: new RegExp(`^${name}`) });
 const cards = () => screen.queryAllByTestId('driver-card');
 /** A delivery's page's ways back to the list: the link and the bar's press. */
-const back = async () =>
-  (await screen.findAllByRole('link', { name: words.myDeliveries.back }))[0]!;
+const back = async () => (await screen.findAllByRole('link', { name: words.myDeliveries.back }))[0];
 
 describe('the driver’s tabs on a phone', () => {
   it('a company with its own steps gives a driver four tabs, each drawn whole with its count, in one list', async () => {
@@ -42,7 +41,7 @@ describe('the driver’s list comes back as it was left', () => {
     await user.click(await dayFilter(words.myDeliveries.allDays));
     await user.click(await screen.findByRole('radio', { name: words.orders.dayToday }));
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
-    const first = cards()[0]!;
+    const first = cards()[0];
     await user.click(first);
     await user.click(await back());
 
@@ -53,13 +52,13 @@ describe('the driver’s list comes back as it was left', () => {
     await user.click(await tabNamed(words.myDeliveries.tabNot));
     await user.click(await tabNamed(words.orders.state.delivered));
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
-    await user.click(cards()[0]!);
+    await user.click(cards()[0]);
     // the delivered one's main press leads to the list too
     await user.click(await screen.findByRole('link', { name: words.myDeliveries.toList }));
 
     const open = await tabNamed(words.orders.state.delivered);
     expect(open.getAttribute('aria-selected')).toBe('true');
-    await user.click(screen.getAllByRole('tab')[0]!);
+    await user.click(screen.getAllByRole('tab')[0]);
     expect((await urgentToggle()).getAttribute('aria-pressed')).toBe('true');
     expect(await dayFilter(words.orders.dayToday)).toBeTruthy();
   });

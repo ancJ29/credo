@@ -186,7 +186,9 @@ describe('the cash handed in', () => {
 
     expect(reconciliationSchema.safeParse({ ...record, cancelled: [] }).success).toBe(true);
     expect(reconciliationSchema.safeParse({ ...record, cancelled: [id] }).success).toBe(true);
-    expect(reconciliationSchema.safeParse({ ...record, cancelled: ['nobody'] }).success).toBe(false);
+    expect(reconciliationSchema.safeParse({ ...record, cancelled: ['nobody'] }).success).toBe(
+      false,
+    );
     expect(closedDaySchema.safeParse(record).data).not.toHaveProperty('cancelled');
   });
 
