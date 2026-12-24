@@ -44,7 +44,6 @@ export const TERMS: Term[] = [
         at: 'orders.placeNone',
         why: "a company's own customer, said where the address pick has none saved",
       },
-      { at: 'orders.searchPlaceholder', why: "an order's customer, the search box's hint" },
       {
         at: 'orders.walkInLine',
         why: "a company's own customer list, said of a walk-in buyer who is not on it",
@@ -62,7 +61,6 @@ export const TERMS: Term[] = [
         at: 'notesBar.customer',
         why: "a delivery note's customer, its filter and the filter's “all”",
       },
-      { at: 'notesBar.searchHint', why: "a delivery note's customer, the search box's hint" },
     ],
   },
   {
