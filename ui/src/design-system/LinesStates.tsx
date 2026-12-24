@@ -46,14 +46,22 @@ export function useEditingLines(): { lines: RecordLine[]; total: number } {
 }
 
 /** A record's goods drawn by the part itself, with the sample's lines. */
-function RecordLinesSample({ editing, rows }: { editing?: boolean; rows?: boolean }) {
+function RecordLinesSample({
+  editing,
+  rows,
+  unitUnder,
+}: {
+  editing?: boolean;
+  rows?: boolean;
+  unitUnder?: boolean;
+}) {
   const { t } = useTranslation();
   const money = useMoney();
   const read = useSampleLines();
   const edited = useEditingLines();
   const { lines, total } = editing ? edited : read;
   return (
-    <div style={{ width: rows ? 440 : 640, maxWidth: '100%' }}>
+    <div style={{ width: rows || unitUnder ? 440 : 640, maxWidth: '100%' }}>
       <RecordLines
         headings={{
           product: t('orders.product'),
@@ -64,19 +72,21 @@ function RecordLinesSample({ editing, rows }: { editing?: boolean; rows?: boolea
         }}
         lines={lines}
         rows={rows}
+        unitUnder={unitUnder}
         total={{ label: t('orders.total'), amount: money(total) }}
       />
     </div>
   );
 }
 
-/** The goods as a table from 768 and as rows on a phone, read and being edited (a moved price said, each line with its removal), and as rows in a narrow panel from 768. */
+/** The goods as a table from 768 and as rows on a phone, read and being edited (a moved price said, each line with its removal), as rows in a narrow panel from 768, and as a table in a narrow card, the unit under the name. */
 export const LinesStates = contractOf('RecordLines')!.states.map(({ name }) => ({
   name,
   node: (
     <RecordLinesSample
       editing={name.startsWith('Being edited')}
       rows={name === 'In a narrow panel'}
+      unitUnder={name.endsWith('in a narrow card')}
     />
   ),
   ...(name.endsWith('on a phone') || name === 'On a phone'

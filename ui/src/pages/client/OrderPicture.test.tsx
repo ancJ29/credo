@@ -9,6 +9,7 @@ import { DICTIONARIES } from '../../i18n';
 
 const words = DICTIONARIES.vi;
 const sent = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.request !== null)!;
+const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
 const titleOf = (number: string) => words.orders.orderTitle.replace('{{number}}', number);
 const heading = (number: string) =>
   screen.findByRole('heading', { level: 2, name: titleOf(number) });
@@ -36,5 +37,27 @@ describe('an order’s page says nothing where no step is left', () => {
     await screen.findByRole('tab', { name: words.orders.tabInfo });
 
     expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
+describe('the goods of a draft below 1200', () => {
+  const headed = async () =>
+    (await screen.findAllByRole('columnheader')).map((one) => one.textContent);
+
+  it('stand the unit under the name, with no column of its own, on a tablet', async () => {
+    atWidth('rows');
+    open(draft.id);
+    await heading(draft.number);
+
+    expect(await headed()).not.toContain(words.orders.unit);
+    expect(screen.getAllByText(draft.lines[0].unit).length).toBeGreaterThan(0);
+  });
+
+  it('keep the unit’s column from 1200', async () => {
+    atWidth('wide');
+    open(draft.id);
+    await heading(draft.number);
+
+    expect(await headed()).toContain(words.orders.unit);
   });
 });

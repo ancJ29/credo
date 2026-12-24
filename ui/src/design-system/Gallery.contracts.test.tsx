@@ -2064,6 +2064,7 @@ describe('the draft on a phone and the goods being edited', () => {
       'Being edited',
       'Being edited, on a phone',
       'In a narrow panel',
+      'Being edited, in a narrow card',
     ]);
     const framed = (state: string) => {
       const frame = part().getByTitle<HTMLIFrameElement>(`${state}, at the PC’s width`);
