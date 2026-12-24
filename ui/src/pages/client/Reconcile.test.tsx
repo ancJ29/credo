@@ -360,7 +360,7 @@ describe('closing the day', () => {
     expect(gapBox().textContent).toBe(gapSays('short', 20_000));
     // the request that waited is cancelled: the day lists it as not delivered, never as waiting, and no cash or close is offered
     expect(screen.queryByText(waitingHead(1))).toBeNull();
-    // (the data set's own cancelled request, with no reason, is listed beside it)
+    // (the data set's own cancelled request, with no reason, was not cancelled by this close)
     const undelivered = await cardOf(words.reconcile.undeliveredHead.split(' · ')[0]);
     expect(rowsOf(undelivered).some((row) => row.includes(waiting.number))).toBe(true);
     expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();
@@ -369,10 +369,29 @@ describe('closing the day', () => {
 });
 
 describe('the notes a close left undelivered', () => {
-  it('A closed day lists only its own cancelled notes: a cancelled note of an earlier day, with no reason, is not among them', async () => {
-    const own = DEMO_DELIVERIES.find(
-      (one) => one.day === DEMO_TODAY && one.driver.id === TUNG.id && one.state === 'cancelled',
-    )!;
+  const own = DEMO_DELIVERIES.find(
+    (one) => one.day === DEMO_TODAY && one.driver.id === TUNG.id && one.state === 'cancelled',
+  )!;
+  const waiting = DEMO_DELIVERIES.find(
+    (one) => one.day === DEMO_TODAY && one.driver.id === TUNG.id && one.state === 'waiting',
+  )!;
+  const close = async () => {
+    await driverDay('Võ Thanh Tùng');
+    await typeCash('47400000');
+    await userEvent.click(await closeButton());
+    await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
+    await closedBox();
+    return cardOf(words.reconcile.undeliveredHead.split(' · ')[0]);
+  };
+
+  it('A closed day lists only the notes its close cancelled: one cancelled before with no reason, as a move back to draft leaves it, is not among them', async () => {
+    openApp(dayOf(TUNG), { as: LAN });
+    const undelivered = await close();
+    expect(rowsOf(undelivered).some((row) => row.includes(waiting.number))).toBe(true);
+    expect(screen.queryByText(own.number, { exact: false })).toBeNull();
+  });
+
+  it('A day closed before the field guesses its own notes cancelled with no reason: a cancelled note of an earlier day is not among them', async () => {
     const earlier = {
       ...own,
       id: newFiledId('deliveries', YESTERDAY, demoId(997)),
@@ -381,20 +400,25 @@ describe('the notes a close left undelivered', () => {
     };
     openApp(dayOf(TUNG), {
       as: LAN,
-      override: (spied, original) =>
+      override: (spied, original) => {
         spied.deliveriesCopy.mockImplementation(async (day, version) => {
           const read = await original.deliveriesCopy(day, version);
           if (!read.changed || day !== YESTERDAY) return read;
           const records = [...read.data.records, { v: demoId(9001), record: earlier }];
           return { ...read, data: { ...read.data, records } };
-        }),
+        });
+        spied.closedDaysCopy.mockImplementation(async (day, version) => {
+          const read = await original.closedDaysCopy(day, version);
+          if (!read.changed) return read;
+          const records = read.data.records.map((doc) => {
+            const { cancelled: _unsaid, ...record } = doc.record;
+            return { ...doc, record };
+          });
+          return { ...read, data: { ...read.data, records } };
+        });
+      },
     });
-    await driverDay('Võ Thanh Tùng');
-    await typeCash('47400000');
-    await userEvent.click(await closeButton());
-    await userEvent.click(screen.getByRole('button', { name: words.reconcile.closeConfirm }));
-    await closedBox();
-    const undelivered = await cardOf(words.reconcile.undeliveredHead.split(' · ')[0]);
+    const undelivered = await close();
     expect(rowsOf(undelivered).some((row) => row.includes(own.number))).toBe(true);
     expect(screen.queryByText(earlier.number, { exact: false })).toBeNull();
   });

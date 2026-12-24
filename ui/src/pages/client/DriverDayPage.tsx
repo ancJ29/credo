@@ -166,16 +166,18 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
           time: minuteOf(closed.closedAt, language),
           day: dayOf(closed.closedAt, language),
         });
-  /** The notes the close cancelled: this driver's, cancelled with no reason of their own, and not among the delivered. */
+  /** The notes the close cancelled, as the closed day names them. A day closed before it did is guessed: this driver's,
+   * cancelled with no reason of their own, and not among the delivered. */
   const undelivered =
     closed === null
       ? []
-      : requests.filter(
-          (one) =>
-            one.driver.id === driverId &&
-            one.state === 'cancelled' &&
-            one.cancelReason === undefined &&
-            !closed.requests.some(({ id }) => id === one.id),
+      : requests.filter((one) =>
+          closed.cancelled === undefined
+            ? one.driver.id === driverId &&
+              one.state === 'cancelled' &&
+              one.cancelReason === undefined &&
+              !closed.requests.some(({ id }) => id === one.id)
+            : closed.cancelled.includes(one.id),
         );
   const canClose = made.whole && can(page.user, 'deliveries.canEdit');
   const notYet = day > page.today();

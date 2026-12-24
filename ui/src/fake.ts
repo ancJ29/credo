@@ -1873,6 +1873,7 @@ export function createFakeApi({
         total,
         collect,
       })),
+      cancelled: mine.map(({ id }) => id),
       ...(request.handedIn === undefined
         ? {}
         : {

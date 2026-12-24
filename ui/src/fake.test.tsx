@@ -6634,6 +6634,7 @@ describe('the fake Api’s days settled', () => {
         handedIn: 47_380_000,
         difference: -20_000,
         closedBy: { code: 'EMP-0001' },
+        cancelled: [waiting.id],
       },
     });
     // each delivered note's total is recorded as a cash payment on its order, once
