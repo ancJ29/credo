@@ -1718,6 +1718,7 @@ export const vi: Dictionary = {
     amount: 'Thành tiền (VNĐ)',
     addLine: 'Thêm vào đơn',
     noLines: 'Chưa có sản phẩm nào.',
+    historyNone: 'Chưa có lịch sử.',
     remove: 'Xóa',
     removeLine: 'Xóa {{name}}',
     lineEach: '{{quantity}} {{unit}} × {{price}}',

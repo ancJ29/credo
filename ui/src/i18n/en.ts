@@ -1726,6 +1726,7 @@ export const en = {
     amount: 'Subtotal (VND)',
     addLine: 'Add to the order',
     noLines: 'No products yet.',
+    historyNone: 'No history yet.',
     remove: 'Remove',
     removeLine: 'Remove {{name}}',
     lineEach: '{{quantity}} {{unit}} × {{price}}',
