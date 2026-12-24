@@ -1138,7 +1138,7 @@ export const GUIDELINE: {
         {
           prop: 'card',
           is: 'content',
-          line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the unit’s words below, the list’s name and its edit.',
+          line: 'A record’s head on a phone, with a way back: its code (none for a record named by its number), the words before it, the unit’s words below (a locked record’s chip on their line), the list’s name and its edit.',
         },
         {
           prop: 'docked',
@@ -3174,7 +3174,7 @@ export const GUIDELINE: {
       fixes: [
         'It takes the size and the line it stands in, in a row, a table’s cell, a head’s line or a card’s field; it draws words, never a badge.',
         'Each word is its own element, so a lookup by the department’s or the position’s words finds it.',
-        'The words give way to nothing: they wrap and are never cut; a line breaks before a position, never inside it, and the separator stays at the department’s end (the app’s words for no department too).',
+        'The words give way to nothing: they wrap and are never cut; a line breaks between the department and the position, never inside either, and the separator stays at the department’s end (the app’s words for no department too).',
         'Its missing department is one plain phrase, never italic, in the placeholder’s grey (4.5 to 1 on white); its missing position is nothing.',
       ],
       states: [

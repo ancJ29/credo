@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { BackLink } from '../../components/atoms/BackLink';
-import { UnitWords } from '../../components/atoms/UnitWords';
+import { HeadParts, UnitWords } from '../../components/atoms/UnitWords';
 import { PersonAvatar } from '../../components/atoms/PersonAvatar';
 import { QuickActs, type QuickAct } from '../../components/atoms/QuickActs';
 import type { FieldAct } from '../../components/molecules/DetailField';
@@ -456,10 +456,13 @@ function PersonForm({
   const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
   const code = codeOrNotNamed(employee, t('staffNames.notNamed'));
-  const before = [isOwner ? t('staff.owner') : '', short, code, phoneShown(phoneOf(employee))]
-    .filter(Boolean)
-    .join(' · ');
-  const line = <UnitWords before={before} {...unit} />;
+  const before = [
+    isOwner ? t('staff.owner') : '',
+    short,
+    code,
+    phoneShown(phoneOf(employee)),
+  ].filter(Boolean);
+  const line = <UnitWords before={<HeadParts parts={before} />} {...unit} />;
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
   const card: RecordCard = {

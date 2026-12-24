@@ -333,14 +333,27 @@ describe('PageHeader', () => {
       expect(code.getAttribute('style')).toContain('font-family');
       expect(code.parentElement?.textContent).toBe('Bob · EMP-0002');
       expect(screen.getByText('Sales').getAttribute('style')).toContain('var(--credo-dept-2)');
-      expect(screen.getByText('Sales').parentElement?.textContent).toBe('Sales · Driver');
+      expect(screen.getByText('Sales').parentElement?.parentElement?.textContent).toBe(
+        'Sales · Driver',
+      );
       expect(document.querySelector('[data-status]')).toBeNull();
     });
 
-    it('a locked one has its chip', () => {
+    it('a locked one has its chip on the unit’s line, under the code, not beside the name', () => {
       drawn({ status: 'inactive' });
 
-      expect(document.querySelector('[data-status="inactive"]')).not.toBeNull();
+      const chip = document.querySelector('[data-status="inactive"]')!;
+      expect(document.querySelectorAll('[data-status="inactive"]')).toHaveLength(1);
+      expect(chip.parentElement!.textContent).toContain('Sales · Driver');
+      expect(chip.parentElement).not.toBe(
+        screen.getByRole('heading', { name: 'Bob Smith' }).parentElement,
+      );
+    });
+
+    it('a locked one with no unit has its chip alone on that line', () => {
+      drawn({ status: 'inactive', card: card({ unit: undefined, code: undefined, words: '' }) });
+
+      expect(document.querySelectorAll('[data-status="inactive"]')).toHaveLength(1);
     });
 
     it('while editing the row ends in "Cancel", a quiet button, and a press stops', async () => {
