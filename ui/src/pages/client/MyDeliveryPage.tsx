@@ -309,6 +309,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   />
                 }
                 menu={menu}
+                loneAct
               />
             </div>
           }

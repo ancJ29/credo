@@ -598,18 +598,19 @@ describe('a request opened on the phone, as a card', () => {
     expect(screen.getByText(words.myDeliveries.noCollect)).toBeTruthy();
   });
 
-  it('copies the note’s number from the “⋯” menu, and keeps the office’s call out where the app holds no number for it', async () => {
+  it('draws the copy of the number as its own button where it is the note’s only act, waiting or delivered, no “⋯”', async () => {
     const user = userEvent.setup();
     const copy = vi.spyOn(navigator.clipboard, 'writeText');
     atWidth('phone');
-    openApp(at(waiting), { as: TUNG });
-    await numbered(waiting.number);
+    for (const note of [waiting, delivered]) {
+      const drawn = openApp(at(note), { as: TUNG });
+      await numbered(note.number);
 
-    await user.click(screen.getByRole('button', { name: words.orders.requestActs }));
-    const menu = within(await screen.findByRole('dialog'));
-    expect(menu.queryByRole('button', { name: words.orders.menuCall })).toBeNull();
-    await user.click(menu.getByRole('button', { name: words.orders.menuCopy }));
-    expect(copy).toHaveBeenCalledWith(waiting.number);
+      expect(screen.queryByRole('button', { name: words.orders.requestActs })).toBeNull();
+      await user.click(screen.getByRole('button', { name: words.orders.menuCopy }));
+      expect(copy).toHaveBeenLastCalledWith(note.number);
+      drawn.unmount();
+    }
   });
 
   it('on a PC the page is the same card: the number, the customer, the goods and the main press', async () => {
