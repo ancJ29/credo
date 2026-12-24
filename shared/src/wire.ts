@@ -55,6 +55,8 @@ export const ROUTES = {
   deliverySetup: '/api/delivery-setup',
   /** The root's statuses, map and rules (the operator's is `clientFlowRoute`). */
   flowSetup: '/api/flow-setup',
+  /** Who presses each step, as the root saves it. */
+  flowPresses: '/api/flow-setup/presses',
   employees: '/api/employees',
   customers: '/api/customers',
   products: '/api/products',

@@ -33,6 +33,7 @@ export * from './copy-rights';
 export * from './personal';
 export * from './prices';
 export * from './photo';
+export * from './presses';
 export * from './reconciliations';
 export * from './records';
 export * from './schema-forms';

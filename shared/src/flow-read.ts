@@ -3,10 +3,10 @@ import { STAGE_LOOKS } from './status-colours';
 import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
 import { FLOW_KINDS } from './kinds';
-import { can, type PermissionLayer } from './permissions';
+import { mayStep, type Presses, type PressWho } from './presses';
 
-/** Who moves a record: what the person holds, and their own id where they are a person. */
-export type FlowWho = { root: boolean; permissions: PermissionLayer; employeeId?: string | null };
+/** Who moves a record: what the person holds, their own id where they are a person, and their department's. */
+export type FlowWho = PressWho;
 
 /** The company's word for a status of a kind, in a language; none where the company has not named it
  * (its stage's own status unlisted, or a key it no longer holds): the page then says today's word. */
@@ -123,24 +123,39 @@ export function statusWordOf(
   return statusWord(flow, kind, statusOf(FLOW_KINDS, flow, kind, record), language);
 }
 
-/** Whether this person may move this record inside its stage: whoever may edit an order moves it; a
- * delivery is moved by its own driver or whoever may edit deliveries. */
-export function mayMove(kind: string, record: FlowRecord, who: FlowWho): boolean {
-  if (kind === 'order') return can(who, 'orders.canEdit');
-  const driver = (record.driver as { id?: string } | undefined)?.id;
-  return (who.employeeId != null && who.employeeId === driver) || can(who, 'deliveries.canEdit');
+/** Whether this person may move this record inside its stage, to the status `to`: a delivery is moved by
+ * its own driver; else the step's list says who (`presses`), and a step with none asks whoever may edit
+ * orders, or deliveries. With no status named, the right alone is asked. */
+export function mayMove(
+  kind: string,
+  record: FlowRecord,
+  who: FlowWho,
+  presses?: Presses,
+  to?: string,
+): boolean {
+  if (kind === 'request') {
+    const driver = (record.driver as { id?: string } | undefined)?.id;
+    if (who.employeeId != null && who.employeeId === driver) return true;
+  }
+  return mayStep(presses?.[`${kind}/${to}`], who, {
+    press: 'move',
+    kind: kind as 'order' | 'request',
+    to: to ?? '',
+  });
 }
 
 /** The statuses this person may move the record to from where it stands, by the company's map: none
  * where the company set no move, or the person may not move it. `word` is the company's, if any; `act` is the
  * act the company named for the button that brings a record there, if any: none for a stage's own status that one
- * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` and `icon` are the status's own, as its badge draws them, pressed or not. */
+ * of credo's presses lands on (the order's "confirmed": a way back to it is no confirm), whatever the company named; `actColour` and `icon` are the status's own, as its badge draws them, pressed or not.
+ * `presses` are the company's lists, where it limits who presses a step. */
 export function movesFrom(
   flow: FlowConfig,
   kind: string,
   record: FlowRecord,
   who: FlowWho,
   language: Language,
+  presses?: Presses,
 ): {
   key: string;
   word: string | undefined;
@@ -148,7 +163,6 @@ export function movesFrom(
   actColour: FlowColour | undefined;
   icon: FlowIcon | undefined;
 }[] {
-  if (!mayMove(kind, record, who)) return [];
   const from = statusOf(FLOW_KINDS, flow, kind, record);
   // the path's order: the stage's own first, then the config's list (a way written in another order does not reorder the buttons)
   const listed = (flow.kinds[kind]?.statuses ?? []).map(({ key }) => key);
@@ -160,6 +174,7 @@ export function movesFrom(
   return (flow.kinds[kind]?.moves ?? [])
     .filter(([one, other]) => one === from && one !== given && other !== given)
     .map(([, to]) => to)
+    .filter((to) => mayMove(kind, record, who, presses, to))
     .sort((one, other) => rank(one) - rank(other))
     .map((to) => ({
       key: to,
