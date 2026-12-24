@@ -17,7 +17,21 @@ const TYPED_COUNT = new RegExp(
   'g',
 );
 
+/** A read of a class name: the module's own, the element's, or a selector that names one. */
+const CLASS_READ = [
+  /\bclasses\.\w/,
+  /\.(classList|className)\b/,
+  /\b(toHaveClass|getElementsByClassName)\b/,
+  /\[class[\^*$~|]?=/,
+  /\bmantine-[A-Z]\w/,
+  // a `.name` in a selector, the attribute selectors' own dots aside
+  /\b(querySelector(All)?|closest|matches|locator)(<\w+>)?\(\s*(['"`])(\[[^\]]*\]|(?!\4)[^[])*?\.[A-Za-z_]/,
+];
+
 const typedCounts = (text: string) => text.match(TYPED_COUNT)?.length ?? 0;
+
+const classReads = (text: string) =>
+  text.split('\n').filter((line) => CLASS_READ.some((pattern) => pattern.test(line))).length;
 
 /** Each test file that has some, with how many. */
 function found(count: (text: string) => number) {
@@ -55,5 +69,30 @@ describe('what a test may not do', () => {
       'expect(PERMISSIONS).toHaveLength(0)',
     ])
       expect(typedCounts(form), form).toBe(0);
+  });
+
+  it('No test reads a class name, but on the lines the pinned list counts (qa.md rule 3)', () => {
+    expect(found(classReads)).toEqual(pinned.classReads);
+  });
+
+  it('The patterns of a class read find each form, and not a role, a mark or a written class', () => {
+    for (const form of [
+      'row.classList.contains(x)',
+      'expect(box.className).toBe(x)',
+      'expect(box).toHaveClass(x)',
+      'expect(classes.brand).toBeTruthy()',
+      "page.locator('.mantine-Modal-root')",
+      "container.querySelector('div.card')",
+      "node.closest('[data-x] .row')",
+      'container.querySelectorAll(\'[class*="bar"]\')',
+    ])
+      expect(classReads(form), form).toBe(1);
+    for (const form of [
+      "screen.getByRole('button')",
+      'container.querySelector(\'[data-part="a.b"]\')',
+      "node.closest('nav')",
+      '<div className="x" />',
+    ])
+      expect(classReads(form), form).toBe(0);
   });
 });
