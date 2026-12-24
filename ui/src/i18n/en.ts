@@ -18,7 +18,7 @@ export const en = {
   places: {
     view: 'View map',
     link: 'Google Maps link',
-    addLink: '+ Google Maps link',
+    addLink: 'Google Maps link',
     invalid: 'Paste a Google Maps link.',
     others: 'Other delivery addresses',
     add: 'Add a delivery address',
@@ -1781,7 +1781,6 @@ export const en = {
     placeBack: 'Use the saved address',
     placeTyped: 'House number, street, ward, district',
     placeText: 'Address',
-    placeNone: 'This customer has no saved address yet.',
     placeLink: 'Google Maps link (optional)',
     placeLinkHint: 'https://maps.app.goo.gl/…',
     sendSubject: 'Order {{number}} · {{name}}',
