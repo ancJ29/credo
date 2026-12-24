@@ -506,14 +506,11 @@ describe('Gallery', () => {
     expect(sticky(lines)).toEqual([]);
   });
 
-  it('Panel draws a titled panel and an untitled one, in the picked language', () => {
+  it('Panel draws a plain panel and a named one, in the picked language', () => {
     open(`${BASE}/organisms/panel`);
 
-    expect(stateNames()).toEqual(['With a title', 'No title', 'Named']);
+    expect(stateNames()).toEqual(['No title', 'Named']);
     const { vi } = DICTIONARIES;
-    const titled = within(part().getByRole('figure', { name: 'With a title' }));
-    expect(titled.getByRole('heading', { level: 3, name: vi.settings.basics })).toBeDefined();
-    expect(titled.getByText(SAMPLES.vi.shop)).toBeDefined();
     const plain = within(part().getByRole('figure', { name: 'No title' }));
     expect(plain.queryByRole('heading')).toBeNull();
     expect(plain.getByText(SAMPLES.vi.changesKept)).toBeDefined();

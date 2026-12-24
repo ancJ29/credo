@@ -1938,12 +1938,6 @@ export const GUIDELINE: {
     {
       part: 'Panel',
       takes: [
-        { prop: 'title', is: 'content', line: 'The panel’s title; none draws no heading.' },
-        {
-          prop: 'to',
-          is: 'content',
-          line: 'The address the block opens: the whole block is then one link, its words in their own colour.',
-        },
         {
           prop: 'label',
           is: 'content',
@@ -1955,17 +1949,12 @@ export const GUIDELINE: {
         { what: 'Its edge.', from: [{ table: 'ROLES', key: 'border' }] },
         { what: 'Its padding.', from: [{ table: 'SPACING', key: 'md' }] },
         {
-          what: 'The gap between its title and what it holds.',
+          what: 'The gap between what it holds.',
           from: [{ table: 'SPACING', key: 'md' }],
         },
       ],
-      fixes: [
-        'Its title: a level-3 heading, drawn only where a title is given.',
-        'Its link: given an address, the block is one link over all of it, with no underline.',
-        'Its name: given a label, the block is named by it, with or without an address.',
-      ],
+      fixes: ['Its name: given a label, the block is named by it.'],
       states: [
-        { name: 'With a title', line: 'A level-3 title over what the panel holds.' },
         { name: 'No title', line: 'What the panel holds, with no heading.' },
         { name: 'Named', line: 'A block with no title that carries a name of its own.' },
       ],
@@ -3526,11 +3515,6 @@ export const GUIDELINE: {
           prop: 'accent',
           is: 'meaning',
           line: 'That it is a phone title row’s main act: the bare icon in the brand’s colour, never filled.',
-        },
-        {
-          prop: 'opens',
-          is: 'meaning',
-          line: 'That a press opens a dialog or a sheet, which a reader of the screen is told.',
         },
         {
           prop: 'expanded',

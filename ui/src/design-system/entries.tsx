@@ -2301,9 +2301,9 @@ export const ENTRIES: Entry[] = [
     name: 'IconAction',
     kind: 'Buttons',
     description:
-      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. A press that opens a dialog says so (`opens`), one that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
+      'An act drawn as its icon alone, named by its words for a reader of the screen and as a tip under the pointer: pressed, followed to an address in the app (`to`, a router link) or to one outside it (`href`, a phone call’s `tel:`). Framed in the default look where it stands among buttons, bare in a table’s row, filled where it is a record’s main act, and in the brand’s colour (`accent`) where it is a phone title row’s main act. One that opens a part in place says whether it is open (`expanded`); it may be held (`disabled`) or busy (`busy`, a spinner in place of the icon). It is 44 px square below 1200 (a phone and a tablet) and the height of a small input from 1200.',
     props:
-      "label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · opens?: 'dialog' · expanded?: boolean · disabled?: boolean · busy?: boolean",
+      'label: string · icon: ReactNode · onClick?: () => void · href?: string · to?: string · framed?: boolean · main?: boolean · accent?: boolean · describedBy?: string · expanded?: boolean · disabled?: boolean · busy?: boolean',
     useWhen: [
       'A row’s quick act, where the icon says it and the table has no room for words: the QR code, the password, a call.',
     ],
@@ -3167,9 +3167,9 @@ export const ENTRIES: Entry[] = [
     name: 'Panel',
     kind: 'Cards',
     description:
-      'A framed block: an optional level-3 title over what it holds, at the edge, padding and gap the design system decides; given a label, the block carries it as its name; given an address, the whole block is one link to it, its words in their own colour.',
-    props: 'title?: string · to?: string · label?: string · children: ReactNode',
-    useWhen: ['A page frames a few lines or fields: with a title over them, or with none.'],
+      'A framed block: what it holds, at the edge, padding and gap the design system decides; given a label, the block carries it as its name.',
+    props: 'label?: string · children: ReactNode',
+    useWhen: ['A page frames a few lines or fields.'],
     dontUseWhen: [
       'A block with a section title and its icon: that is SectionCard’s.',
       'A page before sign-in: that is DoorCard’s.',

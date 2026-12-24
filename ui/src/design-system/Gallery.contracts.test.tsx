@@ -1157,17 +1157,6 @@ describe('Gallery', () => {
     }
   });
 
-  it('Panel’s new take, the address its block opens, is a content in its contract and drawn on its entry', () => {
-    const panel = GUIDELINE.contracts.find((contract) => contract.part === 'Panel')!;
-    expect(panel.takes.find(({ prop }) => prop === 'to')?.is).toBe('content');
-    expect(ENTRIES.find((entry) => entry.name === 'Panel')!.props).toContain('to?: string');
-
-    open(`${BASE}/organisms/panel`);
-
-    const takes = about().getByRole('heading', { level: 3, name: 'Takes from a screen' });
-    expect(within(takes.closest('section')!).getByText('to')).toBeDefined();
-  });
-
   it('Fields draws a file field, with its hint, its error and read-only', () => {
     expect(ENTRIES.find((entry) => entry.name === 'Fields')!.props).toContain('FileInput');
     open(`${BASE}/foundations/fields`);
