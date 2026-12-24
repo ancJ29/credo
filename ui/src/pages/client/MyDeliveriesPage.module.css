@@ -25,11 +25,9 @@
 
 .customer {
   min-width: 0;
-  overflow: hidden;
   font-size: var(--credo-fs-1rem);
   font-weight: var(--credo-fw-600);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .amount {
@@ -37,6 +35,7 @@
   font-size: var(--credo-fs-1rem);
   font-weight: var(--credo-fw-700);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .address {

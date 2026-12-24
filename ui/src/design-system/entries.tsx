@@ -668,9 +668,11 @@ function SectionCardSample({
   plain,
   fold,
   bare,
+  asWritten,
 }: {
   record?: boolean;
   plain?: boolean;
+  asWritten?: boolean;
   /** Folded as a record's register row, the grey line under the title being the shop's name. */
   fold?: true;
   bare?: boolean;
@@ -684,8 +686,9 @@ function SectionCardSample({
       fold={fold}
       line={fold ? words.shop : undefined}
       bare={bare}
-      icon={<IconBuilding size={ICON_SIZES.inline} />}
-      title={t('settings.basics')}
+      icon={asWritten ? undefined : <IconBuilding size={ICON_SIZES.inline} />}
+      title={asWritten ? words.shop : t('settings.basics')}
+      asWritten={asWritten}
     >
       <DetailField label={t('staff.colName')} value={words.shop} />
     </SectionCard>
@@ -1115,7 +1118,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A company’s statuses changed in place over the same path FlowView reads: each kind a numbered path, every step where it was with a pencil, and a “+” after each step of a stage where work goes on that adds a step exactly there. A step opens in place, one at a time, to its name (one box where the company uses one language, two where it uses both), the name of its button (the same boxes, at a step a press lands on), where its goods are (a switch of the words its stage allows, one word alone a line), where it sends the other kind (drawn where credo’s default or the draft has a rule, else a quiet press; a choice that would make the rules run in a circle says so in its own line and stays off), the ways a press moves it (one line, every other step of its stage unless limited; “Limit” opens the ticks, a way a rule holds is a line with its reason), a warning with one press where a way back was forgotten, and Up, Down and Remove. Where a kind declares goods, a tick under its head keeps them. Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
     props:
-      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null · stored?: FlowConfig · departments?: readonly TurnDepartment[] · stockKept?: boolean',
+      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null · stored?: FlowConfig · departments?: readonly TurnDepartment[] · stockKept?: boolean · keys?: boolean',
     useWhen: [
       'A page lets the root change a company’s statuses, the ways between them and the rules that move the linked record.',
     ],
@@ -3065,9 +3068,9 @@ export const ENTRIES: Entry[] = [
     name: 'SectionCard',
     kind: 'Cards',
     description:
-      "A bordered block: a section title over what it holds. No edit mode. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited (unless `RecordSections` folds the edit, then it is closed until pressed, and a section whose box is refused, `failed`, opens and stays as chosen), open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `call` (the words and the `tel:` address of the number the line says), the folded row draws a call glyph after its number (`Fold`); the line is drawn only while the row is folded.",
+      "A bordered block: a section title over what it holds. No edit mode. Given `asWritten`, the title is a record’s own name (data): the card draws it as written, in `TYPE.rowTitle`, never in capitals, and with no icon. Given `record`, the section is one of a record’s page: on a phone it is the register's open row, its title in `TYPE.rowTitle` (sentence case, still a level-3 heading) over what it holds with a thin line under it edge to edge, no fold, no small capitals, tile or padding box; from 768 it is the card. Given `plain`, it is drawn plain at every width, its title in small grey capitals over what it holds, for a section that already sits inside a frame of its own (a fold), so the frames are not nested. Given `fold`, on a phone the section is a record's register row (`record` too): its title row is a press of 44 px that opens and closes what it holds, the rows one ruled list with no gap, each title in sentence case (`TYPE.rowTitle`); `bare` draws it with no title and no fold, open, where the tab already names it; a tablet and a PC are unchanged. Its fold is what `RecordSections` sets once: open while the record is edited (unless `RecordSections` folds the edit, then it is closed until pressed, and a section whose box is refused, `failed`, opens and stays as chosen), open where a save changed it (`fold` names it by its id; `true` names none), and `line` is its grey line, the `nothing` words of `RecordSections` in italic where it is empty; outside `RecordSections` nothing is edited or kept. Given `call` (the words and the `tel:` address of the number the line says), the folded row draws a call glyph after its number (`Fold`); the line is drawn only while the row is folded.",
     props:
-      'icon?: ReactNode · title: string · children: ReactNode · record?: boolean · plain?: boolean · bare?: boolean · fold?: string | true · line?: string · call?: Call · failed?: boolean',
+      'icon?: ReactNode · title: string · asWritten?: boolean · children: ReactNode · record?: boolean · plain?: boolean · bare?: boolean · fold?: string | true · line?: string · call?: Call · failed?: boolean',
     useWhen: ['A signed-in page groups its fields or details in a block with a title.'],
     dontUseWhen: [
       "A page before sign-in: that is DoorCard's.",
@@ -3087,6 +3090,10 @@ export const ENTRIES: Entry[] = [
       {
         name: 'Plain, inside a frame',
         node: <SectionCardSample plain />,
+      },
+      {
+        name: 'Titled by a record’s own name',
+        node: <SectionCardSample asWritten />,
       },
       {
         name: 'A record’s, folded, closed, on a phone',

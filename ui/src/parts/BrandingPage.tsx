@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { GroupPageProps } from '../groupPage';
 import { smallIcon } from '../icons';
+import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { BrandingPreview } from './BrandingPreview';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -25,7 +26,7 @@ import { LogoMaker } from './LogoMaker';
 import { PictureField } from './PictureField';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { paletteOfColour } from '../design-system/palettes';
-import { WIDTHS } from '../design-system/tokens';
+import { PRESS_QUERY, WIDTHS } from '../design-system/tokens';
 import classes from './settings.module.css';
 
 /** Branding's page: its three sections and the preview, each field that changed marked. */
@@ -45,6 +46,8 @@ export function BrandingPage({
   const [making, { open: openMaker, close: closeMaker }] = useDisclosure(false);
   const was = (...fields: string[]) => fields.some((field) => changed.includes(field));
   const phone = usePhone();
+  /** Below 1200 the preview waits behind the title row's act. */
+  const folded = useMatches(null, PRESS_QUERY);
   const codeId = useId();
   /** An icon's address where one is stored: the drawn one, which has no version, is no picture to remove. */
   const storedIcon = (kind: IconKind) =>
@@ -272,7 +275,7 @@ export function BrandingPage({
             </SettingsSection>
           </Stack>
         </div>
-        {phone ? preview : <div className={classes.preview}>{preview}</div>}
+        {folded ? preview : <div className={classes.preview}>{preview}</div>}
       </div>
     </div>
   );

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decodeState, encodeState, readState, STATE_KEY, textOf, writeState } from './addressState';
+import {
+  decodeState,
+  encodeState,
+  readState,
+  STATE_KEY,
+  statusesOf,
+  textOf,
+  writeState,
+} from './addressState';
 
 describe('a list’s state in its address', () => {
   it('is the minified JSON as base64url without padding, UTF-8 through, and reads back', () => {
@@ -38,5 +46,13 @@ describe('a list’s state in its address', () => {
   it('takes a part as text only where it is a string', () => {
     expect(textOf('a')).toBe('a');
     expect(textOf(1)).toBeUndefined();
+  });
+});
+
+describe('the statuses of a state', () => {
+  it('are one text or a list of texts, and none for anything else', () => {
+    expect(statusesOf('new')).toEqual(['new']);
+    expect(statusesOf(['new', '', 3, 'done'])).toEqual(['new', 'done']);
+    for (const none of ['', undefined, 3]) expect(statusesOf(none)).toEqual([]);
   });
 });

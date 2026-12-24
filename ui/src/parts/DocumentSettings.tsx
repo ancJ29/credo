@@ -40,6 +40,7 @@ export function DocumentSettings({
   saving,
   outcome,
   taken,
+  folds,
   onSave,
   onRefused,
   onReload,
@@ -57,6 +58,8 @@ export function DocumentSettings({
   outcome: DocumentOutcome;
   /** The last save was refused for a prefix the other kind has. */
   taken: boolean;
+  /** The page holds another section beside this one, so a phone folds it. */
+  folds?: boolean;
   onSave: (setup: SaveDocumentSetupRequest['setup']) => void;
   /** The numbering is not one the BFF would take: nothing is sent. */
   onRefused: (outcome: 'invalidNumbering') => void;
@@ -72,6 +75,8 @@ export function DocumentSettings({
   const [sent, setSent] = useState<string | null>(null);
   const title = t(`documents.${kind}Title`);
   const changed = typed.prefix === first.prefix && typed.digits === first.digits ? [] : [title];
+  /** The fold's grey line, the first code of today; none while what is typed makes no code. */
+  const made = numberingTyped(typed);
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -89,7 +94,7 @@ export function DocumentSettings({
         <SaveMessage
           outcome={outcome === 'invalidNumbering' ? null : outcome}
           words={{
-            saved: t('setup.saved'),
+            saved: t('settings.savedMark'),
             failed: t('setup.saveFailed'),
             forbidden: t('setup.saveFailed'),
             refused: t('setup.saveRefused'),
@@ -102,7 +107,18 @@ export function DocumentSettings({
           <FormMessage kind="error">{t('setup.numberingInvalid')}</FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          <SettingsSection title={title} split>
+          <SettingsSection
+            title={title}
+            split
+            fold={
+              folds
+                ? {
+                    line: made.success ? dayCode(made.data, today, 1) : '',
+                    opens: taken || outcome === 'invalidNumbering',
+                  }
+                : undefined
+            }
+          >
             <NumberingFields
               value={typed}
               onChange={setTyped}

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../tests/open';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 
 const words = DICTIONARIES.en;
@@ -46,7 +47,7 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       expect(within(screen.getByTestId('save-bar')).getByText(/1/)).toBeTruthy();
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect(api.saveDocumentSetup).toHaveBeenCalledOnce();
       expect(api.saveDocumentSetup.mock.calls[0]?.[0]).toBe('orders');
       expect((await api.getDocumentSetup('orders')).setup).toEqual({
@@ -83,14 +84,14 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       expect(await screen.findByText(taken)).toBeTruthy();
       expect(prefix().value).toBe('dh-');
       expect(screen.queryByText(words.setup.saveFailed)).toBeNull();
-      expect(screen.queryByText(words.setup.saved)).toBeNull();
+      expect(screen.queryByText(words.settings.savedMark)).toBeNull();
 
       // typing another prefix takes the refusal away, and it saves
       await user.clear(prefix());
       await user.type(prefix(), 'GV-');
       expect(screen.queryByText(taken)).toBeNull();
       await user.click(save());
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect((await api.getDocumentSetup('deliveries')).setup.numbering.prefix).toBe('GV-');
     },
   );
@@ -114,6 +115,27 @@ describe('Settings › Orders and Settings › Delivery requests', () => {
       await user.click(screen.getByRole('button', { name: words.settings.undo }));
       expect(digits().value).toBe('3');
       expect(screen.queryByTestId('save-bar')).toBeNull();
+    },
+  );
+
+  it(
+    'on a phone the delivery requests’ codes fold, the line the first code of today, while the orders’ one section stays open',
+    SLOW,
+    async () => {
+      atWidth('phone');
+      openApp(DELIVERIES);
+      const fold = await screen.findByRole('button', {
+        name: words.documents.deliveriesTitle,
+      });
+      expect(fold.getAttribute('aria-expanded')).toBe('false');
+      expect(fold.textContent).toMatch(/GH-\d{6}-001/);
+
+      await user.click(fold);
+      await screen.findByRole('textbox', { name: words.setup.numberingDigits });
+      await user.clear(digits());
+      await user.type(digits(), '0');
+      await user.click(fold);
+      expect(fold.textContent).toBe(words.documents.deliveriesTitle);
     },
   );
 

@@ -11,7 +11,14 @@
   margin-top: calc(-1 * var(--mantine-spacing-lg));
 }
 
-/* A group with a preview: the form fills, and the preview stands beside it, sticky, where the page's own column is wide enough for both (45 rem: 280 px, and from 60 rem 300 px); below that it stands above the form, and on a phone it opens from the title row. The column's width is asked, never the window's: an open side menu narrows the column, and the form is never squeezed beside the preview. */
+/* Two folded sections each drawn by a form of its own (the delivery requests' code and its drivers) are one list too. */
+.sections > :has([data-fold='true']) + :has(> [data-fold='true']:first-child) {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: calc(-1 * var(--mantine-spacing-lg));
+}
+
+/* A group with a preview: the form fills, and the preview stands beside it, sticky, where the page's own column is wide enough for both (45 rem: 280 px, and from 60 rem 300 px); below that it stands above the form, and below a window of 1200 it opens from the title row. The column's width is asked, never the window's: an open side menu narrows the column, and the form is never squeezed beside the preview. */
 .frame {
   container-type: inline-size;
 }
@@ -161,9 +168,9 @@
 .optionFace {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--credo-px-6);
   min-height: var(--credo-press);
-  padding: 0 var(--mantine-spacing-sm);
+  padding: 0 var(--credo-px-6);
   border: var(--credo-px-1) solid var(--credo-border);
   border-radius: var(--mantine-radius-md);
   background: var(--mantine-color-body);

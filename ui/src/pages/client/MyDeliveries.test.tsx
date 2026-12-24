@@ -267,6 +267,28 @@ describe('My deliveries', () => {
     expect(tab(flowWord('request', 'waiting'), 4)).toBeTruthy();
   });
 
+  it('says no status on a delivered row, which its tab says, and no day where the group is one day’s', async () => {
+    openApp('/my-deliveries?tab=delivered', { as: TUNG });
+    const done = await screen.findAllByTestId('driver-card');
+    for (const card of done) {
+      expect(within(card).queryByText(words.orders.state.delivered)).toBeNull();
+      expect(within(card).queryByText(/^·/)).toBeNull();
+    }
+    document.body.innerHTML = '';
+
+    const tomorrow = {
+      ...waiting,
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(850)),
+      day: addDays(DEMO_TODAY, 1),
+    };
+    openApp('/my-deliveries', {
+      as: TUNG,
+      override: (spied) => holdRequests(spied, [tomorrow]),
+    });
+    await screen.findByText(tomorrow.number);
+    expect(within(cardOf(tomorrow.number)).queryByText(/^·/)).toBeNull();
+  });
+
   it('says on a row of an earlier day from when it is, and puts an urgent note before the others of its group', async () => {
     const make = (n: number, urgent: boolean) => ({
       ...waiting,
@@ -299,7 +321,33 @@ describe('My deliveries', () => {
     expect(within(cardOf(plain.number)).queryByText(/^·/)).toBeNull();
   });
 
+  it('from 768 draws the days’ radios in a popover under the button, and on a phone in the sheet', async () => {
+    for (const width of ['wide', 'phone'] as const) {
+      atWidth(width);
+      const drawn = openApp('/my-deliveries', { as: TUNG });
+      await cardsOn();
+      const button = screen.getByRole('button', {
+        name: words.myDeliveries.filterDay.replace('{{day}}', words.myDeliveries.allDays),
+      });
+      expect(button.getAttribute('aria-expanded')).toBe(width === 'wide' ? 'false' : null);
+      await userEvent.click(button);
+      const radio = await screen.findByRole('radio', { name: words.orders.dayToday });
+      expect(radio.closest('.mantine-Drawer-content') === null).toBe(width === 'wide');
+      await userEvent.click(radio);
+      await waitFor(() =>
+        expect(screen.queryByRole('radio', { name: words.orders.dayToday })).toBeNull(),
+      );
+      expect(
+        screen.getByRole('button', {
+          name: words.myDeliveries.filterDay.replace('{{day}}', words.orders.dayToday),
+        }),
+      ).toBeTruthy();
+      drawn.unmount();
+    }
+  });
+
   it('closes the filter sheet without choosing, and keeps every day', async () => {
+    atWidth('phone');
     openApp('/my-deliveries', { as: TUNG });
     await cardsOn();
     const open = () =>
@@ -598,18 +646,19 @@ describe('a request opened on the phone, as a card', () => {
     expect(screen.getByText(words.myDeliveries.noCollect)).toBeTruthy();
   });
 
-  it('copies the note’s number from the “⋯” menu, and keeps the office’s call out where the app holds no number for it', async () => {
+  it('draws the copy of the number as its own button where it is the note’s only act, waiting or delivered, no “⋯”', async () => {
     const user = userEvent.setup();
     const copy = vi.spyOn(navigator.clipboard, 'writeText');
     atWidth('phone');
-    openApp(at(waiting), { as: TUNG });
-    await numbered(waiting.number);
+    for (const note of [waiting, delivered]) {
+      const drawn = openApp(at(note), { as: TUNG });
+      await numbered(note.number);
 
-    await user.click(screen.getByRole('button', { name: words.orders.requestActs }));
-    const menu = within(await screen.findByRole('dialog'));
-    expect(menu.queryByRole('button', { name: words.orders.menuCall })).toBeNull();
-    await user.click(menu.getByRole('button', { name: words.orders.menuCopy }));
-    expect(copy).toHaveBeenCalledWith(waiting.number);
+      expect(screen.queryByRole('button', { name: words.orders.requestActs })).toBeNull();
+      await user.click(screen.getByRole('button', { name: words.orders.menuCopy }));
+      expect(copy).toHaveBeenLastCalledWith(note.number);
+      drawn.unmount();
+    }
   });
 
   it('on a PC the page is the same card: the number, the customer, the goods and the main press', async () => {
@@ -639,8 +688,8 @@ describe('Delivered', () => {
     // the picture is shown, with Send and a way to take another
     const preview = await take();
     expect(preview.getAttribute('src')).toBe(DEMO_WALK_PROOF);
-    // the line under it asks to check it before it is reported delivered
-    expect(screen.getByText(new RegExp(`${words.myDeliveries.photoReview}$`))).toBeTruthy();
+    // the line under it counts the photos, and says no more
+    expect(screen.getByText('Photo 1/5')).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
     expect(drawn.api.deliver).not.toHaveBeenCalled();
     clicked.mockClear();
@@ -673,11 +722,11 @@ describe('Delivered', () => {
   it('several photos to one note: each shot is added and counted, one is drawn whole and the others are thumbnails, a × lets one go, the sixth is not offered, and the send puts each kept photo in turn then names the kept ids', async () => {
     const drawn = openApp(at(waiting), { as: TUNG });
     await take();
-    expect(screen.getByText(/^Photo 1\/5 · /)).toBeTruthy();
+    expect(screen.getByText('Photo 1/5')).toBeTruthy();
     // no thumbnails while there is one
     expect(screen.queryByRole('img', { name: 'Photo 1' })).toBeNull();
     for (let at = 2; at <= 3; at++) await userEvent.upload(await cameraField(), picture());
-    expect(await screen.findByText(/^Photo 3\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 3/5')).toBeTruthy();
     // the newest is drawn whole, the two before it are thumbnails
     expect(screen.getAllByRole('img', { name: words.myDeliveries.photoAlt })).toHaveLength(1);
     expect(screen.getByRole('img', { name: 'Photo 1' })).toBeTruthy();
@@ -691,18 +740,18 @@ describe('Delivered', () => {
     await userEvent.click(
       screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[1],
     );
-    expect(await screen.findByText(/^Photo 2\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 2/5')).toBeTruthy();
     // the shown one's × falls back to the newest
     await userEvent.click(
       screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[0],
     );
-    expect(await screen.findByText(/^Photo 1\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 1/5')).toBeTruthy();
     // up to five, the add press gone at five
     for (let at = 2; at <= 5; at++) await userEvent.upload(await cameraField(), picture());
-    expect(await screen.findByText(/^Photo 5\/5 · /)).toBeTruthy();
+    expect(await screen.findByText('Photo 5/5')).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.addPhoto })).toBeNull();
     await userEvent.upload(await cameraField(), picture());
-    expect(screen.getByText(/^Photo 5\/5 · /)).toBeTruthy();
+    expect(screen.getByText('Photo 5/5')).toBeTruthy();
     await userEvent.click(
       screen.getAllByRole('button', { name: words.myDeliveries.removePhoto })[0],
     );
@@ -776,9 +825,10 @@ describe('Delivered', () => {
     // the list now holds it among the delivered
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.back }));
     const cards = await cardsOn();
-    expect(cards.every((card) => card.textContent?.includes(words.orders.state.delivered))).toBe(
-      true,
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain(
+      words.orders.state.delivered,
     );
+    expect(cards.map((card) => card.textContent).join()).toContain(waiting.number);
   });
 
   it('A request already delivered opens with its photo and no button', async () => {

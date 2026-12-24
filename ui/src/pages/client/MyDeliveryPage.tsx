@@ -309,6 +309,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   />
                 }
                 menu={menu}
+                loneAct
               />
             </div>
           }
@@ -389,7 +390,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     alt={t('myDeliveries.photoAlt')}
                     thumb={(n) => t('myDeliveries.photoThumb', { n })}
                     remove={t('myDeliveries.removePhoto')}
-                    caption={`${t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })} · ${t('myDeliveries.photoReview')}`}
+                    caption={t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })}
                   />
                 )}
                 {movedTo !== null && (

@@ -64,7 +64,7 @@ describe('a client’s code format of orders, set by the operator in its root’
 
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       expect(api.setClientDocumentSetup).toHaveBeenCalledWith(
         DEMO_CODE,
         'orders',
@@ -197,7 +197,7 @@ describe('a client’s code format of delivery requests and its drivers’ depar
       await user.click(boxes[0]);
       await user.click(await screen.findByRole('button', { name: words.drivers.save }));
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const [code, setup] = api.setClientStaffSetup.mock.calls[0];
       expect(code).toBe(DEMO_CODE);
       expect(setup.departments.length).toBe(start.length);

@@ -341,6 +341,8 @@ describe('a driver’s day of notes that hold no total', () => {
     await screen.findAllByText(waiting.number);
     expect((await screen.findAllByText(words.reconcile.open)).length).toBeGreaterThan(0);
     expect(screen.queryByText(words.reconcile.rowMatch)).toBeNull();
-    expect(screen.queryByText(/^Thiếu/)).toBeNull();
+    expect(
+      screen.queryByText(new RegExp(`^${words.reconcile.rowShort.split('{{')[0]}`)),
+    ).toBeNull();
   });
 });

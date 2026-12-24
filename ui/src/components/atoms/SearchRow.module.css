@@ -10,6 +10,10 @@
   margin-top: calc(-4px * var(--credo-scale, 1));
   padding: calc(4px * var(--credo-scale, 1)) 0 calc(10px * var(--credo-scale, 1));
   background: var(--mantine-color-body);
+  /* The white ground reaches the screen's edges, over the page's side padding: a row's hairline runs the full width and would show beside the box and the button. A shadow moves no layout and scrolls nothing sideways. */
+  box-shadow:
+    calc(-1 * var(--mantine-spacing-md)) 0 var(--mantine-color-body),
+    var(--mantine-spacing-md) 0 var(--mantine-color-body);
 }
 
 /* The search box takes the row's width; what stands at its end keeps its own width. The box draws its own phone look (`SearchBox`). */

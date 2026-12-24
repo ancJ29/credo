@@ -151,7 +151,7 @@ describe('a page whose re-read failed says so under its head', () => {
     const field = screen.getAllByRole('textbox', { name: /^Name/ })[0];
     await user.type(field, '!');
     await user.click(screen.getByRole('button', { name: words.settings.save }));
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
 
     await link('/settings');
     await link('/settings/staff');

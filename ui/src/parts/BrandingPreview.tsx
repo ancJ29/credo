@@ -3,18 +3,18 @@ import { createContext, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { BottomSheet } from '../components/atoms/BottomSheet';
-import { TYPE } from '../design-system/tokens';
+import { PRESS_QUERY, TYPE } from '../design-system/tokens';
 import { BrandPreview } from './BrandPreview';
 import { IconPreview } from './IconPreview';
 import classes from './settings.module.css';
-import { usePhone } from '../usePhone';
+import { useMatches } from '../useMatches';
 
-/** Whether the phone's preview drawer is open, and how it is closed: set by the page whose title row holds the "Preview" act (`PreviewAct`), read by `BrandingPreview`. With none set a phone draws no preview. */
+/** Whether the preview drawer of a screen below 1200 is open, and how it is closed: set by the page whose title row holds the "Preview" act (`PreviewAct`), read by `BrandingPreview`. With none set such a screen draws no preview. */
 export const PreviewSheet = createContext<{ opened: boolean; close: () => void } | undefined>(
   undefined,
 );
 
-/** The phone's way to the preview: its words "Preview" as a quiet act in the page's title row, saying it opens the dialog `BrandingPreview` draws as a drawer. */
+/** The way to the preview below 1200: its words "Preview" as a quiet act in the page's title row, saying it opens the dialog `BrandingPreview` draws as a drawer. */
 export function PreviewAct({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   return (
@@ -24,7 +24,7 @@ export function PreviewAct({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** What Branding shows of itself as it will look: the header and the sign-in card, the tab and the phone icon, on the sunken surface, with "Includes unsaved changes" while the form differs from what is saved. On a phone it is the drawer the title row's `PreviewAct` opens, the same in a drawer. */
+/** What Branding shows of itself as it will look: the header and the sign-in card, the tab and the phone icon, on the sunken surface, with "Includes unsaved changes" while the form differs from what is saved. Below 1200 it is the drawer the title row's `PreviewAct` opens, the same in a drawer. */
 export function BrandingPreview({
   code,
   name,
@@ -61,7 +61,7 @@ export function BrandingPreview({
   changed?: { name?: boolean; description?: boolean };
 }) {
   const { t } = useTranslation();
-  const phone = usePhone();
+  const folded = useMatches(null, PRESS_QUERY);
   const sheet = useContext(PreviewSheet);
   const note = dirty && <Text {...TYPE.caption}>{t('settings.previewChanged')}</Text>;
   const body = (
@@ -82,7 +82,7 @@ export function BrandingPreview({
       <IconPreview name={name} tabIcon={tabIcon} appIcon={appIcon} />
     </div>
   );
-  if (phone)
+  if (folded)
     return sheet ? (
       <BottomSheet
         opened={sheet.opened}

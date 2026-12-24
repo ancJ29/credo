@@ -73,7 +73,7 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
       await user.click(tick(base, ORDERS));
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const sent = api.saveStaffSetup.mock.calls[0]?.[0];
       expect(sent?.base).toEqual(
         Object.fromEntries(
@@ -129,7 +129,7 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
       expect(dotted(tick(kho, CUSTOMERS))).toBe(words.permissions.differsBase);
       await user.click(save());
 
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
       const sent = api.saveStaffSetup.mock.calls[0]?.[0];
       expect(sent?.departments[0]?.permissions).toEqual({
         'orders.canView': true,
@@ -211,7 +211,7 @@ describe('Settings › Staff, where the company holds no layer (every company th
       expect(kho.queryByText(words.permissions.differsDepartment)).toBeNull();
       await user.click(tick(kho, ORDERS));
       await user.click(save());
-      expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+      expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
 
       const sent = api.saveStaffSetup.mock.calls[0]?.[0];
       expect(sent).not.toHaveProperty('base');

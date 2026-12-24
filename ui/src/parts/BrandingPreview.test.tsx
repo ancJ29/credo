@@ -30,6 +30,13 @@ describe('BrandingPreview', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('on a tablet too nothing stands on the page: the preview waits for the act', () => {
+    atWidth('rows');
+    draw(preview(), 'vi');
+
+    expect(document.querySelector('[data-preview]')).toBeNull();
+  });
+
   it('on a phone the drawer the title row’s act opens holds the preview and closes by its own button', async () => {
     atWidth('phone');
     const close = vi.fn();

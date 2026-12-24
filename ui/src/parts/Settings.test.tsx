@@ -329,6 +329,17 @@ describe('Settings', () => {
     ).toBe(false);
   });
 
+  it('on a phone folds the languages in use and the default, each line saying which', () => {
+    atWidth('phone');
+    draw(<Settings {...props({ group: 'languages' })} />);
+
+    const inUse = screen.getByRole('button', { name: words.languages });
+    const byDefault = screen.getByRole('button', { name: words.defaultLanguage });
+    expect(inUse.getAttribute('aria-expanded')).toBe('false');
+    expect(inUse.textContent).toContain('Tiếng Việt, English');
+    expect(byDefault.textContent).toContain('Tiếng Việt');
+  });
+
   it('picks the default among the languages offered', async () => {
     const onSave = vi.fn();
     draw(<Settings {...props({ onSave, group: 'languages' })} />);
@@ -1106,6 +1117,20 @@ describe('Settings, Branding as the B mock draws it', () => {
       await userEvent.click(screen.getByRole('button', { name: words.previewClose }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
+  });
+
+  it('on a tablet the preview waits behind the header’s act, and the pictures keep their long words', async () => {
+    atWidth('rows');
+    draw(<Settings {...props()} />);
+
+    const act = await screen.findByRole('button', { name: words.preview });
+    expect(document.querySelector('[data-preview]')).toBeNull();
+    expect((await screen.findByRole('button', { name: words.logoChoose })).textContent).toBe(
+      words.pictureChoose,
+    );
+    await userEvent.click(act);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(picture('card').textContent).toContain('Minh Phát');
   });
 
   it('on a phone with a way back the preview is the title row’s one act, and the saved mark stands under it; on another group no such act is drawn', async () => {

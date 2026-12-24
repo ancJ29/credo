@@ -97,6 +97,7 @@ function FlowEdit({
   languages,
   departments,
   stockKept,
+  keys,
   onSave,
   onUndo,
 }: {
@@ -106,6 +107,7 @@ function FlowEdit({
   languages: readonly Language[];
   departments: readonly TurnDepartment[];
   stockKept: boolean;
+  keys: boolean;
   onSave: (flow: SaveClientFlowRequest['flow']) => void;
   onUndo: () => void;
 }) {
@@ -134,6 +136,7 @@ function FlowEdit({
           stored={start}
           departments={departments}
           stockKept={stockKept}
+          keys={keys}
         />
         {fields.length > 0 && (
           <SaveBar
@@ -231,7 +234,7 @@ export function FlowSetup({
       <SaveMessage
         outcome={record.outcome}
         words={{
-          saved: t('setup.saved'),
+          saved: t('settings.savedMark'),
           failed: t('setup.saveFailed'),
           forbidden: t('setup.saveFailed'),
           refused: t('flow.edit.refused'),
@@ -251,6 +254,7 @@ export function FlowSetup({
             languages={languages}
             departments={departments}
             stockKept={stockKept}
+            keys={keys}
             onSave={(flow) =>
               void record.save(() => save({ flow, version: drawn.version }), {
                 put,

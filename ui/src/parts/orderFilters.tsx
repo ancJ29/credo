@@ -18,7 +18,14 @@ import {
   type FilterGroup,
 } from '../components/organisms/FilterDrawer';
 import { MOST_DAYS } from '../copies';
-import { type DayPreset, type DayRange, PRESET_WORDS, presetRange } from '../dayPresets';
+import {
+  type DayPreset,
+  type DayRange,
+  PRESET_WORDS,
+  presetRange,
+  rangeOf,
+  rangeText,
+} from '../dayPresets';
 import { flowRows } from '../flowView';
 import { customerChoices, driverChoices } from '../listChoices';
 import {
@@ -325,13 +332,7 @@ export function orderBarFilters(
 }
 
 /** The draft of a range section: `day..to`, or '' for none. */
-const draftOf = (range: DayRange | null) => (range === null ? '' : `${range.day}..${range.to}`);
-
-/** The range a draft holds. */
-const rangeOfDraft = (draft: string): DayRange | null => {
-  const [day, to] = draft.split('..');
-  return draft === '' ? null : { day, to };
-};
+const draftOf = (range: DayRange | null) => (range === null ? '' : rangeText(range));
 
 /** The key of the drawer's one section of switches. */
 const ONLY = 'only';
@@ -443,7 +444,7 @@ export function OrderFilterDrawer({
         case 'switch':
           return { ...made, ...filter.choose(on.includes(filter.key)) };
         case 'range':
-          return { ...made, ...filter.choose(rangeOfDraft(draft[filter.key])) };
+          return { ...made, ...filter.choose(rangeOf(draft[filter.key])) };
       }
     }, {});
   };

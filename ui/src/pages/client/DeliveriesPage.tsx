@@ -56,8 +56,6 @@ import {
   useDeliveryRow,
 } from '../../parts/DayDeliveries';
 
-export { deliveriesAddress };
-
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
 export function deliveriesBack(lists: PageProps['lists'], day: string) {

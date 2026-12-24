@@ -28,6 +28,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId } from '../../ids';
 import { openApp } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { paletteOfColour } from '../../design-system/palettes';
 import { WIDTHS } from '../../design-system/tokens';
@@ -157,6 +158,17 @@ describe('a client’s settings as a file, for the operator', () => {
       ),
     ).toBeTruthy();
     expect(api.setFlow).not.toHaveBeenCalled();
+  });
+
+  it('on a phone folds the copy and the import, the file’s name and the box’s words as their lines', async () => {
+    atWidth('phone');
+    open();
+
+    const copy = await screen.findByRole('button', { name: words.settings.file.copyTitle });
+    const imports = screen.getByRole('button', { name: words.settings.file.importTitle });
+    expect(copy.textContent).toContain(`${DEMO_CODE}-settings.json`);
+    expect(imports.textContent).toContain(words.settings.file.field);
+    expect(copy.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('“Copy” puts the same text on the clipboard and says “Copied!”', async () => {

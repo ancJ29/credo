@@ -156,6 +156,8 @@ describe('the staff table’s columns, declared once', () => {
     for (const key of ['email', 'note', 'idCard', 'address', 'field-plate'])
       expect(find(key).give, key).toBe(true);
     expect(find('unit').give).toBeUndefined();
+    // The department and the position stand whole, on one line.
+    expect(find('unit').oneLine).toBe(true);
   });
 
   it('the cells say each fact as the person’s page does: a day as the language writes it, an ID card in its groups, a choice as its badge, a dash where empty', () => {
@@ -182,13 +184,13 @@ describe('the staff table’s columns, declared once', () => {
     expect(cellOf('field-contract', person('EMP-0004'))).toBe('—');
   });
 
-  it('the department cell is the words of the unit, and a dash for the company’s owner who has none', () => {
+  it('the department cell is the words of the unit, and the words for none where a person has no department', () => {
     const lan = person('EMP-0001');
     draw(<>{cellOf('unit', lan, 'vi') as never}</>);
     expect(screen.getByText('Văn phòng')).toBeTruthy();
     expect(screen.getByText('Quản lý')).toBeTruthy();
-    expect(cellOf('unit', { ...lan, owner: true, department: null, position: null })).toBe('—');
-    expect(cellOf('unit', { ...lan, owner: true, department: null })).not.toBe('—');
+    draw(<>{cellOf('unit', { ...lan, owner: true, department: null, position: null }) as never}</>);
+    expect(screen.getByText(DICTIONARIES.en.staff.noDepartment)).toBeTruthy();
     expect(DICTIONARIES.vi.staff.colDepartmentPosition).toBeTruthy();
   });
 

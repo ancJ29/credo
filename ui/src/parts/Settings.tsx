@@ -42,6 +42,8 @@ import { SettingsLanding } from './SettingsLanding';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { useDraft } from '../useDraft';
 import { useSectionBack } from './sectionBack';
+import { PRESS_QUERY } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 
 type Props = {
@@ -135,6 +137,8 @@ function SettingsForm({
   const { t } = useTranslation();
   const sectionBack = useSectionBack();
   const phone = usePhone();
+  /** Below 1200, where Branding's preview waits behind the title row's act. */
+  const folded = useMatches(null, PRESS_QUERY);
   /** Whether Branding's preview, which a phone opens from the title row, is open. */
   const [previewOpened, { open: openPreview, close: closePreview }] = useDisclosure(false);
   const change = (next: Partial<TenantConfig>) => setDraft((was) => ({ ...was, ...next }));
@@ -266,9 +270,9 @@ function SettingsForm({
   const savedMark = outcome === 'saved' && (
     <FormMessage kind="saved">{t('settings.savedMark')}</FormMessage>
   );
-  // On a phone Branding's preview is the title row's one act: where the row has a way back the saved mark goes under it, else the act stands beside the mark.
-  const previewAct = phone && found.id === 'branding' && <PreviewAct onOpen={openPreview} />;
-  const inRow = !!previewAct && !!back;
+  // Below 1200 Branding's preview is the title row's one act: on a phone, where the row has a way back, the saved mark goes under it, else the act stands beside the mark.
+  const previewAct = folded && found.id === 'branding' && <PreviewAct onOpen={openPreview} />;
+  const inRow = phone && !!previewAct && !!back;
   return (
     <PreviewSheet.Provider value={{ opened: previewOpened, close: closePreview }}>
       <Stack gap="lg">

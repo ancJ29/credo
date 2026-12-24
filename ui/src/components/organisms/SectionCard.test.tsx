@@ -34,6 +34,23 @@ describe('SectionCard', () => {
     expect(screen.getByRole('heading', { name: 'Basics', level: 3 })).toBeTruthy();
   });
 
+  it('draws a record’s own name as written, and without `asWritten` the title in capitals as before', () => {
+    const drawn = (asWritten?: boolean) =>
+      render(
+        <MantineProvider env="test">
+          <SectionCard title="Cô Hạnh" asWritten={asWritten}>
+            <p>Inside</p>
+          </SectionCard>
+        </MantineProvider>,
+      );
+    const title = () => screen.getByRole('heading', { name: 'Cô Hạnh', level: 3 });
+    const named = drawn(true);
+    expect(title().getAttribute('style')).not.toContain('uppercase');
+    named.unmount();
+    drawn();
+    expect(title().getAttribute('style')).toContain('uppercase');
+  });
+
   it('shows its icon in a grey tile and its title small, semibold, in capitals', () => {
     render(
       <MantineProvider env="test">

@@ -26,6 +26,7 @@ import {
   IconNote,
   IconPackage,
   IconPhone,
+  IconPlus,
   IconQrcode,
   IconSend,
   IconTrash,
@@ -49,7 +50,7 @@ import {
   ALL_SHOWN,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { deliveriesAddress } from '../pages/client/DeliveriesPage';
+import { deliveriesAddress } from '../parts/DayDeliveries';
 import { MOST_DAYS } from '../copies';
 import { lineParts } from '../lineParts';
 import { DaysBox } from '../parts/DaysBox';
@@ -138,7 +139,8 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
-import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
+import { ICON_SIZES, PRESS_QUERY, TONES, TYPE, WEIGHTS } from './tokens';
+import { useMatches } from '../useMatches';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
 const DAY = '2026-11-23';
@@ -1526,6 +1528,7 @@ function OwnPasskeysSample({
   state: 'list' | 'asked' | 'removed' | 'renaming' | 'empty';
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const nothing = () => Promise.resolve();
   const rows = state === 'removed' ? PASSKEYS.slice(0, 2) : PASSKEYS;
   return (
@@ -1535,14 +1538,30 @@ function OwnPasskeysSample({
         parent="profile"
         phoneAct={<AddAct to="/passkey" label={t('ownPasskey.submit')} />}
         act={
-          <ActionButton meaning={state === 'empty' ? 'main' : 'other'} to="/passkey">
-            {t('ownPasskey.submit')}
-          </ActionButton>
+          state !== 'empty' && (
+            <ActionButton meaning="other" to="/passkey">
+              {t('ownPasskey.submit')}
+            </ActionButton>
+          )
         }
       />
       {state === 'removed' && <FormMessage kind="success">{t('ownPasskeys.removed')}</FormMessage>}
       {state === 'empty' ? (
-        <PageState state="empty">{t('ownPasskeys.none')}</PageState>
+        <PageState
+          state="empty"
+          title={t('ownPasskeys.none')}
+          mark={<IconFingerprint size={ICON_SIZES.mark} />}
+          add={
+            <ActionButton
+              meaning="main"
+              to="/passkey"
+              wide={phone}
+              icon={phone ? <IconPlus size={ICON_SIZES.button} /> : undefined}
+            >
+              {t('ownPasskey.submit')}
+            </ActionButton>
+          }
+        />
       ) : (
         <PasskeyList
           passkeys={rows}
@@ -2249,6 +2268,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const phone = usePhone();
+  const folded = useMatches(null, PRESS_QUERY);
   const [previewOpened, { open: openPreview, close: closePreview }] = useDisclosure(false);
   const formatted = state === 'formatted';
   const [identity, setIdentity] = useState({
@@ -2276,7 +2296,12 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
             phone && state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>
           }
           actions={
-            !phone && state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>
+            !phone && (
+              <>
+                {state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
+                {folded && <PreviewAct onOpen={openPreview} />}
+              </>
+            )
           }
         />
         {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}

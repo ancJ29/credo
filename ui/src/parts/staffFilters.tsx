@@ -218,7 +218,10 @@ function BarControl({ filter, narrow }: { filter: StaffFilter; narrow: Narrow })
         comboboxProps={IN_BAR}
         placeholder={all}
         // "All …" is the box's value, in the text's colour as the department's and position's are, not a grey hint.
-        styles={{ input: { '--input-placeholder-color': 'var(--credo-text)' } }}
+        // The box grows with its chosen values, so its one line is centred in its height, as the selects' beside it.
+        styles={{
+          input: { '--input-placeholder-color': 'var(--credo-text)', alignContent: 'center' },
+        }}
         value={chosen}
         onChange={(values) => narrow(choose(values))}
         data={data}

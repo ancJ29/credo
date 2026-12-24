@@ -107,7 +107,7 @@ describe('a client’s statuses and rules, for the operator', () => {
     );
     await user.click(screen.getByRole('button', { name: words.settings.save }));
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.setFlow).toHaveBeenCalledTimes(1);
     const [code, request] = api.setFlow.mock.calls[0];
     expect(code).toBe(DEMO_CODE);
@@ -167,7 +167,7 @@ describe('a client’s statuses and rules, for the operator', () => {
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
     await user.click(await screen.findByRole('button', { name: words.settings.save }));
 
-    expect(await screen.findByText(words.setup.saved)).toBeTruthy();
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
     expect(api.setFlow.mock.calls[0][1]).toEqual({ flow: DEFAULT_FLOW, version: 'v1' });
   });
 

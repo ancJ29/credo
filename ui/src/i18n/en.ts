@@ -977,6 +977,7 @@ export const en = {
     openNote: 'Open the note',
     delivered: 'Delivered',
     allDone: 'All delivered',
+    toHandIn: 'Cash to hand in',
     noNotes: 'No deliveries today.',
     nothing: 'Nothing to do yet.',
   },
@@ -1262,7 +1263,7 @@ export const en = {
   },
   ownPasskeys: {
     title: 'Passkeys',
-    none: 'No passkeys yet.',
+    none: 'No passkeys yet',
     removeAsk:
       "Remove this passkey? You won't be able to use it to sign in anymore, and your other devices will be signed out.",
     removeConfirm: 'Remove this passkey',
@@ -1970,7 +1971,6 @@ export const en = {
         cancelled: 'The order can be delivered again.',
       },
     },
-    alwaysOther: 'When {{kind}} reaches {{stage}}, Credo does one more thing by itself.',
     button: {
       order: { confirm: 'Create delivery note', reopen: 'Back to draft', cancel: 'Cancel order' },
       request: { deliver: 'Mark as delivered', cancel: 'Cancel delivery note' },
@@ -2092,7 +2092,6 @@ export const en = {
     photoCount: 'Photo {{count}}/{{max}}',
     photoThumb: 'Photo {{n}}',
     resend: 'Send again',
-    photoReview: 'Check the photo before you report it delivered.',
     unsent: 'Not sent yet',
     unsentText: 'The photo is kept. Check the network, then press Send again.',
     toList: 'Back to the list',

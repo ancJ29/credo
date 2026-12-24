@@ -11,8 +11,8 @@ import {
   paymentStateOf,
   statusOf,
 } from '@credo/shared';
-import { readState, textOf, writeState } from './addressState';
-import type { DayRange } from './dayPresets';
+import { readState, statusesOf, textOf, writeState } from './addressState';
+import { type DayRange, rangeOf, rangeText } from './dayPresets';
 import { isLate } from './deliveryMarks';
 import { customerKeyOf } from './listChoices';
 import type { KeptList, ListKeep } from './listKeep';
@@ -49,32 +49,11 @@ export type OrderCriteria = SearchCriteria & {
 /** The address key of each range in `f`. */
 const RANGE_KEYS = { ordered: 'o', delivery: 'y', planned: 'e' } as const;
 
-/** The statuses a state's `s` holds: a text is the one status (an old address), a list of texts several; anything else is none. */
-const statusesOf = (part: unknown): string[] =>
-  Array.isArray(part)
-    ? part.filter((one): one is string => typeof one === 'string' && one !== '')
-    : [textOf(part) ?? ''].filter((one) => one !== '');
-
 /** The payment states a state's `p` holds: a text is the one, a list several; anything that is no state is left out. */
 const paymentsOf = (part: unknown): PaymentState[] =>
   (Array.isArray(part) ? part : [textOf(part)]).filter((one): one is PaymentState =>
     PAYMENT_STATES.some((state) => state === one),
   );
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** The range a state's part holds, written `day..to` (the first day not after the last); anything else is none. */
-function rangeOf(part: unknown): DayRange | null {
-  const [day, to, ...rest] = (textOf(part) ?? '').split('..');
-  return rest.length === 0 &&
-    day !== undefined &&
-    to !== undefined &&
-    DAY.test(day) &&
-    DAY.test(to) &&
-    day <= to
-    ? { day, to }
-    : null;
-}
 
 /** The criteria an address holds in its `f` (`s` the status, or a list of several, `v` the driver, `c` the customer, `h` the way, `l` late, `n` no note yet, `u` only the urgent, `p` the payment, `o`, `y` and `e` the ranges, with the staff list's keys beside them); anything it does not name, or names wrongly, is not set. An old link's `d` (`today`, `tomorrow`, `late`, `none`) still reads, `today` and `tomorrow` as the delivery range of that day where `today` is given. */
 export function orderCriteriaOf(params: URLSearchParams, today?: string): OrderCriteria {
@@ -119,7 +98,7 @@ export function orderParamsOf(criteria: OrderCriteria): URLSearchParams {
   if (paid !== undefined) state.p = others.length > 0 ? criteria.payment : paid;
   for (const key of ORDER_RANGES) {
     const range = criteria[key];
-    if (range) state[RANGE_KEYS[key]] = `${range.day}..${range.to}`;
+    if (range) state[RANGE_KEYS[key]] = rangeText(range);
   }
   return writeState(state);
 }

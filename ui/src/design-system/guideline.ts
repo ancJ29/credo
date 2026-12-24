@@ -1226,6 +1226,11 @@ export const GUIDELINE: {
           line: 'The icon of the section, never its size; a section may have none.',
         },
         { prop: 'title', is: 'content', line: 'The section’s title.' },
+        {
+          prop: 'asWritten',
+          is: 'meaning',
+          line: 'Whether the title is a record’s own name: it is then drawn as written, never in capitals.',
+        },
         { prop: 'children', is: 'content', line: 'What the section holds.' },
         {
           prop: 'record',
@@ -5358,6 +5363,11 @@ export const GUIDELINE: {
           prop: 'stockKept',
           is: 'meaning',
           line: 'False where the company keeps no stock: no tick keeps goods, no step says where they are, and what the draft holds of them is kept as it is. None draws them as before.',
+        },
+        {
+          prop: 'keys',
+          is: 'meaning',
+          line: 'Each status’s key and each colour’s code name, for the one who writes the file (credo’s console). None draws neither.',
         },
       ],
       decides: [

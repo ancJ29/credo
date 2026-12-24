@@ -1,0 +1,5 @@
+/* The locked tag on a line of its own, under a phone row's grey line: the row's line wraps, and a box its full width takes the next one. */
+.under {
+  display: flex;
+  width: 100%;
+}

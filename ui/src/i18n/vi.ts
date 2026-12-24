@@ -977,6 +977,7 @@ export const vi: Dictionary = {
     openNote: 'Mở phiếu giao',
     delivered: 'Đã giao',
     allDone: 'Đã giao hết',
+    toHandIn: 'Tiền phải nộp',
     noNotes: 'Hôm nay không có phiếu giao.',
     nothing: 'Chưa có việc gì.',
   },
@@ -1258,7 +1259,7 @@ export const vi: Dictionary = {
   },
   ownPasskeys: {
     title: 'Khóa truy cập',
-    none: 'Chưa có khóa truy cập.',
+    none: 'Chưa có khóa truy cập',
     removeAsk:
       'Gỡ khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
     removeConfirm: 'Gỡ khóa truy cập này',
@@ -1959,7 +1960,6 @@ export const vi: Dictionary = {
         cancelled: 'Đơn hàng có thể giao lại.',
       },
     },
-    alwaysOther: 'Khi {{kind}} đến {{stage}}, Credo tự làm thêm một việc.',
     button: {
       order: { confirm: 'Tạo phiếu giao', reopen: 'Chuyển về nháp', cancel: 'Hủy đơn hàng' },
       request: { deliver: 'Báo đã giao', cancel: 'Hủy phiếu giao hàng' },
@@ -2082,7 +2082,6 @@ export const vi: Dictionary = {
     photoCount: 'Ảnh {{count}}/{{max}}',
     photoThumb: 'Ảnh {{n}}',
     resend: 'Gửi lại',
-    photoReview: 'Xem lại ảnh trước khi báo đã giao.',
     unsent: 'Chưa gửi được',
     unsentText: 'Ảnh vẫn được giữ. Kiểm tra mạng rồi bấm Gửi lại.',
     toList: 'Về danh sách',
