@@ -218,7 +218,7 @@ repository() {
   git -C "$REPO_DIR" remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##'
 }
 
-# main_synced: fetches origin/main, then refuses unless every path ci.yml deploys on is as reviewed (ops_match_main), so
+# main_synced: fetches origin/main, then refuses unless every path ci.yml checks is as reviewed (ops_match_main), so
 # a script that acts under the human's AWS session is always a reviewed one.
 main_synced() {
   git -C "$REPO_DIR" fetch --quiet origin main || die "cannot fetch origin main: the scripts here cannot be compared with main's"
@@ -370,9 +370,9 @@ real_release_guard() {
 }
 
 # ops_match_main: dies unless the tracked and untracked files git does not ignore, under every path
-#   ci.yml's push trigger deploys on, and the root .gitignore (one local line there would hide a new
+#   ci.yml's push trigger checks, and the root .gitignore (one local line there would hide a new
 #   file under any of them), are as reviewed. Ignored files (node_modules, dist) are not compared.
-#   Those paths are what the scripts here execute or deploy (ridge_cli runs scripts/ and the
+#   Those paths are what the scripts here execute or a deploy ships (ridge_cli runs scripts/ and the
 #   packages it imports), and the list is read from the base's own ci.yml through push_paths: one
 #   home, and a working copy cannot shorten it.
 #   By hand: equal to origin/main's.
@@ -392,7 +392,7 @@ ops_match_main() {
   ci=$(mktemp "${TMPDIR:-/tmp}/ci-base.XXXXXX")
   git -C "$REPO_DIR" show "$base:.github/workflows/ci.yml" >"$ci" || {
     rm -f "$ci"
-    die "$whose .github/workflows/ci.yml cannot be read, so the paths a push deploys on are not known: nothing was written"
+    die "$whose .github/workflows/ci.yml cannot be read, so the paths a push checks are not known: nothing was written"
   }
   rc=0
   paths=$(push_paths "$ci") || rc=$?
@@ -402,9 +402,9 @@ ops_match_main() {
   deployed+=(.gitignore)
   if ! git -C "$REPO_DIR" diff --quiet "$base" -- "${deployed[@]}" ||
     [ -n "$(git -C "$REPO_DIR" ls-files --others --exclude-standard -- "${deployed[@]}")" ]; then
-    die "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) differs from $whose: run the scripts from a worktree at main, never unreviewed ones"
+    die "the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) differs from $whose: run the scripts from a worktree at main, never unreviewed ones"
   fi
-  ok "the code here (tracked and unignored files under every path ci.yml deploys on, and .gitignore) is $whose"
+  ok "the code here (tracked and unignored files under every path ci.yml checks, and .gitignore) is $whose"
 }
 
 # release_min_of <night-stop.sh>: the minutes the night stop honours a release's marker, read from that file's own line, the one
@@ -1725,10 +1725,10 @@ build_of() {
   jq -r '.buildVersion // empty' <<<"$1" 2>/dev/null || true
 }
 
-# push_paths <ci.yml>: the paths ci.yml's push trigger deploys on, one a line, a trailing /** dropped.
+# push_paths <ci.yml>: the paths ci.yml's push trigger checks, one a line, a trailing /** dropped.
 #   A negated plain path (`      - "!<plain path>"`, no glob) that follows an entry holding it, as
 #   GitHub reads a negative pattern in order, comes out as the git pathspec `:(exclude)<path>`, so a
-#   change to that one file is no change a push deploys on. A negation with no earlier entry
+#   change to that one file is no change a push checks. A negation with no earlier entry
 #   holding it, or with a glob, stops the read.
 #   Fails closed: under `paths:`, any line that is not `      - "<plain path>"` or
 #   `      - "<plain path>/**"` (a blank line apart) dies naming the line, since a line read as
@@ -1751,7 +1751,7 @@ push_paths() {
     on && listed && /^      - "[A-Za-z0-9._\/-]+(\/\*\*)?"$/ { gsub(/^      - "|"$/, ""); sub(/\/\*\*$/, ""); seen[++n] = $0; print; next }
     on && listed { print "!" $0; bad = 1; exit }
     END { exit bad }
-  ' "$1") || die "ci.yml's push trigger holds a line this script cannot read, so the paths a push deploys on are not known: nothing was written. The line: $(grep -m1 '^!' <<<"$out" | cut -c2-)"
+  ' "$1") || die "ci.yml's push trigger holds a line this script cannot read, so the paths a push checks are not known: nothing was written. The line: $(grep -m1 '^!' <<<"$out" | cut -c2-)"
   [ -n "$out" ] || die "found no paths under ci.yml's push trigger: nothing was written"
   printf '%s\n' "$out"
 }
