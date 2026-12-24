@@ -181,7 +181,7 @@ describe('the order page’s tabs', () => {
       expect(screen.queryByText(/^KH-/)).toBeNull();
       expect(document.querySelector('[class*="customer"]:empty')).not.toBeNull();
       expect(screen.queryByText(words.orders.note)).toBeNull();
-      expect(screen.queryByText('Không có')).toBeNull();
+      expect(screen.queryByText(words.fields.noneChosen)).toBeNull();
       // the head says the name, the phone and the address: the tab keeps no row of them
       expect(screen.queryByText(words.lists.columns.phone)).toBeNull();
       expect(screen.queryByText(words.lists.columns.address)).toBeNull();

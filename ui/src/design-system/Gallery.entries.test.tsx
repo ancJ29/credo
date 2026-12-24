@@ -914,9 +914,9 @@ describe('Gallery', () => {
     const none = bodyOf('No passkey yet', true);
     expect(none.getByText(en.ownPasskeys.none)).toBeDefined();
     expect(none.queryByRole('table')).toBeNull();
-    expect(none.getByRole('link', { name: en.ownPasskey.submit }).getAttribute('href')).toBe(
-      '/passkey',
-    );
+    // On a phone the title row's "+" stays beside the state's own add.
+    for (const add of none.getAllByRole('link', { name: en.ownPasskey.submit }))
+      expect(add.getAttribute('href')).toBe('/passkey');
     // 6. The root's passkeys line on the Sign-in tab, then its confirm, pressed open, at a PC's width.
     const name = spokenName({ name: SAMPLES.en.person, shortName: undefined });
     const panel = bodyOf('A person’s passkeys', false);

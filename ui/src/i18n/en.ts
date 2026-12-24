@@ -1263,7 +1263,7 @@ export const en = {
   },
   ownPasskeys: {
     title: 'Passkeys',
-    none: 'No passkeys yet.',
+    none: 'No passkeys yet',
     removeAsk:
       "Remove this passkey? You won't be able to use it to sign in anymore, and your other devices will be signed out.",
     removeConfirm: 'Remove this passkey',

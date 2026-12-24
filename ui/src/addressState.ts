@@ -39,3 +39,9 @@ export const readState = (params: URLSearchParams): Record<string, unknown> =>
 /** The strings of a state's part: `undefined` where it is not a string. */
 export const textOf = (part: unknown): string | undefined =>
   typeof part === 'string' ? part : undefined;
+
+/** The statuses a state's `s` holds: a text is the one status (an old address), a list of texts several; anything else is none. */
+export const statusesOf = (part: unknown): string[] =>
+  Array.isArray(part)
+    ? part.filter((one): one is string => typeof one === 'string' && one !== '')
+    : [textOf(part) ?? ''].filter((one) => one !== '');

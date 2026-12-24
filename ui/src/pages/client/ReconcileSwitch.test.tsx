@@ -8,7 +8,7 @@ import { openApp, person, type Spied } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
-import { deliveriesAddress } from './DeliveriesPage';
+import { deliveriesAddress } from '../../parts/DayDeliveries';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });

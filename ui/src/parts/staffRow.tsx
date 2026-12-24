@@ -31,6 +31,7 @@ import {
 } from '../staffNames';
 import type { ListPatch } from '../useListState';
 import { FilterHeading, SortHeading, type StaffFilter } from './staffFilters';
+import classes from './staffRow.module.css';
 
 /** The staff table's columns after the name, one for each of a row's `cells` and in their order: those drawn (`staffTable` declares them), each with its heading, its start width and, where it has one, its control: the department and position its sort, a company's own field its filter. */
 export function staffColumns({
@@ -174,8 +175,12 @@ export function staffRow(
       line: units
         ? afterUnit(<UnitWords before={owner} {...unit} />)
         : owner || codeOrNotNamed(person, t('staffNames.notNamed')),
-      // The locked side says so on each row, in a search too: the working side is the default and needs no tag.
-      tag: person.archived ? <StatusBadge status="inactive" /> : undefined,
+      // The locked side says so on each row, in a search too, under the grey line: the working side is the default and needs no tag.
+      tag: person.archived ? (
+        <span className={classes.under}>
+          <StatusBadge status="inactive" />
+        </span>
+      ) : undefined,
       dim: person.archived,
       // The phone's row opens the person's page, and a left swipe shows the acts to whom may.
       acts: acts('button', 'qr', 'call'),

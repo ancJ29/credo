@@ -12,7 +12,7 @@ import {
 } from '../components/organisms/FilterDrawer';
 import type { DeliveryCriteria } from '../deliveryFilter';
 import { MOST_DAYS } from '../copies';
-import { DAY_PRESETS, PRESET_WORDS, presetRange } from '../dayPresets';
+import { DAY_PRESETS, PRESET_WORDS, presetRange, rangeOf, rangeText } from '../dayPresets';
 import { flowRows } from '../flowView';
 import { customerChoices, driverChoices } from '../listChoices';
 import type { PlainPatch } from '../useListState';
@@ -70,9 +70,8 @@ export const openFilter = () =>
     .querySelector<HTMLButtonElement>(`#${FILTER_ID} button[aria-haspopup="dialog"]`)
     ?.click();
 
-/** The draft's key of the days section, and the draft of a range: `day..to`. */
+/** The draft's key of the days section. */
 const DAYS = 'days';
-const draftOf = (day: string, to: string) => `${day}..${to}`;
 
 /** What "Xem" counts when the draft names other days than the list holds: the notes of those days are not read yet, so no number is told. */
 const OTHER_DAYS = Number.POSITIVE_INFINITY;
@@ -190,7 +189,7 @@ export function NoteFilterDrawer({
   const { t } = useTranslation();
   const all = { value: '', label: t('staff.pickAll') };
   const label = t('notesBar.days');
-  const held = draftOf(days.day, days.to);
+  const held = rangeText(days);
   const groups: FilterGroup[] = [
     {
       key: DAYS,
@@ -198,7 +197,7 @@ export function NoteFilterDrawer({
       kind: 'range',
       choices: DAY_PRESETS.map((preset) => {
         const { day, to } = presetRange(preset, today);
-        return { value: draftOf(day, to), label: t(PRESET_WORDS[preset]) };
+        return { value: rangeText({ day, to }), label: t(PRESET_WORDS[preset]) };
       }),
       chosen: held,
       box: (draft, change) => (
@@ -266,7 +265,8 @@ export function NoteFilterDrawer({
         lead={lead}
         countOf={(draft) => (draft[DAYS] === held ? countOf(drafted(draft)) : OTHER_DAYS)}
         onApply={(draft) => {
-          const [day, to] = draft[DAYS].split('..');
+          // every draft of this section is a range's text: a preset's, the box's or the held one
+          const { day, to } = rangeOf(draft[DAYS])!;
           narrow(drafted(draft), { day, to: to > day ? to : null });
         }}
       />

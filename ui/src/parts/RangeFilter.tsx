@@ -1,6 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { DaysFilter } from '../components/molecules/DaysFilter';
-import { type DayPreset, type DayRange, PRESET_WORDS, presetOf, presetRange } from '../dayPresets';
+import {
+  type DayPreset,
+  type DayRange,
+  PRESET_WORDS,
+  presetOf,
+  presetRange,
+  rangeOf,
+  rangeText,
+} from '../dayPresets';
 import { DaysBox } from './DaysBox';
 
 /** "Tất cả …" is the box's value, in the text's colour (rule 36), not a grey hint. */
@@ -71,7 +79,7 @@ export function RangeBox({
   minDate?: string;
   onChange: (draft: string) => void;
 }) {
-  const [day, to] = draft === '' ? [null, null] : draft.split('..');
+  const { day, to } = rangeOf(draft) ?? { day: null, to: null };
   return (
     <DaysBox
       aria-label={label}
@@ -81,7 +89,7 @@ export function RangeBox({
       to={to}
       most={most}
       minDate={minDate}
-      onChange={(range) => onChange(`${range.day}..${range.to}`)}
+      onChange={(range) => onChange(rangeText(range))}
     />
   );
 }

@@ -1259,7 +1259,7 @@ export const vi: Dictionary = {
   },
   ownPasskeys: {
     title: 'Khóa truy cập',
-    none: 'Chưa có khóa truy cập.',
+    none: 'Chưa có khóa truy cập',
     removeAsk:
       'Gỡ khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
     removeConfirm: 'Gỡ khóa truy cập này',
