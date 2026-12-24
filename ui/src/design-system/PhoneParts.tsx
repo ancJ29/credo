@@ -35,7 +35,7 @@ import { PickerSheet } from '../components/organisms/PickerSheet';
 import { PageShell } from '../parts/PageShell';
 import { contractOf } from './Contract';
 import { MOST_DAYS } from '../copies';
-import { PRESET_WORDS, presetRange } from '../dayPresets';
+import { PRESET_WORDS, presetRange, rangeText } from '../dayPresets';
 import { RangeBox } from '../parts/RangeFilter';
 import { SAMPLE_TODAY } from './FilterStates';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
@@ -361,7 +361,7 @@ function FilterDrawerSample({ name }: { name: string }) {
                 { value: '', label: t('staff.pickAll') },
                 ...(['today', 'thisWeek', 'lastWeek'] as const).map((preset) => {
                   const { day, to } = presetRange(preset, SAMPLE_TODAY);
-                  return { value: `${day}..${to}`, label: t(PRESET_WORDS[preset]) };
+                  return { value: rangeText({ day, to }), label: t(PRESET_WORDS[preset]) };
                 }),
               ],
               chosen: '',

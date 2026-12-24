@@ -1843,7 +1843,6 @@ export const vi: Dictionary = {
     cancelByClose: 'Hủy khi chốt sổ ngày {{day}}.',
     cancelAgain: 'Đơn {{number}} có thể giao lại.',
     noteForDriver: 'Ghi chú cho tài xế',
-    moveDayButton: 'Đổi ngày',
     keepNote: 'Giữ phiếu',
     cancelNoteConfirm: 'Hủy phiếu',
     requestActs: 'Thao tác với phiếu giao hàng',

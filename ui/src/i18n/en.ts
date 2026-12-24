@@ -1854,7 +1854,6 @@ export const en = {
     cancelByClose: 'Cancelled when the day was closed, {{day}}.',
     cancelAgain: 'Order {{number}} can be delivered again.',
     noteForDriver: 'Note for the driver',
-    moveDayButton: 'Change day',
     keepNote: 'Keep the note',
     cancelNoteConfirm: 'Cancel the note',
     requestActs: 'The delivery note’s acts',
