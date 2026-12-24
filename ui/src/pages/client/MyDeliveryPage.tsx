@@ -38,6 +38,7 @@ import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, ProofPhotos } from '../../parts/OrderParts';
 import { CustomerCard, NoteHead, StatusBox } from './DeliveryNote';
+import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
@@ -92,7 +93,7 @@ export function MyDeliveryPage(page: PageProps) {
   const { t } = useTranslation();
   // An address that is no delivery's id (an old one with a day in it, from a kept link) names none, and asks nothing.
   return madeOn(id) === null || filedKindOf(id) !== 'deliveries' ? (
-    <NotThere back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}>
+    <NotThere back={{ href: myDeliveriesBack(page.lists), children: t('myDeliveries.back') }}>
       {t('orders.requestNotThere')}
     </NotThere>
   ) : (
@@ -262,8 +263,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           ? t('myDeliveries.forYesterday', { date })
           : t('myDeliveries.forOtherDay', { date });
   };
+  // The list as the driver left it, every way back to it.
+  const list = myDeliveriesBack(page.lists);
   const back = (
-    <Link to="/my-deliveries" className={classes.back} aria-label={t('myDeliveries.back')}>
+    <Link to={list} className={classes.back} aria-label={t('myDeliveries.back')}>
       <IconArrowLeft size={ICON_SIZES.bar} aria-hidden />
     </Link>
   );
@@ -280,13 +283,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   return (
     <Loaded status={copy.status} onRetry={copy.reload}>
       {request === undefined ? (
-        <NotThere back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}>
+        <NotThere back={{ href: list, children: t('myDeliveries.back') }}>
           {t('orders.requestNotThere')}
         </NotThere>
       ) : (
         <PageShell
           title={t('orders.requestTitle', { number: request.number })}
-          back={{ href: '/my-deliveries', children: t('myDeliveries.back') }}
+          back={{ href: list, children: t('myDeliveries.back') }}
           card={{
             words: t('orders.forDay', { day: dayWords(request.day) }),
             parent: t('nav.myDeliveries'),
@@ -526,7 +529,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 {back}
                 <BarPress
                   tone="main"
-                  to="/my-deliveries"
+                  to={list}
                   icon={<IconList size={ICON_SIZES.bar} aria-hidden />}
                 >
                   {t('myDeliveries.toList')}
