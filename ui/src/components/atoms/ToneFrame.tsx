@@ -2,7 +2,7 @@ import type { FlowColour } from '@credo/shared';
 import type { CSSProperties, ReactNode } from 'react';
 import { flowTone } from '../../design-system/tokens';
 
-/** A box in a status colour's three values (`--tone-bg`, `--tone-edge`, `--tone-ink`), which the stylesheet of the `className` given reads; given none, or a name that is not a colour, it sets none and the stylesheet's own fallback shows; its `data` marks are kept on the box for a reader of the page. */
+/** See its gallery entry. */
 export function ToneFrame({
   tone,
   className,

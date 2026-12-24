@@ -2,7 +2,7 @@ import { Group, ThemeIcon, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { TOKENS, TYPE } from '../../design-system/tokens';
 
-/** A section's title: a grey icon tile beside a small, bold label in capitals; with no icon, the label alone. */
+/** See its gallery entry. */
 export function SectionTitle({ icon, label }: { icon?: ReactNode; label: string }) {
   return (
     <Group gap={8} wrap="nowrap">

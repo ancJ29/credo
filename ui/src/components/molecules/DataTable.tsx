@@ -15,7 +15,7 @@ import classes from './DataTable.module.css';
 // What an arrow key moves a column's edge by.
 const STEP = 16;
 
-/** A table of rows under headings, in a scrolling frame: numbers at the right, a one-line column (a phone number, a status) kept on one line, an optional total line in bold, an optional band across the table above a row (a group’s head, in sentence case), every row lit under the pointer; given `stickyFirst`, the first column stays in sight while the table scrolls sideways; a column may carry a control after its heading, its parts kept whole; given the way to read the widths kept and a way to keep them (`widths`, `onWidths`; the widths are read each time the table is drawn anew), each heading has a grip on its right edge that resizes the column, the page keeping them on this device only; `label` names the table for a reader; `least` replaces its least width. It takes its words as props. */
+/** See its gallery entry. */
 export function DataTable({
   columns,
   rows,

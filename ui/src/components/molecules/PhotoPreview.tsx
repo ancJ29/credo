@@ -7,7 +7,7 @@ import { PersonAvatar } from '../atoms/PersonAvatar';
 // A label never runs wider than this, so a long one breaks in two lines centred under its picture and never fills the column to its edge, where it reads as sitting at the side.
 const LABEL_WIDTH = 120;
 
-/** A picture as it will be kept: the large picture, and the small circle it becomes in a list, in one row at every width, each centred over its words, the small one level with the large picture’s middle; the person’s letters stand where there is no picture, the person icon where they are not named yet (`nameless`). The large picture’s words say it will be saved, so they show only once a picture is chosen (`chosen`, set unless said otherwise). */
+/** See its gallery entry. */
 export function PhotoPreview({
   name,
   letters,

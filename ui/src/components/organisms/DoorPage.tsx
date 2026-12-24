@@ -9,7 +9,7 @@ import { PRESS, PRESS_QUERY, TOKENS } from '../../design-system/tokens';
 // A language the switch offers, and the name it says for it.
 type Choice = { language: Language; name: string };
 
-/** A door's whole screen: the brand's gradient sweeping all of it, the language switch in its top right corner, and the card centred, with no menu, bar or header. */
+/** See its gallery entry. */
 export function DoorPage({
   languages = [],
   onLanguage,

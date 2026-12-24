@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TOKENS } from '../../design-system/tokens';
 
-/** The mark at the start of the header, in the 36-pixel square: on the coloured header the logo for the coloured header bare, else the one logo on a white tile; on the white header the logo; the drawn logo (the maker’s letter) where none applies or the picture fails to load. */
+/** See its gallery entry. */
 export function HeaderLogo({
   logo,
   logoOnColour,

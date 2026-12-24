@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TONES } from '../../design-system/tokens';
 
-/** A message to the person, by its kind: its colour and spoken role follow the kind, and a standing note from the page load is spoken as a note. Given `onClose`, a cross at its end closes it, and that is all the cross does. */
+/** See its gallery entry. */
 export function FormMessage({
   kind,
   title,

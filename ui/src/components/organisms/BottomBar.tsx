@@ -10,7 +10,7 @@ import classes from './BottomBar.module.css';
 const { top, side, bottom } = BOTTOM_BAR.padding;
 const LEAST_HEIGHT = top + BOTTOM_BAR.back + bottom + 1;
 
-/** The fixed bar at the foot of a page that has a main action (a "Tạo phiếu giao" window, the driver's note, the day's close): white, a line above it, over the page's content. Its children are laid out in one row, the first (a back press, 52 px square) at its own size and the last, the main press, filling the rest. While it is drawn the floating back, section and home buttons are not (the shell is told), and the phone's bottom bar is left out; a block as tall as the bar is drawn in the page's flow, so nothing hides behind it. Pages without a bar keep the floating buttons. Given `column` (the width of the page's content column), at a PC (1200 and up) its presses are held to that width, centred under the content; a phone and a tablet are as without it. */
+/** See its gallery entry. */
 export function BottomBar({ children, column }: { children: ReactNode; column?: number }) {
   const wide = useMatches(null, WIDE_QUERY);
   const held = column !== undefined && wide;

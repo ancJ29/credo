@@ -8,7 +8,7 @@ type NoteAct = { label: string; to: string };
 // The quiet act, a close cross: its label names it, and what pressing it does (it goes nowhere).
 type NoteQuiet = { label: string; onClick: () => void };
 
-/** A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words. Given a quiet act as well, it is one line at every width: the words, the way on's button and a close cross named by the quiet act's label. */
+/** See its gallery entry. */
 export function NoteBlock({
   icon,
   children,

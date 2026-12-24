@@ -10,7 +10,7 @@ import { useIconSizes, useSizedIcon } from '../../iconSizes';
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
 export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
 
-/** The button of three dots and the menu of acts it opens (open by itself, or held open by `opened` and `onChange` where its parent draws it in more than one form), each with its words and icon: the dangers come last, after a line, in the danger tone, so what opens a confirm is never read as a plain act. On a phone the acts are not a popover but a bottom sheet, one row of 52 px an act (its icon, grey, before its words, which are at weight 500, where it has one; a hairline between every act, the dangers last in their tone). A `bare` menu is that sheet alone, with no button, for a parent that opens it from a press elsewhere (a phone’s row): it is open as `opened` says and `onChange(false)` closes it. */
+/** See its gallery entry. */
 export function ActionMenu({
   label,
   acts,

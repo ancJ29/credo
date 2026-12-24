@@ -7,7 +7,7 @@ import classes from './MenuSheet.module.css';
 // One row of the sheet: its words and either the address it goes to or what it does.
 export type MenuSheetAct = { label: string; to?: string; onClick?: () => void };
 
-/** A menu on a phone, as a bottom sheet as tall as its rows (never over nine tenths of the screen) drawn where it stands, never in a portal: a grab handle, the menu’s name as its title with a close, and one row of 52 px an act, each a link to an address in the app or a button. A press on a row does it and closes the sheet; the scrim, the close, Escape and a pull down on the handle close it unchanged. It holds no state: the screen says whether it is open. */
+/** See its gallery entry. */
 export function MenuSheet({
   opened,
   onClose,

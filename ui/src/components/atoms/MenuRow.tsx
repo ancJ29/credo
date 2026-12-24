@@ -9,7 +9,7 @@ import { useIconSizes } from '../../iconSizes';
 /** A tick row's checkbox: whether it is ticked, and what a press of the row says the new state is. */
 type Tick = { on: boolean; onChange: (on: boolean) => void };
 
-/** A row of a menu page: an optional icon, its words and, where it opens an address or a sheet, an arrow at the end; `outside` is the address of another site, a real link opened in a new tab (`noopener noreferrer`); a line between rows and a lit row under the pointer. `end` is what sits before the arrow (the language row's flag and name); a row with it draws the arrow too. `opens` marks a row that opens a dialog, and `hiddenFrom` hides it from a width up. `line` is a second line under its words, grey, wrapping at its size and stopping at two lines with “…” (the icon and the arrow never shrink beside it); `inset` sits the row at a section's inset, with no side padding. A settings list's rows take more, each opt-in: `tag` is a `Tag` beside the name (it wraps under a long name before the name is cut), `danger` draws the icon and the name in the danger tone, `swatch` a colour before the grey line, `tick` a checkbox at the row's end in the arrow's place (the whole row its label, no grey line, never under 44 px), and `even` one height for every row of a list, that of a row with a grey line, a name with no line centred in it. */
+/** See its gallery entry. */
 export function MenuRow({
   icon: Icon,
   to,

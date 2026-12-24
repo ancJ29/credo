@@ -5,7 +5,7 @@ import { TickList } from '../atoms/TickList';
 // One item of a group: its key, its label and whether it is ticked.
 type TickItem = { key: string; label: string; ticked: boolean };
 
-/** A tick for a whole group over its items: ticked when every item is, a dash when some are, empty when none; pressed, it ticks all, or clears all when all were ticked. The items sit indented in a tinted box under it, each its own tick. */
+/** See its gallery entry. */
 export function TickGroup({
   label,
   items,

@@ -150,7 +150,7 @@ export function StatusButton({
   );
 }
 
-/** The button a page offers an act with: its meaning (the main action, another, a quiet one, a danger, a quiet danger, or a plain one that moves no status) decides its look, at one size and the width of its words, or the width of its block when it is wide (and always on a phone in an `ActionRow`, which makes it as high as any full-width button); an address makes it a link (one outside the app, as a phone call’s `tel:`, is `href`), busy shows the loader and takes no second press. Given an `actColour` (the colour name of the status the act moves a record to, one of the thirteen), a main is a `StatusButton` filled in it and another is outlined in it, with the status's own `actIcon` before its words; a `plain` one ("Giao đơn này", an act that moves no status) is a `StatusButton` plain; a quiet one, a danger and a quiet danger (red words with no fill, an act that removes what is saved and sits in a row of quiet acts) never take a colour, and with none the button is drawn as it always was. */
+/** See its gallery entry. */
 export function ActionButton({
   meaning,
   children,

@@ -7,7 +7,7 @@ import classes from './RecordDock.module.css';
 /** One place the dock leads to: where it is, its name for a reader of the screen and as a tip, and its icon. */
 export type DockStop = { to: string; label: string; icon: typeof IconHome };
 
-/** The dock of a record's page on a phone: floating at the foot, clear of the phone's home bar, the round way back at one end and at the other one pill of two presses, the record kind's list (its icon the one the bottom bar draws for it) and the home page, in the brand's filled colour with white icons. Each press is 44 px at the least, growing with the text size, named by its words and as a tip. It draws nothing of its own to refresh: a phone refreshes by a pull. `onBack` is the back press; the page pads its own foot by the dock's height. */
+/** See its gallery entry. */
 export function RecordDock({
   back,
   onBack,

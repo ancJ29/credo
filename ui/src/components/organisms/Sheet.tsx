@@ -33,7 +33,7 @@ export type SheetFoot = {
   start?: { label: string; onClick: () => void; danger?: boolean };
 };
 
-/** A record’s quick view over its list: a drawer from the right edge of the screen from 768, the full height of the screen, 480 px wide or 30 % of the screen’s width, the larger, whatever it holds, and never wider than the screen, and a bottom sheet on a phone, drawn where it stands, never in a portal. Its head is a lead (the avatar), the title (`whole`, a code inside it, is never broken across two lines), tags and the line under them; a row of acts (two to a row on a phone, none given draws no row), the sections (fields two to a row, one on a phone, only those that hold a value, or a body in place of fields (plain words in the text style, any other body as it is given); a section with nothing is not drawn) and a foot that stays in view, an act at the start that opens a confirm, in the danger tone where it is a danger and never filled, the main at the end. As it opens it remembers what held the focus, and gives it back when a press outside, the cross or Escape closes it (not when an act or the foot leads away). */
+/** See its gallery entry. */
 export function Sheet({
   opened,
   onClose,

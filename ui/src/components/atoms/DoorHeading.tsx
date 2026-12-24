@@ -1,7 +1,7 @@
 import { Text, Title } from '@mantine/core';
 import { TOKENS, TYPE, WEIGHTS } from '../../design-system/tokens';
 
-/** A door's title as the second heading, in the third's size, bold and centred, and a small dimmed subtitle beneath only when given. */
+/** See its gallery entry. */
 export function DoorHeading({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <>

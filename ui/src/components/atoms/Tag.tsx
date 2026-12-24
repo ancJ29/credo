@@ -2,7 +2,7 @@ import { Badge } from '@mantine/core';
 import classes from './Tag.module.css';
 import { SIZES, TONES } from '../../design-system/tokens';
 
-/** A word beside a name or in a row, drawn light at the chip’s size (plain case at every width): in the brand’s tone, or in the tone of its meaning (danger, success, warning or info); a value given with its words (a colour’s code) is data and keeps its own case. It is never cut: its word stays whole and a row that is too tight wraps it. */
+/** See its gallery entry. */
 export function Tag({
   meaning = 'brand',
   children,

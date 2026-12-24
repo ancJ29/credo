@@ -4,7 +4,7 @@ import { PHONE_QUERY, TOKENS } from '../../design-system/tokens';
 import { useSizedIcon } from '../../iconSizes';
 import { useMatches } from '../../useMatches';
 
-/** A door's one main button: the full width of its card, in the brand's gradient with the header's words on it; given `icon`, drawn before the words at the phone's size on a phone, where the words are then small and the sides narrow so that they keep one line; its words have a line height that holds Vietnamese marks and tails; given `wrap`, its words break onto more lines on a narrow phone and the button grows taller, never cut; busy shows the loader and takes no second press. */
+/** See its gallery entry. */
 export function DoorButton({
   children,
   onClick,

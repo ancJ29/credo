@@ -2,7 +2,7 @@ import { Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { TYPE } from '../../design-system/tokens';
 
-/** The one look of muted words: a note under or beside content, small and in the secondary grey. */
+/** See its gallery entry. */
 export function Caption({
   children,
   component,

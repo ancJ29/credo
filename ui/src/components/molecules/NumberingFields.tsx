@@ -9,7 +9,7 @@ export type NumberingDraft = { prefix: string; digits: string };
 export const numberingTyped = ({ prefix, digits }: NumberingDraft) =>
   numberingSchema.safeParse({ prefix: prefix.trim().toUpperCase(), digits: Number(digits) });
 
-/** The two boxes of a code’s numbering, the prefix and the digits, and under them the example line of the first code the numbering would make, drawn only while what is typed is a numbering the back end would take. The prefix is read in capitals. `example` is given the numbering and says the whole line, so each kind of code words its own; `error` is a refusal said under the prefix box. */
+/** See its gallery entry. */
 export function NumberingFields({
   value,
   onChange,

@@ -7,7 +7,7 @@ const SCAN_MARK =
     '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg>',
   );
 
-/** A QR code drawn as SVG in the browser: `value` is what a phone reads, `label` what a screen reader says. Given `mark`, a scan mark sits in its middle, over the modules it clears, and the error correction rises from M to H (30 % of the code may be lost) so a phone still reads it. Only the page that shows a sign-in link imports this, so no other page loads it. */
+/** See its gallery entry. */
 export function QrCode({ value, label, mark }: { value: string; label: string; mark?: boolean }) {
   return (
     <QRCodeSVG
