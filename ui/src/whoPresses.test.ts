@@ -118,4 +118,23 @@ describe('the steps that name a person', () => {
       DICTIONARIES.en.orders.confirm,
     ]);
   });
+
+  it('leaves out of a person’s steps those of records they cannot see, named though they are', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
+    const words = { t: i18n.t, language: 'en' as const, stateWord: (key: string) => key };
+    const person = DEMO_EMPLOYEES[0];
+    const named = { departments: [], people: [person.id], without: [] };
+    const steps = (seen: boolean) =>
+      stepsOfPerson(
+        BARE_FLOW,
+        { 'order/draft': named },
+        { ...person, permissions: { 'orders.canView': seen } },
+        DEMO_STAFF_SETUP,
+        words,
+      );
+
+    expect(steps(true)).toEqual([DICTIONARIES.en.flow.button.order.reopen]);
+    expect(steps(false)).toEqual([]);
+  });
 });
