@@ -36,9 +36,9 @@ export const firstDayReached = (today: string) =>
   addDays(today, 1 + ORDER_AHEAD_DAYS - MOST_WEEKS * ORDER_LIST_DAYS);
 
 /** What the orders' pages draw, from the days the device holds: an order is kept in its own day, its
- * request in the request's, and the two are put together here as the server puts them (`asShown`). */
-
-/** These orders as everyone is shown them. A request's day is read only for an order still confirmed, since
+ * request in the request's, and the two are put together here as the server puts them (`asShown`).
+ *
+ * These orders as everyone is shown them. A request's day is read only for an order still confirmed, since
  * any other says all there is to say; while that day is not read, the order is drawn as its own day holds it. */
 function useShown(page: PageProps, docs: readonly OrderDoc[], { every = false } = {}) {
   const named = docs.flatMap(({ record: { state, request } }) =>

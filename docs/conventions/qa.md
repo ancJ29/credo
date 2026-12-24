@@ -103,7 +103,7 @@ The map of walks. A dash is a part of the day not built yet.
    pins' pictures; no new test reads a stylesheet as text, since it goes red on a reformat and stays green when a
    rule is overridden elsewhere. An eslint `no-restricted-syntax` in test files holds it: a `readFileSync` of a `.css` path.
    A rule about which files may name a thing is a lint (`no-restricted-syntax` with its allowed files); the tunnel scan (`ui/src/tunnel.test.ts`) is the one test that reads the sources for a rule, and it is named. The reads eslint cannot make stay tests, named here with why: the stylesheets (`literals.test.ts`, `Providers.test.tsx`: a selector reads no CSS), the documents (`guideline.test.ts`' open items and its `Button` looks mapped to the four meanings, whose table is data; the citation test), and the parts' doc comments and props (`Gallery.entries.test.tsx`: a comment is no syntax).
-   A test never reads a class name: a look is the pins' picture; a behaviour is a role, an order or a `data-` mark. A lint is to hold this, the lines that read one today kept in a list that only shrinks; it is still to be built.
+   A test never reads a class name: a look is the pins' picture; a behaviour is a role, an order or a `data-` mark. `scripts/src/test-habits.test.ts` holds this: the lines that read one today are counted by file in its pinned list, which only shrinks.
    A stand-in of a service answers the service's refusals (its bounds, a body too large), or its comment names which it lacks; its parity test runs each refusal against both (`bff/tests/memory-storage.ts` answers the write bounds with a 400, as c-storage does). `ui/src/fake.ts` is a stand-in too: a call's right is read from one list both sides test, and a refusal it lacks is named above the call (the list is still to be built).
 4. **The test names are the cases.** Once built, each test's name is its case's sentence alone, or the
    sentence after its plan's slug and row (`staff-list#8:`), never after a bare number, which points to no plan; the
@@ -147,7 +147,7 @@ The map of walks. A dash is a part of the day not built yet.
    green is no verdict. A rerun gone green teaches a session to rerun past a real red, and with
    several worktrees running at once, load is the normal case. *Rejected:* a retry setting,
    which greens the real red too; a longer timeout, which hides the cause.
-   No test waits a fixed time, for an end or to hold a call open; a test of "nothing more happens" holds the clock past the latest moment; a stand-in holds a call on a promise the test releases; a poll of a real process goes through the package's one `until`. A lint refuses a `setTimeout` inside a `new Promise` in a test file. A wait inside a test is shorter than the test's limit, so that the red names what was not found (one shared wait for this is still to be built).
+   No test waits a fixed time, for an end or to hold a call open; a test of "nothing more happens" holds the clock past the latest moment; a stand-in holds a call on a promise the test releases; a poll of a real process goes through the package's one `until`. A lint refuses a `setTimeout` inside a `new Promise` in a test file. A wait inside a test is shorter than the test's limit, so that the red names what was not found (`ui/tests/wait.ts`'s `SLOW`, and a lint refuses a typed wait at the limit or past it in a UI test).
    A package's limit is its own (`ui` 20 s, `scripts` 120 s, `visual` 240 s; `vitest.config.ts` says each), and a sweep states its own beside its measured time. A test or a job past half its limit is a finding and its cause is found (`scripts/src/shard-times.json` holds each file's time, written by `pnpm times`, which runs at Friday's close); a limit is never raised to fit.
 
    **Run what can change a conclusion:** nothing for a read-only task; while iterating, whatever
@@ -249,7 +249,7 @@ The map of walks. A dash is a part of the day not built yet.
 9. **A test reads a count or a position of the live app's data from the code, or runs on a fixture; never a literal of
    it.** The dictionary's key count is `flatten(DICTIONARIES.en).length` and a key's line is the one `findWords`
    gives. *Why:* 34 of the 36 commits that touched `scripts/src/words.test.ts` in one week changed only such numbers,
-   and every piece that adds a word paid it again. A typed count of a named list of the app is to be refused by a check, which is still to be built.
+   and every piece that adds a word paid it again. `scripts/src/test-habits.test.ts` refuses a typed count of a list the app names in capitals, but for those its pinned list holds, which only get fewer.
 
 ## The whole check on `pre-merge`
 

@@ -348,7 +348,6 @@ import { sameWhateverTheKeyOrder } from './rightsParent';
 const STATUSES = [401, 403, 404, 409, 503] as const;
 type Status = (typeof STATUSES)[number];
 
-/** What the authenticator may be asked to answer instead of a passkey: it was not given. */
 /** The tag no list holds, asked of a list by a device whose copy was made for another sight: it is sent the list whole. */
 const NO_TAG = '-';
 /** The kinds of copy that hold money, told by a version that names the sight they were made for. */
@@ -358,6 +357,7 @@ const PRICED_COPIES: ReadonlySet<string> = new Set([
   'deliveries',
   'closed-days',
 ]);
+/** What the authenticator may be asked to answer instead of a passkey: it was not given. */
 const NOT_GIVEN = 'notGiven';
 
 /** What a call may be asked to do instead of an answer: nothing at all, as when the BFF is down. */
@@ -1172,7 +1172,6 @@ export function createFakeApi({
 
   /** Another client's settings, held for the tab's life: read as credo starts a client, under its name. */
   const otherSettings = new Map<string, ConfigDoc>();
-  /** A client's settings as the operator reads them: the demo company's own are the ones its app wears; another client's are credo's start, under its name, until a save. */
   /** A company made from now on is written with its starting settings, as the BFF writes them. */
   const keepStarting = (code: string, name: string) =>
     otherSettings.set(code, {
@@ -1180,6 +1179,7 @@ export function createFakeApi({
       version: 'v1',
       pictures: docNow().pictures,
     });
+  /** A client's settings as the operator reads them: the demo company's own are the ones its app wears; another client's are credo's start, under its name, until a save. */
   const settingsOf = (code: string): ConfigDoc => {
     const client = clients.get(code);
     if (!client) throw notFound();
@@ -1248,11 +1248,11 @@ export function createFakeApi({
   const signedOut = () => new ApiError(401);
   const notFound = () => new ApiError(404);
 
-  /** What a staff member may do, resolved as the BFF resolves it: department, position, person. */
   /** A person's first sign-in makes the mark their add wrote (`signedIn: false`) `true`, as the BFF's `signInAs` does. */
   const firstSignIn = (person: Employee) => {
     if (person.signedIn === false) staff.put([{ ...person, signedIn: true }]);
   };
+  /** What a staff member may do, resolved as the BFF resolves it: department, position, person. */
   const staffUser = (person: Employee): UserView => {
     return {
       name: person.name,
@@ -1796,9 +1796,6 @@ export function createFakeApi({
         .records()
         .filter((one) => one.day === day),
     );
-  /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
-   * the day as it is, and one write cancels those still waiting and adds the closed day. A day closed
-   * already over the same requests and cash is answered as it stands. */
   /** The cash of the delivered notes recorded as payments on their orders, each note once, as the BFF's close records it; entered beside the close's own. */
   const recordCash = (notes: DeliveryRequest[], day: string, closer: Payment['by'], at: number) => {
     for (const orderDay of new Set(notes.map(({ order }) => order.day))) {
@@ -1812,6 +1809,9 @@ export function createFakeApi({
       }
     }
   };
+  /** A driver's day closed as the BFF closes it: the cash is whole đồng, the request has to name
+   * the day as it is, and one write cancels those still waiting and adds the closed day. A day closed
+   * already over the same requests and cash is answered as it stands. */
   const closeDay = (day: string, driverId: string, request: CloseDayRequest): CloseDayResult => {
     if (!reconcileOn(config)) throw new ApiError(400, true, null, RECONCILE_OFF);
     const lists = madeDaysFor(day, addDays(DEMO_TODAY, 1)).map(dayAt);
@@ -4893,14 +4893,14 @@ export function createFakeApi({
  * address's search, and must not turn into the real app. */
 const FAKE_KEY = 'credo.fake';
 
-/** What the app is given on `?fake`: the fake, and a device kept in the tab's own storage, linked
- * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
- * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
- * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet; `&drift` has c-storage a build ahead of the others. */
 /** The state of the first setup an address asks for: `open`, `off` or `begun`; none for any other word. */
 const firstSetupOf = (raw: string | null) =>
   (['open', 'off', 'begun'] as const).find((state) => state === raw);
 
+/** What the app is given on `?fake`: the fake, and a device kept in the tab's own storage, linked
+ * to the demo company, so a fake sign-in never touches what the device keeps for the real app.
+ * The tab remembers the switch once read, so a reload without `?fake` is still the fake; null when
+ * the address names no `?fake` and the tab never did. `&no-staff` has the company with no person yet, `&empty` no customer, product or order yet; `&drift` has c-storage a build ahead of the others. */
 export function fakeParts(search: string, storage: Parameters<typeof createDeviceStore>[0]) {
   const params = new URLSearchParams(search);
   if (!params.has('fake') && storage.getItem(FAKE_KEY) === null) return null;

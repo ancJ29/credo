@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { changeSetup, openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 
 /** A new company that holds the layer everybody has, with Tuấn added, in the department `unit` names or in none. */
 const withTuan = (inKho: boolean, held = true, position = false) =>

@@ -28,6 +28,7 @@ import { sceneParts } from '../../scene';
 import { StaffListPage } from './StaffListPage';
 import { shrinkToPhoto } from '../../photo';
 import { DICTIONARIES } from '../../i18n';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
@@ -87,11 +88,6 @@ const enter = async (field: HTMLElement, text: string) => {
   await user.click(field);
   await user.paste(text);
 };
-
-/** Three long stories (dozens of keystrokes on Mantine's inputs, then a save and a re-read) take
- * 1 to 1.4 s alone and over 5 s in a whole `pnpm check` with other worktrees' gates running: named
- * slow here, one by one, while the default timeout stands for every other test. */
-const SLOW = { timeout: 20_000 };
 
 describe('the company’s optional fields', () => {
   it(

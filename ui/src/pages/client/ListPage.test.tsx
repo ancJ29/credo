@@ -35,10 +35,10 @@ const backLink = async (name: string) =>
 const wordsVi = DICTIONARIES.vi;
 /** A word at the start of a label, the star of a required field allowed after it. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
-/** What an input holds. */
 /** A person who may only see the two lists. */
 const READER = { 'customers.canView': true, 'products.canView': true };
 
+/** What an input holds. */
 const valueOf = (input: HTMLElement) => (input as HTMLInputElement).value;
 
 /** A note's text, as the page reads it: empty unless it is a string. */

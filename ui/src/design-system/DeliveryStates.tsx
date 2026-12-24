@@ -153,25 +153,22 @@ function Lines() {
   );
 }
 
-/** The box that says where a record stands, in three status colours. */
+/** The box that says where a record stands, in two status colours. */
 export const ToneBoxStates: { name: string; node: ReactNode }[] = [
-  { name: 'Waiting', node: <Tone colour="hue-9" title="orders.boxWaiting" /> },
-  { name: 'Delivered', node: <Tone colour="success" title="orders.state.delivered" line /> },
+  { name: 'Delivered', node: <Tone colour="success" title="orders.state.delivered" /> },
   {
     name: 'A news that must be read',
-    node: <Tone colour="danger" title="myDeliveries.unsent" alert line />,
+    node: <Tone colour="danger" title="myDeliveries.unsent" alert />,
   },
 ];
 
 function Tone({
   colour,
   title,
-  line,
   alert,
 }: {
-  colour: 'hue-9' | 'success' | 'danger';
-  title: 'orders.boxWaiting' | 'orders.state.delivered' | 'myDeliveries.unsent';
-  line?: true;
+  colour: 'success' | 'danger';
+  title: 'orders.state.delivered' | 'myDeliveries.unsent';
   alert?: true;
 }) {
   const { t } = useTranslation();
@@ -180,7 +177,7 @@ function Tone({
       stepColour={colour}
       icon={<IconPackageExport size={ICON_SIZES.button} aria-hidden />}
       title={t(title)}
-      line={line ? t('myDeliveries.unsentText') : undefined}
+      line={t('myDeliveries.unsentText')}
       {...(alert ? { alert } : {})}
     />
   );

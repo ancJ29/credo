@@ -30,6 +30,7 @@ export const LISTED: Readonly<Record<string, readonly string[]>> = {
     'src/citations.test.ts',
     'src/counts.test.ts',
     'src/fake.test.ts',
+    'src/test-habits.test.ts',
   ],
   ui: [
     'src/i18n/terms.test.ts',

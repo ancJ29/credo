@@ -91,12 +91,12 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
   return { api, give, deliver, reread, lastGive };
 }
 
-/** The order's tabs: the information holds the delivery request, the products the lines. */
 /** On a phone a section of the information tab is a closed fold: a press on its title opens it (left alone where it is open). */
 const openFold = async (name: string) => {
   const press = await screen.findByRole('button', { name });
   if (press.getAttribute('aria-expanded') === 'false') await user.click(press);
 };
+/** The order's tabs: the information holds the delivery request, the products the lines. */
 const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
 
 describe('an order given in parts, on a phone', () => {

@@ -6,9 +6,9 @@ import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import { deliveriesAddress } from '../../parts/DayDeliveries';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
-const SLOW = { timeout: 20_000 };
 /** The day after the data set's today: the waiting deliveries of its today are late then. */
 const NEXT_DAY = '2026-11-05';
 const waiting = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.state === 'waiting');

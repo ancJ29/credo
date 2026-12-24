@@ -148,7 +148,7 @@ dropped when the operator console replaced it with `CREDO_OPERATOR_LINK`, and a 
 `undefined` and fails at some later assertion in another file.
 
 A comment names the constant, never its value: a doc comment that writes out a bound ("at most 40 characters") goes
-stale with nothing red. No doc comment stands directly above another (a file's first comment aside), since the upper one describes something else; a lint is to hold this and is still to be built. A part's description is written once, in its `entries.tsx` row; its doc comment says `See its gallery entry.` and writes no value. A part whose doc comment still copies its description gives the copy up in the piece that next changes it. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
+stale with nothing red. No doc comment stands directly above another (a file's first comment aside), since the upper one describes something else; `eslint.config.js`'s `credo/one-doc-comment` holds this. A part's description is written once, in its `entries.tsx` row; its doc comment says `See its gallery entry.` and writes no value. A part whose doc comment still copies its description gives the copy up in the piece that next changes it. Where a shell script needs a list `shared` declares, it asks the product (`ridge_cli`) or reads
 a file the product writes; it never holds a copy. Where TypeScript must keep under a bound a Go service declares, one TS constant holds it beside the service's client, and a test against the real service sends that many and one more.
 
 The review's worst instances are the shape to recognise. Each has since been given the one home named at the
@@ -300,11 +300,11 @@ page's window, not the frame's, so a part drawn in the gallery's phone frame wou
 **C19 · A screen's own state machine (address, kept state, paging) goes into a hook or module beside it** once a second
 list needs it, or once the screen, a part or an app file passes about 400 lines. `[next copy · reader]` C10 bounds only two BFF files; the
 staff list (`ui/src/pages/client/StaffListPage.tsx`) and the person page (`ui/src/pages/client/PersonPage.tsx`) are the
-two the review measured, both past the bound, and `wc -l` gives today's size. **A screen, a part or an app file past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a file longer than it found it.** The bound is on a file that holds state; a file of small parts with none is split by what it draws. It reaches the gallery's page samples (`ui/src/design-system/Pages.tsx`), not its two tables (`entries.tsx` and `guideline.ts`). `pnpm counts` is to list the files past this bound, and the route files past C10's, each with its size at the last week's tag; that listing is still to be built.
+two the review measured, both past the bound, and `wc -l` gives today's size. **A screen, a part or an app file past about 400 lines that a piece grows has its state machine moved into a module beside it in that piece; no piece leaves such a file longer than it found it.** The bound is on a file that holds state; a file of small parts with none is split by what it draws. It reaches the gallery's page samples (`ui/src/design-system/Pages.tsx`), not its two tables (`entries.tsx` and `guideline.ts`). `pnpm counts` lists the files past this bound, and the route files past C10's, each with its size at the last week's tag.
 
 **C20 · A "Pages" gallery sample is built from the screen's own parts.** `[next copy · reader]` A sample that draws a
 screen's markup by hand names that screen, and a test holds the two together, so it cannot drift from the screen with
-nothing red. A check is to go red on a dictionary key that `ui/src/design-system/` reads and no other source does; it is still to be built.
+nothing red. `ui/src/i18n/i18n.test.ts` goes red on a dictionary key that `ui/src/design-system/` reads and no other source does, but for the keys it lists, which only get fewer.
 
 **C21 · A behaviour gets an option of its own name; it is never inferred from another.** `[next copy · reader]`
 `scripts/src/stack.ts`'s `moreDemoPeople` fills 30 more people by its own name and is never read from `localSignIns`,

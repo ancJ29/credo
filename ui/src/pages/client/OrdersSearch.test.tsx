@@ -22,6 +22,7 @@ import { DICTIONARIES } from '../../i18n';
 import { createListKeep, forgetLists, type ListKeep } from '../../listKeep';
 import { sceneParts } from '../../scene';
 import { OrdersPage } from './OrdersPage';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 
@@ -36,7 +37,6 @@ const viewer = { name: 'Xem', root: false, permissions: { 'orders.canView': true
 const user = userEvent.setup({ delay: null });
 // The first draw of the page and a test of many searches outlast the default 1 s and 5 s when a whole
 // gate loads the Mac (batch 15: the file took 11.1 s, 6.2 s before); the siblings' limits, said as they say them.
-const SLOW = { timeout: 20_000 };
 /** The data set's nth order's code, in the order they were made. */
 const ord = (n: number) => DEMO_ORDERS[n - 1].number;
 const scope = { client: 'minh-phat', person: 'root' };

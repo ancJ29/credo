@@ -45,7 +45,6 @@ export const HEADINGS: Record<string, string> = {
 
 export const BASE = '/48b74d079/gallery';
 export const user = userEvent.setup({ delay: null });
-/** The confirm page's six states 241.4 added after the add page's two, in drawing order. */
 /** The door card's states: the two it began with, the scan page's six after them, then 241.5's two for a company's sign-up. */
 export const DOOR_CARD_STATES = [
   'Sign-in',

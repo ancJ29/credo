@@ -17,10 +17,10 @@ import { holdOrders, orderDaysRead } from '../../../tests/orders';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 import { MOST_WEEKS } from '../../orders';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 function Probe() {
   return <output aria-label="address">{useLocation().search}</output>;
 }

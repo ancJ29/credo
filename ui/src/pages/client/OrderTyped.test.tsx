@@ -29,6 +29,7 @@ import { atWidth } from '../../../tests/width';
 import { type Api, ApiError } from '../../api';
 import { numberOf } from '../../number';
 import { DICTIONARIES } from '../../i18n';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.vi;
 
@@ -67,14 +68,14 @@ const openList = (
       }
       return screen.getByRole('listbox');
     },
-    { timeout: 25_000, interval: 1000 },
+    { ...SLOW, interval: 1000 },
   );
 /** Chooses the product, then waits for the focus the form moves on to the quantity, so that it does not land in the middle of what is typed next. */
 const chooseProduct = async (user: ReturnType<typeof userEvent.setup>) => {
   // the products arrive after the list opens, and a whole run's load keeps them past the default second
   // found by its words, not by role and name: under a whole run's load the role query over the opened list outlasts any limit
   const list = await openList(user, productBox);
-  await user.click(await within(list).findByText(PRODUCT, {}, { timeout: 25_000 }));
+  await user.click(await within(list).findByText(PRODUCT, {}, SLOW));
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByLabelText(words.orders.quantity)),
   );

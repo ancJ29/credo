@@ -23,6 +23,7 @@ import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { turns } from '../../../tests/turn';
 import { DICTIONARIES } from '../../i18n';
 import { RIGHT_TICKS } from '../../../tests/rights';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
@@ -32,8 +33,6 @@ const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\
  * `delay: 0` hands control back to the loop after every key and click, which a loaded machine
  * stretches; the events themselves, and what the page does with them, are the same. */
 const user = userEvent.setup({ delay: null });
-/** A case that fills a form and reads the made person: a slow runner needs more than the default 5 s. */
-const SLOW = { timeout: 20_000 };
 /** A row of the list, by the person's name. */
 const rowOf = async (name: string) => {
   const rows = (await screen.findAllByText(name)).flatMap((cell) => cell.closest('tr') ?? []);

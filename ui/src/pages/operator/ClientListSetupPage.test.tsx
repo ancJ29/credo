@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 const NAME = 'Minh Phát';
@@ -13,7 +14,6 @@ const PATH = `/operator/clients/${DEMO_CODE}/customer-setup`;
 const open = (path = PATH, options: Parameters<typeof openApp>[1] = {}) =>
   openApp(path, { operator: true, ...options });
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 const edit = (name: string) => words.setup.edit.replace('{{name}}', name);
 const save = () => screen.getByRole('button', { name: words.settings.save });
 /** The page once the setup is read. */

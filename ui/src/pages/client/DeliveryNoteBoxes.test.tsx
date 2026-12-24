@@ -176,7 +176,6 @@ describe('a note that waits, and one that was delivered', () => {
     const open = openApp(at(waiting), { as: LAN });
     await heading(waiting.number);
     expect(statusBox()).toBeNull();
-    expect(screen.queryByText(words.orders.boxWaiting)).toBeNull();
     open.unmount();
 
     openApp(at(delivered), { as: LAN });

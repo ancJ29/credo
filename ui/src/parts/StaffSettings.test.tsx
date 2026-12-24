@@ -7,6 +7,7 @@ import { changeSetup, openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
+import { SLOW } from '../../tests/wait';
 
 const words = DICTIONARIES.en;
 const wordsVi = DICTIONARIES.vi;
@@ -20,11 +21,6 @@ const user = userEvent.setup({ delay: null });
 const NEEDS = new RegExp(
   `${words.permissions.needs.replace('{{what}}', words.permissions.staff_canView).replace('.', '\\.')}$`,
 );
-
-/** Long stories (dozens of keystrokes on Mantine's inputs, then a save and a re-read) take over 5 s
- * in a whole `pnpm check` with other worktrees' gates running: named slow, the default timeout
- * standing for every other test. */
-const SLOW = { timeout: 20_000 };
 
 /** The ticks of the rights alone: the tick before each box's title ticks the whole box and is not one of them. */
 const rightsIn = (row: { getAllByRole: (role: 'checkbox') => HTMLElement[] }) =>

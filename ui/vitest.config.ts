@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { TEST_LIMIT } from './tests/wait.ts';
 
 export default defineConfig({
   plugins: [react()],
@@ -9,7 +10,7 @@ export default defineConfig({
     setupFiles: ['tests/setup.ts'],
     // A test that types or walks a page takes several times its time alone under a whole gate's load, and
     // vitest's 5 s ended one that took 1.4 s alone.
-    testTimeout: 20_000,
+    testTimeout: TEST_LIMIT,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

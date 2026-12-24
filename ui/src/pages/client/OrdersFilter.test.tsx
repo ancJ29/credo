@@ -12,11 +12,11 @@ import { DICTIONARIES } from '../../i18n';
 import { createListKeep } from '../../listKeep';
 import { sceneParts } from '../../scene';
 import { OrdersPage } from './OrdersPage';
+import { SLOW } from '../../../tests/wait';
 
 const words = DICTIONARIES.en;
 const root = { name: 'root', root: true, permissions: {} };
 const user = userEvent.setup({ delay: null });
-const SLOW = { timeout: 20_000 };
 /** The data set's nth order's code, in the order they were made. */
 const ord = (n: number) => DEMO_ORDERS[n - 1].number;
 /** The day after the demo's today: the demo's orders for its today are late then. */

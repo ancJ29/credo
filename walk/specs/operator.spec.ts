@@ -109,7 +109,6 @@ async function walk(page: Page, language: Language, width: number) {
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
   /** The save bar's one Save as a person sees it at this width: "Save" on a phone, "Save changes" elsewhere. */
   const save = () => press(words.settings.save);
-  /** A waiting company's record, whatever the width draws it as (a table row, a row, a card). */
   /** A form's heading is clicked, so no field is left focused for the picture. */
   const unfocus = () => page.getByRole('heading', { level: 2 }).click();
   /** The add form's list of boxes, which the stack gives two of: each line holds the box's free disk and

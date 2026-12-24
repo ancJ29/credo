@@ -1834,7 +1834,6 @@ export const en = {
     menuCall: 'Call the driver',
     lineDriver: 'Driver {{name}}',
     lineOrder: 'From order {{name}}',
-    boxWaiting: 'Waiting for the driver',
     deliveredAt: 'Delivered at {{time}} · {{day}}',
     markedDelivered: '{{name}} reported it delivered at {{time}} · {{day}}',
     boxCancelled: 'Reason: {{reason}}',
