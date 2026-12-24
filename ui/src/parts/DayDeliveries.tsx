@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import { DataTable } from '../components/molecules/DataTable';
 import type { CodesNow } from '../codeNow';
 import { lineParts } from '../lineParts';
-import { useCollectWords, useMoney } from '../number';
+import { useCollectWords } from '../number';
 import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
@@ -132,13 +132,11 @@ const CELLS = {
 export type Cell = keyof typeof CELLS;
 
 /** Delivery requests as the app's table from 768, on the office's day and on one driver's: each its number, which
- * opens the quick view (`onQuick`) at a plain press and its page in a new tab, then the cells the page asks for; `sum`
- * is the words and the money of a last line, its money under the totals. */
+ * opens the quick view (`onQuick`) at a plain press and its page in a new tab, then the cells the page asks for. */
 export function DeliveryTable({
   requests,
   cells,
   label,
-  sum,
   word,
   colour,
   icon,
@@ -149,7 +147,6 @@ export function DeliveryTable({
   requests: readonly DeliveryRequest[];
   cells: readonly Cell[];
   label?: string;
-  sum?: { words: string; total: number };
   /** The company's own word for where a delivery stands, where it has one. */
   word?: (request: DeliveryRequest) => string | undefined;
   /** The company's own colour for where a delivery stands, where it has one. */
@@ -163,7 +160,6 @@ export function DeliveryTable({
   pills?: boolean;
 }) {
   const { t } = useTranslation();
-  const money = useMoney();
   const collectWords = useCollectWords();
   const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
     driver: request.driver.name,
@@ -219,7 +215,6 @@ export function DeliveryTable({
           ],
         };
       })}
-      total={sum && [sum.words, ...cells.map((cell) => (cell === 'total' ? money(sum.total) : ''))]}
     />
   );
   return tight ? <div className={classes.tight}>{table}</div> : table;

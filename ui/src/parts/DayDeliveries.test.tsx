@@ -10,33 +10,19 @@ const request = DEMO_DELIVERIES[0];
 const wrap = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
 
 describe('the delivery table', () => {
-  it('draws a last line of the words and the money under the totals, and nothing under the other columns', () => {
+  it('draws each request’s row under its headings, with the cells the page asks for', () => {
     draw(
       <DeliveryTable
         requests={[request]}
         cells={['customer', 'total']}
         today={DEMO_TODAY}
         onQuick={vi.fn()}
-        sum={{ words: 'Cộng', total: 1234000 }}
       />,
     );
 
-    const last = screen.getAllByRole('row').at(-1)!;
-    expect(within(last).getByText('Cộng')).toBeDefined();
-    expect(within(last).getAllByRole('cell').length).toBeGreaterThan(1);
-  });
-
-  it('draws no last line where the page gives no sum', () => {
-    draw(
-      <DeliveryTable
-        requests={[request]}
-        cells={['customer']}
-        today={DEMO_TODAY}
-        onQuick={vi.fn()}
-      />,
-    );
-
-    expect(screen.queryByText('Cộng')).toBeNull();
+    const rows = screen.getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[1]!).getByText(request.customer.name)).toBeDefined();
   });
 });
 

@@ -202,7 +202,6 @@ function CustomerContact({
 export function ContactBlock({
   page,
   customer,
-  fill = true,
   labelled,
   headed,
 }: {
@@ -212,11 +211,9 @@ export function ContactBlock({
   labelled?: boolean;
   /** What the page's head already says (see `CustomerBlock`'s `headed`). */
   headed?: { phone: string; address: string } | undefined;
-  /** False where the copy is final (a delivered request's): its phone and address are never filled from the list (its code is still read from it). */
-  fill?: boolean;
 }) {
   const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
-  if (!fill || !mayFill(page.user)) {
+  if (!mayFill(page.user)) {
     return (
       <CustomerBlock
         customer={customer}

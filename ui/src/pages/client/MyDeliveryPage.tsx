@@ -363,7 +363,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               }
             />
             {request.state === 'delivered' && request.markedBy === undefined && (
-              <ProofPhotos page={page} id={request.id} bare />
+              <ProofPhotos page={page} id={request.id} />
             )}
             {request.state === 'waiting' && (
               <>

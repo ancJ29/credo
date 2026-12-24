@@ -134,7 +134,7 @@ export function DeliveredBody({
               to={staffPathFor(page.user, delivery.driver.id)}
             />
           </Text>
-          <ProofPhotos page={page} id={delivery.id} bare />
+          <ProofPhotos page={page} id={delivery.id} />
         </>
       )}
       <MenuRow inset to={to} line={delivery.number}>

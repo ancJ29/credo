@@ -6,7 +6,6 @@ import {
   customerPlaces,
   customerIdOf,
   type DeliveryRequest,
-  type FlowColour,
   isWalkIn,
   type Language,
   mapUrlIsValid,
@@ -26,7 +25,6 @@ import type { TFunction } from 'i18next';
 import { Box, Group, Image, Input, Radio, Stack, Text, TextInput } from '@mantine/core';
 import { RecordPicker } from './RecordPicker';
 import { DayBox } from './DayBox';
-import { ActionRow } from '../components/atoms/ActionRow';
 import { codeOrNotNamed } from '../staffNames';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { MapLink } from '../components/atoms/MapLink';
@@ -47,7 +45,6 @@ import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { ICON_SIZES, SEND_WINDOW, TYPE, WIDTHS } from '../design-system/tokens';
 import classes from './OrderParts.module.css';
-import { Caption } from '../components/atoms/Caption';
 import { Tag } from '../components/atoms/Tag';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -56,7 +53,6 @@ import { FormMessage } from '../components/molecules/FormMessage';
 import { deliveredOf, type Give, giveOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
 import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
-import { DangerZone } from '../components/organisms/DangerZone';
 import { Dialog } from '../components/organisms/Dialog';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
@@ -478,92 +474,6 @@ export function CancelAsk({
     >
       {why.form}
     </Dialog>
-  );
-}
-
-/** The cancel an order and a request both draw, asked once. With `reasons` it asks why first, from those and "another reason", its main waits until one is given and the act is told it. On a phone it is the page's danger zone, folded at the page's end: its one red row says the act and why, and a press opens a bottom sheet that asks once (the confirm in the danger tone, "Keep" beside it); the sheet stays up, its main running, until the outcome is in, and the page says it. From 768 it is a card with the ask under its text: the act, then the confirm and "Keep". */
-export function CancelPanel({
-  title,
-  text,
-  confirm,
-  busy,
-  reasons,
-  colour,
-  onCancel,
-}: {
-  title: string;
-  text: string;
-  confirm: string;
-  busy: boolean;
-  /** The reasons to choose from, in the words of whoever presses; none asks no reason. */
-  reasons?: readonly string[];
-  /** The colour the company gave the cancel's button: the opening press wears it (a phone's danger row, the card's first press); the question and its last press keep their look. */
-  colour?: FlowColour;
-  onCancel: (reason?: string) => void;
-}) {
-  const { t } = useTranslation();
-  const phone = usePhone();
-  const why = useReason(reasons);
-  const [asking, setAsking] = useState(false);
-  if (phone) {
-    return (
-      <>
-        <DangerZone
-          collapsible
-          rows={[
-            {
-              title,
-              line: text,
-              icon: <IconCircleX size={ICON_SIZES.field} />,
-              colour,
-              onAct: () => setAsking(true),
-            },
-          ]}
-        />
-        <CancelAsk
-          asking={asking}
-          title={title}
-          text={text}
-          confirm={confirm}
-          busy={busy}
-          reasons={reasons}
-          onCancel={onCancel}
-          onClose={() => setAsking(false)}
-        />
-      </>
-    );
-  }
-  return (
-    <SectionCard record title={title}>
-      <Stack gap="sm" align="flex-start">
-        <Caption>{text}</Caption>
-        {asking && why.form}
-        {asking ? (
-          <ActionRow>
-            <ActionButton
-              meaning="other"
-              busy={busy}
-              disabled={!why.ready}
-              onClick={() => onCancel(why.reason)}
-            >
-              {confirm}
-            </ActionButton>
-            <ActionButton meaning="other" onClick={() => setAsking(false)}>
-              {t('orders.keep')}
-            </ActionButton>
-          </ActionRow>
-        ) : (
-          <ActionButton
-            meaning="other"
-            actColour={colour ?? 'danger'}
-            actIcon="circle-x"
-            onClick={() => setAsking(true)}
-          >
-            {title}
-          </ActionButton>
-        )}
-      </Stack>
-    </SectionCard>
   );
 }
 
@@ -1149,12 +1059,10 @@ export function SendForm({
 /** One of a delivered request's photos, drawn whole with its caption (who took it, when and how). A picture that never arrived says so in its own place. */
 function ProofOne({
   photo,
-  bare,
   phone,
   language,
 }: {
   photo: DeliveryPhotoItem;
-  bare?: boolean;
   phone: boolean;
   language: Language;
 }) {
@@ -1168,7 +1076,7 @@ function ProofOne({
         src={photo.url}
         alt={t('orders.proofAlt')}
         radius="md"
-        maw={bare && !phone ? PROOF_WIDTH : undefined}
+        maw={phone ? undefined : PROOF_WIDTH}
         // On a phone a proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
         mah={phone ? '50dvh' : undefined}
         fit={phone ? 'contain' : undefined}
@@ -1187,51 +1095,24 @@ function ProofOne({
   );
 }
 
-/** A delivered request's photos, drawn from the addresses its own route gives, stacked in the order kept, in a record's section (the register's open row on a phone, a card from 768). Given `fold`, on a phone the section is a fold, closed when the page opens, and the photos are read at its first opening. Given `bare`, the photos alone with no frame of their own, for a section that already holds them (from 768 each at most 420 wide). */
-export function ProofPhotos({
-  page,
-  id,
-  fold,
-  bare,
-}: {
-  page: PageProps;
-  id: string;
-  fold?: boolean;
-  bare?: boolean;
-}) {
-  const { t, i18n } = useTranslation();
+/** A delivered request's photos, drawn from the addresses its own route gives, stacked in the order kept, with no frame of their own: the section that holds them draws it (from 768 each at most 420 wide). */
+export function ProofPhotos({ page, id }: { page: PageProps; id: string }) {
+  const { i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = usePhone();
   const loaded = useLoad(['delivery-photo', id], () => page.api.getDeliveryPhoto(id), page, {
     fresh: true,
   });
-  const photos = (
+  return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
       {loaded.data && (
         <Stack gap="md">
           {loaded.data.photos.map((photo, at) => (
-            <ProofOne
-              key={`${at}-${photo.url}`}
-              photo={photo}
-              bare={bare}
-              phone={phone}
-              language={language}
-            />
+            <ProofOne key={`${at}-${photo.url}`} photo={photo} phone={phone} language={language} />
           ))}
         </Stack>
       )}
     </Loaded>
-  );
-  if (bare) return photos;
-  return (
-    <SectionCard
-      record
-      fold={fold ? true : undefined}
-      title={t('orders.proofTitle')}
-      line={fold ? t('orders.proofLine') : undefined}
-    >
-      {photos}
-    </SectionCard>
   );
 }
 
@@ -1246,7 +1127,7 @@ export function ProofOrMarked({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const { markedBy, deliveredAt: at } = request;
-  if (markedBy === undefined) return <ProofPhotos page={page} id={request.id} bare />;
+  if (markedBy === undefined) return <ProofPhotos page={page} id={request.id} />;
   return (
     <Text>
       {t('orders.markedDelivered', {
