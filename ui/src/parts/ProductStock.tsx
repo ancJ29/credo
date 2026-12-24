@@ -182,7 +182,7 @@ export function ProductStock({
     const earlier = reply.held - reply.holds.reduce((sum, one) => sum + one.held, 0);
     const rows = reply.holds.map((one, at) =>
       'number' in one ? (
-        <Group key={String(one.id)} gap={4} wrap="nowrap">
+        <Group key={String(one.id)} gap={0} wrap="nowrap">
           <RecordCode code={one.number} to={`/orders/${String(one.id)}`} />
           <Text {...TYPE.body}>{`: ${quantity(one.held)}`}</Text>
         </Group>

@@ -131,8 +131,11 @@ describe('A product’s stock', () => {
     expect(list.textContent).toBe(
       `${words.heldFor}DH-00012: 3 baoAn order: 1.5 baoHeld before: 2 bao`,
     );
-    expect(screen.getByRole('link', { name: 'DH-00012' }).getAttribute('href')).toBe(
-      `/orders/${order}`,
+    const link = screen.getByRole('link', { name: 'DH-00012' });
+    expect(link.getAttribute('href')).toBe(`/orders/${order}`);
+    // no gap before the colon
+    expect(link.closest('.mantine-Group-root')!.getAttribute('style')).toContain(
+      '--group-gap: 0rem;',
     );
   });
 
@@ -274,8 +277,8 @@ describe('A product’s stock', () => {
       '2 back, 10 in the warehouse',
       '2 out, 8 left in the warehouse, 0 held now',
       '2 more held, 2 held now',
-      'counted 10',
-      'counted 7 (-3)',
+      'Counted 10',
+      'Counted 7 (-3)',
     ]);
   });
 
