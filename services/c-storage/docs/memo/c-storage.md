@@ -329,7 +329,7 @@ the port on the private address.
 *Decided* 2026-10-28 by the human: "we'll go back later, when really necessary". ridge's c-storage has no public
 address. It is reached by the BFF in Lambda on the box's private address (`ops/env.yml`'s `BoxFromBff`), and through
 the Instance Connect tunnel by the human's own Mac (`ops/tunnel.sh`, the operator's terminal) and by GitHub's deploy job,
-whose release and check open the same tunnel (`.github/workflows/ci.yml`'s `deploy` job; `ops/lib.sh`'s `box_open`),
+whose release and check open the same tunnel (`.github/workflows/deploy.yml`'s `deploy` job; `ops/lib.sh`'s `box_open`),
 each holding the stack's keys. No partner, and no caller with no AWS role of ours, reaches it. The plan stays as the
 record: [ridge's public URL](../../../../docs/plans/2026-10-28-ridge-url.md), parked ([open item 13](../../../../docs/open-items.md)).
 

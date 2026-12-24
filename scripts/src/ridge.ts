@@ -52,7 +52,7 @@ const isRestoreHold = (move: StoredMove | undefined) =>
 const CHECK_CODE = /^check-(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})(\d{2})z$/;
 
 /** How old a check client must be before `clear-checks` deletes it. The check step is capped at 8
- * minutes (.github/workflows/ci.yml), so a live check client is at most that old; two hours is
+ * minutes (.github/workflows/deploy.yml), so a live check client is at most that old; two hours is
  * fifteen times it, and a shorter age would take a concurrent deploy's client mid-check. */
 const CHECK_AGE_HOURS = 2;
 

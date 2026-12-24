@@ -22,7 +22,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | GitHub's provider, once | `ops/stack.sh github` | about a minute |
 | an environment's box and deploy role | `ops/stack.sh env <name>` | about 5 minutes |
 | to see a change before it happens | add `--plan` to any of the above | about a minute |
-| a release | push to `main`, or a press of `ci` on `main` ([the deploy job](#the-deploy-job)) | under 10 minutes |
+| a release | push of `deploy/<env>`, or a press of `deploy` on it ([the deploy job](#the-deploy-job)) | under 10 minutes |
 | a release, when GitHub Actions is down | `ops/release.sh <env> [<sha>]` | about 4 minutes |
 | the BFF and the UI, when GitHub Actions is down or a key changed on the box | `ops/app.sh <env> [<sha>]` ([the app](#the-app)) | about 5 minutes by hand, 2 in the job |
 | one of the four keys replaced (the front door's, the store's internal key or super-admin key, the back end's own service key) | `ops/keys.sh <env> <key>` ([the keys](#the-keys)) | under a minute; the front door's about 5 minutes |
@@ -31,7 +31,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | ridge destroyed, from your terminal | `ops/destroy.sh ridge`, then type `ridge` ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
 | ridge made again from `main`, and its workflow turned on (with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in the environment where ridge had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
-| the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `ci` |
+| the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
 | a demo copy's root, given a new password | `ops/root-password.sh ridge <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
 | the password of the walks page and the docs site, set or changed (run in `pre-merge`'s worktree; it writes only `ops/site-password.sha256`, which the machine then commits there, checks, moves `main` over and hands you the push for; the push publishes the two pages and runs no app checks) | `cd <the credo root>/pre-merge && bash ops/site-password.sh` ([the site's password](#the-sites-password)) | under a minute, plus the typing |
 | your own preview of a walks page built here | `ops/walks-preview.sh [<built folder>]` ([previews](#previews-on-cloudflare-pages)) | about 2 minutes |
@@ -61,7 +61,7 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 Use this when you are about to run any script here: it lists what to hold first, so the script does not stop.
 
 1. Work in a clean worktree at `main`. Each script fetches `origin/main` itself and stops when any file under
-   the paths `ci.yml` deploys on, or the root `.gitignore`, differs from it (`ops/lib.sh`'s `ops_match_main`; an
+   the paths `ci.yml` checks, or the root `.gitignore`, differs from it (`ops/lib.sh`'s `ops_match_main`; an
    untracked file there counts), so only reviewed scripts act under your AWS session.
 2. Hold an AWS session for the account, in the terminal you run the script from.
    - The Region is `ops/lib.sh`'s `CREDO_REGION`, `ap-southeast-5` unless `CREDO_REGION` is set in your shell
@@ -226,13 +226,13 @@ GitHub issues this repository the immutable subject (the owner and the repositor
 `@<id>`), so a trust built from the name alone refuses every deploy ("Not authorized to perform
 sts:AssumeRoleWithWebIdentity"). The template now takes the prefix from GitHub. In this order:
 
-1. This change merges into `main` and is pushed. That push's `deploy` is red at "Take the deploy
+1. This change merges into `main`, and `main` and `deploy/ridge` are pushed. That push's `deploy` is red at "Take the deploy
    role" unless step 2 lands first: the trust in AWS is still the old one, and the step retries for
    a while.
 2. Run `ops/stack.sh env ridge --plan`; read the one line
    `Modify DeployRole (AWS::IAM::Role) replacement=False` and the `subject prefix:` line (the ids).
    Then run `ops/stack.sh env ridge`.
-3. Re-run the run of the push that brought this fix to `main`, not the older failed run: it deploys
+3. Re-run the `deploy` run of the push that brought this fix, not the older failed run: it deploys
    `main`'s tip, so one re-run is enough (`gh run rerun <id> --failed`). If step 2 landed before
    that job's role step stopped retrying, the job is green and nothing is re-run. The job compares the deployed paths
    with its own commit, so the re-run is valid.
@@ -278,17 +278,37 @@ old loopback listener does not answer: the log then finds no running commit, and
 
 ## The deploy job
 
-Use this when you want to know what a push to main does by itself, or why a deploy stopped.
+Use this when you want to deploy, or to know why a deploy stopped.
 
-The human's push to `main` that touches `services/c-storage/`, `services/audit-backbone/`, `ops/`, the app (`bff/`, `ui/`, `shared/`,
-`scripts/`, `visual/`, `walk/`, the workspace's files) or the workflow starts it, and a press of `ci` on `main` ("Run workflow" on GitHub) starts it as well, whatever main's last push touched, once `check`, `audit`, `e2e`,
-`ops` and `app` are green. It builds the binary, the BFF's bundle and the UI (before it holds the
+Each environment is deployed from its own branch, `deploy/<env>`; a push of `main` checks and publishes the docs and
+deploys nothing. The environments are `DEPLOY_ENVS` in `ops/lib.sh` (today `ridge`), and a GitHub ruleset on `deploy/*`
+is what lets the repository's admin alone create, move, delete or rewrite those branches. To send `main`'s tip to ridge:
+
+```sh
+git fetch origin && git push origin origin/main:refs/heads/deploy/ridge
+```
+
+Never with `--force`: git then refuses to move the branch backwards. To deploy the commit the branch already holds
+again, press **Run workflow** on the workflow `deploy` with `deploy/ridge` chosen (`gh workflow run deploy.yml --ref
+deploy/ridge`); a press on any other branch is refused.
+
+The job `gate` runs first, with no environment and no role (`ops/deploy-gate.sh`). It refuses a ref that is not
+`deploy/<name>`, a name `DEPLOY_ENVS` does not list or `ENV_REGIONS` gives no Region, a commit `main` on GitHub does not
+hold, and a commit on which `ci` is not green: a red or timed-out run of `ci` on that very commit refuses; else one
+success passes (a pull request's run does not count); else it waits, 30 minutes at most. With no run listed after 3
+minutes it refuses: press `ci` on `main` while `main`'s tip is that commit, then `deploy` on `deploy/<env>`.
+
+The job `deploy` then builds the binary, the BFF's bundle and the UI (before it holds the
 role, since those run third-party code), takes the deploy role (environment `ridge`, secret
 `AWS_ROLE_ARN`), then runs `ops/night.sh ridge start` (nothing for a running box; a red here is the box not
 starting, see [ridge asleep at night](#ridge-asleep-at-night)), `ops/release.sh ridge`, `ops/app.sh ridge` and
-`ops/check.sh ridge` over the tunnel. It also builds the activity log's binary from the same commit and names it to the release (`RELEASE_AUDIT_BINARY`), and waits on the `audit` job as it does on `check`. It changes no stack: a template change stays your change set. After a change set on ridge,
+`ops/check.sh ridge` over the tunnel. It also builds the activity log's binary from the same commit and names it to the release (`RELEASE_AUDIT_BINARY`). It changes no stack: a template change stays your change set. After a change set on ridge,
 re-run the latest deploy: the template's `Bff` is a stub with no environment, and a change to it may
 put that back (the BFF then answers 503 until the next deploy).
+
+A next environment is its name in `DEPLOY_ENVS`, its Region in `ENV_REGIONS`, and its GitHub environment admitting
+`deploy/<name>` with its `AWS_ROLE_ARN` (`ops/stack.sh env <name>` makes both); no job is copied. `ops/destroy.sh` stops
+while `DEPLOY_ENVS` holds a second name, since switching `deploy.yml` off would stop that one's deploys too.
 
 The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and `DOCS_URL` (the walks page and the docs site, each an `https://` address), which the console links to in the user's menu and in More; the human sets them, and an unset one draws no link. An app shipped by hand or by a remake (`ops/lib.sh`) is built without the two addresses, so its links go until the next deploy from GitHub. One command a secret sets one (it asks for the value; nothing is typed on the command line): `gh secret set WALKS_URL --env ridge`, and the same for `DOCS_URL`. `ops/stack.sh env ridge` reads the environment's secret names and accepts `AWS_ROLE_ARN` with either or both of the two, no other.
 
@@ -298,13 +318,13 @@ The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and
      commit's own deploy shipped them. ridge never moves backwards.
    - **skipped: ridge's stack holds no layer four yet:** `app.sh` and the check's new reads wait for
      the human's change set (`ops/stack.sh env ridge`, plan step 15); the job is green without them.
-   - **shown cancelled:** a newer push to `main`, or a newer press of `ci` on `main`, took its place in the queue; that push's own
-     deploy carries it.
-   - **red:** a defect, never a run to repeat. Fix forward and push, or revert the bad commit on
-     `main` and push: the deploy that follows ships the reverted tree. Re-running an older run
+   - **shown cancelled:** a newer push of the branch, or a newer press of `deploy` on it, took its place in the queue; that
+     run's own deploy carries it.
+   - **red:** a defect, never a run to repeat. Fix forward, or revert the bad commit on `main`; push `main`, then the deploy
+     branch: the deploy that follows ships the reverted tree. Re-running an older run
      does not go back; it ends superseded.
    - **never re-run a deploy that started before the private-address change reached `main`, and push
-     nothing to `main` while one is queued:** it runs the old scripts, reads `/health` on loopback,
+     no deploy branch while one is queued:** it runs the old scripts, reads `/health` on loopback,
      is not seen as superseded, installs the old unit and moves c-storage back to 127.0.0.1, so every
      BFF call answers 503 though its own check reads green. No script can refuse it, since the old
      run uses the old scripts. The way back is to re-run the latest deploy
@@ -316,7 +336,7 @@ The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and
      not reached. The release has finished by then (the log runs on the box, its key is made); the function holds
      neither the log's address and key nor the door's key, and keeps answering on the old code. That red is expected;
      nothing is half-changed. Then, in this order: `ops/stack.sh env ridge --plan`, read it, `ops/stack.sh env ridge`
-     (it reads its template from `origin/main`, so only after the push), then re-run the latest `ci` run of `main` with
+     (it reads its template from `origin/main`, so only after the push), then re-run the latest `deploy` run with
      "Re-run all jobs"; a rerun of the same commit is not superseded. The rerun's `app.sh` sets the function's
      `AUDIT_URL`, `AUDIT_KEY` and the door's key and ships its code, and the check's three reads of the log (the box
      group's rule, the back end group's, the customer's entry found) end `== green`.
@@ -324,7 +344,7 @@ The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and
      `ops/stack.sh env ridge` (plan step 11).
    - The job checks the deployed paths against its own commit, not the newer `main`, so a push that lands
      during the run turns nothing red.
-2. It never runs on a branch or in a pull request, and never under `act`: each of its steps is
+2. It runs on a branch `deploy/<env>` alone, never in a pull request and never under `act`: each of its steps is
    skipped there (`ops/test.sh` holds this).
 3. While Actions is down, do the same by hand: [a release by hand](#a-release-by-hand).
 
@@ -348,7 +368,7 @@ code only: the deploy role holds no stack, IAM or [CloudFront](../docs/partners/
    - **a key is in this log:** as in [the check](#the-check).
    - **the stack names no distribution (its `DistributionId` output is missing):** the deploy reads the front door's
      key from the distribution, and a stack made before this output has none. `ops/stack.sh` reads its template
-     from `origin/main`, so on ridge the order is: the push (the piece lands whole); its deploy ends red once,
+     from `origin/main`, so on ridge the order is: the pushes of `main` and `deploy/ridge` (the piece lands whole); its deploy ends red once,
      at this refusal, before `app.sh` changes anything on the function, and the app keeps answering on the
      old code; then `ops/stack.sh env <env>`; then a rerun of the deploy job; then `ops/check.sh <env>`.
 
@@ -407,7 +427,7 @@ or `service`:
    - **the app's address does not answer 404 at the end:** the back end at work does not hold the keys the run
      set, most likely a deploy that ran meanwhile; run `ops/app.sh <env>` and then `ops/check.sh <env>`.
    - **a key is in this log:** as in [the check](#the-check); the key was printed by a bug, replace it again.
-2. **Push nothing to `main` while a key run runs.** A push starts the deploy job, whose `ops/app.sh` reads
+2. **Push no deploy branch while a key run runs.** A push of one starts the deploy job, whose `ops/app.sh` reads
    `bff.env` a minute before it sets the function and can set an old key over the new one; the run's last read
    then ends red, and the mend is `ops/app.sh <env>`. Otherwise the deploy follows a replaced key on its own: it
    reads the box's files and the distribution at each run. After a key run nothing else is owed; run
@@ -480,11 +500,11 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 **The two commands**, from the worktree at `main`, in a terminal signed in to AWS; both refuse any environment but ridge.
 
 - `ops/night.sh ridge stop`, about 2 minutes: the proof over the tunnel (`ops/night-stop.sh`, sent from here, so it works before any release ships it), then it waits for the box to read stopped, each box of the stack in turn. A refused proof ends red with the box running.
-- `ops/night.sh ridge start`, about 2 to 3 minutes: a stopped box is started and the run waits for c-storage's `/health`; a running box gets no call. The deploy job's first act on the box (after the role is taken, before the release) is this command, so a push after 22:00 wakes the box and it then stays up until the next 22:00.
+- `ops/night.sh ridge start`, about 2 to 3 minutes: a stopped box is started and the run waits for c-storage's `/health`; a running box gets no call. The deploy job's first act on the box (after the role is taken, before the release) is this command, so a deploy after 22:00 wakes the box and it then stays up until the next 22:00.
 
 **The switch** is the stack's `NightStop`, `on` or `off`, default `off`: `ops/stack.sh env ridge --night on|off` (a run without the flag keeps the stack's value). On makes the start schedule of each box (a box added has its own), their group, the role they take (it can start this environment's boxes by their `Env` tag and nothing else) and `AlarmStart`, which sends one message to the alarms' topic when the 9:00 start fails. The release (`ops/release.sh`) installs the timer beside c-storage's unit and enables it when the stack's `NightStop` output reads `on`, disables it otherwise, so a push that lands before the stack run ships the timer off and no box stops with nothing to start it. With the night on, the box alarm keeps its state through missing data (`ignore`), so a stop sends no message; what that gives up is that a box stopped in the day by a person raises nothing, and every such stop is now this command's. With the night off nothing stops the box at night, so the alarm reads missing data as down (`breaching`, its value before the night stop) and a box stopped by hand or gone still warns; `ops/night.sh` says so, too, when it ends a stop on a stack with the night off. The calls alarm is unchanged: at night it fires only when someone calls a stopped ridge.
 
-**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `ci` on `main`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, the role and the alarm, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart --take AlarmStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed (`AlarmStart`), `ops/night.sh ridge start` is the answer; it is also the first step before any script here that reaches the box in the night's hours ([before any step](#before-any-step)).
+**The order of the acts** (`ops/` scripts run only at `origin/main`): the push of `main` with the piece, then of `deploy/ridge` (its deploy ships the timer switched off; `night.sh ridge start` in the job does nothing to a running box); then `ops/stack.sh env ridge --night on`, about 5 minutes; then a press of `deploy` on `deploy/ridge`, whose release reads `NightStop` as `on` and switches the timer on. Ridge sleeps from that evening. Switching off is the same two acts with `--night off`, on one day before 22:00, and it removes the start schedule, its group, the role and the alarm, which the fence refuses until each is named: `ops/stack.sh env ridge --night off --take NightGroup --take NightStartRole --take BoxStart --take AlarmStart`, and `--take MoreBoxStart<name>` for each box added (the template's own logical ids, those its `HasNight` holds; the guard in `ops/test.sh` reads them from the template). If a morning start was missed (`AlarmStart`), `ops/night.sh ridge start` is the answer; it is also the first step before any script here that reaches the box in the night's hours ([before any step](#before-any-step)).
 
 **Litestream's daily full copy.** The 24-hour boundaries fall at 00:00 UTC (7:00 +07, asleep); Litestream's own start makes the full copy that is due (read in `store.go` at the pinned 0.5.18), so the 9:00 start makes the day's, and `ops/test.sh` holds the interval at a day or less and the pin where it was read.
 
@@ -504,7 +524,7 @@ can only read its stack, so no scheduled run of it exists either (the night stop
 in the credo root's `logs/`.
 
 1. Down, about 5 minutes. It reads the account, prints what will go, asks you to type `ridge`, switches
-   off the workflows that name `environment: ridge` (`ci.yml`, never `walks.yml`), then
+   off the workflows that reach ridge (`deploy.yml`; `ci.yml`'s checks stay on, and `walks.yml` is never touched), then
    deletes the box and its root disk, the UI bucket's files, the copy bucket's files and the bucket, the stack
    (its records disk goes with it, after the stack's own snapshot of it, which stays) and the two log groups,
    each read back as gone. `RIDGE_KEEP_DISK_SNAPSHOT=1` takes one more snapshot of the records disk first.
@@ -527,7 +547,7 @@ in the credo root's `logs/`.
 
 What each log's last lines read:
 
-- The destroy's log has `== verdict: ridge is destroyed, ci.yml is off`, then
+- The destroy's log has `== verdict: ridge is destroyed, deploy.yml is off`, then
   `== CLOSING, in plain words:` with the two commands above, and ends `== exit 0`. With no stack and no box
   it reads `== verdict: ridge's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed`.
 - The remake's log ends `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.`,
@@ -949,7 +969,7 @@ endpoint's hour. Only test data goes to ridge through it, never a client's, and 
      `credo-ops.*` in your temp folder, holding the Instance Connect private key it pushed (valid 60
      seconds after the push, so already useless); delete the folder.
    - **/health names no commit, or a commit main does not hold:** nothing was written; release
-     `main` (the deploy job) and run again.
+     `main` (push `deploy/<env>`, [the deploy job](#the-deploy-job)) and run again.
    - **the tunnel dropped:** the endpoint's hour ended, or the box rebooted (the drill does); run it
      again. The keys are already gone.
    - **a key is in this log:** as in [the check](#the-check).
@@ -1242,7 +1262,7 @@ Run the same three before pushing an `ops/` change:
 
 1. `shellcheck -x ops/*.sh walk/*.sh services/*/scripts/*.sh`
 2. `cfn-lint ops/network.yml ops/github.yml ops/env.yml`
-3. `bash ops/test.sh`, which also reads the workflow's `deploy` job: its branch condition,
+3. `bash ops/test.sh`, which also reads `deploy.yml`: its branches, its gate, that `ci.yml` deploys nothing,
    `!env.ACT` on each step, `needs`, the environment, the single concurrency and its `cancel-in-progress`,
    no `continue-on-error`, the Region, and the account id's mask.
 

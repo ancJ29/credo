@@ -4,8 +4,8 @@ partner_page: docs/partners/what-credo-has.md
 
 # What credo has on hand
 
-**What runs on ridge.** Ridge runs what `main` held at the last push whose `ci` run deployed it, and a push to `main`
-that touches code deploys onto it; the commit is named by that run, the last green `ci` run on `main` in GitHub's
+**What runs on ridge.** Ridge runs what the branch `deploy/ridge` held at the last `deploy` run that shipped it, a commit
+of `main`; a push of `main` deploys nothing. The commit is named by that run, the last green `deploy` run in GitHub's
 Actions list, and nowhere on this page. The docs site and the walks page run on their own addresses, each deployed by
 its own workflow (`docs.yml`, `walks.yml`). A row's "Runs" column says where a product runs and its "State" says
 whether that run was read. Nothing runs in production: no client has a stack of its own yet. Ridge is the shared
@@ -93,7 +93,7 @@ typed, and the pasted block is what the machine reads; a No becomes a case
 | Product | What it does, for whom | Runs | State | Open or start | Recap or plan |
 | --- | --- | --- | --- | --- | --- |
 | The gate | One check: types, lint, format, tests at 100 percent, unused code; the BFF's tests build the real c-storage, so Go is needed. | local, CI | in `main` | `pnpm check`, and five more ([the gate](../CLAUDE.md#the-gate)) | [`CLAUDE.md`](../CLAUDE.md#the-gate) |
-| CI and ridge's deploy (`ci.yml`) | On a push to `main`, or a press of **Run workflow** on `main`: the checks, then c-storage's release, the BFF and UI shipped, and ridge checked. | CI, ridge | in `main` | push to `main`, or the press | [`recaps/2026-10-28-ridge-app.md`](recaps/2026-10-28-ridge-app.md), [`recaps/2026-11-12-ridge-by-script.md`](recaps/2026-11-12-ridge-by-script.md) |
+| CI and ridge's deploy (`ci.yml`, `deploy.yml`) | A push to `main` runs the checks. A push of `deploy/ridge`, or a press of **Run workflow** on `deploy` there: the gate (a commit of `main`, checks green), then c-storage's release, the BFF and UI shipped, and ridge checked. | CI, ridge | in `main` | push of `deploy/ridge`, or the press | [`recaps/2026-10-28-ridge-app.md`](recaps/2026-10-28-ridge-app.md), [`recaps/2026-11-12-ridge-by-script.md`](recaps/2026-11-12-ridge-by-script.md) |
 | The docs site (`site/`) | The pages of the docs map (`docs/partners/map.md`, the site's first page) in one site, for partners and readers who do not code; a page not on the map is not published. Open by its link, kept out of search engines. `docs.yml` builds it on every push that changes a page it shows and, on `main`, publishes it to its own Cloudflare Pages project. | local, CI, its Pages project | in `main` and live on its own address: `docs.yml` publishes it on a push that changes a page it shows, the address answers and is kept out of search engines | `pnpm --filter @credo/site start`; on `main`, its project's name in the secret `CLOUDFLARE_PAGES_DOCS_PROJECT` of the environment `walks` | [`site/CLAUDE.md`](../site/CLAUDE.md) |
 | c-storage and its Bruno check | The key-value service behind the BFF; 25 requests prove its routes and refusals. | local, ridge | in `main` | `services/c-storage/scripts/e2e.sh` | [`recaps/2026-10-28-c-storage.md`](recaps/2026-10-28-c-storage.md) |
 | `ops/` stack scripts | Make the network, GitHub's provider and an environment by change sets; release, app and check scripts, and the crash drill. Run against ridge, which is the only environment there is — but only seven scripts refuse another environment name (`company-restore.sh`, `destroy.sh`, `drill.sh`, `night.sh`, `remake.sh`, `root-password.sh`, `tunnel.sh`); the check only reads there and the rest act as their table says (`ops/README.md`, "On production"). | ridge | in `main` | `ops/README.md` (table "At a glance") | [`plans/2026-10-28-ridge.md`](plans/2026-10-28-ridge.md), [`recaps/2026-11-12-safe-scripts.md`](recaps/2026-11-12-safe-scripts.md) |
