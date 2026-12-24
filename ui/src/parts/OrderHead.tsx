@@ -13,9 +13,12 @@ import { usePhone } from '../usePhone';
 import classes from './OrderHead.module.css';
 
 /** The letters of a customer's or a driver's circle: the first letter of each of the last two words that hold one, as a
- * Vietnamese name is told apart. */
-export const initialsOf = (name: string) =>
-  name
+ * Vietnamese name is told apart, read from the part of the name before its first comma (what follows says who they are,
+ * not their name); the whole name where that part holds no letter. */
+export const initialsOf = (name: string) => lettersOf(name.split(',', 1)[0]) || lettersOf(name);
+
+const lettersOf = (words: string) =>
+  words
     .split(/\s+/)
     .flatMap((word) => word.match(/\p{L}/u) ?? [])
     .slice(-2)

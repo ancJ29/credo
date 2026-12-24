@@ -121,6 +121,26 @@ describe('the staff list’s columns are each person’s to choose', () => {
     expect(within(lan).getByText(shownDay('1988-06-09', 'vi'))).toBeTruthy();
   });
 
+  it('with the default view a contract’s badge and its day are never cut, whatever width the table leaves their columns', async () => {
+    drawn(root);
+    await headings();
+
+    // the badges and the days the demo's people hold, found by what they say
+    const shown = [
+      ...DEMO_CUSTOM_FIELDS.find(({ label }) => label.vi === CONTRACT)!.options.map(
+        ({ label }) => label.vi,
+      ),
+      shownDay('2023-08-21', 'vi'),
+    ].flatMap((word) => screen.queryAllByText(word));
+    expect(shown.map((found) => found.textContent)).toContain(shownDay('2023-08-21', 'vi'));
+    expect(shown.length).toBeGreaterThan(1);
+    for (const found of shown) {
+      const cell = found.closest('td')!;
+      expect(cell.style.maxWidth, found.textContent).toBe('');
+      expect(cell.style.overflow, found.textContent).toBe('');
+    }
+  });
+
   it('with the default view the columns start and give way as today; with one more shown none goes under what it needs, a day and an ID card are whole, and the table scrolls', async () => {
     drawn(root);
     await headings();

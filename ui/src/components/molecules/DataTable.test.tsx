@@ -233,6 +233,26 @@ describe('DataTable', () => {
       expect(screen.getByRole('cell', { name: 'x' }).title).toBe('');
     });
 
+    it('a giving column cuts a long text alone: a drawn part and a column of a fixed form are whole, on one line', () => {
+      const given = [
+        { heading: 'Kind', give: true },
+        { heading: 'Day', give: true, whole: true },
+      ];
+      draw(
+        <Kept
+          columns={given}
+          rows={[{ key: 'a', cells: [<span key="badge">A badge</span>, '21/08/2023'] }]}
+        />,
+      );
+
+      for (const name of ['A badge', '21/08/2023']) {
+        const cell = screen.getByRole('cell', { name });
+        expect(cell.style.maxWidth, name).toBe('');
+        expect(cell.style.overflow, name).toBe('');
+        expect(cell.style.whiteSpace, name).toBe('nowrap');
+      }
+    });
+
     it('a table with nowhere to keep widths has no grips', () => {
       draw(<DataTable columns={two} rows={body} />);
 

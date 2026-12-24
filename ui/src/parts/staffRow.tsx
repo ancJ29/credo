@@ -46,7 +46,7 @@ export function staffColumns({
   narrow: (next: ListPatch<Criteria>) => void;
 }): Column[] {
   const filterOf = (key: string) => filters.find((filter) => filter.own && filter.key === key);
-  return sizedColumns(drawn).map(({ key, label, width, least, give, oneLine, firm }) => {
+  return sizedColumns(drawn).map(({ key, label, width, least, give, oneLine, whole, firm }) => {
     const filter = filterOf(key);
     return {
       id: key,
@@ -55,6 +55,7 @@ export function staffColumns({
       least,
       give,
       oneLine,
+      whole,
       firm,
       control:
         key === 'unit' ? (
