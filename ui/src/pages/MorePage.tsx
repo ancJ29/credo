@@ -20,7 +20,7 @@ import { useMatches } from '../useMatches';
 import { FrameVersion } from '../parts/FrameVersion';
 import { TextSizeChoice } from '../components/atoms/TextSizeChoice';
 
-/** The phone's and the tablet's More: the pages its bar leaves out, then the person's own links and sign-out. Drawn
+/** The phone's and the tablet's More: the pages its bar leaves out, then the person's own links and sign-out, the groups plain rows between hairlines, never framed. Drawn
  * inside the frame, which knows them. A PC has no More (its side menu, its language menu and its user's menu hold all of it):
  * there its address opens `home`, the person's first page. */
 export function MorePage({ home }: { home: string }) {
@@ -46,7 +46,7 @@ export function MorePage({ home }: { home: string }) {
           <PageHeader title={t('nav.more')} level="list" />
           <Stack gap="md">
             {top.length + others.length > 0 && (
-              <MenuGroup>
+              <MenuGroup framed={false}>
                 {top.map((link) => (
                   <MenuRow key={link.to} icon={link.icon ?? IconUserCircle} to={link.to}>
                     {link.label}
@@ -59,7 +59,7 @@ export function MorePage({ home }: { home: string }) {
                 ))}
               </MenuGroup>
             )}
-            <MenuGroup>
+            <MenuGroup framed={false}>
               {languages.length > 1 && (
                 <LanguageRow
                   label={t('user.language')}
@@ -91,7 +91,7 @@ export function MorePage({ home }: { home: string }) {
                 </MenuRow>
               ))}
             </MenuGroup>
-            <MenuGroup>
+            <MenuGroup framed={false}>
               <MenuRow icon={IconLogout} onClick={onSignOut}>
                 {t('user.signOut')}
               </MenuRow>
