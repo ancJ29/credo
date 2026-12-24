@@ -37,7 +37,7 @@ const requestAt = (request: { day: string; id: string }) => `/deliveries/${reque
 const heading = (name: string) => screen.findByRole('heading', { name });
 const button = (name: string) => screen.findByRole('button', { name });
 /** The status row's own presses: a draft's confirm and an order's take-away carry the company's act, here the default flow's. */
-const CONFIRM = 'New';
+const CONFIRM = 'Place order';
 const CANCEL = 'Cancel';
 const confirmShown = () => screen.queryByRole('button', { name: CONFIRM });
 const cancelShown = () => screen.queryByRole('button', { name: CANCEL });

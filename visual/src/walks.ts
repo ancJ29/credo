@@ -301,8 +301,8 @@ const CHANGED_DRAFT: Step[] = [
   { press: 'orders.removeLine', with: { name: DRAFT_TODAY.lines[0].name } },
   ...LINE('VT-001', 1),
 ];
-/** A confirm of a company that sets nothing: credo's default flow names its press "Mới" ("New"), the same words as the flow editor's new-step mark, which is the key that reads them. The draft is then confirmed alone, with no driver and no day. */
-const CONFIRM_ALONE: Step = { press: 'flow.edit.newMark' };
+/** A confirm of a company that sets nothing: the press is named by credo's default flow, which no dictionary holds (`stepWords`). The draft is then confirmed alone, with no driver and no day. */
+const CONFIRM_ALONE: Step = { press: 'flowAct.confirmed' };
 const DRAFT_PATH = `/orders/${DRAFT_TODAY.id}`;
 const DRAFT_YESTERDAY_PATH = `/orders/${DRAFT_YESTERDAY.id}`;
 

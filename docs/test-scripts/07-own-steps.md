@@ -44,7 +44,7 @@
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
 | 14 | Open the product `Xi măng PCB40` and note "Trong kho" and "Đang giữ cho đơn" | Two figures. Write them in your note | Both | [ ] | Note: |
-| 15 | Write an order of `Xi măng PCB40` with the quantity `5` and give it to any driver for today (script 04, steps 2 to 7 and 14 to 16) | The order is "Mới" (press "Mới" before giving it). Its path ("Các bước của đơn", The order's steps) shows "Đã qua" (Passed) and "Chưa tới" (Still ahead) for each step, with "Đã soạn hàng" among those ahead | Both | [ ] | Note: |
+| 15 | Write an order of `Xi măng PCB40` with the quantity `5` and give it to any driver for today (script 04, steps 2 to 7 and 14 to 16) | The order is "Mới" (press "Chốt đơn" before giving it). Its path ("Các bước của đơn", The order's steps) shows "Đã qua" (Passed) and "Chưa tới" (Still ahead) for each step, with "Đã soạn hàng" among those ahead | Both | [ ] | Note: |
 | 16 | Open `Xi măng PCB40` again | "Đang giữ cho đơn" is 5 higher than before. Under "Đang giữ cho" (Held for) the order's number is written with "5" | Both | [ ] | Note: |
 | 17 | Open the order again. Press the button `Soạn hàng xong` | The order becomes "Đã soạn hàng" in the colour you chose. The press was named `Soạn hàng xong`, the name you gave the button; where no name is given the button reads "Chuyển sang" and the step's name | Both | [ ] | Note: |
 | 18 | Look at the order's list ("Đơn hàng") | The order's mark in the list is the same colour. The step's name is written in the language the app is in | Both | [ ] | Note: |

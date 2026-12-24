@@ -2,6 +2,7 @@ import {
   asShown,
   correctable,
   correctedLines,
+  correctionStands,
   correctOrderRequestSchema,
   type DeliveryRequest,
   FLOW_KINDS,
@@ -121,8 +122,9 @@ export function registerOrderStatusRoutes(
   /** A confirmed order's lines and note put right over the version read (`orders.canEdit`), before its goods are set
    * aside: the order and its live delivery are one write (the delivery carries the same lines, total and note), and
    * the one who acts next is told, by the mark `corrected` on the delivery or, with none live, on the order. A line
-   * kept keeps its price; a line added takes today's. An order that may no longer be put right (`correctable`) is a
-   * 409 as it is now. */
+   * kept keeps its price; a line added takes today's. A press again after its answer was lost, the order already
+   * holding those lines and that note (`correctionStands`), is answered as it stands; a moved version otherwise, or
+   * an order that may no longer be put right (`correctable`), is a 409 as it is now. */
   app.put(
     orderRoutes.correct(':id'),
     guarded(right('orders.canEdit'), { audit: 'order.correct', target: ':id' }),
@@ -145,7 +147,11 @@ export function registerOrderStatusRoutes(
                 ({ record }) => record.id === link.id,
               )?.record
             : undefined;
-          if (found.v !== body.version || !correctable(found.record, live)) throw conflict(found);
+          if (found.v !== body.version) {
+            if (correctionStands(found.record, body)) return [];
+            throw conflict(found);
+          }
+          if (!correctable(found.record, live)) throw conflict(found);
           const priced = correctedLines(found.record.lines, body.lines, products, pricesRequired);
           if (priced.kind !== 'priced') {
             throw new HttpError(400, 'Bad request', {

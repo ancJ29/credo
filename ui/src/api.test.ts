@@ -2406,18 +2406,19 @@ describe('the API client', () => {
       const { calls, api } = fake(json(sent), json({}, 409));
       const lines = [{ productId: order.lines[0].productId, quantity: 1, good: 0.5 }];
 
-      expect(await api.returnOrder(order.id, { version, lines })).toEqual({
+      const id = order.id;
+      expect(await api.returnOrder(order.id, { id, version, lines })).toEqual({
         kind: 'done',
         doc: sent,
       });
-      await expect(api.returnOrder(order.id, { version, lines })).rejects.toMatchObject({
+      await expect(api.returnOrder(order.id, { id, version, lines })).rejects.toMatchObject({
         status: 409,
       });
       expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
         'POST',
         `/api/orders/${order.id}/return`,
       ]);
-      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, lines });
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ id, version, lines });
     });
 
     it('makes an order with a POST, and saves, confirms, sends again and cancels one over the version read, each to its own route', async () => {

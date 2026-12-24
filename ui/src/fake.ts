@@ -71,6 +71,8 @@ import {
   correctable,
   correctedLines,
   correctOrderRequestSchema,
+  correctionStands,
+  confirmedAlone,
   type CorrectOrderRequest,
   seenRequestSchema,
   type SeenRequest,
@@ -1573,6 +1575,10 @@ export function createFakeApi({
    * table says, and the day it was confirmed on. */
   const confirmAlone = (day: string, id: string, version: string): OrderResult => {
     const { v, record: found } = orderAt(day, id);
+    // pressed again after its answer was lost: the order stands so already
+    if (v !== version && confirmedAlone(found)) {
+      return { kind: 'done', doc: { ...standing(ordersAt(day), id), request: null } };
+    }
     if (v !== version || found.state !== 'draft') return metIn(ordersAt(day), id);
     mustStillHold(found);
     const { docs, moved, passed } = flowing(
@@ -3997,6 +4003,9 @@ export function createFakeApi({
           const found = orderAt(day, id);
           const link = found.record.request;
           const live = link ? requestAt(link.id).record : undefined;
+          if (found.v !== request.version && correctionStands(found.record, request)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
           if (found.v !== request.version || !correctable(found.record, live)) {
             return metIn(list, id);
           }
@@ -4323,13 +4332,22 @@ export function createFakeApi({
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);
+          // the same return pressed again is answered as it stands
+          if (found.record.returns?.some((one) => one.id === request.id)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
           if (found.v !== request.version || found.record.state !== 'fulfilled') {
             return metIn(list, id);
           }
           if (returnProblem(found.record, request.lines) !== null) throw new ApiError(400);
           const by = stockBy();
           const at = stockMinute();
-          const next = withReturn(found.record, { at, by, lines: request.lines });
+          const next = withReturn(found.record, {
+            id: request.id,
+            at,
+            by,
+            lines: request.lines,
+          });
           // only the good part of a product whose stock is kept goes back on the shelf
           const changes = request.lines.flatMap(({ productId, good }) =>
             stockKept(stockOn(config), {

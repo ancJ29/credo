@@ -223,7 +223,7 @@ export const DEFAULT_FLOW: FlowConfig = {
           word: { vi: 'Mới', en: 'New' },
           colour: 'info',
           icon: 'file-plus',
-          act: { vi: 'Mới', en: 'New' },
+          act: { vi: 'Chốt đơn', en: 'Place order' },
         },
         {
           key: 'accepted',

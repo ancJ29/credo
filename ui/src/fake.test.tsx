@@ -5149,6 +5149,41 @@ describe('the fake Api’s orders and delivery requests', () => {
     await twice(() => api.sendOrder(order.id, { ...second, version: freed }));
   });
 
+  it('repeat-press: a confirm with no driver and a correction pressed again over the version read are answered as the order stands', async () => {
+    const alone = fake('', office);
+    const { v: version } = await orderAt(alone, order.day, order.id);
+    const first = await alone.confirmOrder(order.id, { version });
+    const { doc } = first as Extract<typeof first, { kind: 'done' }>;
+    expect(await alone.confirmOrder(order.id, { version })).toMatchObject({
+      kind: 'done',
+      doc: { v: doc.v, request: null },
+    });
+    expect(await alone.confirmOrder(order.id, { version: doc.v })).toMatchObject({
+      kind: 'conflict',
+    });
+
+    const api = fake('', office);
+    const given = await api.confirmOrder(order.id, {
+      id: deliveryId(),
+      version: (await orderAt(api, order.day, order.id)).v,
+      driverId: driver.id,
+      day: DEMO_TODAY,
+    });
+    const read = (given as Extract<typeof given, { kind: 'done' }>).doc;
+    const lines = read.record.lines.map(({ productId, quantity }) => ({ productId, quantity }));
+    lines[0].quantity += 1;
+    const asked = { version: read.v, lines, note: 'Gọi trước' };
+    const corrected = await api.correctOrder(order.id, asked);
+    const saved = (corrected as Extract<typeof corrected, { kind: 'done' }>).doc;
+    expect(await api.correctOrder(order.id, asked)).toMatchObject({
+      kind: 'done',
+      doc: { v: saved.v, request: null },
+    });
+    expect(await api.correctOrder(order.id, { ...asked, note: 'Khác' })).toMatchObject({
+      kind: 'conflict',
+    });
+  });
+
   it('A send names its delivery by an id the page made: the date is held against it one day either way and judged after the search for a press made before, and an id the list holds for another request is a conflict', async () => {
     const api = fake('', office);
     const { v: version } = await orderAt(api, order.day, order.id);
@@ -5271,6 +5306,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       receiveOrderBack: (api) => api.receiveOrderBack(sent.id, { version: OLD }),
       returnOrder: (api) =>
         api.returnOrder(sent.id, {
+          id: newId(),
           version: OLD,
           lines: [{ productId: sent.lines[0].productId, quantity: 1, good: 0 }],
         }),
@@ -5811,7 +5847,11 @@ describe('the fake Api’s deliveries', () => {
       const lines = (quantity: number, good: number) => [{ productId: product, quantity, good }];
       // not fulfilled yet: a conflict, nothing written
       expect(
-        await api.returnOrder(orderId, { version: (await orderNow()).v, lines: lines(1, 1) }),
+        await api.returnOrder(orderId, {
+          id: newId(),
+          version: (await orderNow()).v,
+          lines: lines(1, 1),
+        }),
       ).toMatchObject({ kind: 'conflict' });
       await api.moveOrderStatus(orderId, { version: (await orderNow()).v, status: 'prepared' });
       held.client = tung.client;
@@ -5827,13 +5867,21 @@ describe('the fake Api’s deliveries', () => {
       const version = (await orderNow()).v;
       // whoever may edit orders: a driver may not; more than was delivered, or more good than came back, is a 400
       held.client = tung.client;
-      expect(await status(api.returnOrder(orderId, { version, lines: lines(1, 1) }))).toBe(403);
+      expect(
+        await status(api.returnOrder(orderId, { id: newId(), version, lines: lines(1, 1) })),
+      ).toBe(403);
       held.client = office.client;
-      expect(await status(api.returnOrder(orderId, { version, lines: lines(4, 0) }))).toBe(400);
-      expect(await status(api.returnOrder(orderId, { version, lines: lines(1, 2) }))).toBe(400);
+      expect(
+        await status(api.returnOrder(orderId, { id: newId(), version, lines: lines(4, 0) })),
+      ).toBe(400);
+      expect(
+        await status(api.returnOrder(orderId, { id: newId(), version, lines: lines(1, 2) })),
+      ).toBe(400);
       expect(await figures()).toEqual([7, 0]);
+      const returned = newId();
       expect(
         await api.returnOrder(orderId, {
+          id: returned,
           version,
           lines: [...lines(2, 1.5), { productId: fee, quantity: 1, good: 1 }],
         }),
@@ -5845,12 +5893,24 @@ describe('the fake Api’s deliveries', () => {
       );
       expect(filed).toHaveLength(1);
       expect(filed[0]).toMatchObject({ hand: 1500, handNow: 8500, cause: { id: orderId } });
+      // the same return pressed again is answered as it stands
+      expect(
+        await api.returnOrder(orderId, { id: returned, version, lines: lines(1, 1) }),
+      ).toMatchObject({ kind: 'done' });
+      expect((await orderNow()).record.returns).toMatchObject([{ id: returned }]);
+      expect(await figures()).toEqual([8.5, 0]);
       // read at the version before: a conflict; a return of nothing still good files no change and moves no figure
-      expect(await api.returnOrder(orderId, { version, lines: lines(1, 1) })).toMatchObject({
+      expect(
+        await api.returnOrder(orderId, { id: newId(), version, lines: lines(1, 1) }),
+      ).toMatchObject({
         kind: 'conflict',
       });
       expect(
-        await api.returnOrder(orderId, { version: (await orderNow()).v, lines: lines(1, 0) }),
+        await api.returnOrder(orderId, {
+          id: newId(),
+          version: (await orderNow()).v,
+          lines: lines(1, 0),
+        }),
       ).toMatchObject({ kind: 'done' });
       expect(await figures()).toEqual([8.5, 0]);
       expect(
@@ -5859,7 +5919,11 @@ describe('the fake Api’s deliveries', () => {
       // what is left is 0: no more may come back
       expect(
         await status(
-          api.returnOrder(orderId, { version: (await orderNow()).v, lines: lines(1, 0) }),
+          api.returnOrder(orderId, {
+            id: newId(),
+            version: (await orderNow()).v,
+            lines: lines(1, 0),
+          }),
         ),
       ).toBe(400);
     });
