@@ -33,6 +33,8 @@ import {
   type FlowDraft,
   goodsAllowed,
   givenIn,
+  carrierSentIn,
+  setCarrierSent,
   officeDeliversIn,
   setOfficeDelivered,
   givenOptions,
@@ -617,20 +619,30 @@ export function FlowEditor({
                     </Stack>
                   )}
                   {givenOptions(FLOW_KINDS, draft, kind).length > 0 && (
-                    <Select
-                      mb="sm"
-                      label={t('flow.given')}
-                      allowDeselect={false}
-                      value={givenIn(draft, kind) ?? ''}
-                      data={[
-                        { value: '', label: t('flow.givenNone') },
-                        ...givenOptions(FLOW_KINDS, draft, kind).map((key) => ({
-                          value: key,
-                          label: nameOf(kind, key),
-                        })),
-                      ]}
-                      onChange={(to) => onChange(setGiven(FLOW_KINDS, draft, kind, to || null))}
-                    />
+                    <>
+                      {(
+                        [
+                          ['given', givenIn(draft, kind), setGiven],
+                          ['carrierSent', carrierSentIn(draft), setCarrierSent],
+                        ] as const
+                      ).map(([field, held, set]) => (
+                        <Select
+                          key={field}
+                          mb="sm"
+                          label={t(`flow.${field}`)}
+                          allowDeselect={false}
+                          value={held ?? ''}
+                          data={[
+                            { value: '', label: t('flow.givenNone') },
+                            ...givenOptions(FLOW_KINDS, draft, kind).map((key) => ({
+                              value: key,
+                              label: nameOf(kind, key),
+                            })),
+                          ]}
+                          onChange={(to) => onChange(set(FLOW_KINDS, draft, kind, to || null))}
+                        />
+                      ))}
+                    </>
                   )}
                   {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].buttons.send !== undefined && (
                     <Stack mb="sm">

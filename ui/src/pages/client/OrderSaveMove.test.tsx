@@ -1,6 +1,7 @@
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
@@ -29,6 +30,12 @@ const filled = async () => {
   );
   await user.click(screen.getByRole('button', { name: words.orders.addLine }));
 };
+/** The title of an order's own page, whatever its number. */
+const ordered = new RegExp(`^${words.orders.orderTitle.replace('{{number}}', 'DH-')}`);
+/** What the address's state holds. */
+function State() {
+  return <output aria-label="state">{JSON.stringify(useLocation().state)}</output>;
+}
 const savedNotMoved = () => screen.findByText(new RegExp(words.orders.savedNotMoved));
 describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp”', () => {
   it('“Lưu” saves the draft and makes the draft’s own confirm press at once, in the default flow where the company confirms first; “Lưu nháp” only saves', async () => {
@@ -39,6 +46,8 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
 
     await waitFor(() => expect(confirmed.api.confirmOrder).toHaveBeenCalledOnce());
+    // the order's own page is open: only then is the message's absence worth reading
+    await screen.findByRole('heading', { level: 2, name: ordered });
     expect(confirmed.api.createOrder).toHaveBeenCalledOnce();
     // the press is the page's own confirm: the saved version alone, no move to a status
     const [, request] = confirmed.api.confirmOrder.mock.lastCall!;
@@ -98,6 +107,32 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
       expect(drawn.api.createOrder).toHaveBeenCalledOnce();
       document.body.innerHTML = '';
     }
+  });
+
+  it('the message is taken once: gone from the address’s state, and gone from the page as the order leaves draft, the page not drawn anew', async () => {
+    atWidth('wide');
+    const drawn = openApp('/orders/new', {
+      as: LAN,
+      language: 'vi',
+      beside: <State />,
+      override: (spied) => spied.confirmOrder.mockRejectedValueOnce(new ApiError(503)),
+    });
+    await filled();
+    await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
+    expect(await savedNotMoved()).toBeTruthy();
+    // a reload of the entry reads this state, which no longer says it
+    await waitFor(() => expect(screen.getByLabelText('state').textContent).toBe('{}'));
+    expect(screen.getByText(new RegExp(words.orders.savedNotMoved))).toBeTruthy();
+    const title = await screen.findByRole('heading', { level: 2, name: ordered });
+
+    // the company's own word for the confirm
+    await user.click(await screen.findByRole('button', { name: 'Mới' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText(new RegExp(words.orders.savedNotMoved))).toBeNull(),
+    );
+    expect(drawn.api.confirmOrder).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { level: 2, name: ordered })).toBe(title);
   });
 
   it('a new order made urgent with its switch is created with the flag, and one not made so has none', async () => {

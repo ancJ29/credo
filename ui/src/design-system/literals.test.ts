@@ -35,7 +35,7 @@ const REM_SIZE = /\b(?:fz|size|fontSize|lh|lineHeight)['"]?\s*[=:]\s*(?:\{\s*)?[
 /** The muted grey named as a word: `c="dimmed"`, or a braced expression holding it. `TYPE.caption` (`Caption`) is the one place it is written. */
 const DIMMED = /\bc\s*=\s*(?:["']|\{[^}]*["'`])dimmed["'`]/;
 
-/** A length written in px: `12px`, `-4px`, `1.5px`; not a variable's name (`--credo-fs-14px`) or a spaced number in a comment (`12 px`). */
+/** A length written in px: `12px`, `-4px`, `1.5px`; not a variable's name (`--credo-fs-0_875rem`) or a spaced number in a comment (`12 px`). */
 const PX = /(?<![\w-])-?[0-9]+(?:\.[0-9]+)?px\b/;
 
 /** `Intl` written as a formatter: `new Intl.NumberFormat(...)`, or called without `new`. */
@@ -269,7 +269,7 @@ describe('The lengths in px', () => {
       expect(PX.test(form), form).toBe(true);
     for (const form of [
       'gap: var(--credo-px-12);',
-      'font-size: var(--credo-fs-14px);',
+      'font-size: var(--credo-fs-0_875rem);',
       'margin: calc(-1 * var(--credo-px-4));',
       '/* a card of 280 px */',
       'width: 12rem;',

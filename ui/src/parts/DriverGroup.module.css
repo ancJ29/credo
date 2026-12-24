@@ -26,5 +26,5 @@
 .count {
   flex: none;
   color: var(--credo-day-quiet);
-  font-size: var(--credo-fs-13px);
+  font-size: var(--credo-fs-0_8125rem);
 }

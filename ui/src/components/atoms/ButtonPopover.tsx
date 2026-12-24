@@ -1,5 +1,5 @@
 import { Popover } from '@mantine/core';
-import { cloneElement, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { WIDTHS } from '../../design-system/tokens';
 
 /** The popover's width given `wide`: two columns, as wide as the page allows less its margins. */
@@ -11,15 +11,16 @@ export function ButtonPopover({
   children,
   wide,
 }: {
-  button: ReactElement<{ 'aria-expanded'?: boolean }>;
+  button: (opened: boolean) => ReactElement;
   children: ReactNode | ((close: () => void) => ReactNode);
   wide?: boolean;
 }) {
   const [opened, setOpened] = useState(false);
-  const target = useRef<HTMLSpanElement>(null);
+  // Held as state: the close a child is handed as it is drawn reaches the button through it.
+  const [target, setTarget] = useState<HTMLSpanElement | null>(null);
   const change = (next: boolean) => {
     setOpened(next);
-    if (!next) target.current?.querySelector('button')?.focus();
+    if (!next) target?.querySelector('button')?.focus();
   };
   return (
     <Popover
@@ -34,13 +35,13 @@ export function ButtonPopover({
     >
       <Popover.Target>
         <span
-          ref={target}
+          ref={setTarget}
           onClick={() => change(!opened)}
           // The press stays on the button while the popover is open, so its Escape is heard here.
           onKeyDown={(event) => event.key === 'Escape' && opened && change(false)}
           style={{ display: 'inline-flex' }}
         >
-          {cloneElement(button, { 'aria-expanded': opened })}
+          {button(opened)}
         </span>
       </Popover.Target>
       <Popover.Dropdown
@@ -51,7 +52,7 @@ export function ButtonPopover({
             change(false);
         }}
       >
-        {typeof children === 'function' ? children(() => setOpened(false)) : children}
+        {typeof children === 'function' ? children(() => change(false)) : children}
       </Popover.Dropdown>
     </Popover>
   );

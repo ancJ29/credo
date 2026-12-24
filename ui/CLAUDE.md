@@ -47,7 +47,7 @@ a directory of your own making is not on this list and is not a directory (vites
   `DetailColumns`); it never imports `pages/`. A piece that only draws a look is a component, and a module
   with no screen goes to the top level.
 - **`design-system/`**: the look in one place: a token, the app's own theme and the six palettes
-  (every colour but the warning dot's fixed orange and the white on a tip is made from the company's one, `ui/src/design-system/brandPalette.ts`'s `buildPalette`; `ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
+  (every colour is made from the company's one, but the named fixed sets of `docs/conventions/ui.md`'s section 5, `ui/src/design-system/brandPalette.ts`'s `buildPalette`; `ui/src/design-system/appTheme.ts`'s `themeOf`, `ui/src/design-system/palettes.ts`'s `PALETTES`,
   `ui/src/design-system/tokens.ts`'s `ROLES`, the text on a colour in `ui/src/design-system/onBrand.ts`'s
   `onBrand`), and the gallery page that shows the parts (`ui/src/design-system/Gallery.tsx`'s `Gallery`,
   served at `/48b74d079/gallery`; each part's entry is a row of `ui/src/design-system/entries.tsx`'s
@@ -93,9 +93,11 @@ or in `frame/` when importers stand on both sides (`ui/src/frame/frame.module.cs
 - **A save:** `ui/src/useSave.ts`'s `useSave`, in every screen that writes: busy through the call, the outcome of the
   last one, a 400 read as refused where the screen asks. A record's page edits through `ui/src/useRecordEdit.ts`'s
   `useRecordEdit` on it and says the outcome with `ui/src/components/organisms/SaveMessage.tsx`'s `SaveMessage`.
-  There is no second way: a screen or a part that still writes its own save moves onto `useSave` in the piece that next changes it, whatever for; a new one never writes its own.
+  There is no second way: a screen or a part that still writes its own save moves onto `useSave` in the piece that next changes it, whatever for, a restyle included; a new one never writes its own.
 - **A screen's test:** `ui/src/pages/client/ListPage.test.tsx`, which opens the whole app through
   `ui/tests/open.tsx`'s `openApp` and walks a person's story.
+- **A message to the next page:** handed in the address's state, taken once, through one helper, and dropped when what it says
+  is no longer so (the one helper is still to be made).
 - **A word:** both dictionaries, `ui/src/i18n/en.ts` first; `vi.ts` takes its shape from it. A test finds a word by
   `DICTIONARIES[language]`'s key (`const words = DICTIONARIES.en`, as in
   `ui/src/parts/Settings.test.tsx`), never typed: the wording is the partners', and a typed word reddens
@@ -147,3 +149,4 @@ Revised 2026-12-17, the human's words "on the questions, all yeses" to the week'
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `design-system/` line says every colour but the warning dot's fixed orange and the white on a tip is made from the company's one (R24).
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the `components/` line says an organism is a block of a page, whatever it holds, and below that the content test stands (R25).
 Revised 2026-12-17, the human's words "on the questions, all yeses" to the week's review: the directories say a helper that tests share lives in `ui/tests/`, never under `src/`, and a test file sits beside its subject (R26).
+Revised 2026-12-24, the human's words "yes to both, as recommended" to the week's review: a screen's own save moves in a restyle too (R13); a message handed to the next page is taken once (R14).

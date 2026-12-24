@@ -10,7 +10,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Providers } from '../../frame/Providers';
 import { GUIDELINE } from '../../design-system/guideline';
-import { TONES } from '../../design-system/tokens';
+import { scaledPx, TONES } from '../../design-system/tokens';
 import { en } from '../../i18n/en';
 import { STATUS_COLOUR, STATUSES, StatusBadge, type Status } from './StatusBadge';
 
@@ -142,8 +142,8 @@ describe('StatusBadge, a company’s colour, icon and size', () => {
     for (const size of ['md', 'sm', 'xs'] as const) {
       const { style, badge, view } = drawn({ size, stepIcon: 'truck' });
       expect(badge.getAttribute('data-size'), size).toBe(size);
-      expect(style, size).toContain(`--badge-height: ${sizes[size].height}px`);
-      expect(style, size).toContain(`--badge-fz: ${sizes[size].text}px`);
+      expect(style, size).toContain(`--badge-height: ${scaledPx(sizes[size].height)}`);
+      expect(style, size).toContain(`--badge-fz: ${scaledPx(sizes[size].text)}`);
       const icon = badge.querySelector('svg');
       expect(icon?.getAttribute('width'), size).toBe(String(sizes[size].icon));
       expect(icon?.getAttribute('aria-hidden'), size).toBe('true');

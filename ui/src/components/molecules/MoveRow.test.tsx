@@ -14,6 +14,7 @@ describe('MoveRow', () => {
   it('status-colors#S14: a move given a colour is drawn in it, the main filled and the others outlined, and one given none keeps the default look', () => {
     draw(
       <MoveRow
+        arranged
         label="Chuyển trạng thái"
         main={{ key: 'a', word: 'Chốt đơn', colour: 'hue-2' }}
         moves={[
@@ -97,6 +98,7 @@ describe('MoveRow', () => {
     draw(
       <MoveRow
         label="Chuyển sang"
+        arranged
         moves={[moves[1]]}
         main={{ key: 'on-the-way', word: 'Chuyển sang Đang giao' }}
         busy={false}
@@ -117,6 +119,7 @@ describe('MoveRow', () => {
     const { container, rerender } = draw(
       <MoveRow
         label="Chuyển sang"
+        arranged
         moves={[]}
         main={{ key: 'on-the-way', word: 'Chuyển sang Đang giao' }}
         busy={false}
@@ -126,7 +129,7 @@ describe('MoveRow', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByText('Chuyển sang')).toBeNull();
 
-    rerender(<MoveRow label="Chuyển sang" moves={moves} busy={false} onMove={vi.fn()} />);
+    rerender(<MoveRow arranged label="Chuyển sang" moves={moves} busy={false} onMove={vi.fn()} />);
     expect(
       screen
         .queryAllByRole('button')
@@ -161,7 +164,10 @@ describe('MoveRow', () => {
 });
 
 describe('MoveRow, the page’s own presses', () => {
-  afterEach(backToWide);
+  afterEach(() => {
+    backToWide();
+    vi.clearAllMocks();
+  });
 
   const give = vi.fn();
   const confirm = vi.fn();
@@ -190,51 +196,21 @@ describe('MoveRow, the page’s own presses', () => {
     />
   );
 
-  it('draws the acts after the moves, the one marked main filled and first on a phone, a plain act with its own icon, and the take-away in red', async () => {
+  it('draws in the plain row the moves and the take-away alone, never a main or a page’s press, on a phone as on a PC', async () => {
     atWidth('phone');
-    draw(row({ hint: 'A hint', says: <p>Said</p> }));
+    draw(row({ main: { key: 'a', word: 'Chốt đơn' }, hint: 'A hint', says: <p>Said</p> }));
 
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((one) => one.textContent)).toEqual([
-      'Xác nhận',
-      'Bắt đầu giao',
-      'Giao đơn này',
-      'Giao lại',
-      'Hủy đơn',
-    ]);
-    expect(buttons[0].getAttribute('data-look')).toBe('filled');
-    expect(buttons[0].getAttribute('data-colour')).toBe('info');
-    expect(buttons[1].getAttribute('data-look')).toBe('outline');
-    expect(buttons[2].getAttribute('data-look')).toBe('plain');
-    expect(buttons[2].querySelector('svg')).not.toBeNull();
-    expect(buttons[4].getAttribute('data-colour')).toBe('danger');
-    expect(buttons[4].querySelector('svg')).not.toBeNull();
+    expect(buttons.map((one) => one.textContent)).toEqual(['Bắt đầu giao', 'Hủy đơn']);
+    expect(buttons[0].getAttribute('data-look')).toBe('outline');
+    expect(buttons[1].getAttribute('data-colour')).toBe('danger');
+    expect(buttons[1].querySelector('svg')).not.toBeNull();
     expect(screen.getByText('A hint')).toBeTruthy();
     expect(screen.getByText('Said')).toBeTruthy();
     await userEvent.click(buttons[0]);
     await userEvent.click(buttons[1]);
-    await userEvent.click(buttons[2]);
-    await userEvent.click(buttons[4]);
-    expect(confirm).toHaveBeenCalledOnce();
     expect(onMove).toHaveBeenCalledWith('b');
-    expect(give).toHaveBeenCalledOnce();
     expect(cancel).toHaveBeenCalledOnce();
-  });
-
-  it('draws the filled act in line with the others from 768, and a given main move keeps the marked act among them as it is', () => {
-    draw(row({ main: { key: 'a', word: 'Chốt đơn', colour: 'hue-2' } }));
-
-    expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual([
-      'Chốt đơn',
-      'Bắt đầu giao',
-      'Xác nhận',
-      'Giao đơn này',
-      'Giao lại',
-      'Hủy đơn',
-    ]);
-    expect(screen.getByRole('button', { name: 'Xác nhận' }).getAttribute('data-look')).toBe(
-      'outline',
-    );
   });
 
   it('arranged, on a PC: one line in the fixed order, the main step, the plain press, the moves, the coloured presses, the take-away', async () => {
@@ -252,6 +228,9 @@ describe('MoveRow, the page’s own presses', () => {
     expect(screen.getByRole('button', { name: 'Giao lại' }).getAttribute('data-look')).toBe(
       'outline',
     );
+    const plain = screen.getByRole('button', { name: 'Giao đơn này' });
+    expect(plain.getAttribute('data-look')).toBe('plain');
+    expect(plain.querySelector('svg')).not.toBeNull();
     expect(screen.getByText('A hint')).toBeTruthy();
     expect(screen.getByText('Said')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Giao đơn này' }));
@@ -321,6 +300,10 @@ describe('MoveRow, the page’s own presses', () => {
     expect(container.querySelector('[role="group"]')).toBeNull();
 
     onMove.mockClear();
+    cancel.mockClear();
+    rerender(row({ disabled: true, arranged: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
+    expect(cancel).toHaveBeenCalledOnce();
     rerender(row({ busy: true, disabled: true, arranged: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu giao' }));
     expect(onMove).not.toHaveBeenCalled();

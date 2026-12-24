@@ -1,4 +1,4 @@
-import { EM } from '@credo/shared';
+import { BREAKS, EM } from '@credo/shared';
 import { JSDOM } from 'jsdom';
 
 /**
@@ -30,7 +30,7 @@ function stubDialog(win: Window & typeof globalThis) {
 export const viewport: { width: number | null } = { width: null };
 
 /** The widest a screen drawn as a phone is: a screen that narrow is a touch screen, so a coarse pointer holds there and nowhere wider. */
-const TOUCH_WIDTH = 767;
+const TOUCH_WIDTH = BREAKS.tablet - 1;
 
 /** Whether `query` holds at `width`: alternatives joined by commas, each `min-width` and `max-width` in `px` or `em` (`EM` px) and `(pointer: coarse)` (held on a phone's width) joined by `and`; any other query holds nowhere. */
 export function matchesWidth(query: string, width: number | null): boolean {

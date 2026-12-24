@@ -29,9 +29,9 @@
 /* The form's column is at most a section's head (9 rem), the gap and `WIDTHS.column` (35 rem, 560 px), the preview right after it (the same sum as `SettingsSection`'s columns). */
 @container (min-width: 45rem) {
   .group {
-    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) var(
-        --credo-size-preview-column
-      );
+    grid-template-columns:
+      minmax(0, calc(9rem + var(--mantine-spacing-lg) + var(--credo-size-column)))
+      var(--credo-size-preview-column);
     grid-template-areas: 'cards preview';
   }
 
@@ -43,9 +43,9 @@
 
 @container (min-width: 60rem) {
   .group {
-    grid-template-columns: minmax(0, calc(9rem + var(--mantine-spacing-lg) + 35rem)) var(
-        --credo-size-preview-column-wide
-      );
+    grid-template-columns:
+      minmax(0, calc(9rem + var(--mantine-spacing-lg) + var(--credo-size-column)))
+      var(--credo-size-preview-column-wide);
   }
 }
 

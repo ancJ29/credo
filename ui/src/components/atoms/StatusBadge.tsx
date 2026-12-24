@@ -1,7 +1,8 @@
 import { Badge } from '@mantine/core';
 import type { FlowColour, FlowIcon, OrderState, RequestState } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
-import { flowIconNode, flowTone } from '../../design-system/tokens';
+import { flowIconNode, flowTone, scaledPx } from '../../design-system/tokens';
+import { useTextScale } from '../../textScale';
 import classes from './StatusBadge.module.css';
 
 // Every status the records carry: an order's, a delivery request's, and a person's active or not (archived).
@@ -29,7 +30,7 @@ const SIZES = {
 // The statuses, in the order the table lists them.
 export const STATUSES = Object.keys(STATUS_COLOUR) as Status[];
 
-/** A status as a chip: the part decides its tone and its word, in the language of the person reading; a company’s own `word` for the status stands in the stage’s colour, where it has one. Drawn from one colour name's fixed values (the tint as ground, the border, the text): a status the company gave none is drawn in its stage's own name. `stepColour` (a name of the company’s thirteen, `FLOW_COLOURS`) draws the chip in that colour in place of the stage’s; `stepIcon` (a name of `FLOW_ICONS`) draws that icon before the word, in the text's colour; `size` (`md`, `sm` for a list row, `xs` for a chip in a line) is its height. Plain case at every width. It is never cut: its word stays whole at every width, as a tag’s. */
+/** See its gallery entry. */
 export function StatusBadge({
   status,
   word: own,
@@ -44,6 +45,7 @@ export function StatusBadge({
   size?: keyof typeof SIZES;
 }) {
   const { t } = useTranslation();
+  const scale = useTextScale();
   // A state a newer release made, which this page has no word for, is drawn as it is written, quietly.
   const known = status in STATUS_COLOUR;
   const word = own
@@ -61,14 +63,18 @@ export function StatusBadge({
   return (
     <Badge
       tt="none"
-      leftSection={stepIcon === undefined ? undefined : flowIconNode(stepIcon, SIZES[size].icon)}
+      leftSection={
+        stepIcon === undefined
+          ? undefined
+          : flowIconNode(stepIcon, Math.round(SIZES[size].icon * scale))
+      }
       data-status={status}
       data-size={size}
       classNames={{ root: classes.root, label: classes.label, section: classes.section }}
       style={{
-        '--badge-height': `${SIZES[size].height}px`,
-        '--badge-fz': `${SIZES[size].text}px`,
-        '--badge-padding-x': '9px',
+        '--badge-height': scaledPx(SIZES[size].height),
+        '--badge-fz': scaledPx(SIZES[size].text),
+        '--badge-padding-x': scaledPx(9),
         '--badge-radius': '7px',
         '--badge-bg': colours.tint,
         '--badge-color': colours.text,

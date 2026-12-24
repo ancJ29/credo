@@ -7,8 +7,8 @@ import { WIDTHS } from '../../design-system/tokens';
 import { ButtonPopover } from './ButtonPopover';
 
 const user = userEvent.setup({ delay: null });
-const button = (
-  <button type="button" aria-label="Open it">
+const button = (opened: boolean) => (
+  <button type="button" aria-label="Open it" aria-expanded={opened}>
     Open
   </button>
 );
@@ -51,8 +51,10 @@ describe('ButtonPopover', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Open it' }));
-    await user.click(await screen.findByRole('button', { name: 'Choose' }));
+    (await screen.findByRole('button', { name: 'Choose' })).focus();
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open it' }));
   });
 
   it('opens as wide as two columns where it is told it is wide, never past the page less its margins, in place of the sizes table’s', async () => {

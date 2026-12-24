@@ -183,8 +183,12 @@ const shopFlow = (
   preparing: Word,
   prepared: Word,
   act: Word,
-  /** Whose turn each step is, by department, and where the order's goods are at each step (none: the shop keeps no stock). */
-  own: { turns?: Record<string, string>; goods?: Record<string, string> } = {},
+  /** Whose turn each step is, by department, where the order's goods are at each step (none: the shop keeps no stock), and the step a carrier's send lands on (none: the shop names none). */
+  own: {
+    turns?: Record<string, string>;
+    goods?: Record<string, string>;
+    carrierSent?: string;
+  } = {},
 ): DemoFlow => ({
   config: {
     kinds: {
@@ -198,6 +202,7 @@ const shopFlow = (
         moves: DEMO_WAREHOUSE.kinds.order.moves,
         ...(own.goods === undefined ? {} : { goods: own.goods }),
         confirmFirst: true,
+        ...(own.carrierSent === undefined ? {} : { carrierSent: own.carrierSent }),
       },
       request: DEMO_OWN_STATUSES.kinds.request,
     },
@@ -2125,6 +2130,8 @@ const HARDWARE: DemoKind = {
         'order/on-the-way': 'Giao hàng',
       },
       goods: DEMO_WAREHOUSE.kinds.order.goods,
+      // a carrier's goods have left the warehouse as a driver's have
+      carrierSent: 'on-the-way',
     },
   ),
 };

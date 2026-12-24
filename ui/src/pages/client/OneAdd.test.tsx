@@ -370,3 +370,23 @@ describe('a customer or a product added from an order', () => {
     expect(screen.queryByText(words.orders.savedBefore.replace('{{name}}', 'Gạch'))).toBeNull();
   });
 });
+
+describe('the code typed after a press that was refused', () => {
+  it('keeps the box it is typed in, letter by letter, though a letter alone is no code', async () => {
+    atWidth('wide');
+    openApp('/customers/new', { language: 'vi' });
+    await screen.findByRole('dialog');
+    await user.click(screen.getByRole('button', { name: words.lists.customers.create }));
+    await user.click(screen.getByRole('button', { name: words.lists.more }));
+    const box = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: words.lists.columns.code,
+    });
+    await user.click(box);
+    for (const letter of 'ab') {
+      await user.keyboard(letter);
+      expect(screen.getByRole('textbox', { name: words.lists.columns.code })).toBe(box);
+      expect(document.activeElement).toBe(box);
+    }
+    expect(box.value).toBe('ab');
+  });
+});

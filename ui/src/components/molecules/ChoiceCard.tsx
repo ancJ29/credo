@@ -1,7 +1,7 @@
 import { Group, Radio, Stack, Text } from '@mantine/core';
-import { CHOICE_CARD, RADII, ROLES, WEIGHTS } from '../../design-system/tokens';
+import { RADII, ROLES, WEIGHTS } from '../../design-system/tokens';
 
-/** One choice of a group of radio cards: a card of at least 56 px holding the radio's circle and the choice's words, which wrap at any letter. The chosen one is framed in the brand's colour, its words weightier, on a pale ground. It stands inside a `Radio.Group`, which holds the value and the change. Given `disabled` the card is dimmed and cannot be picked. Given `small` its words are 14 px, for a short line that holds figures and must stay on one line on a phone (a box's free disk and companies). */
+/** See its gallery entry. */
 export function ChoiceCard({
   value,
   on,
@@ -26,7 +26,7 @@ export function ChoiceCard({
         border: on
           ? '1.5px solid var(--mantine-primary-color-filled)'
           : `1px solid ${ROLES.border}`,
-        background: on ? CHOICE_CARD.chosen : undefined,
+        background: on ? ROLES['brand-tint'] : undefined,
       }}
     >
       <Group wrap="nowrap" gap="sm" align="center">

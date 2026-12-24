@@ -11,7 +11,7 @@
   background: var(--credo-surface);
   color: var(--open-tone);
   font: inherit;
-  font-size: var(--credo-fs-15px);
+  font-size: var(--credo-fs-0_9375rem);
   font-weight: var(--credo-fw-600);
   text-align: start;
   cursor: pointer;

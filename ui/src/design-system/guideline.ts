@@ -860,6 +860,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That its press opens a dialog, which a screen reader is told (a quiet act that opens a sheet); a status’s own look does not take it.',
         },
+        {
+          prop: 'expanded',
+          is: 'meaning',
+          line: 'Whether what its press opens (a popover) is open now, which a screen reader is told; none says nothing.',
+        },
       ],
       decides: [
         {
@@ -3592,7 +3597,7 @@ export const GUIDELINE: {
         {
           prop: 'button',
           is: 'content',
-          line: 'The one button that opens it, with its badge where it has one; the part takes its press.',
+          line: 'Draws the one button that opens it, with its badge where it has one, given whether the popover is open, which the button says to a screen reader; the part takes its press.',
         },
         {
           prop: 'children',
@@ -4689,7 +4694,7 @@ export const GUIDELINE: {
         {
           prop: 'on',
           is: 'meaning',
-          line: 'Whether this is the chosen card: framed in the brand’s colour, its words weightier, on a pale ground.',
+          line: 'Whether this is the chosen card: framed in the brand’s colour, its words weightier, on the brand’s tint.',
         },
         { prop: 'children', is: 'content', line: 'The choice’s words, which wrap at any letter.' },
         {
@@ -4706,13 +4711,14 @@ export const GUIDELINE: {
       decides: [
         { what: 'Its corner.', from: [{ table: 'RADII', key: 'lg' }] },
         { what: 'Its frame while not chosen.', from: [{ table: 'ROLES', key: 'border' }] },
+        { what: 'Its ground while chosen.', from: [{ table: 'ROLES', key: 'brand-tint' }] },
         { what: 'The chosen words’ weight.', from: [{ table: 'WEIGHTS', key: 'emphasis' }] },
       ],
       fixes: ['Its least height is 56 px; the radio’s circle is 22 px.'],
       states: [
         {
           name: 'One chosen',
-          line: 'Two cards, the first framed in the brand’s colour on a pale ground.',
+          line: 'Two cards, the first framed in the brand’s colour on its tint.',
         },
         { name: 'Long words', line: 'A long answer wraps inside its card and the card grows.' },
         { name: 'Small words', line: 'Two cards with a short line at 14 px, each on one line.' },
@@ -5490,7 +5496,7 @@ export const GUIDELINE: {
         {
           prop: 'disabled',
           is: 'meaning',
-          line: 'Whether the record cannot be moved yet (typed changes not saved): every button waits and takes no press.',
+          line: 'Whether the record cannot be moved yet (typed changes not saved): every button but the take-away waits and takes no press.',
         },
         {
           prop: 'hint',
@@ -5500,12 +5506,12 @@ export const GUIDELINE: {
         {
           prop: 'main',
           is: 'content',
-          line: 'The one move the page makes its filled button, above the others, the word it says and, where the company picked one, its colour (filled in it); none keeps the row as it was.',
+          line: 'The arranged row’s alone: the one move the page makes its filled button, before the others, the word it says and, where the company picked one, its colour (filled in it).',
         },
         {
           prop: 'acts',
           is: 'content',
-          line: 'The page’s own presses beside the moves (the confirm, the give), each its key, its words, the company’s colour for it and what it does; the one marked main is the filled button, the others come after the moves.',
+          line: 'The arranged row’s alone: the page’s own presses beside the moves (the confirm, the give), each its key, its words, the company’s colour for it and what it does; the one marked main is the filled button.',
         },
         {
           prop: 'take',
@@ -5552,7 +5558,7 @@ export const GUIDELINE: {
         { name: 'Refused', line: 'The buttons and, under them, an error line that says why.' },
         {
           name: 'In colours',
-          line: 'A filled main and two others, outlined in the colours a company picked for them, and one with none picked in the default look.',
+          line: 'In the order page’s row: a filled main and two others, outlined in the colours a company picked for them, and one with none picked in the default look.',
         },
         {
           name: 'A draft order, held while unsaved',

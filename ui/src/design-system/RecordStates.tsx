@@ -136,6 +136,7 @@ function MoveRowSample({
             ? [{ key: 'give', word: 'Tạo phiếu giao', main: true, onPress: NOTHING }]
             : undefined
         }
+        arranged={state === 'draft' || state === 'confirmed' || state === 'coloured'}
         take={
           state === 'draft' || state === 'confirmed'
             ? { word: 'Hủy đơn hàng', onPress: NOTHING }

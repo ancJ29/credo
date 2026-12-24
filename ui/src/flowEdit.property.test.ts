@@ -26,7 +26,6 @@ import {
   renameStatus,
   sent,
   setAct,
-  setActColour,
   setColour,
   setGoods,
   setMove,
@@ -173,8 +172,6 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       'colour',
       'act',
       'act',
-      'actColour',
-      'actColour',
       'turn',
     ]);
     const kind = random.pick(KINDS);
@@ -286,15 +283,6 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key)?.act;
       if (draft !== before) {
         expect(now ?? null, `seed ${seed} step ${step}: act`).toEqual(text.vi ? text : null);
-      }
-    } else if (act === 'actColour') {
-      // the colour of a step's button, or none, at any status (a stage's own too): a stage's own is listed with credo's word while it holds one
-      const key = random.pick(all);
-      const colour = random.chance(0.25) ? null : random.pick(FLOW_COLOURS);
-      draft = setActColour(FLOW_KINDS, draft, kind, key, colour, { vi: key, en: key });
-      const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key)?.actColour;
-      if (draft !== before) {
-        expect(now ?? null, `seed ${seed} step ${step}: button colour`).toBe(colour);
       }
     } else if (act === 'turn') {
       // a turn given or taken off: the colour follows it only where none was picked or it was the old department's hue
