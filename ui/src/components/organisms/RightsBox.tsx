@@ -199,8 +199,8 @@ export function RightsBox({
   );
 }
 
-/** The one line above the boxes that says what the marks mean: the dash (a position's right that depends on the department, where `depends` is given) and the orange dot (`differs`). */
-export function RightsKey({ depends, differs }: { depends?: string; differs: string }) {
+/** The one line above the boxes that says what the marks mean: the dash (a position's right that depends on the department, where `depends` is given) and the orange dot (`differs`, given once a dot is drawn). */
+export function RightsKey({ depends, differs }: { depends?: string; differs?: string }) {
   const icons = useIconSizes();
   return (
     <Group gap="lg" className={classes.key}>
@@ -212,10 +212,12 @@ export function RightsKey({ depends, differs }: { depends?: string; differs: str
           <Text {...TYPE.caption}>{depends}</Text>
         </Group>
       )}
-      <Group gap={4} wrap="nowrap">
-        <span className={classes.keyDot} aria-hidden />
-        <Text {...TYPE.caption}>{differs}</Text>
-      </Group>
+      {differs !== undefined && (
+        <Group gap={4} wrap="nowrap">
+          <span className={classes.keyDot} aria-hidden />
+          <Text {...TYPE.caption}>{differs}</Text>
+        </Group>
+      )}
     </Group>
   );
 }

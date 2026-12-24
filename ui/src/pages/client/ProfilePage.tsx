@@ -220,8 +220,9 @@ export function ProfilePage({
         ]
       : []),
   ];
-  // The fold's grey line is the first fact the section shows.
-  const signInLine = (methods?.code !== false && signedBy) || mail || passwordWords || undefined;
+  // The fold's grey line is the first fact the section shows that the head does not: the name one signs in with is left out where it is the code.
+  const signInName = methods?.code !== false && signedBy !== employee?.code ? signedBy : '';
+  const signInLine = signInName || mail || passwordWords || undefined;
   const hint = user.root && methods?.ownerPhone === true && methods.code && signedBy;
   const personal =
     employee && fields && seesPersonal(user, fields)

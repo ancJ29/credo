@@ -1598,6 +1598,7 @@ describe('Gallery', () => {
       'Closed',
       'Open',
       'One fact, open',
+      'A number and its call',
       'A row of a list',
       'Nothing held',
       'Held open',
@@ -1618,6 +1619,15 @@ describe('Gallery', () => {
         .getByRole('button', { name: DICTIONARIES.vi.lists.customers.address })
         .getAttribute('aria-describedby'),
     ).toBeNull();
+    // a folded number has its call beside it, outside the press
+    const called = plate('A number and its call');
+    const call = called.getByRole('link', { name: DICTIONARIES.vi.staff.call });
+    expect(call.getAttribute('href')).toContain('tel:');
+    expect(
+      called
+        .getByRole('button', { name: new RegExp(`^${DICTIONARIES.vi.person.contacts}`) })
+        .contains(call),
+    ).toBe(false);
     const row = plate('A row of a list').getByRole('button', {
       name: new RegExp(`^${DICTIONARIES.vi.person.contacts}`),
     });

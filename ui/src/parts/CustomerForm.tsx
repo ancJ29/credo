@@ -215,7 +215,6 @@ export function CustomerForm({
     <SectionCard
       fold="contacts"
       failed={tried && phone !== '' && !phoneIsValid(phone)}
-      once
       icon={<IconAddressBook size={ICON_SIZES.inline} />}
       title={t('lists.customers.contacts')}
       line={phoneShown(phone)}
@@ -241,7 +240,6 @@ export function CustomerForm({
     <SectionCard
       fold="address"
       failed={tried && (!mapUrlTyped(mapUrl) || book.some((place) => !mapUrlTyped(place.mapUrl)))}
-      once
       icon={<IconMapPin size={ICON_SIZES.inline} />}
       title={t('lists.customers.address')}
       line={address}
@@ -310,7 +308,6 @@ export function CustomerForm({
   const notes = (
     <SectionCard
       fold="note"
-      once
       icon={<IconNote size={ICON_SIZES.inline} />}
       title={t('lists.customers.note')}
       line={noteLine}
