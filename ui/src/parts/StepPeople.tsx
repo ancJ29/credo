@@ -124,19 +124,24 @@ export function StepPeople({
   people,
   list,
   record,
+  kept = false,
   busy,
   problem,
   onSave,
   onClose,
 }: {
   title: string;
-  owner: string;
+  /** The owner's name; none where the page knows no person's. */
+  owner?: string;
   departments: Unit[];
   /** The working people but the owner. */
   people: Person[];
   /** The stored list; none for a step with today's right. */
   list: PressList | undefined;
   record: 'order' | 'request';
+  /** For who has no staff to name (credo's console): no choice of people, and those the list already
+   * names, or leaves out, show as counts and are kept. */
+  kept?: boolean;
   busy?: boolean;
   problem?: string;
   /** The list to store; none for today's right. */
@@ -147,6 +152,7 @@ export function StepPeople({
   const units = departments.length > 0;
   const [mode, setMode] = useState<Mode>(() => {
     if (list === undefined) return 'all';
+    if (kept) return 'departments';
     return units && (list.departments.length > 0 || list.people.length === 0)
       ? 'departments'
       : 'people';
@@ -166,7 +172,7 @@ export function StepPeople({
       .join(', ');
   const nobody =
     mode !== 'all' &&
-    !people.some(({ id }) => draft.people.includes(id)) &&
+    !(kept ? draft.people.length > 0 : people.some(({ id }) => draft.people.includes(id))) &&
     !(mode === 'departments' && departments.some(({ id }) => draft.departments.includes(id)));
   const save = () => {
     if (mode === 'all') return onSave(undefined);
@@ -178,11 +184,17 @@ export function StepPeople({
   const outside = people.filter((one) => !inTicked(one));
   const within = people.filter(inTicked);
   const first: ReactNode = (
-    <Checkbox checked disabled label={owner} description={t('flow.who.always')} readOnly />
+    <Checkbox
+      checked
+      disabled
+      label={owner ?? t('flow.who.always')}
+      description={owner === undefined ? undefined : t('flow.who.always')}
+      readOnly
+    />
   );
   const modes: [Mode, string][] = [['all', t('flow.who.everybody')]];
-  if (units) modes.push(['departments', t('flow.who.departments')]);
-  modes.push(['people', t('flow.who.people')]);
+  if (units || kept) modes.push(['departments', t('flow.who.departments')]);
+  if (!kept) modes.push(['people', t('flow.who.people')]);
   return (
     <Dialog
       opened
@@ -215,9 +227,11 @@ export function StepPeople({
                 key: id,
                 label: name,
                 ticked: draft.departments.includes(id),
-                description: t('flow.who.members', {
-                  count: people.filter(({ department }) => department === id).length,
-                }),
+                description: kept
+                  ? undefined
+                  : t('flow.who.members', {
+                      count: people.filter(({ department }) => department === id).length,
+                    }),
               }))}
               onChange={tick('departments')}
             />
@@ -243,6 +257,20 @@ export function StepPeople({
                 </Fold>
               )}
             </div>
+          </>
+        )}
+        {kept && mode === 'departments' && (
+          <>
+            {draft.people.length > 0 && (
+              <Text {...TYPE.caption}>{t('flow.who.members', { count: draft.people.length })}</Text>
+            )}
+            {draft.without.length > 0 && (
+              <Text {...TYPE.caption}>
+                {t('flow.who.without', {
+                  names: t('flow.who.members', { count: draft.without.length }),
+                })}
+              </Text>
+            )}
           </>
         )}
         {mode === 'people' && (

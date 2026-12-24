@@ -14,7 +14,7 @@ import { type PageProps, useLoad } from '../page';
 import { useStaff } from '../sees';
 import { settingsAddress } from '../settingsGroups';
 import { useSave } from '../useSave';
-import { blocked, pressPeople, pressWords, stepAsk, whoSaid } from '../whoPresses';
+import { blocked, pressPeople, pressWords, stepAsk, stepNotes, whoSaid } from '../whoPresses';
 import { StepLine, StepPeople } from './StepPeople';
 
 type Kind = 'order' | 'request';
@@ -41,7 +41,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
     const of = kind as Kind;
     const ask = flow && doc && staff && stepAsk(flow, of, step);
     if (!ask) return null;
-    const driver = ask.driver ? [t('flow.who.driver')] : [];
+    const { driver, alsoGives } = stepNotes(ask, doc.presses, t);
     const { key, press } = ask;
     if (!key || !press) {
       return <StepLine who={ask.auto ? t('flow.who.auto') : undefined} notes={driver} />;
@@ -60,7 +60,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
           ]
         : []),
       ...driver,
-      ...(ask.alsoGives && doc.presses['request/waiting'] ? [t('flow.who.alsoGives')] : []),
+      ...alsoGives,
     ];
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
     return (

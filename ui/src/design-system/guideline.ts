@@ -6160,7 +6160,7 @@ export const GUIDELINE: {
         {
           prop: 'owner',
           is: 'content',
-          line: 'The owner’s name, who stands first, ticked for good.',
+          line: 'The owner’s name, who stands first, ticked for good; none where the page knows no name.',
         },
         {
           prop: 'departments',
@@ -6181,6 +6181,11 @@ export const GUIDELINE: {
           prop: 'record',
           is: 'meaning',
           line: 'What the press is made on, an order or a delivery note: the words for who cannot see it.',
+        },
+        {
+          prop: 'kept',
+          is: 'meaning',
+          line: 'The page has no staff to name: no choice of people, and those named show as counts and are kept.',
         },
         { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
         { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },
@@ -6214,6 +6219,10 @@ export const GUIDELINE: {
         {
           name: 'Somebody who cannot open orders',
           line: 'Their row says they cannot see orders yet.',
+        },
+        {
+          name: 'People shown as counts',
+          line: 'No person to name: departments alone to tick, the people already chosen counted.',
         },
         {
           name: 'The line under a step',

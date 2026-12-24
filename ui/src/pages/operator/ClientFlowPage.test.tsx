@@ -1,9 +1,10 @@
 import { ALL_SHOWN, DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
-import { DEMO_CODE, DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_CODE, DEMO_OWN_STATUSES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../../tests/open';
+import { newId } from '../../ids';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
@@ -227,5 +228,136 @@ describe('a client’s statuses and rules, for the operator', () => {
     open({}, '/operator/clients/nothere/flow');
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
+  });
+});
+
+describe('who presses each step, on the operator’s page of a company’s statuses', () => {
+  const who = words.flow.who;
+  const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
+  const people = [newId(), newId()];
+  const line = (said: string) => who.line.replace('{{who}}', said);
+  const counted = (count: number) => who.members.replace('{{count}}', String(count));
+  const held = {
+    presses: {
+      'order/confirmed': { departments: [kho], people, without: [people[0]] },
+      'order/cancelled': { departments: [newId()], people: [], without: [] },
+    },
+    version: null,
+  };
+  const cancelled = line(who.owner);
+  const confirmed = line(`Kho, ${counted(2)}, ${who.without.replace('{{names}}', counted(1))}`);
+  const radio = (name: string) => screen.getByRole('radio', { name: new RegExp(name) });
+  const save = () => user.click(screen.getByRole('button', { name: words.parts.save }));
+
+  it('says each list by its departments and counts, and saves a department keeping the people and every other list', async () => {
+    const { api } = open({
+      override: (spied) => spied.getClientPresses.mockResolvedValue(held),
+    });
+
+    expect(await screen.findByRole('button', { name: cancelled })).toBeTruthy();
+    expect(screen.getByText(who.nobodyLeft)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: confirmed }));
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).queryByRole('radio', { name: new RegExp(who.people) })).toBeNull();
+    expect(within(sheet).getByText(counted(2))).toBeTruthy();
+    expect(within(sheet).getByText(who.without.replace('{{names}}', counted(1)))).toBeTruthy();
+    expect(within(sheet).getByRole('checkbox', { name: who.always })).toBeTruthy();
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Kho' }));
+    await save();
+
+    expect(api.setClientPresses).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
+      presses: {
+        ...held.presses,
+        'order/confirmed': { departments: [], people, without: [people[0]] },
+      },
+      version: null,
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('takes a list off, and says a save that failed or met a newer one in the sheet', async () => {
+    const { api } = open({
+      override: (spied) => {
+        spied.getClientPresses.mockResolvedValue(held);
+        spied.setClientPresses.mockRejectedValueOnce(new ApiError(503)).mockResolvedValueOnce({
+          kind: 'conflict',
+          current: { presses: {}, version: 'newer-version' },
+        });
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: cancelled }));
+    await user.click(radio(who.everybody));
+    await save();
+    expect(await screen.findByText(words.setup.saveFailed)).toBeTruthy();
+    expect(api.setClientPresses.mock.calls[0][1].presses).toEqual({
+      'order/confirmed': held.presses['order/confirmed'],
+    });
+    await save();
+
+    expect(await screen.findByText(words.setup.conflict)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: words.parts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: confirmed })).toBeNull();
+  });
+
+  it('opens a delivery note’s step, says a rule’s as automatic, and has nothing to choose without a department', async () => {
+    // a note's step that the order's confirm alone reaches
+    open({
+      override: (spied, original) => {
+        spied.getFlow.mockImplementation(async (code) => {
+          const doc = await original.getFlow(code);
+          return {
+            ...doc,
+            flow: {
+              kinds: {
+                ...doc.flow.kinds,
+                request: {
+                  statuses: [
+                    { key: 'ghost', stage: 'waiting' as const, word: { vi: 'Ma', en: 'Ghost' } },
+                    // a step no press and no rule reaches says nothing
+                    { key: 'idle', stage: 'waiting' as const, word: { vi: 'Im', en: 'Idle' } },
+                  ],
+                  moves: [],
+                },
+              },
+              rules: [
+                ...doc.flow.rules,
+                {
+                  key: 'ghost',
+                  when: { kind: 'order', status: 'confirmed' },
+                  then: { link: 'request', status: 'ghost' },
+                },
+              ],
+            },
+          };
+        });
+      },
+    });
+
+    expect((await screen.findAllByText(line(who.auto))).length).toBeGreaterThan(0);
+    const notes = screen.getByRole('list', { name: words.flow.kind.request });
+    await user.click(
+      within(notes)
+        .getAllByRole('button', { name: line(who.everybody) })
+        .at(-1)!,
+    );
+    await user.click(radio(who.departments));
+    expect(screen.getByText(who.nobody)).toBeTruthy();
+  });
+
+  it('draws the lines as words for a company with no department', async () => {
+    const { api } = open({
+      override: (spied) =>
+        spied.getClientStaffSetup.mockResolvedValue({
+          setup: { departments: [], positions: [], extra: {} },
+          version: '',
+          people: { departments: {}, positions: {} },
+        }),
+    });
+
+    expect((await screen.findAllByText(line(who.everybody))).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: line(who.everybody) })).toBeNull();
+    expect(api.getClientStaffSetup).toHaveBeenCalledWith(DEMO_CODE);
   });
 });

@@ -49,6 +49,17 @@ const SAMPLES_OF = [
     people: FOUR.map((one, at) => ({ ...one, sees: at !== 1 })),
     list: list({ people: ['person-1'] }),
   },
+  {
+    departments: UNITS,
+    people: [],
+    list: list({
+      departments: ['unit-2'],
+      people: ['person-0', 'person-3'],
+      without: ['person-1'],
+    }),
+    owner: undefined,
+    kept: true,
+  },
 ];
 
 /** A press that opens the sheet over invented people; "Lưu" and "Hủy" close it. */
