@@ -5495,7 +5495,7 @@ export const GUIDELINE: {
         {
           prop: 'disabled',
           is: 'meaning',
-          line: 'Whether the record cannot be moved yet (typed changes not saved): every button waits and takes no press.',
+          line: 'Whether the record cannot be moved yet (typed changes not saved): every button but the take-away waits and takes no press.',
         },
         {
           prop: 'hint',
@@ -5505,12 +5505,12 @@ export const GUIDELINE: {
         {
           prop: 'main',
           is: 'content',
-          line: 'The one move the page makes its filled button, above the others, the word it says and, where the company picked one, its colour (filled in it); none keeps the row as it was.',
+          line: 'The arranged row’s alone: the one move the page makes its filled button, before the others, the word it says and, where the company picked one, its colour (filled in it).',
         },
         {
           prop: 'acts',
           is: 'content',
-          line: 'The page’s own presses beside the moves (the confirm, the give), each its key, its words, the company’s colour for it and what it does; the one marked main is the filled button, the others come after the moves.',
+          line: 'The arranged row’s alone: the page’s own presses beside the moves (the confirm, the give), each its key, its words, the company’s colour for it and what it does; the one marked main is the filled button.',
         },
         {
           prop: 'take',
@@ -5557,7 +5557,7 @@ export const GUIDELINE: {
         { name: 'Refused', line: 'The buttons and, under them, an error line that says why.' },
         {
           name: 'In colours',
-          line: 'A filled main and two others, outlined in the colours a company picked for them, and one with none picked in the default look.',
+          line: 'In the order page’s row: a filled main and two others, outlined in the colours a company picked for them, and one with none picked in the default look.',
         },
         {
           name: 'A draft order, held while unsaved',
