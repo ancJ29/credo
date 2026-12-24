@@ -101,18 +101,18 @@ function useLines(page: PageProps) {
                   ? // confirmed with nobody given: the step it reached, in the company's word
                     t('history.order.movedTo', { word: said('order', 'confirmed') })
                   : act.day !== undefined && act.action === 'delivery.day'
-                  ? t('history.order.moved', { day: shownDay(act.day, language) })
-                  : act.urgent !== undefined && act.action === 'order.urgent'
-                    ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
-                    : act.outside !== undefined && act.action === 'order.outside'
-                      ? act.outside.how === 'counter'
-                        ? t('history.order.outsideCounter')
-                        : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
-                      : act.action === 'order.outside-done'
-                        ? t('history.order.outsideDone')
-                        : act.action === 'order.delivered'
-                          ? t('history.order.officeDelivered')
-                          : t(word);
+                    ? t('history.order.moved', { day: shownDay(act.day, language) })
+                    : act.urgent !== undefined && act.action === 'order.urgent'
+                      ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
+                      : act.outside !== undefined && act.action === 'order.outside'
+                        ? act.outside.how === 'counter'
+                          ? t('history.order.outsideCounter')
+                          : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
+                        : act.action === 'order.outside-done'
+                          ? t('history.order.outsideDone')
+                          : act.action === 'order.delivered'
+                            ? t('history.order.officeDelivered')
+                            : t(word);
       // a payment's line says how it was taken, and that a day's close recorded it
       const paid =
         act.action === 'order.payment'

@@ -74,6 +74,29 @@ describe('the order page’s tabs', () => {
     expect(fold()).toBeNull();
     said.unmount();
 
+    // a walk-in buyer is marked in the fold, and its line says what they left alone
+    const buyer = openApp(`/orders/${unsent.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: (spied, original) =>
+        changeOrders(spied, original, (doc) =>
+          doc.record.id === unsent.id
+            ? {
+                ...doc,
+                record: {
+                  ...doc.record,
+                  customer: { walkIn: true, name: 'Chị Hai', extra: { address: ADDRESS } },
+                },
+              }
+            : doc,
+        ),
+    });
+    const marked = await screen.findByRole('button', { name: words.orders.customer });
+    expect(document.getElementById(marked.getAttribute('aria-describedby')!)!.textContent).toBe(
+      ADDRESS,
+    );
+    buyer.unmount();
+
     atWidth('wide');
     open(false);
     await screen.findByText(words.lists.columns.address);

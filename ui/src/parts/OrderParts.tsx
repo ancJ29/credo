@@ -85,9 +85,9 @@ export const mapTarget = (url: string, address: string) =>
 /** A frame round the labelled block where it holds anything, given the customer's phone and address as one line:
  * a phone's information tab folds the block in it. The block then carries no label of its own, the frame's title being
  * it. */
-export const CustomerFrame = createContext<
-  ((block: ReactNode, line: string) => ReactNode) | null
->(null);
+export const CustomerFrame = createContext<((block: ReactNode, line: string) => ReactNode) | null>(
+  null,
+);
 
 /** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
 export function CustomerBlock({

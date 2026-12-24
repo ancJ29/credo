@@ -102,9 +102,7 @@ describe('OrderPhoneList', () => {
   it('draws the payment words on a line of their own under the total, and a row without them as before', () => {
     draw(
       <OrderPhoneList
-        groups={[
-          { key: 'g', title: 'Day', rows: [row('a', { payment: 'Not paid' }), row('b')] },
-        ]}
+        groups={[{ key: 'g', title: 'Day', rows: [row('a', { payment: 'Not paid' }), row('b')] }]}
       />,
     );
     const [owing, other] = screen.getAllByRole('link');
