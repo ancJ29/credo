@@ -609,6 +609,8 @@ describe('a request opened on the phone, as a card', () => {
     expect(screen.getByRole('link', { name: words.myDeliveries.toList }).getAttribute('href')).toBe(
       '/my-deliveries',
     );
+    // a finished note has that one way back: no arrow beside it
+    expect(screen.queryByRole('link', { name: words.myDeliveries.back })).toBeNull();
   });
 
   it('says when a delivered note was delivered in its box, and only that it is where the time was not kept', async () => {
@@ -823,7 +825,7 @@ describe('Delivered', () => {
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
     expect(screen.queryByLabelText(words.myDeliveries.photoField)).toBeNull();
     // the list now holds it among the delivered
-    await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.back }));
+    await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.toList }));
     const cards = await cardsOn();
     expect(screen.getByRole('tab', { selected: true }).textContent).toContain(
       words.orders.state.delivered,
@@ -1046,7 +1048,7 @@ describe('Delivered, when it goes wrong', () => {
     expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
 
     drawn.api.deliveriesCopy.mockImplementation(() => new Promise(() => {}));
-    await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.back }));
+    await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.toList }));
     await openFromTheList();
 
     expect(await screen.findByText(words.orders.state.delivered)).toBeTruthy();

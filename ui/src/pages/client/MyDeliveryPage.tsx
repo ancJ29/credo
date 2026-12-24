@@ -527,16 +527,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           </div>
           <BottomBar column={WIDTHS.table}>
             {request.state !== 'waiting' ? (
-              <>
-                {back}
-                <BarPress
-                  tone="main"
-                  to={list}
-                  icon={<IconList size={ICON_SIZES.bar} aria-hidden />}
-                >
-                  {t('myDeliveries.toList')}
-                </BarPress>
-              </>
+              // A finished note has one way back, the named one: no arrow beside it.
+              <BarPress tone="main" to={list} icon={<IconList size={ICON_SIZES.bar} aria-hidden />}>
+                {t('myDeliveries.toList')}
+              </BarPress>
             ) : reasonsOpen ? (
               <>
                 {back}

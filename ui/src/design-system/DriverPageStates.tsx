@@ -176,7 +176,7 @@ function DriverDelivery({ step }: { step: Step }) {
           )}
         </Stack>
         <BottomBar column={WIDTHS.table}>
-          {back}
+          {state === 'waiting' && back}
           {state !== 'waiting' ? (
             <BarPress
               tone="main"
