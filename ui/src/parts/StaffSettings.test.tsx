@@ -134,7 +134,7 @@ describe('Settings › Staff', () => {
     const row = await opened('Kho');
     const remove = row.getByRole('button', { name: `${words.setup.remove} Kho` });
     expect((remove as HTMLButtonElement).disabled).toBe(true);
-    expect(remove.getAttribute('data-meaning')).toBe('danger');
+    expect(remove.getAttribute('data-meaning')).toBe('quietDanger');
     expect(row.getByText(words.setup.stillPeople.replace('{{count}}', String(kho)))).toBeTruthy();
     expect(screen.queryByRole('button', { name: edit('Kho') })).not.toBeNull();
 
