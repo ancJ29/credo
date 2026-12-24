@@ -6,6 +6,7 @@ import {
   statusTurn,
   dayCopy,
   orderDayOf,
+  phoneShown,
   type EmployeeDoc,
   type Language,
   type OrderDoc,
@@ -414,7 +415,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   name: doc.record.customer.name,
                   to: customerPathFor(page.user, doc.record.customer),
                   reach: [
-                    textIn(doc.record.customer.extra['phone']),
+                    phoneShown(textIn(doc.record.customer.extra['phone'])),
                     textIn(doc.record.customer.extra['address']),
                   ]
                     .filter((one) => one !== '')

@@ -163,3 +163,20 @@ describe('the window that moves the delivery’s day', () => {
     expect(api.moveDelivery.mock.calls[0][1].day).toBe(addDays(sent.request!.day, 2));
   });
 });
+
+describe('the customer’s card of an order’s head', () => {
+  it('reads the phone the one way every screen does', async () => {
+    atWidth('wide');
+    open(
+      sent.id,
+      as(sent.id, (record) => ({
+        ...record,
+        customer: { ...record.customer, extra: { phone: '0908 220 006' } },
+      })),
+    );
+    await heading(sent.number);
+
+    expect(await screen.findByText('0908-220-006')).toBeTruthy();
+    expect(screen.queryByText('0908 220 006')).toBeNull();
+  });
+});
