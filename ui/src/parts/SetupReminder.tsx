@@ -20,7 +20,7 @@ import { useFirstSetupHeldIfAny } from '../useFirstSetup';
  * departments" once anybody else is there; or the naming, where somebody besides her, not locked, is
  * not named. The setup's line stands first, one at a time, and the naming's once there is a department
  * or the first is silenced. None where the list opened with a message of its own (`hidden`), for a
- * colleague (the app is told of the setup to the owner alone) or for a word she silenced. "Không hiện lại" takes the line away at the
+ * colleague (the app is told of the setup to the owner alone) or for a word she silenced. The close cross ("Không hiện lại") takes the line away at the
  * press and brings it back if the call fails; the word is kept on the server, so it holds on every
  * device and after a new sign-in.
  */

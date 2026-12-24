@@ -25,6 +25,7 @@ import {
   OWN_STOCK_STORIES,
 } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, PHOTO_ASK, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
@@ -260,6 +261,18 @@ describe('An order’s goods while the company keeps no stock', () => {
 });
 
 describe('A company that confirms first', () => {
+  it('repeat-press: two confirms with no driver at the same moment both answer the order, its goods set aside once', async () => {
+    const s = await stockTenant(DEMO_WAREHOUSE);
+    const draft = await s.draft();
+    const replies = await Promise.all(
+      [1, 2].map(() =>
+        s.w.office.call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v }),
+      ),
+    );
+    expect(replies.map((reply) => reply.statusCode)).toEqual([200, 200]);
+    expect(await s.figures()).toEqual([10, 3]);
+  });
+
   it('confirm-first#2: a confirm with the version alone sets the goods aside with no delivery, a send keeps "Đã soạn hàng", the driver takes it out and delivery ends it', async () => {
     const s = await stockTenant(DEMO_WAREHOUSE);
     const call = s.w.office.call;
@@ -278,12 +291,18 @@ describe('A company that confirms first', () => {
     });
     expect(await stored()).not.toHaveProperty('status');
     expect(await s.figures()).toEqual([10, 3]);
-    // pressed again over the version it was read at, it is a conflict and nothing moves
+    // pressed again over the version it was read at, it is answered as the order stands and nothing moves
     const again = await call.send('POST', orderRoutes.confirm(draft.record.id), {
       version: draft.v,
     });
-    expect(again.statusCode).toBe(409);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ v: confirm.json<{ v: string }>().v, request: null });
     expect(await s.figures()).toEqual([10, 3]);
+    // over the version it now stands at, it is no repeat: a conflict
+    const anew = await call.send('POST', orderRoutes.confirm(draft.record.id), {
+      version: await s.orderV(draft.record.id),
+    });
+    expect(anew.statusCode).toBe(409);
 
     const prepared = await call.send('POST', orderRoutes.status(draft.record.id), {
       version: await s.orderV(draft.record.id),
@@ -984,8 +1003,14 @@ describe('A customer’s return of a delivered order', () => {
     });
     expect((await s.deliver(id)).statusCode).toBe(200);
     expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'fulfilled' });
-    const giveBack = async (lines: object[], version?: string, call = s.w.office.call) =>
+    const giveBack = async (
+      lines: object[],
+      version?: string,
+      call = s.w.office.call,
+      returnId = newId(),
+    ) =>
       await call.send('POST', orderRoutes.return(orderId), {
+        id: returnId,
         version: version ?? (await s.orderV(orderId)),
         lines,
       });
@@ -1050,6 +1075,7 @@ describe('A customer’s return of a delivered order', () => {
     // an order not fulfilled is a conflict
     const open = await s.w.confirmed(await s.draft(), s.driver);
     const refused = await s.w.office.call.send('POST', orderRoutes.return(open.record.id), {
+      id: newId(),
       version: open.v,
       lines: [{ productId: cement, quantity: 1, good: 1 }],
     });
@@ -1061,6 +1087,39 @@ describe('A customer’s return of a delivered order', () => {
     expect(stale.statusCode).toBe(409);
     expect((await s.w.storedOrder(orderId)).returns).toHaveLength(1);
     expect(await s.figures()).toEqual([7, 0]);
+  });
+
+  it('repeat-press: a return pressed again with its id is answered as the order stands, over either version, and records nothing more; another id is another return', async () => {
+    const { s, orderId, giveBack } = await delivered();
+    const { cement } = s.w.ids;
+    const lines = [{ productId: cement, quantity: 1, good: 1 }];
+    const [read, mine] = [await s.orderV(orderId), newId()];
+    const first = await giveBack(lines, read, s.w.office.call, mine);
+    expect(first.statusCode).toBe(200);
+    expect((await s.w.storedOrder(orderId)).returns).toMatchObject([{ id: mine }]);
+    for (const version of [read, await s.orderV(orderId)]) {
+      const again = await giveBack(lines, version, s.w.office.call, mine);
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toMatchObject({ v: first.json<{ v: string }>().v, request: null });
+    }
+    expect((await s.w.storedOrder(orderId)).returns).toHaveLength(1);
+    expect(await s.figures()).toEqual([8, 0]);
+    expect((await s.moves()).filter(({ cause }) => cause.kind === 'return')).toHaveLength(1);
+    expect((await giveBack(lines)).statusCode).toBe(200);
+    expect((await s.w.storedOrder(orderId)).returns).toHaveLength(2);
+    expect(await s.figures()).toEqual([9, 0]);
+  });
+
+  it('repeat-press: two presses of one return at the same moment record it once', async () => {
+    const { s, orderId, giveBack } = await delivered();
+    const lines = [{ productId: s.w.ids.cement, quantity: 1, good: 1 }];
+    const [read, mine] = [await s.orderV(orderId), newId()];
+    const replies = await Promise.all(
+      [1, 2].map(() => giveBack(lines, read, s.w.office.call, mine)),
+    );
+    expect(replies.map((reply) => reply.statusCode)).toEqual([200, 200]);
+    expect((await s.w.storedOrder(orderId)).returns).toHaveLength(1);
+    expect(await s.figures()).toEqual([8, 0]);
   });
 
   it('stock-switch#2: a return while the company keeps no stock raises no figure and files no change, and the return is kept on the order', async () => {

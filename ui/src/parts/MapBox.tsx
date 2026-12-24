@@ -1,12 +1,12 @@
 import { mapUrlIsValid } from '@credo/shared';
 import { TextInput } from '@mantine/core';
-import { IconMapPin } from '@tabler/icons-react';
+import { IconMapPin, IconPlus } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ICON_SIZES } from '../design-system/tokens';
 
-/** The box a place's Google Maps link is pasted in, behind a small "+ Link Google Maps" button until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried. */
+/** The box a place's Google Maps link is pasted in, behind a small button with a plus and the box's name until a link is there or the button is pressed (the focus then goes to the box): empty is none, a link that is not Google Maps' is refused under the box once a save was tried. */
 export function MapBox({
   value,
   onChange,
@@ -20,7 +20,7 @@ export function MapBox({
   tried: boolean;
   /** The box's accessible name where its field has no label of its own. */
   label?: string;
-  /** The box is always drawn, with this visible label and placeholder, and never behind the "+ Link Google Maps" button. None: as before. */
+  /** The box is always drawn, with this visible label and placeholder, and never behind that button. None: as before. */
   shown?: { label: string; placeholder: string };
 }) {
   const { t } = useTranslation();
@@ -30,6 +30,7 @@ export function MapBox({
     return (
       <ActionButton
         meaning="quiet"
+        icon={<IconPlus size={ICON_SIZES.button} aria-hidden />}
         onClick={() => {
           setPressed(true);
           window.setTimeout(() => box.current?.focus(), 0);

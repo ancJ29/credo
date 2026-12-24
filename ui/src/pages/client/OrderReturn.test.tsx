@@ -103,6 +103,27 @@ describe('a customer’s return of a delivered order', () => {
     expect(((await box(words.orders.returnQuantity)) as HTMLInputElement).value).toBe('1');
   });
 
+  it('repeat-press: a press again sends the same return id, and a box changed takes another', async () => {
+    const drawn = openApp(`/orders/${done.id}`, {
+      language: 'vi',
+      override: (spied) =>
+        spied.returnOrder.mockImplementation(() => Promise.reject(new ApiError(503))),
+    });
+    await heading();
+    await user.click(await act());
+    await type(words.orders.returnQuantity, '1');
+    await press();
+    await screen.findByRole('alert');
+    await press();
+    await waitFor(() => expect(drawn.api.returnOrder).toHaveBeenCalledTimes(2));
+    await type(words.orders.returnGood, '1');
+    await press();
+    await waitFor(() => expect(drawn.api.returnOrder).toHaveBeenCalledTimes(3));
+    const [one, two, three] = drawn.api.returnOrder.mock.calls.map(([, body]) => body.id);
+    expect(two).toBe(one);
+    expect(three).not.toBe(one);
+  });
+
   it('says it was forbidden, or shows their newer order where it moved', async () => {
     const refusing = (error: () => Error) => (spied: Spied) =>
       spied.returnOrder.mockImplementation(() => Promise.reject(error()));

@@ -274,7 +274,7 @@ const numbered = (page: Page, number: string) =>
 async function walk(page: Page, language: Language, width: number) {
   const at = (screen: string, mask: Locator[] = []) => shot(page, screen, language, width, mask);
   const words = DICTIONARIES[language];
-  /** A company that sets nothing runs credo's default flow, which confirms first: a draft's press is the act of the status it leads to ("Mới"), and a status shows the default's own word ("Mới", "Đã giao"), never the dictionary's state word. */
+  /** A company that sets nothing runs credo's default flow, which confirms first: a draft's press is the act of the status it leads to ("Chốt đơn"), and a status shows the default's own word ("Mới", "Đã giao"), never the dictionary's state word. */
   const confirmAct = statusAct(DEFAULT_FLOW, 'order', 'confirmed', language)!;
   const statusOf = (key: string) => statusWord(DEFAULT_FLOW, 'order', key, language)!;
   const title = (heading: string) => page.getByRole('heading', { level: 2, name: heading });

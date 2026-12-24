@@ -598,7 +598,7 @@ function NoteBlockSample() {
   );
 }
 
-/** The staff list's reminder: its words, the way on and the quiet act that silences it for good. */
+/** The staff list's reminder: its words, the way on and the close cross that silences it for good. */
 function NoteBlockQuietSample() {
   const { t } = useTranslation();
   return (
@@ -2629,7 +2629,7 @@ export const ENTRIES: Entry[] = [
     name: 'CopyText',
     kind: 'Buttons',
     description:
-      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of `RADII.lg`), a row: the label over the value, large in `TYPE.credential`’s style, and the button at the row’s end (a press of `PRESS` below the wide break, Mantine’s `sm` from it) with its own whole width, so its word is never cut; a long value (past `LONG_VALUE` characters) wraps whole under itself, never cut, and on a phone takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
+      'A button that copies a value and says the copied word for a moment after; given a field, it is one framed card (corners of `RADII.lg`), a row: the label over the value, large in `TYPE.credential`’s style, and the button at the row’s end (a press of `PRESS` below the wide break, Mantine’s `sm` from it) with its own whole width, so its word is never cut; a long value (past `LONG_VALUE` characters) wraps whole under itself, never cut (a web address is drawn smaller and breaks only after a “/” or before a “?”, its field lying over it unseen), and on a phone takes the row’s whole width with the button standing under it, as wide as the row; `CopyCard` draws several rows in one card, the credentials after adding a person.',
     props: 'value: string · label: string · about: string · field?: string',
     useWhen: [
       'A page shows a link or a password once, to be sent on: give the button the value and the field’s label.',
@@ -2730,7 +2730,7 @@ export const ENTRIES: Entry[] = [
     name: 'NoteBlock',
     kind: 'Messages',
     description:
-      "A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words. Given a quiet act as well, the two acts stand under the words on a phone, one under another, and from a tablet's width on one line with the words at the left and the acts at the right.",
+      "A note that stands where a page has nothing else to show: its words in a muted panel beside an icon, and, where there is a way on, one button under the words. Given a quiet act as well, it is one line at every width: the words, the way on's button and a close cross named by the quiet act's label.",
     props: 'icon: ReactNode · children: string · act?: NoteAct · quiet?: NoteQuiet',
     useWhen: [
       'A page is drawn only as a note, as the staff import below a PC’s width, and says where to go instead.',

@@ -244,7 +244,7 @@ describe('FlowView', () => {
     draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
 
     const orders = pathOf('order');
-    expect(stepOf(orders, 'Mới').getByText('Khi bấm “Mới”')).toBeTruthy();
+    expect(stepOf(orders, 'Mới').getByText('Khi bấm “Chốt đơn”')).toBeTruthy();
     expect(stepOf(orders, 'Đã xác nhận').getByText('Khi bấm “Xác nhận”')).toBeTruthy();
     expect(stepOf(orders, 'Có hàng').getByText('Khi bấm “Có hàng”')).toBeTruthy();
     expect(stepOf(orders, 'Đã gửi').getByText('Khi bấm “Gửi hàng”')).toBeTruthy();
@@ -431,7 +431,7 @@ describe('FlowView', () => {
 
     const way = stepOf(pathOf('order'), 'Mới');
     expect(way.queryByRole('button', { name: flow.path.how })).toBeNull();
-    expect(isInaccessible(way.getByText('Khi bấm “Mới”'))).toBe(false);
+    expect(isInaccessible(way.getByText('Khi bấm “Chốt đơn”'))).toBe(false);
     const delivered = stepOf(pathOf('order'), 'Đã giao');
     expect(delivered.queryByRole('button', { name: flow.path.how })).toBeNull();
     expect(isInaccessible(delivered.getByText(/Tự động, khi/))).toBe(false);

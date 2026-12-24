@@ -126,7 +126,7 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     const title = await screen.findByRole('heading', { level: 2, name: ordered });
 
     // the company's own word for the confirm
-    await user.click(await screen.findByRole('button', { name: 'Mới' }));
+    await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
 
     await waitFor(() =>
       expect(screen.queryByText(new RegExp(words.orders.savedNotMoved))).toBeNull(),

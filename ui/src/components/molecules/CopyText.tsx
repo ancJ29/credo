@@ -1,4 +1,5 @@
 import { Box, CopyButton, Group, Textarea } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, TOKENS, TYPE } from '../../design-system/tokens';
 import { InRowOnPhone } from '../../inRowOnPhone';
@@ -29,10 +30,38 @@ function CopyAct({ value, label, about }: { value: string; label: string; about:
 // A value longer than this many characters is long: a sign-in name or a password is not, a link or an address is. On a phone a long value takes the row's whole width and its act stands under it.
 const LONG_VALUE = 20;
 
+// A value that is a web address is drawn smaller and broken only after a "/" or before a "?" (a part longer than the line alone breaks inside).
+const ADDRESS = /^https?:\/\//;
+const BREAKS = /(?<=\/)(?!\/)|(?=\?)/;
+
+// The address as it is read, over which the field lies with its own words unseen: the field still holds the value (what a person selects, and what a test reads) and the card's copy act is untouched.
+const drawnOver = (value: string) => (field: ReactNode) => (
+  <Box className={classes.link}>
+    <Box
+      className={classes.drawn}
+      aria-hidden
+      data-testid="copy-address"
+      style={{
+        ...TOKENS.codeFace,
+        fontSize: `var(--mantine-font-size-${TYPE.caption.size})`,
+        fontWeight: TYPE.credential.fw,
+      }}
+    >
+      {value.split(BREAKS).map((part, at) => (
+        <span key={at} className={classes.part}>
+          {part}
+        </span>
+      ))}
+    </Box>
+    {field}
+  </Box>
+);
+
 // A row of the card: the label over the value (read-only, large, in the code face, a long one wrapping whole under itself, never cut) and the act at the row's end, never inside the value's frame, where a fixed width cut its word. On a phone a long value's row stands the act under the value, as wide as the row (the row carries `data-long`, the stylesheet moves it).
 function CopyRow({ value, label, about, field }: CopyRowProps) {
   const phone = useMatches(null, PHONE_QUERY);
   const long = value.length > LONG_VALUE;
+  const address = ADDRESS.test(value);
   return (
     <Group
       className={classes.row}
@@ -45,8 +74,9 @@ function CopyRow({ value, label, about, field }: CopyRowProps) {
         label={field}
         value={value}
         readOnly
-        autosize
-        minRows={1}
+        {...(address
+          ? { rows: 1, inputContainer: drawnOver(value) }
+          : { autosize: true, minRows: 1 })}
         variant="unstyled"
         classNames={{ input: classes.value }}
         styles={{
