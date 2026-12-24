@@ -249,7 +249,7 @@ The map of walks. A dash is a part of the day not built yet.
 9. **A test reads a count or a position of the live app's data from the code, or runs on a fixture; never a literal of
    it.** The dictionary's key count is `flatten(DICTIONARIES.en).length` and a key's line is the one `findWords`
    gives. *Why:* 34 of the 36 commits that touched `scripts/src/words.test.ts` in one week changed only such numbers,
-   and every piece that adds a word paid it again. A typed count of a named list of the app is to be refused by a check, which is still to be built.
+   and every piece that adds a word paid it again. `scripts/src/test-habits.test.ts` refuses a typed count of a list the app names in capitals, but for those its pinned list holds, which only get fewer.
 
 ## The whole check on `pre-merge`
 

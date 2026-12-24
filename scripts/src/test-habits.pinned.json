@@ -1,0 +1,13 @@
+{
+  "typedCounts": {
+    "shared/src/demo.test.ts": 5,
+    "shared/src/flow-config.test.ts": 1,
+    "shared/src/icons.test.ts": 1,
+    "shared/src/lists.test.ts": 4,
+    "shared/src/permissions.test.ts": 1,
+    "shared/src/status-colours.test.ts": 1,
+    "ui/src/design-system/Gallery.pages.test.tsx": 1,
+    "ui/src/parts/ColourPicker.test.tsx": 1,
+    "visual/src/walks.test.ts": 1
+  }
+}
