@@ -6348,6 +6348,20 @@ check "  and the restored file is indeed still on the box, as the line says" 1 "
 if [ -s "$BOX/run/c-storage-restored.pid" ]; then kill "$(cat "$BOX/run/c-storage-restored.pid")" 2>/dev/null || true; fi
 for _ in $(seq 1 50); do if [ "$(cr_second)" = gone ]; then break; fi; sleep 0.2; done
 rm -f "$BOX"/records/restored-* "$BOX/run/c-storage-restored.pid"
+
+# that run left the company held: the command its WARN line prints is taken out and run as printed
+cr_line_of() { sqlite3 "$S/db/c-storage.db" "select data from records where key = 'client.$1'"; }
+crr_again=$(cr_log | sed -n 's/^WARN .* is still held .*, run: \(ops\/company-restore[.]sh .*\)$/\1/p')
+check "  the company is still held, and the WARN line holds the whole command with its moment" "1 1" \
+  "$(cr_line_of "$c1" | grep -c '"move"' || true) $(grep -cE "^ops/company-restore[.]sh ridge $c1 --at [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" <<<"$crr_again" || true)"
+read -ra crr_words <<<"${crr_again:-ops/company-restore.sh ridge $c1}" # a line not found fails above and the run still ends
+export OPS_LOG_DIR=$E2E/logs-crr-again
+cr_launch "$c1" "${crr_words[0]#ops/}" "${crr_words[@]:1}"
+e2e_reap 170
+check "  run as printed, it ends 0 and green and releases the company once" "0 1 1 0" \
+  "$RC $(cr_n '^== green$') $(cr_n "^$c1 released$") $(cr_n '^WARN')"
+check "  and the company's line carries no move" "1 0" \
+  "$(cr_line_of "$c1" | grep -c '"id"' || true) $(cr_line_of "$c1" | grep -c '"move"' || true)"
 unset COMPANY_RESTORE_LIVE_PORT COMPANY_RESTORE_RESTORED_PORT COMPANY_RESTORE_BOX_PORT
 
 # the box's guard against a name that climbs out of the records folder (a case pattern's * also matches a /)
@@ -6382,6 +6396,15 @@ first_before "$OPS_DIR/company-restore.sh" '^RESTORED_FILE=\$RECORDS_MOUNT/resto
 first_before "$OPS_DIR/company-restore.sh" '^live_cli hold-company "\$CODE" on' '^  live_cli copy-company' "the company is not held before the copy writes"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 first_before "$OPS_DIR/company-restore.sh" '^  live_cli copy-company' '^live_cli hold-company "\$CODE" off' "the company is not released after the copy"
+# a mark written whose answer was lost is lifted only if the run counts it as held before it asks
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+hold_guard() { # <company-restore.sh>
+  first_before "$1" '^HELD=1$' '^live_cli hold-company "\$CODE" on' "the company is not counted held before the hold is asked for"
+}
+passes "the run counts the company held before it asks for the hold" hold_guard "$OPS_DIR/company-restore.sh"
+# shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
+refuses "  a run that counts it held only after the call is refused" "not counted held before the hold is asked for" \
+  hold_guard "$(mutated cr-heldlate.sh '/^HELD=1$/{h;d;};/^live_cli hold-company "$CODE" on/G' "$OPS_DIR/company-restore.sh")"
 # shellcheck disable=SC2016 # the script's source text is searched, not expanded
 check "company-restore: the cleanup releases the hold on every end, and the prompt says people, passwords and the hold" "1 1 1" \
   "$(grep -c '^    if live_cli hold-company "$CODE" off' "$OPS_DIR/company-restore.sh") $(grep -c "people, their passwords, sign-ins and sessions go back" "$OPS_DIR/company-restore.sh") $(grep -c '^echo .*is held for the copy' "$OPS_DIR/company-restore.sh")"
