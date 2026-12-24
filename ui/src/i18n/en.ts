@@ -977,6 +977,7 @@ export const en = {
     openNote: 'Open the note',
     delivered: 'Delivered',
     allDone: 'All delivered',
+    toHandIn: 'Cash to hand in',
     noNotes: 'No deliveries today.',
     nothing: 'Nothing to do yet.',
   },

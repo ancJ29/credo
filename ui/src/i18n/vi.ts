@@ -977,6 +977,7 @@ export const vi: Dictionary = {
     openNote: 'Mở phiếu giao',
     delivered: 'Đã giao',
     allDone: 'Đã giao hết',
+    toHandIn: 'Tiền phải nộp',
     noNotes: 'Hôm nay không có phiếu giao.',
     nothing: 'Chưa có việc gì.',
   },

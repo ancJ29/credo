@@ -164,7 +164,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
             <SectionCard title={t('home.allDone')}>
               {figures.handIn > 0 && (
                 <div className={classes.collect}>
-                  <span>{t('myDeliveries.collectLabel')}</span>
+                  <span>{t('home.toHandIn')}</span>
                   <span>{money(figures.handIn)}</span>
                 </div>
               )}
