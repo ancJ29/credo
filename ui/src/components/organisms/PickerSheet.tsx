@@ -22,40 +22,57 @@ export function PickerSheet({
   chosen: string;
   onPick: (value: string) => void;
 }) {
-  const id = useId();
   return (
     <BottomSheet opened={opened} onClose={onClose} title={title}>
       <Drawer.Body className={classes.body}>
-        <div role="radiogroup" aria-label={title}>
-          {choices.map(({ value, label, count, lead }) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={value === chosen}
-              aria-labelledby={`${id}-${value}-words`}
-              aria-describedby={count === undefined ? undefined : `${id}-${value}-count`}
-              className={value === chosen ? `${classes.choice} ${classes.chosen}` : classes.choice}
-              onClick={() => onPick(value)}
-            >
-              <span className={classes.radio} aria-hidden />
-              {lead && (
-                <span aria-hidden style={{ display: 'flex' }}>
-                  {lead}
-                </span>
-              )}
-              <span id={`${id}-${value}-words`} className={classes.words}>
-                {label}
-              </span>
-              {count !== undefined && (
-                <span id={`${id}-${value}-count`} className={classes.count}>
-                  {count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        <PickerChoices label={title} choices={choices} chosen={chosen} onPick={onPick} />
       </Drawer.Body>
     </BottomSheet>
+  );
+}
+
+/** The sheet’s rows alone, for a pick drawn elsewhere (a popover from a tablet’s width): a radio group named `label`, one row a choice. */
+export function PickerChoices({
+  label,
+  choices,
+  chosen,
+  onPick,
+}: {
+  label: string;
+  choices: PickerChoice[];
+  chosen: string;
+  onPick: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div role="radiogroup" aria-label={label}>
+      {choices.map(({ value, label: words, count, lead }) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={value === chosen}
+          aria-labelledby={`${id}-${value}-words`}
+          aria-describedby={count === undefined ? undefined : `${id}-${value}-count`}
+          className={value === chosen ? `${classes.choice} ${classes.chosen}` : classes.choice}
+          onClick={() => onPick(value)}
+        >
+          <span className={classes.radio} aria-hidden />
+          {lead && (
+            <span aria-hidden style={{ display: 'flex' }}>
+              {lead}
+            </span>
+          )}
+          <span id={`${id}-${value}-words`} className={classes.words}>
+            {words}
+          </span>
+          {count !== undefined && (
+            <span id={`${id}-${value}-count`} className={classes.count}>
+              {count}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
   );
 }
