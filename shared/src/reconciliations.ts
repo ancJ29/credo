@@ -71,6 +71,8 @@ export const reconciliationSchema = z
     day: daySchema,
     driver: driverSchema,
     requests: z.array(closedRequestSchema).max(REQUESTS_MAX),
+    /** The notes this close cancelled, none where none waited. A day closed before the field has none to read. */
+    cancelled: z.array(filedIdSchema('deliveries')).max(REQUESTS_MAX).optional(),
     /** None, with `handedIn` and `difference`, for a day whose delivered notes held no total: none is none, never 0. */
     toCollect: z.number().int().min(0).max(TOTAL_MAX).optional(),
     handedIn: handedInSchema.optional(),

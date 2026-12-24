@@ -60,6 +60,9 @@ describe('a driver says a delivery could not be made', () => {
         screen.getByText(words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway)),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
+      // the goods to bring back stay on the page
+      expect(screen.getByRole('heading', { name: words.myDeliveries.goods })).toBeTruthy();
+      expect(screen.getByText(mine.lines[0].name)).toBeTruthy();
     },
   );
 

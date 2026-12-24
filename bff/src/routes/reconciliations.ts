@@ -353,6 +353,7 @@ export function registerReconciliationRoutes(
           total,
           collect,
         })),
+        cancelled: cancelled.map(({ id }) => id),
         ...cash,
         closedBy: closer,
         closedAt: now(),

@@ -117,6 +117,19 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       driver.employee.name,
     ]);
     expect(lines[5]?.by).toBe(w.office.employee.name);
+    // each delivery's line names its own delivery, and says where its driver did it
+    expect(lines.map((line) => line.byDriver)).toEqual([
+      undefined,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(lines[0]?.delivery).toBeUndefined();
+    expect(lines[1]?.delivery).toEqual(expect.any(String));
+    expect(lines[3]?.delivery).toEqual(expect.any(String));
+    expect(lines[3]?.delivery).not.toBe(lines[1]?.delivery);
   });
 
   it('words-details#23: a driver’s day closed over two waiting deliveries of two orders says, in each order’s history, its own cancel by the closer, and the closer’s own page holds the close’s one line; pressed again nothing shows twice', async () => {
@@ -140,6 +153,8 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       const cancels = lines.filter((line) => line.action === 'delivery.cancel');
       expect(cancels).toHaveLength(1);
       expect(cancels[0]).toMatchObject({ byClose: true, by: w.office.employee.name });
+      expect(requests.map(({ id }) => id)).toContain(cancels[0]?.delivery);
+      expect(cancels[0]).not.toHaveProperty('byDriver');
       expect(lines.map((line) => line.action)).toEqual(
         expect.arrayContaining(['order.create', 'order.confirm']),
       );
