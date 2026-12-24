@@ -59,6 +59,19 @@ describe('the add-a-passkey page', () => {
     expect(api.ownPasskeyOptions).toHaveBeenCalledOnce();
   });
 
+  it('A second press while the first is out asks the device once', async () => {
+    const { api } = openApp('/passkey', {
+      override: (spied: Spied) => {
+        spied.ownPasskeyAdd.mockImplementation(() => new Promise(() => {}));
+      },
+    });
+    await opened();
+    await press();
+    await press();
+
+    expect(api.ownPasskeyAdd).toHaveBeenCalledOnce();
+  });
+
   it('A device that already holds one of the person’s passkeys says so, and adds nothing', async () => {
     const { api, passkeys } = openApp('/passkey', {
       override: (spied: Spied, original: Api) => {

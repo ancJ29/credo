@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { docIn } from '../../../tests/lists';
 import { openApp, type Spied } from '../../../tests/open';
+import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
 
@@ -219,5 +220,26 @@ describe('a customer’s addresses: the main one with its map link, and the othe
     expect(screen.queryByRole('button', { name: words.places.add })).toBeNull();
     const [box] = screen.getAllByRole('textbox', { name: words.places.address });
     expect(box.getAttribute('maxlength')).toBe(String(ADDRESS_MAX));
+  });
+});
+
+describe('the sections after a save', () => {
+  it('on a phone, a second address added keeps the address section open', async () => {
+    atWidth('phone');
+    openApp(`/customers/${one.id}`);
+    await heading();
+    await edit();
+    const address = () => screen.getByRole('button', { name: words.lists.columns.address });
+    await user.click(address());
+    await user.click(await screen.findByRole('button', { name: words.places.add }));
+    await user.type(
+      screen.getAllByRole('textbox', { name: words.places.address }).at(-1)!,
+      '9 Side St',
+    );
+    await user.click(saveBar());
+    await screen.findByText(words.lists.customers.saved);
+
+    expect(address().getAttribute('aria-expanded')).toBe('true');
+    atWidth('wide');
   });
 });

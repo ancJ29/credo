@@ -56,6 +56,20 @@ describe('the notes’ sort', () => {
   });
 });
 
+describe('the notes’ sort past nine', () => {
+  it('puts note 2 before note 10', () => {
+    const [a, b] = [notes[0], notes[1]].map((one, at) => ({
+      ...one,
+      number: at === 0 ? 'GH-261224-10' : 'GH-261224-2',
+      state: 'delivered' as const,
+    }));
+    expect(sortedNotes([a, b], DEMO_TODAY).map((one) => one.number)).toEqual([
+      'GH-261224-2',
+      'GH-261224-10',
+    ]);
+  });
+});
+
 describe('a driver’s card on the notes list', () => {
   it('says the gap of a closed day: short, over, or none', () => {
     const cases = [

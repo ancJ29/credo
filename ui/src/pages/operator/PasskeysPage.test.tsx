@@ -1,11 +1,12 @@
 import { DEMO_PASSKEYS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { PasskeyNotGiven } from '../../passkeys';
 
 const user = userEvent.setup({ delay: null });
 
@@ -150,6 +151,46 @@ describe('the operator’s own passkeys', () => {
     expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledOnce();
   });
 
+  it('a second press of the filled button while the first add is out starts no second touch', async () => {
+    const { api } = open();
+    api.operatorPasskeyConfirmOptions.mockImplementation(() => new Promise(() => {}));
+    await screen.findAllByRole('row');
+    const add = screen.getByRole('button', { name: words.passkey.add });
+
+    await userEvent.click(add);
+    await userEvent.click(add);
+
+    expect(api.operatorPasskeyConfirmOptions).toHaveBeenCalledOnce();
+  });
+
+  it('A device that already holds one of the operator’s passkeys says so, and lists the same', async () => {
+    const { api, passkeys } = open({
+      override: (spied, original) => {
+        spied.operatorPasskeyAddOptions.mockImplementation(async () => {
+          const reply = await original.operatorPasskeyAddOptions();
+          return { ...reply, options: { ...reply.options, excludeCredentials: [{ id: 'held' }] } };
+        });
+      },
+    });
+    passkeys.hold('held');
+    await screen.findAllByRole('row');
+    await userEvent.click(screen.getByRole('button', { name: words.passkey.add }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.alreadyHere);
+    expect(api.operatorPasskeyAdd).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('row')).toHaveLength(1 + 2);
+  });
+
+  it('A new passkey not given after the touch says so, and sends no add', async () => {
+    const { api, passkeys } = open();
+    vi.spyOn(passkeys, 'register').mockRejectedValueOnce(new PasskeyNotGiven());
+    await screen.findAllByRole('row');
+    await userEvent.click(screen.getByRole('button', { name: words.passkey.add }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.notGiven);
+    expect(api.operatorPasskeyAdd).not.toHaveBeenCalled();
+  });
+
   it('A passkey not given says so and lists the same; a failure of the service says it was not added', async () => {
     open({ cue: 'passkey:notGiven' });
     await screen.findAllByRole('row');
@@ -179,8 +220,8 @@ describe('the operator’s own passkeys', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(words.passkey.addFailed);
 
     await userEvent.click(screen.getByRole('button', { name: words.passkey.add }));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(screen.getAllByRole('row')).toHaveLength(1 + 3);
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1 + 3));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('Removing a key with no name asks by the day it was added, in a title of its own', async () => {

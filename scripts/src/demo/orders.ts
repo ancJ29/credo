@@ -1,5 +1,6 @@
+import { vietnamDay } from '@credo/shared';
 import { fateOfSlot, type OpenFate, slotOf } from '../demo-status';
-import { addDays, atMinute, isSunday, vietnamToday } from './days';
+import { addDays, atMinute, isSunday } from './days';
 import { customersOf, productsOf } from './lists';
 import { SCENARIOS, type ScenarioId } from './scenarios';
 import { type Stream, streamOf } from './stream';
@@ -219,5 +220,5 @@ export function openFateOf(
   const fate = fateOfSlot(slotOf(`${client}|${scenario}|${plan.madeAt}|${plan.customer}`));
   if (!fate) return null;
   if (fate.given) return plan.sendFor >= today ? fate : null;
-  return vietnamToday(plan.madeAt) >= addDays(today, -1) ? fate : null;
+  return vietnamDay(plan.madeAt) >= addDays(today, -1) ? fate : null;
 }

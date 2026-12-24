@@ -29,6 +29,7 @@ import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
+import { rowInHand } from './orderFormState';
 import { MovePanel } from './OrderParts';
 import { QuantityBox } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
@@ -75,10 +76,6 @@ export function OrderCorrect({
   const [open, setOpen] = useState(false);
   // Each press of the menu's item opens the form, once.
   const [seen, setSeen] = useState(pressed);
-  if (seen !== pressed) {
-    setSeen(pressed);
-    setOpen(true);
-  }
   useEffect(() => {
     onOpen(open);
     return () => onOpen(false);
@@ -88,6 +85,19 @@ export function OrderCorrect({
   const [productId, setProductId] = useState('');
   const [productText, setProductText] = useState('');
   const [quantityText, setQuantityText] = useState('');
+  // A closed form is filled from the order as it opens: what was typed before a cancel, and the last failure, are gone.
+  if (seen !== pressed) {
+    setSeen(pressed);
+    if (!open) {
+      setRows(rowsOf(doc, language));
+      setNote(doc.record.note ?? '');
+      setProductId('');
+      setProductText('');
+      setQuantityText('');
+      save.clear();
+      setOpen(true);
+    }
+  }
   const list = useMemo(
     () => products.data?.records.map(({ record }) => record) ?? [],
     [products.data],
@@ -114,18 +124,27 @@ export function OrderCorrect({
     const one = typed[at];
     return one.kind === 'quantity' ? [{ productId: row.productId, quantity: one.value }] : [];
   });
-  const addQuantity = quantityOf(quantityText, language);
-  const mayAdd = productId !== '' && (quantityText === '' || addQuantity.kind === 'quantity');
+  const { inHand, badProduct, badQuantity, quantity } = rowInHand(
+    productId,
+    productText,
+    quantityOf(quantityText, language),
+  );
+  const held = Math.min(quantity, QUANTITY_MAX);
+  // The lines with the row in hand taken in: a product the order holds takes its quantity, any other is a new line.
+  const sent = !inHand
+    ? asked
+    : asked.some((line) => line.productId === productId)
+      ? asked.map((line) => (line.productId === productId ? { ...line, quantity: held } : line))
+      : [...asked, { productId, quantity: held }];
   const noteText = note.trim();
   const changed =
     noteText !== (doc.record.note ?? '') ||
-    JSON.stringify(asked) !==
+    JSON.stringify(sent) !==
       JSON.stringify(
         doc.record.lines.map(({ productId: id, quantity }) => ({ productId: id, quantity })),
       );
   const addRow = () => {
-    const quantity = addQuantity.kind === 'quantity' ? addQuantity.value : 1;
-    const text = plainNumberOf(Math.min(quantity, QUANTITY_MAX), language);
+    const text = plainNumberOf(held, language);
     setRows(
       rows.some((row) => row.productId === productId)
         ? rows.map((row) => (row.productId === productId ? { ...row, text } : row))
@@ -135,16 +154,19 @@ export function OrderCorrect({
     setProductText('');
     setQuantityText('');
   };
-  const press = () =>
+  /** The save takes the row in hand first, so that a save that fails keeps it as a line. */
+  const press = () => {
+    if (inHand) addRow();
     void save
       .run(() =>
         page.api.correctOrder(doc.record.id, {
           version: doc.v,
-          lines: asked,
+          lines: sent,
           ...(noteText === (doc.record.note ?? '') ? {} : { note: noteText }),
         }),
       )
       .then((done) => done && onDone(done.doc));
+  };
   const { outcome } = save;
   const says = (
     <SaveMessage
@@ -204,9 +226,9 @@ export function OrderCorrect({
             onText={setQuantityText}
             onEnter={() => undefined}
             onLeave={() => undefined}
-            bad={quantityText !== '' && addQuantity.kind !== 'quantity'}
+            bad={badQuantity}
           />
-          <ActionButton meaning="other" disabled={!mayAdd} onClick={addRow}>
+          <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
             {t('orders.addLine')}
           </ActionButton>
         </Group>
@@ -222,12 +244,18 @@ export function OrderCorrect({
           <ActionButton
             meaning="main"
             busy={save.busy}
-            disabled={bad || !changed || rows.length === 0}
+            disabled={bad || badProduct || badQuantity || !changed || rows.length === 0}
             onClick={press}
           >
             {t('orders.correctSave')}
           </ActionButton>
-          <ActionButton meaning="other" onClick={() => setOpen(false)}>
+          <ActionButton
+            meaning="other"
+            onClick={() => {
+              setOpen(false);
+              save.clear();
+            }}
+          >
             {t('person.stopEdit')}
           </ActionButton>
         </ActionRow>

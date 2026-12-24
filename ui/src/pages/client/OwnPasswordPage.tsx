@@ -2,7 +2,8 @@ import { passwordIsValid, type SessionReply } from '@credo/shared';
 import { Box, PasswordInput, Stack } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type PageProps, refusal } from '../../page';
+import type { PageProps } from '../../page';
+import { useSave } from '../../useSave';
 import { waitWords } from '../waitWords';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { SettingsSection } from '../../components/molecules/SettingsSection';
@@ -30,29 +31,29 @@ export function OwnPasswordPage(props: Props) {
   const { t } = useTranslation();
   const phone = usePhone();
   const [typed, setTyped] = useState({ current: '', next: '', again: '' });
-  const [outcome, setOutcome] = useState<keyof typeof OUTCOME_WORDS | 'wait' | null>(null);
+  const save = useSave<never>(props);
+  /** What the page or the call's own answer says; a call that failed is the save's outcome. */
+  const [said, setSaid] = useState<keyof typeof OUTCOME_WORDS | 'wait' | null>(null);
   const [waitSeconds, setWaitSeconds] = useState(0);
+  const outcome = save.outcome ? 'failed' : said;
 
   async function change(event: SubmitEvent) {
     event.preventDefault();
-    if (typed.current === '') return setOutcome('wrong');
-    if (!passwordIsValid(typed.next)) return setOutcome('invalid');
-    if (typed.next !== typed.again) return setOutcome('mismatch');
-    setOutcome(null);
-    try {
-      const result = await props.api.changePassword(typed.current, typed.next);
-      if (result.kind === 'wrong') return setOutcome('wrong');
-      if (result.kind === 'wait') {
-        setWaitSeconds(result.seconds);
-        return setOutcome('wait');
-      }
-      setTyped({ current: '', next: '', again: '' });
-      setOutcome('changed');
-      props.onSession(result.session);
-    } catch (error) {
-      refusal(error, props);
-      setOutcome('failed');
+    save.clear();
+    if (typed.current === '') return setSaid('wrong');
+    if (!passwordIsValid(typed.next)) return setSaid('invalid');
+    if (typed.next !== typed.again) return setSaid('mismatch');
+    setSaid(null);
+    const result = await save.run(() => props.api.changePassword(typed.current, typed.next));
+    if (result === null) return;
+    if (result.kind === 'wrong') return setSaid('wrong');
+    if (result.kind === 'wait') {
+      setWaitSeconds(result.seconds);
+      return setSaid('wait');
     }
+    setTyped({ current: '', next: '', again: '' });
+    setSaid('changed');
+    props.onSession(result.session);
   }
 
   return (
@@ -88,7 +89,7 @@ export function OwnPasswordPage(props: Props) {
                   onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
                 />
                 <Box mt={phone ? 'md' : undefined}>
-                  <ActionButton meaning="main" submit wide={phone}>
+                  <ActionButton meaning="main" submit wide={phone} busy={save.busy}>
                     {t('ownPassword.submit')}
                   </ActionButton>
                 </Box>

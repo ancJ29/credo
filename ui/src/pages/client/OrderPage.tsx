@@ -11,9 +11,9 @@ import {
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
 import { putDoc, putOrder } from '../../copies';
@@ -21,7 +21,7 @@ import { ApiError } from '../../api';
 import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
 import { newId } from '../../ids';
-import { beforeState } from '../../useBefore';
+import { beforeState, type NotMoved, useNotMoved } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
 import { type PageProps, refusal } from '../../page';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -161,27 +161,47 @@ export function OrderPage(page: PageProps) {
   const { t } = useTranslation();
   // An address that is no order's id (an old one with a day in it never reaches here) names no order, and asks nothing.
   const day = madeOn(id);
-  // A new order's "Lưu" saved the draft but its move did not take: said above the page, in the move's own words.
-  const notMoved = (useLocation().state as { notMoved?: unknown } | null)?.notMoved;
-  const why = (
-    {
-      refused: 'orders.statusMoveRefused',
-      forbidden: 'orders.statusMoveForbidden',
-      failed: 'orders.statusMoveFailed',
-    } as const
-  )[notMoved as 'refused' | 'forbidden' | 'failed'];
   return day === null || filedKindOf(id) !== 'orders' ? (
     <NotThere back={{ href: '/orders', children: t('orders.back') }}>
       {t('orders.orderNotThere')}
     </NotThere>
-  ) : why === undefined ? (
-    <OrderOf page={page} id={id} day={day} />
+  ) : (
+    // One page to one order: what was carried to it is not said over another.
+    <CarriedOrder key={id} page={page} id={id} day={day} />
+  );
+}
+
+const NOT_MOVED_WORDS = {
+  refused: 'orders.statusMoveRefused',
+  forbidden: 'orders.statusMoveForbidden',
+  failed: 'orders.statusMoveFailed',
+} as const;
+
+/** The order, with what a new order's "Lưu" left to say about it. The tree is chosen as the page opens and stays, so that
+ * the message's end never draws the order anew and loses what is typed. */
+function CarriedOrder({ page, id, day }: { page: PageProps; id: string; day: string }) {
+  const notMoved = useNotMoved();
+  const order = <OrderOf page={page} id={id} day={day} />;
+  return notMoved === null ? (
+    order
   ) : (
     <Stack gap="lg">
-      <FormMessage kind="warning">
-        {t('orders.savedNotMoved')} {t(why)}
-      </FormMessage>
-      <OrderOf page={page} id={id} day={day} />
+      <NotMovedSays page={page} id={id} why={notMoved} />
+      {order}
     </Stack>
+  );
+}
+
+/** "Saved as a draft, but not moved", with the move's own words, while the order is still a draft; once it has left, the
+ * message is gone for good. */
+function NotMovedSays({ page, id, why }: { page: PageProps; id: string; why: NotMoved }) {
+  const { t } = useTranslation();
+  const { doc } = useOrder(page, id);
+  const [gone, setGone] = useState(false);
+  if (!gone && doc !== null && doc.record.state !== 'draft') setGone(true);
+  return gone ? null : (
+    <FormMessage kind="warning">
+      {t('orders.savedNotMoved')} {t(NOT_MOVED_WORDS[why])}
+    </FormMessage>
   );
 }
