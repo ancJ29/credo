@@ -286,13 +286,14 @@ describe('a person’s page on a phone', () => {
     expect(open(words.person.contacts)).toBe('false');
   });
 
-  it('the sign-in tab says the code as a value, with no act to change it', async () => {
+  it('the sign-in tab leaves the code to the head, with no act to change it', async () => {
     atWidth('phone');
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
     await user.click(screen.getByRole('tab', { name: words.person.tab.signIn }));
 
-    expect(await screen.findByText(words.person.code)).toBeTruthy();
+    const tab = within(await screen.findByRole('tabpanel'));
+    expect(tab.queryByText(words.person.code)).toBeNull();
     expect(screen.queryAllByRole('button', { name: /^Đổi mã/ })).toEqual([]);
   });
 
@@ -359,7 +360,8 @@ describe('a person’s page on a phone', () => {
     openApp(at('EMP-0002'));
     await heading('EMP-0002');
 
-    expect(screen.queryByRole('link', { name: words.staff.back })).toBeNull();
+    // no title row holds a way back: the dock's is the page's one
+    expect(document.querySelector('[data-title-row]')).toBeNull();
     const dock = within(screen.getByTestId('record-dock'));
     expect(dock.getByRole('button', { name: words.dock.back })).toBeTruthy();
     expect(dock.getByRole('link', { name: words.nav.staff }).getAttribute('href')).toBe('/staff');

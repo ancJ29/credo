@@ -1670,7 +1670,9 @@ describe('a person’s page', () => {
       code: 'EMP-0006',
     });
     // and the list hides them
-    await user.click(screen.getByRole('link', { name: words.staff.back }));
+    await user.click(
+      within(screen.getByRole('main')).getByRole('link', { name: words.staff.title }),
+    );
     await rowOf('Nguyễn Thị Lan');
     expect(screen.queryByText('Đặng Hoài Nam')).toBeNull();
   });
@@ -1782,9 +1784,11 @@ describe('a person’s page', () => {
     openApp(`/staff/${demoId(999)}`);
 
     expect((await screen.findByRole('status')).textContent).toContain(words.person.notThere);
-    expect(screen.getByRole('link', { name: words.staff.back }).getAttribute('href')).toBe(
-      '/staff',
-    );
+    expect(
+      within(screen.getByRole('main'))
+        .getByRole('link', { name: words.staff.title })
+        .getAttribute('href'),
+    ).toBe('/staff');
   });
 });
 

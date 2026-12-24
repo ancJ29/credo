@@ -498,7 +498,7 @@ function PersonForm({
           keepPlace={editing}
         />
       }
-      back={{ href: backTo, children: t('staff.back') }}
+      back={{ href: backTo, children: t('staff.title') }}
       card={card}
       recordStatus={employee.archived ? 'inactive' : undefined}
       subtitle={line}
@@ -670,7 +670,7 @@ export function PersonPage(page: PageProps) {
   if (doc === null && sought === 'ready') {
     const back = {
       href: `/staff${typeof routed?.list === 'string' ? routed.list : ''}`,
-      children: t('staff.back'),
+      children: t('staff.title'),
     };
     return (
       <Stack gap="lg">

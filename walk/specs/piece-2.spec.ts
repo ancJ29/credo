@@ -249,6 +249,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   const showStaffName = () =>
     new RegExp(`^${words.staff.filterShow.replace('{{count}}', '\\d+')}$`);
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  /** A button of the shown tab: from a PC the head holds the email's act too. */
+  const pressInTab = (name: string) =>
+    page.getByRole('tabpanel').getByRole('button', { name, exact: true }).click();
   /** A button of the open dialog: the page behind it may hold an act of the same name (the header's, in Vietnamese). */
   const pressInDialog = (name: string) =>
     page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
@@ -658,7 +661,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     await open(page, language, { path: '/staff' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailAdd);
+    await pressInTab(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -687,7 +690,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     if (width < BREAKS.wide) {
       await expect(title(words.import.title)).toBeVisible();
       await expect(page.getByText(words.import.pcOnly)).toBeVisible();
-      await expect(page.getByRole('link', { name: words.staff.back })).toBeVisible();
+      await expect(
+        page.getByTestId('pc-only-note').getByRole('link', { name: words.staff.title, exact: true }),
+      ).toBeVisible();
     } else {
       await expect(title(words.import.title)).toBeVisible();
       const template = page.waitForEvent('download');
@@ -738,7 +743,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     const company = await open(page, language, { path: '/staff' });
     await personNamed(page, 'Trần Văn Hùng', language);
     await tab(words.person.tab.signIn);
-    await press(words.person.emailAdd);
+    await pressInTab(words.person.emailAdd);
     await typed(words.person.emailNew, 'hung@minh-phat.example');
     await press(words.parts.save);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -864,10 +869,8 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await expect(
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
-  // the data set's person's own number, drawn once, or on a phone twice: in the folded contacts head and in the section under it
-  await expect(page.getByText(phoneShown(String(tung.extra.phone)), { exact: true })).toHaveCount(
-    (page.viewportSize()?.width ?? 0) >= WIDTHS.tablet ? 1 : 2,
-  );
+  // the data set's person's own number, twice at every width: in the head's line and the contacts card, or on a phone in the folded contacts head and in the section under it
+  await expect(page.getByText(phoneShown(String(tung.extra.phone)), { exact: true })).toHaveCount(2);
   await at('staff-35-no-personal');
 
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.
@@ -993,7 +996,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await open(page, language, { path: '/staff', cue: 'setEmail:503' });
   await personNamed(page, 'Trần Văn Hùng', language);
   await tab(words.person.tab.signIn);
-  await press(words.person.emailAdd);
+  await pressInTab(words.person.emailAdd);
   await typed(words.person.emailNew, 'hung@minh-phat.example');
   if (FULL()) {
     await page.route(EMAIL_SAVE, (route) =>
@@ -1084,7 +1087,7 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
   await (
     width < WIDTHS.tablet
       ? page.getByTestId('record-dock').getByRole('link', { name: words.nav.staff })
-      : page.getByRole('link', { name: words.staff.back })
+      : page.getByRole('main').getByRole('link', { name: words.staff.title, exact: true })
   ).click();
   await personNamed(page, 'Nguyễn Thị Lan', language);
   await tab(words.person.tab.history);
