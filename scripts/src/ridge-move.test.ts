@@ -25,6 +25,9 @@ afterAll(async () => {
 const MARKS = {
   copying: { form: 'copying', to: 'b2', markedAt: 1 },
   sweeping: { form: 'sweeping', box: 'b2', sweepAt: 1, closed: true },
+  // What a restore cut off leaves, and what the console's "stop the move" makes of it.
+  held: { form: 'copying', to: 'restore', markedAt: 1 },
+  stopped: { form: 'sweeping', box: 'restore', sweepAt: 1, closed: false },
 } as const;
 
 /** A service of its own holding the first demo copy's company, its line carrying `mark`, and the
@@ -141,6 +144,20 @@ describe.each(['copying', 'sweeping'] as const)(
         more: false,
       });
     });
+
+    it('hold-company, on and off', async () => {
+      const t = await moving(form);
+      const before = await t.everything(t.store);
+      expect(await t.run(['hold-company', t.code, 'on'])).toMatchObject({
+        status: 2,
+        err: [`error: ${t.code}'s line is moving to another box: nothing was written`],
+      });
+      expect(await t.run(['hold-company', t.code, 'off'])).toMatchObject({
+        status: 0,
+        out: [`${t.code} holds no restore mark`],
+      });
+      expect(await t.everything(t.store)).toEqual(before);
+    });
   },
 );
 
@@ -166,26 +183,56 @@ describe('hold-company: the restore holds a company with the move mark and lets 
     expect(await marked(t)).toBeUndefined();
   });
 
-  it('off on a line with no mark, or with a move of its own, writes nothing', async () => {
+  it.each(['held', 'stopped'] as const)(
+    'over the mark a run cut off left (%s), company-hash reads, on holds afresh, off lifts and copy-company copies',
+    async (form) => {
+      const t = await moving(form);
+      const read = await t.run(['company-hash', t.code]);
+      expect(read.status).toBe(0);
+      expect(read.out).toEqual([
+        expect.stringMatching(new RegExp(`^company ${t.code}: \\d+ records, [0-9a-f]{16}$`)),
+      ]);
+      const copied = await t.run(['copy-company', t.code], undefined, t.toTarget);
+      expect(copied).toMatchObject({ status: 0, err: [] });
+      expect(copied.out.at(-1)).toMatch(/ 0 differ on the target$/);
+      expect(await t.run(['hold-company', t.code, 'on'])).toMatchObject({
+        status: 0,
+        out: [`${t.code} held`],
+      });
+      expect(await marked(t)).toEqual({
+        form: 'copying',
+        to: 'restore',
+        markedAt: Date.UTC(2026, 9, 30, 6, 0, 0),
+      });
+      expect(await t.run(['hold-company', t.code, 'off'])).toMatchObject({
+        status: 0,
+        out: [`${t.code} released`],
+      });
+      expect(await marked(t)).toBeUndefined();
+    },
+  );
+
+  it.each(['held', 'stopped'] as const)('off lifts the mark left (%s) as it is', async (form) => {
+    const t = await moving(form);
+    expect(await t.run(['hold-company', t.code, 'off'])).toMatchObject({
+      status: 0,
+      out: [`${t.code} released`],
+    });
+    expect(await marked(t)).toBeUndefined();
+  });
+
+  it('off on a line with no mark writes nothing', async () => {
     const free = await moving('none');
+    const before = await free.everything(free.store);
     expect(await free.run(['hold-company', free.code, 'off'])).toMatchObject({
       status: 0,
       out: [`${free.code} holds no restore mark`],
     });
-    const moves = await moving('copying');
-    const before = await moves.everything(moves.store);
-    expect(await moves.run(['hold-company', moves.code, 'off'])).toMatchObject({ status: 0 });
-    expect(await moves.everything(moves.store)).toEqual(before);
+    expect(await free.everything(free.store)).toEqual(before);
   });
 
-  it('on refuses a line that is moving, an unknown company and a wrong usage', async () => {
-    const t = await moving('sweeping');
-    const before = await t.everything(t.store);
-    expect(await t.run(['hold-company', t.code, 'on'])).toMatchObject({
-      status: 2,
-      err: [`error: ${t.code}'s line is moving to another box: nothing was written`],
-    });
-    expect(await t.everything(t.store)).toEqual(before);
+  it('on refuses an unknown company and a wrong usage', async () => {
+    const t = await moving('none');
     expect(await t.run(['hold-company', 'nobody-here', 'on'])).toMatchObject({
       status: 2,
       err: ['error: nobody-here is not on this service'],

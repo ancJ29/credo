@@ -381,6 +381,25 @@ describe('the orders list on a phone', () => {
     ]);
   });
 
+  it.each(['wide', 'rows'] as const)(
+    'at %s: a day’s head counts the whole day’s orders, not the page’s',
+    async (width) => {
+      atWidth(width);
+      const many = Array.from({ length: 60 }, (_, n) => ({
+        ...draftToday,
+        id: newFiledId('orders', DEMO_TODAY, demoId(7000 + n)),
+        number: `X-${n}`,
+        urgent: undefined,
+      }));
+      openApp('/orders', { as: LAN, override: (spied) => holdOrders(spied, many) });
+
+      const head = words.orders.dayHead
+        .replace('{{day}}', `${words.orders.dayToday} · ${shownDay(DEMO_TODAY, 'en')}`)
+        .replace('{{count}}', '60');
+      expect(await screen.findByText(head)).toBeTruthy();
+    },
+  );
+
   it('shows who sees no price the payment state of each order, in the payment column, its filter and a phone row, with no total and no sum', async () => {
     const noPrices = (spied: Spied, original: Api) => {
       spied.me.mockResolvedValue({

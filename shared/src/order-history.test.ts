@@ -73,6 +73,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       action: 'delivery.day',
       at: '2026-12-13T09:00:00.000Z',
       by: 'Tuấn',
+      delivery: 'o1',
       day: '2026-12-16',
     });
     expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
@@ -191,6 +192,33 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       'back',
       'delivery.cancel',
     ]);
+  });
+
+  it('a delivery’s line says which delivery it is and whether its own driver did it; an order’s line says neither', () => {
+    const cancel = (over: Partial<ReadEntry>, after: object, action = 'delivery.cancel') =>
+      orderActOf(
+        entry({
+          action,
+          targetId: 'd1',
+          memo: { by: 'Tuấn', before: null, after, outcome: 'saved' },
+          ...over,
+        }),
+      );
+    const driven = { driver: { id: 'p1' } };
+
+    expect(cancel({ actorId: 'employee.p1' }, driven)).toMatchObject({
+      delivery: 'd1',
+      byDriver: true,
+    });
+    const office = cancel({ actorId: 'employee.p2' }, driven);
+    expect(office).toMatchObject({ delivery: 'd1' });
+    expect(office).not.toHaveProperty('byDriver');
+    expect(cancel({ actorId: ROOT_ACTOR }, driven)).not.toHaveProperty('byDriver');
+    expect(cancel({ actorId: 'employee.p1' }, { number: 'GH-1' })).not.toHaveProperty('byDriver');
+    expect(cancel({ targetId: null }, driven)).not.toHaveProperty('delivery');
+    const order = cancel({ actorId: 'employee.p1' }, driven, 'order.cancel');
+    expect(order).not.toHaveProperty('delivery');
+    expect(order).not.toHaveProperty('byDriver');
   });
 
   it('a cancel of an order or a delivery says why, as the record after the act holds it, and one with none says none', () => {

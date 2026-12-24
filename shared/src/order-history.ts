@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROOT_ACTOR, type ReadEntry } from './activity';
+import { personActorId, ROOT_ACTOR, type ReadEntry } from './activity';
 import { daySchema, outsideSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
@@ -44,6 +44,10 @@ export const orderActSchema = z.strictObject({
   action: orderActionSchema,
   at: z.string(),
   by: z.string().nullable(),
+  /** On a delivery's line, which delivery it is: an order holds the lines of every one it had. A back end that does not say names none. */
+  delivery: z.string().optional(),
+  /** On a delivery's line, that its own driver did it. */
+  byDriver: z.literal(true).optional(),
   to: z.string().optional(),
   /** For a delivery's move, the day it was moved to. */
   day: daySchema.optional(),
@@ -123,6 +127,18 @@ const movedTo = (memo: z.infer<typeof memoSchema>) => {
 const givenOf = (memo: z.infer<typeof memoSchema>) => {
   const given = givenSchema.safeParse(memo.after);
   return given.success ? given.data.request : null;
+};
+
+const drivenSchema = z.looseObject({ driver: z.looseObject({ id: z.string() }) });
+
+/** Which delivery an entry of one is about, and whether its own driver, the memo's record's, did it. */
+const deliveryOf = (entry: ReadEntry, memo: z.infer<typeof memoSchema>) => {
+  const after = drivenSchema.safeParse(memo.after);
+  const byDriver = after.success && entry.actorId === personActorId(after.data.driver.id);
+  return {
+    ...(entry.targetId === null ? {} : { delivery: entry.targetId }),
+    ...(byDriver ? { byDriver: true as const } : {}),
+  };
 };
 
 const reasonSchema = z.looseObject({ cancelReason: z.string() });
@@ -217,6 +233,7 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     action: action.data,
     at: entry.createdAt,
     by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+    ...(action.data.startsWith('delivery.') ? deliveryOf(entry, memo) : {}),
     ...(payment === undefined ? {} : { method: payment.method }),
     ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
     ...(outside === undefined ? {} : { outside }),

@@ -16,6 +16,7 @@ import {
   closePaymentOf,
   gapOf,
   handedInSchema,
+  closedDaySchema,
   reconciliationSchema,
   closedDaysCopySchema,
   CLOSED_DAY_KIND,
@@ -177,6 +178,18 @@ describe('the cash handed in', () => {
     expect(gapOf(150_000, 150_000)).toBe(0);
     expect(gapOf(150_000, 130_000)).toBe(-20_000);
     expect(gapOf(150_000, 150_001)).toBe(1);
+  });
+
+  it('keeps the notes a close cancelled, by their ids, and reads a day closed before it did', () => {
+    const record = DEMO_RECONCILIATIONS[0];
+    const id = record.requests[0].id;
+
+    expect(reconciliationSchema.safeParse({ ...record, cancelled: [] }).success).toBe(true);
+    expect(reconciliationSchema.safeParse({ ...record, cancelled: [id] }).success).toBe(true);
+    expect(reconciliationSchema.safeParse({ ...record, cancelled: ['nobody'] }).success).toBe(
+      false,
+    );
+    expect(closedDaySchema.safeParse(record).data).not.toHaveProperty('cancelled');
   });
 
   it('Every amount is an integer of đồng: a record with a fractional amount is refused', () => {

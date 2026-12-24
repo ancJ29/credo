@@ -1,4 +1,4 @@
-import { can, deliveryRoutes, photoAddressRequestSchema, photoDay } from '@credo/shared';
+import { can, deliveryRoutes, photoAddressRequestSchema, vietnamDay } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { conflict, forbidden, HttpError, parse } from '../errors';
 import { actorOf } from '../records/actor';
@@ -62,7 +62,7 @@ export function registerDeliveryPhotoRoutes(
         photoId: body.id,
         env: envName,
         code: codeOf(request),
-        day: photoDay(dateNow()),
+        day: vietnamDay(dateNow()),
         type: body.type,
         bytes: body.bytes,
         by: await actorOf(request),

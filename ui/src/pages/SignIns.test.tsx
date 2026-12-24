@@ -899,6 +899,21 @@ describe('one’s own password', () => {
     expect(device.authId()).toBe(`fake.session.${person('EMP-0001').id}`);
   });
 
+  it('A second press while the first is out sends no second change', async () => {
+    const { api } = openApp('/password', {
+      as: 'EMP-0001',
+      override: (spied) => {
+        spied.changePassword.mockImplementation(() => new Promise(() => {}));
+      },
+    });
+    await typeAll(OLD, NEW);
+    await submit();
+    await submit();
+    await user.type(screen.getByLabelText(words.ownPassword.again), '{Enter}');
+
+    expect(api.changePassword).toHaveBeenCalledOnce();
+  });
+
   it('A wait on the current password is drawn in the same words, and what was typed stays', async () => {
     openApp('/password', {
       as: 'EMP-0001',

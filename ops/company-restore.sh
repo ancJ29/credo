@@ -11,7 +11,8 @@
 # read its count then.) The restored file is removed at the end, whatever the end. The company's activity log
 # keeps every entry and its photos are untouched; its people, passwords, sign-ins and sessions go back to the moment
 # with its records. The company is held for the copy (ridge.ts's hold-company: the line's `copying` mark, which the
-# back end answers 503 to), so no write of its people stops the copy part-way; the hold is lifted at every end.
+# back end answers 503 to), so no write of its people stops the copy part-way; the hold is lifted at every end. Where
+# it cannot be (the connection gone), the WARN line holds the command that restores to the same moment and lifts it.
 #   In order: the code and the moment, no job, a terminal, main and this commit (no connection); the stack and the
 #   tunnel; the box's disk, memory and swap, /health naming a commit of main, and the two fingerprints; what goes
 #   printed and the company's code typed; the restore; the second c-storage and its forward; the copy. Nothing is
@@ -61,8 +62,11 @@ die() {
 }
 
 RESTORED_FILE=''
-# 1 while the company's line carries the restore's hold (ridge.ts's hold-company): its calls are answered 503 meanwhile.
+# 1 while the company's line may carry the restore's hold (ridge.ts's hold-company): its calls are answered 503 meanwhile.
 HELD=0
+# The command that restores to the same moment again, set before the restore: a later run's newest copy holds the
+# company as this run left it, half put back.
+AGAIN=''
 NEIGHBOUR=''
 BEFORE_NEIGHBOUR=''
 # live_cli <ridge_cli arguments...>: a command of the product's own on the live ridge, through the tunnel
@@ -86,7 +90,7 @@ heartbeat() { # <clock time to give up by>
 cleanup_extra() {
   if [ "$HELD" = 1 ]; then
     if live_cli hold-company "$CODE" off >/dev/null; then HELD=0; else
-      echo "WARN $CODE is still held (its line carries a copying mark to the box restore, and every call of the company is answered 503): run ops/company-restore.sh again, or remove the mark by hand, before anyone is told it is back"
+      echo "WARN $CODE is still held (its line carries a copying mark to the box restore, and every call of the company is answered 503): before anyone is told it is back, run: $AGAIN"
     fi
   fi
   if [ -n "$HEARTBEAT_PID" ]; then kill "$HEARTBEAT_PID" 2>/dev/null || true; fi
@@ -168,6 +172,9 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 # The name is known before the restore writes (box_restore names its file from the stamp), so a stop inside it
 # still removes the file.
 RESTORED_FILE=$RECORDS_MOUNT/restored-c$stamp.db
+BACK_AT=$AT
+[ "$BACK_AT" != - ] || BACK_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+AGAIN="ops/company-restore.sh $ENVNAME $CODE --at $BACK_AT"
 got=$(box_restore "$AT" 0 "c$stamp") || die "the restore failed on the box; it touched nothing live"
 [ "$(sed -n 's/^restored=//p' <<<"$got")" = "$RESTORED_FILE" ] || die "the restore named another file than $RESTORED_FILE"
 echo "restored: $RESTORED_FILE"
@@ -180,8 +187,9 @@ curl -fsS -m 5 -o /dev/null "http://127.0.0.1:$RESTORED_PORT/health" || die "the
 ok "the restored file answers on 127.0.0.1:$RESTORED_PORT"
 
 step "the company held, and copied back from the restored file"
-live_cli hold-company "$CODE" on || die "$CODE could not be held (the line above): nothing was changed"
+# Before the call: a mark written whose answer was lost is lifted by the cleanup (off writes nothing where there is none).
 HELD=1
+live_cli hold-company "$CODE" on || die "$CODE could not be held (the line above): no record was written, and a mark, if one was written, is being lifted"
 WRITTEN=1
 copy_ends=$(clock $(($(date +%s) + SERVE_SECONDS)))
 echo "the copy's three whole-company walks over the tunnel may take up to $((SERVE_SECONDS / 60)) minutes (the second c-storage ends by itself then), until $copy_ends; a line follows every 30 seconds"
@@ -192,9 +200,9 @@ FROM_C_STORAGE_URL=http://127.0.0.1:$RESTORED_PORT FROM_INTERNAL_ACCESS_KEY=$INT
   live_cli copy-company "$CODE" | tee "$WORK/copy.out" || rc=$?
 kill "$HEARTBEAT_PID" 2>/dev/null || true
 HEARTBEAT_PID=''
-live_cli hold-company "$CODE" off || die "$CODE could not be released: its line still carries the restore's hold, and every call of the company is answered 503; run this again, which lifts it at its end"
+live_cli hold-company "$CODE" off || die "$CODE could not be released: its line still carries the restore's hold, and every call of the company is answered 503; the end of this run tries once more; to finish the restore, run: $AGAIN"
 HELD=0
-[ "$rc" = 0 ] || die "the copy stopped (the lines above say where; the same run again goes on from the compare)"
+[ "$rc" = 0 ] || die "the copy stopped (the lines above say where); to start it over from the same moment, run: $AGAIN"
 
 step "the verdict"
 # The compare reads the named company and the restored file as equal (the copy's own "after" line, which the copy

@@ -6634,6 +6634,7 @@ describe('the fake Api’s days settled', () => {
         handedIn: 47_380_000,
         difference: -20_000,
         closedBy: { code: 'EMP-0001' },
+        cancelled: [waiting.id],
       },
     });
     // each delivered note's total is recorded as a cash payment on its order, once
@@ -8372,7 +8373,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const fresh = await draftOf(api);
     const freshSent = await api.confirmOrder(fresh.record.id, give('', fresh.v));
     if (freshSent.kind !== 'done') throw new Error('the order was sent');
-    expect(await status(api.recordPayment(fresh.record.id, ask({ day: addDays(TODAY, 1) })))).toBe(
+    expect(await status(api.recordPayment(fresh.record.id, ask({ day: addDays(TODAY, 2) })))).toBe(
       400,
     );
     expect(await status(api.recordPayment(fresh.record.id, ask({ day: addDays(TODAY, -8) })))).toBe(

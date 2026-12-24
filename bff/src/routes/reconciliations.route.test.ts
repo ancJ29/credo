@@ -190,6 +190,7 @@ describe('Rows 4, 11 and 12: the close', () => {
     );
     expect(Number.isInteger(record.toCollect) && Number.isInteger(record.difference)).toBe(true);
     expect(record.closedAt).toBeGreaterThan(0);
+    expect(record.cancelled).toEqual([waiting.request.record.id]);
     expect(await d.listed()).toEqual([record]);
     // the waiting request is cancelled, its order is confirmed with none and offers to send again
     expect((await d.w.requestDoc(waiting.request.record.id)).record.state).toBe('cancelled');
@@ -393,6 +394,8 @@ describe('Rows 4, 11 and 12: the close', () => {
 
     const day = reconciliationSchema.parse(reply.json());
     expect(day.requests).toEqual([]);
+    // cancelled by hand before the close, so the close cancelled none
+    expect(day.cancelled).toEqual([]);
     expect(day).not.toHaveProperty('toCollect');
     expect(day).not.toHaveProperty('handedIn');
     expect(day).not.toHaveProperty('difference');

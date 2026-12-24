@@ -115,17 +115,14 @@ export const PHOTO_MIME_TYPES = Object.keys(PHOTO_EXT) as [PhotoType, ...PhotoTy
 /** An environment's name as `ops/app.sh <env>` gives it (`ridge`), and `local` for a laptop or a walk's stack. */
 export const envNameSchema = z.string().regex(/^[a-z][a-z0-9-]{0,30}$/);
 
-/** The day a time falls on in Vietnam (UTC+7, where every company works): the day a photo is filed under,
- * which a person browsing the bucket names the way the company does. */
-export const photoDay = (now: number) => new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
-
 const photoDaySchema = z.string().refine(dayIsValid, 'a real day');
 
 /**
  * The key of a photo's object on R2: `<env>/<tenant-code>/<type-of-photo>/<date>/<photo-name>.<ext>`.
  * Each part is checked against its own schema (a part that fails is a fault of the back end, thrown before
  * anything is signed), so nothing the phone sends can end up in a key: the code is the company's, the kind a
- * word of `PHOTO_KINDS`, the day the server's, the name the photo's minted id and the extension the type's.
+ * word of `PHOTO_KINDS`, the day the server's in Vietnam (`vietnamDay`, which a person browsing the bucket
+ * reads the way the company does), the name the photo's minted id and the extension the type's.
  */
 export function photoObjectKey(parts: {
   env: string;
