@@ -11,7 +11,7 @@
   margin-top: calc(-1 * var(--mantine-spacing-lg));
 }
 
-/* A group with a preview: the form fills, and the preview stands beside it, sticky, where the page's own column is wide enough for both (45 rem: 280 px, and from 60 rem 300 px); below that it stands above the form, and on a phone it opens from the title row. The column's width is asked, never the window's: an open side menu narrows the column, and the form is never squeezed beside the preview. */
+/* A group with a preview: the form fills, and the preview stands beside it, sticky, where the page's own column is wide enough for both (45 rem: 280 px, and from 60 rem 300 px); below that it stands above the form, and below a window of 1200 it opens from the title row. The column's width is asked, never the window's: an open side menu narrows the column, and the form is never squeezed beside the preview. */
 .frame {
   container-type: inline-size;
 }

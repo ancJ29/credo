@@ -1108,6 +1108,20 @@ describe('Settings, Branding as the B mock draws it', () => {
     });
   });
 
+  it('on a tablet the preview waits behind the header’s act, and the pictures keep their long words', async () => {
+    atWidth('rows');
+    draw(<Settings {...props()} />);
+
+    const act = await screen.findByRole('button', { name: words.preview });
+    expect(document.querySelector('[data-preview]')).toBeNull();
+    expect((await screen.findByRole('button', { name: words.logoChoose })).textContent).toBe(
+      words.pictureChoose,
+    );
+    await userEvent.click(act);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(picture('card').textContent).toContain('Minh Phát');
+  });
+
   it('on a phone with a way back the preview is the title row’s one act, and the saved mark stands under it; on another group no such act is drawn', async () => {
     await onPhone(async () => {
       const head = {

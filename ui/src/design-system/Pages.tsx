@@ -138,7 +138,8 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
-import { ICON_SIZES, TONES, TYPE, WEIGHTS } from './tokens';
+import { ICON_SIZES, PRESS_QUERY, TONES, TYPE, WEIGHTS } from './tokens';
+import { useMatches } from '../useMatches';
 
 /** The day, the request and the photo the phone page's samples hold: no real person's. */
 const DAY = '2026-11-23';
@@ -2249,6 +2250,7 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
   const { t } = useTranslation();
   const words = SAMPLES[useLanguage()];
   const phone = usePhone();
+  const folded = useMatches(null, PRESS_QUERY);
   const [previewOpened, { open: openPreview, close: closePreview }] = useDisclosure(false);
   const formatted = state === 'formatted';
   const [identity, setIdentity] = useState({
@@ -2276,7 +2278,12 @@ function SettingsPage({ state }: { state: 'basics' | 'saved' | 'refused' | 'form
             phone && state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>
           }
           actions={
-            !phone && state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>
+            !phone && (
+              <>
+                {state === 'saved' && <Text role="status">{t('settings.savedMark')}</Text>}
+                {folded && <PreviewAct onOpen={openPreview} />}
+              </>
+            )
           }
         />
         {state === 'refused' && <FormMessage kind="error">{t('settings.saveRefused')}</FormMessage>}
