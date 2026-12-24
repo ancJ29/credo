@@ -32,6 +32,7 @@ export function PricesAsk({
   return (
     <Dialog
       opened
+      sheet
       onClose={onClose}
       title={t('settings.prices.askTitle')}
       problem={failed ? t('settings.prices.askFailed') : undefined}

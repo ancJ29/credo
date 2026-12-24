@@ -41,6 +41,17 @@ describe('the question about prices, asked at the first order', () => {
     );
   });
 
+  it('is a bottom sheet on a phone, and a centred window from 768', async () => {
+    atWidth('phone');
+    const view = openApp('/orders/new', fresh);
+    expect((await question()).closest('.mantine-Drawer-content')).not.toBeNull();
+    view.unmount();
+
+    atWidth('wide');
+    openApp('/orders/new', fresh);
+    expect((await question()).closest('.mantine-Drawer-content')).toBeNull();
+  });
+
   it('is not asked where credo does not open Selling prices to the company: the order’s form comes, prices stay required', async () => {
     openApp('/orders/new', {
       ...fresh,
