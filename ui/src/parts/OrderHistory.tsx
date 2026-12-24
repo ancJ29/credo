@@ -60,7 +60,7 @@ function useLines(page: PageProps) {
     t(`history.order.after.${AFTER[action as keyof typeof AFTER] ?? 'other'}`);
   const known: Record<string, (typeof WORD)[OrderAction] | undefined> = WORD;
   return (acts: OrderAct[]): ActLine[] =>
-    acts.flatMap((act) => {
+    acts.flatMap((act, at) => {
       const word = known[act.action];
       if (word === undefined) return [];
       // The line of a rule that moved the order is for a status the company gave a word: a status that is only
@@ -90,7 +90,13 @@ function useLines(page: PageProps) {
             : act.to !== undefined && act.action === 'order.confirm'
               ? t('history.order.given', { name: act.to })
               : act.to !== undefined && act.action === 'order.send'
-                ? t('history.order.givenAgain', { name: act.to })
+                ? // the lines come newest first: "again" only where an older one gave the order to somebody
+                  t(
+                    acts.slice(at + 1).some((older) => older.to !== undefined)
+                      ? 'history.order.givenAgain'
+                      : 'history.order.given',
+                    { name: act.to },
+                  )
                 : act.day !== undefined && act.action === 'delivery.day'
                   ? t('history.order.moved', { day: shownDay(act.day, language) })
                   : act.urgent !== undefined && act.action === 'order.urgent'

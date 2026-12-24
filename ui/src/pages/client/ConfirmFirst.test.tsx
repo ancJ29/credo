@@ -1,4 +1,9 @@
-import { DEMO_ORDERS, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
+import {
+  DEMO_NEXT_REQUEST_NUMBER,
+  DEMO_ORDERS,
+  DEMO_PRODUCTS,
+  DEMO_TODAY,
+} from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -57,6 +62,10 @@ describe('a company that confirms first, on a phone', () => {
     await user.click(dialog.getByRole('button', { name: words.orders.confirmSubmit }));
     await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // a first give says the note was made, never "again"
+    expect(
+      screen.getByText(words.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)),
+    ).toBeTruthy();
     expect(screen.getAllByText('Đã soạn hàng').length).toBeGreaterThan(0);
     expect(await figures(drawn.api)).toEqual([10, quantity]);
 

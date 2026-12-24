@@ -387,7 +387,7 @@ async function walk(page: Page, language: Language, width: number) {
     .getByRole('button', { name: words.orders.confirmSubmit, exact: true })
     .click();
   await expect(page.getByRole('status')).toContainText(
-    words.orders.done.sent.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
+    words.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER),
   );
   await at('orders-4-confirmed');
 

@@ -185,24 +185,25 @@ describe('the history of an order, on a phone', () => {
     expect(owner.closest('div')?.textContent).toContain(vi.history.byWho);
   });
 
-  it('words each act: changed, given again, either cancel, and a gift with no driver named by the act alone', async () => {
+  it('words each act: changed, given and given again, and either cancel', async () => {
     openApp(at, {
       language: 'vi',
       override: reading([
         act({ id: 'w5', action: 'delivery.cancel' }),
         act({ id: 'w4', action: 'order.cancel' }),
         act({ id: 'w3', action: 'order.send', to: 'Cường' }),
-        act({ id: 'w2', action: 'order.confirm' }),
+        act({ id: 'w2', action: 'order.send', to: 'Bình' }),
         act({ id: 'w1', action: 'order.save' }),
       ]),
     });
     await user.click(await fold());
 
+    // the older line gave the order to nobody before it: a first give reads "given", the next "given again"
     await screen.findByText(vi.history.order.givenAgain.replace('{{name}}', 'Cường'));
+    expect(screen.getByRole('heading', { name: given('Bình') })).toBeTruthy();
     for (const word of [
       vi.history.by.deliveryCancel,
       vi.history.by.orderCancel,
-      vi.history.by.orderConfirm,
       vi.history.by.orderSave,
     ]) {
       expect(screen.getByRole('heading', { name: word })).toBeTruthy();

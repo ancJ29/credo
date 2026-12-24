@@ -1839,7 +1839,7 @@ export const en = {
     done: {
       confirmedAlone: 'Order confirmed. Choose who delivers and the day once the goods are ready.',
       saved: 'Order saved.',
-      confirmed: 'Order confirmed. Delivery note {{number}} created.',
+      given: 'Delivery note {{number}} created.',
       sent: 'Re-dispatched. Delivery note {{number}} created.',
       cancelled: 'Order cancelled.',
       reopened: 'The order is a draft again.',
