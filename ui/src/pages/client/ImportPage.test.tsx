@@ -184,7 +184,7 @@ describe('the import page', () => {
     );
 
     await screen.findByRole('table');
-    expect(screen.getByText(department.name).parentElement!.textContent).toBe(
+    expect(screen.getByText(department.name).parentElement!.parentElement!.textContent).toBe(
       `${department.name} · ${position.name}`,
     );
     expect(screen.getByText(position.name).closest('.mantine-Badge-root')).toBeNull();

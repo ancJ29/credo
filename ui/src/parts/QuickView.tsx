@@ -29,7 +29,7 @@ import { personalLines, personalTextsOf, seesPersonal } from '../sees';
 /** What a quick view's acts ask of the list: the dialog an act opens (the quick view closes first), or the person's page. */
 export type QuickAct = 'edit' | 'password' | 'qr' | 'open';
 
-/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, status, the short name (where it says more than the given name) and code, the acts that may be done (edit, password, QR code), their contact, personal information, own fields and sign-in, and at its foot the full page. */
+/** A person's quick view over the staff list, from the staff copy and with no call of its own: their avatar, name, status, the short name (where it says more than the given name) and code (in the head alone), the acts that may be done (edit, password, QR code), their contact, personal information, own fields and sign-in, and at its foot the full page. */
 export function QuickView({
   page,
   doc,
@@ -75,7 +75,6 @@ export function QuickView({
     {
       title: t('staff.sectionSignIn'),
       fields: [
-        { label: t('person.code'), value: employee.code },
         {
           label: t('staff.password'),
           value: t(doc.signIn.ready ? 'staff.passwordSet' : 'staff.passwordNone'),

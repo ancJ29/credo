@@ -198,7 +198,10 @@ describe('an email on a person', () => {
         }),
     });
     await toSignIn();
-    expect((await screen.findAllByText('EMP-0002')).length).toBeGreaterThan(0);
+    // no email to show: the tab says the password is set, and the code stands in the head alone
+    const tab = within(screen.getByRole('tabpanel'));
+    expect(await tab.findByText(words.staff.passwordSet)).toBeTruthy();
+    expect(tab.queryByText('EMP-0002')).toBeNull();
     expect(screen.queryByText(words.person.signInNotYet)).toBeNull();
     expect(off.api.staffCopy).toHaveBeenCalled();
     off.unmount();
