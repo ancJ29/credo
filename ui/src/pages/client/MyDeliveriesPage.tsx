@@ -9,7 +9,6 @@ import { Loaded } from '../../frame/Loaded';
 import { useCollectWords } from '../../number';
 import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
-import { StatusBadge } from '../../components/atoms/StatusBadge';
 import { NoteMark } from '../../components/atoms/NoteMark';
 import { Tag } from '../../components/atoms/Tag';
 import { Caption } from '../../components/atoms/Caption';
@@ -72,7 +71,7 @@ export function myDeliveriesBack(lists: PageProps['lists']) {
   return query === '' ? '/my-deliveries' : `/my-deliveries?${query}`;
 }
 
-/** The signed-in driver's own requests as tabs by where each stands (each status of the waiting stage, "Đã giao", "Không giao"), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect. */
+/** The signed-in driver's own requests as tabs by where each stands (each status of the waiting stage, "Đã giao", "Không giao"), each tab with its count once every day is read. A waiting tab holds every waiting request of the driver, of any day, in groups by how soon (late, today, tomorrow, later) and is narrowed by "Lọc"; the other two the last seven days, a group a day. Each is a card to open with its number, customer, address and the total to collect, and its day in the groups that hold more than one (late, later). */
 export function MyDeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
   const collectWords = useCollectWords();
@@ -112,7 +111,8 @@ export function MyDeliveriesPage(page: PageProps) {
       ? t('myDeliveries.tabNot')
       : (words.named('request', tab) ?? stateWord(tab));
 
-  const card = (request: DeliveryRequest) => {
+  // `dated`: a row of a group that is not one day's says which day it is for.
+  const card = (request: DeliveryRequest, dated: boolean) => {
     const late = isLate(request, day);
     const address = addressOf(request);
     return (
@@ -132,22 +132,14 @@ export function MyDeliveriesPage(page: PageProps) {
         </span>
         {address !== '' && <span className={classes.address}>{address}</span>}
         <span className={classes.meta}>
-          {request.state === 'waiting' ? (
+          {request.state === 'waiting' && (
             <>
               {late && <NoteMark kind="late" />}
               {isUrgent(request) && <NoteMark kind="urgent" />}
             </>
-          ) : (
-            <StatusBadge
-              status={request.state}
-              word={words.of('request', request)}
-              stepColour={words.colourOf('request', request)}
-              stepIcon={words.iconOf('request', request)}
-              size="sm"
-            />
           )}
           <span className={classes.number}>{request.number}</span>
-          {request.day !== day && (
+          {dated && (
             <span>{`· ${t('myDeliveries.sinceShort', { date: shortDay(request.day) })}`}</span>
           )}
           {request.state === 'waiting' && request.corrected && (
@@ -171,7 +163,7 @@ export function MyDeliveriesPage(page: PageProps) {
       count={t('orders.notesOf', { n: rows.length })}
       late={key === 'late'}
     >
-      {rows.map(card)}
+      {rows.map((one) => card(one, key === 'late' || key === 'later'))}
     </DriverGroup>
   );
 

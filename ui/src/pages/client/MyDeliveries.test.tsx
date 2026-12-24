@@ -267,6 +267,28 @@ describe('My deliveries', () => {
     expect(tab(flowWord('request', 'waiting'), 4)).toBeTruthy();
   });
 
+  it('says no status on a delivered row, which its tab says, and no day where the group is one day’s', async () => {
+    openApp('/my-deliveries?tab=delivered', { as: TUNG });
+    const done = await screen.findAllByTestId('driver-card');
+    for (const card of done) {
+      expect(within(card).queryByText(words.orders.state.delivered)).toBeNull();
+      expect(within(card).queryByText(/^·/)).toBeNull();
+    }
+    document.body.innerHTML = '';
+
+    const tomorrow = {
+      ...waiting,
+      id: newFiledId('deliveries', DEMO_TODAY, demoId(850)),
+      day: addDays(DEMO_TODAY, 1),
+    };
+    openApp('/my-deliveries', {
+      as: TUNG,
+      override: (spied) => holdRequests(spied, [tomorrow]),
+    });
+    await screen.findByText(tomorrow.number);
+    expect(within(cardOf(tomorrow.number)).queryByText(/^·/)).toBeNull();
+  });
+
   it('says on a row of an earlier day from when it is, and puts an urgent note before the others of its group', async () => {
     const make = (n: number, urgent: boolean) => ({
       ...waiting,
@@ -802,9 +824,10 @@ describe('Delivered', () => {
     // the list now holds it among the delivered
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.back }));
     const cards = await cardsOn();
-    expect(cards.every((card) => card.textContent?.includes(words.orders.state.delivered))).toBe(
-      true,
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain(
+      words.orders.state.delivered,
     );
+    expect(cards.map((card) => card.textContent).join()).toContain(waiting.number);
   });
 
   it('A request already delivered opens with its photo and no button', async () => {
