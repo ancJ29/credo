@@ -172,12 +172,10 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-8-conflict': (w) => `alert: ${w.orders.conflict}`,
   'office-orders:orders-9-confirm-failed': (w) => `alert: ${w.orders.stepFailed}`,
   'office-orders:orders-10-no-drivers': (w) => `alert: ${w.orders.noDrivers}`,
-  'office-orders:orders-11-fulfilled': (w) =>
-    `heading: ${w.orders.orderTitle.replace('{{number}}', DELIVERED.order.number)}`,
+  'office-orders:orders-11-fulfilled': () => `heading: ${DELIVERED.order.number}`,
   // the proof is the first tab of a delivered note's page
   'office-orders:orders-12-proof': (w) => `tab: ${w.orders.proofTitle}`,
-  'office-orders:orders-13-moved-price': (w) =>
-    `heading: ${w.orders.orderTitle.replace('{{number}}', DRAFT_YESTERDAY.number)}`,
+  'office-orders:orders-13-moved-price': () => `heading: ${DRAFT_YESTERDAY.number}`,
   'office-orders:orders-14-repriced': (w) => `status: ${w.orders.done.saved}`,
   // jsdom loads no picture, so the browser's error on the lost address, which draws the line
   // `orders.proofMissing`, is held by `DeliveriesPages.test.tsx`; the page's own tab is here
@@ -188,12 +186,10 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   // held absent by the walk's own steps in the browser
   'office-orders:orders-17-products-read': (w) => `heading: ${w.nav.products}`,
   'office-orders:orders-18-product-read': () => `heading: ${DEMO_PRODUCTS.find(hasNote)!.name}`,
-  'office-orders:orders-19-order-read': (w) =>
-    `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
+  'office-orders:orders-19-order-read': () => `heading: ${WAITING.order.number}`,
   'office-orders:orders-20-customers-refused': (w) => `heading: ${w.forbidden.title}`,
   // the panel's title reads as the page's: the screen is the panel, so its heading is the one the walk's scene waits for
-  'office-orders:orders-21-quick-view': (w) =>
-    `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
+  'office-orders:orders-21-quick-view': () => `heading: ${WAITING.order.number}`,
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
   'driver-deliveries:driver-2-request': () => `heading: ${WAITING_OF_DRIVER.number}`,
   // the camera's line says its picture is live, as the steps wait for
