@@ -48,6 +48,7 @@ import {
   byHandOf,
   freeOf,
   withToCollect,
+  pricesOn,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -57,7 +58,7 @@ import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
-import { readPricesRequired } from '../records/config';
+import { readSettingOn } from '../records/config';
 import { readFlow } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
@@ -107,7 +108,7 @@ async function priced(
       : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
         customerOf(storage, body.customerId as string),
     productsOf(storage),
-    readPricesRequired(storage),
+    readSettingOn(storage, pricesOn),
   ]);
   const lines = priceLines(body.lines, products, pricesRequired);
   // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.

@@ -37,13 +37,15 @@ import {
   withReturn,
   freeOf,
   withToCollect,
+  pricesOn,
+  stockOn,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { closedDayOf } from '../records/closed-days';
-import { readPricesRequired, readStockOn } from '../records/config';
+import { readSettingOn } from '../records/config';
 import { actorOf } from '../records/actor';
 import { findFiled, listOf } from '../records/filed';
 import { readFlow } from '../records/flow';
@@ -219,7 +221,7 @@ export function registerOrderStatusRoutes(
       const held = await findFiled(storage, 'orders', id);
       const link = held.record.request;
       const products = (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
-      const pricesRequired = await readPricesRequired(storage);
+      const pricesRequired = await readSettingOn(storage, pricesOn);
       const who = whoOf(request);
       const act = flowAct(
         await readFlow(storage),
@@ -502,10 +504,10 @@ export function registerOrderStatusRoutes(
       const body = parse(returnRequestSchema, request.body);
       const id = filedIdOf(request, 'orders');
       const { storage } = request;
-      const stockOn = await readStockOn(storage);
+      const keeps = await readSettingOn(storage, stockOn);
       const kept = new Set(
         (await readWhole(storage, PRODUCT_LIST)).records
-          .filter(({ record }) => stockKept(stockOn, record))
+          .filter(({ record }) => stockKept(keeps, record))
           .map(({ record }) => record.id),
       );
       const by = await actorOf(request);

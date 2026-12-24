@@ -30,6 +30,7 @@ import {
   saveCustomerRequestSchema,
   type SaveProductRequest,
   saveProductRequestSchema,
+  pricesOn,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -40,7 +41,7 @@ import { newId } from '../ids';
 import { counting, mustHoldCode } from '../records/codes';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
 import { change, type Doc, mustHold, type Whole, type WholeList, saveOver } from '../records/whole';
-import { readPricesRequired } from '../records/config';
+import { readSettingOn } from '../records/config';
 import { registerListCopy } from './copies';
 import { idOf } from './request';
 
@@ -230,7 +231,7 @@ export function registerListRoutes(app: FastifyInstance) {
       async (request) => {
         const entry = entryOf(request);
         const { rows } = parse(importCallSchema, request.body);
-        const pricesRequired = kind.holds ? await readPricesRequired(request.storage) : true;
+        const pricesRequired = kind.holds ? await readSettingOn(request.storage, pricesOn) : true;
         const done = await change(request, kind.list, (list) =>
           added(list, rows, kind.importRow, pricesRequired),
         );
@@ -247,7 +248,7 @@ export function registerListRoutes(app: FastifyInstance) {
       guarded(right(kind.rights.create), { audit: kind.audits.create }),
       async (request) => {
         const entry = entryOf(request);
-        const pricesRequired = kind.holds ? await readPricesRequired(request.storage) : true;
+        const pricesRequired = kind.holds ? await readSettingOn(request.storage, pricesOn) : true;
         const done = await change(request, kind.list, (list) =>
           added(list, [request.body], kind.row, pricesRequired),
         );
@@ -284,7 +285,7 @@ export function registerListRoutes(app: FastifyInstance) {
         if (
           !keepsPrice &&
           kind.holds &&
-          !kind.holds(body, await readPricesRequired(request.storage))
+          !kind.holds(body, await readSettingOn(request.storage, pricesOn))
         ) {
           throw new HttpError(400, 'Bad request');
         }

@@ -10,12 +10,13 @@ import {
   STOCK_NOT_KEPT,
   stockKept,
   type StockFigures,
+  stockOn,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, whoOf } from '../guard';
 import { actorOf } from '../records/actor';
-import { readStockOn } from '../records/config';
+import { readSettingOn } from '../records/config';
 import { PRODUCT_LIST } from '../records/lists';
 import type { TenantStorage } from '../records/records';
 import { recentMoves, STOCK_LIST, stockParts } from '../records/stock';
@@ -78,7 +79,7 @@ export function registerStockRoutes(
     return replyOf(
       request,
       id,
-      stockKept(await readStockOn(storage), product),
+      stockKept(await readSettingOn(storage, stockOn), product),
       await standing(storage, id),
     );
   });
@@ -92,7 +93,7 @@ export function registerStockRoutes(
       const body = parse(countRequestSchema, request.body);
       const { storage } = request;
       const product = await productOf(storage, id);
-      if (!stockKept(await readStockOn(storage), product))
+      if (!stockKept(await readSettingOn(storage, stockOn), product))
         throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
       // The counter is read before the write: a person whose record has gone since the sign-in counts nothing.
       const by = await actorOf(request);
@@ -141,7 +142,7 @@ export function registerStockRoutes(
       const body = parse(receiveRequestSchema, request.body);
       const { storage } = request;
       const product = await productOf(storage, id);
-      if (!stockKept(await readStockOn(storage), product))
+      if (!stockKept(await readSettingOn(storage, stockOn), product))
         throw new HttpError(400, 'Bad request', { details: STOCK_NOT_KEPT });
       const by = await actorOf(request);
       const at = now();
