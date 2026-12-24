@@ -1,16 +1,22 @@
 import {
   addDays,
+  newFiledId,
   recordKeys,
   STOCK_DAYS,
   STOCK_KIND,
   STOCK_MOVE_KIND,
   type Stock,
+  stockAfter,
+  type StockChange,
+  type StockItem,
   type StockMove,
+  type StockStamp,
   storedStockMovesSchema,
   storedStockSchema,
 } from '@credo/shared';
+import { newId } from '../ids';
 import type { TenantStorage } from './records';
-import { readWhole, type WholeList } from './whole';
+import { part, readWhole, type Whole, type WholeList } from './whole';
 
 /** The company's stock figures, one short record a product under the product's id, kept whole
  * (`whole.ts`) in one list, so that a press writes them with its orders in one call. */
@@ -28,6 +34,49 @@ export const stockMovesOf = (day: string): WholeList<StockMove> => ({
   key: (tenantId) => recordKeys.tenant(tenantId).stockMoves(day),
   schema: storedStockMovesSchema,
 });
+
+/**
+ * The two parts of a {@link changeAll} by which a route changes the figures: the company's stock list, and the
+ * change that says why, filed under the stamp's day. `changesOf` is asked at each try of the list as read; it
+ * refuses by throwing, and gives the changes and what the stock part answers. With no change, neither list is
+ * written. `cause` is asked after the parts before these two have run, so it may name what one of them left.
+ */
+export function stockParts<A>(
+  { by, at, day }: StockStamp,
+  cause: () => StockMove['cause'],
+  changesOf: (list: Whole<Stock>) => { changes: StockChange[]; answer: A },
+) {
+  /** What the stock part left, for the part that writes the change. */
+  let items: StockItem[] = [];
+  return [
+    part(STOCK_LIST, (list) => {
+      const { changes, answer } = changesOf(list);
+      const after = stockAfter(
+        list.records.map(({ record }) => record),
+        changes,
+      );
+      items = after.items;
+      return { put: after.stock, answer };
+    }),
+    part(stockMovesOf(day), () => ({
+      put:
+        items.length > 0
+          ? [
+              {
+                id: newFiledId('stockMoves', day, newId()),
+                cause: cause(),
+                by,
+                at,
+                from: null,
+                to: null,
+                items,
+              },
+            ]
+          : [],
+      answer: null,
+    })),
+  ] as const;
+}
 
 /** The changes of the last `STOCK_DAYS` days up to `today`, in the order they landed (the oldest day first, each day's list as it was written): the days' versions are asked
  * in one call (`STOCK_DAYS` is held under `TAGS_PER_CALL`, so the client's cut never splits it), and only the lists that exist (and that this process does not hold at that version) are
