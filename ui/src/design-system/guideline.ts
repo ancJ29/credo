@@ -5163,6 +5163,11 @@ export const GUIDELINE: {
           line: 'The page’s title; none draws no heading (a record’s row starts with its way back).',
         },
         {
+          prop: 'whole',
+          is: 'content',
+          line: 'A piece of the title never broken across two lines (a record’s number); none leaves the title as it is.',
+        },
+        {
           prop: 'level',
           is: 'meaning',
           line: 'The page’s kind: a list’s or a tab page’s title (`list`, the default, the list title’s size) or a form’s or a record’s (`page`, the page title’s size), a way back before it or not.',

@@ -166,8 +166,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-4-confirmed': (w) =>
     `status: ${w.orders.done.given.replace('{{number}}', DEMO_NEXT_REQUEST_NUMBER)}`,
   'office-orders:orders-5-requests': (w) => `heading: ${w.nav.deliveries}`,
-  'office-orders:orders-6-request': (w) =>
-    `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING.number)}`,
+  'office-orders:orders-6-request': () => `heading: ${WAITING.number}`,
   // the order's give again is a button of the status row, at every width
   'office-orders:orders-7-cancelled': (w) => `button: ${w.orders.sendAgain}`,
   'office-orders:orders-8-conflict': (w) => `alert: ${w.orders.conflict}`,
@@ -196,8 +195,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'office-orders:orders-21-quick-view': (w) =>
     `heading: ${w.orders.orderTitle.replace('{{number}}', WAITING.order.number)}`,
   'driver-deliveries:driver-1-today': (w) => `heading: ${w.nav.myDeliveries}`,
-  'driver-deliveries:driver-2-request': (w) =>
-    `heading: ${w.orders.requestTitle.replace('{{number}}', WAITING_OF_DRIVER.number)}`,
+  'driver-deliveries:driver-2-request': () => `heading: ${WAITING_OF_DRIVER.number}`,
   // the camera's line says its picture is live, as the steps wait for
   'driver-deliveries:driver-3-camera': (w) => `status: ${w.camera.live}`,
   // the preview and its buttons exist only once the photo was chosen

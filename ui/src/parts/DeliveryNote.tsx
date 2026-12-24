@@ -84,7 +84,11 @@ export function NoteHead({
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
         <div className={classes.grow}>
-          <TitleRow title={t('orders.requestTitle', { number: request.number })} level="page" />
+          <TitleRow
+            title={t('orders.requestTitle', { number: request.number })}
+            whole={request.number}
+            level="page"
+          />
         </div>
         {loneAct && menu.length === 1 ? (
           <IconAction framed label={menu[0].label} icon={menu[0].icon} onClick={menu[0].onClick} />

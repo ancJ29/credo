@@ -36,3 +36,8 @@
   min-height: var(--credo-press);
   max-width: 100%;
 }
+
+/* A record's number in its title: the title wraps before it, never inside it. */
+.whole {
+  white-space: nowrap;
+}
