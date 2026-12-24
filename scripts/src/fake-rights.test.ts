@@ -8,8 +8,8 @@ const byRight = Object.entries(GUARDS).filter(
 );
 /** The record's lines with their routes as the server writes them. */
 const lines = Object.entries(CALL_RIGHTS).map(
-  ([call, { routes, right }]) =>
-    [call, { routes: routes.map((route) => route.replace(' /', ' /api/')), right }] as const,
+  ([call, { routes, right, sees }]) =>
+    [call, { routes: routes.map((route) => route.replace(' /', ' /api/')), right, sees }] as const,
 );
 
 describe('the fake’s record of who may make each call', () => {
@@ -20,8 +20,11 @@ describe('the fake’s record of who may make each call', () => {
   });
 
   it('asks of each call what the server asks of its routes', () => {
-    for (const [call, { routes, right }] of lines) {
-      for (const route of routes) expect(right, `${call}: ${route}`).toEqual(GUARDS[route]);
+    for (const [call, { routes, right, sees }] of lines) {
+      for (const route of routes) {
+        const asked = sees === undefined ? right : { step: right, sees };
+        expect(asked, `${call}: ${route}`).toEqual(GUARDS[route]);
+      }
     }
   });
 });

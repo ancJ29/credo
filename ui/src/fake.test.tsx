@@ -90,6 +90,7 @@ import {
   staffSetupDocSchema,
   staffSwitchesReplySchema,
   clientFlowReplySchema,
+  pressesDocSchema,
   clientSettingsShownReplySchema,
   DEFAULT_FLOW,
   clientSignInMethodsReplySchema,
@@ -386,6 +387,10 @@ describe('the fake Api', () => {
       clientFlowReplySchema,
       flowSaved.kind === 'saved' ? flowSaved.doc : null,
     );
+    const lists = await api.getPresses();
+    parses('getPresses', pressesDocSchema, lists);
+    const listsSaved = await api.savePresses(lists);
+    parses('savePresses', pressesDocSchema, listsSaved.kind === 'saved' ? listsSaved.doc : null);
     const whole = await api.staffCopy('');
     parses('staffCopy', staffCopySchema, whole);
     parses('staffCopy', staffCopySchema, await api.staffCopy(whole.version));
@@ -864,6 +869,8 @@ describe('the fake Api', () => {
         'saveDocumentSetup',
         'getFlowSetup',
         'saveFlowSetup',
+        'getPresses',
+        'savePresses',
         'checkCopies',
         'staffCopy',
         'addEmployee',

@@ -25,6 +25,7 @@ import {
   DEMO_DELIVERIES,
   DEMO_ORDERS,
   DEMO_OWN_STATUSES,
+  DEMO_PRESSES,
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
   demoId,
@@ -366,6 +367,32 @@ describe('the API client', () => {
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
     expect(headersOf(calls[0]).get('x-auth-id')).toBe('device-0001.operator');
+  });
+
+  it('who presses each step is read and saved on the company’s own route, a 409 a result holding the lists as now, and a refusal an error', async () => {
+    const tag = demoId(98);
+    const none = { presses: {}, version: null };
+    const saved = { presses: DEMO_PRESSES, version: tag };
+    const { calls, api } = fake(
+      json(none),
+      json(saved),
+      json({ error: 'Conflict', current: none }, 409),
+      json({ error: 'Conflict' }, 409),
+      json({}, 400),
+      json({}, 403),
+    );
+    const request = { presses: DEMO_PRESSES, version: null };
+
+    expect(await api.getPresses()).toEqual(none);
+    expect(await api.savePresses(request)).toEqual({ kind: 'saved', doc: saved });
+    expect(await api.savePresses(request)).toEqual({ kind: 'conflict', current: none });
+    await expect(api.savePresses(request)).rejects.toMatchObject({ status: 409 });
+    await expect(api.savePresses(request)).rejects.toMatchObject({ status: 400 });
+    await expect(api.getPresses()).rejects.toMatchObject({ status: 403 });
+    expect(calls.map((call) => [call.init.method, call.path]).slice(0, 2)).toEqual([
+      ['GET', '/api/flow-setup/presses'],
+      ['PUT', '/api/flow-setup/presses'],
+    ]);
   });
 
   it('flow-editor#9: the root’s statuses and rules are read and saved on the company’s own route, a 409 a result holding the config as now, and a refusal an error', async () => {

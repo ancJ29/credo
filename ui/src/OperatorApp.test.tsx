@@ -108,6 +108,8 @@ function setup(
     outsideDelivered: vi.fn(() => Promise.reject(new ApiError(null))),
     markDelivered: vi.fn(() => Promise.reject(new ApiError(null))),
     saveFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
+    getPresses: vi.fn(() => Promise.reject(new ApiError(null))),
+    savePresses: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientSettings: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientPicture: vi.fn(() => Promise.reject(new ApiError(null))),

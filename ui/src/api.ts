@@ -177,6 +177,9 @@ import {
   rootPasswordRoute,
   type SetRootPasswordRequest,
   clientFlowReplySchema,
+  type PressesDoc,
+  pressesDocSchema,
+  type SavePressesRequest,
   clientFlowRoute,
   type ClientFlowReply,
   clientSettingsShownReplySchema,
@@ -390,6 +393,8 @@ export type SaveSettingsShownResult =
  * holds the config as it is now. */
 export type SaveFlowResult =
   { kind: 'saved'; doc: ClientFlowReply } | { kind: 'conflict'; current: ClientFlowReply };
+export type SavePressesResult =
+  { kind: 'saved'; doc: PressesDoc } | { kind: 'conflict'; current: PressesDoc };
 /** A customer or a product as a write left it, with how the write moved its list: what the list's copy
  * here takes. */
 type Written<Doc> = { doc: Doc; copy: CopyMoved };
@@ -1360,6 +1365,25 @@ export function createApi({
       }
       if (!response.ok) throw new ApiError(response.status);
       return { kind: 'saved', doc: await read(response, clientFlowReplySchema) };
+    },
+
+    /** Who presses each step, whole, with their version (`null`: never saved), which the root alone reads. */
+    async getPresses(): Promise<PressesDoc> {
+      const response = await send('GET', ROUTES.flowPresses);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, pressesDocSchema);
+    },
+
+    /** The root's save of the lists over the version read; a version that has moved is a conflict holding the lists now. */
+    async savePresses(request: SavePressesRequest): Promise<SavePressesResult> {
+      const response = await send('PUT', ROUTES.flowPresses, request);
+      if (response.status === 409) {
+        const current = await currentOf(response, pressesDocSchema);
+        if (!current) throw new ApiError(409);
+        return { kind: 'conflict', current };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, pressesDocSchema) };
     },
 
     /** A client's staff setup as credo's operator reads it: the setup and its version as the company is served them, with the working people in each unit as counts. */

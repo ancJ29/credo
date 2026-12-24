@@ -1,4 +1,5 @@
 import type { TenantConfig } from './config';
+import type { Presses } from './presses';
 import { DEMO_PROOFS } from './demo-proofs';
 import type { CustomField, StaffSwitches } from './fields';
 import type { FlowColour, FlowConfig } from './flow-config';
@@ -1483,4 +1484,12 @@ export const OWN_STOCK_STORIES: Record<
         { press: 'cancel-delivery', order: 'confirmed', delivery: 'cancelled', hand: 7, held: 0 },
       ],
     },
+};
+
+/** Who presses, for the company of `?presses`: the warehouse gives and prepares (one of its people left
+ * out of preparing), and nobody is named to cancel, which is the owner's alone. */
+export const DEMO_PRESSES: Presses = {
+  'order/prepared': { departments: [DEPARTMENTS.warehouse], people: [], without: [demoId(104)] },
+  'request/waiting': { departments: [DEPARTMENTS.warehouse], people: [], without: [] },
+  'order/cancelled': { departments: [], people: [], without: [] },
 };

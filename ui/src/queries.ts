@@ -70,6 +70,7 @@ const STALE_AFTER = {
   // read by its own page alone, which puts the saved doc in
   saveDocumentSetup: NOTHING,
   saveFlowSetup: [['list-fields']],
+  savePresses: [['list-fields']],
   // An add or a save answers with the record's doc, which the page puts into the list's copy.
   importCustomers: LIST_CODES,
   importProducts: LIST_CODES,
@@ -173,6 +174,7 @@ const STALE_AFTER = {
   getProductSetup: NOTHING,
   getDocumentSetup: NOTHING,
   getFlowSetup: NOTHING,
+  getPresses: NOTHING,
   checkCopies: NOTHING,
   staffCopy: NOTHING,
   customersCopy: NOTHING,
@@ -238,6 +240,7 @@ const DROPS_COPY: Partial<Record<keyof Api, CopyName>> = {
   saveCustomerSetup: 'list-fields',
   saveProductSetup: 'list-fields',
   saveFlowSetup: 'list-fields',
+  savePresses: 'list-fields',
   importEmployees: 'staff',
   nameStaff: 'staff',
   firstSetup: 'staff',

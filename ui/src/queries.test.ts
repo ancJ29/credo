@@ -41,6 +41,7 @@ describe('a write marks the reads it changes stale', () => {
       saveCustomerSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveProductSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveFlowSetup: vi.fn(() => Promise.resolve({ kind: 'saved' })),
+      savePresses: vi.fn(() => Promise.resolve({ kind: 'saved' })),
       saveCustomer: vi.fn(() => Promise.resolve('saved')),
       me: vi.fn(() => Promise.resolve('me')),
     } as unknown as Api;
@@ -86,6 +87,13 @@ describe('a write marks the reads it changes stale', () => {
   it('flow-editor#9: the statuses and rules saved empty the same copy, which carries them, and no list’s', async () => {
     const { client, api } = held();
     expect(await api.saveFlowSetup({} as never)).toEqual({ kind: 'saved' });
+    await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
+    expect(client.getQueryData(['orders', 1])).toEqual([2]);
+  });
+
+  it('Who presses each step saved empties the copy of the lists’ fields, which carries the lists', async () => {
+    const { client, api } = held();
+    expect(await api.savePresses({} as never)).toEqual({ kind: 'saved' });
     await waitFor(() => expect(client.getQueryData(['list-fields'])).toBeUndefined());
     expect(client.getQueryData(['orders', 1])).toEqual([2]);
   });

@@ -7,7 +7,13 @@ export type CallRight = 'root' | PermissionId | readonly PermissionId[];
 
 /** A call of the app that the server guards by a right: the routes it asks (the server's, without the
  * prefix `api.ts` alone writes), and who may. */
-export type CallGuard = { routes: readonly string[]; right: CallRight };
+export type CallGuard = {
+  routes: readonly string[];
+  right: CallRight;
+  /** A step's press: where the company has a list, whoever holds this is let past too, and the list is asked
+   * once the call says which step. */
+  sees?: PermissionId;
+};
 
 /** The calls the fake refuses as the server does, one line a call, read at the head of its `call`.
  * `scripts/src/fake-rights.test.ts` holds each line to `bff/tests/guards.ts`' `GUARDS`, and each
@@ -23,6 +29,8 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   saveDocumentSetup: { routes: ['PUT /order-setup', 'PUT /delivery-setup'], right: 'root' },
   getFlowSetup: { routes: ['GET /flow-setup'], right: 'root' },
   saveFlowSetup: { routes: ['PUT /flow-setup'], right: 'root' },
+  getPresses: { routes: ['GET /flow-setup/presses'], right: 'root' },
+  savePresses: { routes: ['PUT /flow-setup/presses'], right: 'root' },
   importEmployees: { routes: ['POST /employees/import'], right: 'root' },
   firstSetup: { routes: ['POST /first-setup'], right: 'root' },
   quietFirstSetup: { routes: ['POST /first-setup/quiet'], right: 'root' },
@@ -61,18 +69,46 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   seenOrder: { routes: ['POST /orders/:id/seen'], right: 'orders.canView' },
   orderHistory: { routes: ['GET /orders/:id/history'], right: 'orders.canView' },
   saveOrder: { routes: ['PUT /orders/:id'], right: 'orders.canEdit' },
-  confirmOrder: { routes: ['POST /orders/:id/confirm'], right: 'orders.canEdit' },
-  sendOrder: { routes: ['POST /orders/:id/send'], right: 'orders.canEdit' },
-  reopenOrder: { routes: ['POST /orders/:id/reopen'], right: 'orders.canEdit' },
+  confirmOrder: {
+    routes: ['POST /orders/:id/confirm'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
+  sendOrder: { routes: ['POST /orders/:id/send'], right: 'orders.canEdit', sees: 'orders.canView' },
+  reopenOrder: {
+    routes: ['POST /orders/:id/reopen'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
   markOrderUrgent: { routes: ['POST /orders/:id/urgent'], right: 'orders.canEdit' },
-  sendOrderOutside: { routes: ['POST /orders/:id/outside'], right: 'orders.canEdit' },
-  outsideDelivered: { routes: ['POST /orders/:id/outside-done'], right: 'orders.canEdit' },
-  markDelivered: { routes: ['POST /orders/:id/delivered'], right: 'orders.canEdit' },
-  moveOrderStatus: { routes: ['POST /orders/:id/status'], right: 'orders.canEdit' },
+  sendOrderOutside: {
+    routes: ['POST /orders/:id/outside'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
+  outsideDelivered: {
+    routes: ['POST /orders/:id/outside-done'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
+  markDelivered: {
+    routes: ['POST /orders/:id/delivered'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
+  moveOrderStatus: {
+    routes: ['POST /orders/:id/status'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
   correctOrder: { routes: ['PUT /orders/:id/correct'], right: 'orders.canEdit' },
   returnOrder: { routes: ['POST /orders/:id/return'], right: 'orders.canEdit' },
   moveDelivery: { routes: ['POST /deliveries/:id/day'], right: 'orders.canEdit' },
-  cancelOrder: { routes: ['POST /orders/:id/cancel'], right: 'orders.canDelete' },
+  cancelOrder: {
+    routes: ['POST /orders/:id/cancel'],
+    right: 'orders.canDelete',
+    sees: 'orders.canView',
+  },
   recordPayment: { routes: ['POST /orders/:id/payments'], right: 'payments.canEdit' },
   cancelPayment: {
     routes: ['POST /orders/:id/payments/:paymentId/cancel'],
@@ -85,7 +121,11 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
     routes: ['POST /deliveries/:id/photo-address'],
     right: 'deliveries.canDeliver',
   },
-  cancelDelivery: { routes: ['POST /deliveries/:id/cancel'], right: 'deliveries.canDelete' },
+  cancelDelivery: {
+    routes: ['POST /deliveries/:id/cancel'],
+    right: 'deliveries.canDelete',
+    sees: 'deliveries.canView',
+  },
   closeDay: {
     routes: ['POST /reconciliations/:day/:driverId/close'],
     right: 'deliveries.canEdit',
@@ -93,6 +133,7 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   moveDeliveryStatus: {
     routes: ['POST /deliveries/:id/status'],
     right: ['deliveries.canDeliver', 'deliveries.canEdit'],
+    sees: 'deliveries.canView',
   },
   getDeliveryPhoto: {
     routes: ['GET /deliveries/:id/photo'],
