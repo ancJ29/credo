@@ -325,6 +325,7 @@ describe('ActionButton', () => {
       'actColour:content',
       'actIcon:meaning',
       'opens:meaning',
+      'expanded:meaning',
     ]);
   });
 

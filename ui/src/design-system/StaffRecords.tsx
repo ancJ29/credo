@@ -375,11 +375,15 @@ function ButtonPopoverSample({ name }: { name: string }) {
     <Box mih={name === 'A drop-down inside' ? 240 : 120} w={420} maw="100%">
       <Group justify="flex-end">
         <ButtonPopover
-          button={
-            <ActionButton meaning="other" icon={<IconPlus size={ICON_SIZES.button} />}>
+          button={(opened) => (
+            <ActionButton
+              meaning="other"
+              expanded={opened}
+              icon={<IconPlus size={ICON_SIZES.button} />}
+            >
               {t('staff.filterMore')}
             </ActionButton>
-          }
+          )}
         >
           {name === 'A choice that closes it' ? (
             (close) => (

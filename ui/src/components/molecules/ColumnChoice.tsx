@@ -28,15 +28,16 @@ export function ColumnChoice({
 }) {
   return (
     <ButtonPopover
-      button={
+      button={(opened) => (
         <ActionButton
           meaning="other"
+          expanded={opened}
           icon={<IconColumns3 size={ICON_SIZES.button} />}
           label={words.name}
         >
           {words.button}
         </ActionButton>
-      }
+      )}
     >
       <ScrollArea.Autosize mah={360} type="auto">
         <Stack gap="md">

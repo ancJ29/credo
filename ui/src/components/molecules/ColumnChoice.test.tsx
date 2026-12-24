@@ -26,8 +26,10 @@ describe('ColumnChoice', () => {
 
     expect(opener().textContent).toBe(words.button);
     expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(opener().getAttribute('aria-expanded')).toBe('false');
     await user.click(opener());
     const popover = await screen.findByRole('dialog');
+    expect(opener().getAttribute('aria-expanded')).toBe('true');
     expect(within(popover).getAllByRole('checkbox')).toHaveLength(3);
   });
 

@@ -134,9 +134,11 @@ describe('FilterBar', () => {
     atWidth('rows');
     bar(filters());
     const more = screen.getByRole('button', { name: 'More' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
 
     await user.click(more);
     await screen.findByRole('dialog');
+    expect(more.getAttribute('aria-expanded')).toBe('true');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(more);

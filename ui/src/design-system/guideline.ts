@@ -860,6 +860,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'That its press opens a dialog, which a screen reader is told (a quiet act that opens a sheet); a status’s own look does not take it.',
         },
+        {
+          prop: 'expanded',
+          is: 'meaning',
+          line: 'Whether what its press opens (a popover) is open now, which a screen reader is told; none says nothing.',
+        },
       ],
       decides: [
         {
@@ -3592,7 +3597,7 @@ export const GUIDELINE: {
         {
           prop: 'button',
           is: 'content',
-          line: 'The one button that opens it, with its badge where it has one; the part takes its press.',
+          line: 'Draws the one button that opens it, with its badge where it has one, given whether the popover is open, which the button says to a screen reader; the part takes its press.',
         },
         {
           prop: 'children',
