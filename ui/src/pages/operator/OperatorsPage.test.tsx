@@ -98,6 +98,24 @@ describe('the operators of the console', () => {
     expect(screen.queryByText(new RegExp(`${words.team.colPasskeys}: \\d`))).toBeNull();
   });
 
+  it('lets a part too long for a phone’s row wrap, a long name’s, and keeps the others whole', async () => {
+    atWidth('phone');
+    const by = 'Nguyễn Thị Minh Khai Phương';
+    open({
+      override: (spied, original) => {
+        spied.listOperators.mockImplementation(async () =>
+          (await original.listOperators()).map((one) =>
+            one.addedBy === null ? one : { ...one, addedBy: by },
+          ),
+        );
+      },
+    });
+
+    const [line] = await screen.findAllByText(new RegExp(by));
+    expect(line?.textContent).toContain(`Added by ${by}`);
+    expect(line?.textContent).toContain(`${words.team.colPasskeys}:\u00a0`);
+  });
+
   it('says it in Vietnamese, the days as the day first', async () => {
     open({ language: 'vi' });
 
