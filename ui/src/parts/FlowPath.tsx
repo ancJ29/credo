@@ -310,7 +310,7 @@ export function FlowPath({
                   stepColour={stepColour(kinds, config, kind, step.key)}
                   stepIcon={statusIcon(config, kind, step.key)}
                 />
-                {(keys || fill !== undefined) && (
+                {keys && (
                   <Text span {...TYPE.caption} style={TOKENS.codeFace}>
                     {step.key}
                   </Text>

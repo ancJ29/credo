@@ -365,7 +365,7 @@ describe('Settings › Statuses and rules', () => {
           name: vi.flow.edit.colourOf.replace('{{name}}', 'Chờ giao'),
         }),
       ).findByRole('button', {
-        name: /\(hue-4\)$/,
+        name: 'Hồng',
       }),
     );
     await user.click(screen.getByRole('button', { name: vi.settings.save }));
@@ -457,7 +457,7 @@ describe('Settings › Statuses and rules', () => {
     await user.click((await screen.findAllByRole('button', { name }))[1]);
     await user.click(
       await within(await screen.findByRole('group', { name })).findByRole('button', {
-        name: /\(warning\)$/,
+        name: 'Hổ phách',
       }),
     );
     await user.click(screen.getByRole('button', { name: vi.settings.save }));

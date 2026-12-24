@@ -62,6 +62,7 @@ function Page({
         stored={start.config}
         departments={departments}
         stockKept={stockKept}
+        keys
       />
       <output data-testid="sent">{JSON.stringify(sent(FLOW_KINDS, draft))}</output>
     </>

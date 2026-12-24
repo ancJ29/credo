@@ -472,6 +472,7 @@ export function FlowEditor({
   stored = DEFAULT_FLOW,
   departments = [],
   stockKept = true,
+  keys,
 }: {
   draft: FlowDraft;
   onChange: (next: FlowDraft) => void;
@@ -490,6 +491,8 @@ export function FlowEditor({
   departments?: readonly TurnDepartment[];
   /** Whether the company keeps stock: where it does not, no tick keeps goods and no status says where they are; what the draft holds of them is kept as it is. */
   stockKept?: boolean;
+  /** Each status's key and each colour's code name, for the one who writes the file (the console). */
+  keys?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -598,6 +601,7 @@ export function FlowEditor({
             kind={kind}
             config={stockKept ? config : withoutGoods(config)}
             name={nameOf}
+            keys={keys}
             departments={departments}
             fill={{
               head: (
@@ -691,6 +695,7 @@ export function FlowEditor({
               ),
               picker: (step) => (
                 <ColourPicker
+                  keys={keys}
                   value={stepColour(FLOW_KINDS, config, kind, step.key)}
                   name={nameOf(kind, step.key)}
                   onChange={(colour) => {
