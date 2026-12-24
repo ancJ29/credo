@@ -2346,7 +2346,7 @@ export const ENTRIES: Entry[] = [
     description:
       'The app’s one password box: what is typed is hidden until its eye is pressed, and the eye is named in the person’s language, “Show password”. Mantine’s `PasswordInput` is imported nowhere else, the theme aside.',
     props:
-      'label: string · description?: string · error?: string · leftSection?: ReactNode · size?: \'md\' · withAsterisk?: boolean · and the input’s own value, defaultValue, onChange, placeholder, autoComplete, required, disabled, readOnly',
+      'label: string · description?: string · error?: string · leftSection?: ReactNode · door?: boolean · withAsterisk?: boolean · and the input’s own value, defaultValue, onChange, placeholder, autoComplete, required, disabled, readOnly',
     useWhen: ['Any box a secret is typed in: a sign-in’s password, a new one and its second typing.'],
     dontUseWhen: ['A code or a name that is not secret: use a text field.'],
     instead: 'PhoneInput',

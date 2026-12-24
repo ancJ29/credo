@@ -134,7 +134,7 @@ export function SignIn({
                 onChange={(event) => setUsername(event.currentTarget.value)}
               />
               <PasswordBox
-                size="md"
+                door
                 label={t('auth.password')}
                 placeholder={t('auth.passwordPlaceholder')}
                 leftSection={<IconLock size={18} />}

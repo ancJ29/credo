@@ -7,13 +7,14 @@ export function PasswordBox({
   label,
   description,
   leftSection,
-  size,
+  door,
   ...input
 }: {
   label: string;
   description?: string;
   leftSection?: ReactNode;
-  size?: 'md';
+  /** That the box stands on a door's card, a step taller, as the door's other boxes do. */
+  door?: boolean;
 } & Pick<
   ComponentPropsWithoutRef<'input'>,
   | 'value'
@@ -35,7 +36,7 @@ export function PasswordBox({
       label={label}
       description={description}
       leftSection={leftSection}
-      size={size}
+      size={door ? 'md' : undefined}
       visibilityToggleButtonProps={{ 'aria-label': t('auth.showPassword') }}
     />
   );

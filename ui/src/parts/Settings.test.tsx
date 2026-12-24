@@ -982,16 +982,26 @@ describe('Settings, Branding on a phone folds its three sections', () => {
 
       const identity = await screen.findByRole('button', { name: words.identity });
       expect(identity.getAttribute('aria-expanded')).toBe('false');
-      expect(identity.textContent).toContain(`${config.name} · ${config.colour}`);
+      expect(identity.textContent).toBe(`${words.identity}${config.name}`);
       const pictures = screen.getByRole('button', { name: words.pictures });
       expect(pictures.getAttribute('aria-expanded')).toBe('false');
-      expect(pictures.textContent).toContain('1 of 4 images uploaded');
+      expect(pictures.textContent).toContain('Pictures uploaded: 1');
       const frame = screen.getByRole('button', { name: words.frame });
       expect(frame.getAttribute('aria-expanded')).toBe('false');
-      expect(frame.textContent).toContain(`Color ${config.colour} · 0 of 3 options on`);
+      // A colour that is none of the palettes is said by its code.
+      expect(frame.textContent).toContain(`Color ${config.colour} · options on: 0`);
 
       await userEvent.click(identity);
       expect(await screen.findByLabelText(new RegExp(words.name))).toBeTruthy();
+    });
+  });
+
+  it('says a palette’s colour by its name in the colour’s grey line', async () => {
+    await onPhone(async () => {
+      draw(<Settings {...props({ config: { ...config, colour: '#3e618c' } })} />);
+
+      const frame = await screen.findByRole('button', { name: words.frame });
+      expect(frame.textContent).toContain(`Color ${words.palettes.steel} · options on: 0`);
     });
   });
 
