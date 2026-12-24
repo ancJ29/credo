@@ -691,7 +691,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
       await expect(title(words.import.title)).toBeVisible();
       await expect(page.getByText(words.import.pcOnly)).toBeVisible();
       await expect(
-        page.getByTestId('pc-only-note').getByRole('link', { name: words.staff.title, exact: true }),
+        page
+          .getByTestId('pc-only-note')
+          .getByRole('link', { name: words.staff.title, exact: true }),
       ).toBeVisible();
     } else {
       await expect(title(words.import.title)).toBeVisible();
@@ -870,7 +872,9 @@ async function walk(page: Page, language: Language, width: number, half: Half) {
     page.getByRole('heading', { level: 3, name: words.fields.personalCard }),
   ).toHaveCount(0);
   // the data set's person's own number, twice at every width: in the head's line and the contacts card, or on a phone in the folded contacts head and in the section under it
-  await expect(page.getByText(phoneShown(String(tung.extra.phone)), { exact: true })).toHaveCount(2);
+  await expect(page.getByText(phoneShown(String(tung.extra.phone)), { exact: true })).toHaveCount(
+    2,
+  );
   await at('staff-35-no-personal');
 
   // 36. A new code already taken: the data set's EMP-0003, refused at its field with its holder named.

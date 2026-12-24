@@ -109,7 +109,7 @@ describe('RecordActs keeping its place', () => {
       (one) => one.style.visibility === 'hidden',
     );
     expect(kept).toHaveLength(2);
-    expect(kept[0]!.textContent).toBe('QR code');
-    expect(kept[0]!.style.display).toBe('contents');
+    expect(kept[0].textContent).toBe('QR code');
+    expect(kept[0].style.display).toBe('contents');
   });
 });
