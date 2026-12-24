@@ -111,7 +111,7 @@ Running it again adds only what is missing. To see what it would add without add
 | `up` refuses | The terminal: it names what is in the way. Nothing was started |
 | `up` says "did not come up", the first time or after `down` | The terminal only: it says why, with the end of the failing part's log when a part ended by itself. The folder is then removed, logs included |
 | `up` says "the new build failed" | The terminal: it says why. The copy and its data are left as they were |
-| `up` says "did not come up" after `stop`, a crash or a restart | The terminal, then the keeper's own log. The data is kept. If the newer code cannot read it, `down` then `up` makes the data new |
+| `up` says "did not come up" after `stop`, a crash or a restart | The terminal, then the keeper's own log. The data is kept. If newer code wrote it, run `up` from the worktree that last ran it. Only if that cannot be done: `down`, which deletes every company, then `up` |
 | The address does not open | `pnpm local status`, then the keeper's own log |
 | The screens open, but nothing loads or signs in | `pnpm local status`, then the log of the part marked `DOWN` |
 | One action fails, the rest works | The server's log, its last lines; then the storage's log at the same time |
@@ -144,6 +144,7 @@ You will see up to five long lines, the newest last; the words after `"msg"` say
 - **`up` after `stop` can take minutes.** It builds the storage and the screens again unless it can tell the code is the same: the same worktree, at the same commit, with nothing uncommitted. With uncommitted changes, even a new file, it builds every time.
 - **The local photo store does not survive `stop`.** Delivery photos are held in memory: the deliveries stay, their photos do not.
 - **After a crash, `up` may refuse because a part is still running or a port is taken.** It names which. Run `pnpm local stop`, then `pnpm local up`: the data is kept. When everything is gone, as after a restart of the Mac, `up` alone brings it back.
+- **One `up` at a time.** While one is building or starting, a second `up`, a `stop` or a `down` is refused and names its process; Ctrl-C in its terminal ends it.
 - **A part that dies is not started again.** `pnpm local status` shows it as `DOWN`; run `stop`, then `up`.
 - **A shop starts with the password `up` prints, and no start sets it again.** If you changed it and lost it, set the root's password anew on the company's page in the console.
 - **A copy starts empty.** With no `local-companies.json` it holds the operators and no company; a filled company to look at is `DEMO_FILL=around-today pnpm stack`.

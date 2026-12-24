@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { existsSync, rmSync } from 'node:fs';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { newId } from '@credo/bff/ids';
 import { createActivityClient, passwordIsValid, recordKeys } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
@@ -80,6 +81,11 @@ const lines = () => {
   };
 };
 
+const KEEP_LINE = (folder: string) =>
+  `its data is kept. To keep every company, run pnpm local up from the worktree that last ran it${folder}: older code cannot read what newer code wrote`;
+const DELETE_LINE =
+  'only if that cannot be done: pnpm local down, which deletes every company on this copy, your shops included; pnpm local up then makes a new one';
+
 /** The code the command runs from, as git would read it. */
 const CODE = { worktree: '/x/main', commit: 'c1', clean: true };
 
@@ -114,6 +120,7 @@ const baseIo = (said: ReturnType<typeof lines>, over: Partial<LocalIo> = {}): Lo
   stopped: Promise.resolve(),
   watchUi: () => Promise.reject(new Error('not watched here')),
   interrupted: () => Promise.resolve(),
+  beforeSignalEnds: () => () => undefined,
   ...over,
 });
 
@@ -1349,10 +1356,11 @@ describe('local up', () => {
     expect(await runLocal(['up'], baseIo(said))).toBe(2);
     expect(said.err).toEqual([
       `the environment was not stopped, and its data is not whole: ${join(paths.data, 'records.db')} is missing`,
-      'nothing was changed; pnpm local down deletes what is left, and pnpm local up then makes a new one',
+      'nothing was changed; pnpm local down deletes every company on this copy, your shops included, with what is left of the data, and pnpm local up then makes a new one',
     ]);
     expect(await readHandle()).toEqual(before);
     expect((await stat(join(paths.build, 'c-storage'))).isFile()).toBe(true);
+    expect(existsSync(paths.lock)).toBe(false);
   });
 
   it('changes nothing when the processes cannot be listed, or the handle cannot be trusted', async () => {
@@ -1517,7 +1525,9 @@ describe('local up', () => {
     expect(said.err[1]).toContain(
       `the keeper (pid ${dead.child.pid}) did not end in 0.15 s and is left running`,
     );
-    expect(said.err[1]).toContain(`kill ${dead.child.pid}, then run pnpm local down`);
+    expect(said.err[1]).toContain(
+      `kill ${dead.child.pid}, then run pnpm local down, which deletes this new copy`,
+    );
     expect((await stat(paths.dir)).isDirectory()).toBe(true);
   });
 
@@ -1649,9 +1659,209 @@ describe('local up', () => {
     expect(status).toBe(1);
     expect(await readFile(join(paths.data, 'records.db'), 'utf8')).toBe('my rows');
     expect(((await readHandle()) as Handle).stopped).toEqual({ at: '09:00' });
-    expect(said.err[1]).toBe(
-      'its data is kept; if this code cannot read it, run pnpm local down, then pnpm local up, which makes the data new',
+    // the way that keeps everything first, the one that deletes after it
+    expect(said.err.slice(1)).toEqual([KEEP_LINE(''), DELETE_LINE]);
+  });
+
+  /** A keeper that dies before it listens. */
+  const dying = () =>
+    startProcess(process.execPath, ['-e', 'process.exit(3)'], {
+      env: {},
+      logFile: paths.keeperLog,
+    });
+
+  it('after a failed resume, names the folder whose code ran the data last, and keeps naming it', async () => {
+    await left();
+    const older = { ...CODE, worktree: '/x/older' };
+    for (const attempt of [1, 2]) {
+      const said = lines();
+      buildNew.mockClear();
+
+      expect(
+        await runLocal(['up'], baseIo(said, { build: buildNew, code: () => older, keeper: dying })),
+      ).toBe(1);
+
+      expect(said.err.slice(1), `attempt ${attempt}`).toEqual([
+        KEEP_LINE(' (/x/main)'),
+        DELETE_LINE,
+      ]);
+      // the builds never ran the data, so the next `up` makes them again
+      expect(buildNew).toHaveBeenCalledOnce();
+      expect(await note()).toEqual({ ...CODE, clean: false });
+    }
+  });
+
+  it('names no folder after a failed resume when no note says which, and leaves none behind', async () => {
+    await left();
+    await rm(join(paths.build, 'built-from.json'));
+    const said = lines();
+
+    expect(await runLocal(['up'], baseIo(said, { build: buildNew, keeper: dying }))).toBe(1);
+
+    expect(said.err.slice(1)).toEqual([KEEP_LINE(''), DELETE_LINE]);
+    await expect(note()).rejects.toThrow('ENOENT');
+  });
+
+  /** A lock as an `up` of process `pid` leaves it. */
+  const lockOf = async (pid: number) => {
+    await mkdir(paths.lock);
+    await writeFile(join(paths.lock, String(pid)), '');
+  };
+  const runningUp = (pid: number) => [
+    `a pnpm local up is running (pid ${pid}): nothing was changed`,
+    `wait for it, or end it with Ctrl-C in its terminal; if pid ${pid} is no pnpm local up, remove ${paths.lock}`,
+  ];
+  /** The lock's own leftovers beside it: none may stay. */
+  const locks = async () => (await readdir(root)).filter((name) => name.includes('.lock'));
+
+  /** An `up` held inside its build: what it has built so far stands until `fail` is called. */
+  async function building(over: Partial<LocalIo> = {}) {
+    await left();
+    let fail!: () => void;
+    let cleanup: (() => void) | undefined;
+    const forget = vi.fn();
+    const run = runLocal(
+      ['up'],
+      baseIo(lines(), {
+        code: () => ({ ...CODE, commit: 'c2' }),
+        beforeSignalEnds: (given) => {
+          cleanup = given;
+          return forget;
+        },
+        build: async (dir) => {
+          await mkdir(dir, { recursive: true });
+          await writeFile(join(dir, 'c-storage'), 'half a build');
+          await new Promise<void>((_, reject) => (fail = () => reject(new Error('no go'))));
+          throw new Error('unreached');
+        },
+        ...over,
+      }),
     );
+    await vi.waitFor(() => expect(fail).toBeDefined());
+    return { run, fail, forget, signal: () => cleanup!() };
+  }
+
+  it('refuses a second up while one builds, and leaves the first one’s build and lock as they are', async () => {
+    const first = await building();
+    const said = lines();
+    const build = vi.fn(() => Promise.reject(new Error('must not build')));
+
+    expect(await runLocal(['up'], baseIo(said, { build }))).toBe(2);
+
+    expect(said.out).toEqual([]);
+    expect(said.err).toEqual(runningUp(process.pid));
+    expect(build).not.toHaveBeenCalled();
+    expect(await readFile(join(`${paths.build}.next`, 'c-storage'), 'utf8')).toBe('half a build');
+    expect(await locks()).toEqual([basename(paths.lock)]);
+    first.fail();
+    expect(await first.run).toBe(1);
+    expect(first.forget).toHaveBeenCalledOnce();
+    expect(await locks()).toEqual([]);
+  });
+
+  it.each(['stop', 'down'])('refuses %s while an up runs, and changes nothing', async (verb) => {
+    const first = await building();
+    const said = lines();
+    const before = await readHandle();
+
+    expect(await runLocal([verb], baseIo(said))).toBe(2);
+
+    expect(said.out).toEqual([]);
+    expect(said.err).toEqual(runningUp(process.pid));
+    expect(await readHandle()).toEqual(before);
+    expect(await records()).toBe('my rows');
+    first.fail();
+    await first.run;
+  });
+
+  it('gives the lock back when a signal ends it', async () => {
+    const first = await building();
+    expect(await locks()).toEqual([basename(paths.lock)]);
+
+    first.signal();
+
+    expect(await locks()).toEqual([]);
+    first.fail();
+    await first.run;
+  });
+
+  it('never removes a lock another has taken since', async () => {
+    const first = await building();
+    await rm(paths.lock, { recursive: true });
+    await lockOf(4242);
+
+    first.fail();
+    await first.run;
+
+    expect(await readdir(paths.lock)).toEqual(['4242']);
+  });
+
+  it('gives the lock back after a success, a failed start and an error thrown', async () => {
+    await left();
+    expect((await upAgain(lines())).status).toBe(0);
+    expect(await locks()).toEqual([]);
+
+    await rm(paths.dir, { recursive: true });
+    await left();
+    expect(await runLocal(['up'], baseIo(lines(), { keeper: dying }))).toBe(1);
+    expect(await locks()).toEqual([]);
+
+    const code = () => {
+      throw new Error('no git');
+    };
+    await expect(runLocal(['up'], baseIo(lines(), { code }))).rejects.toThrow('no git');
+    expect(await locks()).toEqual([]);
+  });
+
+  it('takes over the lock of an up whose process is gone, saying so in one line', async () => {
+    await left();
+    await lockOf(4242);
+    const said = lines();
+
+    expect((await upAgain(said, { alive: (pid) => pid !== 4242 })).status).toBe(0);
+
+    expect(said.out[0]).toBe('the lock of a pnpm local up that is gone (pid 4242) is taken over');
+    expect(said.out[1]).toContain('resuming the stopped environment');
+    expect(await locks()).toEqual([]);
+  });
+
+  it('says nothing of a takeover another made first', async () => {
+    await left();
+    await lockOf(4242);
+    const said = lines();
+    const alive = () => {
+      rmSync(join(paths.lock, '4242'));
+      return false;
+    };
+
+    expect((await upAgain(said, { alive })).status).toBe(0);
+    expect(said.out.join('\n')).not.toContain('taken over');
+  });
+
+  it('takes an empty lock folder as nobody’s', async () => {
+    await left();
+    await mkdir(paths.lock);
+    const said = lines();
+
+    expect((await upAgain(said)).status).toBe(0);
+    expect(said.err).toEqual([]);
+    expect(await locks()).toEqual([]);
+  });
+
+  it('changes nothing when the lock cannot be taken', async () => {
+    await mkdir(paths.lock);
+    await writeFile(join(paths.lock, 'stray'), '');
+    const said = lines();
+
+    expect(await runLocal(['up'], baseIo(said))).toBe(2);
+    expect(said.err).toEqual([
+      `the lock ${paths.lock} could not be taken: nothing was changed; remove it and try again`,
+    ]);
+
+    await rm(paths.lock, { recursive: true });
+    await writeFile(paths.lock, 'a file');
+    await expect(runLocal(['up'], baseIo(lines()))).rejects.toThrow('ENOTDIR');
+    expect(await locks()).toEqual([basename(paths.lock)]);
   });
 
   it('refuses a flag it does not know, with the usage, before anything is touched', async () => {
@@ -1682,6 +1892,8 @@ describe('local up', () => {
           build: () => Promise.resolve({ cStorage: 'c', audit: 'a', uiDir: 'u', dir: paths.build }),
           keeper: async () => (kept.current = await keeper()),
           watchUi: (dir, report) => {
+            // the lock is given back before the watcher starts, so another `up` may watch too
+            expect(existsSync(paths.lock)).toBe(false);
             watched = dir;
             report({ ok: true, ms: 1234 });
             report({ ok: false, message: 'Unexpected token' });
@@ -1701,7 +1913,7 @@ describe('local up', () => {
       expect(said.out.slice(-6)).toEqual([
         `watching the UI's sources (ui/); each saved change is rebuilt into ${join(paths.build, 'ui')}`,
         `reload http://localhost:${port} to see it; a rebuild takes a few seconds`,
-        'Ctrl-C stops the watcher only: the stack keeps running, and pnpm local down stops it',
+        'Ctrl-C stops the watcher only: the stack keeps running, and pnpm local stop stops it, keeping its data',
         '12:34 rebuilt the UI in 1.2 s',
         '12:34 rebuilt the UI in 0.8 s',
         'the watcher is stopped; the stack keeps running',
@@ -1716,7 +1928,11 @@ describe('local up', () => {
     const said = lines();
     const build = vi.fn(() => Promise.reject(new Error('must not build')));
     const keeper = vi.fn(() => Promise.reject(new Error('must not start')));
-    const watchUi = vi.fn(() => Promise.resolve({ close: () => Promise.resolve() }));
+    const held: boolean[] = [];
+    const watchUi = vi.fn(() => {
+      held.push(existsSync(paths.lock));
+      return Promise.resolve({ close: () => Promise.resolve() });
+    });
     await mkdir(join(paths.build, 'ui'), { recursive: true });
     await writeFile(join(paths.build, 'built-from.json'), JSON.stringify(CODE));
     await writeHandle(paths, handleOf({ dataDir: paths.data }));
@@ -1732,6 +1948,7 @@ describe('local up', () => {
     expect(build).not.toHaveBeenCalled();
     expect(keeper).not.toHaveBeenCalled();
     expect(watchUi).toHaveBeenCalledWith(join(paths.build, 'ui'), expect.any(Function));
+    expect(held).toEqual([false]);
     expect(said.out[0]).toBe(
       'the environment is already up: only the watcher starts, nothing is rebuilt or restarted',
     );

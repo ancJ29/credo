@@ -95,6 +95,7 @@ function standingIn(paths: LocalPaths, ports: LocalIo['ports'], auditPorts: Loca
     stopped,
     watchUi: () => Promise.reject(new Error('not watched here')),
     interrupted: () => Promise.resolve(),
+    beforeSignalEnds: () => () => undefined,
   };
   return { io, printed, errors, ask, ended };
 }

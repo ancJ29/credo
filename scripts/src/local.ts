@@ -1,4 +1,16 @@
-import { access, chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { rmdirSync, rmSync } from 'node:fs';
+import {
+  access,
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { listClients } from '@credo/bff/clients';
@@ -51,6 +63,9 @@ export type LocalPaths = {
   /** The person's own shops (`local-companies.ts`), beside the environment's folder and never in it:
    * `down` leaves it, and nothing commits it. */
   companies: string;
+  /** `up`'s lock, beside the environment's folder and never in it, which `up` and `down` remove: a
+   * folder holding one empty file named by the owner's pid. */
+  lock: string;
 };
 
 export const localPaths = (credoRoot: string): LocalPaths => {
@@ -62,6 +77,7 @@ export const localPaths = (credoRoot: string): LocalPaths => {
     build: join(dir, 'build'),
     keeperLog: join(dir, 'keeper.log'),
     companies: join(credoRoot, 'local-companies.json'),
+    lock: `${dir}.lock`,
   };
 };
 
@@ -126,6 +142,9 @@ export type LocalIo = {
   ) => Promise<{ close: () => Promise<void> }>;
   /** `up --watch`: settles when a person ends the watcher (Ctrl-C). */
   interrupted: () => Promise<void>;
+  /** `up`: runs `cleanup` should a signal end this process (Ctrl-C, SIGTERM), then lets it end;
+   * returns what takes that off again. */
+  beforeSignalEnds: (cleanup: () => void) => () => void;
   /** `up`: starts the process that keeps the stack standing, free of this one. */
   keeper: () => Promise<Started>;
   /** `up`: the time of day as a person reads it, for "wait until". */
@@ -145,7 +164,7 @@ export type LocalIo = {
   listProcesses: () => { pid: number; command: string }[];
   /** `down`, and `up`'s failure: how long a process may take to go after it is asked. */
   settleMs: number;
-  /** `status`: whether a process of this machine is running. A pid alone is never an answer. */
+  /** `status`, and `up`'s lock: whether a process of this machine is running. A pid alone is never an answer. */
   alive: (pid: number) => boolean;
   /** `keep`: brings the stack up on the folder and ports given. */
   start: (
@@ -236,12 +255,7 @@ async function builtHere(io: LocalIo) {
   for (const part of ['c-storage', 'audit', 'ui']) {
     if (!(await exists(join(build, part)))) return false;
   }
-  let note: Partial<Code> | null;
-  try {
-    note = JSON.parse(await readFile(builtFrom(build), 'utf8')) as Partial<Code> | null;
-  } catch {
-    return false;
-  }
+  const note = await noteOf(build);
   const now = io.code();
   return (
     note?.clean === true &&
@@ -294,6 +308,84 @@ function runningOwn(io: LocalIo, handle: Handle) {
   };
 }
 
+/** The pid a lock names, or nothing when nobody holds it. */
+async function holderOf(lock: string) {
+  const names = await readdir(lock).catch(() => []);
+  const name = names.find((entry) => /^\d+$/.test(entry));
+  return name === undefined ? undefined : Number(name);
+}
+
+/** Takes `up`'s lock, or says why not. The folder is made beside, with its owner's file already in
+ * it, and renamed into place, which fails while another's file is there: no lock is ever seen
+ * without its owner, and an empty one is nobody's. */
+async function takeLock(io: LocalIo) {
+  const { lock } = io.paths;
+  const mine = await mkdtemp(`${lock}.`);
+  await writeFile(join(mine, String(process.pid)), '');
+  // Three tries: another may take or leave the lock between two looks.
+  for (let tries = 0; tries < 3; tries++) {
+    try {
+      await rename(mine, lock);
+      return true;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== 'ENOTEMPTY' && code !== 'EEXIST') {
+        await rm(mine, { recursive: true, force: true });
+        throw error;
+      }
+    }
+    const pid = await holderOf(lock);
+    if (pid === undefined) continue;
+    if (io.alive(pid)) break;
+    // Only one of two that found the owner gone removes its file, so only one says so.
+    if (
+      await unlink(join(lock, String(pid))).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      io.out(`the lock of a pnpm local up that is gone (pid ${pid}) is taken over`);
+    }
+  }
+  await rm(mine, { recursive: true, force: true });
+  if (!(await refusedBesideUp(io))) {
+    io.err(`the lock ${lock} could not be taken: nothing was changed; remove it and try again`);
+  }
+  return false;
+}
+
+/** Removes this process's own lock, and never another's: its file first, then the folder, which
+ * goes only when empty. In one go, since a signal's handler cannot wait. */
+function releaseLock(lock: string) {
+  rmSync(join(lock, String(process.pid)), { force: true });
+  try {
+    rmdirSync(lock);
+  } catch {
+    // not there, or another's
+  }
+}
+
+/** Whether a running `up` holds the lock, said when it does: a second `up` would empty the first
+ * one's build, a `stop` or `down` pull the environment from under it. */
+async function refusedBesideUp(io: LocalIo) {
+  const pid = await holderOf(io.paths.lock);
+  if (pid === undefined || !io.alive(pid)) return false;
+  io.err(`a pnpm local up is running (pid ${pid}): nothing was changed`);
+  io.err(
+    `wait for it, or end it with Ctrl-C in its terminal; if pid ${pid} is no pnpm local up, remove ${io.paths.lock}`,
+  );
+  return true;
+}
+
+/** The note of the kept builds, or nothing when there is none that reads. */
+async function noteOf(dir: string): Promise<Partial<Code> | null> {
+  try {
+    return JSON.parse(await readFile(builtFrom(dir), 'utf8')) as Partial<Code> | null;
+  } catch {
+    return null;
+  }
+}
+
 /** `pnpm local up --watch`: stays in the foreground rebuilding the UI into the folder the standing
  * stack's front serves, one line a rebuild, until Ctrl-C, which ends the watcher alone. */
 async function watchFront(io: LocalIo, url: string) {
@@ -304,7 +396,9 @@ async function watchFront(io: LocalIo, url: string) {
   await forget();
   io.out(`watching the UI's sources (ui/); each saved change is rebuilt into ${uiDir}`);
   io.out(`reload ${url} to see it; a rebuild takes a few seconds`);
-  io.out('Ctrl-C stops the watcher only: the stack keeps running, and pnpm local down stops it');
+  io.out(
+    'Ctrl-C stops the watcher only: the stack keeps running, and pnpm local stop stops it, keeping its data',
+  );
   let watcher: { close: () => Promise<void> };
   try {
     watcher = await io.watchUi(uiDir, (rebuild) => {
@@ -327,7 +421,8 @@ async function watchFront(io: LocalIo, url: string) {
 
 /** `pnpm local up`: builds, starts the keeper and returns once the front answers, leaving the stack
  * standing and a handle behind. With `--watch` it then stays, rebuilding the UI at each change; on a
- * stack already up it starts the watcher alone. */
+ * stack already up it starts the watcher alone. One `up` at a time, by the lock, which is given back
+ * before the watcher starts. */
 async function up(io: LocalIo, flags: string[]) {
   const unknown = flags.filter((flag) => flag.startsWith('-') && flag !== '--watch');
   if (unknown.length > 0) {
@@ -335,7 +430,21 @@ async function up(io: LocalIo, flags: string[]) {
     io.err(USAGE);
     return 2;
   }
-  const watch = flags.includes('--watch');
+  if (!(await takeLock(io))) return 2;
+  const release = () => releaseLock(io.paths.lock);
+  const forget = io.beforeSignalEnds(release);
+  let result: number | { watch: string };
+  try {
+    result = await bringUp(io, flags.includes('--watch'));
+  } finally {
+    release();
+    forget();
+  }
+  return typeof result === 'number' ? result : await watchFront(io, result.watch);
+}
+
+/** `up` under its lock: an exit code, or the address whose screens are then watched. */
+async function bringUp(io: LocalIo, watch: boolean) {
   const { paths, ports } = io;
   const taken = await takenPorts(io);
   const alreadyUp = () => {
@@ -365,7 +474,7 @@ async function up(io: LocalIo, flags: string[]) {
         io.out(
           'the environment is already up: only the watcher starts, nothing is rebuilt or restarted',
         );
-        return await watchFront(io, read.url);
+        return { watch: read.url };
       }
       if (own.all) return alreadyUp();
       if (own.running.length > 0 || taken.length > 0) {
@@ -382,7 +491,7 @@ async function up(io: LocalIo, flags: string[]) {
           `the environment was not stopped, and its data is not whole: ${recordsOf(paths)} is missing`,
         );
         io.err(
-          'nothing was changed; pnpm local down deletes what is left, and pnpm local up then makes a new one',
+          'nothing was changed; pnpm local down deletes every company on this copy, your shops included, with what is left of the data, and pnpm local up then makes a new one',
         );
         return 2;
       }
@@ -413,6 +522,8 @@ async function up(io: LocalIo, flags: string[]) {
         ? `resuming the stopped environment: its data is kept, and nothing is rebuilt since the code is the same; ${bound}`
         : `resuming the stopped environment: its data is kept; its storage and screens may not be of this code, so they are built again first; ${bound}`,
   );
+  // Read before a rebuild writes over it: which folder's code ran the data last.
+  const ranFrom = resuming ? await noteOf(paths.build) : null;
   const beat = setInterval(() => io.out('still working'), io.heartbeatMs);
   if (resuming && !current) {
     try {
@@ -451,13 +562,24 @@ async function up(io: LocalIo, flags: string[]) {
     if (ended && !resuming) await rm(paths.dir, { recursive: true, force: true });
     io.err(`the environment did not come up: ${messageOf(error)}`);
     if (resuming) {
+      // A build that did not come up never ran the data: its note keeps naming the folder that did,
+      // as not clean, so the next `up` builds again.
+      if (!current) {
+        if (ranFrom) {
+          await writeFile(builtFrom(paths.build), JSON.stringify({ ...ranFrom, clean: false }));
+        } else await rm(builtFrom(paths.build), { force: true });
+      }
+      const other = ranFrom?.worktree === io.code().worktree ? undefined : ranFrom?.worktree;
       io.err(
-        'its data is kept; if this code cannot read it, run pnpm local down, then pnpm local up, which makes the data new',
+        `its data is kept. To keep every company, run pnpm local up from the worktree that last ran it${other ? ` (${other})` : ''}: older code cannot read what newer code wrote`,
+      );
+      io.err(
+        'only if that cannot be done: pnpm local down, which deletes every company on this copy, your shops included; pnpm local up then makes a new one',
       );
     }
     if (!ended) {
       io.err(
-        `the keeper (pid ${keeper!.child.pid}) did not end in ${io.settleMs / 1000} s and is left running with ${paths.dir}: end it with kill ${keeper!.child.pid}, then run pnpm local ${resuming ? 'up again' : 'down'}`,
+        `the keeper (pid ${keeper!.child.pid}) did not end in ${io.settleMs / 1000} s and is left running with ${paths.dir}: end it with kill ${keeper!.child.pid}, then run pnpm local ${resuming ? 'up again' : 'down, which deletes this new copy'}`,
       );
     }
     return 1;
@@ -473,7 +595,7 @@ async function up(io: LocalIo, flags: string[]) {
   io.out(
     `the invited operator joins by ${handle.demo.operatorLink}, which makes a real passkey on this device`,
   );
-  return watch ? await watchFront(io, handle.url) : 0;
+  return watch ? { watch: handle.url } : 0;
 }
 
 /** `pnpm local keep`, started by `up` and never by a person: stands the stack up on the fixed
@@ -776,6 +898,7 @@ function readBackProcesses(io: LocalIo, { ours, strangers, reasons }: Ended, sti
  */
 async function down(io: LocalIo) {
   const { paths } = io;
+  if (await refusedBesideUp(io)) return 2;
   const kept = await exists(paths.dir);
   if (!(await exists(paths.handle))) {
     if (!kept) {
@@ -867,6 +990,7 @@ async function down(io: LocalIo) {
  */
 async function stop(io: LocalIo) {
   const { paths } = io;
+  if (await refusedBesideUp(io)) return 2;
   if (!(await exists(paths.handle))) {
     io.out('nothing is up: there is no handle, so there is nothing to stop');
     return 0;

@@ -94,6 +94,22 @@ export function signalled(signals: readonly NodeJS.Signals[]) {
   });
 }
 
+/** Runs `cleanup` when a signal that ends this process arrives, then lets that signal end it as it
+ * would have. Returns what takes the handlers off again. */
+export function beforeSignalEnds(
+  cleanup: () => void,
+  signals: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'],
+) {
+  const off = () => void signals.forEach((signal) => process.off(signal, end));
+  const end = (signal: NodeJS.Signals) => {
+    off();
+    cleanup();
+    process.kill(process.pid, signal);
+  };
+  signals.forEach((signal) => process.on(signal, end));
+  return off;
+}
+
 /** What each server the stack starts logs once it has bound its port. */
 const LISTENING = /listening/i;
 
