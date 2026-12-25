@@ -54,7 +54,6 @@ describe('SaveBar', () => {
       {},
       { fields: ['Phone'] },
       { problem: 'The name is empty.' },
-      { problem: 'Twice.', problemAct: { label: 'Open', name: 'Open “Second”', onPress: vi.fn() } },
       { busy: true },
     ];
     for (const state of states) {
@@ -78,31 +77,6 @@ describe('SaveBar', () => {
 
     expect(screen.getByRole('alert').textContent).toBe('The name is empty.');
     expect(screen.getByRole('button', { name: words.save }).hasAttribute('disabled')).toBe(true);
-  });
-
-  it('carries a press beside the problem where the form gives one, and none otherwise', async () => {
-    const onPress = vi.fn();
-    bar({
-      problem: 'The name is used twice.',
-      problemAct: { label: 'Open', name: 'Open “Second”', onPress },
-    });
-
-    expect(screen.getByRole('alert').textContent).toBe('The name is used twice.');
-    await userEvent.click(screen.getByRole('button', { name: 'Open “Second”' }));
-    expect(onPress).toHaveBeenCalledOnce();
-  });
-
-  it('draws the problem as a direct child of the block that holds the count where there is no press, as it always was', () => {
-    bar({ problem: 'The name is empty.' });
-
-    const problem = screen.getByRole('alert');
-    expect(problem.parentElement?.contains(screen.getByText('2 unsaved changes'))).toBe(true);
-    expect(problem.parentElement).toBe(screen.getByText('2 unsaved changes').parentElement);
-  });
-
-  it('draws no press where the problem has none, and none where there is no problem', () => {
-    bar({ problem: 'The name is empty.' });
-    expect(screen.queryByRole('button', { name: /Open/ })).toBeNull();
   });
 
   it('shows the Save busy while it saves and Undo calls its undo', async () => {

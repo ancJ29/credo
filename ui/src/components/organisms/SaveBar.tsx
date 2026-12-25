@@ -5,21 +5,16 @@ import { TONES } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import classes from './SaveBar.module.css';
 
-/** A press beside a problem: its words, the name a reader of the screen hears for it, and what it does. */
-type ProblemAct = { label: string; name: string; onPress: () => void };
-
 /** See its gallery entry. */
 export function SaveBar({
   fields,
   problem,
-  problemAct,
   count = true,
   busy,
   onUndo,
 }: {
   fields: readonly string[];
   problem: string | null;
-  problemAct?: ProblemAct;
   count?: boolean;
   busy: boolean;
   onUndo: () => void;
@@ -44,24 +39,10 @@ export function SaveBar({
                     })
                   : t('settings.dirtyAny')}
               </Text>
-              {problem && !problemAct && (
+              {problem && (
                 <Text size="sm" c={TONES.danger} role="alert">
                   {problem}
                 </Text>
-              )}
-              {problem && problemAct && (
-                <Group gap="xs" wrap="wrap">
-                  <Text size="sm" c={TONES.danger} role="alert">
-                    {problem}
-                  </Text>
-                  <ActionButton
-                    meaning="quiet"
-                    label={problemAct.name}
-                    onClick={problemAct.onPress}
-                  >
-                    {problemAct.label}
-                  </ActionButton>
-                </Group>
               )}
             </div>
           </Group>
