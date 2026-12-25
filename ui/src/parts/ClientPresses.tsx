@@ -37,6 +37,7 @@ export function useClientPresses({
   api,
   code,
   flow,
+  giveAct,
   departments,
   doc,
   put,
@@ -45,6 +46,8 @@ export function useClientPresses({
   api: Api;
   code: string;
   flow: FlowConfig;
+  /** The line's words for the give, where the order takes no step of its own for it. */
+  giveAct?: string | undefined;
   departments: StaffSetup['departments'];
   doc: ClientPressesDoc;
   put: (doc: ClientPressesDoc) => void;
@@ -56,7 +59,7 @@ export function useClientPresses({
   const write = useSave<ClientPressesDoc>({ onSignedOut }, { refusedOn400: true });
   const [asked, setAsked] = useState<Asked | null>(null);
 
-  const under = (kind: string, step: FlowStep): ReactNode => {
+  const under = (kind: string, step: FlowStep, named = false): ReactNode => {
     const of = kind as Kind;
     const ask = stepAsk(flow, of, step);
     if (!ask) return null;
@@ -65,7 +68,7 @@ export function useClientPresses({
     const list = doc.presses[key];
     const { who, nobodyLeft } = whoCounted(list, departments, t, unlistedWords(press, t));
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
-    const button = pressWords(flow, of, step, press, { t, language, name });
+    const button = pressWords(flow, of, step, press, { t, language, name, giveAct });
     const open = () => {
       write.clear();
       setAsked({
@@ -78,8 +81,13 @@ export function useClientPresses({
     return (
       <StepLine
         who={who}
-        press={namedPress(step, button, press)}
-        notes={[...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []), ...driver, ...alsoGives]}
+        press={namedPress(step, button, press, named)}
+        notes={[
+          ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
+          ...(ask.press.press === 'outsideDone' ? [t('flow.who.outside')] : []),
+          ...driver,
+          ...alsoGives,
+        ]}
         // a company with no department has nothing to choose, unless a list is there to take off
         onOpen={departments.length === 0 && list === undefined ? undefined : open}
       />

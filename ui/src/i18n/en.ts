@@ -207,7 +207,7 @@ export const en = {
       stock: { name: 'Inventory' },
       reconcile: { name: 'Reconciliation' },
       flow: {
-        name: 'Statuses and rules',
+        name: 'Order steps',
       },
     },
     file: {
@@ -237,7 +237,7 @@ export const en = {
       peopleNotHeld:
         "The file holds no person's name. A step given to people alone is then the owner's alone.",
       methodsNone: 'Sign-in methods: at least one method must be on.',
-      flow: 'Statuses and rules: {{why}} (at {{at}}).',
+      flow: 'Order steps: {{why}} (at {{at}}).',
       flowSummary: '{{steps}} steps of the shop’s own',
       flowWhy: {
         shape: 'the text is not shaped as a line of steps is',
@@ -449,7 +449,7 @@ export const en = {
     sectionBrand: "The company's settings",
     settingsFile: 'Settings file',
     shown: 'What the admin account may set',
-    flow: 'Statuses and rules',
+    flow: 'Order steps',
     shownConflict:
       'These groups were saved by someone else first. Your changes are kept; you can show their version instead.',
     shownFailed: "Couldn't save. Your selections have been kept; please try again.",
@@ -1729,6 +1729,7 @@ export const en = {
     saveForbidden: "Save failed: you don't have permission to edit orders.",
     stepFailed: 'Action failed. Please try again.',
     nextTo: 'Move to {{status}}',
+    backTo: 'Back to “{{status}}”',
     statusMoves: 'Change status',
     actOn: '{{act}} {{number}}',
     savedNotMoved: 'The order was saved as a draft, but not moved to the next step.',
@@ -1915,14 +1916,24 @@ export const en = {
   },
   flow: {
     kind: { order: 'Orders', request: 'Delivery notes' },
-    of: { order: 'the order', request: 'the delivery note' },
     goods: {
       held: 'Set aside',
       out: 'Taken out of the warehouse',
-      free: 'Not set aside yet',
     },
     default: 'Using Credo’s default',
-    confirmFirst: 'Confirm orders first, choose who delivers and the day later',
+    sheet: {
+      title: 'Edit step',
+      edit: 'Edit step {{name}}',
+      name: 'Step name',
+      button: 'Button name',
+      colour: 'Colour',
+    },
+    line: {
+      onOrder: 'On the order: “{{name}}”',
+      keeps: 'The order keeps the step it has.',
+      cancelled:
+        'Cancelling an order cancels its waiting delivery too. An order can be given again after its delivery is cancelled.',
+    },
     edit: { colourOf: '{{name}}’s colour' },
     who: {
       line: 'Who may press: {{who}}',
@@ -1937,6 +1948,7 @@ export const en = {
       rights: 'Change rights',
       driver: 'The note’s driver may always press',
       alsoGives: 'Pressed with a driver it gives the order too: a person must be on both lists.',
+      outside: 'For goods sent another way or taken at the shop',
       title: 'Who may press “{{button}}”',
       departments: 'Departments',
       people: 'One by one',
@@ -1950,31 +1962,11 @@ export const en = {
       noOrders: 'cannot see orders yet',
       noNotes: 'cannot see delivery notes yet',
       steps: 'Steps they may press: {{steps}}',
-      setAt: 'Change at “Statuses and rules”',
+      setAt: 'Change at “Order steps”',
       byStep: 'A step with people chosen follows that step.',
     },
-    path: {
-      press: 'When “{{button}}” is pressed',
-      pressAny: 'When “{{button}}” is pressed, at any step before',
-      auto: 'Automatically, when',
-      how: 'How it gets here',
-      howCount: '{{count}} ways',
-      cause: '{{kind}} moves to “{{status}}”',
-      or: 'or',
-      then: '{{kind}} moves to',
-      free: 'You can move back and forth between steps {{steps}}.',
-      and: 'and',
-      goesTo: 'Can move to',
-      goesNone: 'No button moves it to another step',
-    },
-    always: {
-      order: { cancelled: 'A cancelled order cancels its waiting delivery note too.' },
-      request: {
-        cancelled: 'The order can be delivered again.',
-      },
-    },
     button: {
-      order: { confirm: 'Create delivery note', reopen: 'Back to draft', cancel: 'Cancel order' },
+      order: { reopen: 'Back to draft', cancel: 'Cancel order' },
       request: { deliver: 'Mark as delivered', cancel: 'Cancel delivery note' },
     },
   },

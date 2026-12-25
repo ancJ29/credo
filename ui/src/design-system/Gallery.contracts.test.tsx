@@ -293,6 +293,7 @@ describe('Gallery', () => {
       'CopyAge',
       'FlowView',
       'StepPeople',
+      'StepSheet',
       'ProductStock',
       'MadeDays',
       'The list page',

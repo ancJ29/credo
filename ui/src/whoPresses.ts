@@ -48,7 +48,6 @@ const listed = (kind: Kind, status: string, press: Press): StepAsk => ({
  * note's first step. */
 export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk | null {
   const given = givenAt(flow);
-  const byHand = step.led || step.how.buttons.length > 0;
   const give = { key: 'request/waiting', press: { press: 'send' } } as const;
   if (kind === 'order') {
     if (step.key === given) return give;
@@ -68,7 +67,7 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
         // the counter's hand-over and a carrier's delivery are a person's presses
         return listed(kind, step.key, { press: 'outsideDone' });
     }
-    return byHand || step.key === outsideSentAt(flow)
+    return step.pressed || step.key === outsideSentAt(flow)
       ? listed(kind, step.key, { press: 'move', kind, to: step.key })
       : null;
   }
@@ -80,16 +79,16 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
     case 'cancelled':
       return listed(kind, step.key, { press: 'cancelNote' });
   }
-  return step.led
+  return step.pressed
     ? { ...listed(kind, step.key, { press: 'move', kind, to: step.key }), driver: true }
     : null;
 }
 
-/** The press a step's line names: where the path draws no button at the step, the line says which press its list
- * is for; none where the button is drawn. The give's is always named: the note's first step also has the way
- * back to it, which is another press. */
-export const namedPress = (step: FlowStep, words: string, { press }: Press) =>
-  press === 'send' || (step.how.buttons.length === 0 && !step.led) ? words : undefined;
+/** The press a step's line names: where no press leads to the step, or two presses stand at it (`named`), the line
+ * says which press its list is for. The give's is always named: the note's first step also has the way back to
+ * it, which is another press. */
+export const namedPress = (step: FlowStep, words: string, { press }: Press, named = false) =>
+  named || press === 'send' || !step.pressed ? words : undefined;
 
 /** Who a step with no list is for, as words: everybody with the right; the note's driver alone for the report of
  * a delivery, which has no right of its own. */
@@ -112,13 +111,22 @@ export function pressWords(
   kind: Kind,
   step: FlowStep,
   press: Press,
-  { t, language, name }: { t: TFunction; language: Language; name: string },
+  {
+    t,
+    language,
+    name,
+    giveAct,
+  }: { t: TFunction; language: Language; name: string; giveAct?: string | undefined },
 ): string {
   const actAt = (status: string) => statusAct(flow, kind, status, language)?.trim() || undefined;
   switch (press.press) {
     case 'send': {
       const given = givenAt(flow);
-      return (given && statusAct(flow, 'order', given, language)?.trim()) || t('orders.confirm');
+      return (
+        (given && statusAct(flow, 'order', given, language)?.trim()) ||
+        giveAct ||
+        t('orders.confirm')
+      );
     }
     case 'confirm':
       return (
@@ -249,7 +257,13 @@ export function stepsOfPerson(
   presses: Presses,
   person: Employee,
   setup: StaffSetup,
-  words: { t: TFunction; language: Language; stateWord: (key: string) => string },
+  words: {
+    t: TFunction;
+    language: Language;
+    stateWord: (key: string) => string;
+    /** The line's words for the give, where the order takes no step of its own for it. */
+    giveAct?: string | undefined;
+  },
 ): string[] {
   const permissions = resolvePermissions(
     layersOf(setup, {

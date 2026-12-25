@@ -207,7 +207,7 @@ export const vi: Dictionary = {
       stock: { name: 'Tồn kho' },
       reconcile: { name: 'Đối soát' },
       flow: {
-        name: 'Trạng thái và quy tắc',
+        name: 'Quy trình đơn hàng',
       },
     },
     file: {
@@ -236,7 +236,7 @@ export const vi: Dictionary = {
       peopleNotHeld:
         'Tên người không đi theo tệp. Bước chỉ giao cho từng người thì chỉ chủ cửa hàng bấm được.',
       methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
-      flow: 'Trạng thái và quy tắc: {{why}} (tại {{at}}).',
+      flow: 'Quy trình đơn hàng: {{why}} (tại {{at}}).',
       flowSummary: '{{steps}} bước riêng của cửa hàng',
       flowWhy: {
         shape: 'nội dung không đúng dạng của quy trình các bước',
@@ -447,7 +447,7 @@ export const vi: Dictionary = {
     sectionBrand: 'Cài đặt của công ty',
     settingsFile: 'Tệp cài đặt',
     shown: 'Tài khoản quản trị được phép cài đặt',
-    flow: 'Trạng thái và quy tắc',
+    flow: 'Quy trình đơn hàng',
     shownConflict:
       'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
     shownFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
@@ -1718,6 +1718,7 @@ export const vi: Dictionary = {
     saveForbidden: 'Không thể lưu: bạn không có quyền chỉnh sửa đơn hàng.',
     stepFailed: 'Thao tác chưa thành công. Vui lòng thử lại.',
     nextTo: 'Chuyển sang {{status}}',
+    backTo: 'Trở lại “{{status}}”',
     statusMoves: 'Chuyển trạng thái',
     actOn: '{{act}} {{number}}',
     savedNotMoved: 'Đã lưu đơn ở dạng nháp, nhưng chưa chuyển sang bước tiếp theo.',
@@ -1901,14 +1902,23 @@ export const vi: Dictionary = {
   },
   flow: {
     kind: { order: 'Đơn hàng', request: 'Phiếu giao hàng' },
-    of: { order: 'đơn hàng', request: 'phiếu giao hàng' },
     goods: {
       held: 'Giữ hàng',
       out: 'Xuất kho',
-      free: 'Chưa giữ',
     },
     default: 'Đang dùng mặc định của Credo',
-    confirmFirst: 'Xác nhận đơn trước, chọn người giao và ngày sau',
+    sheet: {
+      title: 'Sửa bước',
+      edit: 'Sửa bước {{name}}',
+      name: 'Tên bước',
+      button: 'Tên nút',
+      colour: 'Màu',
+    },
+    line: {
+      onOrder: 'Trên đơn hàng: “{{name}}”',
+      keeps: 'Đơn hàng giữ nguyên bước đang có.',
+      cancelled: 'Hủy đơn thì phiếu giao đang chờ cũng bị hủy. Hủy phiếu giao thì có thể giao lại.',
+    },
     edit: { colourOf: 'Màu của {{name}}' },
     who: {
       line: 'Ai được bấm: {{who}}',
@@ -1923,6 +1933,7 @@ export const vi: Dictionary = {
       rights: 'Sửa quyền',
       driver: 'Tài xế của phiếu luôn bấm được',
       alsoGives: 'Bấm kèm tài xế cũng là giao đơn: phải có tên trong cả hai danh sách.',
+      outside: 'Dùng khi giao ngoài hoặc khách lấy tại cửa hàng',
       title: 'Ai được bấm “{{button}}”',
       departments: 'Phòng ban',
       people: 'Từng người',
@@ -1936,31 +1947,11 @@ export const vi: Dictionary = {
       noOrders: 'chưa xem được đơn hàng',
       noNotes: 'chưa xem được phiếu giao hàng',
       steps: 'Bấm được các bước: {{steps}}',
-      setAt: 'Sửa ở “Trạng thái và quy tắc”',
+      setAt: 'Sửa ở “Quy trình đơn hàng”',
       byStep: 'Bước đã chọn người bấm thì theo bước đó.',
     },
-    path: {
-      press: 'Khi bấm “{{button}}”',
-      pressAny: 'Khi bấm “{{button}}”, ở bất kỳ bước nào trước đó',
-      auto: 'Tự động, khi',
-      how: 'Cách đến bước này',
-      howCount: '{{count}} cách',
-      cause: '{{kind}} chuyển sang “{{status}}”',
-      or: 'hoặc',
-      then: '{{kind}} chuyển sang',
-      free: 'Các bước {{steps}} chuyển qua lại được với nhau.',
-      and: 'và',
-      goesTo: 'Chuyển được sang',
-      goesNone: 'Không có nút chuyển sang bước khác',
-    },
-    always: {
-      order: { cancelled: 'Đơn hàng bị hủy thì phiếu giao hàng đang chờ cũng bị hủy.' },
-      request: {
-        cancelled: 'Đơn hàng có thể giao lại.',
-      },
-    },
     button: {
-      order: { confirm: 'Tạo phiếu giao', reopen: 'Chuyển về nháp', cancel: 'Hủy đơn hàng' },
+      order: { reopen: 'Chuyển về nháp', cancel: 'Hủy đơn hàng' },
       request: { deliver: 'Báo đã giao', cancel: 'Hủy phiếu giao hàng' },
     },
   },

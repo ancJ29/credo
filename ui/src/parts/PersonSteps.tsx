@@ -3,7 +3,7 @@ import { Anchor, Stack, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useCopy } from '../copies';
-import { useFlow, useStateWord } from '../flow';
+import { useFlow, useGiveAct, useStateWord } from '../flow';
 import { type PageProps, useLoad } from '../page';
 import { settingsAddress } from '../settingsGroups';
 import { stepsOfPerson } from '../whoPresses';
@@ -13,6 +13,7 @@ function Named({ page, person, setup }: { page: PageProps; person: Employee; set
   const { t, i18n } = useTranslation();
   const stateWord = useStateWord();
   const flow = useFlow(page);
+  const giveAct = useGiveAct(page);
   // refused while credo shows the company no statuses: the tab then says nothing of the steps
   const { data } = useLoad(['flow-presses'], () => page.api.getPresses(), {
     ...page,
@@ -23,6 +24,7 @@ function Named({ page, person, setup }: { page: PageProps; person: Employee; set
     t,
     language: i18n.language as Language,
     stateWord,
+    giveAct,
   });
   return (
     <Stack gap={0} align="flex-start" mb="md">

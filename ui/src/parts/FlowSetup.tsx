@@ -1,4 +1,4 @@
-import { type ClientFlowReply, flowOfLine } from '@credo/shared';
+import type { ClientFlowReply } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +22,7 @@ function Refused({ problem }: { problem: string }) {
 
 /**
  * A company's steps, read, for the root's app and credo's console alike: the head, the reason a stored line is
- * refused, then the path the engine runs for the line. The caller reads the line.
+ * refused, then the line as one path. The caller reads the line.
  */
 export function FlowSetup({
   head,
@@ -30,6 +30,7 @@ export function FlowSetup({
   keys = false,
   stockKept = true,
   under,
+  onEdit,
 }: {
   head: { title: string; back?: WayBack; tag?: string | undefined };
   doc: ClientFlowReply;
@@ -39,12 +40,14 @@ export function FlowSetup({
   stockKept?: boolean;
   /** A line under each step of the read page; none where the page adds none. */
   under?: ComponentProps<typeof FlowView>['under'];
+  /** Opens a step's sheet; none draws no press on the steps. */
+  onEdit?: ComponentProps<typeof FlowView>['onEdit'];
 }) {
   return (
     <Stack gap="lg">
       <PageHeader title={head.title} tag={head.tag} back={head.back} />
       {doc.problem !== undefined && <Refused problem={doc.problem} />}
-      <FlowView config={flowOfLine(doc.line)} keys={keys} stockKept={stockKept} under={under} />
+      <FlowView line={doc.line} keys={keys} stockKept={stockKept} under={under} onEdit={onEdit} />
     </Stack>
   );
 }

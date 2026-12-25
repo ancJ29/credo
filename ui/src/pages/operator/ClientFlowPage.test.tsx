@@ -114,7 +114,8 @@ describe('who presses each step, on the operator’s page of a company’s statu
     },
     version: null,
   };
-  const cancelled = line(who.owner);
+  // two presses stand at the cancelled step, so each line names its button
+  const cancelled = who.lineOf.replace('{{button}}', 'Cancel').replace('{{who}}', who.owner);
   const confirmed = line(`Kho, ${counted(2)}, ${who.without.replace('{{names}}', counted(1))}`);
   const radio = (name: string) => screen.getByRole('radio', { name: new RegExp(name) });
   const save = () => user.click(screen.getByRole('button', { name: words.parts.save }));
@@ -234,5 +235,25 @@ describe('who presses each step, on the operator’s page of a company’s statu
     expect((await screen.findAllByText(line(who.everybody))).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: line(who.everybody) })).toBeNull();
     expect(api.getClientStaffSetup).toHaveBeenCalledWith(DEMO_CODE);
+  });
+});
+
+describe('a step, renamed by the operator', () => {
+  it('saves the company’s line over the version read, in the languages the company uses', async () => {
+    const { api } = open();
+    const edit = words.flow.sheet.edit.replace('{{name}}', 'In stock');
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+    const boxes = within(screen.getByRole('dialog')).getAllByRole('textbox');
+    await user.clear(boxes[0]);
+    await user.type(boxes[0], 'Đã soạn');
+    await user.click(screen.getByRole('button', { name: words.parts.save }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [code, request] = api.setFlow.mock.calls[0];
+    expect(code).toBe(DEMO_CODE);
+    expect(request.version).toBeNull();
+    expect(JSON.stringify(request.line)).toContain('Đã soạn');
+    expect(api.getClientSettings).toHaveBeenCalledWith(DEMO_CODE);
   });
 });

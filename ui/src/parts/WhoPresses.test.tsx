@@ -8,7 +8,6 @@ import { atWidth, hideByWidthNow } from '../../tests/width';
 import { type Api, ApiError } from '../api';
 import type { DeviceStore } from '../device';
 import { DICTIONARIES } from '../i18n';
-import { runsAs } from '../../tests/bare';
 
 const words = DICTIONARIES.vi;
 const who = words.flow.who;
@@ -36,12 +35,23 @@ const lines = async (text: string) => await screen.findAllByRole('button', { nam
 /** The line of a step drawn with no button: it names its press by the button's words. */
 const named = (button: string, text: string) =>
   who.lineOf.replace('{{button}}', button).replace('{{who}}', text);
-/** The two such steps of credo's own path, the note's first and the order's last. */
+/** The lines that name their press on credo's own path: the give's, and the two presses at "delivered" and at
+ * "cancelled". The report of a delivery is its driver's alone and is read apart. */
 const bare = async (text: string) => {
-  for (const button of [words.orders.confirm, words.orders.outsideDone]) {
+  for (const button of [
+    words.orders.confirm,
+    words.orders.outsideDone,
+    'Hủy',
+    words.flow.button.request.cancel,
+  ]) {
     expect(await screen.findByRole('button', { name: named(button, text) })).toBeTruthy();
   }
 };
+/** The line of the report of a delivery, which says the driver alone where it has no list. */
+const report = () =>
+  screen.findByRole('button', {
+    name: named(words.flow.button.request.deliver, who.driverOnly),
+  });
 const sheet = () => screen.findByRole('dialog');
 const radio = (within_: HTMLElement, name: string) => within(within_).getByRole('radio', { name });
 const save = async (dialog: HTMLElement) =>
@@ -55,11 +65,11 @@ describe('Who may press, on the statuses page', () => {
     atWidth('wide');
     open();
 
-    // credo's own path: the order's own steps and ends and the note's left and cancelled; the give's line names its
-    // press, and the note's delivered is the driver's alone
-    expect(await lines(who.everybody)).toHaveLength(7);
+    // credo's own path: the order's own steps and the note's left; the give's line and those of the two ends name
+    // their press, and the note's delivered is the driver's alone
+    expect(await lines(who.everybody)).toHaveLength(5);
     await bare(who.everybody);
-    expect(await lines(who.driverOnly)).toHaveLength(1);
+    expect(await report()).toBeTruthy();
     // "Gửi hàng" is the driver's too; the report of a delivery says the driver alone already, so no second line
     expect(screen.getAllByText(who.driver)).toHaveLength(1);
     expect(screen.queryByText(who.alsoGives)).toBeNull();
@@ -120,7 +130,7 @@ describe('Who may press, on the statuses page', () => {
     await closed();
 
     expect((await api.getPresses()).presses).toEqual({});
-    expect(await lines(who.everybody)).toHaveLength(7);
+    expect(await lines(who.everybody)).toHaveLength(5);
     await bare(who.everybody);
   });
 
@@ -140,7 +150,8 @@ describe('Who may press, on the statuses page', () => {
         `${KHO.name}, ${GIAO.name}, ${who.without.replace('{{names}}', inKho.shortName ?? inKho.name)}`,
       ),
     ).toHaveLength(1);
-    expect(await lines(who.owner)).toHaveLength(2);
+    expect(await lines(who.owner)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: named('Hủy', who.owner) })).toBeTruthy();
     expect(screen.getAllByText(who.nobodyLeft)).toHaveLength(1);
   });
 
@@ -210,44 +221,10 @@ describe('Who may press, on the statuses page', () => {
     expect(await screen.findByText(who.alsoGives)).toBeTruthy();
   });
 
-  it('draws no line on a step a rule alone reaches: no press reaches it', async () => {
-    atWidth('wide');
-    open({
-      override: () =>
-        runsAs((flow) => ({
-          kinds: {
-            ...flow.kinds,
-            request: {
-              statuses: [{ key: 'ghost', stage: 'waiting', word: { vi: 'Ma', en: 'Ghost' } }],
-              moves: [],
-            },
-          },
-          rules: [
-            ...flow.rules,
-            {
-              key: 'ghost',
-              when: { kind: 'order', status: 'confirmed' },
-              then: { link: 'request', status: 'ghost' },
-            },
-          ],
-        })),
-    });
-
-    const notes = await screen.findByRole('list', { name: words.flow.kind.request });
-    await waitFor(() =>
-      expect(within(notes).getAllByRole('button', { name: /^Ai được bấm/ }).length).toBeGreaterThan(
-        0,
-      ),
-    );
-    const ghost = within(notes).getByText('Ma').closest('li')!;
-    expect(within(ghost).queryByText(/^Ai được bấm/)).toBeNull();
-    expect(within(ghost).queryByRole('button', { name: /^Ai được bấm/ })).toBeNull();
-  });
-
   it('opens the office’s “delivered” by the note’s own button word', async () => {
     atWidth('wide');
     open();
-    await user.click((await lines(who.driverOnly))[0]);
+    await user.click(await report());
 
     // the choice that keeps no list says who that is
     expect(radio(await sheet(), who.driverOnly)).toBeTruthy();
@@ -271,7 +248,7 @@ describe('Who may press, on the statuses page', () => {
     expect(within(dialog).getByRole<HTMLInputElement>('checkbox', { name: KHO.name }).checked).toBe(
       true,
     );
-    expect(await screen.findByText(said(GIAO.name))).toBeTruthy();
+    expect(await screen.findByText(named('Hủy', GIAO.name))).toBeTruthy();
     await save(dialog);
     await closed();
     expect((await api.getPresses()).presses).toEqual({
@@ -316,8 +293,10 @@ describe('Who may press, on the statuses page', () => {
     expect((await screen.findByRole('link', { name: who.rights })).getAttribute('href')).toBe(
       '/staff',
     );
-    const named = [first, working[1]].map((one) => one.shortName ?? one.name).join(', ');
-    await user.click((await lines(named))[0]);
+    const both = [first, working[1]].map((one) => one.shortName ?? one.name).join(', ');
+    await user.click(
+      screen.getByRole('button', { name: named(words.flow.button.request.cancel, both) }),
+    );
     const dialog = await sheet();
     expect(within(dialog).queryByRole('radio', { name: who.departments })).toBeNull();
     expect(within(dialog).getAllByText(who.noNotes).length).toBeGreaterThan(0);
@@ -345,7 +324,7 @@ describe('Who may press, on the statuses page', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: words.common.retry }));
-    expect(await lines(who.everybody)).toHaveLength(7);
+    expect(await lines(who.everybody)).toHaveLength(5);
     await bare(who.everybody);
   });
 });

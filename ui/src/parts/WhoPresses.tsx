@@ -36,7 +36,7 @@ type Asked = { key: string; press: Press; kind: Kind; title: string; record: Kin
  * the version read, the other steps' as they stand; where someone else saved first, the page takes theirs and
  * the sheet keeps what was ticked, so that "Lưu" again writes it over them.
  */
-export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
+export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giveAct?: string) {
   const { api } = page;
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -47,7 +47,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const doc = loaded.data;
 
-  const under = (kind: string, step: FlowStep): ReactNode => {
+  const under = (kind: string, step: FlowStep, named = false): ReactNode => {
     const of = kind as Kind;
     const ask = flow && doc && staff && stepAsk(flow, of, step);
     if (!ask) return null;
@@ -66,15 +66,16 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
             }),
           ]
         : []),
+      ...(press.press === 'outsideDone' ? [t('flow.who.outside')] : []),
       ...driver,
       ...alsoGives,
     ];
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
-    const button = pressWords(flow, of, step, press, { t, language, name });
+    const button = pressWords(flow, of, step, press, { t, language, name, giveAct });
     return (
       <StepLine
         who={who}
-        press={namedPress(step, button, press)}
+        press={namedPress(step, button, press, named)}
         notes={notes}
         rights={
           barred.length === 0

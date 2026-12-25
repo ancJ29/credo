@@ -348,12 +348,7 @@ describe('Gallery', () => {
   it('the save bar says its changes, and a problem says its refusal and disables Save', () => {
     const { vi: words } = DICTIONARIES;
     open(`${BASE}/organisms/save-bar`);
-    expect(stateNames()).toEqual([
-      'Changes',
-      'Changes, not counted',
-      'A problem',
-      'A problem at a step',
-    ]);
+    expect(stateNames()).toEqual(['Changes', 'Changes, not counted', 'A problem']);
     const changes = barIn('Changes');
     expect(changes.getByTestId('save-bar').textContent).toContain(
       words.settings.dirtyMany.replace('{{count}}', '2'),
@@ -368,11 +363,6 @@ describe('Gallery', () => {
     expect(
       problem.getByRole('button', { name: words.settings.save }).hasAttribute('disabled'),
     ).toBe(true);
-    // the problem at a step carries a press that opens it; the other problem carries none
-    expect(problem.queryByRole('button', { name: words.person.edit })).toBeNull();
-    const atStep = barIn('A problem at a step');
-    expect(atStep.getByText(words.fields.invalidDate)).toBeDefined();
-    expect(atStep.getByRole('button', { name: words.person.edit })).toBeDefined();
   });
 
   it('the page header draws the person’s name and edit act', () => {
@@ -1960,7 +1950,7 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays and StepPeople
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays, StepPeople and StepSheet
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
@@ -1973,6 +1963,7 @@ describe('Gallery', () => {
       'PictureField.tsx',
       'ProductStock.tsx',
       'StepPeople.tsx',
+      'StepSheet.tsx',
     ]);
     expect(named.map(({ name }) => name).sort()).toEqual([
       'BrandPreview',
@@ -1987,6 +1978,7 @@ describe('Gallery', () => {
       'PictureField',
       'ProductStock',
       'StepPeople',
+      'StepSheet',
     ]);
   });
 

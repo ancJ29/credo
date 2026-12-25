@@ -2,32 +2,45 @@ import {
   type ClientFlowReply,
   type ClientPressesDoc,
   flowOfLine,
+  type Language,
   type StaffSetup,
 } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { companyAddress } from '../../companyGroups';
+import { giveActOf } from '../../flow';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { useClientPresses } from '../../parts/ClientPresses';
 import { FlowSetup } from '../../parts/FlowSetup';
+import { useStepEditor } from '../../parts/useStepEditor';
 import { useRootTag } from './useRootTag';
 
 type Doc = {
   flow: ClientFlowReply;
   presses: ClientPressesDoc;
   departments: StaffSetup['departments'];
+  languages: Language[];
 };
 
 function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tag = useRootTag(api, client.code, 'flow', onSignedOut);
   const who = useClientPresses({
     api,
     code: client.code,
     flow: flowOfLine(doc.flow.line),
+    giveAct: giveActOf(doc.flow.line, i18n.language as Language),
     departments: doc.departments,
     doc: doc.presses,
     put: (presses) => put({ ...doc, presses }),
+    onSignedOut,
+  });
+  const step = useStepEditor({
+    doc: doc.flow,
+    put: (flow) => put({ ...doc, flow }),
+    save: (request) => api.setFlow(client.code, request),
+    languages: doc.languages,
+    keys: true,
     onSignedOut,
   });
   return (
@@ -41,16 +54,18 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
         doc={doc.flow}
         keys
         under={who.under}
+        onEdit={step.edit}
       />
       {who.sheet}
+      {step.sheet}
     </>
   );
 }
 
 /**
  * A client's steps as credo's operator reads them, at `/operator/clients/:code/flow`: the root's own page, each
- * status with its key (the settings file's), a stored line the check refuses saying why above the path. Who
- * presses each step is set on it, by departments, so that a group's default can be prepared here.
+ * status with its key (the settings file's), a stored line the check refuses saying why above the path. A
+ * step's name, button and colour are set on it, and who presses it, by departments.
  */
 export function ClientFlowPage({ api, onSignedOut }: OperatorPageProps) {
   return (
@@ -59,12 +74,18 @@ export function ClientFlowPage({ api, onSignedOut }: OperatorPageProps) {
       onSignedOut={onSignedOut}
       readKey="client-flow"
       read={async (code) => {
-        const [flow, presses, staff] = await Promise.all([
+        const [flow, presses, staff, settings] = await Promise.all([
           api.getFlow(code),
           api.getClientPresses(code),
           api.getClientStaffSetup(code),
+          api.getClientSettings(code),
         ]);
-        return { flow, presses, departments: staff.setup.departments };
+        return {
+          flow,
+          presses,
+          departments: staff.setup.departments,
+          languages: settings.config.languages,
+        };
       }}
       form={(props) => <ClientFlow {...props} />}
     />

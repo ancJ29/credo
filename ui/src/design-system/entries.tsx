@@ -115,7 +115,7 @@ import {
 } from './Pages';
 import { DaySheetStates } from './DayCloseStates';
 import { PhonePageStates } from './DriverPageStates';
-import { FlowViewStates } from './FlowViewStates';
+import { FlowViewStates, StepSheetStates } from './FlowViewStates';
 import { StepPeopleStates } from './StepPeopleStates';
 import { ProductStockStates } from './ProductStockStates';
 import { TicksPageStates } from './TicksPageStates';
@@ -1097,12 +1097,12 @@ export const ENTRIES: Entry[] = [
     name: 'FlowView',
     kind: 'Text',
     description:
-      'A company’s statuses, read only, each kind (orders, delivery requests) drawn as a numbered path: the kind’s icon and name, its steps from 1 top to bottom, and at each step how a record gets there (the buttons that land there, named by the company where it named them, and every rule that leads there), what reaching it does to the other kind (an arrow, the other kind’s icon and a badge), what the code always does there (in grey) and where the goods are (a small framed word, only where they are set aside or taken out). The kind’s other ends stand under a dashed line as exits, with a ×. A stage whose steps may all be pressed to each other says so once at the foot of the card; in a stage with a way missing each step’s marks after “Chuyển được sang” say once where it leads, and a step that leads nowhere says no button moves it. From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time, each card under its tab with no heading of its own; a step with one way says it in a line, and a step with two or more holds them in a closed fold, “How it gets here”, whose line counts them. A company that set nothing is told it uses credo’s default. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given (the path itself is FlowPath, which the editor draws too).',
+      'A company’s line of steps drawn as one numbered path under two small heads, “Đơn hàng” and “Phiếu giao hàng”: at each step its name as its badge, its button as the order’s page draws it (never pressed here), the order’s name where it reads another than the delivery’s, and a small framed word at the two steps where the goods are held and leave. The cancel stands last under a dashed line, with a ×. Each step may hold a press that opens its sheet and the page’s own line of who may press. A company that set nothing is told it uses credo’s default. It knows no company: it reads the line (the path itself is FlowPath).',
     props:
-      'config: FlowConfig · keys?: boolean · stockKept?: boolean · under?: (kind: string, step: FlowStep) => ReactNode',
+      'line: Line · keys?: boolean · stockKept?: boolean · under?: (kind, step: FlowStep, named: boolean) => ReactNode · onEdit?: (row: StepRow) => void',
     useWhen: [
-      'A page shows what statuses a company has and what moves a record from one to another, with nothing to change.',
-      'The console shows the same, with each status’s key beside its word, for the one who writes the file.',
+      'A page shows how an order goes from start to finish, and opens the sheet of a step.',
+      'The console shows the same, with each step’s key beside its word, for the one who writes the file.',
     ],
     dontUseWhen: [
       'A page where a person moves one record to a status: that is MoveRow’s.',
@@ -1125,6 +1125,19 @@ export const ENTRIES: Entry[] = [
     dontUseWhen: ['A person’s rights by feature: that is PermissionEditor’s.'],
     instead: 'RightsBox',
     states: StepPeopleStates,
+  },
+  {
+    group: 'Pages',
+    name: 'StepSheet',
+    kind: 'Overlays',
+    description:
+      '“Sửa bước”: one step’s name, its button’s name and its colour, in a window that is a sheet on a phone. A box a language where the company uses both, one box where it uses one. “Lưu” hands over only what was changed; a refused save says why and keeps what was typed.',
+    props:
+      'draft: StepDraft · languages?: Language[] · keys?: boolean · busy?: boolean · problem?: string · onSave: (change: StepChange) => void · onClose: () => void',
+    useWhen: ['The owner renames a step or its button, or gives the step another colour.'],
+    dontUseWhen: ['Who may press the step: that is StepPeople’s.'],
+    instead: 'StepPeople',
+    states: StepSheetStates,
   },
   {
     group: 'Pages',
@@ -3650,9 +3663,9 @@ export const ENTRIES: Entry[] = [
     name: 'SaveBar',
     kind: 'Overlays',
     description:
-      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which; given `count` false, only that there are some, for a page whose fields are cards that each hold many changes), why it cannot be saved yet if so (with a press, `problemAct`, that goes to what is missing where the form can take the person there), Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
+      "The bar a form shows while it holds unsaved changes: how many (the count alone: the boxes show which; given `count` false, only that there are some, for a page whose fields are cards that each hold many changes), why it cannot be saved yet if so, Undo (quiet) and the one Save, one word at every width. It is pinned to the foot of the screen, above a phone's menu bar, and the page is padded by its height, so it covers no box.",
     props:
-      'fields: readonly string[] · problem: string | null · problemAct?: ProblemAct · count?: boolean · busy: boolean · onUndo: () => void',
+      'fields: readonly string[] · problem: string | null · count?: boolean · busy: boolean · onUndo: () => void',
     useWhen: [
       'A form is edited in place and its changes are saved together: a settings group, a person’s profile.',
     ],

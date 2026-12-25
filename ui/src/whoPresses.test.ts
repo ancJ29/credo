@@ -8,17 +8,7 @@ import { pressWords, stepAsk, stepsOfPerson, whoCounted } from './whoPresses';
 
 const step = (over: Partial<FlowStep> = {}): FlowStep => ({
   key: 'x',
-  stage: 'confirmed',
-  number: 1,
-  named: true,
-  act: null,
-  acted: null,
-  led: false,
-  how: { buttons: [], rules: [] },
-  then: [],
-  always: null,
-  goods: null,
-  goes: null,
+  pressed: false,
   ...over,
 });
 const flow = (order: object = {}): FlowConfig => ({
@@ -29,12 +19,12 @@ const flow = (order: object = {}): FlowConfig => ({
 describe('which list a step shows', () => {
   it('none for a step nobody presses and no rule reaches; the list of its move for one a way leads to', () => {
     expect(stepAsk(DEFAULT_FLOW, 'order', step())).toBeNull();
-    expect(stepAsk(DEFAULT_FLOW, 'request', step({ stage: 'waiting' }))).toBeNull();
-    expect(stepAsk(DEFAULT_FLOW, 'order', step({ led: true }))).toEqual({
+    expect(stepAsk(DEFAULT_FLOW, 'request', step())).toBeNull();
+    expect(stepAsk(DEFAULT_FLOW, 'order', step({ pressed: true }))).toEqual({
       key: 'order/x',
       press: { press: 'move', kind: 'order', to: 'x' },
     });
-    expect(stepAsk(DEFAULT_FLOW, 'request', step({ led: true }))).toEqual({
+    expect(stepAsk(DEFAULT_FLOW, 'request', step({ pressed: true }))).toEqual({
       key: 'request/x',
       press: { press: 'move', kind: 'request', to: 'x' },
       driver: true,
