@@ -220,7 +220,9 @@ export const statusStages = (kinds: FlowKinds, config: FlowConfig, kind: string)
   );
 
 /** The static check: a config the kinds can run, or the first thing wrong with it and where. It reads
- * only the kinds' declarations, so a config it passes never refuses a person's press for a rule. */
+ * only the kinds' declarations, so a config it passes never refuses a person's press for a rule. Nothing
+ * outside the tests calls it: a company stores its line, and the tests prove with it that `flowOfLine`
+ * makes a config the kinds can run. */
 export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
   const parsed = flowConfigSchema.safeParse(input);
   if (!parsed.success) return { problem: 'shape', at: parsed.error.issues[0].path.join('.') };

@@ -2294,6 +2294,9 @@ const SPORTSWEAR_FLOW: DemoFlow = {
   presses: {
     'order/prepared': 'Nhân viên',
     'request/waiting': 'Nhân viên',
+    // the driver sets off: nobody of the office in their place, the owner aside (the note's own driver is never
+    // asked); a carrier's send asks this list too, so it is the owner's alone
+    'request/left': 'Giao hàng',
     // who of the office may report a delivery in the driver's place
     'request/delivered': 'Nhân viên',
   },

@@ -277,18 +277,18 @@ exports[`what a person of the sportswear shop is drawn > on an order and on a no
   note cancelled: 
 Nhân viên -
   draft: confirm, cancel
-  confirmed: give, to prepared, reopen, counter, carrier, cancel
+  confirmed: give, to prepared, reopen, counter, cancel
   confirmed, given: to prepared, reopen, office delivered, cancel
   confirmed, with a carrier: to prepared, reopen, outside done, cancel
-  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared: give, to confirmed, reopen, counter, cancel
   prepared, given: to confirmed, reopen, office delivered, cancel
   prepared, with a carrier: to confirmed, reopen, outside done, cancel
-  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way: give, reopen, counter, cancel
   on-the-way, given: reopen, office delivered, cancel
   on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
-  note waiting: to left, cancel
+  note waiting: cancel
   note picked-up: to waiting, cancel
   note delivered: 
   note cancelled: 

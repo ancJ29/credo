@@ -4,8 +4,10 @@ import { DEMO_KINDS, demoKindOf, demoSteps } from './demo-kinds';
 import { demoId } from './demo';
 import { fieldValueIsValid, fieldValueToText } from './fields';
 import { saveClientFlowRequestSchema } from './flow-setting';
+import type { FlowRecord } from './flow-config';
+import { movesFrom } from './flow-read';
 import { checkLine, flowOfLine, type Look } from './line';
-import { savePressesRequestSchema, stepsOf } from './presses';
+import { mayPress, savePressesRequestSchema, stepsOf } from './presses';
 import {
   addCustomerRequestSchema,
   addProductRequestSchema,
@@ -572,9 +574,45 @@ describe('the kinds of company a seed fills', () => {
       expect(flow.presses).toEqual({
         'order/prepared': 'Nhân viên',
         'request/waiting': 'Nhân viên',
+        'request/left': 'Giao hàng',
         'request/delivered': 'Nhân viên',
       });
       expect(flow.hues).toEqual(DEMO_KINDS[2].flow!.hues);
+    });
+
+    it('leaves "Bắt đầu giao" to the driver: the office is not offered it, nor a carrier’s send, the owner is, and the counter stays the staff’s', () => {
+      const departments = sportswear.staff.departments.map((unit, at) => ({
+        ...unit,
+        id: demoId(at + 1),
+        colourSlot: at + 1,
+      }));
+      const setup = { departments, positions: [], base: sportswear.staff.base };
+      const { line, presses } = demoSteps(sportswear.flow!, departments);
+      const flow = flowOfLine(line);
+      const of = (name: string, employeeId = 'p') => {
+        const unit = departments.find((one) => one.name === name)!;
+        const permissions = resolvePermissions(
+          layersOf(setup, { departmentId: unit.id, positionId: undefined, own: {} }),
+        );
+        return { root: false, permissions, employeeId, department: unit.id };
+      };
+      const owner = { root: true, permissions: {}, employeeId: 'own' };
+      const note = { id: 'n', state: 'waiting', driver: { id: 'driver' } };
+      const offered = (who: Parameters<typeof movesFrom>[3]) =>
+        movesFrom(flow, 'request', note, who, 'vi', presses).map(({ key }) => key);
+
+      expect(offered(of('Nhân viên'))).toEqual([]);
+      expect(offered(owner)).toEqual(['left']);
+      // the note's own driver is never asked a list
+      expect(offered(of('Giao hàng', 'driver'))).toEqual(['left']);
+
+      const order = { id: 'o', state: 'confirmed', request: null } as unknown as FlowRecord;
+      const sends = (who: ReturnType<typeof of>, how: 'carrier' | 'counter') =>
+        mayPress(presses, flow, who, { press: 'outside', how }, order);
+      expect(sends(of('Nhân viên'), 'carrier')).toBe(false);
+      expect(sends(owner as ReturnType<typeof of>, 'carrier')).toBe(true);
+      // at the counter the goods pass the prepared step, the staff's
+      expect(sends(of('Nhân viên'), 'counter')).toBe(true);
     });
 
     it('has three departments, the owner’s with every right but delivering, the drivers’ with delivering alone', () => {
