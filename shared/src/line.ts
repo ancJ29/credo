@@ -97,7 +97,7 @@ const rule = (
 /** The order back where it stood. */
 const BACK = { status: 'confirmed', back: true } as const;
 
-/** What a company that stored no line runs: credo's words and colours, and the steps its default always had. */
+/** What a company that stored no line runs: credo's words and colours, and "Đã gửi" the note's step. */
 export const DEFAULT_LINE: Line = {
   draft: { word: { vi: 'Nháp', en: 'Draft' }, colour: 'hue-1', icon: 'pencil' },
   confirmed: {
@@ -121,15 +121,17 @@ export const DEFAULT_LINE: Line = {
       colour: 'hue-5',
       icon: 'package',
     },
-    {
-      key: 'shipped',
+  ],
+  given: { note: { word: { vi: 'Đang chờ giao', en: 'Waiting' }, colour: 'hue-9', icon: 'clock' } },
+  left: {
+    note: {
       word: { vi: 'Đã gửi', en: 'Shipped' },
       act: { vi: 'Gửi hàng', en: 'Ship' },
       colour: 'warning',
       icon: 'truck',
     },
-  ],
-  given: { note: { word: { vi: 'Đang chờ giao', en: 'Waiting' }, colour: 'hue-9', icon: 'clock' } },
+    order: { word: { vi: 'Đã gửi', en: 'Shipped' }, colour: 'warning', icon: 'truck' },
+  },
   delivered: {
     note: { word: { vi: 'Đã giao', en: 'Delivered' }, colour: 'success', icon: 'package-export' },
     order: { word: { vi: 'Đã giao', en: 'Delivered' }, colour: 'success', icon: 'package-export' },
