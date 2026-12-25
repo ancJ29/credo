@@ -99,6 +99,14 @@ const signInNames = ({ owner }: Shop) =>
 
 const DEVICE = 'device-local-shops';
 
+/** How far the making of a shop got, by code: `filling` is noted before a shop is made and filled, `filled` once it stands whole.
+ * A copy made before these notes has none, and its shops read as whole. */
+export type Fills = Readonly<Record<string, 'filling' | 'filled'>>;
+
+/** The one line of a shop whose making or filling did not end: it is never filled, changed or deleted by itself. */
+const notWhole = (name: string) =>
+  `${name}: its making or filling did not end, so it may not be whole; unless you finished it by hand, to make it new: pnpm local down (it deletes every shop on this copy), then pnpm local up`;
+
 /** The owner's sign-in name and the root's password, set as the root through the app's own routes. */
 async function setSignIns(storage: CStorageClient, shop: Shop, password: string) {
   // The back end's own code in this process: no operator signs in, so no passkey is ever checked
@@ -255,10 +263,10 @@ async function daysOfShop(
 
 /**
  * At each start of the local copy: makes the shops of the file that this copy never made, and says of
- * each where it is. A shop made now that names a kind is then filled with it (`fillShop`) and, where `days` is given, the days of
+ * each where it is, and whether it is whole (`Fills`). A shop made now that names a kind is then filled with it (`fillShop`) and, where `days` is given, the days of
  * that kind (`daysOfShop`), once: a shop made before is never filled, changed or called again, and a fill or days that failed are
  * not tried again. `made` holds the id each shop was made under, by code, so that a shop deleted in
- * the console does not come back; `note` is told of it as each is made. A company the copy holds under a
+ * the console does not come back; `note` is told of it as each is made, and of `fills` before and after. A company the copy holds under a
  * shop's code and did not make is left as it is. Returns the lines `up` prints.
  */
 export async function setUpShops(options: {
@@ -266,7 +274,8 @@ export async function setUpShops(options: {
   path: string;
   origin: string;
   made: Readonly<Record<string, string>>;
-  note: (made: Record<string, string>) => Promise<void>;
+  fills?: Fills;
+  note: (made: Record<string, string>, fills: Fills) => Promise<void>;
   days?: DaysSink;
 }): Promise<string[]> {
   const { storage, path, origin, note } = options;
@@ -277,6 +286,8 @@ export async function setUpShops(options: {
     return [`no shops: ${why}, so no company is made`];
   }
   const made = { ...options.made };
+  const fills = { ...options.fills };
+  const noted = () => note({ ...made }, { ...fills });
   const lines: string[] = [];
   let signIns = false;
   for (const shop of read.shops) {
@@ -285,20 +296,34 @@ export async function setUpShops(options: {
     let fill: Awaited<ReturnType<typeof fillShop>> = { filled: '' };
     let days: Awaited<ReturnType<typeof daysOfShop>> = { said: '' };
     try {
-      if (!(code in made)) {
+      const making = !(code in made);
+      if (making) {
+        // Noted first: a start that ends before the shop's id is noted leaves a company nobody can sign in to, which the next says.
+        const begun = fills[code] !== undefined;
+        fills[code] = 'filling';
+        await noted();
         const result = await makeShop(storage, shop);
         if (result === 'held') {
-          lines.push(held);
+          if (begun) lines.push(notWhole(name));
+          else {
+            delete fills[code];
+            await noted();
+            lines.push(held);
+          }
           continue;
         }
         made[code] = result.id;
-        await note({ ...made });
+        await noted();
         // Noted first: a start that ends part way through a fill leaves the shop made, and never fills it again.
         if (shop.kind !== undefined) {
           fill = await fillShop(shop, shop.kind, origin);
           if ('filled' in fill && options.days) {
             days = await daysOfShop(storage, shop, shop.kind, options.days);
           }
+        }
+        if (!('failed' in fill) && days.failed === undefined) {
+          fills[code] = 'filled';
+          await noted();
         }
       }
       const index = await storage.getRecord(recordKeys.client(code));
@@ -314,6 +339,8 @@ export async function setUpShops(options: {
         );
         if ('failed' in fill) lines.push(fill.failed);
         if (days.failed !== undefined) lines.push(days.failed);
+        // The start that made the shop has said what failed; each later one says it is not whole.
+        if (!making && fills[code] === 'filling') lines.push(notWhole(name));
         signIns = true;
       }
     } catch (error) {
