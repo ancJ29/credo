@@ -1,5 +1,6 @@
 import { confirmThenSend } from '../../../tests/give';
 import {
+  DEFAULT_LINE,
   madeOn,
   newFiledId,
   photoAddressRequestOf,
@@ -21,7 +22,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { holdOrders } from '../../../tests/orders';
 import { holdRequests } from '../../../tests/deliveries';
 import { newId } from '../../ids';
-import { openApp } from '../../../tests/open';
+import { byRoot, openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -181,6 +182,24 @@ describe('the company’s own words and moves on the order’s and the delivery�
 
     await waitFor(() => expect(chips()).toEqual(['Có hàng']));
     expect(screen.queryByText(vi.orders.statusMoveFailed)).toBeNull();
+  });
+
+  it('names the way back to a step the line says nothing of by the state’s own word', async () => {
+    const { confirmed: _unsaid, ...line } = DEFAULT_LINE;
+    openApp(`/orders/${order.id}`, {
+      language: 'vi',
+      override: (_spied, original, device) =>
+        void byRoot(device, () => original.saveFlowSetup({ line, version: null })),
+    });
+    await user.click(within(await row()).getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(chips()).toEqual(['Đã xác nhận']));
+    await openMenu(vi.person.moreActs);
+
+    await user.click(
+      await screen.findByRole('menuitem', { name: backTo(vi.orders.state.confirmed) }),
+    );
+
+    await waitFor(() => expect(chips()).toEqual([vi.orders.state.confirmed]));
   });
 
   it('own-statuses#16: a refused move says why under the buttons and leaves the chip as it was', async () => {
