@@ -31,6 +31,8 @@ export function FlowSetup({
   stockKept = true,
   under,
   onEdit,
+  onAdd,
+  onReset,
 }: {
   head: { title: string; back?: WayBack; tag?: string | undefined };
   doc: ClientFlowReply;
@@ -42,12 +44,22 @@ export function FlowSetup({
   under?: ComponentProps<typeof FlowView>['under'];
   /** Opens a step's sheet; none draws no press on the steps. */
   onEdit?: ComponentProps<typeof FlowView>['onEdit'];
+  onAdd?: () => void;
+  onReset?: () => void;
 }) {
   return (
     <Stack gap="lg">
       <PageHeader title={head.title} tag={head.tag} back={head.back} />
       {doc.problem !== undefined && <Refused problem={doc.problem} />}
-      <FlowView line={doc.line} keys={keys} stockKept={stockKept} under={under} onEdit={onEdit} />
+      <FlowView
+        line={doc.line}
+        keys={keys}
+        stockKept={stockKept}
+        under={under}
+        onEdit={onEdit}
+        onAdd={onAdd}
+        onReset={onReset}
+      />
     </Stack>
   );
 }

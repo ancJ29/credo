@@ -140,5 +140,11 @@ export function useClientPresses({
     />
   );
 
-  return { under, sheet };
+  /** Who a step's list names, in words; none where the step has no list. */
+  const listed = (step: string) => {
+    const list = doc.presses[step];
+    return list && whoCounted(list, departments, t, '').who;
+  };
+
+  return { under, sheet, listed };
 }

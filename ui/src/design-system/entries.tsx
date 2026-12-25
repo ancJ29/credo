@@ -1099,7 +1099,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A company’s line of steps drawn as one numbered path under two small heads, “Đơn hàng” and “Phiếu giao hàng”: at each step its name as its badge, its button as the order’s page draws it (never pressed here), the order’s name where it reads another than the delivery’s, and a small framed word at the two steps where the goods are held and leave. The cancel stands last under a dashed line, with a ×. Each step may hold a press that opens its sheet and the page’s own line of who may press. A company that set nothing is told it uses credo’s default. It knows no company: it reads the line (the path itself is FlowPath).',
     props:
-      'line: Line · keys?: boolean · stockKept?: boolean · under?: (kind, step: FlowStep, named: boolean) => ReactNode · onEdit?: (row: StepRow) => void',
+      'line: Line · keys?: boolean · stockKept?: boolean · under?: (kind, step: FlowStep, named: boolean) => ReactNode · onEdit?: (row: StepRow) => void · onAdd?: () => void · onReset?: () => void',
     useWhen: [
       'A page shows how an order goes from start to finish, and opens the sheet of a step.',
       'The console shows the same, with each step’s key beside its word, for the one who writes the file.',
@@ -1131,9 +1131,9 @@ export const ENTRIES: Entry[] = [
     name: 'StepSheet',
     kind: 'Overlays',
     description:
-      '“Sửa bước”: one step’s name, its button’s name and its colour, in a window that is a sheet on a phone. A box a language where the company uses both, one box where it uses one. “Lưu” hands over only what was changed; a refused save says why and keeps what was typed.',
+      '“Sửa bước”: one step’s name, its button’s name and its colour, in a window that is a sheet on a phone; a delivery step’s order name and whether the goods’ leaving is recorded; a step of the shop’s own its places and its removal; a new step’s sheet, and the question that takes credo’s default back (ResetAsk). A box a language where the company uses both, one box where it uses one. “Lưu” hands over only what was changed; a refused save says why and keeps what was typed.',
     props:
-      'draft: StepDraft · languages?: Language[] · keys?: boolean · busy?: boolean · problem?: string · onSave: (change: StepChange) => void · onClose: () => void',
+      'draft: StepDraft · languages?: Language[] · keys?: boolean · busy?: boolean · problem?: string · adding?: boolean · onUp?: () => void · onDown?: () => void · removal?: Removal · offLines?: string[] · onSave: (change: StepChange) => void · onClose: () => void',
     useWhen: ['The owner renames a step or its button, or gives the step another colour.'],
     dontUseWhen: ['Who may press the step: that is StepPeople’s.'],
     instead: 'StepPeople',

@@ -256,4 +256,36 @@ describe('a step, renamed by the operator', () => {
     expect(JSON.stringify(request.line)).toContain('Đã soạn');
     expect(api.getClientSettings).toHaveBeenCalledWith(DEMO_CODE);
   });
+
+  it('adds and removes a step too, saying whose list goes with it', async () => {
+    const kho = DEMO_STAFF_SETUP.departments.find((one) => one.name === 'Kho')!.id;
+    const { api } = open({
+      override: (spied) =>
+        spied.getClientPresses.mockResolvedValue({
+          presses: { 'order/ready': { departments: [kho], people: 0, without: 0 } },
+          version: null,
+        }),
+    });
+    const edit = words.flow.sheet.edit.replace('{{name}}', 'In stock');
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+    const remove = () =>
+      within(screen.getByRole('dialog')).getByRole('button', { name: words.flow.sheet.remove });
+    await user.click(remove());
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        words.flow.sheet.listGoes.replace('{{who}}', 'Kho'),
+      ),
+    ).toBeTruthy();
+    await user.click(remove());
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setFlow.mock.calls[0][1].line.steps.map(({ key }) => key)).toEqual(['accepted']);
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(within(screen.getByRole('dialog')).getAllByRole('textbox')[0], 'Đã gói');
+    await user.click(screen.getByRole('button', { name: words.parts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.setFlow.mock.calls[1][1].line.steps).toHaveLength(2);
+  });
 });

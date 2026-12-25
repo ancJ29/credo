@@ -10,11 +10,11 @@ import {
   statusWord,
   withoutGoods,
 } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
-import { IconPencil } from '@tabler/icons-react';
+import { Group, Stack, Text } from '@mantine/core';
+import { IconPencil, IconPlus } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StatusButton } from '../components/atoms/ActionButton';
+import { ActionButton, StatusButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { STATUS_COLOUR, StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { Swatch } from '../components/atoms/Swatch';
@@ -43,6 +43,7 @@ export function FlowPath({
   stockKept = true,
   under,
   onEdit,
+  onAdd,
 }: {
   line: Line;
   keys?: boolean;
@@ -52,6 +53,8 @@ export function FlowPath({
   under?: UnderStep;
   /** Opens the sheet of a step; none draws no press on any step. */
   onEdit?: (row: StepRow) => void;
+  /** Opens the sheet of a new step of the order's, after its last; none draws no press. */
+  onAdd?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -181,6 +184,17 @@ export function FlowPath({
           return one(row, exit ? null : from + at, exit || at === rows[kind].length - 1);
         })}
       </ol>
+      {kind === 'order' && onAdd && (
+        <Group>
+          <ActionButton
+            meaning="other"
+            icon={<IconPlus size={ICON_SIZES.button} />}
+            onClick={onAdd}
+          >
+            {t('flow.sheet.add')}
+          </ActionButton>
+        </Group>
+      )}
     </Stack>
   );
 

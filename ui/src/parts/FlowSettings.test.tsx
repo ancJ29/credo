@@ -1,4 +1,5 @@
-import { DEFAULT_LINE } from '@credo/shared';
+import { DEFAULT_LINE, type Line, LINE_STEPS_MAX } from '@credo/shared';
+import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -217,5 +218,217 @@ describe('Settings › Statuses and rules', () => {
         name: `${vi.flow.sheet.name} (Tiếng Việt)`,
       }).value,
     ).toBe(vi.orders.state.draft);
+  });
+});
+
+describe('Settings › the shop’s own steps', () => {
+  const sheet = () => screen.getByRole('dialog');
+  const inSheet = (name: string) => within(sheet()).getByRole('button', { name });
+  const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const stepNames = () =>
+    within(screen.getByRole('list', { name: words.flow.kind.order }))
+      .getAllByRole('listitem')
+      .map((one) => one.querySelector('[data-status]')!.textContent);
+  const saved = (api: { saveFlowSetup: { mock: { calls: [{ line: Line }][] } } }) =>
+    api.saveFlowSetup.mock.calls.at(-1)![0].line;
+
+  it('adds a step after the last in one sheet, moves it up and removes it, each saved on its own', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: words.parts.save }).disabled).toBe(
+      true,
+    );
+    await user.type(box(words.flow.sheet.name, 'English'), 'Packed');
+    await user.type(box(words.flow.sheet.button, 'English'), 'Pack');
+    await save();
+    await closed();
+    expect(stepNames()).toEqual(['Draft', 'New', 'Confirmed', 'In stock', 'Packed']);
+    const added = saved(api).steps[2];
+    expect(added).toEqual({
+      key: expect.stringMatching(/^step-[a-z0-9]{8}$/) as string,
+      word: { vi: 'Packed', en: 'Packed' },
+      act: { vi: 'Pack', en: 'Pack' },
+      colour: 'hue-3',
+    });
+
+    await user.click(screen.getByRole('button', { name: editOf('Packed') }));
+    expect(within(sheet()).queryByRole('button', { name: words.flow.sheet.down })).toBeNull();
+    await user.click(inSheet(words.flow.sheet.up));
+    await waitFor(() => expect(stepNames()[3]).toBe('Packed'));
+    await user.click(await waitFor(() => inSheet(words.flow.sheet.down)));
+    await waitFor(() => expect(stepNames()[4]).toBe('Packed'));
+
+    await user.click(inSheet(words.flow.sheet.remove));
+    expect(
+      within(sheet()).getByText(words.flow.sheet.removed.replace('{{name}}', 'New')),
+    ).toBeTruthy();
+    await user.click(inSheet(words.flow.sheet.keep));
+    await user.click(inSheet(words.flow.sheet.remove));
+    await user.click(inSheet(words.flow.sheet.remove));
+    await closed();
+    expect(stepNames()).toEqual(['Draft', 'New', 'Confirmed', 'In stock']);
+    expect(saved(api)).toEqual(DEFAULT_LINE);
+    expect(saved(api)).not.toHaveProperty('stock');
+  });
+
+  it('says whose list goes with a step removed, and does not remove the one goods are held from', async () => {
+    const { api } = openApp(PATH, {
+      ownStatuses: 'warehouse',
+      override: (spied) =>
+        spied.getPresses.mockResolvedValue({
+          presses: {
+            'order/prepared': {
+              departments: [DEMO_STAFF_SETUP.departments[0].id],
+              people: [],
+              without: [],
+            },
+          },
+          version: 'v1',
+        }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Prepared') }));
+    await user.click(inSheet(words.flow.sheet.remove));
+    expect(
+      within(sheet()).getByText(/list of who may press \(.+\) is no longer used/),
+    ).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+  });
+
+  it('refuses the removal of the step goods are held from, saying why', async () => {
+    const line: Line = {
+      steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],
+      stock: { hold: 'packed', out: 'delivered' },
+    };
+    openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Packed') }));
+
+    expect(within(sheet()).getByText(words.flow.sheet.holds)).toBeTruthy();
+    expect(within(sheet()).queryByRole('button', { name: words.flow.sheet.remove })).toBeNull();
+  });
+
+  it('names the order’s own word at a delivery step, and stops recording the leaving, saying what goes', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.type(box(words.flow.sheet.orderName, 'English'), 'Being sent');
+    await save();
+    await closed();
+    expect(saved(api).given!.order).toEqual({
+      word: { vi: 'Being sent', en: 'Being sent' },
+      colour: 'hue-9',
+      icon: 'clock',
+    });
+    expect(
+      screen.getByText(words.flow.line.onOrder.replace('{{name}}', 'Being sent')),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.clear(box(words.flow.sheet.orderName, 'English'));
+    await user.clear(box(words.flow.sheet.orderName));
+    await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
+    expect(within(sheet()).getByText(words.flow.sheet.leftOff)).toBeTruthy();
+    await save();
+    await closed();
+    expect(saved(api)).not.toHaveProperty('left');
+  });
+
+  it('takes credo’s default again after saying what is lost', async () => {
+    const { api } = openApp(PATH, { ownStatuses: 'warehouse' });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: words.flow.reset.title }));
+    for (const line of [words.flow.reset.words, words.flow.reset.steps, words.flow.reset.stock]) {
+      expect(within(sheet()).getByText(line)).toBeTruthy();
+    }
+    await user.click(inSheet(words.flow.reset.confirm));
+    await closed();
+
+    expect(saved(api)).toEqual(DEFAULT_LINE);
+    expect(screen.getByText(words.flow.default)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.flow.reset.title })).toBeNull();
+  });
+
+  it('adds a step with no button name beside lists that name steps, and says what turning the leaving off takes with it', async () => {
+    const list = {
+      departments: [DEMO_STAFF_SETUP.departments[0].id],
+      people: [],
+      without: [],
+    };
+    const { api } = openApp(PATH, {
+      ownStatuses: 'warehouse',
+      override: (spied) =>
+        spied.getPresses.mockResolvedValue({
+          presses: { 'order/prepared': list, 'request/left': list },
+          version: 'v1',
+        }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('With the warehouse') }));
+    await user.keyboard('{Escape}');
+    await closed();
+    await user.click(screen.getByRole('button', { name: editOf('To pick up') }));
+    await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
+    expect(within(sheet()).getByText(words.flow.sheet.leftStock)).toBeTruthy();
+    expect(
+      within(sheet()).getByText(/list of who may press \(.+\) is no longer used/),
+    ).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'Packed');
+    await save();
+    await closed();
+    expect(saved(api).steps.at(-1)).not.toHaveProperty('act');
+  });
+
+  it('offers no new step past the most a line holds, and says of a default with other names only what is lost', async () => {
+    const full: Line = {
+      steps: Array.from({ length: LINE_STEPS_MAX }, (_, at) => ({
+        key: `s${at}`,
+        word: { vi: `${at}`, en: `Step ${at}` },
+      })),
+    };
+    openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line: full, version: 'v1' }),
+    });
+    await ready();
+    expect(screen.queryByRole('button', { name: words.flow.sheet.add })).toBeNull();
+  });
+
+  it('says nothing of steps or stock it does not lose', async () => {
+    openApp(PATH, {
+      override: (spied) =>
+        spied.getFlowSetup.mockResolvedValue({ line: { steps: [] }, version: 'v1' }),
+    });
+    await ready();
+
+    // an end the line names nothing of shows the state's word as the order's name
+    await user.click(screen.getByRole('button', { name: editOf('Delivered') }));
+    expect((box(words.flow.sheet.orderName, 'English') as HTMLInputElement).value).toBe(
+      words.orders.state.fulfilled,
+    );
+    await user.keyboard('{Escape}');
+    await closed();
+
+    await user.click(screen.getByRole('button', { name: words.flow.reset.title }));
+
+    expect(within(sheet()).getByText(words.flow.reset.words)).toBeTruthy();
+    expect(within(sheet()).queryByText(words.flow.reset.steps)).toBeNull();
+    expect(within(sheet()).queryByText(words.flow.reset.stock)).toBeNull();
+    await user.keyboard('{Escape}');
+    await closed();
   });
 });

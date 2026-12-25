@@ -5284,6 +5284,16 @@ export const GUIDELINE: {
           is: 'content',
           line: 'Opens the sheet of a step, by the press at the end of its row; none draws no press.',
         },
+        {
+          prop: 'onAdd',
+          is: 'content',
+          line: '“Thêm bước” under the order’s last step; none draws no press.',
+        },
+        {
+          prop: 'onReset',
+          is: 'content',
+          line: 'The quiet press at the foot that takes credo’s default back; none draws no press.',
+        },
       ],
       decides: [
         { what: 'The notes’ style.', from: [{ table: 'TYPE', key: 'caption' }] },
@@ -5296,7 +5306,7 @@ export const GUIDELINE: {
         'One path: the order’s steps, then the delivery’s, numbered through from 1; the cancel last, under a dashed line, a × and no number.',
         'A step’s name is its badge, in the colour the company gave it, else its stage’s; its button is drawn as the order’s page draws it and is never pressed here.',
         'Where the order reads another name than the delivery’s step, a line says it; where the goods are held or leave, a small framed word, at those two steps alone.',
-        'The only presses it draws itself are those that open a step’s sheet.',
+        'The only presses it draws itself open a sheet: a step’s, a new step’s, credo’s default again.',
       ],
       states: [
         {
@@ -6038,6 +6048,31 @@ export const GUIDELINE: {
         { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
         { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },
         {
+          prop: 'adding',
+          is: 'meaning',
+          line: 'A new step, not one that is there: its title says so.',
+        },
+        {
+          prop: 'onUp',
+          is: 'content',
+          line: 'One place up among the shop’s own steps; none draws no press.',
+        },
+        {
+          prop: 'onDown',
+          is: 'content',
+          line: 'One place down among the shop’s own steps; none draws no press.',
+        },
+        {
+          prop: 'removal',
+          is: 'content',
+          line: 'What a removal brings, said before the second press, or why the step stays; none draws neither.',
+        },
+        {
+          prop: 'offLines',
+          is: 'content',
+          line: 'What is said as the recording of the goods’ leaving is switched off.',
+        },
+        {
           prop: 'onSave',
           is: 'content',
           line: 'What it does at “Lưu”, handed only what was changed.',
@@ -6051,7 +6086,7 @@ export const GUIDELINE: {
       decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
       fixes: [
         'A sheet from the bottom on a phone, a window from 768.',
-        'The name’s boxes, then the button’s, then the colour.',
+        'The name’s boxes, then the button’s, then the colour; then what only this step has.',
         'A button’s box left empty says credo’s words, shown faint in it.',
         'Nothing is stored before “Lưu”; a step with no name cannot be saved.',
       ],
@@ -6060,6 +6095,19 @@ export const GUIDELINE: {
         { name: 'Two languages', line: 'A box a language for each.' },
         { name: 'With the colours’ code names', line: 'The colour says its code name too.' },
         { name: 'Saved by someone else first', line: 'It says so and keeps what was typed.' },
+        { name: 'A new step', line: 'Empty boxes; “Lưu” waits for a name.' },
+        {
+          name: 'A step of the shop’s own',
+          line: '“Lên”, “Xuống” and “Xóa bước”, which says what goes before it is pressed again.',
+        },
+        {
+          name: 'A delivery step',
+          line: 'The order’s own name too, and whether the goods’ leaving is recorded.',
+        },
+        {
+          name: 'Back to credo’s default',
+          line: 'What is lost, a line each, and one press that takes it.',
+        },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/parts/FlowSettings.test.tsx' },

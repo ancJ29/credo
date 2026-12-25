@@ -1,4 +1,12 @@
-import { type FlowColour, flowOfLine, type Line, type Look, sameValue } from '@credo/shared';
+import {
+  DEFAULT_LINE,
+  type FlowColour,
+  flowOfLine,
+  type Line,
+  type Look,
+  sameValue,
+} from '@credo/shared';
+import { DICTIONARIES } from './i18n';
 
 /** A step as the company's page draws it: the kind whose path holds it and its key there, and for a delivery's step the order's status that goes with it, where the order takes one. */
 export type StepRow = {
@@ -68,10 +76,21 @@ export function actOfRow(line: Line, { kind, key }: StepRow): Words | undefined 
   return line[PART[key as NoteKey]]?.note?.act;
 }
 
-/** What a sheet changed of a step: only what was typed or picked. `act: null` takes the company's words off the button. */
-export type StepChange = { word?: Words; act?: Words | null; colour?: FlowColour };
+/** What a sheet changed of a step: only what was typed or picked. `act: null` takes the company's words off the
+ * button. `orderWord` is the order's own name at a delivery step, `null` taken off; `records` whether the shop
+ * records that the goods left. */
+export type StepChange = {
+  word?: Words;
+  act?: Words | null;
+  colour?: FlowColour;
+  orderWord?: Words | null;
+  records?: boolean;
+};
 
-const changed = (look: Look, { word, act, colour }: StepChange): Look => {
+const changed = (
+  look: Look,
+  { word, act, colour }: Pick<StepChange, 'word' | 'act' | 'colour'>,
+): Look => {
   const { act: was, ...rest } = look;
   const said = act === undefined ? was : (act ?? undefined);
   return {
@@ -93,6 +112,67 @@ export function withStep(
   change: StepChange,
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
+  const { orderWord, records, ...typed } = change;
+  // the step "the goods left" taken off says nothing else of itself
+  if (records === false) return notRecorded(line);
+  const changedLine = stepChanged(line, row, typed, wordOf);
+  const named =
+    orderWord === undefined ? changedLine : ordered(changedLine, row, orderWord, wordOf);
+  return records === true ? { ...named, left: structuredClone(DEFAULT_LINE.left) } : named;
+}
+
+/** Credo's own name of an order's end, in both languages. */
+const stateWords = (state: 'fulfilled' | 'cancelled'): Words => ({
+  vi: DICTIONARIES.vi.orders.state[state],
+  en: DICTIONARIES.en.orders.state[state],
+});
+
+/** A line that records no leaving: goods that left there leave as the customer has them, in the same save. */
+function notRecorded({ left: _left, stock, ...line }: Line): Line {
+  return {
+    ...line,
+    ...(stock ? { stock: stock.out === 'left' ? { ...stock, out: 'delivered' } : stock } : {}),
+  };
+}
+
+/** The line with the order's own name at a delivery step set, or taken off: the order then keeps its step at
+ * the give and at the goods' leaving, and reads credo's word at its end and its cancel. */
+function ordered(
+  line: Line,
+  row: StepRow,
+  word: Words | null,
+  wordOf: (kind: StepRow['kind'], key: string) => Words,
+): Line {
+  const key = row.key as NoteKey;
+  const part = PART[key];
+  const held: { note?: Look; order?: Look } = line[part] ?? {};
+  const note = held.note ?? { word: wordOf('request', key) };
+  const { order: was, ...rest } = held;
+  if (word !== null) {
+    const { act: _act, ...look } = note;
+    return { ...line, [part]: { ...rest, order: { ...(was ?? look), word } } };
+  }
+  if (key === 'delivered' || key === 'cancelled') {
+    // its button's words stay, under the state's own name
+    return {
+      ...line,
+      [part]: was?.act
+        ? { ...rest, order: { word: stateWords(ORDER_AT[key]), act: was.act } }
+        : rest,
+    };
+  }
+  // the give's words stay on its button
+  const act = was?.act && !note.act ? { note: { ...note, act: was.act } } : {};
+  return { ...line, [part]: { ...rest, ...act } };
+}
+
+function stepChanged(
+  line: Line,
+  row: StepRow,
+  change: Pick<StepChange, 'word' | 'act' | 'colour'>,
+  wordOf: (kind: StepRow['kind'], key: string) => Words,
+): Line {
+  if (Object.keys(change).length === 0) return line;
   if (row.kind === 'order') {
     if (row.key === 'draft' || row.key === 'confirmed') {
       const look = line[row.key] ?? { word: wordOf('order', row.key) };
@@ -119,7 +199,7 @@ export function withStep(
     key === 'cancelled' ||
     (key === 'waiting' && held.order?.act !== undefined) ||
     (held.order?.act !== undefined && sameValue(held.order.act, held.note?.act));
-  const order: StepChange = {
+  const order: Pick<StepChange, 'word' | 'act' | 'colour'> = {
     ...(same ? named : {}),
     ...(theirs && act !== undefined ? { act } : {}),
   };
@@ -132,3 +212,32 @@ export function withStep(
   };
   return { ...line, [part]: next };
 }
+
+/** A key for a step of the shop's own, which nobody reads: none of those `taken` (the line's, those it has had
+ * while the page is open, those a list of who may press still names). */
+export function newStepKey(taken: ReadonlySet<string>, make: () => string): string {
+  let key = `step-${make()}`;
+  while (taken.has(key)) key = `step-${make()}`;
+  return key;
+}
+
+/** The line with a step of the shop's own after its last. */
+export const withNewStep = (line: Line, step: Line['steps'][number]): Line => ({
+  ...line,
+  steps: [...line.steps, step],
+});
+
+/** The line with a step of its own one place up (`-1`) or down (`1`). */
+export function movedStep(line: Line, key: string, by: -1 | 1): Line {
+  const steps = [...line.steps];
+  const at = steps.findIndex((step) => step.key === key);
+  const [step] = steps.splice(at, 1);
+  steps.splice(at + by, 0, step);
+  return { ...line, steps };
+}
+
+/** The line without a step of its own. The one goods are held from stays (`stock.hold`). */
+export const withoutStep = (line: Line, key: string): Line => ({
+  ...line,
+  steps: line.steps.filter((step) => step.key !== key),
+});

@@ -1,7 +1,18 @@
 import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { demoKindOf } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
-import { actOfRow, goodsMark, lineRows, type StepRow, withStep } from './lineView';
+import { DICTIONARIES } from './i18n';
+import {
+  actOfRow,
+  goodsMark,
+  lineRows,
+  movedStep,
+  newStepKey,
+  type StepRow,
+  withNewStep,
+  withoutStep,
+  withStep,
+} from './lineView';
 
 const SPORTSWEAR = demoKindOf('sportswear')!.flow!.line;
 const HARDWARE = demoKindOf('hardware')!.flow!.line;
@@ -125,5 +136,84 @@ describe('a step changed', () => {
 
   it('writes nothing for a change of nothing', () => {
     expect(change(SPORTSWEAR, 'request', 'left', {})).toEqual(SPORTSWEAR);
+  });
+});
+
+describe('the shop’s own steps', () => {
+  const extra = { key: 'step-b', word: both('Đã gói') };
+  const two = withNewStep(HARDWARE, extra);
+  const keys = (line: Line) => line.steps.map(({ key }) => key);
+
+  it('takes a new step after its last, moves one a place and takes one off, the goods’ moments untouched', () => {
+    expect(keys(two)).toEqual(['prepared', 'step-b']);
+    expect(keys(movedStep(two, 'step-b', -1))).toEqual(['step-b', 'prepared']);
+    expect(keys(movedStep(two, 'prepared', 1))).toEqual(['step-b', 'prepared']);
+    expect(keys(withoutStep(two, 'step-b'))).toEqual(['prepared']);
+    for (const next of [two, movedStep(two, 'step-b', -1), withoutStep(two, 'prepared')]) {
+      expect(next.stock).toEqual(HARDWARE.stock);
+    }
+  });
+
+  it('gives a new step a key nothing has had', () => {
+    const made = ['a', 'b', 'c'];
+    expect(newStepKey(new Set(['step-a', 'step-b']), () => made.shift()!)).toBe('step-c');
+  });
+});
+
+describe('the delivery’s sheet', () => {
+  const change = (line: Line, key: string, changed: object) =>
+    withStep(line, row(line, 'request', key), changed, wordOf);
+
+  it('takes the step the goods left off, the goods then leaving as the customer has them', () => {
+    const next = change(HARDWARE, 'left', { records: false, word: both('x') });
+    expect(next).not.toHaveProperty('left');
+    expect(next.stock).toEqual({ hold: 'confirmed', out: 'delivered' });
+    expect(change(SPORTSWEAR, 'waiting', { records: false })).not.toHaveProperty('stock');
+    const delivered: Line = { ...HARDWARE, stock: { hold: null, out: 'delivered' } };
+    expect(change(delivered, 'left', { records: false }).stock).toEqual(delivered.stock);
+  });
+
+  it('records the leaving again with credo’s words', () => {
+    const { left: _left, ...rest } = SPORTSWEAR;
+    expect(change(rest, 'waiting', { records: true }).left).toEqual(DEFAULT_LINE.left);
+  });
+
+  it('gives the order its own name at a delivery step, in the note’s colour where it had none', () => {
+    const next = change(SPORTSWEAR, 'waiting', { orderWord: both('Đang giao') });
+    expect(next.given!.order).toEqual({ word: both('Đang giao') });
+    expect(next.given!.note).toEqual(SPORTSWEAR.given!.note);
+    expect(change(SPORTSWEAR, 'delivered', { orderWord: both('Xong') }).delivered!.order).toEqual({
+      ...SPORTSWEAR.delivered!.order,
+      word: both('Xong'),
+    });
+    const { given: _given, ...none } = SPORTSWEAR;
+    expect(change(none, 'waiting', { orderWord: both('Chờ') }).given).toEqual({
+      order: { word: both('Chờ') },
+    });
+  });
+
+  it('takes the order’s name off: the order keeps its step, the give’s words staying on the button', () => {
+    const two: Line = {
+      ...SPORTSWEAR,
+      given: { order: { word: both('Đang giao'), act: both('Đi giao') } },
+    };
+    expect(change(two, 'waiting', { orderWord: null }).given).toEqual({
+      note: { word: both('waiting'), act: both('Đi giao') },
+    });
+    expect(change(SPORTSWEAR, 'left', { orderWord: null }).left).toEqual({
+      note: SPORTSWEAR.left!.note,
+    });
+  });
+
+  it('takes the order’s name off an end: credo’s word, its button’s words kept', () => {
+    expect(change(SPORTSWEAR, 'delivered', { orderWord: null }).delivered!.order).toEqual({
+      word: {
+        vi: DICTIONARIES.vi.orders.state.fulfilled,
+        en: DICTIONARIES.en.orders.state.fulfilled,
+      },
+      act: SPORTSWEAR.delivered!.order!.act,
+    });
+    const bare: Line = { ...SPORTSWEAR, delivered: { order: { word: both('Xong') } } };
+    expect(change(bare, 'delivered', { orderWord: null }).delivered).toEqual({});
   });
 });

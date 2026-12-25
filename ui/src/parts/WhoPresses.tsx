@@ -143,5 +143,20 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
     />
   );
 
-  return { status: loaded.status, ready: !!doc, reload: loaded.reload, under, sheet };
+  /** Who a step's list names, in words; none where the step has no list. */
+  const listed = (step: string) => {
+    const list = doc?.presses[step];
+    return list && staff ? whoSaid(list, staff, t, '').who : undefined;
+  };
+  const stepsListed = Object.keys(doc?.presses ?? {});
+
+  return {
+    status: loaded.status,
+    ready: !!doc,
+    reload: loaded.reload,
+    under,
+    sheet,
+    listed,
+    stepsListed,
+  };
 }

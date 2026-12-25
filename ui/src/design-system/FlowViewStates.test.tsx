@@ -13,17 +13,33 @@ describe('the gallery’s states of a company’s line', () => {
     for (const { node } of FlowViewStates) {
       const drawn = draw(node);
       expect(screen.getByRole('list', { name: words.flow.kind.order })).toBeTruthy();
-      const pencil = screen.queryAllByRole('button')[0];
-      if (pencil) await user.click(pencil);
+      // the gallery's presses on the page do nothing
+      for (const one of screen.queryAllByRole('button')) await user.click(one);
       drawn.unmount();
     }
   });
 
-  it('opens each state of the sheet at its press, and “Lưu” closes it', async () => {
+  it('opens each state of the sheet at its press, takes each press it holds, and closes', async () => {
+    const press = (name: string) => user.click(screen.getByRole('button', { name }));
+    const { sheet } = words.flow;
     for (const { name, node } of StepSheetStates) {
       const drawn = draw(node);
-      await user.click(screen.getByRole('button', { name }));
-      await user.click(screen.getByRole('button', { name: words.parts.save }));
+      await press(name);
+      if (screen.queryByRole('button', { name: sheet.up })) {
+        await press(sheet.up);
+        await press(sheet.down);
+        await press(sheet.remove);
+        await press(sheet.remove);
+      }
+      if (screen.queryByRole('button', { name: words.flow.reset.confirm })) {
+        await press(words.flow.reset.confirm);
+      } else if (
+        screen.getByRole<HTMLButtonElement>('button', { name: words.parts.save }).disabled
+      ) {
+        await user.keyboard('{Escape}');
+      } else {
+        await press(words.parts.save);
+      }
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       drawn.unmount();
     }

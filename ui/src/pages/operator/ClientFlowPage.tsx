@@ -41,6 +41,8 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
     save: (request) => api.setFlow(client.code, request),
     languages: doc.languages,
     keys: true,
+    listed: who.listed,
+    stepsListed: Object.keys(doc.presses.presses),
     onSignedOut,
   });
   return (
@@ -55,6 +57,8 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
         keys
         under={who.under}
         onEdit={step.edit}
+        onAdd={step.add}
+        onReset={step.reset}
       />
       {who.sheet}
       {step.sheet}

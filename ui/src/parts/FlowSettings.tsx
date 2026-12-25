@@ -27,6 +27,8 @@ export function FlowSettings(page: PageProps) {
     put: loaded.put,
     save: (request) => api.saveFlowSetup(request),
     languages: page.languages,
+    listed: who.listed,
+    stepsListed: who.stepsListed,
     onSignedOut: page.onSignedOut,
     onForbidden: page.onForbidden,
   });
@@ -48,6 +50,8 @@ export function FlowSettings(page: PageProps) {
             stockKept={page.stockKept !== false}
             under={who.under}
             onEdit={step.edit}
+            onAdd={step.add}
+            onReset={step.reset}
           />
         )}
       </Loaded>
