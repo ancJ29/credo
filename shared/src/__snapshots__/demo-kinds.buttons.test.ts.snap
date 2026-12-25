@@ -6,11 +6,11 @@ order | confirmed | Chờ soạn hàng | hue-1 | Xác nhận
 order | fulfilled | Hoàn tất | success | Đã giao
 order | cancelled | - | danger | -
 order | prepared | Có hàng | hue-1 | Soạn
-order | on-the-way | Đang giao | hue-2 | Giao
+order | given | Đang giao | hue-2 | Giao
 request | waiting | Nháp | hue-9 | -
 request | delivered | Đã giao | success | Đã giao
 request | cancelled | - | danger | -
-request | picked-up | Đang giao | hue-3 | Bắt đầu giao"
+request | left | Đang giao | hue-3 | Bắt đầu giao"
 `;
 
 exports[`what a person of the cloth shop is drawn > on an order and on a note at every step 1`] = `
@@ -19,16 +19,16 @@ exports[`what a person of the cloth shop is drawn > on an order and on a note at
   confirmed: give, to prepared, reopen, counter, carrier, cancel
   confirmed, given: to prepared, reopen, office delivered, cancel
   confirmed, with a carrier: to prepared, reopen, outside done, cancel
-  prepared: give, reopen, counter, carrier, cancel
-  prepared, given: reopen, office delivered, cancel
-  prepared, with a carrier: reopen, outside done, cancel
+  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, reopen, office delivered, cancel
+  prepared, with a carrier: to confirmed, reopen, outside done, cancel
   on-the-way: give, reopen, counter, carrier, cancel
   on-the-way, given: reopen, office delivered, cancel
   on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
-  note waiting: to picked-up, cancel
-  note picked-up: cancel
+  note waiting: to left, cancel
+  note picked-up: to waiting, cancel
   note delivered: 
   note cancelled: 
 Nhân viên -
@@ -36,16 +36,16 @@ Nhân viên -
   confirmed: give, to prepared, reopen, counter, carrier, cancel
   confirmed, given: to prepared, reopen, office delivered, cancel
   confirmed, with a carrier: to prepared, reopen, outside done, cancel
-  prepared: give, reopen, counter, carrier, cancel
-  prepared, given: reopen, office delivered, cancel
-  prepared, with a carrier: reopen, outside done, cancel
+  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, reopen, office delivered, cancel
+  prepared, with a carrier: to confirmed, reopen, outside done, cancel
   on-the-way: give, reopen, counter, carrier, cancel
   on-the-way, given: reopen, office delivered, cancel
   on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
-  note waiting: to picked-up, cancel
-  note picked-up: cancel
+  note waiting: to left, cancel
+  note picked-up: to waiting, cancel
   note delivered: 
   note cancelled: 
 Giao hàng -
@@ -59,42 +59,42 @@ order | confirmed | Chờ cắm hoa | hue-1 | -
 order | fulfilled | Hoàn tất | success | -
 order | cancelled | - | danger | -
 order | prepared | Đã cắm xong | hue-1 | Cắm xong
-order | on-the-way | Đang giao | hue-2 | -
+order | left | Đang giao | hue-2 | -
 request | waiting | Chờ lấy hàng | hue-9 | -
 request | delivered | - | success | -
 request | cancelled | - | danger | -
-request | picked-up | Đang giao | hue-3 | Đã lấy hàng"
+request | left | Đang giao | hue-3 | Đã lấy hàng"
 `;
 
 exports[`what a person of the flowers shop is drawn > on an order and on a note at every step 1`] = `
 "owner
   draft: confirm, cancel
-  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
-  confirmed, given: to prepared, to on-the-way, reopen, cancel
-  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
-  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
-  prepared, given: to confirmed, to on-the-way, reopen, cancel
-  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
-  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
-  on-the-way, given: to confirmed, to prepared, reopen, cancel
-  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  confirmed: give, to prepared, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, reopen, cancel
+  confirmed, with a carrier: to prepared, reopen, outside done, cancel
+  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, reopen, cancel
+  prepared, with a carrier: to confirmed, reopen, outside done, cancel
+  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way, given: reopen, cancel
+  on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
-  note waiting: to picked-up, cancel
+  note waiting: to left, cancel
   note picked-up: to waiting, cancel
   note delivered: 
   note cancelled: 
 Nhân viên -
   draft: confirm, cancel
-  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
-  confirmed, given: to prepared, to on-the-way, reopen, cancel
-  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
-  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
-  prepared, given: to confirmed, to on-the-way, reopen, cancel
-  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
-  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
-  on-the-way, given: to confirmed, to prepared, reopen, cancel
-  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  confirmed: give, to prepared, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, reopen, cancel
+  confirmed, with a carrier: to prepared, reopen, outside done, cancel
+  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, reopen, cancel
+  prepared, with a carrier: to confirmed, reopen, outside done, cancel
+  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way, given: reopen, cancel
+  on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
   note waiting: cancel
@@ -112,28 +112,28 @@ order | confirmed | Chờ kho | hue-3 | -
 order | fulfilled | Hoàn tất | success | -
 order | cancelled | - | danger | -
 order | prepared | Đã soạn hàng | hue-1 | Soạn xong
-order | on-the-way | Đang giao | hue-4 | -
+order | left | Đang giao | hue-4 | -
 request | waiting | Chờ lấy hàng | hue-9 | -
 request | delivered | - | success | -
 request | cancelled | - | danger | -
-request | picked-up | Đang giao | hue-3 | Đã lấy hàng"
+request | left | Đang giao | hue-3 | Đã lấy hàng"
 `;
 
 exports[`what a person of the hardware shop is drawn > on an order and on a note at every step 1`] = `
 "owner
   draft: confirm, cancel
-  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
-  confirmed, given: to prepared, to on-the-way, reopen, cancel
-  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
-  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
-  prepared, given: to confirmed, to on-the-way, reopen, cancel
-  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
-  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
-  on-the-way, given: to confirmed, to prepared, reopen, cancel
-  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  confirmed: give, to prepared, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, reopen, cancel
+  confirmed, with a carrier: to prepared, reopen, outside done, cancel
+  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, reopen, cancel
+  prepared, with a carrier: to confirmed, reopen, outside done, cancel
+  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way, given: reopen, cancel
+  on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
-  note waiting: to picked-up, cancel
+  note waiting: to left, cancel
   note picked-up: to waiting, cancel
   note delivered: 
   note cancelled: 
@@ -142,12 +142,12 @@ Kinh doanh Quản lý
   confirmed: give, reopen, cancel
   confirmed, given: reopen, cancel
   confirmed, with a carrier: reopen, outside done, cancel
-  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
-  prepared, given: to confirmed, to on-the-way, reopen, cancel
-  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
-  on-the-way: give, to confirmed, reopen, counter, carrier, cancel
-  on-the-way, given: to confirmed, reopen, cancel
-  on-the-way, with a carrier: to confirmed, reopen, outside done, cancel
+  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, reopen, cancel
+  prepared, with a carrier: to confirmed, reopen, outside done, cancel
+  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way, given: reopen, cancel
+  on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
   note waiting: cancel
@@ -159,12 +159,12 @@ Kinh doanh Nhân viên
   confirmed: give, reopen, cancel
   confirmed, given: reopen, cancel
   confirmed, with a carrier: reopen, outside done, cancel
-  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
-  prepared, given: to confirmed, to on-the-way, reopen, cancel
-  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
-  on-the-way: give, to confirmed, reopen, counter, carrier, cancel
-  on-the-way, given: to confirmed, reopen, cancel
-  on-the-way, with a carrier: to confirmed, reopen, outside done, cancel
+  prepared: give, to confirmed, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, reopen, cancel
+  prepared, with a carrier: to confirmed, reopen, outside done, cancel
+  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way, given: reopen, cancel
+  on-the-way, with a carrier: reopen, outside done, cancel
   fulfilled: 
   cancelled: 
   note waiting: cancel
@@ -184,7 +184,7 @@ Kế toán Quản lý
   on-the-way, with a carrier: 
   fulfilled: 
   cancelled: 
-  note waiting: to picked-up
+  note waiting: to left
   note picked-up: to waiting
   note delivered: 
   note cancelled: 
@@ -201,21 +201,21 @@ Kế toán Nhân viên
   on-the-way, with a carrier: 
   fulfilled: 
   cancelled: 
-  note waiting: to picked-up
+  note waiting: to left
   note picked-up: to waiting
   note delivered: 
   note cancelled: 
 Kho Quản lý
   draft: confirm
-  confirmed: to prepared, to on-the-way, reopen, counter, carrier
-  confirmed, given: to prepared, to on-the-way, reopen
-  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done
-  prepared: to confirmed, to on-the-way, reopen, counter, carrier
-  prepared, given: to confirmed, to on-the-way, reopen
-  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done
-  on-the-way: to confirmed, to prepared, reopen, counter, carrier
-  on-the-way, given: to confirmed, to prepared, reopen
-  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done
+  confirmed: to prepared, reopen, counter, carrier
+  confirmed, given: to prepared, reopen
+  confirmed, with a carrier: to prepared, reopen, outside done
+  prepared: to confirmed, reopen, counter, carrier
+  prepared, given: to confirmed, reopen
+  prepared, with a carrier: to confirmed, reopen, outside done
+  on-the-way: reopen, counter, carrier
+  on-the-way, given: reopen
+  on-the-way, with a carrier: reopen, outside done
   fulfilled: 
   cancelled: 
   note waiting: 
@@ -224,15 +224,15 @@ Kho Quản lý
   note cancelled: 
 Kho Nhân viên
   draft: confirm
-  confirmed: to prepared, to on-the-way, reopen, counter, carrier
-  confirmed, given: to prepared, to on-the-way, reopen
-  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done
-  prepared: to confirmed, to on-the-way, reopen, counter, carrier
-  prepared, given: to confirmed, to on-the-way, reopen
-  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done
-  on-the-way: to confirmed, to prepared, reopen, counter, carrier
-  on-the-way, given: to confirmed, to prepared, reopen
-  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done
+  confirmed: to prepared, reopen, counter, carrier
+  confirmed, given: to prepared, reopen
+  confirmed, with a carrier: to prepared, reopen, outside done
+  prepared: to confirmed, reopen, counter, carrier
+  prepared, given: to confirmed, reopen
+  prepared, with a carrier: to confirmed, reopen, outside done
+  on-the-way: reopen, counter, carrier
+  on-the-way, given: reopen
+  on-the-way, with a carrier: reopen, outside done
   fulfilled: 
   cancelled: 
   note waiting: 

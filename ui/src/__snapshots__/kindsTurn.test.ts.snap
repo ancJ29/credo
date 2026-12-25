@@ -49,8 +49,8 @@ exports[`the orders of the flowers shop > that wait on each department, and whos
   confirmed, given: -, -
   confirmed, with a carrier: -, -
   prepared: -, -
-  prepared, given: -, -
-  prepared, with a carrier: -, -
+  prepared, given: -, reads
+  prepared, with a carrier: -, reads
   on-the-way: -, -
   on-the-way, given: -, reads
   on-the-way, with a carrier: -, reads
@@ -62,8 +62,8 @@ Nhân viên
   confirmed, given: waits, reads
   confirmed, with a carrier: waits, reads
   prepared: waits, reads
-  prepared, given: waits, reads
-  prepared, with a carrier: waits, reads
+  prepared, given: -, reads
+  prepared, with a carrier: -, reads
   on-the-way: waits, reads
   on-the-way, given: -, reads
   on-the-way, with a carrier: -, reads
@@ -75,8 +75,8 @@ Giao hàng
   confirmed, given: -, -
   confirmed, with a carrier: -, -
   prepared: -, -
-  prepared, given: -, -
-  prepared, with a carrier: -, -
+  prepared, given: -, reads
+  prepared, with a carrier: -, reads
   on-the-way: -, -
   on-the-way, given: -, reads
   on-the-way, with a carrier: -, reads

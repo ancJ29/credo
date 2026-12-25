@@ -5,15 +5,14 @@ import {
   DEMO_CUSTOMERS,
   DEMO_EMPLOYEES,
   DEMO_MORE_EMPLOYEES,
-  DEMO_OWN_STATUSES,
   DEMO_PRODUCT_FIELDS,
   DEMO_PRODUCTS,
   DEMO_STAFF_SETUP,
-  DEMO_WAREHOUSE,
+  DEMO_WAREHOUSE_LINE,
   demoId,
 } from './demo';
 import type { CustomField } from './fields';
-import { type FlowConfig, hueOfSlot } from './flow-config';
+import { hueOfSlot } from './flow-config';
 import type { Line } from './line';
 import type { Customer, Product } from './lists';
 import type { PermissionLayer } from './permissions';
@@ -42,12 +41,10 @@ export type DemoPerson = {
   permissions: PermissionLayer;
 };
 
-/** The steps of a kind: the config the engine runs, who presses the steps it limits, and the department whose
- * hue each status takes. Both name a department by its name, not by the id the server mints: `presses` by the
- * step a press leads to, `hues` by `kind/status`. */
+/** The steps of a kind: its line, who presses the steps it limits, and the department whose hue each of the
+ * order's steps takes. Both name a department by its name, not by the id the server mints: `presses` by the step
+ * a press leads to, `hues` by `order/` and the step's key on the line. */
 export type DemoFlow = {
-  config: FlowConfig;
-  /** The same steps as one line (`flowOfLine`): what a company will store. */
   line: Line;
   presses: Record<string, string>;
   hues: Record<string, string>;
@@ -58,13 +55,12 @@ export type DemoFlow = {
 export function demoSteps(
   flow: DemoFlow,
   departments: readonly { id?: string | undefined; name: string; colourSlot: number }[],
-): { config: FlowConfig; line: Line; presses: Presses; missing: string[] } {
+): { line: Line; presses: Presses; missing: string[] } {
   const held = (name: string | undefined) => departments.find((one) => one.name.trim() === name);
   const named = [...new Set([...Object.values(flow.presses), ...Object.values(flow.hues)])];
-  /** A step's look in its department's hue, where its status takes one. */
-  const hued = <Step extends object>(look: Step, ...statuses: string[]): Step => {
-    const name = statuses.map((status) => flow.hues[`order/${status}`]).find((one) => one);
-    const unit = held(name);
+  /** A step's look in its department's hue, where it takes one. */
+  const hued = <Step extends object>(look: Step, key: string): Step => {
+    const unit = held(flow.hues[`order/${key}`]);
     return unit === undefined ? look : { ...look, colour: hueOfSlot(unit.colourSlot) };
   };
   const { confirmed, steps, given, left } = flow.line;
@@ -73,27 +69,8 @@ export function demoSteps(
       ...flow.line,
       ...(confirmed ? { confirmed: hued(confirmed, 'confirmed') } : {}),
       steps: steps.map((step) => hued(step, step.key)),
-      ...(given?.order
-        ? { given: { ...given, order: hued(given.order, 'given', 'on-the-way') } }
-        : {}),
-      ...(left?.order ? { left: { ...left, order: hued(left.order, 'left', 'on-the-way') } } : {}),
-    },
-    config: {
-      ...flow.config,
-      kinds: Object.fromEntries(
-        Object.entries(flow.config.kinds).map(([kind, one]) => [
-          kind,
-          {
-            ...one,
-            statuses: one.statuses.map((status) => {
-              const unit = held(flow.hues[`${kind}/${status.key}`]);
-              return unit === undefined
-                ? status
-                : { ...status, colour: hueOfSlot(unit.colourSlot) };
-            }),
-          },
-        ]),
-      ),
+      ...(given?.order ? { given: { ...given, order: hued(given.order, 'given') } } : {}),
+      ...(left?.order ? { left: { ...left, order: hued(left.order, 'left') } } : {}),
     },
     presses: Object.fromEntries(
       Object.entries(flow.presses).flatMap(([step, name]) => {
@@ -233,7 +210,7 @@ const CLOTH_CUSTOMER_FIELDS: CustomField[] = [
   },
 ];
 
-/** The steps of a shop that prepares an order, then hands it to the drivers: the preparing step, the prepared one and the press that
+/** The line of a shop that prepares an order, then hands it to the drivers: the preparing step, the prepared one and the press that
  * makes it, in the shop's words. The note's steps are the same in every such shop. */
 type Word = { vi: string; en: string };
 const ON_ITS_WAY: Word = { vi: 'Đang giao', en: 'On its way' };
@@ -243,12 +220,10 @@ const shopFlow = (
   preparing: Word,
   prepared: Word,
   act: Word,
-  /** Who presses and each status's hue, where they are not a shop's of the people who sell and the drivers; where the order's goods are at each step (none: the shop keeps no stock), and the step a carrier's send lands on (none: the shop names none). */
+  /** Who presses and each step's hue, where they are not a shop's of the people who sell and the drivers, and when the order's goods are held and leave (none: the shop keeps no stock). */
   own: {
     presses?: Record<string, string>;
     hues?: Record<string, string>;
-    goods?: Record<string, string>;
-    carrierSent?: string;
     stock?: Line['stock'];
   } = {},
 ): DemoFlow => ({
@@ -267,34 +242,15 @@ const shopFlow = (
     delivered: { order: { word: DONE } },
     ...(own.stock === undefined ? {} : { stock: own.stock }),
   },
-  config: {
-    kinds: {
-      order: {
-        statuses: [
-          { key: 'confirmed', stage: 'confirmed', word: preparing },
-          { key: 'prepared', stage: 'confirmed', word: prepared, act },
-          { key: 'on-the-way', stage: 'confirmed', word: { vi: 'Đang giao', en: 'On its way' } },
-          { key: 'fulfilled', stage: 'fulfilled', word: { vi: 'Hoàn tất', en: 'Done' } },
-        ],
-        moves: DEMO_WAREHOUSE.kinds.order.moves,
-        ...(own.goods === undefined ? {} : { goods: own.goods }),
-        confirmFirst: true,
-        ...(own.carrierSent === undefined ? {} : { carrierSent: own.carrierSent }),
-      },
-      request: DEMO_OWN_STATUSES.kinds.request,
-    },
-    rules: DEMO_WAREHOUSE.rules,
-  },
-  // the prepared step and the give are the sellers', and so is the way to "on its way" by hand
+  // the prepared step and the give are the sellers'
   presses: own.presses ?? {
     'order/prepared': 'Nhân viên',
-    'order/on-the-way': 'Nhân viên',
     'request/waiting': 'Nhân viên',
   },
   hues: own.hues ?? {
     'order/confirmed': 'Nhân viên',
     'order/prepared': 'Nhân viên',
-    'order/on-the-way': 'Giao hàng',
+    'order/left': 'Giao hàng',
   },
 });
 
@@ -326,73 +282,6 @@ const CLOTH_FLOW: DemoFlow = {
       order: { word: DONE, act: { vi: 'Đã giao', en: 'Delivered' } },
     },
   },
-  config: {
-    kinds: {
-      order: {
-        statuses: [
-          { key: 'draft', stage: 'draft', word: { vi: 'Nháp', en: 'Draft' } },
-          {
-            key: 'confirmed',
-            stage: 'confirmed',
-            word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
-            act: { vi: 'Xác nhận', en: 'Confirm' },
-          },
-          {
-            key: 'prepared',
-            stage: 'confirmed',
-            word: { vi: 'Có hàng', en: 'Ready' },
-            act: { vi: 'Soạn', en: 'Prepare' },
-          },
-          {
-            key: 'on-the-way',
-            stage: 'confirmed',
-            word: { vi: 'Đang giao', en: 'On its way' },
-            act: { vi: 'Giao', en: 'Deliver' },
-          },
-          {
-            key: 'fulfilled',
-            stage: 'fulfilled',
-            word: { vi: 'Hoàn tất', en: 'Done' },
-            act: { vi: 'Đã giao', en: 'Delivered' },
-          },
-        ],
-        moves: [
-          ['confirmed', 'prepared'],
-          ['prepared', 'on-the-way'],
-          ['on-the-way', 'prepared'],
-        ],
-        confirmFirst: true,
-        given: 'on-the-way',
-      },
-      request: {
-        statuses: [
-          { key: 'waiting', stage: 'waiting', word: { vi: 'Nháp', en: 'Draft' } },
-          {
-            key: 'picked-up',
-            stage: 'waiting',
-            word: { vi: 'Đang giao', en: 'On its way' },
-            colour: 'hue-3',
-            act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
-            actColour: 'hue-3',
-          },
-          {
-            key: 'delivered',
-            stage: 'delivered',
-            word: { vi: 'Đã giao', en: 'Delivered' },
-            act: { vi: 'Đã giao', en: 'Delivered' },
-          },
-        ],
-        moves: [['waiting', 'picked-up']],
-      },
-    },
-    rules: DEMO_OWN_STATUSES.rules
-      .filter((rule) => rule.key !== 'back-to-wait' && rule.key !== 'on-its-way')
-      .map((rule) =>
-        rule.key === 'cancelled-frees'
-          ? { ...rule, then: { link: 'order', status: 'prepared' } }
-          : rule,
-      ),
-  },
   presses: {
     'order/prepared': 'Nhân viên',
     'request/waiting': 'Nhân viên',
@@ -402,7 +291,7 @@ const CLOTH_FLOW: DemoFlow = {
   hues: {
     'order/confirmed': 'Nhân viên',
     'order/prepared': 'Nhân viên',
-    'order/on-the-way': 'Giao hàng',
+    'order/given': 'Giao hàng',
   },
 };
 
@@ -2233,8 +2122,8 @@ const HARDWARE: DemoKind = {
     },
   },
   flow: shopFlow(
-    DEMO_WAREHOUSE.kinds.order.statuses[0].word,
-    DEMO_WAREHOUSE.kinds.order.statuses[1].word,
+    DEMO_WAREHOUSE_LINE.confirmed!.word,
+    DEMO_WAREHOUSE_LINE.steps[0].word,
     { vi: 'Soạn xong', en: 'Prepared' },
     {
       // the warehouse prepares, sales gives the order to a driver
@@ -2245,11 +2134,8 @@ const HARDWARE: DemoKind = {
       hues: {
         'order/confirmed': 'Kho',
         'order/prepared': 'Kinh doanh',
-        'order/on-the-way': 'Giao hàng',
+        'order/left': 'Giao hàng',
       },
-      goods: DEMO_WAREHOUSE.kinds.order.goods,
-      // a carrier's goods have left the warehouse as a driver's have
-      carrierSent: 'on-the-way',
       stock: { hold: 'confirmed', out: 'left' },
     },
   ),

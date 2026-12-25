@@ -5,6 +5,7 @@ import {
   DEMO_PREPARED,
   DEMO_STAFF_SETUP,
   DEMO_WAREHOUSE,
+  DEMO_GIVEN_CONFIG,
   DEMO_HAND_LINE,
   DEMO_OWN_LINE,
   DEMO_PREPARED_LINE,
@@ -22,7 +23,6 @@ import {
   hueOfSlot,
   statusStages,
 } from './flow-config';
-import { demoKindOf } from './demo-kinds';
 import { FLOW_KINDS } from './kinds';
 import { BARE_FLOW, DEFAULT_FLOW, outsideSentAt } from './orders-flow';
 
@@ -164,7 +164,7 @@ describe('the check of a flow config', () => {
     );
     expect(problemOf(FLOW_KINDS, withCarrier('order', 7))).toBe('shape kinds.order.carrierSent');
     // the flows of a company that sets nothing
-    const cloth = demoKindOf('cloth')!.flow!.config;
+    const cloth = DEMO_GIVEN_CONFIG;
     for (const flow of [DEFAULT_FLOW, BARE_FLOW, cloth]) {
       expect(flow.kinds['order']).not.toHaveProperty('carrierSent');
     }

@@ -1,4 +1,4 @@
-import { layersOf, type Order, resolvePermissions } from '@credo/shared';
+import { flowOfLine, layersOf, type Order, resolvePermissions } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
 import { DEMO_KINDS, type DemoKind, demoSteps } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,8 @@ function company(kind: DemoKind) {
     id: demoId(at + 1),
     colourSlot: at + 1,
   }));
-  const { config, presses } = demoSteps(kind.flow!, departments);
+  const { line, presses } = demoSteps(kind.flow!, departments);
+  const config = flowOfLine(line);
   const staff = {
     setup: { departments, positions: [], base: kind.staff.base },
     people: departments.map((unit, at) => ({
@@ -28,7 +29,7 @@ function company(kind: DemoKind) {
       },
     })),
   } as unknown as CopyData['staff'];
-  return { departments, config, presses, staff };
+  return { departments, config, presses, staff, onTheWay: line.left?.order ? 'left' : 'given' };
 }
 
 /** Whether the order waits on this department, and whether it reads the order's mark away. */
@@ -87,7 +88,13 @@ describe.each(KINDS)('the orders of the $key shop', (kind) => {
       [
         name,
         ...ORDERS.map(([at, order]) => {
-          const { counted, reads } = read(made, department, order as Order);
+          const { counted, reads } = read(
+            made,
+            department,
+            (order as { status?: string }).status === 'on-the-way'
+              ? ({ ...order, status: made.onTheWay } as unknown as Order)
+              : (order as Order),
+          );
           return `  ${at}: ${counted ? 'waits' : '-'}, ${reads ? 'reads' : '-'}`;
         }),
       ].join('\n'),

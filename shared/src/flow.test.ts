@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEMO_GIVEN_CONFIG,
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
   DEMO_WAREHOUSE,
@@ -11,7 +12,6 @@ import { type FlowPress, type FlowResult, flowKey, run, statusOf } from './flow'
 import { checkFlow, type FlowConfig, type FlowKinds, type FlowRecord } from './flow-config';
 import type { GoodsChange } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
-import { demoKindOf } from './demo-kinds';
 import { BARE_FLOW, DEFAULT_FLOW, givenAt, outsideSentAt } from './orders-flow';
 
 type World = Map<string, { kind: string; record: FlowRecord }>;
@@ -1362,7 +1362,7 @@ describe('a press that names the status its stage is left at', () => {
 });
 
 describe('the flow engine on a company whose give lands on a step', () => {
-  const cloth = demoKindOf('cloth')!.flow!.config;
+  const cloth = DEMO_GIVEN_CONFIG;
   const given = (world: World, from?: string): FlowPress => ({
     kind: 'order',
     id: 'O1',

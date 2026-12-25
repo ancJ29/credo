@@ -1465,6 +1465,76 @@ export const OWN_STATUSES_STORIES: Record<string, OwnStatusesStep[]> = {
   ],
 };
 
+/** A company as a config of the engine that a line cannot say in these keys: its give lands on a step a person
+ * may also move to and from. The engine's tests run it. */
+export const DEMO_GIVEN_CONFIG: FlowConfig = {
+  kinds: {
+    order: {
+      statuses: [
+        { key: 'draft', stage: 'draft', word: { vi: 'Nháp', en: 'Draft' } },
+        {
+          key: 'confirmed',
+          stage: 'confirmed',
+          word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+          act: { vi: 'Xác nhận', en: 'Confirm' },
+        },
+        {
+          key: 'prepared',
+          stage: 'confirmed',
+          word: { vi: 'Có hàng', en: 'Ready' },
+          act: { vi: 'Soạn', en: 'Prepare' },
+        },
+        {
+          key: 'on-the-way',
+          stage: 'confirmed',
+          word: { vi: 'Đang giao', en: 'On its way' },
+          act: { vi: 'Giao', en: 'Deliver' },
+        },
+        {
+          key: 'fulfilled',
+          stage: 'fulfilled',
+          word: { vi: 'Hoàn tất', en: 'Done' },
+          act: { vi: 'Đã giao', en: 'Delivered' },
+        },
+      ],
+      moves: [
+        ['confirmed', 'prepared'],
+        ['prepared', 'on-the-way'],
+        ['on-the-way', 'prepared'],
+      ],
+      confirmFirst: true,
+      given: 'on-the-way',
+    },
+    request: {
+      statuses: [
+        { key: 'waiting', stage: 'waiting', word: { vi: 'Nháp', en: 'Draft' } },
+        {
+          key: 'picked-up',
+          stage: 'waiting',
+          word: { vi: 'Đang giao', en: 'On its way' },
+          colour: 'hue-3',
+          act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+          actColour: 'hue-3',
+        },
+        {
+          key: 'delivered',
+          stage: 'delivered',
+          word: { vi: 'Đã giao', en: 'Delivered' },
+          act: { vi: 'Đã giao', en: 'Delivered' },
+        },
+      ],
+      moves: [['waiting', 'picked-up']],
+    },
+  },
+  rules: DEMO_OWN_STATUSES.rules
+    .filter((rule) => rule.key !== 'back-to-wait' && rule.key !== 'on-its-way')
+    .map((rule) =>
+      rule.key === 'cancelled-frees'
+        ? { ...rule, then: { link: 'order', status: 'prepared' } }
+        : rule,
+    ),
+};
+
 /** The goods of the stock stories: 10 in the warehouse, an order of 3 of one product. */
 export const OWN_STOCK_START = { hand: 10, held: 0 } as const;
 export const OWN_STOCK_QUANTITY = 3;

@@ -18,6 +18,7 @@ import {
   statusWord,
 } from './index';
 import { demoId } from './demo';
+import { flowOfLine } from './line';
 import { DEMO_KINDS, type DemoKind, demoSteps } from './demo-kinds';
 
 // What each person of a kind of shop is drawn and allowed on an order and on a delivery note, at every
@@ -32,8 +33,9 @@ function company(kind: DemoKind) {
     colourSlot: at + 1,
   }));
   const setup = { departments, positions: [], base: kind.staff.base };
-  const { config, presses } = demoSteps(kind.flow!, departments);
-  return { setup, config, presses };
+  const { line, presses } = demoSteps(kind.flow!, departments);
+  const config = flowOfLine(line);
+  return { setup, config, presses, onTheWay: line.left?.order ? 'left' : 'given' };
 }
 type Company = ReturnType<typeof company>;
 
@@ -83,6 +85,13 @@ const ORDERS: [string, object][] = [
   ['fulfilled', { state: 'fulfilled', request: null }],
   ['cancelled', { state: 'cancelled', request: null }],
 ];
+/** A record as the shop's line keys it: the rows keep their names, the steps "on its way" and "picked up"
+ * being the line's own delivery steps. */
+const keyed = (record: object, { onTheWay }: Company) => {
+  const { status } = record as { status?: string };
+  if (status === 'on-the-way') return { ...record, status: onTheWay };
+  return status === 'picked-up' ? { ...record, status: 'left' } : record;
+};
 const NOTES: [string, object][] = ['waiting', 'picked-up', 'delivered', 'cancelled'].map(
   (at): [string, object] => [
     at,
@@ -149,10 +158,15 @@ describe.each(KINDS)('what a person of the $key shop is drawn', (kind) => {
       return [
         name,
         ...(sees('orders.canView')
-          ? ORDERS.map(([at, order]) => `  ${at}: ${orderButtons(made, who, order).join(', ')}`)
+          ? ORDERS.map(
+              ([at, order]) => `  ${at}: ${orderButtons(made, who, keyed(order, made)).join(', ')}`,
+            )
           : ['  sees no order']),
         ...(sees('deliveries.canView')
-          ? NOTES.map(([at, note]) => `  note ${at}: ${noteButtons(made, who, note).join(', ')}`)
+          ? NOTES.map(
+              ([at, note]) =>
+                `  note ${at}: ${noteButtons(made, who, keyed(note, made)).join(', ')}`,
+            )
           : ['  sees no note']),
       ].join('\n');
     });

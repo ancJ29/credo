@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { startingConfig, tenantConfigSchema } from './config';
 import { DEMO_KINDS, demoKindOf, demoSteps } from './demo-kinds';
-import { DEMO_WAREHOUSE, demoId } from './demo';
+import { demoId } from './demo';
 import { fieldValueIsValid, fieldValueToText } from './fields';
-import { checkFlow } from './flow-config';
-import { FLOW_KINDS } from './kinds';
 import { saveClientFlowRequestSchema } from './flow-setting';
+import { checkLine, flowOfLine, type Look } from './line';
 import { savePressesRequestSchema, stepsOf } from './presses';
 import {
   addCustomerRequestSchema,
@@ -145,22 +144,18 @@ describe('the kinds of company a seed fills', () => {
           id: demoId(at + 1),
           colourSlot: at + 1,
         }));
-        const { config, line, presses, missing } = demoSteps(kind.flow, departments);
+        const { line, presses, missing } = demoSteps(kind.flow, departments);
         expect(missing).toEqual([]);
         expect(saveClientFlowRequestSchema.safeParse({ line, version: null }).success).toBe(true);
         expect(savePressesRequestSchema.safeParse({ presses, version: null }).success).toBe(true);
-        const steps = stepsOf(config);
+        const steps = stepsOf(flowOfLine(line));
         for (const [step, department] of Object.entries(kind.flow.presses)) {
           expect(departmentNames, step).toContain(department);
           expect(steps.has(step), step).toBe(true);
         }
         for (const [status, department] of Object.entries(kind.flow.hues)) {
-          const [name, key] = status.split('/');
           expect(departmentNames, status).toContain(department);
-          expect(
-            kind.flow.config.kinds[name].statuses.some((one) => one.key === key),
-            status,
-          ).toBe(true);
+          expect(steps.has(status), status).toBe(true);
         }
       });
     });
@@ -168,11 +163,14 @@ describe('the kinds of company a seed fills', () => {
 
   it('names the departments a company does not hold, and gives their steps no list and no hue', () => {
     const flow = demoKindOf('hardware')!.flow!;
-    const { config, line, presses, missing } = demoSteps(flow, []);
+    const { line, presses, missing } = demoSteps(flow, []);
     expect(missing).toEqual(['Kho', 'Kinh doanh', 'Giao hàng']);
     expect(presses).toEqual({});
-    expect(config).toEqual(flow.config);
     expect(line).toEqual(flow.line);
+    // a line that leaves credo's words to the confirmed step is left so
+    expect(demoSteps({ line: { steps: [] }, presses: {}, hues: {} }, []).line).toEqual({
+      steps: [],
+    });
   });
 
   it('the demo keeps credo’s own steps, and its departments and people are today’s', () => {
@@ -312,63 +310,34 @@ describe('the kinds of company a seed fills', () => {
       expect(flow.hues).toEqual({
         'order/confirmed': 'Nhân viên',
         'order/prepared': 'Nhân viên',
-        'order/on-the-way': 'Giao hàng',
+        'order/given': 'Giao hàng',
       });
       expect(flow.presses).toEqual({
         'order/prepared': 'Nhân viên',
         'request/waiting': 'Nhân viên',
         'request/delivered': 'Nhân viên',
       });
-      expect(
-        flow.config.kinds['order'].statuses.map((status) => [
-          status.key,
-          status.stage,
-          status.word.vi,
-          status.act?.vi,
-        ]),
-      ).toEqual([
-        ['draft', 'draft', 'Nháp', undefined],
-        ['confirmed', 'confirmed', 'Chờ soạn hàng', 'Xác nhận'],
-        ['prepared', 'confirmed', 'Có hàng', 'Soạn'],
-        ['on-the-way', 'confirmed', 'Đang giao', 'Giao'],
-        ['fulfilled', 'fulfilled', 'Hoàn tất', 'Đã giao'],
+      const { draft, confirmed, steps, given, left, delivered, stock } = flow.line;
+      const said = (look: Look | undefined) => [look?.word.vi, look?.word.en, look?.act?.vi];
+      expect([draft, confirmed, ...steps, given?.order, delivered?.order].map(said)).toEqual([
+        ['Nháp', 'Draft', undefined],
+        ['Chờ soạn hàng', 'To prepare', 'Xác nhận'],
+        ['Có hàng', 'Ready', 'Soạn'],
+        ['Đang giao', 'On its way', undefined],
+        ['Hoàn tất', 'Done', 'Đã giao'],
       ]);
-      expect(flow.config.kinds['order'].statuses.map((status) => status.word.en)).toEqual([
-        'Draft',
-        'To prepare',
-        'Ready',
-        'On its way',
-        'Done',
+      expect([given?.note, left?.note, delivered?.note].map(said)).toEqual([
+        ['Nháp', 'Draft', 'Giao'],
+        ['Đang giao', 'On its way', 'Bắt đầu giao'],
+        ['Đã giao', 'Delivered', 'Đã giao'],
       ]);
-      expect(flow.config.kinds['order'].moves).toEqual([
-        ['confirmed', 'prepared'],
-        ['prepared', 'on-the-way'],
-        ['on-the-way', 'prepared'],
-      ]);
-      expect(flow.config.kinds['order'].given).toBe('on-the-way');
-      expect(flow.config.kinds['order'].goods).toBeUndefined();
-      expect(flow.config.kinds['order'].confirmFirst).toBe(true);
-      expect(
-        flow.config.kinds['request'].statuses.map((status) => [
-          status.key,
-          status.stage,
-          status.word.vi,
-          status.act?.vi,
-        ]),
-      ).toEqual([
-        ['waiting', 'waiting', 'Nháp', undefined],
-        ['picked-up', 'waiting', 'Đang giao', 'Bắt đầu giao'],
-        ['delivered', 'delivered', 'Đã giao', 'Đã giao'],
-      ]);
-      expect(flow.config.kinds['request'].moves).toEqual([['waiting', 'picked-up']]);
-      expect(flow.config.rules.map((rule) => [rule.key, rule.then.status])).toEqual([
-        ['delivered-fulfils', 'fulfilled'],
-        ['cancelled-frees', 'prepared'],
-      ]);
+      // the order reads "Đang giao" from the give, so it has no step of its own for the goods leaving
+      expect(left).not.toHaveProperty('order');
+      expect(stock).toBeUndefined();
     });
 
-    it('passes the flow check', () => {
-      expect(checkFlow(FLOW_KINDS, cloth.flow!.config)).toEqual({ flow: cloth.flow!.config });
+    it('passes the line check', () => {
+      expect(checkLine(cloth.flow!.line)).toEqual({ line: cloth.flow!.line });
     });
   });
 
@@ -448,20 +417,21 @@ describe('the kinds of company a seed fills', () => {
 
     it('arranges and delivers, in four steps', () => {
       const flow = flowers.flow!;
-      expect(flow.hues).toEqual(DEMO_KINDS[1].flow!.hues);
+      expect(flow.hues).toEqual({
+        'order/confirmed': 'Nhân viên',
+        'order/prepared': 'Nhân viên',
+        'order/left': 'Giao hàng',
+      });
       expect(flow.presses).toEqual({
         'order/prepared': 'Nhân viên',
-        'order/on-the-way': 'Nhân viên',
         'request/waiting': 'Nhân viên',
       });
-      expect(flow.config.kinds['order'].statuses.map((status) => status.word.vi)).toEqual([
-        'Chờ cắm hoa',
-        'Đã cắm xong',
-        'Đang giao',
-        'Hoàn tất',
-      ]);
-      expect(flow.config.kinds['order'].statuses[1].act?.vi).toBe('Cắm xong');
-      expect(flow.config.rules).toEqual(DEMO_WAREHOUSE.rules);
+      const { confirmed, steps, left, delivered } = flow.line;
+      expect(
+        [confirmed, ...steps, left?.order, delivered?.order].map((look) => look?.word.vi),
+      ).toEqual(['Chờ cắm hoa', 'Đã cắm xong', 'Đang giao', 'Hoàn tất']);
+      expect(steps[0].act?.vi).toBe('Cắm xong');
+      expect(flow.line).not.toHaveProperty('stock');
     });
   });
 
@@ -553,30 +523,17 @@ describe('the kinds of company a seed fills', () => {
       expect(flow.hues).toEqual({
         'order/confirmed': 'Kho',
         'order/prepared': 'Kinh doanh',
-        'order/on-the-way': 'Giao hàng',
+        'order/left': 'Giao hàng',
       });
       expect(flow.presses).toEqual({ 'order/prepared': 'Kho', 'request/waiting': 'Kinh doanh' });
-      const order = flow.config.kinds['order'];
-      expect(order.statuses.map((status) => status.word.vi)).toEqual([
-        'Chờ kho',
-        'Đã soạn hàng',
-        'Đang giao',
-        'Hoàn tất',
-      ]);
-      expect(order.statuses[1].act?.vi).toBe('Soạn xong');
-      expect(order.goods).toEqual({
-        confirmed: 'held',
-        prepared: 'held',
-        'on-the-way': 'out',
-        fulfilled: 'out',
-      });
-      expect(flow.config.rules).toEqual(DEMO_WAREHOUSE.rules);
-      expect(DEMO_KINDS[1].flow!.config.kinds['order'].goods).toBeUndefined();
-      // a carrier's send leaves the warehouse as a driver's give does; the other shops name no such step
-      expect(order.carrierSent).toBe('on-the-way');
-      for (const other of DEMO_KINDS.slice(1, 3)) {
-        expect(other.flow!.config.kinds['order']).not.toHaveProperty('carrierSent');
-      }
+      const { confirmed, steps, left, delivered, stock } = flow.line;
+      expect(
+        [confirmed, ...steps, left?.order, delivered?.order].map((look) => look?.word.vi),
+      ).toEqual(['Chờ kho', 'Đã soạn hàng', 'Đang giao', 'Hoàn tất']);
+      expect(steps[0].act?.vi).toBe('Soạn xong');
+      // held from "Chờ kho", gone as the goods leave: by a driver or a carrier
+      expect(stock).toEqual({ hold: 'confirmed', out: 'left' });
+      expect(DEMO_KINDS[1].flow!.line.stock).toBeUndefined();
     });
   });
 });
