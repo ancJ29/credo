@@ -312,6 +312,7 @@ function ClientAppBody({
   const { config, pictures } = doc;
   const staffSetupShown = settingsShownOf(doc.shown).staff;
   const pricesShown = settingsShownOf(doc.shown).prices;
+  const stepsShown = settingsShownOf(doc.shown).flow;
   /** What every screen draws of the company: the settings, with its pictures as addresses. */
   const brand: Brand = {
     ...config,
@@ -426,6 +427,7 @@ function ClientAppBody({
     onBehind: () => setBehind(true),
     readSettings,
     staffSetupShown,
+    stepsShown,
     languages: config.languages,
     pricesRequired: pricesOn(config),
     stockKept: stockOn(config),

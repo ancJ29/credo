@@ -1,4 +1,4 @@
-import { DEFAULT_LINE, type Line } from '@credo/shared';
+import { DEFAULT_LINE, type Line, settingsShownOf } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -88,12 +88,26 @@ describe('Settings › Tồn kho, when goods are held and leave', () => {
     expect(card(stock.hold, stock.never).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('says nothing of them while the company keeps no stock, or to who may not set the steps', async () => {
+  it('says nothing of them while the company keeps no stock, while credo does not show it its steps, or to who may not set them', async () => {
     const off = openApp(PATH, { language: 'vi', stock: 'off' });
     await screen.findByRole('switch', { name: words.settings.stock.switch });
     expect(screen.queryByRole('switch', { name: stock.switch })).toBeNull();
     expect(off.api.getFlowSetup).not.toHaveBeenCalled();
     off.unmount();
+
+    // the server reads the steps to the root whether or not credo shows them, and refuses only the save
+    const closed = openApp(PATH, {
+      language: 'vi',
+      override: (spied, original) =>
+        spied.getConfig.mockImplementation(async () => ({
+          ...(await original.getConfig()),
+          shown: { ...settingsShownOf(), flow: false },
+        })),
+    });
+    await screen.findByRole('switch', { name: words.settings.stock.switch });
+    expect(screen.queryByRole('switch', { name: stock.switch })).toBeNull();
+    expect(closed.api.getFlowSetup).not.toHaveBeenCalled();
+    closed.unmount();
 
     const { api } = openApp(PATH, {
       language: 'vi',

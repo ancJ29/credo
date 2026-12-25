@@ -17,6 +17,8 @@ export type PageProps = {
   onBehind?: () => void;
   /** Whether credo shows the company its Staff settings group: none where the page is shown without the settings (taken as shown). */
   staffSetupShown?: boolean;
+  /** Whether credo shows the company its steps ("Quy trình đơn hàng"): none where the page is shown without the settings (taken as shown). */
+  stepsShown?: boolean;
   /** The languages the company uses, which the statuses page draws one name box for (one language) or two (both); none where the page is shown without the app. */
   languages?: readonly Language[];
   /** Whether the company requires a price (`pricesOn` of the settings): it decides only whether a price box is required; none where the page is shown without the app (taken as required). */

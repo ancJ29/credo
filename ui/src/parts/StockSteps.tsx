@@ -5,7 +5,7 @@ import { useSave } from '../useSave';
 import { StockChoices } from './StockChoices';
 
 /** The two choices under the stock switch, for who may set the company's steps (the root, where credo shows
- * them): read and saved as the line they are part of, each change over the version read. Nothing where the
+ * them: the server reads them to the root either way and refuses only the save): read and saved as the line they are part of, each change over the version read. Nothing where the
  * company keeps no stock. */
 function Choices(page: PageProps) {
   const { api } = page;
@@ -42,5 +42,5 @@ function Choices(page: PageProps) {
 }
 
 export function StockSteps(page: PageProps) {
-  return page.stockKept === false ? null : <Choices {...page} />;
+  return page.stockKept === false || page.stepsShown === false ? null : <Choices {...page} />;
 }
