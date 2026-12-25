@@ -155,6 +155,8 @@ export function stepsAsked(flow: FlowConfig, press: Press): string[] {
     case 'outside': {
       if (press.how === 'counter') return ['order/fulfilled'];
       const sent = outsideSentAt(flow);
+      // a step "the goods left" is the note's, and so is its list
+      if (sent === 'left') return ['request/left'];
       // the give's list has one home: a carrier's send that lands where a give does, or nowhere, asks it
       return [sent === undefined || sent === givenAt(flow) ? 'request/waiting' : `order/${sent}`];
     }
@@ -174,6 +176,14 @@ export const unaskedStep = (flow: FlowConfig): string | undefined => {
   const given = givenAt(flow);
   return given === undefined || given === 'confirmed' ? undefined : `order/${given}`;
 };
+
+/** Every order step whose own list no press asks: the given one, and "the goods left", asked by the note's. */
+export const unaskedSteps = (flow: FlowConfig): Set<string> =>
+  new Set(
+    [unaskedStep(flow), stepsOf(flow).has('order/left') ? 'order/left' : undefined].filter(
+      (step) => step !== undefined,
+    ),
+  );
 
 /** Every step a company's statuses hold. */
 export const stepsOf = (flow: FlowConfig): Set<string> =>
@@ -284,7 +294,7 @@ function passedTo(flow: FlowConfig, path: string[], press: Press): number {
 
 /** The key of the list a step of the order's path is asked by: the give's for the step a give lands on. */
 const listKey = (flow: FlowConfig, step: string): string =>
-  step === givenAt(flow) ? 'request/waiting' : `order/${step}`;
+  step === givenAt(flow) ? 'request/waiting' : step === 'left' ? 'request/left' : `order/${step}`;
 
 /** The steps a move of a note forward takes its order past, by the company's rule for the status the note
  * moves to: those between, and the one the rule lands the order on where that step's own list is asked (a

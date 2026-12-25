@@ -46,6 +46,10 @@ export type FlowKind = {
       get: (kind: string, id: string) => FlowRecord | undefined,
     ) => FlowEffect[]
   >;
+  /** The status a record stood at of its own before the record linked to it took it elsewhere. */
+  stood?: (record: FlowRecord) => string;
+  /** The record as a person's move to `status` leaves it, beyond the status itself. */
+  moved?: (record: FlowRecord, status: string) => FlowRecord;
   /** What a record of this kind carries that a company may set aside or send out; none, a kind with no goods. */
   goods?: GoodsKind;
 };
@@ -162,7 +166,14 @@ const kindConfigSchema = savedKindSchema.transform(({ officeDelivered: _office, 
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
   when: z.strictObject({ kind: flowKeySchema, status: flowKeySchema }),
-  then: z.strictObject({ link: flowKeySchema, status: flowKeySchema }),
+  then: z.strictObject({
+    link: flowKeySchema,
+    status: flowKeySchema,
+    /** The rule is credo's own: it needs no way among the moves, which are what a person presses. */
+    jumps: z.literal(true).optional(),
+    /** The linked record goes back where it stood (`FlowKind.stood`), and `status` is not read. */
+    back: z.literal(true).optional(),
+  }),
 });
 /** A company's statuses and moves for each kind, and its rules between kinds. */
 export const flowConfigSchema = z.strictObject({

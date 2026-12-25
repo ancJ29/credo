@@ -48,7 +48,7 @@ function peopleOf(kind: DemoKind, departments: Departments) {
         permissions: resolvePermissions(
           layersOf(setup, { departmentId: id, positionId: undefined, own: {} }),
         ),
-      } as PressWho,
+      },
     })),
   ];
 }

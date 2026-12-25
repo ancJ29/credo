@@ -73,6 +73,15 @@ export const ORDER_FLOW: FlowKind = {
       linkOf(order)?.id === delivery.id &&
       ['waiting', 'delivered'].includes(delivery.state),
   },
+  stood: (order) => linkOf(order)?.from ?? 'confirmed',
+  // a step of its own pressed while a delivery is on its way is where the order stands: a note cancelled
+  // or moved back, and a part delivered, bring it back there
+  moved: (order, status) => {
+    const link = linkOf(order);
+    if (!link) return order;
+    const { from: _from, ...rest } = link;
+    return { ...order, request: status === 'confirmed' ? rest : { ...rest, from: status } };
+  },
   // what a company may set aside or send out: the lines of its order, from the confirm on
   goods: {
     lines: (order) => goodsLines(splitRest(order as unknown as Order).onTheWay),

@@ -29,7 +29,7 @@ import {
   type SaveClientPressesRequest,
   stepKeySchema,
   stepsOf,
-  unaskedStep,
+  unaskedSteps,
 } from './presses';
 import {
   PERMISSIONS,
@@ -662,9 +662,9 @@ export function filePressesOf(
   flow: FlowConfig,
 ): FilePresses | undefined {
   const steps = stepsOf(flow);
-  const unasked = unaskedStep(flow);
+  const unasked = unaskedSteps(flow);
   const held = Object.keys(presses)
-    .filter((step) => steps.has(step) && step !== unasked)
+    .filter((step) => steps.has(step) && !unasked.has(step))
     .sort();
   if (held.length === 0) return undefined;
   return Object.fromEntries(
@@ -691,10 +691,10 @@ export function pressesProblems(
   if (!file) return [];
   const steps = stepsOf(flow);
   const names = new Set(departments.map(({ name }) => name));
-  const unasked = unaskedStep(flow);
+  const unasked = unaskedSteps(flow);
   const problems = Object.entries(file).flatMap(([step, listed]): SettingsFileProblem[] => {
     if (!steps.has(step)) return [{ kind: 'pressStep', step }];
-    if (step === unasked) return [{ kind: 'pressGiven', step }];
+    if (unasked.has(step)) return [{ kind: 'pressGiven', step }];
     return listed
       .filter((name) => !names.has(name))
       .map((name) => ({ kind: 'pressDepartment', step, name }));

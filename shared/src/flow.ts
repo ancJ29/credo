@@ -136,15 +136,20 @@ export function run(
       }
       const now = need(link.kind, otherId);
       const at = flowKey(link.kind, otherId);
-      const toStage = statusStages(kinds, config, link.kind).get(then.status)!;
+      const stages = statusStages(kinds, config, link.kind);
+      // back where it stood, as the record was read; a step the company has since taken off reads as its stage
+      const stood = then.back === true ? kinds[link.kind].stood!(other) : undefined;
+      const target = stood === undefined ? then.status : stages.has(stood) ? stood : other.state;
+      const toStage = stages.get(target)!;
       const nowStatus = statusIn(link.kind, now);
-      if (nowStatus === then.status) continue;
+      if (nowStatus === target) continue;
       if (toStage === now.state) {
-        const allowed = config.kinds[link.kind]?.moves.some(
-          ([f, t]) => f === nowStatus && t === then.status,
-        );
+        const allowed =
+          then.back === true ||
+          then.jumps === true ||
+          config.kinds[link.kind]?.moves.some(([f, t]) => f === nowStatus && t === target);
         if (!allowed) throw new Refused('no-move', at);
-        land(link.kind, settled(now, then.status), key, depth + 1);
+        land(link.kind, settled(now, target), key, depth + 1);
         continue;
       }
       const button = Object.values(kinds[link.kind].buttons).find(
@@ -154,7 +159,7 @@ export function run(
       // the button's own condition: a rule whose button says no is passed
       if (button.when && !button.when(now, cause)) continue;
       const done = button.apply ? button.apply(now, cause) : now;
-      land(link.kind, settled({ ...done, state: toStage }, then.status), key, depth + 1);
+      land(link.kind, settled({ ...done, state: toStage }, target), key, depth + 1);
     }
   };
   try {
@@ -167,7 +172,11 @@ export function run(
           ([f, t]) => f === from && t === press.move,
         );
         if (!allowed) throw new Refused('no-move', at);
-        land(press.kind, settled(before, press.move), undefined, 1);
+        const after = settled(before, press.move);
+        // a hand move that takes the goods out is them leaving, not a step the record goes back to
+        const gone = config.kinds[press.kind]?.goods?.[press.move] === 'out';
+        const moved = gone ? undefined : kinds[press.kind].moved?.(after, press.move);
+        land(press.kind, moved ?? after, undefined, 1);
         continue;
       }
       if ('touch' in press) {
