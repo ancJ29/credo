@@ -78,8 +78,11 @@ export function checkLine(input: unknown): LineChecked {
   return wrong ?? { line: parsed.data };
 }
 
-const status = (key: string, stage: string, look: Look | undefined) =>
-  look === undefined ? [] : [{ key, stage, ...look }];
+const status = (key: string, stage: string, look: Look | undefined) => {
+  if (look === undefined) return [];
+  const { act, ...rest } = look;
+  return [{ key, stage, ...rest, ...(act ? { act } : {}) }];
+};
 
 type Rules = FlowConfig['rules'];
 const rule = (
@@ -93,6 +96,54 @@ const rule = (
 });
 /** The order back where it stood. */
 const BACK = { status: 'confirmed', back: true } as const;
+
+/** What a company that stored no line runs: credo's words and colours, and the steps its default always had. */
+export const DEFAULT_LINE: Line = {
+  draft: { word: { vi: 'Nháp', en: 'Draft' }, colour: 'hue-1', icon: 'pencil' },
+  confirmed: {
+    word: { vi: 'Mới', en: 'New' },
+    act: { vi: 'Chốt đơn', en: 'Place order' },
+    colour: 'info',
+    icon: 'file-plus',
+  },
+  steps: [
+    {
+      key: 'accepted',
+      word: { vi: 'Đã xác nhận', en: 'Confirmed' },
+      act: { vi: 'Xác nhận', en: 'Confirm' },
+      colour: 'hue-3',
+      icon: 'circle-check',
+    },
+    {
+      key: 'ready',
+      word: { vi: 'Có hàng', en: 'In stock' },
+      act: { vi: 'Có hàng', en: 'Mark ready' },
+      colour: 'hue-5',
+      icon: 'package',
+    },
+    {
+      key: 'shipped',
+      word: { vi: 'Đã gửi', en: 'Shipped' },
+      act: { vi: 'Gửi hàng', en: 'Ship' },
+      colour: 'warning',
+      icon: 'truck',
+    },
+  ],
+  given: { note: { word: { vi: 'Đang chờ giao', en: 'Waiting' }, colour: 'hue-9', icon: 'clock' } },
+  delivered: {
+    note: { word: { vi: 'Đã giao', en: 'Delivered' }, colour: 'success', icon: 'package-export' },
+    order: { word: { vi: 'Đã giao', en: 'Delivered' }, colour: 'success', icon: 'package-export' },
+  },
+  cancelled: {
+    note: { word: { vi: 'Đã hủy', en: 'Cancelled' }, colour: 'danger', icon: 'circle-x' },
+    order: {
+      word: { vi: 'Đã hủy', en: 'Cancelled' },
+      act: { vi: 'Hủy', en: 'Cancel' },
+      colour: 'danger',
+      icon: 'circle-x',
+    },
+  },
+};
 
 /** The config the engine runs for a line. */
 export function flowOfLine(line: Line): FlowConfig {
@@ -143,7 +194,8 @@ export function flowOfLine(line: Line): FlowConfig {
       },
       request: {
         statuses: [
-          ...status('waiting', 'waiting', given?.note),
+          // the give's word is its button's alone: the way back to "waiting" is no give
+          ...status('waiting', 'waiting', given?.note && { ...given.note, act: undefined }),
           ...status('left', 'waiting', left?.note),
           ...status('delivered', 'delivered', delivered?.note),
           ...status('cancelled', 'cancelled', cancelled?.note),

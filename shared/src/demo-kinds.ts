@@ -14,6 +14,7 @@ import {
 } from './demo';
 import type { CustomField } from './fields';
 import { type FlowConfig, hueOfSlot } from './flow-config';
+import type { Line } from './line';
 import type { Customer, Product } from './lists';
 import type { PermissionLayer } from './permissions';
 import type { Presses } from './presses';
@@ -46,6 +47,8 @@ export type DemoPerson = {
  * step a press leads to, `hues` by `kind/status`. */
 export type DemoFlow = {
   config: FlowConfig;
+  /** The same steps as one line (`flowOfLine`): what a company will store. */
+  line: Line;
   presses: Record<string, string>;
   hues: Record<string, string>;
 };
@@ -217,6 +220,8 @@ const CLOTH_CUSTOMER_FIELDS: CustomField[] = [
 /** The steps of a shop that prepares an order, then hands it to the drivers: the preparing step, the prepared one and the press that
  * makes it, in the shop's words. The note's steps are the same in every such shop. */
 type Word = { vi: string; en: string };
+const ON_ITS_WAY: Word = { vi: 'Đang giao', en: 'On its way' };
+const DONE: Word = { vi: 'Hoàn tất', en: 'Done' };
 
 const shopFlow = (
   preparing: Word,
@@ -228,8 +233,24 @@ const shopFlow = (
     hues?: Record<string, string>;
     goods?: Record<string, string>;
     carrierSent?: string;
+    stock?: Line['stock'];
   } = {},
 ): DemoFlow => ({
+  line: {
+    confirmed: { word: preparing },
+    steps: [{ key: 'prepared', word: prepared, act }],
+    given: { note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' } } },
+    left: {
+      note: {
+        word: ON_ITS_WAY,
+        act: { vi: 'Đã lấy hàng', en: 'Picked up' },
+        colour: 'hue-3',
+      },
+      order: { word: ON_ITS_WAY },
+    },
+    delivered: { order: { word: DONE } },
+    ...(own.stock === undefined ? {} : { stock: own.stock }),
+  },
   config: {
     kinds: {
       order: {
@@ -264,6 +285,31 @@ const shopFlow = (
 /** The cloth shop's steps, in its own words: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng", prepared ("Soạn")
  * into "Có hàng", then given ("Giao") to a driver, which is "Đang giao"; a note is a draft, started ("Bắt đầu giao") into "Đang giao", then delivered ("Đã giao"). */
 const CLOTH_FLOW: DemoFlow = {
+  line: {
+    draft: { word: { vi: 'Nháp', en: 'Draft' } },
+    confirmed: {
+      word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+      act: { vi: 'Xác nhận', en: 'Confirm' },
+    },
+    steps: [
+      { key: 'prepared', word: { vi: 'Có hàng', en: 'Ready' }, act: { vi: 'Soạn', en: 'Prepare' } },
+    ],
+    given: {
+      note: { word: { vi: 'Nháp', en: 'Draft' }, act: { vi: 'Giao', en: 'Deliver' } },
+      order: { word: ON_ITS_WAY },
+    },
+    left: {
+      note: {
+        word: ON_ITS_WAY,
+        act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+        colour: 'hue-3',
+      },
+    },
+    delivered: {
+      note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
+      order: { word: DONE, act: { vi: 'Đã giao', en: 'Delivered' } },
+    },
+  },
   config: {
     kinds: {
       order: {
@@ -2188,6 +2234,7 @@ const HARDWARE: DemoKind = {
       goods: DEMO_WAREHOUSE.kinds.order.goods,
       // a carrier's goods have left the warehouse as a driver's have
       carrierSent: 'on-the-way',
+      stock: { hold: 'confirmed', out: 'left' },
     },
   ),
 };

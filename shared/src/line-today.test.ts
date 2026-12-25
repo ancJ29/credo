@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { demoId } from './demo';
 import { DEMO_KINDS, type DemoKind, demoSteps } from './demo-kinds';
 import { flowKey, run, statusOf } from './flow';
+import { DEFAULT_LINE, flowOfLine } from './line';
 import { type FlowConfig, type FlowRecord, statusStages } from './flow-config';
 import { statusWord, movesFrom } from './flow-read';
 import { FLOW_KINDS } from './kinds';
@@ -17,7 +18,7 @@ import {
   type Order,
   splitRest,
 } from './orders';
-import { DEFAULT_FLOW, givenAt, outsideSentAt } from './orders-flow';
+import { givenAt, outsideSentAt } from './orders-flow';
 import { layersOf, resolvePermissions } from './permissions';
 import { mayPress, type Press, type Presses, type PressWho } from './presses';
 
@@ -385,16 +386,48 @@ function tableOf(shopOf: (kind: DemoKind, departments: Departments) => Shop) {
   ) as Record<string, string[]>;
 }
 
-/** The table as it stood before a shop's steps were stored as one line, made then and never written again. */
-const before = JSON.parse(
-  readFileSync(new URL('./line-today.json', import.meta.url), 'utf8'),
-) as Record<string, string[]>;
+const read = (name: string): unknown =>
+  JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
 
-describe('what a shop sees today', () => {
-  it('story by story, for each kind', () => {
-    const table = tableOf((kind, departments) =>
-      kind.flow ? demoSteps(kind.flow, departments) : { config: DEFAULT_FLOW, presses: {} },
-    );
-    expect(table).toEqual(before);
+/** A row by `kind / story / number`, its press the first line: a press the line says otherwise is a moved
+ * line like any other. */
+const numbered = (table: Record<string, string[]>) =>
+  Object.fromEntries(
+    Object.entries(table).map(([key, row]) => {
+      const at = key.lastIndexOf(' / ');
+      const [number, ...label] = key.slice(at + 3).split(' ');
+      return [`${key.slice(0, at)} / ${number}`, [`press: ${label.join(' ')}`, ...row]];
+    }),
+  );
+
+/** The table as it stood on the four kinds' configs, before a shop's steps were one line: made then and
+ * never written again. */
+const before = numbered(read('./line-today.json') as Record<string, string[]>);
+/** Every line of that table the one line moves, under the difference of the plan that moves it: by the
+ * difference's name, the row, the line as it was and as it is. */
+const moved = read('./line-moved.json') as Record<string, Record<string, [string, string][]>>;
+
+/** The table as it was, with exactly the named differences written over it. */
+function expected() {
+  const table = structuredClone(before);
+  for (const [name, rows] of Object.entries(moved)) {
+    for (const [key, lines] of Object.entries(rows)) {
+      for (const [was, is] of lines) {
+        const at = table[key].indexOf(was);
+        expect(at, `${name}: ${key}: ${was}`).toBeGreaterThanOrEqual(0);
+        table[key][at] = is;
+      }
+    }
+  }
+  return table;
+}
+
+describe('what a shop sees, its steps one line', () => {
+  it('story by story as it was, but for the named differences', () => {
+    const table = tableOf((kind, departments) => ({
+      config: flowOfLine(kind.flow?.line ?? DEFAULT_LINE),
+      presses: kind.flow ? demoSteps(kind.flow, departments).presses : {},
+    }));
+    expect(numbered(table)).toEqual(expected());
   });
 });
