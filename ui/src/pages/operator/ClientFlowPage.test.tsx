@@ -317,10 +317,9 @@ describe('the two stock choices, on the operator’s page', () => {
   const sheet = () => screen.getByRole('dialog');
   const held = (spied: Spied) => {
     spied.getFlow.mockResolvedValue({ line, version: 'v1' });
-    spied.setFlow.mockImplementation(async (_code, request) => ({
-      kind: 'done',
-      doc: { line: request.line, version: 'v2' },
-    }));
+    spied.setFlow.mockImplementation((_code, request) =>
+      Promise.resolve({ kind: 'saved', doc: { line: request.line, version: 'v2' } }),
+    );
   };
 
   it('are set there, so a step goods are held from can be freed and removed', async () => {

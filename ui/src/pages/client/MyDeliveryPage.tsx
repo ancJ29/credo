@@ -7,6 +7,7 @@ import {
   type Language,
   madeOn,
   PROOF_MAX,
+  type SavedDelivery,
   toCollectOf,
 } from '@credo/shared';
 import { Group, Radio, Stack } from '@mantine/core';
@@ -158,14 +159,17 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     </Link>
   );
   const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
+  /** What a move of the delivery saved, and the newer record one met, both put on the page. */
+  const moved = (saved: SavedDelivery) => putDelivery(client, saved);
+  const theirs = (current: DeliveryDoc) =>
+    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   const stepBack = useBackAct(
     page,
     'request',
     doc,
     (status) => api.moveDeliveryStatus(id, { version: doc!.v, status }),
-    (saved) => putDelivery(client, saved),
-    (current) =>
-      putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+    moved,
+    theirs,
   );
   // the step the driver takes before the report, where the company's line has one and this reader may press it
   const start = useNextAct(
@@ -173,9 +177,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     'request',
     doc,
     (status) => api.moveDeliveryStatus(id, { version: doc!.v, status }),
-    (saved) => putDelivery(client, saved),
-    (current) =>
-      putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+    moved,
+    theirs,
   );
   // It is the foot's press until it is taken, the photo then standing where it was; a photo held or
   // "Không giao được" open keeps the foot's own press.
@@ -381,14 +384,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     busy={stepBack.busy || busy}
                     held={start.held}
                     below={stepBack.says}
-                    onDone={(saved) => putDelivery(client, saved)}
-                    onTheirs={(current) =>
-                      putDoc(
-                        client,
-                        dayCopy('deliveries', madeOn(current.record.id) as string),
-                        current,
-                      )
-                    }
+                    onDone={moved}
+                    onTheirs={theirs}
                   />
                 )}
                 {start.says}
