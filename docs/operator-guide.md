@@ -282,7 +282,8 @@ steps "Chờ kho" and "Đã soạn hàng" hold an order's goods and "Đang giao"
 the drivers' days) or `sportswear` (a wholesale sportswear shop on its first day: products by the piece, the set and the pair with
 their sizes and colours, no prices, no stock counted; the departments Chủ cửa hàng (every right but delivering), Nhân viên and
 Giao hàng with five people, two on the staff and three drivers, the company's owner put in the first where they stand in none;
-no customers or steps yet; run it with `--areas settings,staff,products`). How many people, customers and products each holds is its entry's. A
+eight customers, four of them out of the city with a nhà xe in their address book; no steps yet; run it with
+`--areas settings,staff,customers,products`). How many people, customers and products each holds is its entry's. A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products, stock and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 6 tick a line,
 `a` ticks all or none, Enter goes on, `q` or Esc stops), and the line that gives the same run without the questions is printed, for

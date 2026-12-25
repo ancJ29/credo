@@ -2158,12 +2158,12 @@ const SPORTSWEAR_CHU: PermissionLayer = Object.fromEntries(
   PERMISSIONS.filter((right) => right !== 'deliveries.canDeliver').map((right) => [right, true]),
 );
 
-/** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, its products
- * without prices, in credo's own colour; no customers or steps of its own yet. */
+/** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
+ * (four with a nhà xe) and its products without prices, in credo's own colour; no steps of its own yet. */
 const SPORTSWEAR: DemoKind = {
   key: 'sportswear',
   words:
-    'sportswear: a wholesale sportswear shop (three departments, five people, twenty products with sizes and colours, no prices)',
+    'sportswear: a wholesale sportswear shop (three departments, five people, eight customers, twenty products with sizes and colours, no prices)',
   settings: { colour: CREDO_COLOUR, prices: false },
   staff: {
     base: NO_COMMON,
@@ -2182,7 +2182,69 @@ const SPORTSWEAR: DemoKind = {
     ],
     owner: 'Chủ cửa hàng',
   },
-  customers: { fields: [], records: [] },
+  customers: {
+    fields: [],
+    records: [
+      {
+        code: 'KH-001',
+        name: 'Shop Thể Thao Minh Quân',
+        extra: { phone: '0908500001', address: '128 Lê Văn Sỹ, Phú Nhuận, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-002',
+        name: 'Thể Thao Gia Huy',
+        extra: { phone: '0908500002', address: '56 Quang Trung, Gò Vấp, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-003',
+        name: 'Shop Đồ Tập Hương Giang',
+        extra: { phone: '0908500003', address: '214 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-004',
+        name: 'Thể Thao Tân Tiến',
+        extra: { phone: '0908500004', address: '89 Võ Văn Ngân, Thủ Đức, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-005',
+        name: 'Shop Thể Thao Hoàng Long',
+        extra: {
+          phone: '0908500005',
+          address: '37 Trần Hưng Đạo, Ninh Kiều, Cần Thơ',
+          addresses: [nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân')],
+        },
+      },
+      {
+        code: 'KH-006',
+        name: 'Thể Thao Bình An',
+        extra: {
+          phone: '0908500006',
+          address: '142 Lê Lợi, Vũng Tàu',
+          addresses: [nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh')],
+        },
+      },
+      {
+        code: 'KH-007',
+        name: 'Shop Đồ Gym Bảo Ngọc',
+        extra: {
+          phone: '0908500007',
+          address: '65 Phan Chu Trinh, Đà Lạt, Lâm Đồng',
+          addresses: [nhaXe(3, 'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh')],
+        },
+      },
+      {
+        code: 'KH-008',
+        name: 'Thể Thao Phú Thịnh',
+        extra: {
+          phone: '0908500008',
+          address: '210 Hùng Vương, Mỹ Tho, Tiền Giang',
+          addresses: [
+            nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+          ],
+        },
+      },
+    ],
+  },
   products: {
     fields: [
       {

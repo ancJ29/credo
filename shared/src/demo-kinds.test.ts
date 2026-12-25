@@ -568,9 +568,8 @@ describe('the kinds of company a seed fills', () => {
   describe('the sportswear shop', () => {
     const sportswear = DEMO_KINDS[4];
 
-    it('is a first day’s company: no prices, credo’s colour, no customers or steps of its own', () => {
+    it('is a first day’s company: no prices, credo’s colour, no steps of its own', () => {
       expect(sportswear.settings).toEqual({ colour: CREDO_COLOUR, prices: false });
-      expect(sportswear.customers).toEqual({ fields: [], records: [] });
       expect(sportswear.flow).toBeNull();
       expect(sportswear).not.toHaveProperty('reconcile');
     });
@@ -601,6 +600,31 @@ describe('the kinds of company a seed fills', () => {
         ['NV-004', 'Nguyễn Văn Tài', 'Giao hàng', { phone: '0907500004' }],
         ['NV-005', 'Phạm Minh Đức', 'Giao hàng', { phone: '0907500005' }],
         ['NV-006', 'Huỳnh Thanh Sơn', 'Giao hàng', { phone: '0907500006' }],
+      ]);
+    });
+
+    it('has eight invented customers with no own fields, a phone and a shop’s address each, four of them with one nhà xe besides', () => {
+      const { fields, records } = sportswear.customers;
+      expect(fields).toEqual([]);
+      expect(records.map((one) => one.code)).toEqual(
+        [1, 2, 3, 4, 5, 6, 7, 8].map((at) => `KH-00${at}`),
+      );
+      for (const { code, extra } of records) {
+        expect(extra.phone, code).toBe(`090850000${code.slice(-1)}`);
+        expect(extra.address, code).toEqual(expect.stringContaining(', '));
+      }
+      expect(
+        records.flatMap((one) =>
+          ((one.extra.addresses ?? []) as { address: string }[]).map(({ address }) => [
+            one.code,
+            address.split(',')[0],
+          ]),
+        ),
+      ).toEqual([
+        ['KH-005', 'Nhà xe An Phú'],
+        ['KH-006', 'Nhà xe Thành Đạt'],
+        ['KH-007', 'Nhà xe Kim Long'],
+        ['KH-008', 'Nhà xe Tiến Phát'],
       ]);
     });
 

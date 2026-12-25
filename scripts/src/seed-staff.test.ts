@@ -588,7 +588,7 @@ describe('seed: a company that holds its owner alone', () => {
     expect(err.join()).not.toContain(SECRET);
   });
 
-  it('on the app itself: a shop of the local copy gets the five, each signing in by their code with the root’s password', async () => {
+  it('on the app itself: a shop of the local copy whose settings and products are filled gets the five and the eight customers, a second run nothing, and each of the five signs in by their code with the root’s password', async () => {
     const { records, storage } = memoryStorage();
     const dir = await mkdtemp(join(tmpdir(), 'credo-seed-staff-'));
     const path = join(dir, 'shops.json');
@@ -616,27 +616,35 @@ describe('seed: a company that holds its owner alone', () => {
       expect(records.size).toBeGreaterThan(0);
       const out: string[] = [];
       const err: string[] = [];
-      const status = await runSeed([...KIND, '--same-password'], {
-        out: (line) => out.push(line),
-        err: (line) => err.push(line),
-        ask: (question) =>
-          Promise.resolve(question.includes('address') ? 'http://localhost' : 'thu-mot'),
-        askSecret: () => Promise.resolve(LOCAL_ROOT_PASSWORD),
-        pick: () => Promise.resolve([]),
-        fetch: (async (input: string, init: { headers: Headers; body: Uint8Array }) => {
-          const reply = await server.inject({
-            method: 'POST',
-            url: new URL(input).pathname,
-            headers: Object.fromEntries(init.headers),
-            payload: Buffer.from(init.body),
-          });
-          return new Response(new Uint8Array(reply.rawPayload), { status: reply.statusCode });
-        }) as unknown as typeof fetch,
-      });
+      const seed = (areas: string) =>
+        runSeed(['--kind', 'sportswear', '--areas', areas, '--same-password'], {
+          out: (line) => out.push(line),
+          err: (line) => err.push(line),
+          ask: (question) =>
+            Promise.resolve(question.includes('address') ? 'http://localhost' : 'thu-mot'),
+          askSecret: () => Promise.resolve(LOCAL_ROOT_PASSWORD),
+          pick: () => Promise.resolve([]),
+          fetch: (async (input: string, init: { headers: Headers; body: Uint8Array }) => {
+            const reply = await server.inject({
+              method: 'POST',
+              url: new URL(input).pathname,
+              headers: Object.fromEntries(init.headers),
+              payload: Buffer.from(init.body),
+            });
+            return new Response(new Uint8Array(reply.rawPayload), { status: reply.statusCode });
+          }) as unknown as typeof fetch,
+        });
+      expect(await seed('settings,products')).toBe(0);
+      out.length = 0;
+      const status = await seed('staff,customers');
       expect(err).toEqual([]);
       expect(status).toBe(0);
       expect(out).toContain('put QUAY Chủ Thử (the owner) in the department Chủ cửa hàng');
-      expect(out.at(-1)).toBe('people: 5 added, 0 already there');
+      expect(out).toContain('people: 5 added, 0 already there');
+      expect(out.at(-1)).toBe('customers: 8 added, 0 already there');
+      expect(await seed('staff,customers')).toBe(0);
+      expect(out.slice(-1)).toEqual(['nothing to add: all 8 customers are there']);
+      expect(out).toContain('nothing to add: all 5 people are there');
       expect([...out, ...err].join()).not.toContain(LOCAL_ROOT_PASSWORD);
       for (const { code, name, department } of PEOPLE) {
         const reply = await server.inject({
