@@ -1,6 +1,10 @@
 import {
   addDays,
+  COPIES_ROUTE,
+  type CopiesRequest,
+  type CopyName,
   customerIdOf,
+  dayCopy,
   DEFAULT_FLOW,
   deliveryRoutes,
   isWalkIn,
@@ -23,7 +27,7 @@ import {
   DEMO_WALK_PROOF,
 } from '@credo/shared/demo';
 import { DICTIONARIES } from '@credo/ui/words';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, type Response, test } from '@playwright/test';
 import {
   allDaysRead,
   deliveriesOf,
@@ -225,6 +229,11 @@ async function deliveredUnsent(page: Page, client: Seeded) {
   expect(delivered.ok(), 'the driver delivers the request without sending the picture').toBe(true);
 }
 
+/** Whether an answer is that of the page's own call that asked for this copy. */
+const answers = (response: Response, copy: CopyName) =>
+  new URL(response.url()).pathname === COPIES_ROUTE &&
+  copy in (response.request().postDataJSON() as CopiesRequest).held;
+
 /** Someone else's save of the draft, made through the real API while the page holds the version it
  * read: the page's own save then meets the BFF's 409. */
 async function theirSave(page: Page, office: Office) {
@@ -423,7 +432,13 @@ async function walk(page: Page, language: Language, width: number) {
 
   // 8. Someone else saved the draft first. On the stack the second save is the real API's own.
   const office = await listed({ path: '/orders', cue: 'saveOrder:409' });
+  // The order's page draws the day it holds and checks it as it opens. On the stack a check answered after the
+  // other person's save put their sum in the head, in one pass and not the next, so their save waits for its
+  // answer. The fake asks no network. Armed once the list is drawn, whose own reads are answered by then.
+  const dayChecked =
+    office && page.waitForResponse((response) => answers(response, dayCopy('orders', draft.day)));
   await openDraft();
+  await dayChecked;
   // The person edits first (opens the boxes, removes a line), so the form is dirty and holds the older order by its
   // own rule: a clean form follows the newest copy, and the other save landing before any edit would be followed
   // and the person's save would go out over it. Then the other person's save lands, then the person saves.
