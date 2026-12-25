@@ -57,7 +57,7 @@ import type { z } from 'zod';
 import { entered, pressedAgain } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, step, whoOf } from '../guard';
-import { type Asked, mustPress } from '../records/asked';
+import { type Asked, mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
@@ -324,7 +324,7 @@ export function registerOrderRoutes(
   async function confirmAlone(
     request: FastifyRequest,
     version: string,
-    asked: Asked,
+    passing: (at: Order | undefined) => Asked,
     flow: FlowConfig,
   ) {
     const { storage } = request;
@@ -335,6 +335,7 @@ export function registerOrderRoutes(
       if (held.v !== version || order.state !== 'draft') throw conflict(held);
       await mustStillHold(storage, order);
     }
+    const asked = passing(held.v === version ? order : undefined);
     return pressOrder(
       request,
       order,
@@ -373,12 +374,12 @@ export function registerOrderRoutes(
     const { storage } = request;
     const rules = await readFlowAndPresses(storage);
     // A confirm with a driver and a day is two presses in one, the confirm and the give.
-    const asked = mustPress(
+    const passing = mustBegin(
       whoOf(request),
       rules,
       confirming ? { press: 'confirm', given: 'id' in said } : { press: 'send' },
     );
-    if (!('id' in said)) return confirmAlone(request, said.version, asked, rules.flow);
+    if (!('id' in said)) return confirmAlone(request, said.version, passing, rules.flow);
     const body = said;
     const id = filedIdOf(request, 'orders');
     const held = await findFiled(storage, 'orders', id);
@@ -413,6 +414,7 @@ export function registerOrderRoutes(
       });
     }
     await mustBeOpen(storage, body.day, driver);
+    const asked = passing(order);
     const { flow } = rules;
     const givenStatus = givenAt(flow);
     // How the request's code is made, read once with the flow: a save of it during this press applies to the next.

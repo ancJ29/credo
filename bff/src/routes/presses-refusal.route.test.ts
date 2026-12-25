@@ -444,4 +444,157 @@ describe('A press on a step a company’s list limits', () => {
       expect((await t.blind.call.send('POST', url, {})).statusCode, url).toBe(403);
     }
   });
+
+  /** The warehouse's company, "Đã soạn hàng" given to nobody but the person named. */
+  const PREPARED_LIMITED = { 'order/prepared': list() };
+  const preparedGiven: FlowConfig = {
+    ...DEMO_WAREHOUSE,
+    kinds: {
+      ...DEMO_WAREHOUSE.kinds,
+      order: { ...DEMO_WAREHOUSE.kinds.order, given: 'on-the-way' },
+    },
+  };
+
+  /** The five presses that may take an order past a step, each from an order at "Chờ kho". */
+  const JUMPS: Row[] = [
+    {
+      route: 'POST /api/orders/:id/status',
+      what: 'a move over the step',
+      flow: DEMO_WAREHOUSE,
+      steps: [],
+      ready: async (t) => {
+        const doc = await alone(t);
+        return post(orderRoutes.status(doc.record.id), { version: doc.v, status: 'on-the-way' });
+      },
+    },
+    {
+      route: 'POST /api/orders/:id/outside',
+      what: 'the counter',
+      flow: DEMO_WAREHOUSE,
+      steps: [],
+      ready: async (t) => {
+        const doc = await alone(t);
+        return post(orderRoutes.outside(doc.record.id), {
+          version: doc.v,
+          outside: { how: 'counter' },
+        });
+      },
+    },
+    {
+      route: 'POST /api/orders/:id/outside',
+      what: 'a carrier',
+      flow: DEMO_WAREHOUSE,
+      steps: [],
+      ready: async (t) => {
+        const doc = await alone(t);
+        return post(orderRoutes.outside(doc.record.id), {
+          version: doc.v,
+          outside: { how: 'carrier', carrier: 'GHN' },
+        });
+      },
+    },
+    {
+      route: 'POST /api/orders/:id/send',
+      what: 'a give that takes the order over the step',
+      flow: preparedGiven,
+      steps: [],
+      ready: async (t) => {
+        const doc = await alone(t);
+        return post(orderRoutes.send(doc.record.id), t.w.sendBody(doc));
+      },
+    },
+    {
+      route: 'POST /api/orders/:id/confirm',
+      what: 'a confirm with a driver that does',
+      flow: preparedGiven,
+      steps: [],
+      ready: async (t) => {
+        const doc = await draft(t);
+        return post(orderRoutes.confirm(doc.record.id), t.w.sendBody(doc));
+      },
+    },
+  ];
+
+  it.each(JUMPS)(
+    'refuses $what to who is not on the passed step’s list, writing nothing',
+    async (row) => {
+      const t = shared;
+      const { named, records } = t;
+      const fresh = async (presses: Presses) => {
+        await t.limit({});
+        await t.flow(row.flow);
+        const press = await row.ready(t);
+        await t.limit(presses);
+        return press;
+      };
+      const press = await fresh(PREPARED_LIMITED);
+      const before = await records();
+      // the office holds every right of the press and is not on the list
+      expect((await press(t.w.office.call)).statusCode).toBe(403);
+      expect(await records()).toEqual(before);
+      expect((await press(t.w.t.rootCall)).statusCode).toBe(200);
+
+      const theirs = await fresh({ 'order/prepared': list({ people: [t.w.office.employee.id] }) });
+      expect((await theirs(t.w.office.call)).statusCode).toBe(200);
+      // on the passed list and on no other: the press's own right is still asked
+      const without = await fresh({ 'order/prepared': list({ people: [named.employee.id] }) });
+      expect((await without(named.call)).statusCode).toBe(403);
+    },
+    30_000,
+  );
+
+  it('lets a give that leaves the order at its step, and the warehouse still prepares while the note waits', async () => {
+    const t = shared;
+    const { w } = t;
+    await t.limit({});
+    await t.flow(DEMO_WAREHOUSE);
+    const doc = await alone(t);
+    await t.limit({ 'order/prepared': list({ people: [t.named.employee.id] }) });
+
+    const gave = await w.office.call.send('POST', orderRoutes.send(doc.record.id), w.sendBody(doc));
+    expect(gave.statusCode).toBe(200);
+    const given = w.orderDoc(gave);
+    expect(given.record.status).toBeUndefined();
+
+    const prepared = await t.named.call.send('POST', orderRoutes.status(doc.record.id), {
+      version: given.v,
+      status: 'prepared',
+    });
+    expect(prepared.statusCode, prepared.body).toBe(200);
+    expect(w.orderDoc(prepared).record).toMatchObject({
+      status: 'prepared',
+      request: { id: given.record.request!.id },
+    });
+  });
+
+  it('asks nothing of a step back or a cancel over a limited step', async () => {
+    const t = shared;
+    const { w } = t;
+    await t.limit({});
+    await t.flow(DEMO_WAREHOUSE);
+    const doc = await alone(t);
+    const moved = w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.status(doc.record.id), {
+        version: doc.v,
+        status: 'on-the-way',
+      }),
+    );
+    await t.limit(PREPARED_LIMITED);
+
+    const back = await w.office.call.send('POST', orderRoutes.status(doc.record.id), {
+      version: moved.v,
+      status: 'confirmed',
+    });
+    expect(back.statusCode, back.body).toBe(200);
+    const cancelled = await w.office.call.send('POST', orderRoutes.cancel(doc.record.id), {
+      version: w.orderDoc(back).v,
+    });
+    expect(cancelled.statusCode).toBe(200);
+    // a press on a version gone by is the conflict's, not a refusal of the steps
+    const stale = await w.office.call.send('POST', orderRoutes.status(doc.record.id), {
+      version: doc.v,
+      status: 'on-the-way',
+    });
+    expect(stale.statusCode).toBe(409);
+  });
 });

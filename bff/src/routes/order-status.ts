@@ -26,7 +26,7 @@ import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, step, whoOf } from '../guard';
-import { byItself, mustPress } from '../records/asked';
+import { byItself, mustBegin, mustPress } from '../records/asked';
 import { readSettingOn } from '../records/config';
 import { findFiled, listOf } from '../records/filed';
 import { readFlowAndPresses } from '../records/flow';
@@ -62,9 +62,10 @@ export function registerOrderStatusRoutes(
       const body = parse(moveStatusRequestSchema, request.body);
       const rules = await readFlowAndPresses(request.storage);
       const press = { press: 'move', kind: 'order', to: body.status } as const;
-      const asked = mustPress(whoOf(request), rules, press);
+      const passing = mustBegin(whoOf(request), rules, press);
       const id = filedIdOf(request, 'orders');
       const held = await findFiled(request.storage, 'orders', id);
+      const asked = passing(held.v === body.version ? held.record : undefined);
       return pressOrder(
         request,
         held.record,

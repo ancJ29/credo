@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, step, whoOf } from '../guard';
-import { mustPress } from '../records/asked';
+import { mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findFiled, listOf } from '../records/filed';
 import { readFlowAndPresses } from '../records/flow';
@@ -45,8 +45,9 @@ export function registerOrderOutsideRoutes(
       const rules = await readFlowAndPresses(request.storage);
       const { flow } = rules;
       const press = { press: 'outside', how: body.outside.how } as const;
-      const asked = mustPress(whoOf(request), rules, press);
-      await findFiled(request.storage, 'orders', id);
+      const passing = mustBegin(whoOf(request), rules, press);
+      const held = await findFiled(request.storage, 'orders', id);
+      const asked = passing(held.v === body.version ? held.record : undefined);
       // no delivery list is read: an order with a delivery is a 409 before the engine looks at its link
       const act = flowAct(
         flow,
