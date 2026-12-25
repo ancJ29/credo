@@ -192,7 +192,7 @@ export function useReopenAct(
 /** The window of a press that asks first: the give's, the cancel's or the reopen's; none is closed. */
 export type Asking = 'give' | 'cancel' | 'reopen' | null;
 
-/** An order's status buttons in one row, where the legacy app puts them: the main act filled (the confirm of a draft, the give of a confirmed order whose delivery is gone, else the company's next move), the company's moves, the give again or of the rest, and last the take-away in red (the rest's cancel, or the order's), each for whoever may press its step (`usePresses`), and above them whose turn it is where the next step's list leaves the reader out. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
+/** An order's status buttons in one row, where the legacy app puts them: the main act filled (the confirm of a draft, the give of a confirmed order whose delivery is gone, else the company's next move), the company's moves, the give again or of the rest, and last the take-away in red (the rest's cancel, or the order's), each for whoever may press its step (`usePresses`), and above them whose turn it is where the next step's list leaves the reader out, with none filled then. The confirm and the give open one dialog for the driver and the day, at every width; a company that confirms first confirms at once. The cancel's question is `CancelAsk`. */
 export function OrderStatusRow({
   page,
   doc,
@@ -241,6 +241,7 @@ export function OrderStatusRow({
   const iconOf = usePressIcons(page);
   const flow = useFlow(page);
   const presses = usePresses(page);
+  const stacked = useMatches(null, PRESS_QUERY);
   const { send, confirmAlone, cancel, reopen, clearSend } = steps;
   const { record: order } = doc;
   const rest = restOf(order);
@@ -252,7 +253,9 @@ export function OrderStatusRow({
   const hasNext =
     nextMoveFor(flow, 'order', order, presses.moves('order', order, i18n.language as Language)) !==
     undefined;
-  const giveMain = !plain && (!steps1 || (filled && !hasNext));
+  // while it is another's turn, every press of the row is a second act: none is filled
+  const turn = presses.turnOf(order);
+  const giveMain = turn === null && !plain && (!steps1 || (filled && !hasNext));
   // a confirmed order never given is given as a first send reads: "Giao đơn này"
   const first = confirming || neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
@@ -312,7 +315,7 @@ export function OrderStatusRow({
       word: outside.done.word,
       colour: colourOf('order', 'fulfil'),
       icon: iconOf('order', 'fulfil'),
-      main: !plain && filled && !hasNext,
+      main: turn === null && !plain && filled && !hasNext,
       onPress: outside.done.onPress,
     });
   }
@@ -383,15 +386,15 @@ export function OrderStatusRow({
       </Stack>
     );
   }
-  const turn = presses.turnOf(order);
   return (
     <Stack gap={8}>
-      {turn !== null && <Text>{turn}</Text>}
+      {/* beside the buttons, at whichever side the row puts them */}
+      {turn !== null && <Text ta={stacked ? undefined : 'end'}>{turn}</Text>}
       <OrderMoves
         page={page}
         doc={doc}
         unsaved={unsaved}
-        filled={filled && (!gives || steps1)}
+        filled={turn === null && filled && (!gives || steps1)}
         acts={acts}
         busy={steps.busy || outside?.busy === true}
         below={

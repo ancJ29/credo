@@ -63,6 +63,40 @@ describe('a step a company’s list limits, on the pages', () => {
     expect((await screen.findAllByRole('textbox')).length).toBeGreaterThan(0);
   });
 
+  it.each(['phone', 'wide'] as const)(
+    'fills no button of the row for who is left out, and one again with no list (%s)',
+    async (width) => {
+      atWidth(width);
+      const filled = async () => {
+        const row = await screen.findByRole('group', { name: words.orders.statusMoves });
+        return row.querySelectorAll('[data-meaning="main"]').length;
+      };
+      const barred = open(`/orders/${free.id}`, OFFICE, {
+        'order/prepared': list({ departments: [KHO.id] }),
+      });
+      await screen.findByText(turn(KHO.name));
+      // the way over the step stays, not filled
+      expect(await screen.findByRole('button', { name: 'Chuyển sang Đang giao' })).toBeTruthy();
+      expect(await filled()).toBe(0);
+      barred.unmount();
+
+      // with no step left for this reader, the give is not filled either
+      const giving = open(`/orders/${free.id}`, OFFICE, {
+        'order/prepared': list({ departments: [KHO.id] }),
+        'order/on-the-way': list({ departments: [KHO.id] }),
+      });
+      await screen.findByText(turn(KHO.name));
+      expect(button('Chuyển sang Đang giao')).toBeNull();
+      expect(await screen.findByRole('button', { name: words.orders.sendAgain })).toBeTruthy();
+      expect(await filled()).toBe(0);
+      giving.unmount();
+
+      openApp(`/orders/${free.id}`, { as: OFFICE, language: 'vi', ownStatuses: 'warehouse' });
+      await screen.findByRole('button', { name: 'Chuyển sang Đã soạn hàng' });
+      expect(await filled()).toBe(1);
+    },
+  );
+
   it('draws the button to who is named without the right, and the press goes through', async () => {
     atWidth('wide');
     const drawn = open(`/orders/${draft.id}`, WAREHOUSE, {
