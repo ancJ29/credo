@@ -1133,6 +1133,7 @@ export const vi: Dictionary = {
       outsideCarrier: 'Giao ngoài: gửi qua {{carrier}}',
       outsideDone: 'Xác nhận đã giao',
       officeDelivered: 'Báo đã giao thay tài xế',
+      gone: 'một bước không còn dùng',
       ruled: '{{word}}, tự động {{after}}',
       ruledRequest: 'Giao hàng chuyển sang “{{word}}”, tự động theo đơn hàng',
       closed: 'Hủy lượt giao hàng, do chốt sổ ngày của tài xế',

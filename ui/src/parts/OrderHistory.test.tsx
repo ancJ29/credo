@@ -111,7 +111,7 @@ describe('the history of an order, on a phone', () => {
     ]);
   });
 
-  it('words-details#22: a company that sets nothing reads no rule’s line for a status that is only credo’s own state, the order delivered and the delivery cancelled alike, and a status it no longer holds as written', async () => {
+  it('words-details#22: a company that sets nothing reads no rule’s line for a status that is only credo’s own state, the order delivered and the delivery cancelled alike, and a status it no longer holds as a step no longer used', async () => {
     openApp(at, {
       language: 'vi',
       confirmed: true,
@@ -144,8 +144,8 @@ describe('the history of an order, on a phone', () => {
     expect(titles.map((one) => one.textContent)).toEqual([
       vi.history.order.delivered,
       vi.history.by.deliveryCancel,
-      ruled('gone-for-good', vi.history.order.after.other),
-      moveTo('gone-for-good'),
+      ruled('Một bước không còn dùng', vi.history.order.after.other),
+      moveTo(vi.history.order.gone),
     ]);
   });
 

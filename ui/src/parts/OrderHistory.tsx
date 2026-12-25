@@ -40,6 +40,9 @@ const WORD = {
   'delivery.status': 'history.by.deliveryStatus',
 } as const satisfies Record<OrderAction, string>;
 
+/** A line that begins with a word said in the middle of others elsewhere. */
+const capital = (line: string) => line.charAt(0).toUpperCase() + line.slice(1);
+
 /** The words of what set a rule off, by the act (`history.order.after`). */
 const AFTER = {
   'order.delivered': 'delivered',
@@ -60,8 +63,10 @@ function useLines(page: PageProps) {
   const stamp = useStamp(page.today());
   const words = useStatusWords(page);
   const stateWord = useStateWord();
-  /** A status's word: the company's, else the state's own (a status that is neither is said as written). */
-  const said = (kind: 'order' | 'request', key: string) => words.named(kind, key) ?? stateWord(key);
+  /** A status's word: the company's, else the state's own. A status that is neither is a step the company has
+   * since taken off, whose name the log does not hold: it is said in words, never by its key. */
+  const said = (kind: 'order' | 'request', key: string) =>
+    words.named(kind, key) ?? (isState(key) ? stateWord(key) : t('history.order.gone'));
   /** What a rule's line says came before it: the act that set it off. */
   const after = (action: OrderAction) =>
     t(`history.order.after.${AFTER[action as keyof typeof AFTER] ?? 'other'}`);
@@ -72,7 +77,7 @@ function useLines(page: PageProps) {
       if (word === undefined) return [];
       // The line of a rule that moved the order is for a status the company gave a word: a status that is only
       // credo's own state says nothing the press's own line has not said. A key that is neither (a step since
-      // removed) is said as written. The line of a delivery the order's rule moved is always drawn.
+      // removed) is said in words. The line of a delivery the order's rule moved is always drawn.
       if (
         act.ruled?.kind === 'order' &&
         words.named('order', act.ruled.status) === undefined &&
@@ -84,10 +89,12 @@ function useLines(page: PageProps) {
       const title = act.ruled
         ? act.ruled.kind === 'request'
           ? t('history.order.ruledRequest', { word: said('request', act.ruled.status) })
-          : t('history.order.ruled', {
-              word: said('order', act.ruled.status),
-              after: after(act.action),
-            })
+          : capital(
+              t('history.order.ruled', {
+                word: said('order', act.ruled.status),
+                after: after(act.action),
+              }),
+            )
         : act.byClose
           ? t('history.order.closed')
           : act.status !== undefined

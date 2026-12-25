@@ -1140,6 +1140,7 @@ export const en = {
       outsideCarrier: 'Handed over outside: sent with {{carrier}}',
       outsideDone: 'Confirmed delivered',
       officeDelivered: 'Reported delivered in the driver’s place',
+      gone: 'a step no longer used',
       ruled: '{{word}}, automatically {{after}}',
       ruledRequest: 'Delivery moved to “{{word}}”, automatically following the order',
       closed: 'Delivery cancelled as the driver’s day was closed',
