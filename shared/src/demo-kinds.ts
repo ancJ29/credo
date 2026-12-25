@@ -77,6 +77,23 @@ export type DemoKind = {
   flow: DemoFlow | null;
   /** The office closes its drivers' days (Cài đặt › Đối soát): a company made from now on starts with it off, and the seed turns it on for a kind that says so. */
   reconcile?: true;
+  /** The days behind a shop of the local copy, made as it is made, as if its people had worked in it; none, a kind that starts with none.
+   * Read by `scripts` alone: `pnpm seed` writes nothing of it. */
+  days?: {
+    /** How many days back, today included. */
+    back: number;
+    /** The fewest and the most orders written a day. */
+    perDay: [number, number];
+    /** How often a delivery comes 1, 2, 3 days (and so on) after its order is written, as shares. */
+    lead: number[];
+    /** Who writes the orders and who drives them, by department. */
+    writers: string;
+    drivers: string;
+    /** The products' own fields a line's quantity is written out by, in the order's note. */
+    note: { sizes: string; colours: string };
+    /** The customers these days need beside the entry's own. */
+    customers: Pick<Customer, 'code' | 'name' | 'extra'>[];
+  };
 };
 
 /** Every right named off that a new company's layer ticks and a department may not need: the company's
@@ -2173,6 +2190,73 @@ const SPORTSWEAR_NHAN_VIEN: PermissionLayer = {
 /** The map link of every address of the sportswear shop, its customers' and their nhà xe's. */
 const SPORTSWEAR_MAP = 'https://maps.app.goo.gl/GwqtFBjJw6jmtRHLA';
 
+/** The carriers' depots the sportswear shop's far customers take their goods at, as the first four customers' books name them. */
+const SPORTSWEAR_DEPOTS = [
+  'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+  'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
+  'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
+  'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+];
+
+/** KH-009 on, for the month of orders: name, address and, outside the city, the depot (1 to 4) its goods also go to. */
+const SPORTSWEAR_MORE: [string, string, number?][] = [
+  ['Shop Thể Thao Nhật Tân', '45 Nguyễn Trãi, Quận 5, TP. Hồ Chí Minh'],
+  ['Thể Thao Đại Phát', '312 Cách Mạng Tháng Tám, Quận 3, TP. Hồ Chí Minh'],
+  ['Shop Đồ Chạy Bộ Thanh Trúc', '78 Phan Đăng Lưu, Phú Nhuận, TP. Hồ Chí Minh'],
+  ['Thể Thao Vạn Lộc', '154 Lý Thường Kiệt, Quận 10, TP. Hồ Chí Minh'],
+  ['Shop Bóng Đá Kim Ngân', '23 Nguyễn Sơn, Tân Phú, TP. Hồ Chí Minh'],
+  ['Thể Thao Khải Hoàn', '401 Lê Đức Thọ, Gò Vấp, TP. Hồ Chí Minh'],
+  ['Shop Đồ Tập Mỹ Duyên', '92 Xô Viết Nghệ Tĩnh, Bình Thạnh, TP. Hồ Chí Minh'],
+  ['Thể Thao Trường An', '267 Kha Vạn Cân, Thủ Đức, TP. Hồ Chí Minh'],
+  ['Shop Thể Thao Việt Hùng', '18 Tân Sơn Nhì, Tân Phú, TP. Hồ Chí Minh'],
+  ['Thể Thao Ngọc Lan', '530 Huỳnh Tấn Phát, Quận 7, TP. Hồ Chí Minh'],
+  ['Shop Cầu Lông Đức Trí', '61 Hòa Bình, Quận 11, TP. Hồ Chí Minh'],
+  ['Thể Thao Phương Nam', '149 Âu Cơ, Tân Bình, TP. Hồ Chí Minh'],
+  ['Shop Đồ Gym Tuấn Kiệt', '205 Phạm Văn Đồng, Thủ Đức, TP. Hồ Chí Minh'],
+  ['Thể Thao Hải Yến', '34 Bình Long, Bình Tân, TP. Hồ Chí Minh'],
+  ['Shop Thể Thao An Khang', '117 Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh'],
+  ['Thể Thao Quốc Dũng', '82 Lê Văn Việt, TP. Thủ Đức, TP. Hồ Chí Minh'],
+  ['Shop Đồ Bơi Cẩm Tú', '256 Nơ Trang Long, Bình Thạnh, TP. Hồ Chí Minh'],
+  ['Thể Thao Thiên Ân', '71 Tỉnh Lộ 10, Bình Chánh, TP. Hồ Chí Minh'],
+  ['Shop Bóng Rổ Gia Bảo', '190 Hậu Giang, Quận 6, TP. Hồ Chí Minh'],
+  ['Thể Thao Mạnh Cường', '39 Trần Não, TP. Thủ Đức, TP. Hồ Chí Minh'],
+  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', 1],
+  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', 2],
+  ['Shop Đồ Tập Bích Phượng', '204 Hai Bà Trưng, Buôn Ma Thuột, Đắk Lắk', 3],
+  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', 4],
+  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', 1],
+  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', 2],
+  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', 3],
+  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', 4],
+  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', 1],
+  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', 2],
+  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', 3],
+  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', 4],
+];
+
+const SPORTSWEAR_DAYS: DemoKind['days'] = {
+  back: 30,
+  perDay: [18, 22],
+  lead: [45, 35, 20],
+  writers: 'Nhân viên',
+  drivers: 'Giao hàng',
+  note: { sizes: 'size', colours: 'colour' },
+  customers: SPORTSWEAR_MORE.map(([name, address, depot], at) => ({
+    code: `KH-${String(at + 9).padStart(3, '0')}`,
+    name,
+    extra: {
+      phone: `09085000${String(at + 9).padStart(2, '0')}`,
+      address,
+      mapUrl: SPORTSWEAR_MAP,
+      ...(depot === undefined
+        ? {}
+        : {
+            addresses: [{ ...nhaXe(at + 9, SPORTSWEAR_DEPOTS[depot - 1]), mapUrl: SPORTSWEAR_MAP }],
+          }),
+    },
+  })),
+};
+
 /** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
  * (four with a nhà xe) and its products without prices, in credo's own colour; no steps of its own yet. */
 const SPORTSWEAR: DemoKind = {
@@ -2439,6 +2523,7 @@ const SPORTSWEAR: DemoKind = {
     start: {},
   },
   flow: null,
+  days: SPORTSWEAR_DAYS,
 };
 
 /** The kinds, in the order `pnpm seed` offers them: `demo` first. A new kind is one more entry. */

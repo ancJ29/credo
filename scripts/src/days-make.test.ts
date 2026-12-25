@@ -1,0 +1,362 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildApp } from '@credo/bff';
+import { clientOf, type RunningAudit, startAudit } from '@credo/bff/tests/audit';
+import { buildAudit } from '@credo/bff/tests/build';
+import { memoryStorage } from '@credo/bff/tests/memory-storage';
+import {
+  addDays,
+  AUTH_HEADER,
+  BARE_FLOW,
+  CLIENT_HEADER,
+  COPIES_ROUTE,
+  type CopiesReply,
+  customerPlaces,
+  dayCopy,
+  type DeliveryRequest,
+  deliveryRoutes,
+  DEVICE_HEADER,
+  type FlowConfig,
+  type Order,
+  type OrderAct,
+  orderRoutes,
+  ROOT_ACTOR,
+  ROUTES,
+  type SessionReply,
+  storedDeliveriesSchema,
+  storedOrdersSchema,
+  vietnamAt,
+} from '@credo/shared';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { makeDays, ownSteps } from './days-make';
+import { type DemoDays, planDays } from './days-plan';
+import { LOCAL_ROOT_PASSWORD, setUpShops } from './local-companies';
+import { createPhotoStore } from './running/photo-store';
+
+const KIND = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
+const WHOLE = KIND.days!;
+/** A week and a day of ten orders: long enough for every case the plan holds. */
+const DAYS: DemoDays = { ...WHOLE, back: 8, perDay: [10, 10] };
+const TODAY = '2026-12-25';
+const NOW = vietnamAt(TODAY, '15:00');
+const SHOP = {
+  code: 'mot-thu',
+  name: 'Tiệm Thử',
+  kind: KIND.key,
+  owner: { name: 'Chủ', code: 'CHU' },
+};
+
+let dir: string;
+let audit: RunningAudit;
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'credo-days-'));
+  await buildAudit(join(dir, 'audit'));
+  audit = await startAudit(join(dir, 'audit'));
+}, 120_000);
+afterAll(async () => {
+  await audit.stop();
+  await rm(dir, { recursive: true, force: true });
+});
+
+let store: ReturnType<typeof memoryStorage>;
+let app: ReturnType<typeof buildApp>;
+let origin: string;
+const photos = createPhotoStore({ keyId: 'k', secret: 's', allowedOrigin: () => '' });
+const sink = () => ({ store: photos.settingsAt(1), keep: photos.keep });
+
+beforeEach(async () => {
+  store = memoryStorage();
+  app = buildApp({
+    storage: store.storage,
+    now: () => NOW,
+    origin: 'http://localhost',
+    serviceKey: 'a test',
+    logger: false,
+    activity: clientOf(audit),
+    photoStore: sink().store,
+  });
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  origin = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+});
+afterEach(async () => {
+  KIND.days = WHOLE;
+  await app.close();
+});
+
+/** A start of the copy over the shop, its days made where `days` says so. */
+async function up(days: boolean, made: Record<string, string> = {}, keep = sink().keep) {
+  const path = join(dir, 'shops.json');
+  await writeFile(path, JSON.stringify([SHOP]));
+  let noted = made;
+  const lines = await setUpShops({
+    storage: store.storage,
+    path,
+    origin,
+    made,
+    note: (now) => {
+      noted = now;
+      return Promise.resolve();
+    },
+    ...(days ? { days: { activity: clientOf(audit), photos: { ...sink(), keep } } } : {}),
+  });
+  return { lines, made: noted };
+}
+
+async function asRoot() {
+  const headers = { [CLIENT_HEADER]: SHOP.code, [DEVICE_HEADER]: 'device-test-0001' };
+  const signed = await app.inject({
+    method: 'POST',
+    url: ROUTES.signIn,
+    headers,
+    payload: { name: 'root', password: LOCAL_ROOT_PASSWORD },
+  });
+  const held = { ...headers, [AUTH_HEADER]: signed.json<SessionReply>().authId };
+  return async <T>(method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => {
+    const reply = await app.inject({ method, url, headers: held, payload });
+    expect(reply.statusCode, url).toBeLessThan(300);
+    return reply.json<T>();
+  };
+}
+
+/** The orders and delivery notes of the last days, as their copies are sent. */
+async function read() {
+  const call = await asRoot();
+  const orders: Order[] = [];
+  const notes: DeliveryRequest[] = [];
+  for (let back = 0; back < DAYS.back + 1; back += 1) {
+    const day = addDays(TODAY, -back);
+    const reply = await call<CopiesReply>('POST', COPIES_ROUTE, {
+      held: { [dayCopy('orders', day)]: '', [dayCopy('deliveries', day)]: '' },
+    });
+    const moved = (kind: 'orders' | 'deliveries') => reply.moved[dayCopy(kind, day)]?.data;
+    const ordered = moved('orders');
+    if (ordered) orders.push(...storedOrdersSchema.parse(ordered).records.map((one) => one.record));
+    const sent = moved('deliveries');
+    if (sent) notes.push(...storedDeliveriesSchema.parse(sent).records.map((one) => one.record));
+  }
+  const history = async (order: Order) =>
+    (await call<{ lines: OrderAct[] }>('GET', orderRoutes.history(order.id))).lines.reverse();
+  return { call, orders, notes, history };
+}
+
+const make = (days: DemoDays, keep = sink().keep) =>
+  makeDays({
+    storage: store.storage,
+    code: SHOP.code,
+    password: LOCAL_ROOT_PASSWORD,
+    days,
+    now: NOW,
+    activity: clientOf(audit),
+    photos: { ...sink(), keep },
+  });
+
+describe('the days of a shop, made through the product’s own back end', () => {
+  it('writes the orders of its days, each with the history of who did what and when', async () => {
+    await up(false);
+
+    const made = await make(DAYS);
+
+    const { call, orders, notes, history } = await read();
+    expect(orders).toHaveLength(made);
+    expect(made).toBeGreaterThan(70);
+    expect(made).toBeLessThanOrEqual(80);
+    const states = new Set(orders.map((order) => order.state));
+    expect([...states]).toEqual(expect.arrayContaining(['cancelled', 'confirmed', 'fulfilled']));
+    expect(orders.some((order) => order.urgent)).toBe(true);
+    expect(orders.every((order) => /\d/.test(order.note!))).toBe(true);
+
+    // the history of one order delivered, by the product's own route: the staff, then the driver, at the times planned
+    const customers = WHOLE.customers.length + KIND.customers.records.length;
+    const note = notes.find((one) => one.state === 'delivered')!;
+    const order = orders.find((one) => one.id === note.order.id)!;
+    const lines = await history(order);
+    expect(lines.map((line) => line.action)).toEqual([
+      'order.create',
+      'order.confirm',
+      'order.status',
+      'order.status',
+      'order.status',
+      'order.send',
+      // the rule's line and the press's own
+      'delivery.deliver',
+      'delivery.deliver',
+    ]);
+    const staff = KIND.staff.people.filter((one) => one.department === 'Nhân viên');
+    for (const line of lines.slice(0, 6)) expect(staff.map((one) => one.name)).toContain(line.by);
+    expect(lines[5].to).toBe(note.driver.name);
+    expect(lines.slice(6).map((line) => line.by)).toEqual([note.driver.name, note.driver.name]);
+    expect(Date.parse(lines[7].at)).toBe(note.deliveredAt);
+    const times = lines.map((line) => Date.parse(line.at));
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(times.at(-1)!).toBeLessThanOrEqual(NOW);
+    const planned = planDays(
+      TODAY,
+      DAYS,
+      Array.from({ length: customers }, (_, at) => `KH-${String(at + 1).padStart(3, '0')}`),
+      (
+        await call<{
+          data: { records: { record: { code: string; extra: Record<string, string[]> } }[] };
+        }>('GET', '/api/copies/products')
+      ).data.records.map(({ record }) => ({
+        code: record.code,
+        sizes: record.extra.size,
+        colours: record.extra.colour,
+      })),
+    );
+    expect(planned.map((one) => one.made)).toContain(Date.parse(lines[0].at));
+    expect(lines.every((line) => line.by !== null && line.by !== ROOT_ACTOR)).toBe(true);
+
+    // every delivered note has its slip, some the packed goods too, each said taken by its driver as they delivered
+    const delivered = notes.filter((one) => one.state === 'delivered');
+    let both = 0;
+    for (const one of delivered) {
+      const { photos: held } = await call<{
+        photos: { taken: { by: string; at: number } }[];
+      }>('GET', deliveryRoutes.photo(one.id));
+      expect([1, 2]).toContain(held.length);
+      both += held.length - 1;
+      for (const { taken } of held) {
+        // the line the app draws beside a photo
+        expect(taken.by).toBe(one.driver.name);
+        expect(taken.at).toBe(one.deliveredAt);
+      }
+    }
+    expect(both).toBeGreaterThan(0);
+    expect(both).toBeLessThan(delivered.length);
+
+    // a customer with a carrier's depot is delivered there, mostly; the others at their own address
+    const places = (one: DeliveryRequest) => customerPlaces(one.customer);
+    const far = notes.filter((one) => {
+      const record = [...KIND.customers.records, ...WHOLE.customers].find(
+        (customer) => customer.code === (one.customer as { code: string }).code,
+      )!;
+      return customerPlaces(record).length > 1;
+    });
+    const atDepot = far.filter((one) => places(one)[0].address.startsWith('Nhà xe'));
+    expect(atDepot.length).toBeGreaterThan(far.length / 2);
+
+    // a delivery day moved once, and an order cancelled with its reason
+    const acts = (await Promise.all(orders.map(history))).flat();
+    expect(acts.filter((line) => line.action === 'delivery.day').length).toBeGreaterThan(0);
+    expect(acts.find((line) => line.action === 'order.cancel')!.reason).toEqual(expect.any(String));
+  }, 60_000);
+
+  it('goes through a company’s own steps, of the order and of the note', async () => {
+    await up(false);
+    const call = await asRoot();
+    const word = (vi: string) => ({ vi, en: vi });
+    const flow: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [
+            { key: 'confirmed', stage: 'confirmed', word: word('Chờ soạn') },
+            { key: 'packed', stage: 'confirmed', word: word('Đã soạn') },
+          ],
+          moves: [
+            ['confirmed', 'packed'],
+            ['packed', 'confirmed'],
+          ],
+          confirmFirst: true,
+        },
+        request: {
+          statuses: [{ key: 'on-road', stage: 'waiting', word: word('Đang giao') }],
+          moves: [['waiting', 'on-road']],
+        },
+      },
+      rules: BARE_FLOW.rules,
+    };
+    const { version } = await call<{ version: string | null }>('GET', ROUTES.flowSetup);
+    await call('PUT', ROUTES.flowSetup, { flow, version });
+
+    // the note's fields are whatever the entry names: here ones no product holds
+    await make({ ...DAYS, back: 3, note: { sizes: 'none', colours: 'none' } });
+
+    const { notes, orders, history } = await read();
+    for (const order of orders) expect(order.note).toMatch(/^[A-Z]{2}-\d\d \d+/);
+    const note = notes.find((one) => one.state === 'delivered')!;
+    const lines = await history(orders.find((one) => one.id === note.order.id)!);
+    expect(
+      lines
+        .filter((line) => line.status !== undefined)
+        .map((line) => [line.action, line.status, line.by === note.driver.name]),
+    ).toEqual([
+      ['order.status', 'packed', false],
+      ['delivery.status', 'on-road', true],
+    ]);
+  }, 60_000);
+
+  it('are made by `up` as it makes the shop, said on its line, and never again', async () => {
+    KIND.days = DAYS;
+
+    const first = await up(true);
+
+    expect(first.lines[0]).toMatch(
+      /, filled as sportswear, with \d+ orders of the last 8 days, each person signing in by their code$/,
+    );
+    const before = JSON.stringify([...store.records].sort());
+    const again = await up(true, first.made);
+    expect(again.lines[0]).not.toContain('orders of the last');
+    expect(JSON.stringify([...store.records].sort())).toBe(before);
+  }, 60_000);
+
+  it('are none for a kind that says nothing of days', async () => {
+    KIND.days = undefined;
+
+    const { lines } = await up(true);
+
+    expect(lines[0]).toContain('filled as sportswear, each person');
+    expect((await read()).orders).toEqual([]);
+  }, 60_000);
+
+  it('that stop part way say so in one line, the shop left as far as it got', async () => {
+    KIND.days = DAYS;
+
+    const { lines } = await up(true, {}, () => {
+      throw new Error('disk full');
+    });
+
+    expect(lines).toEqual([
+      expect.stringContaining('filled as sportswear, each person signing in by their code'),
+      expect.stringMatching(
+        /^Tiệm Thử: its orders of the last 8 days stopped, the shop left as it is: \d+ of \d+ orders written: disk full$/,
+      ),
+      expect.stringContaining('the password'),
+    ]);
+    expect((await read()).orders.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('are not begun where nobody stands in the department that drives them', async () => {
+    await up(false);
+
+    await expect(make({ ...DAYS, drivers: 'Kho' })).rejects.toThrow(
+      '0 of 0 orders written: nobody stands in Kho',
+    );
+  }, 60_000);
+
+  it('say which call was refused', async () => {
+    await up(false);
+
+    await expect(
+      makeDays({
+        storage: store.storage,
+        code: SHOP.code,
+        password: 'not the password',
+        days: DAYS,
+        now: NOW,
+        activity: clientOf(audit),
+        photos: sink(),
+      }),
+    ).rejects.toThrow('POST /api/auth/sign-in answered 401');
+  }, 60_000);
+});
+
+describe('the steps a record goes through', () => {
+  it('are none for a company that names none of its own', () => {
+    expect(
+      ownSteps(BARE_FLOW, 'order', { id: '', state: 'confirmed' }, { root: true, permissions: {} }),
+    ).toEqual([]);
+  });
+});
