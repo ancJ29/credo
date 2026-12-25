@@ -43,6 +43,10 @@ const row = () => screen.findByRole('group', { name: vi.orders.statusMoves });
 /** The row's last press, plain: the urgent mark. "Chuyển về nháp" is in the ⋯ menu and the cancel is the page's last part, neither in the row. */
 const URGENT = vi.orders.urgentOn;
 const CANCEL = vi.flow.button.order.cancel;
+/** The step back stands in the page's "⋯" menu. */
+const backTo = (status: string) => vi.orders.backTo.replace('{{status}}', status);
+const openMenu = async (label: string) =>
+  await user.click(await screen.findByRole('button', { name: label }));
 const movesOf = async () =>
   within(await row())
     .getAllByRole('button')
@@ -62,8 +66,10 @@ describe('the company’s own words and moves on the order’s and the delivery�
     await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    await waitFor(async () => expect(await movesOf()).toEqual([URGENT, 'Chuyển sang Chờ giao']));
-    await user.click(within(await row()).getByRole('button', { name: 'Chuyển sang Chờ giao' }));
+    // the step before is no button of the row: it is in the "⋯" menu
+    await waitFor(async () => expect(await movesOf()).toEqual([URGENT]));
+    await openMenu(vi.person.moreActs);
+    await user.click(await screen.findByRole('menuitem', { name: backTo('Chờ giao') }));
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
   });
 
@@ -86,7 +92,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
         within(await row())
           .getAllByRole('button')
           .map((one) => one.getAttribute('data-look')),
-      ).toEqual(['plain', 'outline']),
+      ).toEqual(['plain']),
     );
   });
 
@@ -112,7 +118,11 @@ describe('the company’s own words and moves on the order’s and the delivery�
     await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    expect(await movesOf()).toEqual(['Chuyển sang Chờ lấy hàng']);
+    expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
+    await openMenu(vi.orders.requestActs);
+    // a phone's menu is a sheet of presses
+    await user.click(await screen.findByRole('button', { name: backTo('Chờ lấy hàng') }));
+    await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
   });
 
   it('status-colors#S14: the driver’s Đã lấy hàng wears the hue the demo company gave it, outlined, and the order’s Bắt đầu giao wears it filled', async () => {
@@ -194,6 +204,43 @@ describe('the company’s own words and moves on the order’s and the delivery�
   });
 });
 
+describe('the step back from the "⋯" menu', () => {
+  it('says why it was refused under the row, on the order’s page and on the note’s', async () => {
+    const refused = () => new ApiError(409, true, null, 'flow:no-move');
+    const { api } = openApp(`/orders/${order.id}`, {
+      ownStatuses: 'hand',
+      language: 'vi',
+      override: (spied) => {
+        spied.moveDeliveryStatus.mockRejectedValue(refused());
+      },
+    });
+    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
+    await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    api.moveOrderStatus.mockRejectedValueOnce(refused());
+
+    await openMenu(vi.person.moreActs);
+    await user.click(await screen.findByRole('menuitem', { name: backTo('Chờ giao') }));
+
+    expect(await screen.findByText(vi.orders.statusMoveRefused)).toBeTruthy();
+    expect(chips()).toEqual(['Đang giao']);
+  });
+});
+
+describe('the step back of a note’s page in the office', () => {
+  it('is in the "⋯" menu once the goods left, and takes the note back at once', async () => {
+    openApp(`/deliveries/${mine.id}`, { ownStatuses: true, language: 'vi' });
+    await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
+    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+
+    await openMenu(vi.orders.requestActs);
+    await user.click(await screen.findByRole('menuitem', { name: backTo('Chờ lấy hàng') }));
+
+    await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
+  });
+});
+
 describe('the moves where the company names only some statuses', () => {
   it('own-statuses#8: a status of the stage’s own that the company gives no word says the state’s word on its button, and the driver’s page shows a newer delivery on the press of its act', async () => {
     const flow: FlowConfig = {
@@ -233,10 +280,12 @@ describe('the moves where the company names only some statuses', () => {
       },
     });
 
-    await waitFor(async () =>
-      expect(await movesOf()).toEqual([URGENT, `Chuyển sang ${vi.orders.state.confirmed}`]),
-    );
-    expect(chips()).toEqual(['Đang giao']);
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    expect(await movesOf()).toEqual([URGENT]);
+    await openMenu(vi.person.moreActs);
+    expect(
+      await screen.findByRole('menuitem', { name: backTo(vi.orders.state.confirmed) }),
+    ).toBeTruthy();
   });
 
   it('own-statuses#8: a draft’s moves wait with the same hint as its confirm while something is typed, and are free again once nothing is', async () => {

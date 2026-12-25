@@ -18,6 +18,7 @@ import { type SendChoice } from './OrderSend';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
 import { orderCallHref, OrderStatusRow, useReopenAct } from './OrderSteps';
+import { useBackAct } from './StatusMoves';
 import { Dialog } from '../components/organisms/Dialog';
 import { customerPathFor } from './personPaths';
 import { putOrder } from '../copies';
@@ -152,6 +153,16 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const mayMoveDay = editor && !!copy.live;
   const call = doc ? orderCallHref(doc) : undefined;
   const reopen = useReopenAct(page, doc);
+  const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
+  // the step before is a menu act too, pressed at once
+  const back = useBackAct(
+    page,
+    'order',
+    doc,
+    (status) => page.api.moveOrderStatus(doc!.record.id, { version: doc!.v, status }),
+    stored,
+    onTheirs,
+  );
   // "Chuyển về nháp" is a menu act at every width, after the copy.
   const reopenActs = reopen
     ? [
@@ -165,6 +176,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // The acts after the copy, at every width: the correction and the delivery's day.
   const orderActs = [
     ...copyAct,
+    ...back.acts,
     ...(mayCorrect
       ? [
           {
@@ -247,8 +259,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const mayRead = doc !== null && turns.reads(doc.record);
   const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 
-  const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
-
   // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
     <OrderStatusRow
@@ -263,6 +273,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       confirmFirst={confirmFirst}
       urgent={phone ? undefined : urgent.act}
       outside={outside}
+      back={back}
       asking={asking}
       onAsk={setAsking}
       onDone={stored}

@@ -205,6 +205,7 @@ export function OrderStatusRow({
   confirmFirst,
   urgent,
   outside,
+  back,
   plain = false,
   filled,
   part = 'row',
@@ -229,6 +230,8 @@ export function OrderStatusRow({
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
   /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
   outside?: ReturnType<typeof useOutside>;
+  /** The step back of the "⋯" menu (`useBackAct`): the row waits while it runs and says what it was refused with. */
+  back?: { busy: boolean; says: ReactNode };
   /** `row`: the forward presses and the note (and the windows of the give and of the reopen); `cancel`: the take-away alone, with its window, drawn last on the page. Both parts are drawn from the same props. */
   part?: 'row' | 'cancel';
   /** The window open (the page's, so that a turn of the width or a new draw of the row keeps it open); the reopen's is opened by the page's "⋯" menu. */
@@ -399,7 +402,7 @@ export function OrderStatusRow({
         unsaved={unsaved}
         filled={turn === null && filled && (!gives || steps1)}
         acts={acts}
-        busy={steps.busy || outside?.busy === true}
+        busy={steps.busy || outside?.busy === true || back?.busy === true}
         below={
           <>
             <StepSays
@@ -409,6 +412,7 @@ export function OrderStatusRow({
               onTheirs={onTheirs}
             />
             {outside?.says}
+            {back?.says}
           </>
         }
         onDone={onDone}

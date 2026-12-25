@@ -27,7 +27,7 @@ import { Link, useParams } from 'react-router';
 import { Text } from '@mantine/core';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
-import { DeliveryMoves } from '../../parts/StatusMoves';
+import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { dayOf, minuteOf, shortDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
@@ -157,6 +157,15 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     </Link>
   );
   const fix = useContactFix(page, request?.customer, request?.state === 'waiting');
+  const stepBack = useBackAct(
+    page,
+    'request',
+    doc,
+    (status) => api.moveDeliveryStatus(id, { version: doc!.v, status }),
+    (saved) => putDelivery(client, saved),
+    (current) =>
+      putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+  );
   const menu: MenuAct[] = [
     {
       label: t('orders.menuCopy'),
@@ -164,6 +173,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
       onClick: () => void navigator.clipboard?.writeText(request!.number),
     },
     ...(fix.act === null ? [] : [fix.act]),
+    ...stepBack.acts,
   ];
 
   return (
@@ -339,6 +349,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   key={`moves:${doc!.v}`}
                   page={page}
                   doc={doc!}
+                  busy={stepBack.busy}
+                  below={stepBack.says}
                   onDone={(saved) => putDelivery(client, saved)}
                   onTheirs={(current) =>
                     putDoc(

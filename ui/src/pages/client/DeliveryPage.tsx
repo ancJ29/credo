@@ -27,7 +27,7 @@ import {
 } from '../../parts/DeliveryNote';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
-import { DeliveryMoves } from '../../parts/StatusMoves';
+import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
 import { Loaded } from '../../frame/Loaded';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
@@ -117,6 +117,15 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   }
 
+  const stepBack = useBackAct(
+    page,
+    'request',
+    doc,
+    (status) => api.moveDeliveryStatus(id, { version: doc!.v, status }),
+    (saved) => putDelivery(client, saved),
+    showTheirs,
+  );
+
   const mayCancel =
     request?.state === 'waiting' && presses.may({ press: 'cancelNote' }) && doc !== null;
 
@@ -139,6 +148,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         icon: <IconCopy size={ICON_SIZES.field} />,
         onClick: () => void navigator.clipboard?.writeText(one.number),
       },
+      ...stepBack.acts,
     ];
     const customer =
       one.state === 'waiting' ? (
@@ -203,7 +213,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           key={`moves:${note.v}`}
           page={page}
           doc={note}
-          busy={busy}
+          busy={busy || stepBack.busy}
+          below={stepBack.says}
           onDone={(saved) => putDelivery(client, saved)}
           onTheirs={showTheirs}
         />

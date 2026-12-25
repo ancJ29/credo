@@ -6,16 +6,46 @@ import {
   type SavedDelivery,
   type SavedOrder,
 } from '@credo/shared';
+import { IconArrowBackUp } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MoveRow, type RowAct } from '../components/molecules/MoveRow';
-import { nextMoveFor, useFlow, useStateWord } from '../flow';
+import { ICON_SIZES } from '../design-system/tokens';
+import { backMovesFor, nextMoveFor, useFlow, useStateWord } from '../flow';
 import type { PageProps } from '../page';
 import { usePresses } from '../presses';
 import { useSave } from '../useSave';
 import { StepSays } from './StepSays';
 
 const REFUSED = 'flow:';
+
+/** What a press that moves a record's status answers. */
+type Moving<Doc, Done> = (
+  status: string,
+) => Promise<{ kind: 'done'; doc: Done } | { kind: 'conflict'; current: Doc }>;
+
+/** What a refused or failed move says, and the newer record a conflict met. */
+function MoveSays<Doc>({
+  page,
+  save,
+  onTheirs,
+}: {
+  page: PageProps;
+  save: ReturnType<typeof useSave<Doc>>;
+  onTheirs: (current: Doc) => void;
+}) {
+  const { t } = useTranslation();
+  const presses = usePresses(page);
+  const refused = save.detail?.startsWith(REFUSED);
+  return (
+    <StepSays
+      save={save}
+      failed={refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed')}
+      forbidden={t(presses.on ? 'orders.pressForbidden' : 'orders.statusMoveForbidden')}
+      onTheirs={onTheirs}
+    />
+  );
+}
 
 /** The moves row of an order or a delivery: a button for each status the company's map allows from where it stands, for
  * whoever may move it, and nothing for a company that sets none. A press moves at once; a refusal is said under the
@@ -37,9 +67,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   page: PageProps;
   kind: 'order' | 'request';
   doc: Doc;
-  move: (
-    status: string,
-  ) => Promise<{ kind: 'done'; doc: Done } | { kind: 'conflict'; current: Doc }>;
+  move: Moving<Doc, Done>;
   /** Changes typed on the page and not saved: the move waits, as the confirm beside it does. */
   unsaved?: boolean;
   /** The page draws no other main act: the next move is drawn filled above the row and left out of it. */
@@ -69,25 +97,22 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       colour: actColour,
       icon,
     }));
-  const next = filled ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
-  const refused = save.detail?.startsWith(REFUSED);
+  // the way back is in the page's "⋯" menu (`useBackAct`), never in the row
+  const back = backMovesFor(flow, kind, doc.record, moves);
+  const ahead = moves.filter((move) => !back.includes(move));
+  const next = filled ? nextMoveFor(flow, kind, doc.record, ahead) : undefined;
   const says = (
     <>
-      <StepSays
-        save={save}
-        failed={refused ? t('orders.statusMoveRefused') : t('orders.statusMoveFailed')}
-        forbidden={t(presses.on ? 'orders.pressForbidden' : 'orders.statusMoveForbidden')}
-        onTheirs={onTheirs}
-      />
+      <MoveSays page={page} save={save} onTheirs={onTheirs} />
       {below}
     </>
   );
-  // where a refusal took the last button away with it, what it said stays
-  if (presses.on && moves.length === 0 && (acts?.length ?? 0) === 0) return says;
+  // where the row has no button left (a refusal took the last one, or only the way back is left), what was said stays
+  if (ahead.length === 0 && (acts?.length ?? 0) === 0) return says;
   return (
     <MoveRow
       label={t('orders.statusMoves')}
-      moves={moves.filter((move) => move !== next)}
+      moves={ahead.filter((move) => move !== next)}
       main={next}
       acts={acts}
       arranged={arranged}
@@ -100,6 +125,38 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       says={says}
     />
   );
+}
+
+/** The step before, for the page's "⋯" menu: an act that takes the record back to it at once, over the version
+ * read, none where the person may not press it. What the press was refused with is `says`, drawn by the row. */
+export function useBackAct<Doc extends { record: FlowRecord; v: string }, Done>(
+  page: PageProps,
+  kind: 'order' | 'request',
+  doc: Doc | null | undefined,
+  move: Moving<Doc, Done>,
+  onDone: (saved: Done) => void,
+  onTheirs: (current: Doc) => void,
+) {
+  const { t, i18n } = useTranslation();
+  const flow = useFlow(page);
+  const stateWord = useStateWord();
+  const presses = usePresses(page);
+  const save = useSave<Doc>(presses.page);
+  const moves = doc ? presses.moves(kind, doc.record, i18n.language as Language) : [];
+  const acts = backMovesFor(flow, kind, doc?.record ?? { id: '', state: '' }, moves).map(
+    ({ key, word }) => ({
+      label: t('orders.backTo', { status: word ?? stateWord(key) }),
+      icon: <IconArrowBackUp size={ICON_SIZES.button} />,
+      onClick: () => {
+        void save.run(() => move(key)).then((done) => done && onDone(done.doc));
+      },
+    }),
+  );
+  return {
+    acts,
+    busy: save.busy,
+    says: <MoveSays page={page} save={save} onTheirs={onTheirs} />,
+  };
 }
 
 /** An order's moves, over the version read (with the next one filled where `filled`): the answer is put where the page puts what an act answers. */
