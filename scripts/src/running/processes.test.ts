@@ -1,11 +1,20 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { type AddressInfo, createServer } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { freePort, freePorts, signalled, startProcess, waitUntilUp } from './processes';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  beforeSignalEnds,
+  freePort,
+  freePorts,
+  signalled,
+  startProcess,
+  waitUntilUp,
+} from './processes';
+import { until } from '../until-support';
 
 let dir: string;
 beforeAll(async () => {
@@ -123,6 +132,61 @@ describe('child processes', () => {
       await started.stop();
     }
   });
+
+  it('cleans up at a signal, once, then sends it on to itself; taken off, it does neither', () => {
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
+    const cleanup = vi.fn();
+    try {
+      beforeSignalEnds(cleanup, ['SIGUSR2', 'SIGWINCH']);
+      process.emit('SIGWINCH', 'SIGWINCH');
+      process.emit('SIGUSR2', 'SIGUSR2');
+
+      expect(cleanup).toHaveBeenCalledOnce();
+      expect(kill).toHaveBeenCalledExactlyOnceWith(process.pid, 'SIGWINCH');
+
+      beforeSignalEnds(cleanup, ['SIGUSR2'])();
+      expect(process.listenerCount('SIGUSR2')).toBe(0);
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
+  it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+    'cleans up before %s ends the process, which it still does',
+    async (signal) => {
+      const marker = join(dir, `${signal}.cleaned`);
+      const script = join(dir, `${signal}.mjs`);
+      await writeFile(
+        script,
+        `import { writeFileSync } from 'node:fs';
+         import { beforeSignalEnds } from ${JSON.stringify(pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'processes.ts')).href)};
+         beforeSignalEnds(() => writeFileSync(${JSON.stringify(marker)}, 'cleaned'));
+         console.log('ready');
+         setTimeout(() => {}, 20000);`,
+      );
+      const started = await startProcess(
+        process.execPath,
+        ['--import', import.meta.resolve('tsx'), script],
+        { env: {}, logFile: join(dir, `${signal}.log`) },
+      );
+      try {
+        // a child that dies first says why in its log, which the failure then shows
+        await until(async () => {
+          const log = await readFile(started.logFile, 'utf8');
+          if (started.child.exitCode !== null) throw new Error(log);
+          return log.includes('ready');
+        });
+        const exited = new Promise((resolve) => started.child.once('exit', resolve));
+        started.child.kill(signal);
+        await exited;
+
+        expect(started.child.signalCode).toBe(signal);
+        expect(await readFile(marker, 'utf8')).toBe('cleaned');
+      } finally {
+        await started.stop();
+      }
+    },
+  );
 
   it('settles at the first of the signals it is given, whichever it is', async () => {
     const first = signalled(['SIGUSR2', 'SIGWINCH']);

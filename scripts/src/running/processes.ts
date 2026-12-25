@@ -94,10 +94,26 @@ export function signalled(signals: readonly NodeJS.Signals[]) {
   });
 }
 
+/** Runs `cleanup` when a signal that ends this process arrives, then lets that signal end it as it
+ * would have. Returns what takes the handlers off again. */
+export function beforeSignalEnds(
+  cleanup: () => void,
+  signals: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'],
+) {
+  const off = () => void signals.forEach((signal) => process.off(signal, end));
+  const end = (signal: NodeJS.Signals) => {
+    off();
+    cleanup();
+    process.kill(process.pid, signal);
+  };
+  signals.forEach((signal) => process.on(signal, end));
+  return off;
+}
+
 /** What each server the stack starts logs once it has bound its port. */
 const LISTENING = /listening/i;
 
-/** Waits until `url` answers with a success and the child has logged that it is listening, or says
+/** Waits until `url` answers with a success (or with `status`, where one is given) and the child has logged that it is listening, or says
  * why it never did: the child's exit and the end of its log, or the time spent. The log line is
  * what proves the answer is the child's own: a stranger already on the port answers too, and the
  * child, unable to bind, never logs it. */
@@ -107,6 +123,7 @@ export async function waitUntilUp(
   what: string,
   timeoutMs = 20_000,
   headers: Record<string, string> = {},
+  status?: number,
 ) {
   for (let waited = 0; waited < timeoutMs; waited += 25) {
     if (started.child.exitCode !== null) {
@@ -115,7 +132,7 @@ export async function waitUntilUp(
     }
     if (LISTENING.test(await readFile(started.logFile, 'utf8'))) {
       const reply = await fetch(url, { headers }).catch(() => null);
-      if (reply?.ok) return;
+      if (reply && (status === undefined ? reply.ok : reply.status === status)) return;
     }
     await sleep(25);
   }

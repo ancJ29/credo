@@ -79,7 +79,7 @@ import {
 } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { daysAround } from './demo-days';
-import { closeBodyOf, ROOT_NAME, seedClient, seedDemo, setDemoRootPassword } from './generator';
+import { closeBodyOf, ROOT_NAME, seedClient, seedDemo } from './generator';
 import { FORGETTING_SINK } from './running/photo-store';
 
 const ORIGIN = 'http://localhost:3181';
@@ -119,24 +119,6 @@ describe('the demo generator', () => {
     expect((await root('not the password')).statusCode).toBe(401);
     const joined = await joinByLink(app, invitedToken, ORIGIN);
     expect(joined.session.operator.name).toBe(DEMO_INVITED_NAME);
-  });
-
-  it('The demo root’s password is replaced by the caller’s own, and the first one no longer signs in', async () => {
-    const { storage } = memoryStorage();
-    const { rootPassword } = await seedDemo(storage);
-
-    await setDemoRootPassword(storage, 'a-password-of-my-own');
-
-    const app = appOn(storage);
-    const root = (password: string) =>
-      app.inject({
-        method: 'POST',
-        url: '/api/auth/sign-in',
-        headers: { 'x-device-id': 'device-aaaa-0001', 'x-client-code': DEMO_CODE },
-        payload: { name: ROOT_NAME, password },
-      });
-    expect((await root('a-password-of-my-own')).json()).toMatchObject({ user: { root: true } });
-    expect((await root(rootPassword)).statusCode).toBe(401);
   });
 
   it('The demo client holds the data set’s customers and products, each under a minted id, with the stocked flag as the data set has it', async () => {

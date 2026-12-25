@@ -74,11 +74,9 @@ Copy `lists.ts` for a shape and its bounds: `customerSchema` and the type `Custo
 
 ## Non-obvious facts
 
-- **`@credo/shared/demo` (`shared/src/demo.ts`) is the data set of the fake, of the stack's and `pnpm local`'s seed
+- **`@credo/shared/demo` (`shared/src/demo.ts`) is the data set of the fake, of the stack's seed
   (`scripts/src/generator.ts`'s `seedDemo` and `seedClient`) and of the walks:** a new field or kind gets its rows
-  there, or they show none. `pnpm demo` and ridge's demo copies are made by `scripts/src/demo/` from its scenarios
-  (`scenarios.ts`, `lists.ts`) and take only `DEMO_DELIVERY_PHOTOS` (and `OPERATOR_NAME`) from the set, so a new kind
-  needs its rows there too.
+  there, or they show none.
 - **`extraInputSchema` checks the input as it came; `extraSchema` only adds the default `{}`:** a request
   uses the first, a stored record the second
   ([why](../docs/memo/extra.md#the-rules)).

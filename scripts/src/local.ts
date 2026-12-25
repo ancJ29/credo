@@ -1,11 +1,22 @@
-import { access, chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { rmdirSync, rmSync } from 'node:fs';
+import {
+  access,
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { listClients } from '@credo/bff/clients';
 import {
   ActivityError,
   type CStorageClient,
-  clientAddress,
   clientCodeSchema,
   createActivityClient,
   type createCStorageClient,
@@ -14,7 +25,7 @@ import {
   recordKeys,
   storedClientSchema,
 } from '@credo/shared';
-import { ROOT_NAME, SeededAlready, seedClient } from './generator';
+import { readShops, setUpShops } from './local-companies';
 import {
   type ActivityTarget,
   activityTargetOf,
@@ -27,22 +38,16 @@ import {
 import { type Started, waitUntilUp } from './running/processes';
 import type { Code } from './running/source';
 
-/** The four ports of the local environment, fixed so one address is bookmarked and every command
+/** The three ports of the local environment, fixed so one address is bookmarked and every command
  * finds the others. c-storage's is the one five `ops/` scripts already reserve as "the local
  * stack's port" and refuse to use; the others sit beside it. */
 export const LOCAL_PORTS: StackFacts['ports'] = {
   front: 3180,
   cStorage: 3181,
   bff: 3182,
-  seedDoor: 3183,
 };
 
-/** The demo root's password on `pnpm local`, the same on every run: a person can remember and type
- * it, and it meets the app's rule (`passwordIsValid`). Sign-in does not apply the rule, so the
- * record is the product's own write of it. Local alone: `pnpm stack` and the walks make a new one. */
-export const LOCAL_ROOT_PASSWORD = 'Demo1234!';
-
-/** The audit service's two ports, the keyed one and the open one, fixed beside the four. */
+/** The audit service's two ports, the keyed one and the open one, fixed beside the three. */
 export const LOCAL_AUDIT_PORTS = { keyed: 3184, open: 3185 };
 
 export type LocalPaths = {
@@ -55,6 +60,12 @@ export type LocalPaths = {
   build: string;
   /** The keeper's own log. */
   keeperLog: string;
+  /** The person's own shops (`local-companies.ts`), beside the environment's folder and never in it:
+   * `down` leaves it, and nothing commits it. */
+  companies: string;
+  /** `up`'s lock, beside the environment's folder and never in it, which `up` and `down` remove: a
+   * folder holding one empty file named by the owner's pid. */
+  lock: string;
 };
 
 export const localPaths = (credoRoot: string): LocalPaths => {
@@ -65,27 +76,32 @@ export const localPaths = (credoRoot: string): LocalPaths => {
     data: join(dir, 'data'),
     build: join(dir, 'build'),
     keeperLog: join(dir, 'keeper.log'),
+    companies: join(credoRoot, 'local-companies.json'),
+    lock: `${dir}.lock`,
   };
 };
 
 /** What one run chose, for the next command to find: where each part listens, which processes hold
- * them, the folder of data, the keys, and what the demo tenant's first sign-in is. It holds
- * c-storage's keys and the root's first password, so it is written for its owner alone. */
+ * them, the folder of data, the keys, and the operator's sign-ins. It holds c-storage's keys, so it
+ * is written for its owner alone. */
 export type Handle = StackFacts & {
   /** The process that keeps the stack standing; ending it takes the whole stack down. */
   keeper: number;
   dataDir: string;
   url: string;
+  /** What the operator signs in with, made at the first start. The key's name is kept: a handle
+   * written while the copy held a demo company has more under it, and still resumes. */
   demo: {
-    clientCode: string;
-    rootName: string;
-    rootPassword: string;
     operatorLink: string;
     /** The data set's operator's walk passkey, as JSON with its private key: under `pnpm local`
      * alone, kept here (0600, with c-storage's keys) for the front to answer the page's passkey
      * ceremony, and never printed. Absent from a handle written before the front did. */
     operatorPasskey?: string;
   };
+  /** The id each shop of the person's file was made under, by code: a shop is made once. */
+  made?: Record<string, string>;
+  /** What the last start said of the shops, for `up` to print. */
+  shops?: string[];
   /** Set by `stop`, and by `up` as it takes up a crashed run: the processes are ended and the data
    * is kept to be resumed. A handle without it whose processes are gone is a crashed run. */
   stopped?: { at: string };
@@ -109,9 +125,6 @@ async function replaceHandle(paths: LocalPaths, handle: Handle) {
 }
 
 type StorageConnection = Parameters<typeof createCStorageClient>[0];
-/** Where a command reaches c-storage, and the address a tenant's link starts with. */
-type StorageTarget = StorageConnection & { origin: string };
-
 export type LocalIo = {
   out: (line: string) => void;
   err: (line: string) => void;
@@ -129,6 +142,9 @@ export type LocalIo = {
   ) => Promise<{ close: () => Promise<void> }>;
   /** `up --watch`: settles when a person ends the watcher (Ctrl-C). */
   interrupted: () => Promise<void>;
+  /** `up`: runs `cleanup` should a signal end this process (Ctrl-C, SIGTERM), then lets it end;
+   * returns what takes that off again. */
+  beforeSignalEnds: (cleanup: () => void) => () => void;
   /** `up`: starts the process that keeps the stack standing, free of this one. */
   keeper: () => Promise<Started>;
   /** `up`: the time of day as a person reads it, for "wait until". */
@@ -136,9 +152,9 @@ export type LocalIo = {
   /** `up`: how long the build and the start-up may take, and how often a line says they go on. */
   waitMs: number;
   heartbeatMs: number;
-  /** The variables of this process: `seed` refuses when `C_STORAGE_URL` is among them. */
+  /** The variables of this process: `activity` takes its target from `CREDO_AUDIT` when set. */
   env: Record<string, string | undefined>;
-  /** `status` and `seed`: the c-storage client for a target. */
+  /** `status` and `activity`: the c-storage client for a target. */
   connect: (target: StorageConnection) => CStorageClient;
   /** `down`: asks a process to end (SIGTERM), never to be killed. */
   signal: (pid: number) => void;
@@ -148,7 +164,7 @@ export type LocalIo = {
   listProcesses: () => { pid: number; command: string }[];
   /** `down`, and `up`'s failure: how long a process may take to go after it is asked. */
   settleMs: number;
-  /** `status`: whether a process of this machine is running. A pid alone is never an answer. */
+  /** `status`, and `up`'s lock: whether a process of this machine is running. A pid alone is never an answer. */
   alive: (pid: number) => boolean;
   /** `keep`: brings the stack up on the folder and ports given. */
   start: (
@@ -161,8 +177,7 @@ export type LocalIo = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const USAGE =
-  'usage: pnpm local up [--watch] | status | seed <code> [<name>] | activity <code> <record id> | stop | down';
+const USAGE = 'usage: pnpm local up [--watch] | status | activity <code> <record id> | stop | down';
 
 const exists = (path: string) =>
   access(path).then(
@@ -173,17 +188,16 @@ const exists = (path: string) =>
 /** Every failure met here is an Error: a file's, a fetch's, or `waitUntilUp`'s own. */
 const messageOf = (error: unknown) => (error as Error).message;
 
-const PARTS = ['front', 'cStorage', 'bff', 'seedDoor'] as const;
+const PARTS = ['front', 'cStorage', 'bff'] as const;
 const AUDIT_NAME = 'the audit service';
 const AUDIT_READ_NAME = "the audit service's read side";
 const PART_NAMES = {
   front: 'the front',
   cStorage: 'c-storage',
   bff: 'the BFF',
-  seedDoor: 'the seed door',
 };
 
-/** Every port the environment holds, by part: the four, then the audit service's keyed and open. */
+/** Every port the environment holds, by part: the three, then the audit service's keyed and open. */
 const partsOf = ({
   ports,
   auditPorts,
@@ -193,7 +207,7 @@ const partsOf = ({
   [AUDIT_READ_NAME, auditPorts.open],
 ];
 
-/** The ports among the environment's six that something already listens on, by part, found by
+/** The ports among the environment's five that something already listens on, by part, found by
  * binding each. */
 async function takenPorts(io: Pick<LocalIo, 'ports' | 'auditPorts'>) {
   const taken: [string, number][] = [];
@@ -241,12 +255,7 @@ async function builtHere(io: LocalIo) {
   for (const part of ['c-storage', 'audit', 'ui']) {
     if (!(await exists(join(build, part)))) return false;
   }
-  let note: Partial<Code> | null;
-  try {
-    note = JSON.parse(await readFile(builtFrom(build), 'utf8')) as Partial<Code> | null;
-  } catch {
-    return false;
-  }
+  const note = await noteOf(build);
   const now = io.code();
   return (
     note?.clean === true &&
@@ -299,6 +308,84 @@ function runningOwn(io: LocalIo, handle: Handle) {
   };
 }
 
+/** The pid a lock names, or nothing when nobody holds it. */
+async function holderOf(lock: string) {
+  const names = await readdir(lock).catch(() => []);
+  const name = names.find((entry) => /^\d+$/.test(entry));
+  return name === undefined ? undefined : Number(name);
+}
+
+/** Takes `up`'s lock, or says why not. The folder is made beside, with its owner's file already in
+ * it, and renamed into place, which fails while another's file is there: no lock is ever seen
+ * without its owner, and an empty one is nobody's. */
+async function takeLock(io: LocalIo) {
+  const { lock } = io.paths;
+  const mine = await mkdtemp(`${lock}.`);
+  await writeFile(join(mine, String(process.pid)), '');
+  // Three tries: another may take or leave the lock between two looks.
+  for (let tries = 0; tries < 3; tries++) {
+    try {
+      await rename(mine, lock);
+      return true;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== 'ENOTEMPTY' && code !== 'EEXIST') {
+        await rm(mine, { recursive: true, force: true });
+        throw error;
+      }
+    }
+    const pid = await holderOf(lock);
+    if (pid === undefined) continue;
+    if (io.alive(pid)) break;
+    // Only one of two that found the owner gone removes its file, so only one says so.
+    if (
+      await unlink(join(lock, String(pid))).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      io.out(`the lock of a pnpm local up that is gone (pid ${pid}) is taken over`);
+    }
+  }
+  await rm(mine, { recursive: true, force: true });
+  if (!(await refusedBesideUp(io))) {
+    io.err(`the lock ${lock} could not be taken: nothing was changed; remove it and try again`);
+  }
+  return false;
+}
+
+/** Removes this process's own lock, and never another's: its file first, then the folder, which
+ * goes only when empty. In one go, since a signal's handler cannot wait. */
+function releaseLock(lock: string) {
+  rmSync(join(lock, String(process.pid)), { force: true });
+  try {
+    rmdirSync(lock);
+  } catch {
+    // not there, or another's
+  }
+}
+
+/** Whether a running `up` holds the lock, said when it does: a second `up` would empty the first
+ * one's build, a `stop` or `down` pull the environment from under it. */
+async function refusedBesideUp(io: LocalIo) {
+  const pid = await holderOf(io.paths.lock);
+  if (pid === undefined || !io.alive(pid)) return false;
+  io.err(`a pnpm local up is running (pid ${pid}): nothing was changed`);
+  io.err(
+    `wait for it, or end it with Ctrl-C in its terminal; if pid ${pid} is no pnpm local up, remove ${io.paths.lock}`,
+  );
+  return true;
+}
+
+/** The note of the kept builds, or nothing when there is none that reads. */
+async function noteOf(dir: string): Promise<Partial<Code> | null> {
+  try {
+    return JSON.parse(await readFile(builtFrom(dir), 'utf8')) as Partial<Code> | null;
+  } catch {
+    return null;
+  }
+}
+
 /** `pnpm local up --watch`: stays in the foreground rebuilding the UI into the folder the standing
  * stack's front serves, one line a rebuild, until Ctrl-C, which ends the watcher alone. */
 async function watchFront(io: LocalIo, url: string) {
@@ -309,7 +396,9 @@ async function watchFront(io: LocalIo, url: string) {
   await forget();
   io.out(`watching the UI's sources (ui/); each saved change is rebuilt into ${uiDir}`);
   io.out(`reload ${url} to see it; a rebuild takes a few seconds`);
-  io.out('Ctrl-C stops the watcher only: the stack keeps running, and pnpm local down stops it');
+  io.out(
+    'Ctrl-C stops the watcher only: the stack keeps running, and pnpm local stop stops it, keeping its data',
+  );
   let watcher: { close: () => Promise<void> };
   try {
     watcher = await io.watchUi(uiDir, (rebuild) => {
@@ -332,7 +421,8 @@ async function watchFront(io: LocalIo, url: string) {
 
 /** `pnpm local up`: builds, starts the keeper and returns once the front answers, leaving the stack
  * standing and a handle behind. With `--watch` it then stays, rebuilding the UI at each change; on a
- * stack already up it starts the watcher alone. */
+ * stack already up it starts the watcher alone. One `up` at a time, by the lock, which is given back
+ * before the watcher starts. */
 async function up(io: LocalIo, flags: string[]) {
   const unknown = flags.filter((flag) => flag.startsWith('-') && flag !== '--watch');
   if (unknown.length > 0) {
@@ -340,7 +430,21 @@ async function up(io: LocalIo, flags: string[]) {
     io.err(USAGE);
     return 2;
   }
-  const watch = flags.includes('--watch');
+  if (!(await takeLock(io))) return 2;
+  const release = () => releaseLock(io.paths.lock);
+  const forget = io.beforeSignalEnds(release);
+  let result: number | { watch: string };
+  try {
+    result = await bringUp(io, flags.includes('--watch'));
+  } finally {
+    release();
+    forget();
+  }
+  return typeof result === 'number' ? result : await watchFront(io, result.watch);
+}
+
+/** `up` under its lock: an exit code, or the address whose screens are then watched. */
+async function bringUp(io: LocalIo, watch: boolean) {
   const { paths, ports } = io;
   const taken = await takenPorts(io);
   const alreadyUp = () => {
@@ -370,7 +474,7 @@ async function up(io: LocalIo, flags: string[]) {
         io.out(
           'the environment is already up: only the watcher starts, nothing is rebuilt or restarted',
         );
-        return await watchFront(io, read.url);
+        return { watch: read.url };
       }
       if (own.all) return alreadyUp();
       if (own.running.length > 0 || taken.length > 0) {
@@ -387,7 +491,7 @@ async function up(io: LocalIo, flags: string[]) {
           `the environment was not stopped, and its data is not whole: ${recordsOf(paths)} is missing`,
         );
         io.err(
-          'nothing was changed; pnpm local down deletes what is left, and pnpm local up then makes a new one',
+          'nothing was changed; pnpm local down deletes every company on this copy, your shops included, with what is left of the data, and pnpm local up then makes a new one',
         );
         return 2;
       }
@@ -397,6 +501,12 @@ async function up(io: LocalIo, flags: string[]) {
   if (taken.length > 0) {
     for (const [part, port] of taken) io.err(`port ${port} (${part}) is taken`);
     io.err('nothing was changed; run pnpm local status to see what is up');
+    return 2;
+  }
+  const shops = await readShops(paths.companies);
+  if (typeof shops === 'string') {
+    io.err(shops);
+    io.err('nothing was changed');
     return 2;
   }
   const resuming = crashed !== null || (stopped !== null && (await exists(recordsOf(paths))));
@@ -412,6 +522,8 @@ async function up(io: LocalIo, flags: string[]) {
         ? `resuming the stopped environment: its data is kept, and nothing is rebuilt since the code is the same; ${bound}`
         : `resuming the stopped environment: its data is kept; its storage and screens may not be of this code, so they are built again first; ${bound}`,
   );
+  // Read before a rebuild writes over it: which folder's code ran the data last.
+  const ranFrom = resuming ? await noteOf(paths.build) : null;
   const beat = setInterval(() => io.out('still working'), io.heartbeatMs);
   if (resuming && !current) {
     try {
@@ -450,21 +562,31 @@ async function up(io: LocalIo, flags: string[]) {
     if (ended && !resuming) await rm(paths.dir, { recursive: true, force: true });
     io.err(`the environment did not come up: ${messageOf(error)}`);
     if (resuming) {
+      // A build that did not come up never ran the data: its note keeps naming the folder that did,
+      // as not clean, so the next `up` builds again.
+      if (!current) {
+        if (ranFrom) {
+          await writeFile(builtFrom(paths.build), JSON.stringify({ ...ranFrom, clean: false }));
+        } else await rm(builtFrom(paths.build), { force: true });
+      }
+      const other = ranFrom?.worktree === io.code().worktree ? undefined : ranFrom?.worktree;
       io.err(
-        'its data is kept; if this code cannot read it, run pnpm local down, then pnpm local up, which makes the data new',
+        `its data is kept. To keep every company, run pnpm local up from the worktree that last ran it${other ? ` (${other})` : ''}: older code cannot read what newer code wrote`,
+      );
+      io.err(
+        'only if that cannot be done: pnpm local down, which deletes every company on this copy, your shops included; pnpm local up then makes a new one',
       );
     }
     if (!ended) {
       io.err(
-        `the keeper (pid ${keeper!.child.pid}) did not end in ${io.settleMs / 1000} s and is left running with ${paths.dir}: end it with kill ${keeper!.child.pid}, then run pnpm local ${resuming ? 'up again' : 'down'}`,
+        `the keeper (pid ${keeper!.child.pid}) did not end in ${io.settleMs / 1000} s and is left running with ${paths.dir}: end it with kill ${keeper!.child.pid}, then run pnpm local ${resuming ? 'up again' : 'down, which deletes this new copy'}`,
       );
     }
     return 1;
   }
   clearInterval(beat);
   io.out(`the environment is up at ${handle.url}`);
-  io.out(`the demo client's link is ${handle.url}/login?client-code=${handle.demo.clientCode}`);
-  io.out(`sign in as ${handle.demo.rootName} with the password ${handle.demo.rootPassword}`);
+  for (const line of handle.shops ?? []) io.out(line);
   if (handle.demo.operatorPasskey) {
     io.out(
       `the operator signs in at ${handle.url}/operator with the sign-in button alone: this local stack answers for its passkey, and no device is asked`,
@@ -473,7 +595,7 @@ async function up(io: LocalIo, flags: string[]) {
   io.out(
     `the invited operator joins by ${handle.demo.operatorLink}, which makes a real passkey on this device`,
   );
-  return watch ? await watchFront(io, handle.url) : 0;
+  return watch ? { watch: handle.url } : 0;
 }
 
 /** `pnpm local keep`, started by `up` and never by a person: stands the stack up on the fixed
@@ -501,10 +623,7 @@ async function keep(io: LocalIo) {
         dataDir: paths.data,
         ports,
         auditPorts,
-        localSignIns: { rootPassword: LOCAL_ROOT_PASSWORD },
-        moreDemoPeople: true,
-        demoLog: true,
-        daysAround: true,
+        localCopy: true,
         ...(resume && {
           resume: {
             internalAccessKey: resume.cStorage.internalAccessKey,
@@ -516,19 +635,27 @@ async function keep(io: LocalIo) {
         }),
       },
     );
-    await (resume ? replaceHandle : writeHandle)(paths, {
+    const handle: Handle = {
       ...stack.facts,
       keeper: process.pid,
       dataDir: stack.dataDir,
       url: stack.url,
       demo: {
-        clientCode: stack.clientCode,
-        rootName: stack.rootName,
-        rootPassword: stack.rootPassword,
         operatorLink: stack.operatorLink,
         ...(stack.operatorPasskey && { operatorPasskey: stack.operatorPasskey }),
       },
+      ...(resume?.made && { made: resume.made }),
+    };
+    await (resume ? replaceHandle : writeHandle)(paths, handle);
+    let { made = {} } = handle;
+    const shops = await setUpShops({
+      storage: stack.storage,
+      path: paths.companies,
+      origin: stack.url,
+      made,
+      note: (now) => replaceHandle(paths, { ...handle, made: (made = now) }),
     });
+    await replaceHandle(paths, { ...handle, made, shops });
     io.out(`listening: the stack stands at ${stack.url}`);
     await io.stopped;
   } catch (error) {
@@ -539,20 +666,18 @@ async function keep(io: LocalIo) {
   return status;
 }
 
-/** Whether `url` answers with `status`, the part's own answer to a request (a door that takes only a
- * POST answers a GET with 404, which is still its own voice). */
+/** Whether `url` answers with `status`, the part's own answer to a request. */
 const answers = (url: string, status: number, headers: Record<string, string> = {}) =>
   fetch(url, { headers }).then(
     (reply) => reply.status === status,
     () => false,
   );
 
-const targetOfHandle = (handle: Handle): StorageTarget => ({
+const targetOfHandle = (handle: Handle): StorageConnection => ({
   baseUrl: handle.cStorage.url,
   internalAccessKey: handle.cStorage.internalAccessKey,
   serviceCode: handle.service.code,
   accessKey: handle.service.accessKey,
-  origin: handle.url,
 });
 
 /** `pnpm local status`: one line a part. A part is up only when it answers on its own port with
@@ -589,12 +714,6 @@ async function status(io: LocalIo) {
     ],
     [PART_NAMES.front, ports.front, answers(`${handle.url}/`, 200), handle.keeper],
     [
-      PART_NAMES.seedDoor,
-      ports.seedDoor,
-      answers(`http://127.0.0.1:${ports.seedDoor}/`, 404),
-      handle.keeper,
-    ],
-    [
       AUDIT_NAME,
       Number(new URL(handle.audit.url).port),
       answers(`${handle.audit.url}/health`, 200),
@@ -620,62 +739,6 @@ async function status(io: LocalIo) {
     io.out(`tenants: ${tenants.length}`);
   }
   return allUp ? 0 : 1;
-}
-
-/**
- * `pnpm local seed <code> [<name>]`: one more tenant, filled with the data set, on this Mac's local
- * stack alone: the target is the handle's, never the environment's. When `C_STORAGE_URL` is set the
- * environment names another store, so it is refused, exit 2, and nothing is written. A code that
- * already holds a tenant is refused too, exit 2, and nothing is replaced.
- */
-async function seed(io: LocalIo, code: string | undefined, name: string | undefined) {
-  if (!clientCodeSchema.safeParse(code).success) {
-    io.err(`${USAGE}: ${code ?? 'no code'} is not a client code`);
-    return 2;
-  }
-  if (io.env['C_STORAGE_URL']) {
-    io.err(
-      'seed fills this Mac’s local stack alone, and the environment names another store (C_STORAGE_URL): nothing was seeded',
-    );
-    return 2;
-  }
-  let target: StorageTarget;
-  try {
-    if (!(await exists(io.paths.handle))) {
-      io.err('there is nowhere to seed: no handle (start the local stack first)');
-      return 2;
-    }
-    target = targetOfHandle(JSON.parse(await readFile(io.paths.handle, 'utf8')) as Handle);
-  } catch (error) {
-    io.err(messageOf(error));
-    return 2;
-  }
-  try {
-    const company = name ?? code!;
-    const made = await seedClient(
-      io.connect(target),
-      code!,
-      Date.now(),
-      company,
-      undefined,
-      [],
-      undefined,
-      Date.now(),
-    );
-    io.out(`${made.code} (${company}): ${clientAddress(target.origin, made.code)}`);
-    io.out(`sign in as ${ROOT_NAME} with the password ${made.rootPassword}`);
-    for (const [person, password] of Object.entries(made.people)) {
-      io.out(`${person}: ${password}`);
-    }
-    return 0;
-  } catch (error) {
-    if (error instanceof SeededAlready) {
-      io.err(`${code} is a tenant here already: nothing was seeded and nothing was changed`);
-      return 2;
-    }
-    io.err(`${code} was not seeded: ${messageOf(error)}`);
-    return 1;
-  }
 }
 
 /**
@@ -835,6 +898,7 @@ function readBackProcesses(io: LocalIo, { ours, strangers, reasons }: Ended, sti
  */
 async function down(io: LocalIo) {
   const { paths } = io;
+  if (await refusedBesideUp(io)) return 2;
   const kept = await exists(paths.dir);
   if (!(await exists(paths.handle))) {
     if (!kept) {
@@ -921,11 +985,12 @@ async function down(io: LocalIo) {
 /**
  * `pnpm local stop`: ends the processes and keeps everything else, then marks the handle stopped so
  * that nothing mistakes it for a crashed run and `up` resumes it. It signals under the same
- * ownership guard as `down` and reads back that each process is gone and the six ports are free,
+ * ownership guard as `down` and reads back that each process is gone and the five ports are free,
  * and that the data and the build are still there. Exit 0 stopped, 1 not, 2 a handle it cannot trust.
  */
 async function stop(io: LocalIo) {
   const { paths } = io;
+  if (await refusedBesideUp(io)) return 2;
   if (!(await exists(paths.handle))) {
     io.out('nothing is up: there is no handle, so there is nothing to stop');
     return 0;
@@ -986,7 +1051,6 @@ export async function runLocal(argv: string[], io: LocalIo): Promise<number> {
   if (argv[0] === 'status') return await status(io);
   if (argv[0] === 'stop') return await stop(io);
   if (argv[0] === 'down') return await down(io);
-  if (argv[0] === 'seed') return await seed(io, argv[1], argv[2]);
   if (argv[0] === 'activity') return await activity(io, argv[1], argv[2]);
   if (argv[0] === 'keep') return await keep(io);
   io.err(USAGE);

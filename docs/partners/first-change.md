@@ -40,9 +40,9 @@ You see it worked: `ui/src/i18n/i18n.test.ts` goes red when a Vietnamese word is
 
 The fake is the app's stand-in for the back end, used so a screen can be built before the server answers. Its `saveCustomer` in `createFakeApi` (`ui/src/fake.ts`) copies `extra` whole, so it needs no change.
 
-The demo company's customers are `DEMO_CUSTOMERS` in `shared/src/demo.ts`. Give one or two of them an `email` in their `extra`. The fake, the seed of your local copy (its demo company, and each company `pnpm local seed` makes) and the [walks](words.md#walk) read that list, so a customer without a value shows an empty box there. A partner's [demo copy](words.md#demo-copy) is made elsewhere, by `customersOf` in `scripts/src/demo/lists.ts`, and shows the box empty until its rows get an email too ([the shared package's page](../../shared/CLAUDE.md#non-obvious-facts)).
+The demo company's customers are `DEMO_CUSTOMERS` in `shared/src/demo.ts`. Give one or two of them an `email` in their `extra`. The fake, the demo company of `pnpm stack` and the [walks](words.md#walk) read that list, so a customer without a value shows an empty box there.
 
-You see it worked: the customer you changed shows the email in the fake, and in a company you seed after the change (`pnpm local seed <a new code>`); a company seeded before keeps the rows it was seeded with. `shared/src/lists.test.ts` reads `DEMO_CUSTOMERS` through the schema, so a value the schema refuses turns it red; run it when the demo data moves.
+You see it worked: the customer you changed shows the email in the fake, and in the demo company of the next `pnpm stack`. `shared/src/lists.test.ts` reads `DEMO_CUSTOMERS` through the schema, so a value the schema refuses turns it red; run it when the demo data moves.
 
 ## 6. Write the tests, and see each fail first
 

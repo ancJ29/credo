@@ -76,6 +76,7 @@ export const LEFT_OUT: Readonly<Record<string, string>> = {
     '20 s: run when a part’s use line, prop or contract line moved',
   'scripts/src/main.test.ts': '40 s: starts the entries as processes, holds no list',
   'scripts/src/stack.test.ts': '70 s: starts the whole product, holds no list',
+  'scripts/src/running/processes.test.ts': 'reads its own children’s files, holds no list',
 };
 
 export interface ListsIo {

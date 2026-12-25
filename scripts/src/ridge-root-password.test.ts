@@ -13,10 +13,8 @@ import {
   recordKeys,
   ROUTES,
   storedClientSchema,
-  vietnamDay,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applyCopy } from './demo/apply';
 import { allCopies } from './demo/mapping';
 import { runRidge } from './ridge';
 
@@ -286,7 +284,6 @@ describe('ridge_cli root-password', () => {
   it('nothing else of the copy changes: its records differ in the root’s sign-in alone, the read-back’s session gone', async () => {
     const { storage, run, make } = await ridge();
     const one = await make(0);
-    expect((await applyCopy(storage, copies[0], vietnamDay(MORNING))).status).toBe('ok');
     const before = await recordsOf(storage, one);
 
     const result = await run(['root-password', one.code], { now: MORNING });
