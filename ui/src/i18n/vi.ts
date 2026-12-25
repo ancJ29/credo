@@ -1961,7 +1961,7 @@ export const vi: Dictionary = {
       members: '{{count}} người',
       dropped: 'Bỏ cả {{count}} người đã chọn.',
       add: 'Thêm người',
-      remove: 'Bớt người',
+      within: 'Người của phòng ban đã chọn',
       search: 'Tìm người',
       nobody: 'Chưa chọn ai: chỉ chủ cửa hàng bấm được.',
       noOrders: 'chưa xem được đơn hàng',

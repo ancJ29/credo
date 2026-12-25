@@ -189,6 +189,7 @@ export function StepPeople({
   };
   const outside = people.filter((one) => !inTicked(one));
   const within = people.filter(inTicked);
+  const leftOut = chosen('without', within);
   const first: ReactNode = (
     <Checkbox
       checked
@@ -255,12 +256,16 @@ export function StepPeople({
                   />
                 </Fold>
               )}
+              {/* ticked as everywhere else: may press; an untick leaves the person out */}
               {within.length > 0 && (
-                <Fold title={t('flow.who.remove')} line={chosen('without', within)}>
+                <Fold
+                  title={t('flow.who.within')}
+                  line={leftOut === '' ? '' : t('flow.who.without', { names: leftOut })}
+                >
                   <PeopleTicks
                     people={within}
-                    held={draft.without}
-                    onTick={tick('without')}
+                    held={within.map(({ id }) => id).filter((id) => !draft.without.includes(id))}
+                    onTick={(id, ticked) => tick('without')(id, !ticked)}
                     unseen={unseen}
                   />
                 </Fold>

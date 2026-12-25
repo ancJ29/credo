@@ -76,19 +76,35 @@ describe('the sheet of who may press a step', () => {
     expect(onSave).toHaveBeenCalledWith(list());
   });
 
-  it('adds a person and leaves one out, each in its fold, and keeps an id the staff no longer holds', async () => {
+  it('adds a person and leaves one out by an untick, each in its fold, and keeps an id the staff no longer holds', async () => {
     const { onSave } = draw({ list: list({ departments: ['unit-1', 'gone'], people: ['left'] }) });
 
     await user.click(screen.getByRole('button', { name: who.add }));
     await user.click(await screen.findByRole('checkbox', { name: 'Binh Tran' }));
     expect(screen.getByText(who.noOrders)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: who.remove }));
-    await user.click(await screen.findByRole('checkbox', { name: 'An Nguyen' }));
+    await user.click(screen.getByRole('button', { name: who.within }));
+    expect(
+      (await screen.findByRole<HTMLInputElement>('checkbox', { name: 'An Nguyen' })).checked,
+    ).toBe(true);
+    await user.click(box('An Nguyen'));
+    expect(box('An Nguyen').checked).toBe(false);
     await save();
 
     expect(onSave).toHaveBeenCalledWith(
       list({ departments: ['unit-1', 'gone'], people: ['left', 'b'], without: ['a'] }),
     );
+  });
+
+  it('says who is left out on the closed fold, and takes them back by the tick', async () => {
+    const { onSave } = draw({ list: list({ departments: ['unit-1'], without: ['a', 'left'] }) });
+    const fold = screen.getByRole('button', { name: new RegExp(who.within) });
+    expect(fold.textContent).toContain(who.without.replace('{{names}}', 'An'));
+
+    await user.click(fold);
+    await user.click(await screen.findByRole('checkbox', { name: 'An Nguyen' }));
+    await save();
+
+    expect(onSave).toHaveBeenCalledWith(list({ departments: ['unit-1'], without: ['left'] }));
   });
 
   it('takes a person’s own name off as they are left out, so that left out they are', async () => {
@@ -97,7 +113,7 @@ describe('the sheet of who may press a step', () => {
     await user.click(box('An Nguyen'));
     await user.click(radio(who.departments));
     await user.click(box('Kho'));
-    await user.click(screen.getByRole('button', { name: who.remove }));
+    await user.click(screen.getByRole('button', { name: who.within }));
     await user.click(await screen.findByRole('checkbox', { name: 'An Nguyen' }));
     await save();
 

@@ -797,8 +797,8 @@ export const WALKS: Walk[] = [
         device: 'phone',
         scene: WHO_PRESSES_SHEET,
         sentence: {
-          en: 'On a phone, “Who may press” on a step: the departments to tick, the owner first and always, and the two folds that add a person and leave one out',
-          vi: 'Trên điện thoại, “Ai được bấm” của một bước: các phòng ban để chọn, chủ cửa hàng đứng đầu và luôn được bấm, cùng hai mục thêm người và bớt người',
+          en: 'On a phone, “Who may press” on a step: the departments to tick, the owner first and always, and two folds, one that adds a person and one of the ticked departments’ people, where an untick leaves one out',
+          vi: 'Trên điện thoại, “Ai được bấm” của một bước: các phòng ban để chọn, chủ cửa hàng đứng đầu và luôn được bấm, cùng hai mục: thêm người, và người của phòng ban đã chọn (bỏ chọn ai thì người đó không được bấm)',
         },
         question: 'Would an owner who is not technical say here who may press this step?',
       },

@@ -1972,7 +1972,7 @@ export const en = {
       members: '{{count}} people',
       dropped: 'The people chosen are taken off too: {{count}}.',
       add: 'Add people',
-      remove: 'Leave people out',
+      within: 'People of the chosen departments',
       search: 'Find a person',
       nobody: 'Nobody is chosen: only the owner may press.',
       noOrders: 'cannot see orders yet',
