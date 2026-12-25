@@ -1,8 +1,10 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { buildApp } from '@credo/bff';
 import { newId } from '@credo/bff/ids';
 import { createActivityClient, passwordIsValid, recordKeys } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
@@ -306,6 +308,72 @@ describe('local keep', () => {
       'Tiệm Thử: http://localhost:3180/login?client-code=mot-thu, sign in as chu',
     );
     expect(await listClients(storage)).toHaveLength(1);
+  });
+
+  it('says it is listening, which `up` waits for, only once a shop’s fill has ended', async () => {
+    const storage = memoryStorage().storage;
+    const app = buildApp({
+      storage,
+      now: Date.now,
+      origin: 'http://localhost',
+      serviceKey: 'a test',
+      logger: false,
+    });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const url = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+    const stack = {
+      ...stubStack(() => Promise.resolve()),
+      storage,
+      url,
+    } as unknown as StartedStack;
+    await mkdir(paths.dir, { recursive: true });
+    await writeFile(
+      paths.companies,
+      JSON.stringify([
+        {
+          code: 'mot-thu',
+          name: 'Tiệm Thử',
+          kind: 'sportswear',
+          owner: { name: 'Chủ', code: 'CHU' },
+        },
+      ]),
+    );
+    const said = lines();
+    let atListening: string[] | undefined;
+    const out = (line: string) => {
+      if (line.startsWith('listening')) {
+        atListening = (JSON.parse(readFileSync(paths.handle, 'utf8')) as Handle).shops;
+      }
+      said.out.push(line);
+    };
+    try {
+      expect(
+        await runLocal(['keep'], baseIo(said, { out, start: () => Promise.resolve(stack) })),
+      ).toBe(0);
+    } finally {
+      await app.close();
+    }
+
+    expect(atListening?.[0]).toContain('filled as sportswear');
+  }, 30_000);
+
+  it('refuses a file whose shop names no kind there is, before anything is built', async () => {
+    await writeFile(
+      paths.companies,
+      JSON.stringify([
+        { code: 'mot-thu', name: 'Tiệm Thử', kind: 'nothing', owner: { name: 'Chủ', code: 'CHU' } },
+      ]),
+    );
+    const said = lines();
+    const build = vi.fn();
+
+    expect(await runLocal(['up'], baseIo(said, { build }))).toBe(2);
+
+    expect(said.err[0]).toContain(
+      'a kind of `pnpm seed`: demo, cloth, flowers, hardware, sportswear',
+    );
+    expect(said.err.at(-1)).toBe('nothing was changed');
+    expect(build).not.toHaveBeenCalled();
   });
 
   it('says why when the stack will not start, publishes no handle, and exits 1', async () => {

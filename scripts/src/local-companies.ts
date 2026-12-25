@@ -25,20 +25,30 @@ import {
   type StaffCopyData,
   storedClientSchema,
 } from '@credo/shared';
+import { DEMO_KINDS, demoKindOf } from '@credo/shared/demo-kinds';
 import { z } from 'zod';
+import { runSeed } from './seed';
 
 /** The first password of each shop's root on `pnpm local`, the same on every run: a person can
  * remember and type it, and it meets the app's rule (`passwordIsValid`). Local alone: `pnpm stack`
  * and the walks make a new one. */
 export const LOCAL_ROOT_PASSWORD = 'Demo1234!';
 
-/** One shop of the file: a company's settings and nothing that reads which shop it is. */
+/** One shop of the file: a company's settings, and the kind of data it is filled with as it is made, if any; nothing reads which
+ * shop it is, or which kind. */
 const shopSchema = z.strictObject({
   code: clientCodeSchema.refine((code) => !KEPT_CODES.includes(code), 'a code kept from companies'),
   name: nameSchema,
   markLetters: z
     .string()
     .refine(markLettersAreDrawn, 'one or two letters the app draws')
+    .optional(),
+  kind: z
+    .string()
+    .refine(
+      (kind) => demoKindOf(kind) !== undefined,
+      `a kind of \`pnpm seed\`: ${DEMO_KINDS.map((kind) => kind.key).join(', ')}`,
+    )
     .optional(),
   owner: z
     .strictObject({
@@ -178,8 +188,45 @@ async function makeShop(storage: CStorageClient, shop: Shop): Promise<{ id: stri
 }
 
 /**
+ * Fills a shop just made with its kind's data, by `pnpm seed` itself against the copy's own address: every area, each person added
+ * signing in with the local password. The keeper answers its questions; only what went wrong is kept of what it says. Returns
+ * what to add to the shop's line, or the one line of a fill that failed, with the command that does it by hand.
+ */
+async function fillShop(
+  { code, name }: Shop,
+  kind: string,
+  origin: string,
+): Promise<{ filled: string } | { failed: string }> {
+  const errors: string[] = [];
+  let areas: string[] = [];
+  let status: number;
+  try {
+    status = await runSeed(['--kind', kind, '--same-password'], {
+      out: () => undefined,
+      err: (line) => errors.push(line),
+      ask: (question) => Promise.resolve(question.includes('address') ? origin : code),
+      askSecret: () => Promise.resolve(LOCAL_ROOT_PASSWORD),
+      pick: (items) => {
+        areas = items.map((item) => item.value);
+        return Promise.resolve(areas);
+      },
+    });
+  } catch (error) {
+    errors.push((error as Error).message);
+    status = 1;
+  }
+  if (status === 0) {
+    return { filled: `, filled as ${kind}, each person signing in by their code` };
+  }
+  return {
+    failed: `${name}: not filled: ${errors.join('; ')}; by hand: pnpm seed --kind ${kind} --areas ${areas.join(',')} --same-password (address ${origin}, code ${code})`,
+  };
+}
+
+/**
  * At each start of the local copy: makes the shops of the file that this copy never made, and says of
- * each where it is. `made` holds the id each shop was made under, by code, so that a shop deleted in
+ * each where it is. A shop made now that names a kind is then filled with it (`fillShop`), once: a shop made before is never
+ * filled, changed or called again, and a fill that failed is not tried again. `made` holds the id each shop was made under, by code, so that a shop deleted in
  * the console does not come back; `note` is told of it as each is made. A company the copy holds under a
  * shop's code and did not make is left as it is. Returns the lines `up` prints.
  */
@@ -203,6 +250,7 @@ export async function setUpShops(options: {
   for (const shop of read.shops) {
     const { code, name } = shop;
     const held = `${name}: the code ${code} holds a company already, left as it is`;
+    let fill: Awaited<ReturnType<typeof fillShop>> = { filled: '' };
     try {
       if (!(code in made)) {
         const result = await makeShop(storage, shop);
@@ -212,12 +260,18 @@ export async function setUpShops(options: {
         }
         made[code] = result.id;
         await note({ ...made });
+        // Noted first: a start that ends part way through a fill leaves the shop made, and never fills it again.
+        if (shop.kind !== undefined) fill = await fillShop(shop, shop.kind, origin);
       }
       const index = await storage.getRecord(recordKeys.client(code));
       if (!index) lines.push(`${name}: deleted on this copy, not made again`);
       else if (storedClientSchema.parse(index.data).id !== made[code]) lines.push(held);
       else {
-        lines.push(`${name}: ${clientAddress(origin, code)}, sign in as ${signInNames(shop)}`);
+        const filled = 'filled' in fill ? fill.filled : '';
+        lines.push(
+          `${name}: ${clientAddress(origin, code)}, sign in as ${signInNames(shop)}${filled}`,
+        );
+        if ('failed' in fill) lines.push(fill.failed);
         signIns = true;
       }
     } catch (error) {
