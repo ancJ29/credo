@@ -256,6 +256,8 @@ export function useStepEditor({
     const at = row.kind === 'order' ? line.steps.findIndex(({ key }) => key === row.key) : -1;
     const move = (by: -1 | 1) => () => void store(movedStep(line, row.key, by), true);
     const who = listed('request/left');
+    // the order's half is said only where its own step "left" goes with the switch
+    const orderLeaves = config!.kinds['order'].statuses.some(({ key }) => key === 'left');
     return (
       <StepSheet
         {...sheetProps}
@@ -266,7 +268,7 @@ export function useStepEditor({
         removal={at >= 0 ? removalOf(row.key) : undefined}
         unnamedLines={unnamedLines(row)}
         offLines={[
-          t('flow.sheet.leftOff'),
+          t(orderLeaves ? 'flow.sheet.leftOff' : 'flow.sheet.leftOffNote'),
           ...carrierLines('left'),
           ...(line.stock?.out === 'left' ? [t('flow.sheet.leftStock')] : []),
           ...(who === undefined ? [] : [t('flow.sheet.listGoes', { who })]),

@@ -1920,6 +1920,7 @@ export const vi: Dictionary = {
       records: 'Ghi nhận lúc hàng rời cửa hàng',
       leftOff:
         'Không còn bước này nữa. Phiếu đang ở bước này sẽ hiện là bước đứng trước, đơn trở về bước đã có trước khi giao.',
+      leftOffNote: 'Không còn bước này nữa. Phiếu đang ở bước này sẽ hiện là bước đứng trước.',
       unnamed: 'Đơn đang ở bước này sẽ hiện lại bước đã có trước khi giao.',
       carrierReads: 'Đơn gửi nhà vận chuyển sẽ hiện là “{{name}}”.',
       gone: 'Bước này vừa được người khác bỏ.',

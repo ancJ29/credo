@@ -348,6 +348,26 @@ describe('Settings › the shop’s own steps', () => {
     expect(saved(api)).not.toHaveProperty('left');
   });
 
+  it('says of the order, as the leaving goes, only where the order has a step of its own for it', async () => {
+    // the order reads "on its way" from the give, so no step of its own goes with the leaving
+    const onItsWay = { vi: 'Đang giao', en: 'On its way' };
+    const line: Line = {
+      steps: [],
+      given: { note: { word: { vi: 'Nháp', en: 'Draft' } }, order: { word: onItsWay } },
+      left: { note: { word: onItsWay } },
+    };
+    openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('On its way') }));
+    await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
+
+    expect(within(sheet()).getByText(words.flow.sheet.leftOffNote)).toBeTruthy();
+    expect(within(sheet()).queryByText(words.flow.sheet.leftOff)).toBeNull();
+  });
+
   it('says a step someone else took away is gone, saving nothing under its key’s name', async () => {
     const { left: _left, ...without } = DEFAULT_LINE;
     const theirs = { line: without, version: 'v2' };

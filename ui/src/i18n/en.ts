@@ -1934,6 +1934,7 @@ export const en = {
       records: 'Record when the goods leave the shop',
       leftOff:
         'This step goes. Notes standing at it will read as the step before, and orders as the step they had before the give.',
+      leftOffNote: 'This step goes. Notes standing at it will read as the step before.',
       unnamed: 'Orders at this step will read as the step they had before the give.',
       carrierReads: 'Orders sent with a carrier will read “{{name}}”.',
       gone: 'Somebody else has just removed this step.',
