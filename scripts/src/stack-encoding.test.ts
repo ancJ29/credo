@@ -57,6 +57,19 @@ describe('the body encoding of the local stack', () => {
     ).rejects.toThrow('nothing is built');
   });
 
+  it('takes the demo company’s fill only as around-today, or nothing', async () => {
+    const printed: string[] = [];
+    const build = () => Promise.reject(new Error('nothing is built'));
+    const status = await runStack(['--', 'true'], build, (line) => void printed.push(line), {
+      fill: 'yesterday',
+    });
+    expect(status).toBe(2);
+    expect(printed).toEqual(['error: DEMO_FILL must be around-today, not "yesterday"']);
+    await expect(
+      runStack(['--', 'true'], build, () => undefined, { fill: 'around-today' }),
+    ).rejects.toThrow('nothing is built');
+  });
+
   it('takes off, or none, and goes on to build', async () => {
     const build = () => Promise.reject(new Error('nothing is built'));
     for (const bodyEncoding of ['off', undefined]) {

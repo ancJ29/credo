@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createCStorageClient } from '@credo/shared';
 import { runLocal, LOCAL_AUDIT_PORTS, LOCAL_PORTS, localPaths } from './local';
 import { parseProcessList } from './running/strays';
-import { signalled, startProcess } from './running/processes';
+import { beforeSignalEnds, signalled, startProcess } from './running/processes';
 import { readCode } from './running/source';
 import { buildArtifacts, startStack, watchUi } from './stack';
 
@@ -39,6 +39,7 @@ process.exitCode = await runLocal(process.argv.slice(2), {
   code: () => readCode(fileURLToPath(new URL('../../', import.meta.url))),
   watchUi,
   interrupted,
+  beforeSignalEnds,
   keeper: () =>
     startProcess(
       process.execPath,

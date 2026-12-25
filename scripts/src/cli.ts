@@ -2,10 +2,9 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { bodyEncodingSchema, PLAIN_KEY_NAME, STACK_ENV, vietnamDay } from '@credo/shared';
+import { bodyEncodingSchema, PLAIN_KEY_NAME, STACK_ENV } from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
 import { builtFake, type FakeArtifacts, type RunningFake, withFake } from './fake';
-import { startDemo, type DemoCopy } from './demo/apply';
 import { type Artifacts, builtArtifacts, type RunningStack, withStack } from './stack';
 
 /** `pnpm stack -- <command>` or `pnpm stack <command>`; pnpm may or may not pass the `--` on. */
@@ -155,12 +154,18 @@ const demoTodayAtTen = () => {
  * `signUpDay` is the `SIGN_UP_DAY` of the environment: `demo-today` holds the BFF's sign-up stamps at the
  * data set's today at ten in the morning, this machine's time (a walk's), as the fake's page holds it; any
  * other word is refused by name (2).
+ * `fill` is the `DEMO_FILL` of the environment: `around-today` fills the demo company as `StartOptions.demoFill`
+ * says; any other word is refused by name (2).
  */
 export async function runStack(
   argv: string[],
   build: (dir: string) => Promise<Artifacts>,
   out: (line: string) => void,
-  settings: { bodyEncoding?: string | undefined; signUpDay?: string | undefined } = {},
+  settings: {
+    bodyEncoding?: string | undefined;
+    signUpDay?: string | undefined;
+    fill?: string | undefined;
+  } = {},
 ) {
   const encoding = bodyEncodingSchema.safeParse(settings.bodyEncoding ?? 'off');
   if (!encoding.success) {
@@ -172,6 +177,11 @@ export async function runStack(
     out(`error: SIGN_UP_DAY must be demo-today, not "${settings.signUpDay}"`);
     return 2;
   }
+  if (settings.fill !== undefined && settings.fill !== 'around-today') {
+    out(`error: DEMO_FILL must be around-today, not "${settings.fill}"`);
+    return 2;
+  }
+  const demoFill = settings.fill !== undefined;
   const signUpFixedTime =
     settings.signUpDay === undefined ? undefined : demoTodayAtTen().toISOString();
   return runUp<Artifacts, RunningStack>(
@@ -181,7 +191,8 @@ export async function runStack(
       building: 'building c-storage and the UI',
       build,
       existing: builtArtifacts,
-      up: (artifacts, use) => withStack(artifacts, use, { bodyEncoding, signUpFixedTime }),
+      up: (artifacts, use) =>
+        withStack(artifacts, use, { bodyEncoding, signUpFixedTime, demoFill }),
       url: (stack) => stack.url,
       env: (stack) => ({
         [STACK_ENV.CREDO_URL]: stack.url,
@@ -232,71 +243,6 @@ export const runFake = (
         [STACK_ENV.CREDO_CLIENT_CODE]: fake.clientCode,
       }),
       waiting: (fake) => [`open ${fake.url}/?fake, any password signs ${fake.rootName} in`],
-    },
-    out,
-  );
-
-/** The stack with the demo's copies on it: what `pnpm demo` brings up. */
-export type RunningDemo = RunningStack & { copies: DemoCopy[] };
-
-/**
- * `pnpm demo`: the same stack as `pnpm stack`, then every copy of the demo mapping (or one
- * partner's, by `partner`) made by the operator's own create and filled as of four days ago, then
- * three daily runs to yesterday. Each copy's link and root password are printed once, when no
- * command was given; a command gets them in `CREDO_COPIES` (JSON) instead.
- */
-export const runDemo = (
-  argv: string[],
-  build: (dir: string) => Promise<Artifacts>,
-  out: (line: string) => void,
-  settings: { partner?: string; now?: () => number } = {},
-) =>
-  runUp<Artifacts, RunningDemo>(
-    argv,
-    {
-      name: 'the demo stack',
-      building: 'building c-storage and the UI',
-      build,
-      existing: builtArtifacts,
-      up: (artifacts, use) =>
-        withStack(artifacts, async (stack) => {
-          const now = settings.now ?? Date.now;
-          out('making the demo copies');
-          const copies = await startDemo(
-            stack.storage,
-            vietnamDay(now()),
-            now,
-            settings.partner,
-            stack.photos,
-          );
-          return await use({ ...stack, copies });
-        }),
-      url: (demo) => demo.url,
-      env: (demo) => ({
-        [STACK_ENV.CREDO_URL]: demo.url,
-        [STACK_ENV.CREDO_OPERATOR_NAME]: demo.operatorName,
-        [STACK_ENV.CREDO_OPERATOR_HANDLE]: demo.operatorHandle,
-        [STACK_ENV.CREDO_OPERATOR_PASSKEY]: demo.operatorPasskey,
-        [STACK_ENV.CREDO_OPERATOR_LINK]: demo.operatorLink,
-        [STACK_ENV.CREDO_COPIES]: JSON.stringify(
-          demo.copies.map(({ code, partner, client, scenario, company, rootPassword }) => ({
-            code,
-            partner,
-            client,
-            scenario,
-            company,
-            rootName: demo.rootName,
-            rootPassword,
-          })),
-        ),
-      }),
-      waiting: (demo) => [
-        ...demo.copies.flatMap((copy) => [
-          `${copy.company} (${copy.scenario}, for ${copy.partner}): ${demo.url}/login?client-code=${copy.code}`,
-          `  sign in as ${demo.rootName} with the password ${copy.rootPassword}`,
-        ]),
-        `the invited operator joins by ${demo.operatorLink}, then signs in at ${demo.url}/operator`,
-      ],
     },
     out,
   );

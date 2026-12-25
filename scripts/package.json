@@ -12,8 +12,6 @@
     "check": "bash ../ops/gate.sh scripts",
     "test": "vitest run --coverage",
     "stack": "node --import tsx src/main.ts",
-    "demo": "node --import tsx src/demo-main.ts",
-    "demo-files": "node --import tsx src/demo-files-main.ts",
     "counts": "node --import tsx src/counts-main.ts",
     "measure": "node --import tsx src/measure-main.ts",
     "close-measure": "node --import tsx src/close-measure-main.ts",
@@ -31,7 +29,8 @@
     "prettier": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "catalog:",

@@ -11,61 +11,25 @@
     "file": "dashboard-list.test.ts",
     "ms": 1353
   },
-  "434d700cf6c82079": {
-    "file": "demo-files.test.ts",
-    "ms": 286
+  "aa0166ae230e6b6b": {
+    "file": "demo-days.test.ts",
+    "ms": 108
   },
-  "27b9b6f1b3d32690": {
-    "file": "demo.test.ts",
-    "ms": 128395
+  "3ddc6055073c81a6": {
+    "file": "demo-log.test.ts",
+    "ms": 10
   },
-  "ab4daed7c008a76d": {
-    "file": "demo/apply.clients-touched.test.ts",
-    "ms": 62630
+  "76b12788e9d776a9": {
+    "file": "demo/days.test.ts",
+    "ms": 5
   },
-  "0da6742e557b2663": {
-    "file": "demo/apply.first-fill-lists.test.ts",
-    "ms": 39291
+  "422b4de5e877d739": {
+    "file": "demo/mapping.test.ts",
+    "ms": 4
   },
-  "5d40530e937b5bf1": {
-    "file": "demo/apply.first-fill-orders.test.ts",
-    "ms": 99964
-  },
-  "51592bf38e48ee4b": {
-    "file": "demo/apply.ledger-session.test.ts",
-    "ms": 56481
-  },
-  "ac14cd856cb92edc": {
-    "file": "demo/apply.only-409-404-skip.test.ts",
-    "ms": 66668
-  },
-  "b92e743350b523ff": {
-    "file": "demo/apply.pnpm-demo.test.ts",
-    "ms": 33071
-  },
-  "c887ca9a4f588045": {
-    "file": "demo/apply.up-to-yesterday.test.ts",
-    "ms": 203931
-  },
-  "68ecfe6215e74878": {
-    "file": "demo/apply.users-changed-after-cut.test.ts",
-    "ms": 74525
-  },
-  "cdea710f397618c6": {
-    "file": "demo/apply.users-changed.test.ts",
-    "ms": 80714
-  },
-  "c6fb9c1ee6ad4de8": {
-    "file": "demo/demo.test.ts",
-    "ms": 51700
-  },
-  "03392270edba9fee": {
-    "file": "demo/lists.test.ts",
-    "ms": 155
-  },
-  "175b2fa436e3b0a2": {
-    "file": "demo/orders.test.ts",
-    "ms": 475
+  "4b2dbf4f196fa265": {
+    "file": "due.test.ts",
+    "ms": 9
   },
   "cdcd38d34b62b964": {
     "file": "fake.test.ts",
@@ -94,6 +58,10 @@
   "2d550c6bce52cce2": {
     "file": "ridge-copy.test.ts",
     "ms": 3123
+  },
+  "117c8ad006a20fce": {
+    "file": "ridge-move.test.ts",
+    "ms": 1035
   },
   "faef9914a638fb6b": {
     "file": "ridge-root-password.test.ts",

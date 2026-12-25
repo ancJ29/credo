@@ -13,8 +13,8 @@ The machine's own commands: bringing the product up on this Mac, and the steps a
 Each finishes "everything in here is a ___", by [`code.md`](../docs/conventions/code.md)'s C17; a
 directory not on this list is not a directory, and a file with no sentence stays at the top.
 
-- **`demo/`**: the demo company's data as a pure function of a scenario and a seed, or the applying of
-  it (`scripts/src/demo/apply.ts`).
+- **`demo/`**: a fact of ridge's demo copies or of an invented company's days that more than one file reads
+  (`scripts/src/demo/mapping.ts`).
 - **`running/`**: the machine around a child process: a port, a spawn, a wait, a leftover, a static
   server, two folders of pixels, which worktree holds `main` (`scripts/src/running/claim.ts`), a stand-in
   photo store (`scripts/src/running/photo-store.ts`) and the served page's meta (`scripts/src/running/page.ts`),
@@ -35,7 +35,7 @@ directory not on this list is not a directory, and a file with no sentence stays
 
 [code](../docs/conventions/code.md) governs the entry ("Entry points hold wiring and no logic", in "The patterns to copy") and the dispatch ("a command dispatches and fails", in "The winner, named"). What a command owes beyond them:
 
-- **SC3. A command is `run<Name>` in `<name>.ts` and returns its exit status;** the entry sets `process.exitCode` from it, and `process.exit` is called nowhere outside a test. `walksCommand` and `writeDemoFiles` (`scripts/src/demo-files.ts`, which returns the files written and sets no status) are the other spellings, and `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table; the next file takes `run`.
+- **SC3. A command is `run<Name>` in `<name>.ts` and returns its exit status;** the entry sets `process.exitCode` from it, and `process.exit` is called nowhere outside a test. `walksCommand` is the other spelling, and `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`) are a lifecycle, not a verb table; the next file takes `run`.
 - **SC4. What a command reads from or writes to the process arrives as a parameter:** argv, env, `out`, `err`, stdin. `console.`, `process.argv` and `process.stdin` appear in no file but an entry.
 - **SC5. Exit 0 done, 1 a failure, 2 refused before anything was acted on or a call that cannot be read, 130 a run stopped by a signal or at a prompt,** stated once in the dispatch's doc comment (`runRidge`, `walksCommand`). It is the 2 every `ops/` script uses. `runRidge` exits 1 on an unknown verb: the one slip, and the next file exits 2.
 - **SC6. A verb command keeps one `USAGE` constant naming every verb,** printed for a verb it does not know.
@@ -47,7 +47,7 @@ directory not on this list is not a directory, and a file with no sentence stays
 - **`ridge-main.ts` is the one entry no `package.json` script runs;** shell reaches it through `ops/lib.sh`'s `ridge_cli`, and `walks-main.ts` through `walk/run.sh`'s `tool`.
 - **`out` ends in a log; what only a person may see goes to `show`,** fd 3, handed on past its log by `ops/operator.sh` (`RidgeIo` in `scripts/src/ridge.ts`).
 - **`ridge_cli` runs the command without the AWS role's credentials** (`ops/lib.sh`'s `clean`): its connection is `C_STORAGE_URL` and the keys in the environment alone.
-- **Three entries hold a little logic and are uncounted:** `demo-files-main.ts` runs `git`, `walks-main.ts`'s `cwdOf` catches, and `local-main.ts` holds `git`, signals and a `try`. They are the exceptions to C13's "a few lines each"; the next entry copies none.
+- **Two entries hold a little logic and are uncounted:** `walks-main.ts`'s `cwdOf` catches, and `local-main.ts` holds `git`, signals and a `try`. They are the exceptions to C13's "a few lines each"; the next entry copies none.
 - **`pnpm local` is the human's standing copy; a session runs `pnpm stack`.** `pnpm local up` starts a detached keeper that outlives its command, which a session cannot signal once it has ended; `pnpm stack -- <command>` is one invocation, up, the command and down ([the root page](../CLAUDE.md#non-obvious-facts)).
 - **Tests here read other packages' files by path,** so a change there turns `scripts` red: `scripts/src/words.test.ts` reads `ui/src/i18n/en.ts` and `vi.ts` and `.prettierrc.json`; `scripts/src/gate-beside-demo.test.ts` reads every test file and test helper of `bff`, `scripts`, `shared`, `ui`, `visual` and `site` for a port or a folder the running demo holds; `scripts/src/citations.test.ts` reads every living document and the files they cite; and the four `walk-run` test files (`walk-run.refuses`, `.lanes`, `.browser` and `.looks`, which share `scripts/src/walk-run-support.ts`) read `walk/run.sh`. `scripts/src/fake.test.ts` builds `ui/`, so a change to `ui` turns it red too.
 - **Tests build the product:** `vitest.config.ts` sets `NODE_ENV` to `production`, since a development React build passes the bundle warning.

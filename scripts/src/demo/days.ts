@@ -19,15 +19,6 @@ export function addDays(date: string, days: number) {
   return moved.toISOString().slice(0, 10);
 }
 
-export const isSunday = (date: string) => utcOf(date).getUTCDay() === 0;
-
-/** The days from `from` up to but not including `to`. */
-export function daysBetween(from: string, to: string) {
-  const days: string[] = [];
-  for (let day = from; day < to; day = addDays(day, 1)) days.push(day);
-  return days;
-}
-
 /** The moment, in milliseconds, at `minutes` past midnight of that day in Vietnam. */
 export const atMinute = (date: string, minutes: number) =>
   utcOf(date).getTime() - VIETNAM_MS + minutes * MINUTE;

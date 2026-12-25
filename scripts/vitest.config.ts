@@ -27,9 +27,6 @@ export default defineConfig({
       // src/cli.ts's runFake in this process, and src/main.test.ts runs the entry as a process and
       // reads its command served the page and nothing left listening.
       //
-      // elsewhere: demo-main.ts is the same hand-off for `pnpm demo`: src/demo.test.ts runs
-      // src/cli.ts's runDemo in this process, and src/main.test.ts runs the entry as a process.
-      //
       // elsewhere: build-main.ts is the same hand-off for `pnpm walk-build`: src/built.test.ts runs
       // src/cli.ts's runBuild in this process, and src/main.test.ts runs the entry as a process and
       // reads `pnpm fake` serve from what it built.
@@ -44,9 +41,6 @@ export default defineConfig({
       // elsewhere: walks-main.ts only reads stdin and binds src/walks.ts's walksCommand to the
       // process; src/walks.test.ts runs walksCommand with the same arguments, and walk/run.sh's
       // tests (src/walk-run.*.test.ts) run the entry as a process.
-      //
-      // elsewhere: demo-files-main.ts only finds the credo root from git and binds src/demo-files.ts's
-      // writeDemoFiles to it; src/demo-files.test.ts runs writeDemoFiles on a temporary folder.
       //
       // elsewhere: counts-main.ts only binds src/counts.ts's runCounts to the process and to the
       // repository root; src/counts.test.ts runs runCounts and repoIo, on made-up repositories and on this one.
@@ -75,10 +69,6 @@ export default defineConfig({
       // the made-up repository, the stand-in commands and the way a case runs walk/run.sh. Its guards
       // are the cases' own, and only a failing setup reaches them.
       //
-      // elsewhere: src/demo/apply-support.ts is what the ten src/demo/apply.*.test.ts files share, the
-      // helpers that used to sit at the top of one test file (which this list leaves out already). Its
-      // guards ('taken', a sort's other side) are the test's own and only a failing setup reaches them.
-      //
       // elsewhere: src/until-support.ts is the one wait of the package's tests (qa.md rule 6): it asks a
       // condition of a real process or file again until it holds. Its loop is the cases' own, and only a
       // process that never answers leaves it.
@@ -89,8 +79,6 @@ export default defineConfig({
         'src/fake-main.ts',
         'src/build-main.ts',
         'src/ridge-main.ts',
-        'src/demo-main.ts',
-        'src/demo-files-main.ts',
         'src/counts-main.ts',
         'src/local-main.ts',
         'src/measure-main.ts',
@@ -99,7 +87,6 @@ export default defineConfig({
         'src/lists-main.ts',
         'src/seed-main.ts',
         'src/seed-support.ts',
-        'src/demo/apply-support.ts',
         'src/walk-run-support.ts',
         'src/until-support.ts',
       ],

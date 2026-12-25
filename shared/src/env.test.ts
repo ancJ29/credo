@@ -9,7 +9,6 @@ describe('the stack environment names', () => {
       [
         'CREDO_AUDIT',
         'CREDO_CLIENT_CODE',
-        'CREDO_COPIES',
         'CREDO_OPERATOR_HANDLE',
         'CREDO_OPERATOR_LINK',
         'CREDO_OPERATOR_NAME',

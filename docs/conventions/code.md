@@ -101,7 +101,7 @@ This table is by part, by what decides the file to open; [the codemap](../archit
 | which records exist, and under which key | `shared/src/records.ts`'s `recordKeys`, the layout's one home | — |
 | how the back end reaches storage, and how long it waits, and the call's budget | `shared/src/c-storage.ts`'s `DEFAULT_TIMEOUT_MS` (5 s), the signal, `AbortSignal.timeout(timeoutMs)` | `bff/src/server.ts`'s `buildBff` builds the one client, and `bff/src/deadline.ts`'s `createDeadline` ends each wait at the call's budget |
 | what [c-storage](../partners/words.md#c-storage) will answer | `Server.handle` in `services/c-storage/internal/server/server.go`, which registers a route and appends its pattern to the list a test reads | `services/c-storage/internal/` by package |
-| what `pnpm stack`, `pnpm fake` and `pnpm demo` do | `scripts/src/cli.ts`, which drives `withStack`, `withFake` and `startDemo` (imported from `./fake`, `./demo/apply` and `./stack`) | `scripts/src/stack.ts`, `fake.ts` |
+| what `pnpm stack` and `pnpm fake` do | `scripts/src/cli.ts`, which drives `withStack` and `withFake` (imported from `./stack` and `./fake`) | `scripts/src/stack.ts`, `fake.ts` |
 | which commands must be green | [the gate](../../CLAUDE.md#the-gate) | [QA](qa.md)'s rule 6 for which of them a step runs, unless the way of working in force, the orchestrator's (its page is the CLAUDE.md on the `orchestrator` branch, "Commands and coders"), replaces it: a piece merges on its coder's light check, see [section 8 of the first-change page](../partners/first-change.md#8-run-the-checks-then-hand-it-in); that page is local, not on GitHub |
 | what the human runs against [ridge](../partners/words.md#ridge) | [`ops/README.md`](../../ops/README.md) | each script's log in `logs/` in the credo root |
 
@@ -201,7 +201,7 @@ written again.
 | C5 · storage is reached in the back end | a record kind's reads and writes in a module of its own, never in the route closure | `bff/src/records/staff-list.ts`'s `readEmployee` | `pnpm counts` (C5: the calls made in a file that registers routes, against those made in a module) |
 | C6 · a screen gets its data | handed down in `PageProps`, never the API client imported into the screen | `ui/src/page.ts`'s `PageProps`, built in `ui/src/ClientApp.tsx`'s `ClientAppBody` | `pnpm counts` (C6) |
 | C7 · an error becomes a response | thrown, and the one handler writes the reply | `bff/src/app.ts`'s `buildApp`, in its `setErrorHandler` | the routes that write a reply themselves are the refusal of the last passkey in `bff/src/routes/operator-auth.ts`'s `registerOperatorAuth`, beside the door's hook in `bff/src/server.ts`'s `buildBff` (`pnpm counts` prints them), and the conflict reply has these spellings: `bff/src/errors.ts`'s `conflict`, which holds the current record; a bare `HttpError(409, 'Conflict')` (`bff/src/routes/lists.ts`); the flow's refusal, a `Conflict` that carries `flow:<reason>` and where (`bff/src/records/flow-act.ts`); and that reply written in `registerOperatorAuth`; while `shared/src/wire.ts`'s `conflictReplySchema` declares the schema all of them mean to meet |
-| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, some with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`, `runDemo`) are a lifecycle, not a verb table |
+| C8 · a command dispatches and fails | one dispatch with one catch, the exit codes stated once | — | `scripts/src/ridge.ts`'s `runRidge` is one chain of `if (command === …)` arms under one catch that turns a new failure into exit 1; `scripts/src/walks.ts`'s `walksCommand` is a chain of arms, some with a catch and a prefix of their own. `scripts/src/cli.ts` is outside this rule: its commands (`runBuild`, `runStack`, `runFake`) are a lifecycle, not a verb table |
 
 **C9 · A handler's steps run in this order — resolve the caller, authorise, parse the body, then touch
 storage** (`bff/src/routes/staff.ts`'s `parse(saveEmployeeRequestSchema, request.body)`). `[holds · check]` for the first two steps, `[holds · reader]` for the third. *Why:* `bff/src/guard.ts`'s `guardRoutes` gives every route the steps its guard names before its body is read, and a route that names no guard makes the app refuse to start, so a route cannot skip resolving the caller or authorising (the one exception is `anyPerson` with `renews`, which reads the body to ask whether the session is made longer, and then asks the person). Nothing holds the third step: a route that touches storage before it parses passes every check in the repo.
@@ -221,7 +221,7 @@ red when a new file invents a second one — except the last, which is `[holds �
 | --- | --- |
 | C11 · one object makes every call to the back end, taking `fetch` as a parameter; storage is reached only through the client declared once and built once | `ui/src/api.ts`, `shared/src/c-storage.ts`'s `createCStorageClient`, `bff/src/server.ts`'s `buildBff` (the one `fetch` in `bff/src` is `bff/src/deadline.ts`'s, which every client sends on, but for the watch's own in `bff/src/lambda.ts`, which asks S3 and serves no call) |
 | C12 · a contract declared once and passed down, never resolved by hand per caller | `ui/src/page.ts`'s `PageProps`; authorisation by `bff/src/app.ts`'s `signedIn` and `bff/src/guard.ts`'s `guarded`; loading and failure drawn by `ui/src/frame/Loaded.tsx`'s `Loaded` |
-| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (a few lines each, but `local-main.ts`, which holds `git`, signals and a `try`, the third exception after `demo-files-main.ts` and `walks-main.ts`), `services/c-storage/cmd/server/main.go` (the process is in `internal/lifecycle`) |
+| C13 · entry points hold wiring and no logic | `scripts/src/*-main.ts` (a few lines each, but `local-main.ts`, which holds `git`, signals and a `try`, the second exception after `walks-main.ts`), `services/c-storage/cmd/server/main.go` (the process is in `internal/lifecycle`) |
 | C14 · one body serving every kind, the kind as data | `ui/src/listSheet.ts`'s `LISTS`, drawn by `ui/src/pages/client/ListPage.tsx`'s `ListPage`, served by `bff/src/routes/lists.ts` |
 | C15 · **a rule held by code rather than by a reviewer**: the function that registers a route also appends its pattern to a list, and a test fails when one is added without an entry | `Server.handle` in `services/c-storage/internal/server/server.go`, held by `TestEveryRegisteredRouteIsListed` in `services/c-storage/internal/server/server_test.go` |
 
@@ -307,8 +307,8 @@ screen's markup by hand names that screen, and a test holds the two together, so
 nothing red. `ui/src/i18n/i18n.test.ts` goes red on a dictionary key that `ui/src/design-system/` reads and no other source does, but for the keys it lists, which only get fewer.
 
 **C21 · A behaviour gets an option of its own name; it is never inferred from another.** `[next copy · reader]`
-`scripts/src/stack.ts`'s `moreDemoPeople` fills 30 more people by its own name and is never read from `localSignIns`,
-so a caller that wants local sign-ins gets no people unasked.
+`scripts/src/stack.ts`'s `demoFill` fills the demo company by its own name and is never read from `localCopy`,
+so a caller that wants the local copy gets no people unasked.
 
 ## Rules minted after the simple-code review
 
