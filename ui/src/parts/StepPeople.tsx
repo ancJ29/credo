@@ -21,6 +21,7 @@ type Unit = { id: string; name: string };
 export function StepLine({
   who,
   press,
+  outside = false,
   notes = [],
   rights,
   onOpen,
@@ -29,6 +30,8 @@ export function StepLine({
   who?: string;
   /** The press the line is about, by its button's words, for a step drawn with no button. */
   press?: string;
+  /** The named press is the one for goods sent another way or taken at the shop: the line says so itself. */
+  outside?: boolean;
   notes?: string[];
   /** The way to the rights of the people who cannot see. */
   rights?: { text: string; to: string };
@@ -41,7 +44,7 @@ export function StepLine({
       ? null
       : press === undefined
         ? t('flow.who.line', { who })
-        : t('flow.who.lineOf', { button: press, who });
+        : t(outside ? 'flow.who.lineOfOutside' : 'flow.who.lineOf', { button: press, who });
   return (
     <Stack gap={0} align="flex-start">
       {line !== null &&

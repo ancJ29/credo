@@ -1,4 +1,4 @@
-import { type PressList, type Presses } from '@credo/shared';
+import { DEFAULT_LINE, type PressList, type Presses } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -217,6 +217,28 @@ describe('Who may press, on the statuses page', () => {
     expect(radio(await sheet(), who.driverOnly)).toBeTruthy();
     const title = who.title.replace('{{button}}', words.flow.button.request.deliver);
     expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
+  });
+
+  it('says in the line itself when the order’s end is pressed, where both buttons of the step bear one name', async () => {
+    atWidth('wide');
+    const act = { vi: 'Đã giao', en: 'Delivered' };
+    const { note, order } = DEFAULT_LINE.delivered!;
+    const line = {
+      ...DEFAULT_LINE,
+      delivered: { note: { ...note!, act }, order: { ...order!, act } },
+    };
+    open({
+      override: (_spied: Spied, original: Api, device: DeviceStore) =>
+        void byRoot(device, () => original.saveFlowSetup({ line, version: null })),
+    });
+
+    const second = who.lineOfOutside
+      .replace('{{button}}', act.vi)
+      .replace('{{who}}', who.everybody);
+    expect(await screen.findByRole('button', { name: second })).toBeTruthy();
+    expect(screen.getByRole('button', { name: named(act.vi, who.driverOnly) })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: named(act.vi, who.everybody) })).toBeNull();
+    expect(screen.queryByText(who.outside)).toBeNull();
   });
 
   it('keeps what was ticked when someone else saved first, shows theirs, and saves over it', async () => {

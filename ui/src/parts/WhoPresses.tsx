@@ -19,6 +19,7 @@ import {
   namedPress,
   pressPeople,
   pressWords,
+  sameAsDelivered,
   stepAsk,
   stepNotes,
   type StepAsk,
@@ -57,6 +58,11 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
     const { who, nobodyLeft } = whoSaid(list, staff, t, unlistedWords(press, t));
     const barred = list ? blocked(list, staff, press, ask.driver) : [];
     const record = pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order';
+    const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
+    const button = pressWords(flow, of, step, press, { t, language, name, giveAct });
+    // said in the line itself where the step's two buttons are named alike, else under it
+    const outside = press.press === 'outsideDone';
+    const twin = outside && sameAsDelivered(flow, button, { t, language });
     const notes = [
       ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
       ...(barred.length > 0
@@ -66,15 +72,14 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
             }),
           ]
         : []),
-      ...(press.press === 'outsideDone' ? [t('flow.who.outside')] : []),
+      ...(outside && !twin ? [t('flow.who.outside')] : []),
       ...driver,
     ];
-    const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
-    const button = pressWords(flow, of, step, press, { t, language, name, giveAct });
     return (
       <StepLine
         who={who}
         press={namedPress(step, button, press, named)}
+        outside={twin}
         notes={notes}
         rights={
           barred.length === 0

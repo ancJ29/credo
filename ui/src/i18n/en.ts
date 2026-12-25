@@ -1980,6 +1980,8 @@ export const en = {
     who: {
       line: 'Who may press: {{who}}',
       lineOf: 'Who may press “{{button}}”: {{who}}',
+      lineOfOutside:
+        'Who may press “{{button}}” for goods sent another way or taken at the shop: {{who}}',
       everybody: 'Everybody with the right',
       driverOnly: 'The note’s driver alone',
       owner: 'the owner',

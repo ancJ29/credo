@@ -137,6 +137,17 @@ export function pressWords(
   }
 }
 
+/** Whether the order's own end, pressed for a carrier or at the counter, bears the button name the note's report
+ * of the delivery bears too: two lines of one step then read alike, so the order's says when it is used. */
+export function sameAsDelivered(
+  flow: FlowConfig,
+  button: string,
+  { t, language }: { t: TFunction; language: Language },
+): boolean {
+  const note = statusAct(flow, 'request', 'delivered', language)?.trim();
+  return button === (note || t('flow.button.request.deliver'));
+}
+
 /** Who a step's line says may press: `unlisted` where it has no list, the owner where the list
  * names nobody left, else its departments and people, those left out after them. */
 export function whoSaid(

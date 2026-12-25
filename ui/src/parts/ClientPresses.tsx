@@ -17,6 +17,7 @@ import { useSave } from '../useSave';
 import {
   namedPress,
   pressWords,
+  sameAsDelivered,
   stepAsk,
   stepNotes,
   unlistedWords,
@@ -69,6 +70,9 @@ export function useClientPresses({
     const { who, nobodyLeft } = whoCounted(list, departments, t, unlistedWords(press, t));
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
     const button = pressWords(flow, of, step, press, { t, language, name, giveAct });
+    // said in the line itself where the step's two buttons are named alike, else under it
+    const outside = press.press === 'outsideDone';
+    const twin = outside && sameAsDelivered(flow, button, { t, language });
     const open = () => {
       write.clear();
       setAsked({
@@ -82,9 +86,10 @@ export function useClientPresses({
       <StepLine
         who={who}
         press={namedPress(step, button, press, named)}
+        outside={twin}
         notes={[
           ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
-          ...(ask.press.press === 'outsideDone' ? [t('flow.who.outside')] : []),
+          ...(outside && !twin ? [t('flow.who.outside')] : []),
           ...driver,
         ]}
         // a company with no department has nothing to choose, unless a list is there to take off

@@ -1964,6 +1964,7 @@ export const vi: Dictionary = {
     who: {
       line: 'Ai được bấm: {{who}}',
       lineOf: 'Ai được bấm “{{button}}”: {{who}}',
+      lineOfOutside: 'Ai được bấm “{{button}}” khi giao ngoài hoặc khách lấy tại cửa hàng: {{who}}',
       everybody: 'Mọi người có quyền',
       driverOnly: 'Chỉ tài xế của phiếu',
       owner: 'chủ cửa hàng',

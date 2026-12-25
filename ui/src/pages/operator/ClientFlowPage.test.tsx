@@ -147,6 +147,24 @@ describe('who presses each step, on the operator’s page of a company’s statu
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('says in the line itself when the order’s end is pressed, where both buttons of the step bear one name', async () => {
+    const act = { vi: 'Đã giao', en: 'Delivered' };
+    const { note, order } = DEFAULT_LINE.delivered!;
+    const twin = {
+      ...DEFAULT_LINE,
+      delivered: { note: { ...note!, act }, order: { ...order!, act } },
+    };
+    open({
+      override: (spied) => spied.getFlow.mockResolvedValue({ line: twin, version: 'v1' }),
+    });
+
+    const second = who.lineOfOutside
+      .replace('{{button}}', act.en)
+      .replace('{{who}}', who.everybody);
+    expect(await screen.findByRole('button', { name: second })).toBeTruthy();
+    expect(screen.queryByText(who.outside)).toBeNull();
+  });
+
   it('takes a list off, and says a save that failed or met a newer one in the sheet', async () => {
     const { api } = open({
       override: (spied) => {
