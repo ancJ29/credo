@@ -1,10 +1,11 @@
 import { BARE_FLOW, DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { demoKindOf } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import type { FlowStep } from './flowView';
 import i18next from 'i18next';
 import { DICTIONARIES } from './i18n';
-import { pressWords, stepAsk, stepsOfPerson, whoCounted } from './whoPresses';
+import { blocked, pressPeople, pressWords, stepAsk, stepsOfPerson, whoCounted } from './whoPresses';
 
 const step = (over: Partial<FlowStep> = {}): FlowStep => ({
   key: 'x',
@@ -147,5 +148,37 @@ describe('the order’s step "the goods left"', () => {
   it('shows no list of its own: the note’s step holds it', () => {
     const left = step({ key: 'left' });
     expect(stepAsk(flow({ carrierSent: 'left' }), 'order', left)).toBeNull();
+  });
+});
+
+describe('who a list names that cannot press, on the sportswear shop', () => {
+  const { staff: shop } = demoKindOf('sportswear')!;
+  const departments = shop.departments.map((department, at) => ({ id: `d${at}`, ...department }));
+  const [, , drivers] = departments;
+  const setup = { ...DEMO_STAFF_SETUP, base: shop.base, departments, positions: [] };
+  const staff = {
+    setup,
+    people: shop.people.map((one, at) => ({
+      employee: {
+        id: `p${at}`,
+        name: one.name,
+        permissions: {},
+        archived: false,
+        owner: false,
+        department: departments.find(({ name }) => name === one.department),
+      },
+    })),
+  } as unknown as Parameters<typeof blocked>[1];
+  const list = { departments: [drivers.id], people: [], without: [] };
+  const left = { press: 'move', kind: 'request', to: 'left' } as const;
+
+  it('names none of its drivers at the step the note’s driver presses, and all of them at another', () => {
+    expect(blocked(list, staff, left, true)).toEqual([]);
+    expect(
+      pressPeople(staff, 'deliveries.canView', true)
+        .filter(({ department }) => department === drivers.id)
+        .every(({ sees }) => sees),
+    ).toBe(true);
+    expect(blocked(list, staff, left)).toHaveLength(3);
   });
 });

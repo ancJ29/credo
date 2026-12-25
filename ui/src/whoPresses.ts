@@ -196,8 +196,14 @@ export function whoCounted(
   };
 }
 
-/** The working people but the owner, each with whether they may see the records a press is made on. */
-export function pressPeople(staff: Staff, sees: PermissionId) {
+/** Whether a person may make a press as far as their rights go: they see its records, or the note's driver
+ * presses it (`driver`) and they may deliver, so that it is theirs on their own notes. */
+const reaches = (who: Parameters<typeof can>[0], sees: PermissionId, driver?: boolean) =>
+  can(who, sees) || (!!driver && can(who, 'deliveries.canDeliver'));
+
+/** The working people but the owner, each with whether they may see the records a press is made on, or deliver
+ * where the note's driver makes it. */
+export function pressPeople(staff: Staff, sees: PermissionId, driver?: boolean) {
   return staff.people
     .map(({ employee }) => employee)
     .filter(({ archived, owner }) => !archived && !owner)
@@ -206,7 +212,7 @@ export function pressPeople(staff: Staff, sees: PermissionId) {
       name,
       short: shortOf({ name, shortName }),
       department: department?.id ?? null,
-      sees: can(
+      sees: reaches(
         {
           root: false,
           permissions: resolvePermissions(
@@ -218,14 +224,20 @@ export function pressPeople(staff: Staff, sees: PermissionId) {
           ),
         },
         sees,
+        driver,
       ),
     }));
 }
 export type PressPerson = ReturnType<typeof pressPeople>[number];
 
 /** The people a list names who cannot see the records, so cannot press. */
-export const blocked = (list: PressList, staff: Staff, press: Press): PressPerson[] =>
-  pressPeople(staff, pressRight(press).sees).filter(
+export const blocked = (
+  list: PressList,
+  staff: Staff,
+  press: Press,
+  driver?: boolean,
+): PressPerson[] =>
+  pressPeople(staff, pressRight(press).sees, driver).filter(
     (one) =>
       !one.sees &&
       namedBy(list, {
@@ -268,7 +280,8 @@ export function stepsOfPerson(
     return [...steps, ...exits].flatMap((step) => {
       const ask = stepAsk(flow, kind, step);
       const list = ask && presses[ask.key];
-      if (!ask || !list || !namedBy(list, who) || !can(who, pressRight(ask.press).sees)) return [];
+      if (!ask || !list || !namedBy(list, who)) return [];
+      if (!reaches(who, pressRight(ask.press).sees, ask.driver)) return [];
       const name = statusWord(flow, kind, step.key, words.language) ?? words.stateWord(step.key);
       return [pressWords(flow, kind, step, ask.press, { ...words, name })];
     });
