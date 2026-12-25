@@ -1,4 +1,10 @@
-import { clientFlowReplySchema, pressesDocSchema, type Presses, ROUTES, staffSetupDocSchema } from '@credo/shared';
+import {
+  clientFlowReplySchema,
+  pressesDocSchema,
+  type Presses,
+  ROUTES,
+  staffSetupDocSchema,
+} from '@credo/shared';
 import { demoSteps } from '@credo/shared/demo-kinds';
 import { type SeedCtx, Stop } from './seed-prompt';
 
@@ -67,11 +73,7 @@ async function seedPresses(
   out: SeedCtx['out'],
   presses: Presses,
 ): Promise<void> {
-  const lists = read(
-    pressesDocSchema,
-    await call('GET', ROUTES.flowPresses, auth),
-    'who presses',
-  );
+  const lists = read(pressesDocSchema, await call('GET', ROUTES.flowPresses, auth), 'who presses');
   if (lists.version !== null) {
     out('who presses: the company saved its own; left as it is');
     return;

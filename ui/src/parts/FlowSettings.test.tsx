@@ -4,7 +4,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { choose } from '../../tests/choose';
 import { openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';

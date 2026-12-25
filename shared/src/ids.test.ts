@@ -99,7 +99,9 @@ describe('The ids and the versions are made by what the caller hands in', () => 
 
   it('no file here imports ulid, reads a clock or draws at random: its caller hands those in', () => {
     const folder = new URL('.', import.meta.url);
-    const sources = readdirSync(folder).filter((name) => !name.endsWith('.test.ts'));
+    const sources = readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && !entry.name.endsWith('.test.ts'))
+      .map((entry) => entry.name);
     const held = sources.filter((name) =>
       /from 'ulid'|Date\.now|new Date\(\)|Math\.random|getRandomValues|randomUUID|from 'node:/.test(
         readFileSync(new URL(name, folder), 'utf8'),

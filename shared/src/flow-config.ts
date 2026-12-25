@@ -221,10 +221,9 @@ export function checkFlow(kinds: FlowKinds, input: unknown): FlowChecked {
  * strict shape a request is read by. */
 export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecked {
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
-  for (const [
-    kind,
-    { statuses, moves, goods, confirmFirst, given, carrierSent },
-  ] of Object.entries(flow.kinds)) {
+  for (const [kind, { statuses, moves, goods, confirmFirst, given, carrierSent }] of Object.entries(
+    flow.kinds,
+  )) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     // confirming first is asked of a kind with a confirm button

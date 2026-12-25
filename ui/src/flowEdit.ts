@@ -868,17 +868,15 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
     JSON.stringify({
       statuses: sorted(
         // each field in a fixed place: the order a status was built in is no change
-        kindOf(config, kind).statuses.map(
-          ({ key, stage, word, colour, icon, act, actColour }) => ({
-            key,
-            stage,
-            word: mended(word),
-            colour,
-            icon,
-            act: act ? mended(act) : undefined,
-            actColour,
-          }),
-        ),
+        kindOf(config, kind).statuses.map(({ key, stage, word, colour, icon, act, actColour }) => ({
+          key,
+          stage,
+          word: mended(word),
+          colour,
+          icon,
+          act: act ? mended(act) : undefined,
+          actColour,
+        })),
         ({ key }) => key,
       ),
       order: Object.keys(kinds[kind].stands).map((stage) =>

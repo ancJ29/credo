@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
+import { DEMO_OWN_STATUSES, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
 import {
   actedLanding,
   mayMove,

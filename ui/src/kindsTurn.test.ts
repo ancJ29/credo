@@ -44,7 +44,7 @@ function read(
     {
       root: who === undefined,
       permissions: resolvePermissions(
-        layersOf(staff!.setup, { departmentId: department, positionId: undefined, own: {} }),
+        layersOf(staff.setup, { departmentId: department, positionId: undefined, own: {} }),
       ),
       employeeId: who === undefined ? 'own' : 'p',
       department,

@@ -13,7 +13,7 @@ import {
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
-import { conflict, forbidden, HttpError, parse } from '../errors';
+import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, step, whoOf } from '../guard';
 import { mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';

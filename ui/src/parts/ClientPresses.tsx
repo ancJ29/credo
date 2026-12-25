@@ -62,9 +62,6 @@ export function useClientPresses({
     if (!ask) return null;
     const { driver, alsoGives } = stepNotes(ask, doc.presses, t);
     const { key, press } = ask;
-    if (!key || !press) {
-      return <StepLine notes={driver} />;
-    }
     const list = doc.presses[key];
     const { who, nobodyLeft } = whoCounted(list, departments, t, unlistedWords(press, t));
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);

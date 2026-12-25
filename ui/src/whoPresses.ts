@@ -28,10 +28,10 @@ type Staff = NonNullable<CopyData['staff']>;
 type Kind = 'order' | 'request';
 
 /** What the root's page says of who presses one step: the list it shows and saves (`key`, with the press it
- * is judged for), or that a rule alone reaches it. */
+ * is judged for). */
 export type StepAsk = {
-  key?: string;
-  press?: Press;
+  key: string;
+  press: Press;
   /** The delivery note's own driver presses it whatever a list says. */
   driver?: boolean;
   /** This press also gives the order to a driver: a person must be on both lists. */
@@ -97,7 +97,7 @@ export const unlistedWords = (press: Press, t: TFunction) =>
  * not already name them alone, and a press that also gives the order where the give is limited. */
 export const stepNotes = (ask: StepAsk, presses: Presses | ClientPresses, t: TFunction) => ({
   driver:
-    ask.driver && !(ask.press?.press === 'delivered' && !presses[ask.key!])
+    ask.driver && !(ask.press.press === 'delivered' && !presses[ask.key])
       ? [t('flow.who.driver')]
       : [],
   alsoGives: ask.alsoGives && presses['request/waiting'] ? [t('flow.who.alsoGives')] : [],
@@ -264,11 +264,11 @@ export function stepsOfPerson(
   return (Object.keys(FLOW_KINDS) as ('order' | 'request')[]).flatMap((kind) => {
     const { steps, exits } = flowPath(FLOW_KINDS, flow, kind);
     return [...steps, ...exits].flatMap((step) => {
-      const { key, press } = stepAsk(flow, kind, step) ?? {};
-      const list = key === undefined ? undefined : presses[key];
-      if (!press || !list || !namedBy(list, who) || !can(who, pressRight(press).sees)) return [];
+      const ask = stepAsk(flow, kind, step);
+      const list = ask && presses[ask.key];
+      if (!ask || !list || !namedBy(list, who) || !can(who, pressRight(ask.press).sees)) return [];
       const name = statusWord(flow, kind, step.key, words.language) ?? words.stateWord(step.key);
-      return [pressWords(flow, kind, step, press, { ...words, name })];
+      return [pressWords(flow, kind, step, ask.press, { ...words, name })];
     });
   });
 }

@@ -3,7 +3,6 @@ import {
   awaitsOffice,
   awaitsOutside,
   FLOW_KINDS,
-  type FlowConfig,
   type FlowRecord,
   layersOf,
   mayGoOutside,

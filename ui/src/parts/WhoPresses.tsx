@@ -53,9 +53,6 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
     if (!ask) return null;
     const { driver, alsoGives } = stepNotes(ask, doc.presses, t);
     const { key, press } = ask;
-    if (!key || !press) {
-      return <StepLine notes={driver} />;
-    }
     const list = doc.presses[key];
     const { who, nobodyLeft } = whoSaid(list, staff, t, unlistedWords(press, t));
     const barred = list ? blocked(list, staff, press) : [];

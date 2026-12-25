@@ -2,7 +2,6 @@ import {
   DEFAULT_FLOW,
   FLOW_KINDS,
   FLOW_LIMITS,
-  type FlowColour,
   type FlowConfig,
   type Language,
   statusStages,

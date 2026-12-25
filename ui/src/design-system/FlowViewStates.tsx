@@ -1,13 +1,7 @@
 import { DEFAULT_FLOW } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { FlowView } from '../parts/FlowView';
-import {
-  ACT_FLOW,
-  CONFIRM_FIRST_FLOW,
-  LIMITED_FLOW,
-  SAMPLE_FLOW,
-  COLOUR_FLOW,
-} from './flowSample';
+import { ACT_FLOW, CONFIRM_FIRST_FLOW, LIMITED_FLOW, SAMPLE_FLOW, COLOUR_FLOW } from './flowSample';
 
 /** The view of a company's statuses in its states: a company that set nothing, one with statuses of its own, the same with their keys (the console's), one with a way missing in a stage, and the own ones on a phone. */
 export const FlowViewStates = [

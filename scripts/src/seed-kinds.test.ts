@@ -308,6 +308,19 @@ describe('seed: the steps area', () => {
     expect(state.calls.slice(before).filter((call) => call.startsWith('PUT'))).toEqual([]);
   });
 
+  it('leaves who presses as the company saved it, said in one line, and still gives it the steps', async () => {
+    const state = made();
+    const own = { 'order/draft': { departments: [], people: [], without: [] } };
+    state.presses = own;
+    const { out } = await run(state, {}, AREAS);
+    expect(out.slice(-2)).toEqual([
+      'who presses: the company saved its own; left as it is',
+      'steps: set 8 own statuses and 2 rules',
+    ]);
+    expect(state.presses).toBe(own);
+    expect(state.calls).not.toContain('PUT /api/flow-setup/presses');
+  });
+
   it('matches a department by its name as the settings file does, trimmed', async () => {
     const state = app({
       setup: {

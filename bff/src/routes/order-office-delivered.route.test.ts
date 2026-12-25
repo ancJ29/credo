@@ -6,7 +6,6 @@ import {
   DEFAULT_FLOW,
   deliveryRoutes,
   driverDay,
-  type FlowConfig,
   orderRoutes,
   reconciliationRoutes,
   savedOrderSchema,

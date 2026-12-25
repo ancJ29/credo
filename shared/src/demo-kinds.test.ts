@@ -168,6 +168,14 @@ describe('the kinds of company a seed fills', () => {
     });
   }
 
+  it('names the departments a company does not hold, and gives their steps no list and no hue', () => {
+    const flow = demoKindOf('hardware')!.flow!;
+    const { config, presses, missing } = demoSteps(flow, []);
+    expect(missing).toEqual(['Kho', 'Kinh doanh', 'Giao hàng']);
+    expect(presses).toEqual({});
+    expect(config).toEqual(flow.config);
+  });
+
   it('the demo keeps credo’s own steps, and its departments and people are today’s', () => {
     const demo = DEMO_KINDS[0];
     expect(demo.flow).toBeNull();

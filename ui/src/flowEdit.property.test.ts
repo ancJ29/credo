@@ -3,7 +3,6 @@ import {
   DEFAULT_FLOW,
   FLOW_KINDS,
   FLOW_COLOURS,
-  type FlowColour,
   type FlowConfig,
   saveClientFlowRequestSchema,
 } from '@credo/shared';
