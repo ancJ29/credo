@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from 'react';
 import { ICON_SIZES, PRESS_QUERY, TYPE } from '../../design-system/tokens';
 import { ActionButton } from '../atoms/ActionButton';
 import { useMatches } from '../../useMatches';
+import classes from './MoveRow.module.css';
 
 /** One status a record may be moved to: its key, the act its button says (never the status's name alone) and the colour the company gave that button, if any. */
 export type Move = { key: string; word: string; colour?: FlowColour; icon?: FlowIcon };
@@ -105,7 +106,7 @@ export function MoveRow({
   if (!arranged)
     // The moves and the take-away, in one wrapped line.
     return (
-      <Stack gap="xs" role="group" aria-label={label}>
+      <Stack className={classes.row} data-breaks gap="xs" role="group" aria-label={label}>
         <Group gap="xs">
           {[...offered, ...taken].map((press) => (
             <Fragment key={press.key}>{button(press, false)}</Fragment>
@@ -141,7 +142,8 @@ export function MoveRow({
         rest.slice(at * 2, at * 2 + 2),
       ),
     ];
-    // Two on a line are never cut: where their words do not fit it together, each takes a line.
+    // Two on a line are never cut: where their words do not fit it together, each takes a line. `fit-content` is the words'
+    // width, at most the line's: one wider than the line takes it whole and breaks its words (`MoveRow.module.css`).
     buttons = rows.map((row, at) => (
       <div
         key={row.map(({ key }) => key).join()}
@@ -153,7 +155,7 @@ export function MoveRow({
             style={
               at === 0 && first.length === 2
                 ? { flex: '1 1 auto', whiteSpace: 'nowrap' }
-                : { flex: '1 1 0', minWidth: row.length === 2 ? 'max-content' : 0 }
+                : { flex: '1 1 0', minWidth: row.length === 2 ? 'fit-content' : 0 }
             }
           >
             {button(press, true)}
@@ -171,7 +173,14 @@ export function MoveRow({
     );
   }
   return (
-    <Stack gap={8} role="group" aria-label={label} align={stacked ? 'stretch' : 'flex-end'}>
+    <Stack
+      className={classes.row}
+      data-breaks
+      gap={8}
+      role="group"
+      aria-label={label}
+      align={stacked ? 'stretch' : 'flex-end'}
+    >
       {buttons}
       {under}
     </Stack>
