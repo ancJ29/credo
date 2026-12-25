@@ -51,6 +51,7 @@ export function useStepEditor({
   listed,
   stepsListed,
   stockKept = true,
+  stockBelow = false,
   onSignedOut,
   onForbidden,
 }: {
@@ -68,6 +69,9 @@ export function useStepEditor({
   stepsListed: string[];
   /** False where the company keeps no stock: no step is held back from removal for the goods. */
   stockKept?: boolean | undefined;
+  /** The page draws the two stock choices under its steps (the console's), so the refusal of a step goods are
+   * held from sends there and not to the company's stock settings. */
+  stockBelow?: boolean;
   onSignedOut: () => void;
   onForbidden?: () => void;
 }) {
@@ -220,7 +224,8 @@ export function useStepEditor({
   /** "Xóa bước" of an own step: where its orders will show, and whose list goes with it. */
   const removalOf = (key: string) => {
     const { line } = doc!;
-    if (stockKept && line.stock?.hold === key) return { refused: t('flow.sheet.holds') };
+    if (stockKept && line.stock?.hold === key)
+      return { refused: t(stockBelow ? 'flow.sheet.holdsHere' : 'flow.sheet.holds') };
     const who = listed(`order/${key}`);
     return {
       lines: [

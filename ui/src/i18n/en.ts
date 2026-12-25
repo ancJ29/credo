@@ -1948,6 +1948,8 @@ export const en = {
       keep: 'Keep it',
       holds:
         'It cannot be removed: goods are held from this step. Change that at Settings › Stock first.',
+      holdsHere:
+        'It cannot be removed: goods are held from this step. Change that under the steps on this page first.',
       removed: 'Orders at this step will read “{{name}}” and go on from there.',
       listGoes: 'This step’s list of who may press ({{who}}) is no longer used.',
     },

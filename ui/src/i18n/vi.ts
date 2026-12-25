@@ -1933,6 +1933,8 @@ export const vi: Dictionary = {
       remove: 'Xóa bước',
       keep: 'Giữ lại',
       holds: 'Không xóa được: hàng được giữ từ bước này. Đổi ở Cài đặt › Tồn kho trước.',
+      holdsHere:
+        'Không xóa được: hàng được giữ từ bước này. Đổi ở phần dưới các bước trên trang này trước.',
       removed: 'Đơn đang ở bước này sẽ hiện là “{{name}}” và đi tiếp từ đó.',
       listGoes: 'Danh sách người được bấm của bước này ({{who}}) không còn dùng nữa.',
     },

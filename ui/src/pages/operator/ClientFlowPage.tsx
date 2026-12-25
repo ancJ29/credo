@@ -47,6 +47,7 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
     listed: who.listed,
     stepsListed: Object.keys(doc.presses.presses),
     stockKept: doc.stockKept,
+    stockBelow: true,
     onSignedOut,
   });
   return (

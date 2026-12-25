@@ -326,7 +326,7 @@ describe('the two stock choices, on the operator’s page', () => {
     const { api } = open({ override: held });
 
     await user.click(await screen.findByRole('button', { name: edit }));
-    expect(within(sheet()).getByText(words.flow.sheet.holds)).toBeTruthy();
+    expect(within(sheet()).getByText(words.flow.sheet.holdsHere)).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -347,7 +347,7 @@ describe('the two stock choices, on the operator’s page', () => {
     await user.click(await screen.findByRole('button', { name: edit }));
 
     expect(within(sheet()).getByRole('button', { name: words.flow.sheet.remove })).toBeTruthy();
-    expect(within(sheet()).queryByText(words.flow.sheet.holds)).toBeNull();
+    expect(within(sheet()).queryByText(words.flow.sheet.holdsHere)).toBeNull();
     expect(screen.queryByRole('switch', { name: words.flow.stock.switch })).toBeNull();
   });
 });
