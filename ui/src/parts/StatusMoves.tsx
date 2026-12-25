@@ -25,6 +25,10 @@ type Moving<Doc, Done> = (
   status: string,
 ) => Promise<{ kind: 'done'; doc: Done } | { kind: 'conflict'; current: Doc }>;
 
+/** A move's state where the page holds it, so that the page's own press and the row's are one: one call under
+ * way, and what it left said once, by the page. */
+type Held = { busy: boolean; press: (status: string) => void };
+
 /** What a refused or failed move says, and the newer record a conflict met. */
 function MoveSays<Doc>({
   page,
@@ -76,6 +80,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   acts,
   busy = false,
   arranged = false,
+  held,
   below,
   onDone,
   onTheirs,
@@ -94,6 +99,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   busy?: boolean;
   /** The order page's arrangement of the row (`MoveRow`'s). */
   arranged?: boolean;
+  held?: Held | undefined;
   /** What the page's own presses left, drawn under the buttons. */
   below?: ReactNode;
   onDone: (saved: Done) => void;
@@ -114,7 +120,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   const next = filled ? nextMoveFor(flow, kind, doc.record, ahead) : undefined;
   const says = (
     <>
-      <MoveSays page={page} save={save} onTheirs={onTheirs} />
+      {!held && <MoveSays page={page} save={save} onTheirs={onTheirs} />}
       {below}
     </>
   );
@@ -127,12 +133,15 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       main={next}
       acts={acts}
       arranged={arranged}
-      busy={save.busy || busy}
+      busy={save.busy || held?.busy || busy}
       disabled={unsaved}
       hint={unsaved ? t('orders.saveFirst') : undefined}
-      onMove={(status) => {
-        void save.run(() => move(status)).then((done) => done && onDone(done.doc));
-      }}
+      onMove={
+        held?.press ??
+        ((status) => {
+          void save.run(() => move(status)).then((done) => done && onDone(done.doc));
+        })
+      }
       says={says}
     />
   );
@@ -164,7 +173,8 @@ function usePressOver<Doc extends { v: string }, Done>(
 
 /** The record's next step as a press the page draws itself, apart from the row of moves (the driver's foot): the
  * move, over the version read, none where the person may not press it or the record has none. What the press was
- * refused with is `says`, which stays drawn when the move is gone. */
+ * refused with is `says`, which stays drawn when the move is gone. A row of moves drawn on the same page is
+ * handed `held`, so that the step pressed there is this one press too. */
 export function useNextAct<Doc extends { record: FlowRecord; v: string }, Done>(
   page: PageProps,
   kind: 'order' | 'request',
@@ -181,7 +191,7 @@ export function useNextAct<Doc extends { record: FlowRecord; v: string }, Done>(
   const moves = doc ? presses.moves(kind, doc.record, i18n.language as Language) : [];
   const ahead = doc ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
   const next = ahead && buttonOf(ahead, t, stateWord);
-  return { next, busy, press: () => press(next!.key), says };
+  return { next, busy, press: () => press(next!.key), says, held: { busy, press } };
 }
 
 /** The step before, for the page's "⋯" menu: an act that takes the record back to it at once, over the version
@@ -257,6 +267,7 @@ export function DeliveryMoves({
   page,
   doc,
   busy,
+  held,
   below,
   onDone,
   onTheirs,
@@ -264,6 +275,7 @@ export function DeliveryMoves({
   page: PageProps;
   doc: DeliveryDoc;
   busy?: boolean;
+  held?: Held;
   below?: ReactNode;
   onDone: (saved: SavedDelivery) => void;
   onTheirs: (current: DeliveryDoc) => void;
@@ -275,6 +287,7 @@ export function DeliveryMoves({
       doc={doc}
       move={(status) => page.api.moveDeliveryStatus(doc.record.id, { version: doc.v, status })}
       busy={busy}
+      held={held}
       below={below}
       onDone={onDone}
       onTheirs={onTheirs}

@@ -378,7 +378,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     key={`moves:${doc!.v}`}
                     page={page}
                     doc={doc!}
-                    busy={stepBack.busy}
+                    busy={stepBack.busy || busy}
+                    held={start.held}
                     below={stepBack.says}
                     onDone={(saved) => putDelivery(client, saved)}
                     onTheirs={(current) =>
@@ -517,7 +518,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       <IconCheck size={ICON_SIZES.bar} aria-hidden />
                     )
                   }
-                  disabled={busy}
+                  // the start under way saves a version the report would be over: it waits for the answer
+                  disabled={busy || start.busy}
                   onClick={() => void send(doc!.v)}
                 >
                   {outcome !== null && detail !== DAY_CLOSED

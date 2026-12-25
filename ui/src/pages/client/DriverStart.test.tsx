@@ -137,6 +137,84 @@ describe('the driver’s foot on a waiting note', () => {
     expect(screen.queryByText(words.orders.statusMoveFailed)).toBeNull();
   });
 
+  it('says a start that failed once, at the foot and again in the page', async () => {
+    atWidth('phone');
+    open({
+      override: (spied: Spied) => spied.moveDeliveryStatus.mockRejectedValue(new ApiError(503)),
+    });
+    await screen.findByRole('button', { name: START });
+    await user.click(screen.getByRole('button', { name: START }));
+    await screen.findByText(words.orders.statusMoveFailed);
+    await user.upload(screen.getByLabelText(words.myDeliveries.photoField), picture());
+    await screen.findByRole('button', { name: words.myDeliveries.send });
+
+    await user.click(screen.getByRole('button', { name: START }));
+
+    await screen.findByText(words.orders.statusMoveFailed);
+    expect(screen.getAllByText(words.orders.statusMoveFailed)).toHaveLength(1);
+  });
+
+  it('keeps the report waiting while the start is unanswered, the photo held, then sends it', async () => {
+    atWidth('phone');
+    let answer = () => {};
+    const { api } = open({
+      override: (spied: Spied, original: Api) =>
+        spied.moveDeliveryStatus.mockImplementationOnce(
+          (id, request) =>
+            new Promise((done) => {
+              answer = () => done(original.moveDeliveryStatus(id, request));
+            }),
+        ),
+    });
+    await screen.findByRole('button', { name: START });
+    await user.click(screen.getByRole('button', { name: START }));
+    await user.upload(screen.getByLabelText(words.myDeliveries.photoField), picture());
+    const send = () => screen.getByRole('button', { name: words.myDeliveries.send });
+    await screen.findByRole('button', { name: words.myDeliveries.send });
+    expect(send().hasAttribute('disabled')).toBe(true);
+    // the start in the page is the same press, under way
+    await user.click(screen.getByRole('button', { name: START }));
+    expect(api.moveDeliveryStatus).toHaveBeenCalledOnce();
+
+    answer();
+
+    await waitFor(() => expect(buttons(START)).toHaveLength(0));
+    await waitFor(() => expect(send().hasAttribute('disabled')).toBe(false));
+    await user.click(send());
+    await waitFor(() => expect(api.deliver).toHaveBeenCalledOnce());
+    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+  });
+
+  it('drops what a failed start said once the delivery is reported', async () => {
+    atWidth('phone');
+    open({
+      override: (spied: Spied) => spied.moveDeliveryStatus.mockRejectedValue(new ApiError(503)),
+    });
+    await screen.findByRole('button', { name: START });
+    await user.click(screen.getByRole('button', { name: START }));
+    await screen.findByText(words.orders.statusMoveFailed);
+    await user.upload(screen.getByLabelText(words.myDeliveries.photoField), picture());
+
+    await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
+
+    await screen.findByText(words.myDeliveries.done);
+    expect(screen.queryByText(words.orders.statusMoveFailed)).toBeNull();
+  });
+
+  it('keeps the start waiting while the report is being sent', async () => {
+    atWidth('wide');
+    const { api } = open({
+      override: (spied: Spied) => spied.askPhotoAddress.mockReturnValue(new Promise(() => {})),
+    });
+    await screen.findByRole('button', { name: START });
+    await user.upload(screen.getByLabelText(words.myDeliveries.photoField), picture());
+    await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
+
+    await user.click(screen.getByRole('button', { name: START }));
+
+    expect(api.moveDeliveryStatus).not.toHaveBeenCalled();
+  });
+
   it('shows the newer note where someone saved first', async () => {
     atWidth('phone');
     const { api } = open({
