@@ -1,0 +1,46 @@
+import type { ClientFlowReply } from '@credo/shared';
+import { useTranslation } from 'react-i18next';
+import { type PageProps, useLoad } from '../page';
+import { useSave } from '../useSave';
+import { StockChoices } from './StockChoices';
+
+/** The two choices under the stock switch, for who may set the company's steps (the root, where credo shows
+ * them): read and saved as the line they are part of, each change over the version read. Nothing where the
+ * company keeps no stock. */
+function Choices(page: PageProps) {
+  const { api } = page;
+  const { t } = useTranslation();
+  // refused to who may not set the steps: the page then says nothing of them
+  const loaded = useLoad(['flow-setup'], () => api.getFlowSetup(), {
+    ...page,
+    onForbidden: undefined,
+  });
+  const write = useSave<ClientFlowReply>(page, { refusedOn400: true });
+  const doc = loaded.data;
+  if (!doc) return null;
+  const save = async (stock: ClientFlowReply['line']['stock']) => {
+    const { stock: _was, ...rest } = doc.line;
+    const line = stock ? { ...rest, stock } : rest;
+    const done = await write.run(
+      () => api.saveFlowSetup({ line, version: doc.version }),
+      (current) => current && loaded.put(current),
+    );
+    if (done) loaded.put(done.doc);
+  };
+  return (
+    <StockChoices
+      line={doc.line}
+      busy={write.busy}
+      problem={
+        write.outcome === null
+          ? undefined
+          : t(write.outcome.kind === 'conflict' ? 'setup.conflict' : 'setup.saveFailed')
+      }
+      onChange={(stock) => void save(stock)}
+    />
+  );
+}
+
+export function StockSteps(page: PageProps) {
+  return page.stockKept === false ? null : <Choices {...page} />;
+}

@@ -295,6 +295,8 @@ function SettingsForm({
           }
         />
         {savedPage(found)}
+        {/* outside the form: it saves itself */}
+        {apart && 'under' in found && <found.under {...apart} />}
       </Stack>
     </PreviewSheet.Provider>
   );

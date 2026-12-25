@@ -6115,6 +6115,41 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'StockChoices',
+      takes: [
+        {
+          prop: 'line',
+          is: 'content',
+          line: 'The company’s line: its own steps, whether it records the leaving, and the two moments chosen.',
+        },
+        { prop: 'busy', is: 'meaning', line: 'Whether the save is under way.' },
+        { prop: 'problem', is: 'content', line: 'Why the last save did not take.' },
+        { prop: 'onChange', is: 'content', line: 'What it does with a change, handed at once.' },
+      ],
+      decides: [{ what: 'The sentence’s style.', from: [{ table: 'TYPE', key: 'caption' }] }],
+      fixes: [
+        'A switch first; off draws no choice.',
+        '“Hàng rời cửa hàng” is offered only where the line records it.',
+        'No “Lưu”: each change is saved as it is made.',
+      ],
+      states: [
+        { name: 'Orders touch no goods', line: 'The switch alone, off.' },
+        {
+          name: 'Held from the confirm, out as they leave',
+          line: 'The two sets of cards and the sentence about counting again.',
+        },
+        {
+          name: 'A line that records no leaving',
+          line: 'Only “Khách đã nhận hàng” to take the goods out.',
+        },
+        { name: 'Saved by someone else first', line: 'It says so over the newer choices.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/pages/client/StockSteps.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'StepPeople',
       takes: [
         { prop: 'title', is: 'content', line: 'The press the list is for: the dialog’s title.' },

@@ -1927,6 +1927,18 @@ export const vi: Dictionary = {
       removed: 'Đơn đang ở bước này sẽ hiện là “{{name}}” và đi tiếp từ đó.',
       listGoes: 'Danh sách người được bấm của bước này ({{who}}) không còn dùng nữa.',
     },
+    stock: {
+      switch: 'Giữ hàng và trừ kho theo đơn',
+      hold: 'Giữ hàng cho đơn từ lúc',
+      atConfirm: 'Bấm “{{button}}”',
+      atStep: 'Từ bước “{{name}}”',
+      never: 'Không giữ',
+      out: 'Trừ kho khi',
+      atLeft: 'Hàng rời cửa hàng',
+      atDelivered: 'Khách đã nhận hàng',
+      on: 'Từ nay hàng được giữ và trừ kho theo đơn. Khi các đơn đang giao đã giao xong, hãy kiểm đếm lại tồn kho.',
+      off: 'Không giữ hàng theo đơn nữa. Hàng đang giữ được trả lại khi từng đơn được xử lý tiếp; hàng đã xuất kho không đổi.',
+    },
     reset: {
       title: 'Dùng lại mặc định của Credo',
       confirm: 'Dùng mặc định',

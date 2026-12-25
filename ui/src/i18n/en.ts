@@ -1942,6 +1942,18 @@ export const en = {
       removed: 'Orders at this step will read “{{name}}” and go on from there.',
       listGoes: 'This step’s list of who may press ({{who}}) is no longer used.',
     },
+    stock: {
+      switch: 'Hold and deduct goods by order',
+      hold: 'Hold an order’s goods from',
+      atConfirm: 'Pressing “{{button}}”',
+      atStep: 'The step “{{name}}”',
+      never: 'Never held',
+      out: 'Take the goods out when',
+      atLeft: 'They leave the shop',
+      atDelivered: 'The customer has them',
+      on: 'From now on goods are set aside and deducted by order. Once the orders now on the road are delivered, count the stock again.',
+      off: 'Goods are no longer held by order. What is held is given back as each order is next worked on; what was taken out stays.',
+    },
     reset: {
       title: 'Use Credo’s default again',
       confirm: 'Use the default',

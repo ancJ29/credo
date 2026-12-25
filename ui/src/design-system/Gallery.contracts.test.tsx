@@ -294,6 +294,7 @@ describe('Gallery', () => {
       'FlowView',
       'StepPeople',
       'StepSheet',
+      'StockChoices',
       'ProductStock',
       'MadeDays',
       'The list page',

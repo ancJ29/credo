@@ -36,6 +36,7 @@ import { CustomerSettings, ProductSettings } from './parts/ListSetupPage';
 import { LanguagesPage } from './parts/LanguagesPage';
 import { PricesPage, ReconcilePage, StockPage } from './parts/PricesPage';
 import { StaffSettings } from './parts/StaffSettings';
+import { StockSteps } from './parts/StockSteps';
 
 /** The fields of the stored settings a group saves, each with the word that names it in the save bar. */
 export const FIELD_WORDS = {
@@ -74,6 +75,8 @@ type ReadyGroup = Common & {
   status: 'ready';
   /** The group's page: what the form draws under its title. */
   page: ComponentType<GroupPageProps>;
+  /** A part under the page that keeps a record of its own and saves itself; none for who has no such page. */
+  under?: ComponentType<PageProps>;
   fields: readonly Field[];
   /** The card's live line: what is set now. */
   summary: (config: TenantConfig, t: TFunction) => string;
@@ -239,6 +242,7 @@ export const GROUPS = [
     icon: IconBuildingWarehouse,
     status: 'ready',
     page: StockPage,
+    under: StockSteps,
     fields: ['stock'],
     summary: (config, t) => t(stockOn(config) ? 'settings.stock.on' : 'settings.stock.off'),
     problem: () => null,

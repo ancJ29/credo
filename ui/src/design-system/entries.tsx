@@ -117,6 +117,7 @@ import { DaySheetStates } from './DayCloseStates';
 import { PhonePageStates } from './DriverPageStates';
 import { FlowViewStates, StepSheetStates } from './FlowViewStates';
 import { StepPeopleStates } from './StepPeopleStates';
+import { StockChoicesStates } from './StockChoicesStates';
 import { ProductStockStates } from './ProductStockStates';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
@@ -1138,6 +1139,18 @@ export const ENTRIES: Entry[] = [
     dontUseWhen: ['Who may press the step: that is StepPeople’s.'],
     instead: 'StepPeople',
     states: StepSheetStates,
+  },
+  {
+    group: 'Pages',
+    name: 'StockChoices',
+    kind: 'Forms',
+    description:
+      'Under the stock switch: whether orders hold goods and take them out, and at which two moments, each a set of cards: from the confirm, from a step of the shop’s own or never; as the goods leave the shop, where the line records it, or as the customer has them. A line under them says to count again. Each change is handed over at once.',
+    props: 'line: Line · busy?: boolean · problem?: string · onChange: (stock) => void',
+    useWhen: ['The owner says when an order’s goods are held and when they leave the stock.'],
+    dontUseWhen: ['A product’s two figures: that is ProductStock’s.'],
+    instead: 'ProductStock',
+    states: StockChoicesStates,
   },
   {
     group: 'Pages',
