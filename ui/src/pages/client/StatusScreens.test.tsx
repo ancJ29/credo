@@ -158,6 +158,31 @@ describe('the company’s own words and moves on the order’s and the delivery�
     });
   });
 
+  it('says a step back that failed, and drops it once the next step goes through', async () => {
+    openApp(`/orders/${order.id}`, {
+      language: 'vi',
+      override: (spied, original) => {
+        spied.moveOrderStatus
+          .mockImplementationOnce((id, request) => original.moveOrderStatus(id, request))
+          .mockRejectedValueOnce(new ApiError(503))
+          .mockImplementation((id, request) => original.moveOrderStatus(id, request));
+      },
+    });
+    await waitFor(() => expect(chips()).toEqual(['Mới']));
+    await user.click(within(await row()).getByRole('button', { name: 'Xác nhận' }));
+    await waitFor(() => expect(chips()).toEqual(['Đã xác nhận']));
+    await openMenu(vi.person.moreActs);
+    await user.click(await screen.findByRole('menuitem', { name: backTo('Mới') }));
+    // said while the order stands as it was pressed over
+    expect(await screen.findByText(vi.orders.statusMoveFailed)).toBeTruthy();
+    expect(chips()).toEqual(['Đã xác nhận']);
+
+    await user.click(within(await row()).getByRole('button', { name: 'Có hàng' }));
+
+    await waitFor(() => expect(chips()).toEqual(['Có hàng']));
+    expect(screen.queryByText(vi.orders.statusMoveFailed)).toBeNull();
+  });
+
   it('own-statuses#16: a refused move says why under the buttons and leaves the chip as it was', async () => {
     openApp(`/orders/${order.id}`, {
       ownStatuses: 'hand',

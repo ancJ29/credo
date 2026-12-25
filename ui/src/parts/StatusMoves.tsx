@@ -138,6 +138,30 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   );
 }
 
+/** A press the page draws apart from the row of moves, over the version read: what it was refused with is
+ * `says`, drawn only while the page shows the version the press was made over, so a later act that saves
+ * another takes the message with it. */
+function usePressOver<Doc extends { v: string }, Done>(
+  page: PageProps,
+  doc: Doc | null | undefined,
+  move: Moving<Doc, Done>,
+  onDone: (saved: Done) => void,
+  onTheirs: (current: Doc) => void,
+) {
+  const presses = usePresses(page);
+  const save = useSave<Doc>(presses.page);
+  // the version the last press was made over
+  const [over, setOver] = useState<string>();
+  return {
+    busy: save.busy,
+    press: (status: string) => {
+      setOver(doc!.v);
+      void save.run(() => move(status)).then((done) => done && onDone(done.doc));
+    },
+    says: over === doc?.v && <MoveSays page={page} save={save} onTheirs={onTheirs} />,
+  };
+}
+
 /** The record's next step as a press the page draws itself, apart from the row of moves (the driver's foot): the
  * move, over the version read, none where the person may not press it or the record has none. What the press was
  * refused with is `says`, which stays drawn when the move is gone. */
@@ -153,21 +177,11 @@ export function useNextAct<Doc extends { record: FlowRecord; v: string }, Done>(
   const flow = useFlow(page);
   const stateWord = useStateWord();
   const presses = usePresses(page);
-  const save = useSave<Doc>(presses.page);
-  // the version the last press was made over: what it left is said until a later act saves another
-  const [over, setOver] = useState<string>();
+  const { busy, press, says } = usePressOver(page, doc, move, onDone, onTheirs);
   const moves = doc ? presses.moves(kind, doc.record, i18n.language as Language) : [];
   const ahead = doc ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
   const next = ahead && buttonOf(ahead, t, stateWord);
-  return {
-    next,
-    busy: save.busy,
-    press: () => {
-      setOver(doc!.v);
-      void save.run(() => move(next!.key)).then((done) => done && onDone(done.doc));
-    },
-    says: over === doc?.v && <MoveSays page={page} save={save} onTheirs={onTheirs} />,
-  };
+  return { next, busy, press: () => press(next!.key), says };
 }
 
 /** The step before, for the page's "⋯" menu: an act that takes the record back to it at once, over the version
@@ -184,22 +198,16 @@ export function useBackAct<Doc extends { record: FlowRecord; v: string }, Done>(
   const flow = useFlow(page);
   const stateWord = useStateWord();
   const presses = usePresses(page);
-  const save = useSave<Doc>(presses.page);
+  const { busy, press, says } = usePressOver(page, doc, move, onDone, onTheirs);
   const moves = doc ? presses.moves(kind, doc.record, i18n.language as Language) : [];
   const acts = backMovesFor(flow, kind, doc?.record ?? { id: '', state: '' }, moves).map(
     ({ key, word }) => ({
       label: t('orders.backTo', { status: word ?? stateWord(key) }),
       icon: <IconArrowBackUp size={ICON_SIZES.button} />,
-      onClick: () => {
-        void save.run(() => move(key)).then((done) => done && onDone(done.doc));
-      },
+      onClick: () => press(key),
     }),
   );
-  return {
-    acts,
-    busy: save.busy,
-    says: <MoveSays page={page} save={save} onTheirs={onTheirs} />,
-  };
+  return { acts, busy, says };
 }
 
 /** An order's moves, over the version read (with the next one filled where `filled`): the answer is put where the page puts what an act answers. */
