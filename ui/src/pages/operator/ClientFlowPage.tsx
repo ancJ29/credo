@@ -13,6 +13,7 @@ import type { ClientFormProps, OperatorPageProps } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { useClientPresses } from '../../parts/ClientPresses';
 import { FlowSetup } from '../../parts/FlowSetup';
+import { SavedStockChoices } from '../../parts/StockSteps';
 import { useStepEditor } from '../../parts/useStepEditor';
 import { useRootTag } from './useRootTag';
 
@@ -62,7 +63,17 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
         onEdit={step.edit}
         onAdd={step.add}
         onReset={step.reset}
-      />
+      >
+        {/* where goods are held and leave: the choice the removal of a step they are held from sends to */}
+        {doc.stockKept && (
+          <SavedStockChoices
+            doc={doc.flow}
+            put={(flow) => put({ ...doc, flow })}
+            save={(request) => api.setFlow(client.code, request)}
+            onSignedOut={onSignedOut}
+          />
+        )}
+      </FlowSetup>
       {who.sheet}
       {step.sheet}
     </>

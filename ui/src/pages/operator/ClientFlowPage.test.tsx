@@ -1,9 +1,9 @@
-import { ALL_SHOWN, DEFAULT_LINE } from '@credo/shared';
+import { ALL_SHOWN, DEFAULT_LINE, type Line } from '@credo/shared';
 import { DEMO_CODE, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp } from '../../../tests/open';
+import { openApp, type Spied } from '../../../tests/open';
 import { newId } from '../../ids';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -305,5 +305,50 @@ describe('a step, renamed by the operator', () => {
     await user.click(screen.getByRole('button', { name: words.parts.save }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.setFlow.mock.calls[1][1].line.steps).toHaveLength(2);
+  });
+});
+
+describe('the two stock choices, on the operator’s page', () => {
+  const line: Line = {
+    steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],
+    stock: { hold: 'packed', out: 'delivered' },
+  };
+  const edit = words.flow.sheet.edit.replace('{{name}}', 'Packed');
+  const sheet = () => screen.getByRole('dialog');
+  const held = (spied: Spied) => {
+    spied.getFlow.mockResolvedValue({ line, version: 'v1' });
+    spied.setFlow.mockImplementation(async (_code, request) => ({
+      kind: 'done',
+      doc: { line: request.line, version: 'v2' },
+    }));
+  };
+
+  it('are set there, so a step goods are held from can be freed and removed', async () => {
+    const { api } = open({ override: held });
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+    expect(within(sheet()).getByText(words.flow.sheet.holds)).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('radio', { name: words.flow.stock.never }));
+
+    await waitFor(() => expect(api.setFlow).toHaveBeenCalledOnce());
+    expect(api.setFlow).toHaveBeenCalledWith(DEMO_CODE, {
+      line: { ...line, stock: { hold: null, out: 'delivered' } },
+      version: 'v1',
+    });
+    await user.click(screen.getByRole('button', { name: edit }));
+    expect(within(sheet()).getByRole('button', { name: words.flow.sheet.remove })).toBeTruthy();
+  });
+
+  it('are not drawn where the company keeps no stock, and no step is held back from removal', async () => {
+    open({ stock: 'off', override: held });
+
+    await user.click(await screen.findByRole('button', { name: edit }));
+
+    expect(within(sheet()).getByRole('button', { name: words.flow.sheet.remove })).toBeTruthy();
+    expect(within(sheet()).queryByText(words.flow.sheet.holds)).toBeNull();
+    expect(screen.queryByRole('switch', { name: words.flow.stock.switch })).toBeNull();
   });
 });

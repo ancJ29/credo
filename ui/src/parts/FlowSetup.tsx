@@ -1,6 +1,6 @@
 import type { ClientFlowReply } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { PageHeader, type WayBack } from '../components/organisms/PageHeader';
@@ -33,6 +33,7 @@ export function FlowSetup({
   onEdit,
   onAdd,
   onReset,
+  children,
 }: {
   head: { title: string; back?: WayBack; tag?: string | undefined };
   doc: ClientFlowReply;
@@ -46,6 +47,8 @@ export function FlowSetup({
   onEdit?: ComponentProps<typeof FlowView>['onEdit'];
   onAdd?: () => void;
   onReset?: () => void;
+  /** Drawn under the path. */
+  children?: ReactNode;
 }) {
   return (
     <Stack gap="lg">
@@ -60,6 +63,7 @@ export function FlowSetup({
         onAdd={onAdd}
         onReset={onReset}
       />
+      {children}
     </Stack>
   );
 }
