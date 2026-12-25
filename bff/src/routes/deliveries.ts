@@ -9,6 +9,7 @@ import {
   deliveryRoutes,
   customerIdOf,
   filledFrom,
+  limitsPresses,
   madeOn,
   moveDeliveryRequestSchema,
   seenRequestSchema,
@@ -23,7 +24,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { type Entry, entered } from '../audit';
 import { conflict, forbidden, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, step, whoOf } from '../guard';
-import { type Asked, mustPress, ownDriver } from '../records/asked';
+import { type Asked, mustBegin, mustPress, ownDriver } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { keepPhotos } from '../records/delivery-photos';
@@ -292,7 +293,8 @@ export function registerDeliveryRoutes(
       const body = parse(moveStatusRequestSchema, request.body);
       const id = filedIdOf(request, 'deliveries');
       const who = whoOf(request);
-      const { order: linked, driver } = (await findFiled(request.storage, 'deliveries', id)).record;
+      const held = await findFiled(request.storage, 'deliveries', id);
+      const { order: linked, driver } = held.record;
       const rules = await readFlowAndPresses(request.storage);
       const { flow } = rules;
       // The driver's own delivery asks no list; it asks the right the route did before there were lists.
@@ -300,7 +302,17 @@ export function registerDeliveryRoutes(
         who.employeeId === driver.id &&
         (can(who, 'deliveries.canDeliver') || can(who, 'deliveries.canEdit'));
       const press = { press: 'move', kind: 'request', to: body.status } as const;
-      const asked = own ? ownDriver() : mustPress(who, rules, press);
+      const passing = own ? undefined : mustBegin(who, rules, press);
+      // Who is not the driver and moves the note forward takes the order past steps by the company's rule:
+      // their lists are asked as of a move. The order is read for that only where a step is limited.
+      const passed =
+        passing &&
+        who.employeeId !== driver.id &&
+        held.v === body.version &&
+        limitsPresses(rules.presses)
+          ? (await findFiled(request.storage, 'orders', linked.id)).record
+          : undefined;
+      const asked = passing ? passing(passed, held.record) : ownDriver();
       const act = flowAct(
         flow,
         [
@@ -313,6 +325,9 @@ export function registerDeliveryRoutes(
             if (statusOf(FLOW_KINDS, flow, 'request', found.record) === body.status) return [];
             throw conflict(found);
           }
+          // asked again of the order as it is written over, which may have moved since it was read
+          if (passed)
+            passing!(mustFind(lookup(ordersOf(linked.day)), linked.id).record, found.record);
           return [{ kind: 'request', id, move: body.status }];
         },
         stampOf(whoOf(request), now(), dateNow()),

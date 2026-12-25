@@ -1406,11 +1406,13 @@ export function createFakeApi({
   };
   /** The step's list asked once the call says which step, as the BFF asks it: a 403 for who it does not let.
    * With the order as it stands (`at`), the steps the press takes it past are asked as well. */
-  const mustPress = (press: Press, at?: Order) => {
+  const mustPress = (press: Press, at?: Order, note?: DeliveryRequest) => {
     // the owner is let by every list
     if (isRoot()) return;
     const held = pressesOf(DEMO_CODE).presses;
-    if (!mayPress(held, flowOf(DEMO_CODE).flow, pressingNow(), press, at)) throw new ApiError(403);
+    if (!mayPress(held, flowOf(DEMO_CODE).flow, pressingNow(), press, at, note)) {
+      throw new ApiError(403);
+    }
   };
   /** The same asked again of an order's press that may pass a step, on the version it was made on: on any
    * other the press's own answer stands. */
@@ -4125,11 +4127,19 @@ export function createFakeApi({
         'moveDeliveryStatus',
         () => {
           const user = signedInUser(device.authId()!);
-          const found = requestAt(id).record;
+          const { v, record: found } = requestAt(id);
           const own =
             user.person === found.driver.id &&
             (can(user, 'deliveries.canDeliver') || can(user, 'deliveries.canEdit'));
-          if (!own) mustPress({ press: 'move', kind: 'request', to: request.status });
+          if (!own) {
+            const press = { press: 'move', kind: 'request', to: request.status } as const;
+            mustPress(press);
+            // the order's steps the move passes, asked of who is not the note's driver
+            if (user.person !== found.driver.id && v === request.version) {
+              const { id: of } = found.order;
+              mustPress(press, orderAt(dayOfOrder(of), of).record, found);
+            }
+          }
           const list = dayAt(madeOn(id)!);
           const moved = moveStatus('request', id, request);
           if (moved === 'moved') return metIn(list, id);

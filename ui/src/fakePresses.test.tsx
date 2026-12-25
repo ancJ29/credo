@@ -371,6 +371,29 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     expect(prepared.record.status).toBe('prepared');
   });
 
+  it('asks who moves a note forward, not its driver, the order’s steps the move passes', async () => {
+    const s = shop();
+    await s.flow(DEMO_WAREHOUSE);
+    const note = async () => {
+      await s.limit({});
+      s.as(ROOT);
+      return noteOf(s);
+    };
+    const pick = async (of: Awaited<ReturnType<typeof note>>, as: string) => {
+      s.as(as);
+      return status(s.api.moveDeliveryStatus(of.record.id, { version: of.v, status: 'picked-up' }));
+    };
+
+    const first = await note();
+    await s.limit({ 'order/prepared': list() });
+    expect(await pick(first, HOLDER)).toBe(403);
+    expect(await pick(first, handleOf('EMP-0005'))).toBe('answered');
+
+    const second = await note();
+    await s.limit({ 'order/prepared': list({ people: [person('EMP-0001').id] }) });
+    expect(await pick(second, HOLDER)).toBe('answered');
+  });
+
   it('asks no list of the driver’s own press', async () => {
     const s = shop();
     await s.flow(DEMO_OWN_STATUSES);

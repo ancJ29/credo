@@ -410,6 +410,47 @@ describe('who may press each step', () => {
     expect(moves.map(({ key }) => key)).toEqual([]);
   });
 
+  const note = (status: string) => ({ id: demoId(4), state: 'waiting', status });
+  const pick: Press = { press: 'move', kind: 'request', to: 'picked-up' };
+  const back: Press = { press: 'move', kind: 'request', to: 'waiting' };
+
+  it.each([
+    [
+      'forward, the landing step’s own list',
+      DEMO_WAREHOUSE,
+      pick,
+      'confirmed',
+      'waiting',
+      ['order/prepared', 'order/on-the-way'],
+    ],
+    [
+      'forward, landing on the give’s step',
+      givenFlow,
+      pick,
+      'confirmed',
+      'waiting',
+      ['order/prepared'],
+    ],
+    ['forward, the order already there', DEMO_WAREHOUSE, pick, 'on-the-way', 'waiting', []],
+    ['back', DEMO_WAREHOUSE, back, 'confirmed', 'picked-up', []],
+    ['with no rule', { ...DEMO_WAREHOUSE, rules: [] }, pick, 'confirmed', 'waiting', []],
+  ] satisfies [string, FlowConfig, Press, string, string, string[]][])(
+    'passes with a note’s move %s',
+    (_name, flow, press, from, noteAt, passed) => {
+      expect(stepsPassed(flow, press, at(from), note(noteAt))).toEqual(passed);
+    },
+  );
+
+  it('asks a note’s move the order’s passed steps of who may see the orders', () => {
+    const kept = { 'order/prepared': list({ people: [TU] }) };
+    const mayMoveNote = (permissions: PressWho['permissions']) =>
+      mayPress(kept, DEMO_WAREHOUSE, who({ permissions }), pick, at('confirmed'), note('waiting'));
+    expect(mayMoveNote({ ...rights, ...sees })).toBe(true);
+    expect(mayMoveNote({ ...rights, 'deliveries.canView': true })).toBe(false);
+    // with the note not told, nothing is passed
+    expect(stepsPassed(DEMO_WAREHOUSE, pick, at('confirmed'))).toEqual([]);
+  });
+
   it('leaves the order at its step on a give where no step is named for it, so passes none', () => {
     const order = { id: demoId(3), state: 'confirmed', request: null, lines: [] };
     const note = { id: demoId(4), state: 'waiting', order: { id: order.id } };

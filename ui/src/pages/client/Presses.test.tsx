@@ -396,4 +396,17 @@ describe('a step a company’s list limits, on the pages', () => {
     expect(button(words.orders.sendAgain)).toBeNull();
     expect(button(words.orders.outside)).toBeNull();
   });
+
+  it('says its own words to who moves a note over a step kept from them', async () => {
+    atWidth('wide');
+    const drawn = open(`/deliveries/${waiting.id}`, OFFICE, {
+      'order/prepared': list({ departments: [KHO.id] }),
+      'order/on-the-way': list({ departments: [KHO.id] }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Đã lấy hàng' }));
+
+    expect(await screen.findByText(words.orders.pressForbidden)).toBeTruthy();
+    expect(drawn.api.moveDeliveryStatus).toHaveBeenCalledOnce();
+  });
 });

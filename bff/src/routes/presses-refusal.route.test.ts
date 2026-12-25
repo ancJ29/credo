@@ -597,4 +597,55 @@ describe('A press on a step a company’s list limits', () => {
     });
     expect(stale.statusCode).toBe(409);
   });
+
+  it('asks who moves a note forward, not its driver, the order’s steps the move passes', async () => {
+    const t = shared;
+    const { w, records } = t;
+    const phone = await w.t.staff('DRV-5', { department: { 'deliveries.canDeliver': true } });
+    const sent = async () => {
+      await t.limit({});
+      await t.flow(DEMO_WAREHOUSE);
+      const doc = await alone(t);
+      const order = w.orderDoc(
+        await w.office.call.send('POST', orderRoutes.send(doc.record.id), w.sendBody(doc, phone)),
+      );
+      return { order, note: await w.requestDoc(order.record.request!.id) };
+    };
+    type Sent = Awaited<ReturnType<typeof sent>>;
+    const pick = (call: Call, { note }: Sent) =>
+      call.send('POST', deliveryRoutes.status(note.record.id), {
+        version: note.v,
+        status: 'picked-up',
+      });
+
+    const first = await sent();
+    await t.limit(PREPARED_LIMITED);
+    const before = await records();
+    expect((await pick(w.office.call, first)).statusCode).toBe(403);
+    expect(await records()).toEqual(before);
+    expect((await pick(phone.call, first)).statusCode).toBe(200);
+
+    const second = await sent();
+    await t.limit(PREPARED_LIMITED);
+    expect((await pick(w.t.rootCall, second)).statusCode).toBe(200);
+
+    const third = await sent();
+    await t.limit({ 'order/prepared': list({ people: [w.office.employee.id] }) });
+    expect((await pick(w.office.call, third)).statusCode).toBe(200);
+
+    // the landing step's own list is asked too
+    const fourth = await sent();
+    await t.limit({ 'order/on-the-way': list() });
+    expect((await pick(w.office.call, fourth)).statusCode).toBe(403);
+
+    // once the warehouse has prepared it, the office's move passes nothing
+    const fifth = await sent();
+    await t.limit({ 'order/prepared': list({ people: [t.named.employee.id] }) });
+    const prepared = await t.named.call.send('POST', orderRoutes.status(fifth.order.record.id), {
+      version: fifth.order.v,
+      status: 'prepared',
+    });
+    expect(prepared.statusCode, prepared.body).toBe(200);
+    expect((await pick(w.office.call, fifth)).statusCode).toBe(200);
+  }, 30_000);
 });
