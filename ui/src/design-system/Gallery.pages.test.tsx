@@ -369,10 +369,10 @@ describe('Gallery', () => {
       problem.getByRole('button', { name: words.settings.save }).hasAttribute('disabled'),
     ).toBe(true);
     // the problem at a step carries a press that opens it; the other problem carries none
-    expect(problem.queryByRole('button', { name: words.flow.edit.open })).toBeNull();
+    expect(problem.queryByRole('button', { name: words.person.edit })).toBeNull();
     const atStep = barIn('A problem at a step');
     expect(atStep.getByText(words.fields.invalidDate)).toBeDefined();
-    expect(atStep.getByRole('button', { name: words.flow.edit.open })).toBeDefined();
+    expect(atStep.getByRole('button', { name: words.person.edit })).toBeDefined();
   });
 
   it('the page header draws the person’s name and edit act', () => {
@@ -1960,12 +1960,11 @@ describe('Gallery', () => {
     const files = [
       ...new Set(named.map(({ name }) => fileOf(name, PARTS)!.split('/').pop())),
     ].sort();
-    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, FlowEditor, ProductStock, MadeDays and StepPeople
+    // the page base's three (PageShell, DetailColumns, FieldPair), the branding four, CopyAge, FlowView, ProductStock, MadeDays and StepPeople
     expect(files).toEqual([
       'BrandPreview.tsx',
       'CopyAge.tsx',
       'DetailCards.tsx',
-      'FlowEditor.tsx',
       'FlowView.tsx',
       'IconPreview.tsx',
       'IdentityFields.tsx',
@@ -1980,7 +1979,6 @@ describe('Gallery', () => {
       'CopyAge',
       'DetailColumns',
       'FieldPair',
-      'FlowEditor',
       'FlowView',
       'IconPreview',
       'IdentityFields',

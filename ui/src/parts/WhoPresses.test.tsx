@@ -8,6 +8,7 @@ import { atWidth, hideByWidthNow } from '../../tests/width';
 import { type Api, ApiError } from '../api';
 import type { DeviceStore } from '../device';
 import { DICTIONARIES } from '../i18n';
+import { runsAs } from '../../tests/bare';
 
 const words = DICTIONARIES.vi;
 const who = words.flow.who;
@@ -54,12 +55,13 @@ describe('Who may press, on the statuses page', () => {
     atWidth('wide');
     open();
 
-    // credo's own path: the orders' seven steps, the note's waiting and cancelled; its delivered is the driver's alone
+    // credo's own path: the order's own steps and ends and the note's left and cancelled; the give's line names its
+    // press, and the note's delivered is the driver's alone
     expect(await lines(who.everybody)).toHaveLength(7);
     await bare(who.everybody);
     expect(await lines(who.driverOnly)).toHaveLength(1);
-    // the line names the driver alone, so no second line says they may always press
-    expect(screen.queryByText(who.driver)).toBeNull();
+    // "Gửi hàng" is the driver's too; the report of a delivery says the driver alone already, so no second line
+    expect(screen.getAllByText(who.driver)).toHaveLength(1);
     expect(screen.queryByText(who.alsoGives)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -187,8 +189,8 @@ describe('Who may press, on the statuses page', () => {
       override: limited({ 'request/waiting': list({ departments: [KHO.id] }) }),
     });
 
-    const [line, ...more] = await lines(KHO.name);
-    expect(more).toHaveLength(0);
+    const line = await screen.findByRole('button', { name: named(words.orders.confirm, KHO.name) });
+    expect(screen.getAllByRole('button', { name: new RegExp(`: ${KHO.name}$`) })).toHaveLength(1);
     // the company confirms first, so no press both confirms and gives
     expect(screen.queryByText(who.alsoGives)).toBeNull();
     await user.click(line);
@@ -211,31 +213,24 @@ describe('Who may press, on the statuses page', () => {
   it('draws no line on a step a rule alone reaches: no press reaches it', async () => {
     atWidth('wide');
     open({
-      override: (spied, original) => {
-        spied.getFlowSetup.mockImplementation(async () => {
-          const doc = await original.getFlowSetup();
-          return {
-            ...doc,
-            flow: {
-              kinds: {
-                ...doc.flow.kinds,
-                request: {
-                  statuses: [{ key: 'ghost', stage: 'waiting', word: { vi: 'Ma', en: 'Ghost' } }],
-                  moves: [],
-                },
-              },
-              rules: [
-                ...doc.flow.rules,
-                {
-                  key: 'ghost',
-                  when: { kind: 'order', status: 'confirmed' },
-                  then: { link: 'request', status: 'ghost' },
-                },
-              ],
+      override: () =>
+        runsAs((flow) => ({
+          kinds: {
+            ...flow.kinds,
+            request: {
+              statuses: [{ key: 'ghost', stage: 'waiting', word: { vi: 'Ma', en: 'Ghost' } }],
+              moves: [],
             },
-          };
-        });
-      },
+          },
+          rules: [
+            ...flow.rules,
+            {
+              key: 'ghost',
+              when: { kind: 'order', status: 'confirmed' },
+              then: { link: 'request', status: 'ghost' },
+            },
+          ],
+        })),
     });
 
     const notes = await screen.findByRole('list', { name: words.flow.kind.request });

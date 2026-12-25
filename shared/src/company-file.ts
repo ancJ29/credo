@@ -1,9 +1,7 @@
 import { type SettingsShown, type TenantConfig } from './config';
 import { sameValue } from './equal';
 import { type CustomField, type StaffSwitches } from './fields';
-import { checkFlow, type FlowConfig } from './flow-config';
-import { FLOW_KINDS } from './kinds';
-import { DEFAULT_FLOW } from './orders-flow';
+import { DEFAULT_LINE, flowOfLine, type Line } from './line';
 import {
   type FilePresses,
   mergeStaff,
@@ -29,18 +27,13 @@ export type CompanyFile = {
   customerFields?: CustomField[];
   productFields?: CustomField[];
   /** Absent where the file holds credo's default, which the company then stays on. */
-  flow?: FlowConfig;
+  line?: Line;
   presses?: FilePresses;
 };
 
 export type CompanyFileRead =
   | { kind: 'read'; company: CompanyFile }
   | { kind: 'refused'; problems: (SettingsFileProblem | { kind: 'tooBig' })[] };
-
-const isDefault = (flow: FlowConfig) => {
-  const checked = checkFlow(FLOW_KINDS, DEFAULT_FLOW);
-  return 'flow' in checked && sameValue(checked.flow, flow);
-};
 
 /** A settings file read for a company that is yet to be made, by the page that adds it and by the back end
  * alike: what the company takes from it, or everything that keeps it out. */
@@ -62,10 +55,10 @@ export function readCompanyFile(text: string): CompanyFileRead {
   const problems = pressesProblems(parts.presses, {
     stored: {},
     departments: setup.departments,
-    flow: parts.flow ?? DEFAULT_FLOW,
+    flow: flowOfLine(parts.line ?? DEFAULT_LINE),
   });
   if (problems.length > 0) return { kind: 'refused', problems };
-  const { shown, signInMethods, staffSwitches, customerFields, productFields, flow, presses } =
+  const { shown, signInMethods, staffSwitches, customerFields, productFields, line, presses } =
     parts;
   return {
     kind: 'read',
@@ -77,7 +70,7 @@ export function readCompanyFile(text: string): CompanyFileRead {
       ...(staffSwitches ? { staffSwitches } : {}),
       ...(customerFields ? { customerFields } : {}),
       ...(productFields ? { productFields } : {}),
-      ...(flow && !isDefault(flow) ? { flow } : {}),
+      ...(line && !sameValue(line, DEFAULT_LINE) ? { line } : {}),
       ...(presses ? { presses } : {}),
     },
   };

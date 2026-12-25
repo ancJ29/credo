@@ -145,11 +145,9 @@ describe('the kinds of company a seed fills', () => {
           id: demoId(at + 1),
           colourSlot: at + 1,
         }));
-        const { config, presses, missing } = demoSteps(kind.flow, departments);
+        const { config, line, presses, missing } = demoSteps(kind.flow, departments);
         expect(missing).toEqual([]);
-        expect(saveClientFlowRequestSchema.safeParse({ flow: config, version: null }).success).toBe(
-          true,
-        );
+        expect(saveClientFlowRequestSchema.safeParse({ line, version: null }).success).toBe(true);
         expect(savePressesRequestSchema.safeParse({ presses, version: null }).success).toBe(true);
         const steps = stepsOf(config);
         for (const [step, department] of Object.entries(kind.flow.presses)) {
@@ -170,10 +168,11 @@ describe('the kinds of company a seed fills', () => {
 
   it('names the departments a company does not hold, and gives their steps no list and no hue', () => {
     const flow = demoKindOf('hardware')!.flow!;
-    const { config, presses, missing } = demoSteps(flow, []);
+    const { config, line, presses, missing } = demoSteps(flow, []);
     expect(missing).toEqual(['Kho', 'Kinh doanh', 'Giao hàng']);
     expect(presses).toEqual({});
     expect(config).toEqual(flow.config);
+    expect(line).toEqual(flow.line);
   });
 
   it('the demo keeps credo’s own steps, and its departments and people are today’s', () => {

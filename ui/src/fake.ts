@@ -268,9 +268,10 @@ import {
   nameStaffRequestSchema,
   notNamed,
   type CopyMoved,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
+  flowOfLine,
+  type Line,
   FLOW_KINDS,
-  type FlowConfig,
   type FlowMoved,
   type FlowPress,
   type FlowRecord,
@@ -315,7 +316,7 @@ import {
   DEMO_DELIVERY_PHOTOS,
   DEMO_DRIVER_QR_SECRET,
   DEMO_ORDERS,
-  ownFlowOf,
+  companyLineOf,
   DEMO_PRESSES,
   DEMO_TURNS,
   DEMO_PRODUCTS,
@@ -506,7 +507,7 @@ type Options = {
    * asked where to send it and never sent, so its address leads nowhere. */
   photoLost?: boolean;
   /** The company's statuses and rules for orders and deliveries: the default where none is given. */
-  flow?: FlowConfig;
+  line?: Line;
   /** Who presses each step: none where none is given. */
   presses?: Presses;
   /** A company that chose prices optional: `off` keeps the data set's prices, `some` leaves the first product its price and no other,
@@ -616,7 +617,7 @@ export function createFakeApi({
   firstSetup: firstSetupAsked,
   noQr = false,
   photoLost = false,
-  flow = DEFAULT_FLOW,
+  line = DEFAULT_LINE,
   presses,
   prices: pricesAsked,
   stock: stockAsked,
@@ -759,10 +760,12 @@ export function createFakeApi({
   };
   /** A company's statuses and rules and their tag: the operator's save as the tab keeps it (a value that
    * does not read is dropped), else the config the fake was made with, with no tag. */
-  const flowOf = (code: string): ClientFlowReply => {
+  const heldLine = (code: string): ClientFlowReply => {
     const kept = clientFlowReplySchema.safeParse(jsonOf(storage.getItem(`${FLOW_KEY}.${code}`)));
-    return kept.success && kept.data.version !== null ? kept.data : { flow, version: null };
+    return kept.success && kept.data.version !== null ? kept.data : { line, version: null };
   };
+  /** The config the engine runs for a company's line. */
+  const flowOf = (code: string) => flowOfLine(heldLine(code).line);
   /** Who presses each step and their tag: the root's save as the tab keeps it, else what the fake was made
    * with, with no tag. */
   const pressesOf = (code: string): PressesDoc => {
@@ -778,8 +781,8 @@ export function createFakeApi({
   };
   /** Whether the demo company runs a config of its own: one the operator saved, or the fake was made with. */
   const flowSaved = () => {
-    const now = flowOf(DEMO_CODE);
-    return now.version !== null || now.flow !== DEFAULT_FLOW;
+    const now = heldLine(DEMO_CODE);
+    return now.version !== null || now.line !== DEFAULT_LINE;
   };
   /** The groups the demo company's own app is shown: those the operator saved, none before. */
   const shownNow = () => {
@@ -919,7 +922,7 @@ export function createFakeApi({
   /** The company's stock figures, one record a product the orders or a count named, and the changes that moved them, oldest first. A company with a
    * table of goods starts with its first three products counted, ten in the warehouse of each. */
   const stock = wholeList<Stock>(
-    flow.kinds.order?.goods
+    flowOfLine(line).kinds.order?.goods
       ? seededProducts.slice(0, 3).map((one) => ({ id: one.id, hand: 10_000, held: 0 }))
       : [],
   );
@@ -954,7 +957,7 @@ export function createFakeApi({
               customers: structuredClone(listFields.customers),
               products: structuredClone(listFields.products),
               // a company that set nothing is sent none, and the page reads the default
-              ...(flowSaved() ? { flow: structuredClone(flowOf(DEMO_CODE).flow) } : {}),
+              ...(flowSaved() ? { line: structuredClone(heldLine(DEMO_CODE).line) } : {}),
               ...listsSent(),
             },
           },
@@ -1274,7 +1277,7 @@ export function createFakeApi({
     const parts = [
       [SHOWN_KEY, { shown: { ...shownOf(code).shown, ...file.shown } }],
       [SWITCHES_KEY, file.staffSwitches && { switches: file.staffSwitches }],
-      [FLOW_KEY, file.flow && { flow: file.flow }],
+      [FLOW_KEY, file.line && { line: file.line }],
       [
         PRESSES_KEY,
         file.presses && {
@@ -1410,7 +1413,7 @@ export function createFakeApi({
     // the owner is let by every list; the report of a delivery with none is nobody's, the owner's neither
     if (isRoot() && press.press !== 'delivered') return;
     const held = pressesOf(DEMO_CODE).presses;
-    if (!mayPress(held, flowOf(DEMO_CODE).flow, pressingNow(), press, at, note)) {
+    if (!mayPress(held, flowOf(DEMO_CODE), pressingNow(), press, at, note)) {
       throw new ApiError(403);
     }
   };
@@ -1534,7 +1537,7 @@ export function createFakeApi({
       }
     }
     // the statuses' goods table rests while the company keeps no stock, as the server's `readFlow` gives it
-    const stored = flowOf(DEMO_CODE).flow;
+    const stored = flowOf(DEMO_CODE);
     const out = run(FLOW_KINDS, stockOn(config) ? stored : withoutGoods(stored), world, presses);
     if ('refused' in out) throw new ApiError(409, true, null, `flow:${out.refused.reason}`);
     // what the goods did to the figures, in the same act: the server's own folding, filed under the person who pressed
@@ -1801,10 +1804,8 @@ export function createFakeApi({
     };
     const made = withToCollect(whole, (whole.total ?? 0) - free);
     // the status the order stands at as it is given, which a part delivered brings it back to
-    const from = confirming
-      ? 'confirmed'
-      : statusOf(FLOW_KINDS, flowOf(DEMO_CODE).flow, 'order', found);
-    const givenStatus = givenAt(flowOf(DEMO_CODE).flow);
+    const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, flowOf(DEMO_CODE), 'order', found);
+    const givenStatus = givenAt(flowOf(DEMO_CODE));
     const link = {
       id: made.id,
       number: made.number,
@@ -1900,7 +1901,7 @@ export function createFakeApi({
     | 'standing'
     | 'moved'
     | { docs: Map<string, { v: string; record: unknown; copy: CopyMoved }> } => {
-    const config = flowOf(DEMO_CODE).flow;
+    const config = flowOf(DEMO_CODE);
     const found = kind === 'order' ? orderAt(dayOfOrder(id), id) : requestAt(id);
     const { record } = found;
     if (found.v !== version) {
@@ -2904,7 +2905,7 @@ export function createFakeApi({
         () => setClientDocumentSetup(code, kind, next, readAt),
         (): SaveDocumentSetupResult => ({ kind: 'conflict' }),
       ),
-    getFlowSetup: () => call('getFlowSetup', () => structuredClone(flowOf(DEMO_CODE))),
+    getFlowSetup: () => call('getFlowSetup', () => structuredClone(heldLine(DEMO_CODE))),
 
     getStaffSwitches: (code) =>
       call('getStaffSwitches', () => {
@@ -2984,7 +2985,7 @@ export function createFakeApi({
       call('getFlow', () => {
         if (!device.operatorAuthId()) throw signedOut();
         if (!clients.has(code)) throw notFound();
-        return structuredClone(flowOf(code));
+        return structuredClone(heldLine(code));
       }),
 
     setFlow: (code, request) =>
@@ -2995,15 +2996,15 @@ export function createFakeApi({
           if (!clients.has(code)) throw notFound();
           const parsed = saveClientFlowRequestSchema.safeParse(request);
           if (!parsed.success) throw new ApiError(400, true);
-          const now = flowOf(code);
+          const now = heldLine(code);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const doc = { flow: parsed.data.flow, version: newVersion() };
+          const doc = { line: parsed.data.line, version: newVersion() };
           storage.setItem(`${FLOW_KEY}.${code}`, JSON.stringify(doc));
           // the company's pages read the config in a copy that this save sends again
           if (code === DEMO_CODE) listFields.version = newVersion();
           return { kind: 'saved', doc };
         },
-        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(code) }),
+        (): SaveFlowResult => ({ kind: 'conflict', current: heldLine(code) }),
       ),
 
     getClientPresses: (code) =>
@@ -3025,7 +3026,7 @@ export function createFakeApi({
           if (parsed.data.version !== now.version) {
             return { kind: 'conflict', current: clientPressesOf(code) };
           }
-          const steps = stepsOf(flowOf(code).flow);
+          const steps = stepsOf(flowOf(code));
           const unknown = (step: string) => !steps.has(step) && !Object.hasOwn(now.presses, step);
           if (Object.keys(parsed.data.presses).some(unknown)) throw new ApiError(400, true);
           const doc = {
@@ -3184,7 +3185,7 @@ export function createFakeApi({
           if (!parsed.success) throw new ApiError(400, true);
           const now = pressesOf(DEMO_CODE);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const steps = stepsOf(flowOf(DEMO_CODE).flow);
+          const steps = stepsOf(flowOf(DEMO_CODE));
           const unknown = Object.keys(parsed.data.presses).some(
             (step) => !steps.has(step) && !Object.hasOwn(now.presses, step),
           );
@@ -3207,16 +3208,16 @@ export function createFakeApi({
           if (!settingsShownOf(shownNow()).flow) throw new ApiError(403);
           const parsed = saveClientFlowRequestSchema.safeParse(request);
           if (!parsed.success) throw new ApiError(400, true);
-          const now = flowOf(DEMO_CODE);
+          const now = heldLine(DEMO_CODE);
           if (parsed.data.version !== now.version) return { kind: 'conflict', current: now };
-          const doc = { flow: parsed.data.flow, version: newVersion() };
+          const doc = { line: parsed.data.line, version: newVersion() };
           storage.setItem(`${FLOW_KEY}.${DEMO_CODE}`, JSON.stringify(doc));
           // the company's pages read the config in a copy that this save sends again
           listFields.version = newVersion();
-          enter('flow.setup', null, now.flow, doc.flow);
+          enter('flow.setup', null, now.line, doc.line);
           return { kind: 'saved', doc };
         },
-        (): SaveFlowResult => ({ kind: 'conflict', current: flowOf(DEMO_CODE) }),
+        (): SaveFlowResult => ({ kind: 'conflict', current: heldLine(DEMO_CODE) }),
       ),
 
     getClientStaffSetup: (code) =>
@@ -4411,7 +4412,7 @@ export function createFakeApi({
           if (!mayGoOutside(found.record)) return metIn(list, id);
           const { dropped: _dropped, ...rest } = found.record;
           const next: Order = { ...rest, outside: request.outside };
-          const sentAt = outsideSentAt(flowOf(DEMO_CODE).flow);
+          const sentAt = outsideSentAt(flowOf(DEMO_CODE));
           const { docs, moved, passed } = flowing(
             [
               request.outside.how === 'counter'
@@ -5152,7 +5153,7 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       firstSetup: firstSetupOf(params.get('first-setup')),
       photoLost: params.has('photo-lost'),
       // the second company: its own statuses and the rule between an order and its delivery
-      ...(params.has('own-statuses') ? { flow: ownFlowOf(params.get('own-statuses')) } : {}),
+      ...(params.has('own-statuses') ? { line: companyLineOf(params.get('own-statuses')) } : {}),
       // a company that limits who presses some steps
       ...(params.has('presses')
         ? { presses: DEMO_PRESSES }

@@ -3,12 +3,12 @@ import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_WALK_PROOF } from '@cred
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp, type Spied } from '../../../tests/open';
+import { openApp } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
-import type { Api } from '../../api';
 import { flowTone } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
+import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -63,14 +63,8 @@ const coloured: FlowConfig = {
 /** The company's flow as the copy gives it, changed by `change`. */
 const flowIs =
   (change: (flow: FlowConfig) => FlowConfig = () => coloured) =>
-  (spied: Spied, original: Api) => {
-    spied.listFieldsCopy.mockImplementation(async (version) => {
-      const read = await original.listFieldsCopy(version);
-      return read.changed
-        ? { ...read, data: { ...read.data, flow: change(read.data.flow ?? DEFAULT_FLOW) } }
-        : read;
-    });
-  };
+  () =>
+    runsAs(change);
 const picture = () => {
   const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
   return new File([bytes], 'photo.png', { type: 'image/png' });
@@ -98,7 +92,7 @@ describe('credo’s own presses wear the colour the company gave their button', 
       as: LAN,
       language: 'vi',
       override: (spied, original) => {
-        flowIs()(spied, original);
+        flowIs()();
         changeOrders(spied, original, (doc) => ({
           ...doc,
           record: { ...doc.record, confirmedOn: DEMO_TODAY, dropped: undefined },

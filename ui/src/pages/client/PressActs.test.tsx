@@ -3,11 +3,11 @@ import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_WALK_PROOF } from '@cred
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp, type Spied } from '../../../tests/open';
+import { openApp } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
-import type { Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.vi;
 /** The give window's title is read with the order under it, so its name is read by its start. */
@@ -64,14 +64,8 @@ const acts: FlowConfig = {
 /** The company's flow as the copy gives it, changed by `change`. */
 const flowIs =
   (change: (flow: FlowConfig) => FlowConfig = () => acts) =>
-  (spied: Spied, original: Api) => {
-    spied.listFieldsCopy.mockImplementation(async (version) => {
-      const read = await original.listFieldsCopy(version);
-      return read.changed
-        ? { ...read, data: { ...read.data, flow: change(read.data.flow ?? DEFAULT_FLOW) } }
-        : read;
-    });
-  };
+  () =>
+    runsAs(change);
 const picture = () => {
   const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
   return new File([bytes], 'photo.png', { type: 'image/png' });
@@ -99,7 +93,7 @@ describe('credo’s own presses read the act the company named', () => {
       as: LAN,
       language: 'vi',
       override: (spied, original) => {
-        flowIs()(spied, original);
+        flowIs()();
         // confirmed on a day, and never given to a driver
         changeOrders(spied, original, (doc) => ({
           ...doc,
@@ -141,7 +135,7 @@ describe('credo’s own presses read the act the company named', () => {
         as: LAN,
         language: 'vi',
         override: (spied, original) => {
-          flowIs(landing(act))(spied, original);
+          flowIs(landing(act))();
           changeOrders(spied, original, (doc) => ({
             ...doc,
             record: { ...doc.record, confirmedOn: DEMO_TODAY, dropped: undefined },
@@ -179,8 +173,8 @@ describe('credo’s own presses read the act the company named', () => {
     const drawn = openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      override: (spied, original) => {
-        flowIs()(spied, original);
+      override: (spied) => {
+        flowIs()();
         spied.orderHistory.mockResolvedValue({
           lines: [
             { id: 'c1', action: 'order.cancel', at: `${DEMO_TODAY}T09:00:00.000Z`, by: 'Tuấn' },

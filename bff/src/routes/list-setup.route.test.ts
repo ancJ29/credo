@@ -18,7 +18,6 @@ import { startingConfig } from '../records/clients';
 import { partOf, putPart } from '../../tests/settings';
 import { staffTenant } from '../../tests/staff';
 import { DEMO_OWN_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -254,10 +253,10 @@ describe('Everybody who signs in gets the definitions as the copy `list-fields`'
       if (!copy.changed) throw new Error('a copy held at no version is sent');
       return copy;
     };
-    expect((await read()).data).not.toHaveProperty('flow');
-    await putPart(t.client, t.id, 'flow', flowOfLine(DEMO_OWN_LINE));
+    expect((await read()).data).not.toHaveProperty('line');
+    await putPart(t.client, t.id, 'line', DEMO_OWN_LINE);
     const after = await read();
-    expect(after.data.flow).toEqual(flowOfLine(DEMO_OWN_LINE));
+    expect(after.data.line).toEqual(DEMO_OWN_LINE);
   });
 });
 

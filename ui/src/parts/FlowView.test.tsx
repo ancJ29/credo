@@ -1,3 +1,4 @@
+import { DEFAULT_LINE, flowOfLine } from '@credo/shared';
 import {
   BARE_FLOW,
   DEFAULT_FLOW,
@@ -172,7 +173,7 @@ describe('FlowView', () => {
   });
 
   it('flow-ux#1: says a company that set nothing uses credo’s default, and draws each kind as numbered steps, the first end last and the other an exit', () => {
-    draw(<FlowView config={DEFAULT_FLOW} />, 'vi');
+    draw(<FlowView config={flowOfLine(DEFAULT_LINE)} />, 'vi');
 
     expect(screen.getByText(flow.default)).toBeTruthy();
     const orders = within(pathOf('order')).getAllByRole('listitem');

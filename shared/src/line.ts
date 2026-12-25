@@ -55,8 +55,9 @@ export type Line = z.infer<typeof lineSchema>;
 export type LineProblem = 'shape' | 'key' | 'hold' | 'out';
 export type LineChecked = { line: Line } | { problem: LineProblem; at: string };
 
-/** What a line read by its shape still says wrong, or none. */
-function lineProblem({
+/** What a line read by its shape still says wrong, or none: what is stored (read by `storedOf`, which keeps a
+ * field this version does not know) is judged by this, never by the strict shape a request is read by. */
+export function lineProblem({
   steps,
   left,
   stock,
@@ -77,6 +78,12 @@ export function checkLine(input: unknown): LineChecked {
   const wrong = lineProblem(parsed.data);
   return wrong ?? { line: parsed.data };
 }
+
+/** A line as a request sends it: one the four checks pass. */
+export const runnableLineSchema = lineSchema.superRefine((line, ctx) => {
+  const wrong = lineProblem(line);
+  if (wrong) ctx.addIssue({ code: 'custom', message: `${wrong.problem} at ${wrong.at}` });
+});
 
 const status = (key: string, stage: string, look: Look | undefined) => {
   if (look === undefined) return [];

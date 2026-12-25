@@ -24,19 +24,8 @@ import { flowKindIcon } from '../nav';
 import { useMatches } from '../useMatches';
 import classes from './FlowPath.module.css';
 
-/** What the editor puts into the places the path leaves open: under the card's head, the end of a step's line (the pencil), the panel that opens under it, and what stands between it and the next step (the "+"). The path draws no more or less for it. */
-export type PathFill = {
-  /** Under the card's head, over the steps (the goods tick). */
-  head?: ReactNode;
-  aside: (step: FlowStep) => ReactNode;
-  /** The colour picker, drawn beside the button's preview at the end of a step's line. */
-  picker?: (step: FlowStep) => ReactNode;
-  panel: (step: FlowStep) => ReactNode;
-  after: (step: FlowStep) => ReactNode;
-};
-
 /** The colour a step is drawn in: the status's own, else its stage's own name, else the slate of a status the records have no stage colour for. */
-export const stepColour = (
+const stepColour = (
   kinds: FlowKinds,
   config: FlowConfig,
   kind: string,
@@ -56,20 +45,17 @@ function KindIcon({ kind }: { kind: string }) {
 }
 
 /**
- * A kind drawn as a path, the same while it is read and while it is edited: the kind's icon and name, its steps
- * numbered from 1 with, at each, how a record gets there, what reaching it does to the other kind and where the
- * goods are, its exits under a dashed line, and at the foot the stage whose steps may be pressed to each other.
- * The editor fills the places this leaves open (`fill`). It knows no kind, status or company by name: it reads
- * the kinds the engine is told of and the config it is given; `name` is a status's word where the caller holds
- * a draft's (a step not named yet), and `keys` shows each key beside its word, for the one who writes the file.
+ * A kind drawn as a path: the kind's icon and name, its steps numbered from 1 with, at each, how a record gets
+ * there, what reaching it does to the other kind and where the goods are, its exits under a dashed line, and at
+ * the foot the stage whose steps may be pressed to each other. It knows no kind, status or company by name: it
+ * reads the kinds the engine is told of and the config it is given, and `keys` shows each key beside its word,
+ * for the one who writes the file.
  */
 export function FlowPath({
   kind,
   config,
   kinds = FLOW_KINDS,
   keys,
-  name,
-  fill,
   tabbed = false,
   under,
 }: {
@@ -78,8 +64,6 @@ export function FlowPath({
   /** The kinds the engine is told of: the app's own, a test's toy ones. */
   kinds?: FlowKinds;
   keys?: boolean;
-  name?: (kind: string, key: string) => string;
-  fill?: PathFill;
   /** On a phone under the tab that already names the kind: the card draws no heading of its own. */
   tabbed?: boolean;
   /** A line of the page's own under what a step says (who may press it); none draws the step as without it. */
@@ -92,7 +76,7 @@ export function FlowPath({
   const icons = useIconSizes();
   const { steps, exits, free } = flowPath(kinds, config, kind);
   const nameIn = (of: string, key: string) =>
-    name?.(of, key) ?? statusWord(config, of, key, language) ?? stateWord(key);
+    statusWord(config, of, key, language) ?? stateWord(key);
   const ofWord = (of: string) => t(`flow.of.${of}`, { defaultValue: of });
   // a free stage holds two steps or more
   const list = (items: string[]) =>
@@ -263,19 +247,17 @@ export function FlowPath({
 
   // said where a stage has a way missing and the step leads nowhere; where it leads somewhere, `to`'s marks say it
   const nowhere = (step: FlowStep) =>
-    fill !== undefined || step.goes === null || targets(step).length > 0 ? null : (
+    step.goes === null || targets(step).length > 0 ? null : (
       <Text {...TYPE.caption}>{t('flow.path.goesNone')}</Text>
     );
 
   const one = (step: FlowStep, last: boolean, apart = false) => {
-    const panel = fill?.panel(step) ?? null;
-    const after = fill?.after(step) ?? null;
     const exit = step.number === null;
     return (
       <Fragment key={step.key}>
         <li
           className={apart ? `${classes.item} ${classes.exits}` : classes.item}
-          data-last={last && after === null ? 'true' : undefined}
+          data-last={last ? 'true' : undefined}
         >
           <span className={classes.dot}>
             <Swatch
@@ -289,7 +271,7 @@ export function FlowPath({
             </Swatch>
           </span>
           <div className={classes.step}>
-            <div className={panel === null ? undefined : classes.open}>
+            <div>
               <div className={classes.line}>
                 <StatusBadge
                   status={stageOf(kinds, config, kind, step.key) as Status}
@@ -307,26 +289,16 @@ export function FlowPath({
                     {t(`flow.goods.${step.goods}`, { defaultValue: step.goods })}
                   </Text>
                 )}
-                <span className={classes.aside}>
-                  {preview(step)}
-                  {fill?.picker?.(step)}
-                  {fill?.aside(step)}
-                </span>
+                <span className={classes.aside}>{preview(step)}</span>
               </div>
               {how(step)}
               {to(step)}
               {does(step)}
               {nowhere(step)}
               {under?.(kind, step)}
-              {panel}
             </div>
           </div>
         </li>
-        {after !== null && (
-          <li className={classes.item} data-add="true">
-            <span className={classes.dot}>{after}</span>
-          </li>
-        )}
       </Fragment>
     );
   };
@@ -339,22 +311,20 @@ export function FlowPath({
       fold={tabbed || undefined}
       bare={tabbed}
     >
-      {fill?.head}
       <ol className={classes.path} aria-label={t(`flow.kind.${kind}`, { defaultValue: kind })}>
         {steps.map((step, at) => one(step, at === steps.length - 1))}
         {exits.map((step, at) => one(step, true, at === 0))}
       </ol>
-      {fill === undefined && config.kinds[kind]?.confirmFirst === true && (
+      {config.kinds[kind]?.confirmFirst === true && (
         <Text {...TYPE.caption} className={classes.foot}>
           {t('flow.confirmFirst')}
         </Text>
       )}
-      {fill === undefined &&
-        free.map((numbers) => (
-          <Text key={numbers.join()} {...TYPE.caption} className={classes.foot}>
-            {t('flow.path.free', { steps: list(numbers.map(String)) })}
-          </Text>
-        ))}
+      {free.map((numbers) => (
+        <Text key={numbers.join()} {...TYPE.caption} className={classes.foot}>
+          {t('flow.path.free', { steps: list(numbers.map(String)) })}
+        </Text>
+      ))}
     </SectionCard>
   );
 }

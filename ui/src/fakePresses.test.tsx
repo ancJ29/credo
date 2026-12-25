@@ -1,6 +1,6 @@
 import {
-  DEFAULT_FLOW,
-  type FlowConfig,
+  DEFAULT_LINE,
+  type Line,
   newFiledId,
   type OrderDoc,
   type PressList,
@@ -21,7 +21,6 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
 import { createFakeApi, fakeParts, parseCue } from './fake';
 import { DEMO_OWN_LINE, DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 const person = (code: string) => DEMO_EMPLOYEES.find((one) => one.code === code)!;
 const handleOf = (code: string) => `fake.session.${person(code).id}`;
@@ -63,10 +62,10 @@ function shop() {
     storage,
   });
   const as = (handle: string) => (held = handle);
-  const flow = async (config: FlowConfig) => {
+  const flow = async (config: Line) => {
     as(ROOT);
     const { version } = await api.getFlowSetup();
-    await api.saveFlowSetup({ flow: config, version });
+    await api.saveFlowSetup({ line: config, version });
   };
   const limit = async (presses: Presses) => {
     as(ROOT);
@@ -116,19 +115,19 @@ const noteOf = async (s: Shop) => {
 };
 
 /** The warehouse's company where a give takes the order to a step of its own. */
-const GIVEN_ORDER = flowOfLine({
+const GIVEN_ORDER: Line = {
   ...DEMO_WAREHOUSE_LINE,
   given: {
     ...DEMO_WAREHOUSE_LINE.given,
     order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } },
   },
-});
+};
 const CARRIER = { how: 'carrier', carrier: 'GHN' } as const;
 
-const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
+const ROWS: [string, Line, string[], (s: Shop) => Promise<Press>][] = [
   [
     'a confirm with no driver',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['order/confirmed'],
     async (s) => {
       const doc = await draft(s);
@@ -137,7 +136,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a confirm with a driver and a day',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['order/confirmed', 'request/waiting'],
     async (s) => {
       const doc = await draft(s);
@@ -146,7 +145,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'the give',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['request/waiting'],
     async (s) => {
       const doc = await alone(s);
@@ -155,7 +154,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a move',
-    flowOfLine(DEMO_WAREHOUSE_LINE),
+    DEMO_WAREHOUSE_LINE,
     ['order/prepared'],
     async (s) => {
       const doc = await alone(s);
@@ -164,7 +163,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'back to draft',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['order/draft'],
     async (s) => {
       const doc = await alone(s);
@@ -173,7 +172,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a cancel',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['order/cancelled'],
     async (s) => {
       const doc = await draft(s);
@@ -182,7 +181,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'the counter',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['order/fulfilled'],
     async (s) => {
       const doc = await alone(s);
@@ -192,8 +191,8 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a carrier',
-    DEFAULT_FLOW,
-    ['order/shipped'],
+    DEFAULT_LINE,
+    ['request/left'],
     async (s) => {
       const doc = await alone(s);
       return () => s.api.sendOrderOutside(doc.record.id, { version: doc.v, outside: CARRIER });
@@ -201,7 +200,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a carrier’s delivery',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['order/fulfilled'],
     async (s) => {
       const doc = await alone(s);
@@ -213,7 +212,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'the office’s delivery',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['request/delivered'],
     async (s) => {
       const doc = await given(s);
@@ -222,7 +221,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a note cancelled',
-    DEFAULT_FLOW,
+    DEFAULT_LINE,
     ['request/cancelled'],
     async (s) => {
       const note = await noteOf(s);
@@ -231,7 +230,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a note’s move',
-    flowOfLine(DEMO_OWN_LINE),
+    DEMO_OWN_LINE,
     ['request/left'],
     async (s) => {
       const note = await noteOf(s);
@@ -286,16 +285,16 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     30_000,
   );
 
-  const JUMPS: [string, FlowConfig, (s: Shop, doc: OrderDoc) => Promise<unknown>][] = [
+  const JUMPS: [string, Line, (s: Shop, doc: OrderDoc) => Promise<unknown>][] = [
     [
       'the counter',
-      flowOfLine(DEMO_WAREHOUSE_LINE),
+      DEMO_WAREHOUSE_LINE,
       (s, doc) =>
         s.api.sendOrderOutside(doc.record.id, { version: doc.v, outside: { how: 'counter' } }),
     ],
     [
       'a carrier',
-      flowOfLine(DEMO_WAREHOUSE_LINE),
+      DEMO_WAREHOUSE_LINE,
       (s, doc) => s.api.sendOrderOutside(doc.record.id, { version: doc.v, outside: CARRIER }),
     ],
     [
@@ -335,7 +334,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('lets a give that leaves the order at its step, and the step is still pressed while the note waits', async () => {
     const s = shop();
-    await s.flow(flowOfLine(DEMO_WAREHOUSE_LINE));
+    await s.flow(DEMO_WAREHOUSE_LINE);
     const doc = await alone(s);
     await s.limit({ 'order/prepared': list({ people: [person('EMP-0003').id] }) });
     s.as(HOLDER);
@@ -351,7 +350,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('asks who moves a note forward, not its driver, the order’s steps the move passes', async () => {
     const s = shop();
-    await s.flow(flowOfLine(DEMO_WAREHOUSE_LINE));
+    await s.flow(DEMO_WAREHOUSE_LINE);
     const note = async () => {
       await s.limit({});
       s.as(ROOT);
@@ -374,7 +373,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('asks no list of the driver’s own press', async () => {
     const s = shop();
-    await s.flow(flowOfLine(DEMO_OWN_LINE));
+    await s.flow(DEMO_OWN_LINE);
     const note = await noteOf(s);
     await s.limit({ 'request/left': list() });
     s.as(handleOf('EMP-0005'));
@@ -386,7 +385,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('lets no driver past their right: one it was taken from moves nothing a list does not give them', async () => {
     const s = shop();
-    await s.flow(flowOfLine(DEMO_OWN_LINE));
+    await s.flow(DEMO_OWN_LINE);
     const note = await noteOf(s);
     await s.limit({ 'order/draft': list() });
     const driver = person('EMP-0005');

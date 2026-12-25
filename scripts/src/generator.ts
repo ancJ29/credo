@@ -80,7 +80,7 @@ import {
 } from '@credo/shared/demo';
 
 import { closedDays, daysAround } from './demo-days';
-import { movesTo } from './demo-status';
+import { movesTo, started } from './demo-status';
 import { demoLogEntries, type MadeOrders } from './demo-log';
 import { dueOn } from './due';
 import { FORGETTING_SINK, type PhotoSink, sendPicture } from './running/photo-store';
@@ -524,12 +524,19 @@ async function replayAround(
         });
       }
       if (spec.kind === 'waiting') {
-        await call<SavedOrder>('POST', orderRoutes.send(id), root, {
+        const given = await call<SavedOrder>('POST', orderRoutes.send(id), root, {
           id: newFiledId('deliveries', spec.day, newId()),
           version: at.v,
           driverId: drivers.find((one) => one.code === spec.driver)!.id,
           day: spec.sentFor,
         });
+        if (started(spec.status)) {
+          const note = given.request!;
+          await call<SavedDelivery>('POST', deliveryRoutes.status(note.record.id), root, {
+            version: note.v,
+            status: 'left',
+          });
+        }
       }
       continue;
     }

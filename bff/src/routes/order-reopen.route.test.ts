@@ -17,7 +17,6 @@ import { tenantStorage } from '../records/records';
 import { STOCK_LIST } from '../records/stock';
 import { change } from '../records/whole';
 import { DEMO_OWN_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -190,7 +189,7 @@ describe('An order taken back to draft', () => {
 
   it('frees the goods a company set aside at the confirm: the figures go back to what they were, and the cancelled delivery is no longer asked for', async () => {
     const w = await ordersTenant(cs);
-    await putPart(w.t.client, w.t.id, 'flow', flowOfLine(DEMO_OWN_LINE));
+    await putPart(w.t.client, w.t.id, 'line', DEMO_OWN_LINE);
     const asking = { storage: tenantStorage(w.t.client, w.t.id), log: { info: () => undefined } };
     await change(asking, STOCK_LIST, () => ({
       put: [

@@ -1,13 +1,14 @@
 import {
   addDays,
   DAY_CLOSED,
-  DEFAULT_FLOW,
   madeOn,
   newFiledId,
   PAGE_BEHIND,
   phoneShown,
   SEND_AHEAD_DAYS,
   statusWord,
+  DEFAULT_LINE,
+  flowOfLine,
   toCollectOf,
 } from '@credo/shared';
 import {
@@ -41,11 +42,12 @@ import { type Api, ApiError, type DeliveryResult } from '../../api';
 import { dayOf, minuteOf, shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
+import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.en;
 /** The word the badge draws for a status of a company that sets nothing: the default flow's own. */
 const flowWord = (kind: 'order' | 'request', status: string) =>
-  statusWord(DEFAULT_FLOW, kind, status, 'en')!;
+  statusWord(flowOfLine(DEFAULT_LINE), kind, status, 'en')!;
 /** A word at the start of a label, the star of a required field allowed after it. */
 const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 const wordsVi = DICTIONARIES.vi;
@@ -1034,33 +1036,21 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     atWidth('wide');
     openApp(at(waiting), {
       as: LAN,
-      override: (spied, original) =>
-        spied.listFieldsCopy.mockImplementation(async (version) => {
-          const read = await original.listFieldsCopy(version);
-          const flow = read.changed ? (read.data.flow ?? DEFAULT_FLOW) : DEFAULT_FLOW;
-          return read.changed
-            ? {
-                ...read,
-                data: {
-                  ...read.data,
-                  flow: {
-                    ...flow,
-                    kinds: {
-                      ...flow.kinds,
-                      request: {
-                        ...flow.kinds.request,
-                        statuses: flow.kinds.request.statuses.map((one) =>
-                          one.key === 'cancelled'
-                            ? { ...one, act: { vi: 'Bỏ yêu cầu', en: 'Drop the request' } }
-                            : one,
-                        ),
-                      },
-                    },
-                  },
-                },
-              }
-            : read;
-        }),
+      override: () =>
+        runsAs((flow) => ({
+          ...flow,
+          kinds: {
+            ...flow.kinds,
+            request: {
+              ...flow.kinds.request,
+              statuses: flow.kinds.request.statuses.map((one) =>
+                one.key === 'cancelled'
+                  ? { ...one, act: { vi: 'Bỏ yêu cầu', en: 'Drop the request' } }
+                  : one,
+              ),
+            },
+          },
+        })),
     });
     await heading(requestTitle(waiting.number));
     await userEvent.click(await screen.findByRole('button', { name: 'Drop the request' }));

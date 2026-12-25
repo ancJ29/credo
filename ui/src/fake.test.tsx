@@ -2,7 +2,7 @@ import { firstMade } from '../tests/made';
 import { driversIn, employeesOf, personOf, versionOf } from '../tests/staff';
 import {
   baseSetup,
-  type FlowConfig,
+  type Line,
   PARTS_MAX,
   stockReplySchema,
   dayCopy,
@@ -94,7 +94,7 @@ import {
   clientPressesDocSchema,
   settingsFileOf,
   clientSettingsShownReplySchema,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   clientSignInMethodsReplySchema,
   CREDO_COLOUR,
   NO_FIELDS,
@@ -178,7 +178,7 @@ import { createFakeApi, createFakePasskeys, fakeParts, parseCue } from './fake';
 import { CALL_RIGHTS } from './fakeRights';
 import { PasskeyNotGiven } from './passkeys';
 import { DEMO_OWN_LINE, DEMO_PREPARED_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
+import { runsAs } from '../tests/bare';
 
 const user = userEvent.setup({ delay: null });
 
@@ -383,7 +383,7 @@ describe('the fake Api', () => {
     );
     const flowSetup = await api.getFlowSetup();
     parses('getFlowSetup', clientFlowReplySchema, flowSetup);
-    const flowSaved = await api.saveFlowSetup({ flow: flowSetup.flow, version: flowSetup.version });
+    const flowSaved = await api.saveFlowSetup({ line: flowSetup.line, version: flowSetup.version });
     parses(
       'saveFlowSetup',
       clientFlowReplySchema,
@@ -801,7 +801,7 @@ describe('the fake Api', () => {
       version: counted.kind === 'counted' ? counted.reply.version : '',
     });
     parses('receiveStock', stockReplySchema, received.kind === 'received' ? received.reply : null);
-    const flowSet = await api.setFlow('hoa-sen', { flow: flowNow.flow, version: flowNow.version });
+    const flowSet = await api.setFlow('hoa-sen', { line: flowNow.line, version: flowNow.version });
     parses('setFlow', clientFlowReplySchema, flowSet.kind === 'saved' ? flowSet.doc : null);
     const listsNow = await api.getClientPresses('hoa-sen');
     parses('getClientPresses', clientPressesDocSchema, listsNow);
@@ -3724,19 +3724,19 @@ describe('the statuses and rules in the fake', () => {
 
   it('own-statuses#17: reads the default whole with no tag, saves a config over the tag read, and answers the old tags and none as conflicts holding the config now', async () => {
     const { api } = withStorage();
-    expect(await api.getFlow(DEMO_CODE)).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.getFlow(DEMO_CODE)).toEqual({ line: DEFAULT_LINE, version: null });
     await api.makeClient('another-one', 'Another One', 'Nguyễn Thị Hoa');
-    expect(await api.getFlow('another-one')).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.getFlow('another-one')).toEqual({ line: DEFAULT_LINE, version: null });
 
-    const saved = await api.setFlow(DEMO_CODE, { flow: flowOfLine(DEMO_OWN_LINE), version: null });
+    const saved = await api.setFlow(DEMO_CODE, { line: DEMO_OWN_LINE, version: null });
     const doc = saved.kind === 'saved' ? saved.doc : null;
-    expect(doc?.flow).toEqual(flowOfLine(DEMO_OWN_LINE));
+    expect(doc?.line).toEqual(DEMO_OWN_LINE);
     expect(doc?.version).toMatch(ULID);
     expect(await api.getFlow(DEMO_CODE)).toEqual(doc);
-    const again = await api.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: doc!.version });
+    const again = await api.setFlow(DEMO_CODE, { line: DEFAULT_LINE, version: doc!.version });
     expect(again.kind === 'saved' && again.doc.version).not.toBe(doc!.version);
     for (const version of [doc!.version, null]) {
-      expect(await api.setFlow(DEMO_CODE, { flow: flowOfLine(DEMO_OWN_LINE), version })).toEqual({
+      expect(await api.setFlow(DEMO_CODE, { line: DEMO_OWN_LINE, version })).toEqual({
         kind: 'conflict',
         current: again.kind === 'saved' ? again.doc : null,
       });
@@ -3750,43 +3750,46 @@ describe('the statuses and rules in the fake', () => {
     });
     const { api } = withStorage();
     const save = (flow: unknown, version: string | null = null) =>
-      api.setFlow(DEMO_CODE, { flow, version } as never);
+      api.setFlow(DEMO_CODE, { line: flow, version } as never);
 
     expect(await status(noOperator.getFlow(DEMO_CODE))).toBe(401);
-    expect(await status(noOperator.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: null }))).toBe(
+    expect(await status(noOperator.setFlow(DEMO_CODE, { line: DEFAULT_LINE, version: null }))).toBe(
       401,
     );
     expect(await status(api.getFlow('nobody'))).toBe(404);
-    expect(await status(api.setFlow('nobody', { flow: DEFAULT_FLOW, version: null }))).toBe(404);
-    expect(await status(save(DEFAULT_FLOW, 'v1'))).toBe(400);
-    expect(await status(save({ kinds: {}, rules: [] }))).toBe(400);
+    expect(await status(api.setFlow('nobody', { line: DEFAULT_LINE, version: null }))).toBe(404);
+    expect(await status(save(DEFAULT_LINE, 'v1'))).toBe(400);
+    expect(await status(save({ steps: 'x' }))).toBe(400);
     expect(await status(save('x'))).toBe(400);
     expect((await api.getFlow(DEMO_CODE)).version).toBeNull();
   });
 
   it('flow-editor#11: answers the root’s two calls as the server does: the default with no tag, a save over the tag read, 400 for a config the check refuses, a conflict holding the config now, and what the operator saves', async () => {
     const { api } = withStorage();
-    expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
+    expect(await api.getFlowSetup()).toEqual({ line: DEFAULT_LINE, version: null });
 
-    const saved = await api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null });
+    const saved = await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null });
     const doc = saved.kind === 'saved' ? saved.doc : null;
-    expect(doc?.flow).toEqual(flowOfLine(DEMO_OWN_LINE));
+    expect(doc?.line).toEqual(DEMO_OWN_LINE);
     expect(doc?.version).toMatch(ULID);
     expect(await api.getFlowSetup()).toEqual(doc);
     // the operator reads the same config, and its save is the root's next read
     expect(await api.getFlow(DEMO_CODE)).toEqual(doc);
-    const theirs = await api.setFlow(DEMO_CODE, { flow: DEFAULT_FLOW, version: doc!.version });
+    const theirs = await api.setFlow(DEMO_CODE, { line: DEFAULT_LINE, version: doc!.version });
     expect(await api.getFlowSetup()).toEqual(theirs.kind === 'saved' ? theirs.doc : null);
-    expect(
-      await api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: doc!.version }),
-    ).toEqual({
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: doc!.version })).toEqual({
       kind: 'conflict',
       current: theirs.kind === 'saved' ? theirs.doc : null,
     });
-    expect(await status(api.saveFlowSetup({ flow: { kinds: {}, rules: [] }, version: null }))).toBe(
-      400,
-    );
-    expect(await status(api.saveFlowSetup({ flow: DEFAULT_FLOW, version: 'v1' }))).toBe(400);
+    expect(
+      await status(
+        api.saveFlowSetup({
+          line: { steps: [], stock: { hold: 'x', out: 'left' } },
+          version: null,
+        }),
+      ),
+    ).toBe(400);
+    expect(await status(api.saveFlowSetup({ line: DEFAULT_LINE, version: 'v1' }))).toBe(400);
   });
 
   it('flow-editor#11: answers a save the cue stops with the config now, as a conflict', async () => {
@@ -3794,9 +3797,9 @@ describe('the statuses and rules in the fake', () => {
       device: { authId: () => 'fake.session', operatorAuthId: () => null },
       cue: parseCue('saveFlowSetup:409'),
     });
-    expect(await api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null })).toEqual({
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
   });
 
@@ -3805,28 +3808,24 @@ describe('the statuses and rules in the fake', () => {
       device: { authId: () => 'fake.session', operatorAuthId: () => 'fake.operator' },
       cue: parseCue('setFlow:409'),
     });
-    expect(
-      await api.setFlow(DEMO_CODE, { flow: flowOfLine(DEMO_OWN_LINE), version: null }),
-    ).toEqual({
+    expect(await api.setFlow(DEMO_CODE, { line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
   });
 
   it('follows a reload of the tab, and drops a value that does not read', async () => {
     const storage = memory();
     const saved = await withStorage(storage).api.setFlow(DEMO_CODE, {
-      flow: flowOfLine(DEMO_OWN_LINE),
+      line: DEMO_OWN_LINE,
       version: null,
     });
-    expect((await withStorage(storage).api.getFlow(DEMO_CODE)).flow).toEqual(
-      flowOfLine(DEMO_OWN_LINE),
-    );
+    expect((await withStorage(storage).api.getFlow(DEMO_CODE)).line).toEqual(DEMO_OWN_LINE);
     expect(saved.kind).toBe('saved');
-    for (const bad of ['not json', '{"flow":{"kinds":1,"rules":[]},"version":"x"}']) {
+    for (const bad of ['not json', '{"line":{"steps":1},"version":"x"}']) {
       storage.setItem(KEY, bad);
       expect(await withStorage(storage).api.getFlow(DEMO_CODE), bad).toEqual({
-        flow: DEFAULT_FLOW,
+        line: DEFAULT_LINE,
         version: null,
       });
     }
@@ -5543,7 +5542,7 @@ describe('the fake Api’s deliveries', () => {
     const api = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: null,
-      flow: flowOfLine(DEMO_OWN_LINE),
+      line: DEMO_OWN_LINE,
     });
     await sendPhoto(api, waiting.id);
     const done = await api.deliver(waiting.id, {
@@ -5554,19 +5553,19 @@ describe('the fake Api’s deliveries', () => {
       doc: { record: { state: 'delivered' }, order: { record: { state: 'fulfilled' } } },
     });
 
+    runsAs(() => ({
+      kinds: {},
+      rules: [
+        {
+          key: 'stuck',
+          when: { kind: 'request', status: 'delivered' },
+          then: { link: 'order', status: 'cancelled' },
+        },
+      ],
+    }));
     const refusing = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: null,
-      flow: {
-        kinds: {},
-        rules: [
-          {
-            key: 'stuck',
-            when: { kind: 'request', status: 'delivered' },
-            then: { link: 'order', status: 'cancelled' },
-          },
-        ],
-      },
     });
     await sendPhoto(refusing, waiting.id);
     const version = await versionAt(refusing, DEMO_TODAY, waiting.id);
@@ -5585,7 +5584,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_OWN_LINE),
+        line: DEMO_OWN_LINE,
       });
       const read = async () => ({
         order: await orderAt(api, waiting.order.day, waiting.order.id),
@@ -5629,7 +5628,7 @@ describe('the fake Api’s deliveries', () => {
         const api = createFakeApi({
           device: { authId: () => held.client, operatorAuthId: () => null },
           cue: null,
-          flow: company === 'own' ? flowOfLine(DEMO_OWN_LINE) : flowOfLine(DEMO_PREPARED_LINE),
+          line: company === 'own' ? DEMO_OWN_LINE : DEMO_PREPARED_LINE,
         });
         // an order of its own, made and confirmed after the table: the seeded ones were confirmed before it
         const product = DEMO_PRODUCTS[0].id;
@@ -5712,7 +5711,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_PREPARED_LINE),
+        line: DEMO_PREPARED_LINE,
       });
       const product = DEMO_PRODUCTS[0].id;
       const made = await firstMade(
@@ -5814,7 +5813,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_PREPARED_LINE),
+        line: DEMO_PREPARED_LINE,
       });
       const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
       const fee = DEMO_PRODUCTS.find((one) => !one.stocked)!.id;
@@ -5929,7 +5928,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_OWN_LINE),
+        line: DEMO_OWN_LINE,
       });
       const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
       const made = await firstMade(
@@ -5974,7 +5973,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => office.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_OWN_LINE),
+        line: DEMO_OWN_LINE,
       });
       const product = DEMO_PRODUCTS.find((one) => one.stocked)!.id;
       const first = await api.stockCopy('');
@@ -6008,7 +6007,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_OWN_LINE),
+        line: DEMO_OWN_LINE,
       });
       const version = await versionAt(api, DEMO_TODAY, waiting.id);
       expect(
@@ -6037,7 +6036,7 @@ describe('the fake Api’s deliveries', () => {
         createFakeApi({
           device: { authId: () => held.client, operatorAuthId: () => null },
           cue: { call, status: 409 },
-          flow: flowOfLine(DEMO_OWN_LINE),
+          line: DEMO_OWN_LINE,
         });
       const orders = cued('moveOrderStatus');
       const { v } = await orderAt(orders, waiting.order.day, waiting.order.id);
@@ -6063,9 +6062,7 @@ describe('the fake Api’s deliveries', () => {
         await status(api.moveOrderStatus(waiting.order.id, { version: v, status: 'prepared' })),
       ).toBe(409);
       held.client = 'fake.session';
-      expect(
-        await api.saveFlowSetup({ flow: flowOfLine(DEMO_PREPARED_LINE), version: null }),
-      ).toMatchObject({
+      expect(await api.saveFlowSetup({ line: DEMO_PREPARED_LINE, version: null })).toMatchObject({
         kind: 'saved',
       });
       held.client = office.client;
@@ -6079,7 +6076,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_PREPARED_LINE),
+        line: DEMO_PREPARED_LINE,
       });
       const { v } = await orderAt(api, waiting.order.day, waiting.order.id);
       held.client = tung.client;
@@ -6111,7 +6108,7 @@ describe('the fake Api’s deliveries', () => {
       const api = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: flowOfLine(DEMO_OWN_LINE),
+        line: DEMO_OWN_LINE,
       });
       const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
       const whom = DEMO_DELIVERIES[0].driver;
@@ -6140,21 +6137,21 @@ describe('the fake Api’s deliveries', () => {
     it('own-statuses#16: a draft moved to a status of its own holds no delivery to answer', async () => {
       const held = { client: office.client };
       const word = { vi: 'Đang soát', en: 'In review' };
+      runsAs(() => ({
+        kinds: {
+          order: {
+            statuses: [{ key: 'in-review', stage: 'draft', word }],
+            moves: [
+              ['draft', 'in-review'],
+              ['in-review', 'draft'],
+            ],
+          },
+        },
+        rules: [],
+      }));
       const drafting = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: {
-          kinds: {
-            order: {
-              statuses: [{ key: 'in-review', stage: 'draft', word }],
-              moves: [
-                ['draft', 'in-review'],
-                ['in-review', 'draft'],
-              ],
-            },
-          },
-          rules: [],
-        },
       });
       const draft = DEMO_ORDERS.find((one) => one.state === 'draft')!;
       const read = await orderAt(drafting, draft.day, draft.id);
@@ -6169,21 +6166,21 @@ describe('the fake Api’s deliveries', () => {
     it('own-statuses#16: a delivery moved where no rule of the company moves its order leaves the order as it was', async () => {
       const held = { client: tung.client };
       const word = { vi: 'Đang soát', en: 'In review' };
+      runsAs(() => ({
+        kinds: {
+          request: {
+            statuses: [{ key: 'left', stage: 'waiting', word }],
+            moves: [
+              ['waiting', 'left'],
+              ['left', 'waiting'],
+            ],
+          },
+        },
+        rules: [],
+      }));
       const quiet = createFakeApi({
         device: { authId: () => held.client, operatorAuthId: () => null },
         cue: null,
-        flow: {
-          kinds: {
-            request: {
-              statuses: [{ key: 'left', stage: 'waiting', word }],
-              moves: [
-                ['waiting', 'left'],
-                ['left', 'waiting'],
-              ],
-            },
-          },
-          rules: [],
-        },
       });
       const before = await orderAt(quiet, waiting.order.day, waiting.order.id);
       const moved = await quiet.moveDeliveryStatus(waiting.id, {
@@ -6202,7 +6199,7 @@ describe('the fake Api’s deliveries', () => {
       const own = fakeParts('?fake&own-statuses', memory(signedIn))!;
       const plain = fakeParts('?fake', memory(signedIn))!;
       const copy = await own.api.listFieldsCopy('');
-      expect(copy).toMatchObject({ changed: true, data: { flow: flowOfLine(DEMO_OWN_LINE) } });
+      expect(copy).toMatchObject({ changed: true, data: { line: DEMO_OWN_LINE } });
       const none = await plain.api.listFieldsCopy('');
       expect(none.changed && none.data).not.toHaveProperty('flow');
     });
@@ -6800,7 +6797,7 @@ describe('the fake Api’s days settled', () => {
     const api = createFakeApi({
       device: { authId: () => office.client, operatorAuthId: () => null },
       cue: null,
-      flow: flowOfLine(DEMO_PREPARED_LINE),
+      line: DEMO_PREPARED_LINE,
     });
     const [first, second] = DEMO_ORDERS.filter((one) => one.state === 'draft').slice(0, 2);
     for (const draft of [first, second]) {
@@ -7194,7 +7191,7 @@ describe('the fake refuses the company a change to a group credo does not show i
     expect(
       (await api.saveDocumentSetup('deliveries', deliveries.setup, deliveries.version)).kind,
     ).toBe('saved');
-    expect(await status(api.saveFlowSetup({ flow: flow.flow, version: flow.version }))).toBe(403);
+    expect(await status(api.saveFlowSetup({ line: flow.line, version: flow.version }))).toBe(403);
     expect(await api.getFlowSetup()).toEqual(flow);
   });
 
@@ -7894,12 +7891,12 @@ describe('the fake Api’s stock figures', () => {
 
 describe('the fake Api’s orders given in parts', () => {
   /** The office's calls and a driver's, on one fake: whoever the held handle names. */
-  const company = (flow?: FlowConfig, prices?: 'some') => {
+  const company = (line?: Line, prices?: 'some') => {
     const held = { client: 'fake.session' };
     const api = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: parseCue(null),
-      ...(flow ? { flow } : {}),
+      ...(line ? { line } : {}),
       ...(prices ? { prices } : {}),
     });
     const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
@@ -8072,7 +8069,7 @@ describe('the fake Api’s orders given in parts', () => {
   });
 
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
-    const { product, draft, give, orderOf } = company(flowOfLine(DEMO_PREPARED_LINE));
+    const { product, draft, give, orderOf } = company(DEMO_PREPARED_LINE);
     const made = await draft(10);
     const id = made.record.id;
     expect((await give(id, [{ productId: product.id, quantity: 6 }], 'confirmOrder')).kind).toBe(
@@ -8092,9 +8089,7 @@ describe('the fake Api’s orders given in parts', () => {
   });
 
   it('part-goods#2: a company that sets goods aside when prepared holds only the part prepared, takes it out on its way and counts it out for good once delivered; the rest is set aside by the order’s own word', async () => {
-    const { api, product, draft, give, deliver, orderOf, pickUp } = company(
-      flowOfLine(DEMO_PREPARED_LINE),
-    );
+    const { api, product, draft, give, deliver, orderOf, pickUp } = company(DEMO_PREPARED_LINE);
     const base = await api.getStock(product.id);
     const figures = async () => {
       const read = await api.getStock(product.id);
@@ -8129,9 +8124,7 @@ describe('the fake Api’s orders given in parts', () => {
   });
 
   it('failed-back: goods asked back stay asked back through a give, the rest cannot be cancelled while they are, and can once they are received back', async () => {
-    const { api, product, draft, give, deliver, orderOf, pickUp } = company(
-      flowOfLine(DEMO_PREPARED_LINE),
-    );
+    const { api, product, draft, give, deliver, orderOf, pickUp } = company(DEMO_PREPARED_LINE);
     const base = await api.getStock(product.id);
     const figures = async () => {
       const read = await api.getStock(product.id);
@@ -8181,13 +8174,7 @@ describe('the fake Api’s orders given in parts', () => {
   });
 
   it('part-give#2: the status the order stood at when it was given is the one a part delivered puts it back to', async () => {
-    const own = {
-      ...flowOfLine(DEMO_PREPARED_LINE),
-      kinds: {
-        ...flowOfLine(DEMO_PREPARED_LINE).kinds,
-        order: { ...flowOfLine(DEMO_PREPARED_LINE).kinds.order, goods: undefined },
-      },
-    };
+    const own = { ...DEMO_PREPARED_LINE, stock: undefined };
     const { api, product, draft, give, deliver, orderOf } = company(own);
     const made = await draft(10);
     const id = made.record.id;
@@ -8528,13 +8515,14 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
   it('given-status#9: a give, a confirm with a driver and a carrier’s send land the order on the step the company named as given, as the BFF does; a company with none keeps the step', async () => {
     const api = fake('', { ...held, operator: 'fake.operator' });
     const given = {
-      ...flowOfLine(DEMO_PREPARED_LINE),
-      kinds: {
-        ...flowOfLine(DEMO_PREPARED_LINE).kinds,
-        order: { ...flowOfLine(DEMO_PREPARED_LINE).kinds.order, goods: undefined, given: 'left' },
+      ...DEMO_PREPARED_LINE,
+      stock: undefined,
+      given: {
+        ...DEMO_PREPARED_LINE.given,
+        order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } },
       },
     };
-    const saved = await api.setFlow(DEMO_CODE, { flow: given, version: null });
+    const saved = await api.setFlow(DEMO_CODE, { line: given, version: null });
     expect(saved.kind).toBe('saved');
     const stepOf = async (id: string) => (await orderAt(api, TODAY, id)).record.status;
 
@@ -8542,7 +8530,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const first = await draftOf(api);
     const confirmed = await api.confirmOrder(first.record.id, give(first.record.id, first.v));
     if (confirmed.kind !== 'done') throw new Error('the order was confirmed and given');
-    expect(confirmed.doc.record).toMatchObject({ state: 'confirmed', status: 'left' });
+    expect(confirmed.doc.record).toMatchObject({ state: 'confirmed', status: 'given' });
     expect(confirmed.doc.record.request).not.toHaveProperty('from');
 
     // a confirmed order at "Đã soạn hàng" is given from there, and the request names where it was given from
@@ -8557,11 +8545,11 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const sent = await api.sendOrder(second.record.id, give(second.record.id, prepared.doc.v));
     if (sent.kind !== 'done') throw new Error('the order was given');
     expect(sent.doc.record).toMatchObject({
-      status: 'left',
+      status: 'given',
       request: { from: 'prepared' },
     });
 
-    // a carrier's send lands there too where the company holds no "Đã gửi"
+    // a carrier's send lands on the step where the goods have left
     const third = await draftOf(api);
     const kept = await api.confirmOrder(third.record.id, { version: third.v });
     if (kept.kind !== 'done') throw new Error('the order was confirmed');
@@ -8574,22 +8562,22 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
 
     // none given: the step stays
     await api.setFlow(DEMO_CODE, {
-      flow: flowOfLine(DEMO_PREPARED_LINE),
+      line: DEMO_PREPARED_LINE,
       version: saved.kind === 'saved' ? saved.doc.version : null,
     });
     const fourth = await draftOf(api);
     const kept2 = await api.confirmOrder(fourth.record.id, give(fourth.record.id, fourth.v));
     if (kept2.kind !== 'done') throw new Error('the order was confirmed and given');
-    expect(kept2.doc.record.status).not.toBe('left');
+    expect(kept2.doc.record.status).not.toBe('given');
   });
 
   it('given-status#10: a note cancelled puts an order its give landed on the given step back where it was given from, as the BFF does; no given step writes no mark', async () => {
     const api = fake('', { ...held, operator: 'fake.operator' });
     const own = {
-      ...DEFAULT_FLOW,
-      kinds: { ...DEFAULT_FLOW.kinds, order: { ...DEFAULT_FLOW.kinds.order, given: 'shipped' } },
+      ...DEFAULT_LINE,
+      given: { ...DEFAULT_LINE.given, order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } } },
     };
-    const saved = await api.setFlow(DEMO_CODE, { flow: own, version: null });
+    const saved = await api.setFlow(DEMO_CODE, { line: own, version: null });
     expect(saved.kind).toBe('saved');
     const first = await draftOf(api);
     let doc = await api.confirmOrder(first.record.id, { version: first.v });
@@ -8602,7 +8590,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     const sent = await api.sendOrder(first.record.id, give(first.record.id, doc.doc.v));
     if (sent.kind !== 'done') throw new Error('the order was given');
     expect(sent.doc.record).toMatchObject({
-      status: 'shipped',
+      status: 'given',
       request: { from: 'ready', landed: true },
     });
     const note = await deliveryAt(api, TODAY, sent.doc.record.request!.id);
@@ -8615,7 +8603,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     });
 
     await api.setFlow(DEMO_CODE, {
-      flow: DEFAULT_FLOW,
+      line: DEFAULT_LINE,
       version: saved.kind === 'saved' ? saved.doc.version : null,
     });
     const second = await draftOf(api);
@@ -8669,7 +8657,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     if (sentOut.kind !== 'done') throw new Error('the order was sent');
     expect(sentOut.doc.record).toMatchObject({
       state: 'confirmed',
-      status: 'shipped',
+      status: 'left',
       outside: carrier,
       request: null,
     });
@@ -8922,7 +8910,7 @@ describe('the fake Api’s inventory switch', () => {
     const api = createFakeApi({
       device: { authId: () => held.client, operatorAuthId: () => null },
       cue: null,
-      flow: flowOfLine(DEMO_OWN_LINE),
+      line: DEMO_OWN_LINE,
     });
     const confirm = async () => {
       const made = await firstMade(
@@ -9199,7 +9187,7 @@ describe('a company made from a group’s file in the fake', () => {
       shown: SHOWN_ALL,
       signInMethods: { code: true, email: true, qr: false, passkey: false },
       staffSwitches: DEMO_STAFF_SWITCHES,
-      flow: flowOfLine(DEMO_OWN_LINE),
+      line: DEMO_OWN_LINE,
       departments: [{ name: 'Kho', permissions: { 'orders.canView': true } }],
       positions: [{ name: 'Trưởng kho', permissions: {} }],
       customFields: [OWN_FIELD],
@@ -9239,7 +9227,7 @@ describe('a company made from a group’s file in the fake', () => {
     });
     expect((await fake.getClientSignInMethods('tu-tep')).methods.email).toBe(true);
     expect((await fake.getStaffSwitches('tu-tep')).switches).toEqual(DEMO_STAFF_SWITCHES);
-    expect((await fake.getFlow('tu-tep')).flow).toEqual(flowOfLine(DEMO_OWN_LINE));
+    expect((await fake.getFlow('tu-tep')).line).toEqual(DEMO_OWN_LINE);
     expect((await fake.getSettingsShown('tu-tep')).shown).toEqual(SHOWN_ALL);
   });
 

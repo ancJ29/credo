@@ -1,5 +1,6 @@
 import {
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
+  flowOfLine,
   FLOW_KINDS,
   type FlowColour,
   type FlowIcon,
@@ -20,18 +21,19 @@ import {
   statusWord,
   statusWordOf,
 } from '@credo/shared';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCopy } from './copies';
-import type { PageWords } from './flowEdit';
 import { flowPath } from './flowView';
 import type { PageProps } from './page';
 
 /**
- * The company's own statuses and rules, as the copy `list-fields` holds them: the default for a company that
- * has set none, and while the copy has not answered (a page then says today's words, never none).
+ * The config the company's line of steps makes, as the copy `list-fields` holds the line: the default's for a
+ * company that has set none, and while the copy has not answered (a page then says today's words, never none).
  */
 export function useFlow(page: PageProps): FlowConfig {
-  return useCopy('list-fields', page).data?.flow ?? DEFAULT_FLOW;
+  const line = useCopy('list-fields', page).data?.line ?? DEFAULT_LINE;
+  return useMemo(() => flowOfLine(line), [line]);
 }
 
 /** What a page says of where a record stands: the company's word in the person's language, or none, and the
@@ -80,32 +82,6 @@ export function usePressIcons(page: PageProps) {
   const flow = useFlow(page);
   return (kind: 'order' | 'request', button: string): FlowIcon | undefined =>
     statusIcon(flow, kind, FLOW_KINDS[kind].buttons[button].to);
-}
-
-/** credo's words for one of its presses in a language, as the page says them: the confirm of a company that confirms first is “Xác nhận đơn”. What the editor compares a button name with. */
-export function useCredoWords() {
-  const { i18n } = useTranslation();
-  return (kind: string, button: string, language: Language, alone: boolean): string =>
-    i18n.getFixedT(language)(
-      alone && button === 'confirm' ? 'orders.confirmAlone' : `flow.button.${kind}.${button}`,
-      { defaultValue: button },
-    );
-}
-
-/** What the editor compares a button name with besides credo's presses: a confirmed order's sends (“Giao đơn này”, “Giao lại đơn này”, “Giao phần còn lại”) and a led step's default, “Chuyển sang” and its name. */
-export function usePageWords(): PageWords {
-  const { i18n } = useTranslation();
-  const send = (key: 'orders.confirm' | 'orders.sendAgain' | 'orders.giveRest') => ({
-    vi: i18n.getFixedT('vi')(key),
-    en: i18n.getFixedT('en')(key),
-  });
-  return {
-    sends: (kind) =>
-      kind === 'order'
-        ? [send('orders.confirm'), send('orders.sendAgain'), send('orders.giveRest')]
-        : [],
-    next: (name, language) => i18n.getFixedT(language)('orders.nextTo', { status: name }),
-  };
 }
 
 const STATES: readonly string[] = [...ORDER_STATES, ...REQUEST_STATES];

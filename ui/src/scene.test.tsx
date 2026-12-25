@@ -1,6 +1,6 @@
-import { BARE_FLOW, DEFAULT_FLOW } from '@credo/shared';
+import { DEFAULT_LINE } from '@credo/shared';
 import { photoAddressRequestOf } from '@credo/shared';
-import { ownFlowOf } from '@credo/shared/demo';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
 import { versionAt } from '../tests/deliveries';
 import { personOf } from '../tests/staff';
 import {
@@ -168,15 +168,12 @@ describe('a scene’s parts', () => {
   });
 });
 
-describe('a scene’s bare flow', () => {
-  it('runs credo’s own confirm and give press when asked, the default’s otherwise', async () => {
-    const bare = await sceneParts({ bareFlow: true, language: 'en' }).api.getFlowSetup();
+describe('a scene’s steps', () => {
+  it('are credo’s default line, or the second company’s when asked', async () => {
     const plain = await sceneParts({ language: 'en' }).api.getFlowSetup();
-
-    expect(bare.flow).toEqual(BARE_FLOW);
-    expect(plain.flow).toEqual(DEFAULT_FLOW);
+    expect(plain.line).toEqual(DEFAULT_LINE);
     expect(
-      (await sceneParts({ ownStatuses: true, language: 'en' }).api.getFlowSetup()).flow,
-    ).toEqual(ownFlowOf(true));
+      (await sceneParts({ ownStatuses: true, language: 'en' }).api.getFlowSetup()).line,
+    ).toEqual(DEMO_OWN_LINE);
   });
 });

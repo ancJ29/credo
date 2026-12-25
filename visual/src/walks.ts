@@ -756,8 +756,7 @@ export const WALKS: Walk[] = [
           en: 'Settings › Statuses and rules: the order’s and the delivery request’s statuses, each kind a numbered path with where it can move next',
           vi: 'Cài đặt › Trạng thái và quy tắc: trạng thái của đơn hàng và của yêu cầu giao hàng, mỗi loại là một đường đi có đánh số, kèm nơi nó có thể chuyển tiếp',
         },
-        question:
-          'Can the admin read each status and where it moves next, and find Edit to change them?',
+        question: 'Can the admin read each status and where it moves next?',
       },
       {
         id: '29-settings-customers',
@@ -1421,8 +1420,7 @@ export const WALKS: Walk[] = [
           en: 'A company’s statuses and rules, set from credo’s console in its root’s place: each status with its key beside its word',
           vi: 'Trạng thái và quy tắc của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: mỗi trạng thái kèm mã của nó cạnh tên',
         },
-        question:
-          'Would you know these are that company’s own statuses, saved in its root’s place?',
+        question: 'Would you know these are that company’s own statuses, read in its root’s place?',
       },
       {
         id: 'op-35-client-customer-setup',

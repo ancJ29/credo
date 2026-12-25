@@ -112,10 +112,6 @@ export const TERMS: Term[] = [
     kept: [
       { at: 'passkey.keyOf', why: 'naming a passkey, not writing a person’s name' },
       { at: 'passkey.renameEmpty', why: 'naming a passkey, not writing a person’s name' },
-      {
-        at: 'settings.file.flowWhy.wrong-stage',
-        why: 'a status named like a stage, not writing a person’s name',
-      },
     ],
   },
   {

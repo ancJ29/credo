@@ -9,7 +9,7 @@ import { demoSteps } from '@credo/shared/demo-kinds';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /**
- * The steps area of `pnpm seed`: gives the company the kind's own steps, moves and rules for orders and notes,
+ * The steps area of `pnpm seed`: gives the company the kind's own line of steps for orders and notes,
  * where it has saved none, and who presses the steps the kind limits. The entry names departments by name; the
  * run writes the ids the company's staff setup holds for them (so the departments come first, and a missing one
  * stops the run), and a step takes its department's hue (`demoSteps`). A company that already saved its own
@@ -36,9 +36,9 @@ export async function seedFlow({
     out('steps: the company saved its own; left as they are');
     return;
   }
-  const count = Object.values(flow.config.kinds).reduce((sum, one) => sum + one.statuses.length, 0);
+  const count = flow.line.steps.length;
   if (check) {
-    out(`would set the steps: ${count} own statuses and ${flow.config.rules.length} rules`);
+    out(`would set the steps: ${count} of the shop’s own`);
     out(`would set who presses ${Object.keys(flow.presses).length} steps`);
     return;
   }
@@ -47,7 +47,7 @@ export async function seedFlow({
     await call('GET', ROUTES.staffSetup, auth),
     'the staff setup',
   );
-  const { config, presses, missing } = demoSteps(flow, setup.departments);
+  const { line, presses, missing } = demoSteps(flow, setup.departments);
   if (missing.length > 0) {
     throw new Stop(
       `the steps name departments the company does not hold (${missing.join(', ')}); add the staff first`,
@@ -57,12 +57,12 @@ export async function seedFlow({
   tally.flow = 0;
   read(
     clientFlowReplySchema,
-    await call('PUT', ROUTES.flowSetup, auth, { flow: config, version: null }),
+    await call('PUT', ROUTES.flowSetup, auth, { line, version: null }),
     'the saved steps',
   );
   tally.flow = count;
   await seedPresses(call, read, auth, out, presses);
-  out(`steps: set ${count} own statuses and ${flow.config.rules.length} rules`);
+  out(`steps: set ${count} of the shop’s own`);
 }
 
 /** Who presses the steps the kind limits, where the company saved none. */

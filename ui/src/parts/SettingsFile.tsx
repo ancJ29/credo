@@ -79,7 +79,7 @@ const PART_WORDS = {
   positions: 'setup.positions',
   customFields: 'setup.ownTitle',
   numbering: 'setup.numberingTitle',
-  flow: 'operator.flow',
+  line: 'operator.flow',
   presses: 'settings.file.presses',
   pictures: 'settings.pictures',
 } as const;
@@ -168,7 +168,7 @@ function itemName(t: TFunction, part: FilePart, item: string, step?: StepName): 
   }
   if (part === 'pictures')
     return `${t(PART_WORDS[part])} › ${t(PICTURE_WORDS[item as PictureKind])}`;
-  if (part === 'flow') return t(PART_WORDS[part]);
+  if (part === 'line') return t(PART_WORDS[part]);
   // a list's item is named by whoever has the step's words, which every caller that names one has
   if (part === 'presses') return `${t(PART_WORDS[part])} › ${step!(item)}`;
   if (isListPart(part)) return `${partName(t, part)} › ${item}`;
@@ -202,7 +202,7 @@ export function problemLine(
       return t('settings.file.pressGiven', { step: step(problem.step) });
     case 'pressDepartment':
       return t('settings.file.pressDepartment', { step: step(problem.step), name: problem.name });
-    case 'flow':
+    case 'line':
       return t('settings.file.flow', {
         why: t(`settings.file.flowWhy.${problem.problem}`),
         at: problem.at,
@@ -315,15 +315,8 @@ function valueWords(
       <Placeholder inline>{t('settings.file.absent')}</Placeholder>
     );
   }
-  if (part === 'flow') {
-    const { kinds, rules } = config.flow;
-    const sum = (count: (kind: (typeof kinds)[string]) => number) =>
-      Object.values(kinds).reduce((total, kind) => total + count(kind), 0);
-    return t('settings.file.flowSummary', {
-      statuses: sum((kind) => kind.statuses.length),
-      moves: sum((kind) => kind.moves.length),
-      rules: rules.length,
-    });
+  if (part === 'line') {
+    return t('settings.file.flowSummary', { steps: config.line.steps.length });
   }
   if (part === 'presses') {
     const names = config.presses?.[item];
@@ -393,8 +386,8 @@ export function changedItems(
     if (part === 'customFields' || isListFields(part)) {
       return entryChanges(part, config[part], file[part] as CustomField[], (field) => field.key);
     }
-    if (part === 'flow') {
-      return sameValue(config.flow, file.flow) ? [] : [{ part, item: 'flow' }];
+    if (part === 'line') {
+      return sameValue(config.line, file.line) ? [] : [{ part, item: 'line' }];
     }
     if (part === 'presses') {
       // departments as a set: the file's order of them is none of the company's
@@ -443,7 +436,7 @@ function rowName(
 ): string {
   if (part === 'settings') return t(FIELD_WORDS[item as keyof TenantConfig]);
   if (part === 'numbering') return t(NUMBERING_WORDS[item as keyof typeof NUMBERING_WORDS]);
-  if (part === 'flow') return partName(t, part);
+  if (part === 'line') return partName(t, part);
   if (part === 'presses') return step(item);
   if (isListPart(part)) return item;
   return t(ITEM_WORDS[part][item]);

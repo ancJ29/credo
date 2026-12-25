@@ -28,7 +28,6 @@ import { putPart } from '../../tests/settings';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -288,7 +287,7 @@ describe('Rows 4, 11 and 12: the close', () => {
   it('words-details#11: the cancel entered for a request holds the order its rule moved, that order alone', async () => {
     const recorded = recordingActivity();
     const d = await dayEnd({ activity: recorded.client });
-    await putPart(d.w.t.client, d.w.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
+    await putPart(d.w.t.client, d.w.t.id, 'line', DEMO_PREPARED_LINE);
     const prepared = await d.sentTo();
     const other = await d.sentTo();
     const moved = await d.w.office.call.send(

@@ -1,5 +1,6 @@
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
+import { bare } from './bare';
 import { backToWide, matchesNow, onWidthChange } from './width';
 
 // A test file that sets `@vitest-environment node` (the demo file made as the walk spec makes it)
@@ -47,7 +48,18 @@ if (typeof window !== 'undefined') {
   Element.prototype.scrollIntoView = () => {};
 }
 
+// every company's steps are its line, but for the tests that ask for the bare flow (`tests/bare.ts`)
+vi.mock(import('@credo/shared'), async (original) => {
+  const real = await original();
+  const { bare } = await import('./bare');
+  return {
+    ...real,
+    flowOfLine: (line) => bare.change?.(real.flowOfLine(line)) ?? real.flowOfLine(line),
+  };
+});
+
 afterEach(() => {
+  bare.change = undefined;
   cleanup();
   backToWide();
 });

@@ -161,8 +161,8 @@ const CLOSED: Record<PartName, string[]> = {
   'delivery-setup': [],
   // read at the owner's opening alone, and a part that does not read is no one asked
   'first-setup': [],
-  // read at a press that runs the flow alone: none of these calls
-  flow: [],
+  // read at a press that runs the line of steps and by the lists' copy alone: none of these calls
+  line: [],
   // read by the lists' copy, the root's own route and a press on an order or a delivery alone: none of these calls
   presses: [],
 };
@@ -181,7 +181,7 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'order-setup': {},
   'delivery-setup': {},
   'first-setup': {},
-  flow: {},
+  line: {},
   presses: {},
 };
 

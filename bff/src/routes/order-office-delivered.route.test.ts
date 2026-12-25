@@ -3,7 +3,6 @@ import {
   addDays,
   closeRequestFor,
   DAY_CLOSED,
-  DEFAULT_FLOW,
   deliveryRoutes,
   driverDay,
   orderRoutes,
@@ -27,16 +26,16 @@ afterAll(async () => {
   await cs.stop();
 });
 
-/** A tenant (with the flow set, where one is given, and the office named at the note's "delivered" unless `unnamed`),
+/** A tenant (with the line set, where one is given, and the office named at the note's "delivered" unless `unnamed`),
  * a driver, and the presses of the office's "Đã giao". */
 async function officeTenant({
-  flow,
+  line,
   unnamed = false,
   logged = [],
-}: { flow?: unknown; unnamed?: boolean; logged?: ActivityEntry[] } = {}) {
+}: { line?: unknown; unnamed?: boolean; logged?: ActivityEntry[] } = {}) {
   const w = await ordersTenant(cs, { activity: logTo(logged) });
   const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
-  if (flow !== undefined) await putPart(w.t.client, w.t.id, 'flow', flow);
+  if (line !== undefined) await putPart(w.t.client, w.t.id, 'line', line);
   if (!unnamed) {
     await putPart(w.t.client, w.t.id, 'presses', {
       'request/delivered': { departments: [], people: [w.office.employee.id], without: [] },
@@ -130,15 +129,7 @@ describe('A waiting delivery note marked delivered by the office', () => {
 
   it('is refused with a 403 and nothing written where no list names who of the office may, the owner too, while the driver’s own press is as before', async () => {
     const logged: ActivityEntry[] = [];
-    // the switch an older version saved is read and dropped: it names nobody
-    const flow = {
-      ...DEFAULT_FLOW,
-      kinds: {
-        ...DEFAULT_FLOW.kinds,
-        order: { ...DEFAULT_FLOW.kinds.order, officeDelivered: true },
-      },
-    };
-    const { w, driver, sentFor, press } = await officeTenant({ flow, unnamed: true, logged });
+    const { w, driver, sentFor, press } = await officeTenant({ unnamed: true, logged });
     const { order, note } = await sentFor();
 
     const reply = await press(order);
@@ -225,8 +216,8 @@ describe('A waiting delivery note marked delivered by the office', () => {
   });
 
   it('is accepted under the cloth shop’s steps from who is named: the note at "Đang giao" is delivered and the order, given, is finished', async () => {
-    const cloth = demoKindOf('cloth')!.flow!.config;
-    const { w, driver, press } = await officeTenant({ flow: cloth });
+    const cloth = demoKindOf('cloth')!.flow!.line;
+    const { w, driver, press } = await officeTenant({ line: cloth });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
       version: draft.v,
@@ -243,11 +234,11 @@ describe('A waiting delivery note marked delivered by the office', () => {
       w.sendBody(ready, driver),
     );
     const order = w.orderDoc(given);
-    expect(await w.storedOrder(draft.record.id)).toMatchObject({ status: 'on-the-way' });
+    expect(await w.storedOrder(draft.record.id)).toMatchObject({ status: 'given' });
     const note = await w.requestDoc(order.record.request!.id);
     const started = await w.office.call.send('POST', deliveryRoutes.status(note.record.id), {
       version: note.v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(started.statusCode).toBe(200);
 

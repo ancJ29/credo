@@ -17,7 +17,6 @@ import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 let audit: RunningAudit;
@@ -169,7 +168,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
 
   it('own-statuses#15: reads a delivery’s move to another status, and the rule that moved the order after it, as two lines of the order', async () => {
     const w = await setup();
-    await putPart(w.t.client, w.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
+    await putPart(w.t.client, w.t.id, 'line', DEMO_PREPARED_LINE);
     const draft = await w.made();
     const given = await w.confirmed(draft);
     const prepared = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {

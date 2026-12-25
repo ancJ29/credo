@@ -1,3 +1,4 @@
+import { BARE_FLOW } from '@credo/shared';
 import { DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +11,7 @@ import { DICTIONARIES } from '../src/i18n';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from '../src/photoTypes';
 import { loadPages } from '../src/lazyPage';
 import { sceneParts } from '../src/scene';
+import { bare, runsAs } from './bare';
 import type { KeyValue } from '../src/copies';
 import { drawApp } from './render';
 
@@ -125,6 +127,10 @@ export function openApp(
     pageIsOld,
   }: Options = {},
 ) {
+  // one page opened after another in a test runs its own company's steps
+  bare.change = undefined;
+  // a company whose draft is confirmed by the give: the press goes with piece 4, and so does this
+  if (bareFlow) runsAs(() => BARE_FLOW);
   const parts = sceneParts({
     as,
     cue,
@@ -137,7 +143,6 @@ export function openApp(
     firstSetup,
     photoLost,
     ownStatuses,
-    bareFlow,
     prices,
     stock,
     reconcile,

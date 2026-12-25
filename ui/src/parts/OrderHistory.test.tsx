@@ -12,6 +12,7 @@ import { openApp, person } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
+import { runsAs } from '../../tests/bare';
 
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;
@@ -224,13 +225,8 @@ describe('the history of an order, on a phone', () => {
       openApp(at, {
         language: 'vi',
         ...('bareFlow' in company ? { bareFlow: company.bareFlow } : {}),
-        override: (spied, original) => {
-          if ('flow' in company) {
-            spied.listFieldsCopy.mockImplementation(async (version) => {
-              const read = await original.listFieldsCopy(version);
-              return read.changed ? { ...read, data: { ...read.data, flow: company.flow } } : read;
-            });
-          }
+        override: (spied) => {
+          if ('flow' in company) runsAs(() => company.flow);
           reading([
             act({ id: 'f2', action: 'order.send', to: 'Cường' }),
             act({ id: 'f1', action: 'order.confirm' }),

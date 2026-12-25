@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
+import { type FlowConfig } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +10,7 @@ import type { Api } from '../../api';
 import { dayOf, minuteOf } from '../../day';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
+import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -59,19 +60,7 @@ const flowIs =
         version: null,
       }),
     );
-    spied.listFieldsCopy.mockImplementation(async (version) => {
-      const read = await original.listFieldsCopy(version);
-      return read.changed
-        ? { ...read, data: { ...read.data, flow: change(read.data.flow ?? DEFAULT_FLOW) } }
-        : read;
-    });
-    spied.markDelivered.mockImplementation(async (id, request) => {
-      const own = await byRoot(device, () => original.getFlowSetup());
-      await byRoot(device, () =>
-        original.saveFlowSetup({ flow: change(own.flow), version: own.version }),
-      );
-      return await original.markDelivered(id, request);
-    });
+    runsAs(change);
   };
 
 describe('the order page’s report of a delivery, in the driver’s place', () => {

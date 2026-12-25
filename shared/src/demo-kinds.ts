@@ -58,10 +58,26 @@ export type DemoFlow = {
 export function demoSteps(
   flow: DemoFlow,
   departments: readonly { id?: string | undefined; name: string; colourSlot: number }[],
-): { config: FlowConfig; presses: Presses; missing: string[] } {
+): { config: FlowConfig; line: Line; presses: Presses; missing: string[] } {
   const held = (name: string | undefined) => departments.find((one) => one.name.trim() === name);
   const named = [...new Set([...Object.values(flow.presses), ...Object.values(flow.hues)])];
+  /** A step's look in its department's hue, where its status takes one. */
+  const hued = <Step extends object>(look: Step, ...statuses: string[]): Step => {
+    const name = statuses.map((status) => flow.hues[`order/${status}`]).find((one) => one);
+    const unit = held(name);
+    return unit === undefined ? look : { ...look, colour: hueOfSlot(unit.colourSlot) };
+  };
+  const { confirmed, steps, given, left } = flow.line;
   return {
+    line: {
+      ...flow.line,
+      ...(confirmed ? { confirmed: hued(confirmed, 'confirmed') } : {}),
+      steps: steps.map((step) => hued(step, step.key)),
+      ...(given?.order
+        ? { given: { ...given, order: hued(given.order, 'given', 'on-the-way') } }
+        : {}),
+      ...(left?.order ? { left: { ...left, order: hued(left.order, 'left', 'on-the-way') } } : {}),
+    },
     config: {
       ...flow.config,
       kinds: Object.fromEntries(

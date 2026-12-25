@@ -3,7 +3,6 @@ import {
   type ActivityEntry,
   CStorageError,
   type CopiesReply,
-  DEFAULT_FLOW,
   COPIES_ROUTE,
   copyRoute,
   customerRoutes,
@@ -28,7 +27,6 @@ import { docIn } from '../../tests/lists';
 import { putPart } from '../../tests/settings';
 import { DAY, logTo, ordersTenant, PHOTO_ASK } from '../../tests/orders';
 import { DEMO_OWN_LINE, DEMO_PREPARED_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -558,8 +556,8 @@ describe('The press and what it moved', () => {
         rule: null,
       },
     ]);
-    // the default flow holds the fulfil rule alone, so a cancel passes none
-    expect(entry.memo.passed).toEqual([]);
+    // the order's own cancel stands: the rule that would take it back where it stood is passed
+    expect(entry.memo.passed).toEqual(['cancelled-frees']);
   });
 
   it('own-statuses#13: Delivered pressed again after its answer was lost is one press: one entry, the order moved once', async () => {
@@ -575,10 +573,13 @@ describe('The press and what it moved', () => {
 });
 
 describe('The company’s own rules at the press', () => {
-  it('own-statuses#9: a stored config the check refuses is a fault at the press, and nothing is written', async () => {
+  it('own-statuses#9: a stored line the check refuses is a fault at the press, and nothing is written', async () => {
     const d = await deliveryTenant();
     const todo = await d.sentTo();
-    await putPart(d.w.t.client, d.w.t.id, 'flow', { kinds: {}, rules: [] });
+    await putPart(d.w.t.client, d.w.t.id, 'line', {
+      steps: [],
+      stock: { hold: 'packed', out: 'delivered' },
+    });
     const cancelled = await d.w.office.call.send(
       'POST',
       deliveryRoutes.cancel(todo.request.record.id),
@@ -597,7 +598,7 @@ describe('Moves inside a stage, under the second config', () => {
   /** A delivery waiting on its driver, under the second config. */
   async function moving(logged: ActivityEntry[] = []) {
     const d = await deliveryTenant({ activity: logTo(logged) });
-    await putPart(d.w.t.client, d.w.t.id, 'flow', flowOfLine(DEMO_OWN_LINE));
+    await putPart(d.w.t.client, d.w.t.id, 'line', DEMO_OWN_LINE);
     return { d, todo: await d.sentTo() };
   }
 
@@ -605,7 +606,7 @@ describe('Moves inside a stage, under the second config', () => {
     'own-statuses#8: %s, the order and the delivery standing as the one table says after each press',
     async (_name, story) => {
       const d = await deliveryTenant();
-      await putPart(d.w.t.client, d.w.t.id, 'flow', flowOfLine(DEMO_OWN_LINE));
+      await putPart(d.w.t.client, d.w.t.id, 'line', DEMO_OWN_LINE);
       const order = await d.w.confirmed(await d.w.made(), d.tung);
       const id = order.record.request!.id;
       const orderId = order.record.id;
@@ -710,7 +711,7 @@ describe('Moves inside a stage, under the second config', () => {
 
   it('own-statuses#16: an order is moved by whoever edits orders, and by nobody else', async () => {
     const d = await deliveryTenant();
-    await putPart(d.w.t.client, d.w.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
+    await putPart(d.w.t.client, d.w.t.id, 'line', DEMO_PREPARED_LINE);
     const order = await d.w.confirmed(await d.w.made(), d.tung);
     const body = { version: order.v, status: 'prepared' };
     for (const other of [d.tung, d.w.viewer]) {
@@ -737,7 +738,7 @@ describe('Moves inside a stage, under the second config', () => {
   it('own-statuses#8: an order moved by the office answers the order and, where its delivery stays, none', async () => {
     const logged: ActivityEntry[] = [];
     const d = await deliveryTenant({ activity: logTo(logged) });
-    await putPart(d.w.t.client, d.w.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
+    await putPart(d.w.t.client, d.w.t.id, 'line', DEMO_PREPARED_LINE);
     const order = await d.w.confirmed(await d.w.made(), d.tung);
     const reply = await d.w.office.call.send('POST', orderRoutes.status(order.record.id), {
       version: order.v,
@@ -748,34 +749,6 @@ describe('Moves inside a stage, under the second config', () => {
     const [entry] = saved(logged, 'order.status');
     expect(entry.memo.after).toMatchObject({ state: 'confirmed', status: 'prepared' });
     expect(entry.memo).not.toHaveProperty('moved');
-  });
-
-  it('own-statuses#8: a draft order, which has no delivery yet, is moved inside its stage the same way', async () => {
-    const d = await deliveryTenant();
-    await putPart(d.w.t.client, d.w.t.id, 'flow', {
-      ...DEFAULT_FLOW,
-      kinds: {
-        ...DEFAULT_FLOW.kinds,
-        order: {
-          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
-          moves: [
-            ['draft', 'checked'],
-            ['checked', 'draft'],
-          ],
-        },
-      },
-    });
-    const draft = await d.w.made();
-    const reply = await d.w.office.call.send('POST', orderRoutes.status(draft.record.id), {
-      version: draft.v,
-      status: 'checked',
-    });
-    expect(reply.statusCode).toBe(200);
-    expect(reply.json<{ request: unknown }>().request).toBeNull();
-    expect(await d.w.storedOrder(draft.record.id)).toMatchObject({
-      state: 'draft',
-      status: 'checked',
-    });
   });
 
   it('own-statuses#13: a move pressed again after its answer was lost is answered as it stands, with one entry; any other version is a 409 with the record', async () => {

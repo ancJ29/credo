@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { customFieldsSchema } from './fields';
-import { flowConfigSchema } from './flow-config';
+import { lineSchema } from './line';
 import { pressesSchema } from './presses';
 import { storedOf } from './stored';
 import { copyReplyOf, tagSchema } from './wire';
@@ -38,8 +38,8 @@ export type SaveListSetupRequest = z.infer<typeof saveListSetupRequestSchema>;
 export const listFieldsDataSchema = z.strictObject({
   customers: customFieldsSchema,
   products: customFieldsSchema,
-  /** The company's own statuses and rules, where it has saved some: a page reads none as the default. */
-  flow: flowConfigSchema.optional(),
+  /** The company's own line of steps, where it has saved one: a page reads none as the default. */
+  line: lineSchema.optional(),
   /** Who presses each step, where the company limits any; of those left out of a department, the reader alone. */
   presses: pressesSchema.optional(),
 });

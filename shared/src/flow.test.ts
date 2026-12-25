@@ -1400,3 +1400,32 @@ describe('the flow engine on a company whose give lands on a step', () => {
     expect(outsideSentAt(cloth)).toBe('on-the-way');
   });
 });
+
+describe('a status of a company’s own before the confirm, which a line cannot say', () => {
+  it('own-statuses#8: moves a draft inside its stage, and the confirm clears the status', () => {
+    const config: FlowConfig = {
+      kinds: {
+        order: {
+          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
+          moves: [['draft', 'checked']],
+        },
+      },
+      rules: [],
+    };
+    const world = worldOf(['order', { id: 'O1', state: 'draft', request: null, lines: [] }]);
+    const moved = after(
+      world,
+      run(FLOW_KINDS, config, world, [{ kind: 'order', id: 'O1', move: 'checked' }]),
+    );
+    const checked = recordOf(moved, 'order', 'O1');
+    expect(checked).toMatchObject({ state: 'draft', status: 'checked' });
+    const done = after(
+      moved,
+      run(FLOW_KINDS, config, moved, [
+        { kind: 'order', id: 'O1', button: 'confirm', next: checked },
+      ]),
+    );
+    expect(recordOf(done, 'order', 'O1')).toMatchObject({ state: 'confirmed' });
+    expect(recordOf(done, 'order', 'O1')).not.toHaveProperty('status');
+  });
+});

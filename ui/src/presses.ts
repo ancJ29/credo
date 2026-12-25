@@ -1,5 +1,6 @@
 import {
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
+  flowOfLine,
   type FlowConfig,
   type FlowRecord,
   type Language,
@@ -119,7 +120,7 @@ export const shortOf = ({ shortName, name }: { shortName?: string; name: string 
 export function usePresses(page: PageProps) {
   const { t } = useTranslation();
   const fields = useCopy('list-fields', page);
-  const flow = fields.data?.flow ?? DEFAULT_FLOW;
+  const flow = flowOfLine(fields.data?.line ?? DEFAULT_LINE);
   const held = fields.data?.presses;
   const on = limitsPresses(held);
   const presses = on ? held : undefined;

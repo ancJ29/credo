@@ -6,7 +6,7 @@ import {
   type ClientSignInMethodsReply,
   type ConfigDoc,
   type CustomField,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   type ListSetupDoc,
   type ClientStaffSetupReply,
   MAX_CUSTOM_FIELDS,
@@ -20,7 +20,7 @@ import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_FIELDS,
   DEMO_MADE_TAG,
-  DEMO_OWN_STATUSES,
+  DEMO_OWN_LINE,
   DEMO_STAFF_SETUP,
 } from '@credo/shared/demo';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -59,7 +59,7 @@ const storedText = async (api: ReturnType<typeof open>['api']) => {
   const flow = (await api.getFlow.mock.results[0]?.value) as ClientFlowReply;
   return settingsFileOf(
     {
-      flow: flow.flow,
+      line: flow.line,
       ...staffPartsOf(staff.setup),
       customerFields: customers.setup.customFields,
       productFields: products.setup.customFields,
@@ -117,25 +117,18 @@ describe('a client’s settings as a file, for the operator', () => {
     expect(await blob.text()).toBe(await storedText(api));
   });
 
-  it('own-stock#S16: a held config with a goods word and a field this version does not know opens, the file carries both, and an import of it is refused naming where, dropping nothing', async () => {
+  it('own-stock#S16: a held line the check refuses, with a field this version does not know, opens, the file carries both, and an import of it is refused, dropping nothing', async () => {
     const odd = {
-      ...DEMO_OWN_STATUSES,
+      ...DEMO_OWN_LINE,
       next: 'later',
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          goods: { confirmed: 'sold' },
-          colour: 'red',
-        },
-      },
+      stock: { hold: 'sold', out: 'delivered' as const },
     };
     const { api } = open({
       override: (spied) => {
         spied.getFlow.mockResolvedValue({
-          flow: odd,
+          line: odd,
           version: 'v1',
-          problem: 'shape at kinds.order',
+          problem: 'hold at sold',
         });
       },
     });
@@ -148,13 +141,13 @@ describe('a client’s settings as a file, for the operator', () => {
     const [blob] = vi.mocked(saveAs).mock.calls[0];
     const written = await blob.text();
     expect(written).toBe(await storedText(api));
-    expect((JSON.parse(written) as { flow: unknown }).flow).toEqual(odd);
+    expect((JSON.parse(written) as { line: unknown }).line).toEqual(odd);
 
     await choose(textFile(written));
 
     expect(
       await screen.findByText(
-        file.flow.replace('{{why}}', file.flowWhy.shape).replace('{{at}}', 'kinds.order'),
+        file.flow.replace('{{why}}', file.flowWhy.shape).replace('{{at}}', ''),
       ),
     ).toBeTruthy();
     expect(api.setFlow).not.toHaveBeenCalled();
@@ -431,9 +424,9 @@ describe('a client’s settings as a file, for the operator', () => {
       open();
 
       await choose(
-        textFile('{"format":"credo-settings","version":5,"company":"hoa-sen","settings":{}}'),
+        textFile('{"format":"credo-settings","version":6,"company":"hoa-sen","settings":{}}'),
       );
-      expect(await screen.findByText(file.version.replace('{{version}}', '5'))).toBeTruthy();
+      expect(await screen.findByText(file.version.replace('{{version}}', '6'))).toBeTruthy();
 
       await choose(textFile('[]'));
       expect(await screen.findByText(file.notSettings)).toBeTruthy();
@@ -666,14 +659,11 @@ describe('a client’s settings as a file, for the operator', () => {
         textFile(
           settingsFileOf(
             {
-              flow: {
-                ...DEMO_OWN_STATUSES,
-                kinds: {
-                  ...DEMO_OWN_STATUSES.kinds,
-                  order: { ...DEMO_OWN_STATUSES.kinds.order, given: 'on-the-way' },
-                },
+              line: {
+                ...DEMO_OWN_LINE,
+                given: { order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } } },
               },
-              presses: { 'order/on-the-way': ['Kho'] },
+              presses: { 'order/given': ['Kho'] },
             },
             'hoa-sen',
           ),
@@ -681,9 +671,7 @@ describe('a client’s settings as a file, for the operator', () => {
       );
 
       expect(
-        await screen.findByText(
-          file.pressGiven.replace('{{step}}', 'On its way (order/on-the-way)'),
-        ),
+        await screen.findByText(file.pressGiven.replace('{{step}}', 'Given (order/given)')),
       ).toBeTruthy();
       expect(bar()).toBeNull();
     });
@@ -930,48 +918,40 @@ describe('a client’s settings as a file, for the operator', () => {
       it('own-statuses#17: a file with the second config shows one row, the counts now beside the file’s, saves it over the version read, and the page then reads as the file', async () => {
         const { api } = open();
         await screen.findByRole('heading', { level: 2 });
-        await choose(textFile(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')));
+        await choose(textFile(settingsFileOf({ line: DEMO_OWN_LINE }, 'hoa-sen')));
 
         expect(await rows()).toEqual([
           [
             words.operator.flow,
             words.operator.flow,
-            words.settings.file.flowSummary
-              .replace('{{statuses}}', '10')
-              .replace('{{moves}}', '3')
-              .replace('{{rules}}', '1'),
-            words.settings.file.flowSummary
-              .replace('{{statuses}}', '5')
-              .replace('{{moves}}', '4')
-              .replace('{{rules}}', '4'),
+            words.settings.file.flowSummary.replace('{{steps}}', '2'),
+            words.settings.file.flowSummary.replace('{{steps}}', '0'),
           ],
         ]);
         await userEvent.click(save());
 
         expect((await screen.findByRole('status')).textContent).toBe(words.settings.savedMark);
         expect(api.setFlow).toHaveBeenCalledExactlyOnceWith(DEMO_CODE, {
-          flow: DEMO_OWN_STATUSES,
+          line: DEMO_OWN_LINE,
           version: null,
         });
-        expect((await api.getFlow(DEMO_CODE)).flow).toEqual(DEMO_OWN_STATUSES);
-        await choose(textFile(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')));
+        expect((await api.getFlow(DEMO_CODE)).line).toEqual(DEMO_OWN_LINE);
+        await choose(textFile(settingsFileOf({ line: DEMO_OWN_LINE }, 'hoa-sen')));
         expect(await screen.findByText(file.same)).toBeTruthy();
       });
 
       it('own-statuses#17: a file whose config is refused says why and where, and sends nothing', async () => {
         const { api } = open();
         await screen.findByRole('heading', { level: 2 });
-        const flow = JSON.parse(settingsFileOf({ flow: DEMO_OWN_STATUSES }, 'hoa-sen')) as {
-          flow: { rules: unknown[] };
+        const sent = JSON.parse(settingsFileOf({ line: DEMO_OWN_LINE }, 'hoa-sen')) as {
+          line: { stock: { hold: string } };
         };
-        flow.flow.rules = flow.flow.rules.slice(1);
-        await choose(textFile(JSON.stringify(flow)));
+        sent.line.stock.hold = 'packed';
+        await choose(textFile(JSON.stringify(sent)));
 
         expect(
           await screen.findByText(
-            file.flow
-              .replace('{{why}}', file.flowWhy.unentered)
-              .replace('{{at}}', 'order/fulfilled'),
+            file.flow.replace('{{why}}', file.flowWhy.hold).replace('{{at}}', 'packed'),
           ),
         ).toBeTruthy();
         expect(screen.queryByTestId('save-bar')).toBeNull();
@@ -982,7 +962,7 @@ describe('a client’s settings as a file, for the operator', () => {
         open();
         await screen.findByRole('heading', { level: 2 });
 
-        await choose(textFile(settingsFileOf({ flow: DEFAULT_FLOW }, 'hoa-sen')));
+        await choose(textFile(settingsFileOf({ line: DEFAULT_LINE }, 'hoa-sen')));
         expect(await screen.findByText(file.same)).toBeTruthy();
       });
     });

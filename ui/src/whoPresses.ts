@@ -52,6 +52,8 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
   const give = { key: 'request/waiting', press: { press: 'send' } } as const;
   if (kind === 'order') {
     if (step.key === given) return give;
+    // "the goods left" is the note's step, and so is its list
+    if (step.key === 'left') return null;
     switch (step.key) {
       case 'confirmed':
         return {
@@ -84,9 +86,10 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
 }
 
 /** The press a step's line names: where the path draws no button at the step, the line says which press its list
- * is for; none where the button is drawn. */
-export const namedPress = (step: FlowStep, words: string) =>
-  step.how.buttons.length === 0 && !step.led ? words : undefined;
+ * is for; none where the button is drawn. The give's is always named: the note's first step also has the way
+ * back to it, which is another press. */
+export const namedPress = (step: FlowStep, words: string, { press }: Press) =>
+  press === 'send' || (step.how.buttons.length === 0 && !step.led) ? words : undefined;
 
 /** Who a step with no list is for, as words: everybody with the right; the note's driver alone for the report of
  * a delivery, which has no right of its own. */

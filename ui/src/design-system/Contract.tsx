@@ -1384,7 +1384,7 @@ function SaveBarSample({ name }: { name: string }) {
         }
         problemAct={
           name === 'A problem at a step'
-            ? { label: t('flow.edit.open'), name: t('flow.edit.open'), onPress: NOTHING }
+            ? { label: t('person.edit'), name: t('person.edit'), onPress: NOTHING }
             : undefined
         }
         count={name !== 'Changes, not counted'}

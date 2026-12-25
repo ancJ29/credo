@@ -285,23 +285,19 @@ describe('seed: the steps area', () => {
     expect(status).toBe(0);
     expect(out.slice(-2)).toEqual([
       'who presses: set on 3 steps',
-      'steps: set 8 own statuses and 2 rules',
+      'steps: set 1 of the shop’s own',
     ]);
     const [shop] = state.setup.departments;
-    const order = state.flow!.kinds['order'];
+    const line = state.flow!;
     const sellers = { departments: [shop.id], people: [], without: [] };
     expect(state.presses).toEqual({
       'order/prepared': sellers,
       'request/waiting': sellers,
       'request/delivered': sellers,
     });
-    expect(order.statuses[1].colour).toBe('hue-1');
-    expect(order.statuses[4]).not.toHaveProperty('colour');
-    expect(state.flow!.rules.map((rule) => rule.key)).toEqual([
-      'delivered-fulfils',
-      'cancelled-frees',
-    ]);
-    expect(order.given).toBe('on-the-way');
+    expect(line.confirmed!.colour).toBe('hue-1');
+    expect(line.delivered!.order).not.toHaveProperty('colour');
+    expect(line.given!.order!.colour).toBe('hue-1');
     const before = state.calls.length;
     const again = await run(state, {}, AREAS);
     expect(again.out.at(-1)).toBe('steps: the company saved its own; left as they are');
@@ -315,7 +311,7 @@ describe('seed: the steps area', () => {
     const { out } = await run(state, {}, AREAS);
     expect(out.slice(-2)).toEqual([
       'who presses: the company saved its own; left as it is',
-      'steps: set 8 own statuses and 2 rules',
+      'steps: set 1 of the shop’s own',
     ]);
     expect(state.presses).toBe(own);
     expect(state.calls).not.toContain('PUT /api/flow-setup/presses');
@@ -353,7 +349,7 @@ describe('seed: the steps area', () => {
     const state = app();
     const { status, out } = await run(state, {}, [...KIND, '--areas', 'flow', '--check']);
     expect(status).toBe(0);
-    expect(out).toContain('would set the steps: 8 own statuses and 2 rules');
+    expect(out).toContain('would set the steps: 1 of the shop’s own');
     expect(out).toContain('would set who presses 3 steps');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
@@ -431,7 +427,7 @@ describe('seed: the cloth shop, whole', () => {
       size: ['S', 'M', 'L', 'XL', '2XL'],
       colour: ['Trắng', 'Đen', 'Xám'],
     });
-    expect(out.at(-1)).toBe('steps: set 8 own statuses and 2 rules');
+    expect(out.at(-1)).toBe('steps: set 1 of the shop’s own');
     // the password is in no line (the helper checks), and nothing of another company is named
     const again = await run(state, {}, [
       ...KIND,
@@ -482,7 +478,7 @@ describe('seed: the flower shop, whole', () => {
     expect(state.products.map((one) => one.price)).toEqual([
       450_000, 850_000, 650_000, 1_800_000, 550_000, 1_200_000, 30_000,
     ]);
-    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    expect(out.at(-1)).toBe('steps: set 1 of the shop’s own');
     const again = await run(state, {}, all);
     expect(again.out).toContain('nothing to add: all 4 people are there');
     expect(again.out).toContain('nothing to add: all 7 products are there');
@@ -511,14 +507,14 @@ describe('seed: the hardware shop, whole', () => {
     });
     expect(state.customers).toHaveLength(6);
     expect(state.stock).toHaveLength(10);
-    const order = state.flow!.kinds['order'];
+    const line = state.flow!;
     const [kinhDoanh, , kho] = state.setup.departments;
     expect(state.presses).toEqual({
       'order/prepared': { departments: [kho.id], people: [], without: [] },
       'request/waiting': { departments: [kinhDoanh.id], people: [], without: [] },
     });
-    expect(order.goods).toMatchObject({ confirmed: 'held', 'on-the-way': 'out' });
-    expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
+    expect(line.stock).toEqual({ hold: 'confirmed', out: 'left' });
+    expect(out.at(-1)).toBe('steps: set 1 of the shop’s own');
     const before = state.calls.length;
     const again = await run(state, {}, all);
     expect(again.out).toContain('nothing to add: all 11 people are there');

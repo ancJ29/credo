@@ -580,7 +580,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Stock on or off (`stock`) | the product tick, the stock column, a product's figures, an order line's goods | `ui/src/parts/ProductStock.tsx`, `ui/src/parts/KindSheet.tsx` |
 | Reconciling on or off (`reconcile`) | the close of a driver's day and the closed days | `ui/src/pages/client/DriverDayPage.tsx` |
 | Which settings groups the company is shown (`shared/src/settings-shown.ts`) | the landing's rows and each group's page | `ui/src/companySections.ts`, `ui/src/settingsGroups.ts` |
-| The statuses map (`shared/src/flow-config.ts`, `shared/src/flow-setting.ts`) | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowEditor.tsx` |
+| The order's and the delivery's steps as one line (`shared/src/line.ts`, `shared/src/flow-setting.ts`) | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowView.tsx` |
 | The staff setup (departments, positions, which personal items, its own fields) | the staff list's columns, a person's page, the quick view, the add dialog, the import | `ui/src/sees.ts`, `ui/src/parts/staffTable.tsx` |
 | A company's own fields on customers and products (`shared/src/extra.ts`) | list columns, the record's section, forms, the import | `ui/src/listFields.ts`, `ui/src/listColumns.ts` |
 | Codes' format (prefix and digits per kind of record) | how a code reads, in the settings and on every screen | `ui/src/parts/DocumentSetupPage.tsx` |

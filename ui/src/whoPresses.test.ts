@@ -155,3 +155,10 @@ describe('the console’s line of a step', () => {
     expect(said(['kho'], 0, 0)).toBe('Kho');
   });
 });
+
+describe('the order’s step "the goods left"', () => {
+  it('shows no list of its own: the note’s step holds it', () => {
+    const left = step({ key: 'left' });
+    expect(stepAsk(flow({ carrierSent: 'left' }), 'order', left)).toBeNull();
+  });
+});

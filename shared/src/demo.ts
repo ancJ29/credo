@@ -3,7 +3,7 @@ import type { Presses } from './presses';
 import { DEMO_PROOFS } from './demo-proofs';
 import type { CustomField, StaffSwitches } from './fields';
 import type { FlowColour, FlowConfig } from './flow-config';
-import { flowOfLine, type Line } from './line';
+import { type Line } from './line';
 import { newFiledId } from './ids';
 import type { Customer, Product } from './lists';
 import {
@@ -1358,7 +1358,7 @@ const ON_ITS_WAY = { vi: 'Đang giao', en: 'On its way' };
 const DELIVERY: Pick<Line, 'given' | 'left' | 'delivered'> = {
   given: { note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' } } },
   left: {
-    note: { word: ON_ITS_WAY, colour: 'hue-3', act: { vi: 'Đã lấy hàng', en: 'Picked up' } },
+    note: { word: ON_ITS_WAY, act: { vi: 'Đã lấy hàng', en: 'Picked up' }, colour: 'hue-3' },
     order: { word: ON_ITS_WAY },
   },
   delivered: { order: { word: { vi: 'Hoàn tất', en: 'Done' } } },
@@ -1374,8 +1374,8 @@ export const DEMO_OWN_LINE: Line = {
     ...DELIVERY.left!,
     order: {
       word: ON_ITS_WAY,
-      colour: 'hue-3',
       act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+      colour: 'hue-3',
     },
   },
   stock: { hold: 'confirmed', out: 'delivered' },
@@ -1416,8 +1416,8 @@ export const DEMO_HAND_LINE: Line = {
     {
       key: 'on-the-way',
       word: ON_ITS_WAY,
-      colour: 'hue-3',
       act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+      colour: 'hue-3',
     },
   ],
   left: { note: DELIVERY.left!.note },
@@ -1426,7 +1426,7 @@ export const DEMO_HAND_LINE: Line = {
 
 /** The line of an `own-statuses` choice: the second company's, or the third (`prepared`), the fourth
  * (`warehouse`) or the fifth (`turns`); `hand` is the second with a step of its own. */
-export const ownLineOf = (which: unknown): Line =>
+export const companyLineOf = (which: unknown): Line =>
   which === 'prepared'
     ? DEMO_PREPARED_LINE
     : which === 'warehouse'
@@ -1436,9 +1436,6 @@ export const ownLineOf = (which: unknown): Line =>
         : which === 'hand'
           ? DEMO_HAND_LINE
           : DEMO_OWN_LINE;
-
-/** The config the engine runs for the company of an `own-statuses` choice. */
-export const ownFlowOf = (which: unknown): FlowConfig => flowOfLine(ownLineOf(which));
 
 /** What the second config does, one press at a time, as the one table the BFF's route test and the fake's test both
  * run (own-statuses C8): the press, then the status each record stands at after it (a record's own `status`, else its

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readCompanyFile } from './company-file';
-import { DEMO_OWN_STATUSES } from './demo';
+import { DEMO_OWN_LINE } from './demo';
 import { STARTING_SWITCHES } from './fields';
-import { DEFAULT_FLOW } from './orders-flow';
+import { DEFAULT_LINE } from './line';
 import { SETTINGS_FILE_MAX_BYTES, settingsFileOf } from './settingsFile';
 
 const config = {
@@ -52,7 +52,7 @@ describe('a settings file read for a company yet to be made', () => {
       positions: [],
       customerFields: [],
       productFields: [],
-      flow: DEMO_OWN_STATUSES,
+      line: DEMO_OWN_LINE,
       presses: { 'order/cancelled': ['Kho'] },
     };
 
@@ -64,15 +64,15 @@ describe('a settings file read for a company yet to be made', () => {
         signInMethods: parts.signInMethods,
         customerFields: [],
         productFields: [],
-        flow: DEMO_OWN_STATUSES,
+        line: DEMO_OWN_LINE,
         presses: parts.presses,
       },
     });
     expect(read.kind === 'read' && read.company.staff.departments.map((one) => one.name)).toEqual([
       'Kho',
     ]);
-    const plain = readCompanyFile(settingsFileOf({ flow: DEFAULT_FLOW }, 'mau'));
-    expect(plain.kind === 'read' && 'flow' in plain.company).toBe(false);
+    const plain = readCompanyFile(settingsFileOf({ line: DEFAULT_LINE }, 'mau'));
+    expect(plain.kind === 'read' && 'line' in plain.company).toBe(false);
   });
 
   it('refuses what the file’s own read refuses, a file over the bound, and a list the company could not hold', () => {

@@ -1,7 +1,7 @@
 import { recordKeys } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../tests/memory-storage';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
 import { putPart } from '../../tests/settings';
 import { HttpError } from '../errors';
 import { newId } from '../ids';
@@ -54,11 +54,11 @@ describe('A list’s setup, as a part of the settings record', () => {
     const { storage: store } = memoryStorage();
     const id = newId();
     const storage = tenantStorage(store, id);
-    expect(await readListFields(storage)).not.toHaveProperty('flow');
-    await putPart(store, id, 'flow', DEMO_OWN_STATUSES);
-    expect(await readListFields(storage)).toMatchObject({ flow: DEMO_OWN_STATUSES });
-    await putPart(store, id, 'flow', { kinds: {}, rules: [] });
-    await expect(readListFields(storage)).rejects.toThrow('the statuses and rules are refused');
+    expect(await readListFields(storage)).not.toHaveProperty('line');
+    await putPart(store, id, 'line', DEMO_OWN_LINE);
+    expect(await readListFields(storage)).toMatchObject({ line: DEMO_OWN_LINE });
+    await putPart(store, id, 'line', { steps: 'none' });
+    await expect(readListFields(storage)).rejects.toThrow('the line of steps does not parse');
   });
 
   it('answers a conflict holding the setup now where the part moved between the read and the write', async () => {

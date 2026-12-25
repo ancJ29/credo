@@ -1,4 +1,11 @@
-import { DEFAULT_FLOW, FLOW_KINDS, type FlowConfig, sameValue, withoutGoods } from '@credo/shared';
+import {
+  DEFAULT_LINE,
+  FLOW_KINDS,
+  flowOfLine,
+  type FlowConfig,
+  sameValue,
+  withoutGoods,
+} from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +16,7 @@ import { FlowPath } from './FlowPath';
 import classes from './FlowPath.module.css';
 
 /** Whether a config runs what a company that set nothing runs (the order of a record's keys says nothing). */
-const isDefault = (config: FlowConfig) => sameValue(config, DEFAULT_FLOW);
+const isDefault = (config: FlowConfig) => sameValue(config, flowOfLine(DEFAULT_LINE));
 
 /**
  * A company's statuses, read only: each kind of the flow as a numbered path (`FlowPath`), two cards a row from

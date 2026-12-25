@@ -16,7 +16,6 @@ import { logTo, ordersTenant } from '../../tests/orders';
 import { partOf, putPart } from '../../tests/settings';
 import { withAuth } from '../../tests/tenant';
 import { DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -69,7 +68,7 @@ describe('Who presses each step, saved and served', () => {
     const doc = pressesDocSchema.parse(reply.json());
     expect(doc.presses).toEqual(presses);
     expect(await read()).toEqual(doc);
-    expect(await partOf(w.t.client, w.t.id, 'flow')).toBeUndefined();
+    expect(await partOf(w.t.client, w.t.id, 'line')).toBeUndefined();
     expect(logged.filter(({ action }) => action === 'flow.presses')).toMatchObject([
       { memo: { outcome: 'saved', before: {}, after: presses } },
     ]);
@@ -102,10 +101,10 @@ describe('Who presses each step, saved and served', () => {
     expect((await save({ 'bill/draft': list() }, null)).statusCode).toBe(400);
     expect(await read()).toEqual({ presses: {}, version: null });
 
-    await putPart(w.t.client, w.t.id, 'flow', flowOfLine(DEMO_WAREHOUSE_LINE));
+    await putPart(w.t.client, w.t.id, 'line', DEMO_WAREHOUSE_LINE);
     const held = pressesDocSchema.parse((await save({ 'order/prepared': list() }, null)).json());
     // the status taken off since: its stored list stays
-    await putPart(w.t.client, w.t.id, 'flow', { kinds: {}, rules: [] });
+    await putPart(w.t.client, w.t.id, 'line', { steps: [] });
     const kept = { ...held.presses, 'order/draft': list() };
     expect((await save(kept, held.version)).statusCode).toBe(200);
     expect((await read()).presses).toEqual(kept);

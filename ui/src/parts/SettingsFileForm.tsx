@@ -27,6 +27,7 @@ import {
   type PictureKind,
   type ClientPressesDoc,
   type StaffSwitchesReply,
+  flowOfLine,
 } from '@credo/shared';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -88,8 +89,12 @@ const configurationOf = (docs: Docs, code: string): ClientConfiguration => ({
   ...staffPartsOf(docs.staff.setup),
   customerFields: docs.customers.setup.customFields,
   productFields: docs.products.setup.customFields,
-  flow: docs.flow.flow,
-  presses: filePressesOf(docs.presses.presses, docs.staff.setup.departments, docs.flow.flow),
+  line: docs.flow.line,
+  presses: filePressesOf(
+    docs.presses.presses,
+    docs.staff.setup.departments,
+    flowOfLine(docs.flow.line),
+  ),
 });
 
 /** The clients the file's pictures name, other than this one. */
@@ -130,7 +135,7 @@ const SAVE_ORDER: readonly (readonly FilePart[])[] = [
   STAFF_PARTS,
   ['customerFields'],
   ['productFields'],
-  ['flow'],
+  ['line'],
   ['presses'],
   ['staffSwitches'],
   ['signInMethods'],
@@ -213,9 +218,9 @@ async function savePart(
     const saved = await SETUP_CALLS[list].saveFor(api, code, { customFields }, doc.version);
     return after(docs, list, saved);
   }
-  if (part === 'flow') {
-    const flow = file.flow as ClientConfiguration['flow'];
-    return after(docs, 'flow', await api.setFlow(code, { flow, version: docs.flow.version }));
+  if (part === 'line') {
+    const line = file.line as ClientConfiguration['line'];
+    return after(docs, 'flow', await api.setFlow(code, { line, version: docs.flow.version }));
   }
   if (part === 'presses') {
     // after the staff's and the statuses' steps: the departments have their ids and the steps are there
@@ -326,7 +331,7 @@ export function SettingsFileForm({
     ...pressesProblems(file?.presses, {
       stored: docs.presses.presses,
       departments: merged?.setup.departments ?? [],
-      flow: file?.flow ?? docs.flow.flow,
+      flow: flowOfLine(file?.line ?? docs.flow.line),
     }),
     ...against.problems,
   ];
@@ -337,7 +342,11 @@ export function SettingsFileForm({
         ? null
         : read;
   const changes = file && problems.length === 0 ? changedItems(config, file) : [];
-  const step = stepName(file?.flow ?? docs.flow.flow, i18n.language as Language, stateWord);
+  const step = stepName(
+    flowOfLine(file?.line ?? docs.flow.line),
+    i18n.language as Language,
+    stateWord,
+  );
   /** The file chosen last: a read that ends after another choice is not of it and is dropped. */
   const chosenLast = useRef<File | null>(null);
   const choose = (picked: File | null) => {

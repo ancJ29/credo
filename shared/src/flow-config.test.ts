@@ -11,8 +11,7 @@ import {
   DEMO_TURNS,
   DEMO_TURNS_LINE,
   DEMO_WAREHOUSE_LINE,
-  ownFlowOf,
-  ownLineOf,
+  companyLineOf,
 } from './demo';
 import {
   checkFlow,
@@ -23,7 +22,6 @@ import {
   hueOfSlot,
   statusStages,
 } from './flow-config';
-import { flowOfLine } from './line';
 import { demoKindOf } from './demo-kinds';
 import { FLOW_KINDS } from './kinds';
 import { BARE_FLOW, DEFAULT_FLOW, outsideSentAt } from './orders-flow';
@@ -137,12 +135,11 @@ describe('the check of a flow config', () => {
     });
     expect(problemOf(FLOW_KINDS, on('request', true))).toBe('confirm-first request');
     expect(problemOf(FLOW_KINDS, on('order', false))).toBe('shape kinds.order.confirmFirst');
-    expect(ownLineOf('warehouse')).toBe(DEMO_WAREHOUSE_LINE);
-    expect(ownLineOf('prepared')).toBe(DEMO_PREPARED_LINE);
-    expect(ownLineOf('turns')).toBe(DEMO_TURNS_LINE);
-    expect(ownLineOf('')).toBe(DEMO_OWN_LINE);
-    expect(ownLineOf('hand')).toBe(DEMO_HAND_LINE);
-    expect(ownFlowOf('hand')).toEqual(flowOfLine(DEMO_HAND_LINE));
+    expect(companyLineOf('warehouse')).toBe(DEMO_WAREHOUSE_LINE);
+    expect(companyLineOf('prepared')).toBe(DEMO_PREPARED_LINE);
+    expect(companyLineOf('turns')).toBe(DEMO_TURNS_LINE);
+    expect(companyLineOf('')).toBe(DEMO_OWN_LINE);
+    expect(companyLineOf('hand')).toBe(DEMO_HAND_LINE);
   });
 
   it('outside#6: passes a carrier’s step of the confirmed stage or none, and refuses one of another stage, an unknown one, and either on a kind with no send; a company that names none answers as before', () => {

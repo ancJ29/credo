@@ -78,7 +78,7 @@ export function useClientPresses({
     return (
       <StepLine
         who={who}
-        press={namedPress(step, button)}
+        press={namedPress(step, button, press)}
         notes={[...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []), ...driver, ...alsoGives]}
         // a company with no department has nothing to choose, unless a list is there to take off
         onOpen={departments.length === 0 && list === undefined ? undefined : open}
@@ -132,5 +132,5 @@ export function useClientPresses({
     />
   );
 
-  return { under, limited: Object.keys(doc.presses), sheet };
+  return { under, sheet };
 }

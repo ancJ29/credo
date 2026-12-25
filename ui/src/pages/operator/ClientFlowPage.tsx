@@ -1,4 +1,9 @@
-import type { ClientFlowReply, ClientPressesDoc, StaffSetup } from '@credo/shared';
+import {
+  type ClientFlowReply,
+  type ClientPressesDoc,
+  flowOfLine,
+  type StaffSetup,
+} from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { companyAddress } from '../../companyGroups';
 import type { ClientFormProps, OperatorPageProps } from '../../page';
@@ -19,7 +24,7 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
   const who = useClientPresses({
     api,
     code: client.code,
-    flow: doc.flow.flow,
+    flow: flowOfLine(doc.flow.line),
     departments: doc.departments,
     doc: doc.presses,
     put: (presses) => put({ ...doc, presses }),
@@ -36,10 +41,6 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
         doc={doc.flow}
         keys
         under={who.under}
-        limited={who.limited}
-        page={{ onSignedOut }}
-        save={(request) => api.setFlow(client.code, request)}
-        put={(flow) => put({ ...doc, flow })}
       />
       {who.sheet}
     </>
@@ -47,11 +48,9 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
 }
 
 /**
- * A client's statuses and rules as credo's operator reads and changes them, at `/operator/clients/:code/flow`:
- * the client's config as the settings file holds it, each status with its key (the file's) while read, a stored
- * config the check refuses saying why above the map as far as it can be drawn. The page is the root's own, saved
- * by the operator in the root's place. Who presses each step is set on it too, by departments, so that a
- * group's default can be prepared here.
+ * A client's steps as credo's operator reads them, at `/operator/clients/:code/flow`: the root's own page, each
+ * status with its key (the settings file's), a stored line the check refuses saying why above the path. Who
+ * presses each step is set on it, by departments, so that a group's default can be prepared here.
  */
 export function ClientFlowPage({ api, onSignedOut }: OperatorPageProps) {
   return (

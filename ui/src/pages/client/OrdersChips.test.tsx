@@ -1,43 +1,30 @@
-import { DEFAULT_FLOW, type FlowColour, type FlowConfig } from '@credo/shared';
+import { type FlowColour } from '@credo/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { openApp, type Spied } from '../../../tests/open';
+import { openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
-import { type Api } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.en;
 
 beforeEach(hideByWidthNow);
 
-/** The company's flow as its copy gives it, the colour of the order status `key` changed to `colour`. */
-const coloured = (key: string, colour: string) => (spied: Spied, original: Api) => {
-  spied.listFieldsCopy.mockImplementation(async (version) => {
-    const read = await original.listFieldsCopy(version);
-    if (!read.changed) return read;
-    const flow: FlowConfig = read.data.flow ?? DEFAULT_FLOW;
-    const order = flow.kinds['order'];
-    return {
-      ...read,
-      data: {
-        ...read.data,
-        flow: {
-          ...flow,
-          kinds: {
-            ...flow.kinds,
-            order: {
-              ...order,
-              statuses: order.statuses.map((one) =>
-                one.key === key ? { ...one, colour: colour as FlowColour } : one,
-              ),
-            },
-          },
-        },
+/** The company's flow, the colour of the order status `key` changed to `colour`. */
+const coloured = (key: string, colour: string) => () =>
+  runsAs((flow) => ({
+    ...flow,
+    kinds: {
+      ...flow.kinds,
+      order: {
+        ...flow.kinds['order'],
+        statuses: flow.kinds['order'].statuses.map((one) =>
+          one.key === key ? { ...one, colour: colour as FlowColour } : one,
+        ),
       },
-    };
-  });
-};
+    },
+  }));
 
 describe('the phone’s status chips', () => {
   it('draw a status whose colour this build does not know in the muted grey, and every other in its own', async () => {

@@ -2,7 +2,7 @@ import {
   ATTEMPTS,
   documentSetupSchema,
   firstSetupPartSchema,
-  flowConfigSchema,
+  lineSchema,
   listSetupSchema,
   pressesSchema,
   recordKeys,
@@ -54,7 +54,8 @@ const PARTS = {
     schema: storedOf(settingsShownSchema),
     fault: 'the groups shown do not parse',
   },
-  flow: { schema: storedOf(flowConfigSchema), fault: 'the statuses and rules do not parse' },
+  // an older company's `flow` part (statuses, moves and rules) stays in its record and is never read
+  line: { schema: storedOf(lineSchema), fault: 'the line of steps does not parse' },
   presses: { schema: storedOf(pressesSchema), fault: 'who presses does not parse' },
   'first-setup': {
     schema: storedOf(firstSetupPartSchema),

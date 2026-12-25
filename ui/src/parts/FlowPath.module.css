@@ -32,15 +32,6 @@
   padding-bottom: 0;
 }
 
-/* The "+" between two steps: a small ring on the line, no number. */
-.item[data-add='true'] {
-  padding-bottom: var(--mantine-spacing-xs);
-}
-
-.item[data-add='true']::before {
-  top: 0;
-}
-
 .dot {
   position: relative;
   z-index: 1;
@@ -104,12 +95,6 @@
   border-radius: var(--mantine-radius-sm);
   padding: 0 var(--mantine-spacing-xs);
   white-space: nowrap;
-}
-
-.open {
-  border: var(--credo-px-1) solid var(--credo-border);
-  border-radius: var(--mantine-radius-md);
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm) var(--mantine-spacing-sm);
 }
 
 /* The first exit stands under a dashed line, apart from the path. */

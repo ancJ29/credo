@@ -25,6 +25,7 @@ import { openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
+import { runsAs } from '../../../tests/bare';
 
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;
@@ -217,10 +218,7 @@ describe('the moves where the company names only some statuses', () => {
     openApp(`/orders/${order.id}`, {
       language: 'vi',
       override: (spied, original) => {
-        spied.listFieldsCopy.mockImplementation(async (version) => {
-          const read = await original.listFieldsCopy(version);
-          return read.changed ? { ...read, data: { ...read.data, flow } } : read;
-        });
+        runsAs(() => flow);
         // the order already stands at the company's status
         spied.ordersCopy.mockImplementation(async (day, version) => {
           const read = await original.ordersCopy(day, version);
@@ -260,11 +258,8 @@ describe('the moves where the company names only some statuses', () => {
     openApp(`/orders/${typing.id}`, {
       as: 'EMP-0001',
       language: 'vi',
-      override: (spied, original) => {
-        spied.listFieldsCopy.mockImplementation(async (version) => {
-          const read = await original.listFieldsCopy(version);
-          return read.changed ? { ...read, data: { ...read.data, flow } } : read;
-        });
+      override: () => {
+        runsAs(() => flow);
       },
     });
     const moveButton = async () =>

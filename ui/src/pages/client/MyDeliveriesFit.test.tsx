@@ -10,7 +10,8 @@ describe('the driver’s list on a phone', () => {
     openApp('/my-deliveries', { as: 'EMP-0005' });
 
     const tabs = await screen.findAllByRole('tab');
-    expect(tabs).toHaveLength(3);
+    // waiting, "Đã gửi", delivered and cancelled
+    expect(tabs).toHaveLength(4);
     await waitFor(() =>
       expect(tabs[0].querySelector('[class*="section"]')?.textContent).toMatch(/^\d+$/),
     );

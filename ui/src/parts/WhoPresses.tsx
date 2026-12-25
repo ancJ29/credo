@@ -74,7 +74,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
     return (
       <StepLine
         who={who}
-        press={namedPress(step, button)}
+        press={namedPress(step, button, press)}
         notes={notes}
         rights={
           barred.length === 0
@@ -142,6 +142,5 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
     />
   );
 
-  const limited = Object.keys(doc?.presses ?? {});
-  return { status: loaded.status, ready: !!doc, reload: loaded.reload, under, limited, sheet };
+  return { status: loaded.status, ready: !!doc, reload: loaded.reload, under, sheet };
 }

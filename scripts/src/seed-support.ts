@@ -3,7 +3,8 @@ import {
   type Customer,
   type CustomField,
   type Employee,
-  type FlowConfig,
+  DEFAULT_LINE,
+  type Line,
   type Presses,
   type SettingsShown,
   type Product,
@@ -49,7 +50,7 @@ export type App = {
   /** The own fields' versions, by list: `''` where the company never saved them. */
   fieldVersions: { customers: string; products: string };
   /** The company's own steps; none, a company that saved none. */
-  flow: FlowConfig | null;
+  flow: Line | null;
   presses: Presses | null;
   employees: Employee[];
   /** The call count that answers with a refusal, by `METHOD path`, and with what. */
@@ -112,7 +113,7 @@ type Body = {
   setup: StaffSetup;
   version?: string | null;
   config: TenantConfig;
-  flow: FlowConfig;
+  line: Line;
   presses: Presses;
 };
 type Reply = { status: number; text: string };
@@ -237,7 +238,7 @@ export function fake(state: App): typeof fetch {
     }
     if (key === 'GET /api/flow-setup') {
       return json(200, {
-        flow: state.flow ?? { kinds: {}, rules: [] },
+        line: state.flow ?? DEFAULT_LINE,
         version: state.flow === null ? null : 'f1',
       });
     }
@@ -253,8 +254,8 @@ export function fake(state: App): typeof fetch {
     }
     if (key === 'PUT /api/flow-setup') {
       if (body.version !== null) return json(409, { error: 'Conflict' });
-      state.flow = body.flow;
-      return json(200, { flow: state.flow, version: 'f1' });
+      state.flow = body.line;
+      return json(200, { line: state.flow, version: 'f1' });
     }
     if (key === 'GET /api/copies/customers') {
       const records = state.customers.map((record) => ({ v: newId(), record }));

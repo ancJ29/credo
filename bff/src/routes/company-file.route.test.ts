@@ -15,7 +15,6 @@ import { joinedOperator } from '../../tests/operator';
 import { rawSettings } from '../../tests/settings';
 import { bffOn, withAuth } from '../../tests/tenant';
 import { DEMO_OWN_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -66,7 +65,7 @@ const group = settingsFileOf(
     customFields: [],
     customerFields: [],
     productFields: [],
-    flow: flowOfLine(DEMO_OWN_LINE),
+    line: DEMO_OWN_LINE,
     presses: { 'order/cancelled': ['Kho'] },
   },
   'mau',
@@ -105,7 +104,7 @@ describe('A company made from a group’s settings file', () => {
     expect(made.colourSlot).toBeGreaterThan(0);
     expect(setup.positions[0].id).toBeTruthy();
     expect(owner).toBe('HS0001');
-    expect(parts.flow).toEqual(flowOfLine(DEMO_OWN_LINE));
+    expect(parts.line).toEqual(DEMO_OWN_LINE);
     expect(parts.presses).toEqual({
       'order/cancelled': { departments: [made.id], people: [], without: [] },
     });

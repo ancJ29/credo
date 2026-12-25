@@ -1,5 +1,4 @@
 import {
-  type ActivityEntry,
   addDays,
   copyRoute,
   amountOf,
@@ -7,9 +6,8 @@ import {
   DELIVER_DATE_REFUSED,
   ORDER_DATE_REFUSED,
   orderDayOf,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   PARTS_MAX,
-  type FlowConfig,
   dayCopy,
   savedDeliverySchema,
   type CStorageClient,
@@ -28,11 +26,10 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { docIn, putInList } from '../../tests/lists';
-import { DAY, deliverWithPhoto, logTo, ordersTenant } from '../../tests/orders';
+import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 import { personCalls } from '../../tests/staff';
 import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -1320,48 +1317,11 @@ describe('The same confirm sent twice at once', () => {
   });
 });
 
-describe('The log’s record of a confirm', () => {
-  it('is the order that was stored, with no status of the company’s own that the press cleared', async () => {
-    const logged: ActivityEntry[] = [];
-    const w = await ordersTenant(cs, { activity: logTo(logged) });
-    const flow: FlowConfig = {
-      ...DEFAULT_FLOW,
-      kinds: {
-        ...DEFAULT_FLOW.kinds,
-        order: {
-          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
-          moves: [
-            ['draft', 'checked'],
-            ['checked', 'draft'],
-          ],
-        },
-      },
-    };
-    await putPart(w.t.client, w.t.id, 'flow', flow);
-    const draft = await w.made();
-    const moved = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
-      version: draft.v,
-      status: 'checked',
-    });
-    expect(moved.statusCode).toBe(200);
-
-    const confirmed = await w.confirmed(w.orderDoc(moved));
-
-    const stored = await w.storedOrder(confirmed.record.id);
-    expect(stored.status).toBeUndefined();
-    const entry = logged.find(
-      (one) => one.action === 'order.confirm' && one.memo.outcome === 'saved',
-    );
-    expect(entry?.memo).toMatchObject({ after: stored });
-    expect((entry?.memo as { after: { status?: string } }).after.status).toBeUndefined();
-  });
-});
-
-describe('A stored config with a field this version does not know', () => {
-  it('runs a confirm and a cancel, and opens the list-fields copy, with the flow in it', async () => {
+describe('A stored line with a field this version does not know', () => {
+  it('runs a confirm and a cancel, and opens the list-fields copy, with the line in it', async () => {
     const w = await ordersTenant(cs);
-    const later = { ...DEFAULT_FLOW, later: 'a field a later version adds' };
-    await putPart(w.t.client, w.t.id, 'flow', later);
+    const later = { ...DEFAULT_LINE, later: 'a field a later version adds' };
+    await putPart(w.t.client, w.t.id, 'line', later);
 
     const sent = await w.confirmed(await w.made());
     const cancelled = await w.cancelled(sent);
@@ -1369,7 +1329,7 @@ describe('A stored config with a field this version does not know', () => {
 
     expect(cancelled.record.state).toBe('cancelled');
     expect(copy.statusCode).toBe(200);
-    expect(copy.json<{ data: { flow: unknown } }>().data.flow).toEqual(later);
+    expect(copy.json<{ data: { line: unknown } }>().data.line).toEqual(later);
   });
 });
 
@@ -1581,15 +1541,9 @@ describe('an order delivered in parts', () => {
   });
 
   it('part-give#2: a part delivered puts the order back at the status it stood at when it was given', async () => {
-    const own = {
-      ...flowOfLine(DEMO_PREPARED_LINE),
-      kinds: {
-        ...flowOfLine(DEMO_PREPARED_LINE).kinds,
-        order: { ...flowOfLine(DEMO_PREPARED_LINE).kinds.order, goods: undefined },
-      },
-    };
+    const own = { ...DEMO_PREPARED_LINE, stock: undefined };
     const { w, docOf, give, deliver } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+      await putPart(tenant.t.client, tenant.t.id, 'line', own);
     });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
@@ -1616,14 +1570,15 @@ describe('an order delivered in parts', () => {
 
   it('given-status#6: a give lands the order on the company’s given step, naming the step it was given from, and a part delivered brings it back there', async () => {
     const own = {
-      ...flowOfLine(DEMO_PREPARED_LINE),
-      kinds: {
-        ...flowOfLine(DEMO_PREPARED_LINE).kinds,
-        order: { ...flowOfLine(DEMO_PREPARED_LINE).kinds.order, goods: undefined, given: 'left' },
+      ...DEMO_PREPARED_LINE,
+      stock: undefined,
+      given: {
+        ...DEMO_PREPARED_LINE.given,
+        order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } },
       },
     };
     const { w, docOf, give, deliver } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+      await putPart(tenant.t.client, tenant.t.id, 'line', own);
     });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
@@ -1641,7 +1596,7 @@ describe('an order delivered in parts', () => {
     expect(sent.statusCode).toBe(200);
     expect(await w.storedOrder(draft.record.id)).toMatchObject({
       state: 'confirmed',
-      status: 'left',
+      status: 'given',
       request: { from: 'prepared' },
     });
     await deliver(draft.record.id);
@@ -1652,13 +1607,13 @@ describe('an order delivered in parts', () => {
     });
   });
 
-  it('given-status#7: a company with a given step and no rule for a cancelled note has its order back at the step it was given from when the note is cancelled; one with no given step writes no mark', async () => {
+  it('given-status#7: a company with a given step has its order back at the step it was given from when the note is cancelled; one with no given step writes no mark', async () => {
     const own = {
-      ...DEFAULT_FLOW,
-      kinds: { ...DEFAULT_FLOW.kinds, order: { ...DEFAULT_FLOW.kinds.order, given: 'shipped' } },
+      ...DEFAULT_LINE,
+      given: { ...DEFAULT_LINE.given, order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } } },
     };
     const { w, docOf, give } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', own);
+      await putPart(tenant.t.client, tenant.t.id, 'line', own);
     });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
@@ -1675,7 +1630,7 @@ describe('an order delivered in parts', () => {
     const sent = await give(draft.record.id, 'send');
     expect(sent.statusCode).toBe(200);
     const stored = await w.storedOrder(draft.record.id);
-    expect(stored).toMatchObject({ status: 'shipped', request: { from: 'ready', landed: true } });
+    expect(stored).toMatchObject({ status: 'given', request: { from: 'ready', landed: true } });
     const note = await w.requestDoc(stored.request!.id);
     const cancelled = await w.office.call.send('POST', deliveryRoutes.cancel(note.record.id), {
       version: note.v,
@@ -1688,7 +1643,7 @@ describe('an order delivered in parts', () => {
     });
 
     // no given step: no mark, and the order is as it was
-    await putPart(w.t.client, w.t.id, 'flow', DEFAULT_FLOW);
+    await putPart(w.t.client, w.t.id, 'line', DEFAULT_LINE);
     const other = await w.made();
     const plain = await give(other.record.id, 'confirm');
     expect(plain.statusCode).toBe(200);
@@ -1697,7 +1652,7 @@ describe('an order delivered in parts', () => {
 
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
     const { w, give } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
+      await putPart(tenant.t.client, tenant.t.id, 'line', DEMO_PREPARED_LINE);
     });
     const draft = await w.made();
     const part = await give(draft.record.id, 'confirm', {

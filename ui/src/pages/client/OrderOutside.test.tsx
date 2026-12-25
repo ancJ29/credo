@@ -1,4 +1,4 @@
-import { DEMO_ORDERS, DEMO_WAREHOUSE } from '@credo/shared/demo';
+import { DEMO_ORDERS, DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -216,7 +216,14 @@ describe('the order page’s "Giao ngoài"', () => {
     await pageTitled(free);
     expect(
       await byRoot(drawn.device, () =>
-        drawn.api.saveFlowSetup({ flow: DEMO_WAREHOUSE, version: null }),
+        drawn.api.saveFlowSetup({
+          line: {
+            ...DEMO_WAREHOUSE_LINE,
+            left: { note: DEMO_WAREHOUSE_LINE.left!.note },
+            stock: { hold: 'confirmed', out: 'delivered' },
+          },
+          version: null,
+        }),
       ),
     ).toBeTruthy();
     await user.click(await press(words.orders.outside));

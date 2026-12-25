@@ -3,7 +3,7 @@ import {
   CALL_WAIT_MS,
   CLOSED_DAY_KIND,
   customerIdOf,
-  DEFAULT_FLOW,
+  DEFAULT_LINE,
   newestOf,
   PRODUCT_KIND,
   ORDER_KIND,
@@ -34,7 +34,6 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, createApi, hopOf } from './api';
 import { DEMO_OWN_LINE } from '@credo/shared/demo';
-import { flowOfLine } from '@credo/shared';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -400,29 +399,29 @@ describe('the API client', () => {
   it('flow-editor#9: the root’s statuses and rules are read and saved on the company’s own route, a 409 a result holding the config as now, and a refusal an error', async () => {
     const tag = demoId(98);
     const { calls, api } = fake(
-      json({ flow: DEFAULT_FLOW, version: null }),
-      json({ flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
-      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ line: DEFAULT_LINE, version: null }),
+      json({ line: DEMO_OWN_LINE, version: tag }),
+      json({ error: 'Conflict', current: { line: DEFAULT_LINE, version: null } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 400),
       json({}, 403),
     );
 
-    expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
-    expect(await api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null })).toEqual({
+    expect(await api.getFlowSetup()).toEqual({ line: DEFAULT_LINE, version: null });
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'saved',
-      doc: { flow: flowOfLine(DEMO_OWN_LINE), version: tag },
+      doc: { line: DEMO_OWN_LINE, version: tag },
     });
-    expect(await api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null })).toEqual({
+    expect(await api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
-    await expect(
-      api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null }),
-    ).rejects.toMatchObject({ status: 409 });
-    await expect(
-      api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
-    ).rejects.toMatchObject({ status: 400 });
+    await expect(api.saveFlowSetup({ line: DEMO_OWN_LINE, version: null })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(api.saveFlowSetup({ line: DEMO_OWN_LINE, version: tag })).rejects.toMatchObject({
+      status: 400,
+    });
     await expect(api.getFlowSetup()).rejects.toMatchObject({ status: 403 });
     expect(calls.map((call) => [call.init.method, call.path])).toEqual([
       ['GET', '/api/flow-setup'],
@@ -433,7 +432,7 @@ describe('the API client', () => {
       ['GET', '/api/flow-setup'],
     ]);
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
-      flow: flowOfLine(DEMO_OWN_LINE),
+      line: DEMO_OWN_LINE,
       version: null,
     });
   });
@@ -557,40 +556,36 @@ describe('the API client', () => {
   it('A client’s statuses and rules are read and saved with the operator’s handle and no client code; a 409 is a result holding the config as now, and a refusal or a wrong shape is an error', async () => {
     const tag = demoId(99);
     const { calls, api } = fake(
-      json({ flow: DEFAULT_FLOW, version: null }),
-      json({ flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
-      json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
+      json({ line: DEFAULT_LINE, version: null }),
+      json({ line: DEMO_OWN_LINE, version: tag }),
+      json({ error: 'Conflict', current: { line: DEFAULT_LINE, version: null } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 400),
-      json({ flow: { kinds: 1, rules: [] }, version: null }),
+      json({ line: { steps: 1 }, version: null }),
       json({}, 404),
     );
 
-    expect(await api.getFlow('binh-an')).toEqual({ flow: DEFAULT_FLOW, version: null });
-    expect(
-      await api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: null }),
-    ).toEqual({
+    expect(await api.getFlow('binh-an')).toEqual({ line: DEFAULT_LINE, version: null });
+    expect(await api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'saved',
-      doc: { flow: flowOfLine(DEMO_OWN_LINE), version: tag },
+      doc: { line: DEMO_OWN_LINE, version: tag },
     });
-    expect(
-      await api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: null }),
-    ).toEqual({
+    expect(await api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: null })).toEqual({
       kind: 'conflict',
-      current: { flow: DEFAULT_FLOW, version: null },
+      current: { line: DEFAULT_LINE, version: null },
     });
     await expect(
-      api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: null }),
+      api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: null }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
+      api.setFlow('binh-an', { line: DEMO_OWN_LINE, version: tag }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(api.getFlow('binh-an')).rejects.toMatchObject({ status: null });
     await expect(api.getFlow('nobody')).rejects.toMatchObject({ status: 404 });
     expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/flow');
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
-      flow: flowOfLine(DEMO_OWN_LINE),
+      line: DEMO_OWN_LINE,
       version: null,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
