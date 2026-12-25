@@ -25,7 +25,6 @@ import {
 import {
   DEMO_DELIVERIES,
   DEMO_ORDERS,
-  DEMO_OWN_STATUSES,
   DEMO_PRESSES,
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
@@ -34,6 +33,8 @@ import {
 } from '@credo/shared/demo';
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, createApi, hopOf } from './api';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -400,7 +401,7 @@ describe('the API client', () => {
     const tag = demoId(98);
     const { calls, api } = fake(
       json({ flow: DEFAULT_FLOW, version: null }),
-      json({ flow: DEMO_OWN_STATUSES, version: tag }),
+      json({ flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
       json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 400),
@@ -408,19 +409,19 @@ describe('the API client', () => {
     );
 
     expect(await api.getFlowSetup()).toEqual({ flow: DEFAULT_FLOW, version: null });
-    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null })).toEqual({
       kind: 'saved',
-      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+      doc: { flow: flowOfLine(DEMO_OWN_LINE), version: tag },
     });
-    expect(await api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(await api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null })).toEqual({
       kind: 'conflict',
       current: { flow: DEFAULT_FLOW, version: null },
     });
     await expect(
-      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: null }),
+      api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: null }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      api.saveFlowSetup({ flow: DEMO_OWN_STATUSES, version: tag }),
+      api.saveFlowSetup({ flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(api.getFlowSetup()).rejects.toMatchObject({ status: 403 });
     expect(calls.map((call) => [call.init.method, call.path])).toEqual([
@@ -432,7 +433,7 @@ describe('the API client', () => {
       ['GET', '/api/flow-setup'],
     ]);
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
-      flow: DEMO_OWN_STATUSES,
+      flow: flowOfLine(DEMO_OWN_LINE),
       version: null,
     });
   });
@@ -557,7 +558,7 @@ describe('the API client', () => {
     const tag = demoId(99);
     const { calls, api } = fake(
       json({ flow: DEFAULT_FLOW, version: null }),
-      json({ flow: DEMO_OWN_STATUSES, version: tag }),
+      json({ flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
       json({ error: 'Conflict', current: { flow: DEFAULT_FLOW, version: null } }, 409),
       json({ error: 'Conflict' }, 409),
       json({}, 400),
@@ -566,26 +567,30 @@ describe('the API client', () => {
     );
 
     expect(await api.getFlow('binh-an')).toEqual({ flow: DEFAULT_FLOW, version: null });
-    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(
+      await api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: null }),
+    ).toEqual({
       kind: 'saved',
-      doc: { flow: DEMO_OWN_STATUSES, version: tag },
+      doc: { flow: flowOfLine(DEMO_OWN_LINE), version: tag },
     });
-    expect(await api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null })).toEqual({
+    expect(
+      await api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: null }),
+    ).toEqual({
       kind: 'conflict',
       current: { flow: DEFAULT_FLOW, version: null },
     });
     await expect(
-      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: null }),
+      api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: null }),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      api.setFlow('binh-an', { flow: DEMO_OWN_STATUSES, version: tag }),
+      api.setFlow('binh-an', { flow: flowOfLine(DEMO_OWN_LINE), version: tag }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(api.getFlow('binh-an')).rejects.toMatchObject({ status: null });
     await expect(api.getFlow('nobody')).rejects.toMatchObject({ status: 404 });
     expect(calls[0]?.path).toBe('/api/operator/clients/binh-an/flow');
     expect(calls[1]?.init.method).toBe('PUT');
     expect(JSON.parse(calls[1]?.init.body as string)).toEqual({
-      flow: DEMO_OWN_STATUSES,
+      flow: flowOfLine(DEMO_OWN_LINE),
       version: null,
     });
     expect(headersOf(calls[0]).has('x-client-code')).toBe(false);
@@ -2410,12 +2415,12 @@ describe('the API client', () => {
     it('own-statuses#8: moves an order to another status with a POST to its own route, and a move the map refuses is an error with its status', async () => {
       const { calls, api } = fake(json(sent), json({}, 409));
 
-      expect(await api.moveOrderStatus(order.id, { version, status: 'on-the-way' })).toEqual({
+      expect(await api.moveOrderStatus(order.id, { version, status: 'left' })).toEqual({
         kind: 'done',
         doc: sent,
       });
       await expect(
-        api.moveOrderStatus(order.id, { version, status: 'on-the-way' }),
+        api.moveOrderStatus(order.id, { version, status: 'left' }),
       ).rejects.toMatchObject({ status: 409 });
       expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
         'POST',
@@ -2423,7 +2428,7 @@ describe('the API client', () => {
       ]);
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({
         version,
-        status: 'on-the-way',
+        status: 'left',
       });
     });
 
@@ -2686,7 +2691,7 @@ describe('the API client', () => {
     it('own-statuses#8: moves a delivery to another status with a POST to its own route', async () => {
       const { calls, api } = fake(json(cancelled));
 
-      expect(await api.moveDeliveryStatus(request.id, { version, status: 'picked-up' })).toEqual({
+      expect(await api.moveDeliveryStatus(request.id, { version, status: 'left' })).toEqual({
         kind: 'done',
         doc: cancelled,
       });

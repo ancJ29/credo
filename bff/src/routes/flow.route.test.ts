@@ -8,7 +8,6 @@ import {
   STARTING_SHOWN,
   ULID,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
@@ -17,6 +16,8 @@ import { joinedOperator } from '../../tests/operator';
 import { partOf, putPart } from '../../tests/settings';
 import { staffTenant } from '../../tests/staff';
 import { withAuth } from '../../tests/tenant';
+import { DEMO_OWN_LINE, DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -147,14 +148,14 @@ describe('credo’s operator reads and saves a company’s statuses and rules', 
   it('saves the second config, reads it back with its tag and saves over its own tag again', async () => {
     const t = await setup();
 
-    const saved = await t.save(DEMO_OWN_STATUSES, null);
+    const saved = await t.save(flowOfLine(DEMO_OWN_LINE), null);
 
     expect(saved.statusCode).toBe(200);
     const doc = clientFlowReplySchema.parse(saved.json());
-    expect(doc.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc.flow).toEqual(flowOfLine(DEMO_OWN_LINE));
     expect(doc.version).toMatch(ULID);
     expect(await t.read()).toEqual(doc);
-    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEMO_OWN_STATUSES);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(flowOfLine(DEMO_OWN_LINE));
 
     const again = await t.save(DEFAULT_FLOW, doc.version);
     expect(again.statusCode).toBe(200);
@@ -163,19 +164,21 @@ describe('credo’s operator reads and saves a company’s statuses and rules', 
 
   it('confirm-first#1: saves the company that confirms first, reads it back with its field and keeps it over a save again', async () => {
     const t = await setup();
-    const saved = await t.save(DEMO_WAREHOUSE, null);
+    const saved = await t.save(flowOfLine(DEMO_WAREHOUSE_LINE), null);
     expect(saved.statusCode).toBe(200);
     const doc = clientFlowReplySchema.parse(saved.json());
-    expect(doc.flow).toEqual(DEMO_WAREHOUSE);
+    expect(doc.flow).toEqual(flowOfLine(DEMO_WAREHOUSE_LINE));
     expect(doc.flow.kinds.order.confirmFirst).toBe(true);
-    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEMO_WAREHOUSE);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(flowOfLine(DEMO_WAREHOUSE_LINE));
   });
 
   it.each(REFUSED)(
     'own-statuses#9: refuses %s with its reason, and the last good config stays',
     async (_name, flow, reason) => {
       const t = await setup();
-      const good = clientFlowReplySchema.parse((await t.save(DEMO_OWN_STATUSES, null)).json());
+      const good = clientFlowReplySchema.parse(
+        (await t.save(flowOfLine(DEMO_OWN_LINE), null)).json(),
+      );
       const recordsBefore = await t.records();
 
       const refused = await t.save(flow, good.version);
@@ -189,17 +192,19 @@ describe('credo’s operator reads and saves a company’s statuses and rules', 
 
   it('answers 409 with the config as it is now to a save over an old tag, or none where one is kept, and stores nothing', async () => {
     const t = await setup();
-    const first = clientFlowReplySchema.parse((await t.save(DEMO_OWN_STATUSES, null)).json());
+    const first = clientFlowReplySchema.parse(
+      (await t.save(flowOfLine(DEMO_OWN_LINE), null)).json(),
+    );
     const second = clientFlowReplySchema.parse((await t.save(DEFAULT_FLOW, first.version)).json());
     const recordsBefore = await t.records();
 
     for (const version of [first.version, null]) {
-      const stale = await t.save(DEMO_OWN_STATUSES, version);
+      const stale = await t.save(flowOfLine(DEMO_OWN_LINE), version);
       expect(stale.statusCode).toBe(409);
       expect(stale.json<{ current: ClientFlowReply }>().current).toEqual(second);
     }
     const fresh = await setup();
-    const early = await fresh.save(DEMO_OWN_STATUSES, newVersion());
+    const early = await fresh.save(flowOfLine(DEMO_OWN_LINE), newVersion());
     expect(early.statusCode).toBe(409);
     expect(early.json<{ current: unknown }>().current).toEqual({
       flow: DEFAULT_FLOW,
@@ -251,14 +256,16 @@ describe('credo’s operator reads and saves a company’s statuses and rules', 
     const t = await setup({ activity });
     entries.length = 0;
 
-    const first = clientFlowReplySchema.parse((await t.save(DEMO_OWN_STATUSES, null)).json());
+    const first = clientFlowReplySchema.parse(
+      (await t.save(flowOfLine(DEMO_OWN_LINE), null)).json(),
+    );
     await t.save(DEFAULT_FLOW, first.version);
     await t.save(DEFAULT_FLOW, newVersion());
 
     const saves = entries.filter((entry) => entry.action === 'client.flow');
     expect(saves.map((entry) => entry.memo)).toMatchObject([
-      { outcome: 'saved', before: DEFAULT_FLOW, after: DEMO_OWN_STATUSES },
-      { outcome: 'saved', before: DEMO_OWN_STATUSES, after: DEFAULT_FLOW },
+      { outcome: 'saved', before: DEFAULT_FLOW, after: flowOfLine(DEMO_OWN_LINE) },
+      { outcome: 'saved', before: flowOfLine(DEMO_OWN_LINE), after: DEFAULT_FLOW },
       { outcome: 'refused', before: null },
     ]);
     expect(saves[0]).toMatchObject({ clientId: t.id, targetId: t.id });
@@ -287,9 +294,9 @@ describe('A stored config that does not read is a fault, one the check refuses i
       version: v,
       problem: 'unentered at order/fulfilled',
     });
-    const mended = await t.save(DEMO_OWN_STATUSES, v);
+    const mended = await t.save(flowOfLine(DEMO_OWN_LINE), v);
     expect(mended.statusCode).toBe(200);
-    expect((await t.read()).flow).toEqual(DEMO_OWN_STATUSES);
+    expect((await t.read()).flow).toEqual(flowOfLine(DEMO_OWN_LINE));
   });
 
   it('own-statuses#9: reads a stored config with a field this version does not know as it is held, with no problem; a save must leave the field out, and the stored config then has none', async () => {
@@ -316,7 +323,7 @@ describe('The company’s root reads and saves its own statuses and rules', () =
 
   it('status-colors#S3: a colour saved by the root reads back for the root and for the operator, and one outside the list is refused', async () => {
     const t = await setup();
-    const coloured = clone(DEMO_OWN_STATUSES);
+    const coloured = clone(flowOfLine(DEMO_OWN_LINE));
     coloured.kinds.order.statuses[0].colour = 'hue-9';
     const saved = await rootSave(t, coloured, null);
     expect(saved.statusCode).toBe(200);
@@ -324,7 +331,7 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     expect(doc.flow.kinds.order.statuses[0].colour).toBe('hue-9');
     expect(await rootRead(t)).toEqual(doc);
     expect(await t.read()).toEqual(doc);
-    const odd = clone(DEMO_OWN_STATUSES) as unknown as {
+    const odd = clone(flowOfLine(DEMO_OWN_LINE)) as unknown as {
       kinds: { order: { statuses: { colour?: string }[] } };
     };
     odd.kinds.order.statuses[0].colour = '#ff0000';
@@ -335,8 +342,8 @@ describe('The company’s root reads and saves its own statuses and rules', () =
 
   it('status-colors#S3: a step’s act saved by the root, at a step of the company’s and at a stage’s own step, reads back for the root and for the operator, and an empty one is refused', async () => {
     const t = await setup();
-    const named = clone(DEMO_OWN_STATUSES);
-    // the stage's own “confirmed” and the company's own “on-the-way”
+    const named = clone(flowOfLine(DEMO_OWN_LINE));
+    // the stage's own “confirmed” and the company's own “left”
     named.kinds.order.statuses[0].act = { vi: 'Chốt đơn', en: 'Lock it' };
     named.kinds.order.statuses[1].act = { vi: 'Đi giao', en: 'Set off' };
     const saved = await rootSave(t, named, null);
@@ -349,7 +356,7 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     ]);
     expect(await rootRead(t)).toEqual(doc);
     expect(await t.read()).toEqual(doc);
-    const odd = clone(DEMO_OWN_STATUSES) as unknown as {
+    const odd = clone(flowOfLine(DEMO_OWN_LINE)) as unknown as {
       kinds: { order: { statuses: { act?: unknown }[] } };
     };
     odd.kinds.order.statuses[0].act = { vi: 'Chốt đơn', en: '' };
@@ -360,7 +367,7 @@ describe('The company’s root reads and saves its own statuses and rules', () =
 
   it('status-colors#S3: a step’s button colour saved by the root, at a step of the company’s and at a stage’s own step, reads back for the root and for the operator, and one outside the list is refused', async () => {
     const t = await setup();
-    const named = clone(DEMO_OWN_STATUSES);
+    const named = clone(flowOfLine(DEMO_OWN_LINE));
     named.kinds.order.statuses[0].actColour = 'danger';
     named.kinds.order.statuses[1].actColour = 'hue-6';
     const saved = await rootSave(t, named, null);
@@ -373,7 +380,7 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     ]);
     expect(await rootRead(t)).toEqual(doc);
     expect(await t.read()).toEqual(doc);
-    const odd = clone(DEMO_OWN_STATUSES) as unknown as {
+    const odd = clone(flowOfLine(DEMO_OWN_LINE)) as unknown as {
       kinds: { order: { statuses: { actColour?: unknown }[] } };
     };
     odd.kinds.order.statuses[0].actColour = '#ff0000';
@@ -392,14 +399,14 @@ describe('The company’s root reads and saves its own statuses and rules', () =
       }>();
     const before = await copyOf();
 
-    const saved = await rootSave(t, DEMO_OWN_STATUSES, null);
+    const saved = await rootSave(t, flowOfLine(DEMO_OWN_LINE), null);
 
     expect(saved.statusCode).toBe(200);
     const doc = clientFlowReplySchema.parse(saved.json());
-    expect(doc.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(doc.flow).toEqual(flowOfLine(DEMO_OWN_LINE));
     expect(doc.version).toMatch(ULID);
     expect(await rootRead(t)).toEqual(doc);
-    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(DEMO_OWN_STATUSES);
+    expect((await partOf(t.client, t.id, 'flow'))?.record).toEqual(flowOfLine(DEMO_OWN_LINE));
     // the operator reads the same
     expect(await t.read()).toEqual(doc);
     const again = await rootSave(t, DEFAULT_FLOW, doc.version);
@@ -416,7 +423,10 @@ describe('The company’s root reads and saves its own statuses and rules', () =
       own: { 'staff.canView': true, 'orders.canView': true, 'orders.canEdit': true },
     });
     expect((await clerk.call.get(ROUTE)).statusCode).toBe(403);
-    const sent = await clerk.call.send('PUT', ROUTE, { flow: DEMO_OWN_STATUSES, version: null });
+    const sent = await clerk.call.send('PUT', ROUTE, {
+      flow: flowOfLine(DEMO_OWN_LINE),
+      version: null,
+    });
     expect(sent.statusCode).toBe(403);
     expect(await rootRead(t)).toEqual({ flow: DEFAULT_FLOW, version: null });
     expect(await partOf(t.client, t.id, 'flow')).toBeUndefined();
@@ -426,12 +436,12 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     const t = await setup();
     await putPart(t.client, t.id, 'settings-shown', { ...STARTING_SHOWN });
     const recordsBefore = await t.records();
-    const refused = await rootSave(t, DEMO_OWN_STATUSES, null);
+    const refused = await rootSave(t, flowOfLine(DEMO_OWN_LINE), null);
     expect(refused.statusCode).toBe(403);
     expect(await t.records()).toEqual(recordsBefore);
     // Reading stays open, and credo's own door never asks the ticks.
     expect((await t.rootCall.get(ROUTE)).statusCode).toBe(200);
-    expect((await t.save(DEMO_OWN_STATUSES, null)).statusCode).toBe(200);
+    expect((await t.save(flowOfLine(DEMO_OWN_LINE), null)).statusCode).toBe(200);
     await putPart(t.client, t.id, 'settings-shown', { ...STARTING_SHOWN, flow: true });
     const doc = await t.read();
     expect((await rootSave(t, DEFAULT_FLOW, doc.version)).statusCode).toBe(200);
@@ -441,7 +451,9 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     'flow-editor#9: refuses %s with its reason, 400, and the last good config stays',
     async (_name, flow, reason) => {
       const t = await setup();
-      const good = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+      const good = clientFlowReplySchema.parse(
+        (await rootSave(t, flowOfLine(DEMO_OWN_LINE), null)).json(),
+      );
       const recordsBefore = await t.records();
 
       const refused = await rootSave(t, flow, good.version);
@@ -477,8 +489,8 @@ describe('The company’s root reads and saves its own statuses and rules', () =
       version: v,
       problem: 'unentered at order/fulfilled',
     });
-    expect((await rootSave(t, DEMO_OWN_STATUSES, v)).statusCode).toBe(200);
-    expect((await rootRead(t)).flow).toEqual(DEMO_OWN_STATUSES);
+    expect((await rootSave(t, flowOfLine(DEMO_OWN_LINE), v)).statusCode).toBe(200);
+    expect((await rootRead(t)).flow).toEqual(flowOfLine(DEMO_OWN_LINE));
   });
 
   it('flow-editor#9: logs each save with the config before and after, and a refused one as refused', async () => {
@@ -486,33 +498,37 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     const t = await setup({ activity });
     entries.length = 0;
 
-    const first = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+    const first = clientFlowReplySchema.parse(
+      (await rootSave(t, flowOfLine(DEMO_OWN_LINE), null)).json(),
+    );
     await rootSave(t, DEFAULT_FLOW, newVersion());
     await rootSave(t, DEFAULT_FLOW, first.version);
 
     const saves = entries.filter((entry) => entry.action === 'flow.setup');
     expect(saves.map((entry) => entry.memo)).toMatchObject([
-      { outcome: 'saved', before: DEFAULT_FLOW, after: DEMO_OWN_STATUSES },
+      { outcome: 'saved', before: DEFAULT_FLOW, after: flowOfLine(DEMO_OWN_LINE) },
       { outcome: 'refused', before: null },
-      { outcome: 'saved', before: DEMO_OWN_STATUSES, after: DEFAULT_FLOW },
+      { outcome: 'saved', before: flowOfLine(DEMO_OWN_LINE), after: DEFAULT_FLOW },
     ]);
     expect(saves[0]).toMatchObject({ clientId: t.id });
   });
 
   it('flow-editor#10: answers 409 with the config now to a root over the operator’s newer save, and the operator over the root’s, and writes nothing', async () => {
     const t = await setup();
-    const first = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+    const first = clientFlowReplySchema.parse(
+      (await rootSave(t, flowOfLine(DEMO_OWN_LINE), null)).json(),
+    );
     const theirs = clientFlowReplySchema.parse((await t.save(DEFAULT_FLOW, first.version)).json());
     const recordsBefore = await t.records();
 
-    const stale = await rootSave(t, DEMO_OWN_STATUSES, first.version);
+    const stale = await rootSave(t, flowOfLine(DEMO_OWN_LINE), first.version);
 
     expect(stale.statusCode).toBe(409);
     expect(stale.json<{ current: ClientFlowReply }>().current).toEqual(theirs);
     expect(await t.records()).toEqual(recordsBefore);
 
     const mine = clientFlowReplySchema.parse(
-      (await rootSave(t, DEMO_OWN_STATUSES, theirs.version)).json(),
+      (await rootSave(t, flowOfLine(DEMO_OWN_LINE), theirs.version)).json(),
     );
     const late = await t.save(DEFAULT_FLOW, theirs.version);
     expect(late.statusCode).toBe(409);
@@ -521,7 +537,7 @@ describe('The company’s root reads and saves its own statuses and rules', () =
     const none = await (
       await setup()
     ).rootCall.send('PUT', ROUTE, {
-      flow: DEMO_OWN_STATUSES,
+      flow: flowOfLine(DEMO_OWN_LINE),
       version: newVersion(),
     });
     expect(none.statusCode).toBe(409);
@@ -529,7 +545,9 @@ describe('The company’s root reads and saves its own statuses and rules', () =
 
   it('flow-editor#10: answers 409 when the part moves between the read and the write, holding the config then', async () => {
     const t = await setup();
-    const first = clientFlowReplySchema.parse((await rootSave(t, DEMO_OWN_STATUSES, null)).json());
+    const first = clientFlowReplySchema.parse(
+      (await rootSave(t, flowOfLine(DEMO_OWN_LINE), null)).json(),
+    );
     const real = t.client.putRecord.bind(t.client);
     let raced = false;
     t.client.putRecord = async (...args: Parameters<typeof real>) => {

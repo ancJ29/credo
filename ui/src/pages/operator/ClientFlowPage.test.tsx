@@ -51,14 +51,14 @@ describe('a client’s statuses and rules, for the operator', () => {
   });
 
   it('own-statuses#flow-screen: shows the company’s own statuses with each status’s key beside its word, the file’s', async () => {
-    open({ ownStatuses: true });
+    open({ ownStatuses: 'hand' });
 
     const orders = await screen.findByRole('list', { name: words.flow.kind.order });
     expect(screen.queryByText(words.flow.default)).toBeNull();
     expect(within(orders).getAllByText('on-the-way').length).toBeGreaterThan(0);
     expect(within(orders).getAllByText('On its way').length).toBeGreaterThan(0);
     expect(
-      within(screen.getByRole('list', { name: words.flow.kind.request })).getAllByText('picked-up')
+      within(screen.getByRole('list', { name: words.flow.kind.request })).getAllByText('left')
         .length,
     ).toBeGreaterThan(0);
   });

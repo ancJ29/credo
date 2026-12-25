@@ -9,7 +9,6 @@ import {
   listFieldsCopySchema,
   listSetupDocSchema,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { recordingActivity } from '../../tests/audit';
@@ -18,6 +17,8 @@ import { withAuth } from '../../tests/tenant';
 import { startingConfig } from '../records/clients';
 import { partOf, putPart } from '../../tests/settings';
 import { staffTenant } from '../../tests/staff';
+import { DEMO_OWN_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -254,9 +255,9 @@ describe('Everybody who signs in gets the definitions as the copy `list-fields`'
       return copy;
     };
     expect((await read()).data).not.toHaveProperty('flow');
-    await putPart(t.client, t.id, 'flow', DEMO_OWN_STATUSES);
+    await putPart(t.client, t.id, 'flow', flowOfLine(DEMO_OWN_LINE));
     const after = await read();
-    expect(after.data.flow).toEqual(DEMO_OWN_STATUSES);
+    expect(after.data.flow).toEqual(flowOfLine(DEMO_OWN_LINE));
   });
 });
 

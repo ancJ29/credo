@@ -56,6 +56,10 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
     await goTo('the order');
   };
   const give = async (label: string, submit: string, quantity?: string) => {
+    // a company that keeps stock confirms first, its draft's one press, and gives the order after
+    if (ownStatuses !== undefined && api.confirmOrder.mock.calls.length === 0) {
+      await user.click(await screen.findByRole('button', { name: vi.orders.confirmAlone }));
+    }
     await user.click(await screen.findByRole('button', { name: label }));
     const dialog = within(await screen.findByRole('dialog'));
     if (quantity !== undefined) {
@@ -186,21 +190,16 @@ describe('an order given in parts, on a phone', () => {
     const { api, give, deliver, reread, lastGive } = story('phone', 'prepared');
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
     await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
-    await deliver((await lastGive('confirmOrder')).request.id);
+    await deliver((await lastGive('sendOrder')).request.id);
     await reread();
     await give(vi.orders.giveRest, vi.orders.sendAgainSubmit);
-    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledTimes(2));
     const rest = await lastGive('sendOrder');
     // the rest goes on its way, and its delivery is cancelled by the office: its goods are asked back
-    for (const status of ['prepared', 'on-the-way']) {
-      const found = await api.ordersCopy(DEMO_TODAY, '');
-      if (!found.changed) throw new Error('a copy held at no version is sent');
-      const held = found.data.records;
-      await api.moveOrderStatus(draft.id, {
-        version: held.find((one) => one.record.id === draft.id)!.v,
-        status,
-      });
-    }
+    const picked = await api.deliveriesCopy(DEMO_TODAY, '');
+    if (!picked.changed) throw new Error('a copy held at no version is sent');
+    const waiting = picked.data.records.find((one) => one.record.id === rest.request.id)!;
+    await api.moveDeliveryStatus(rest.request.id, { version: waiting.v, status: 'left' });
     const read = await api.deliveriesCopy(DEMO_TODAY, '');
     if (!read.changed) throw new Error('a copy held at no version is sent');
     const delivery = read.data.records.find((one) => one.record.id === rest.request.id)!;
@@ -275,8 +274,8 @@ describe('an order given in parts, from 768', () => {
   it('part-goods#2: a company that keeps stock is offered the boxes of a part, and gives one', async () => {
     const { api, give, lastGive } = story('wide', 'prepared');
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
-    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
-    expect((await lastGive('confirmOrder')).body).toMatchObject({
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    expect((await lastGive('sendOrder')).body).toMatchObject({
       lines: [{ productId: line.productId, quantity: 1 }],
     });
   });

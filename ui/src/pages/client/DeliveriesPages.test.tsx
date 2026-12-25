@@ -1024,7 +1024,7 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     await waitFor(() =>
       expect(drawn.api.moveDeliveryStatus).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         version,
-        status: 'picked-up',
+        status: 'left',
       }),
     );
     expect(await screen.findByText('On its way')).toBeTruthy();

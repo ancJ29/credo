@@ -11,17 +11,17 @@ import {
   DEMO_CODE,
   DEMO_CUSTOMERS,
   DEMO_EMPLOYEES,
-  DEMO_OWN_STATUSES,
   DEMO_PRESSES,
   DEMO_PRODUCTS,
   DEMO_STAFF_SETUP,
   DEMO_TODAY,
-  DEMO_WAREHOUSE,
   demoId,
 } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
 import { createFakeApi, fakeParts, parseCue } from './fake';
+import { DEMO_OWN_LINE, DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 const person = (code: string) => DEMO_EMPLOYEES.find((one) => one.code === code)!;
 const handleOf = (code: string) => `fake.session.${person(code).id}`;
@@ -115,14 +115,14 @@ const noteOf = async (s: Shop) => {
   return notes.find(({ record }) => record.id === doc.record.request!.id)!;
 };
 
-/** A company that names a status as where a give lands, with a way to it by hand. */
-const GIVEN_ON_THE_WAY: FlowConfig = {
-  ...DEMO_WAREHOUSE,
-  kinds: {
-    ...DEMO_WAREHOUSE.kinds,
-    order: { ...DEMO_WAREHOUSE.kinds.order, given: 'on-the-way' },
+/** The warehouse's company where a give takes the order to a step of its own. */
+const GIVEN_ORDER = flowOfLine({
+  ...DEMO_WAREHOUSE_LINE,
+  given: {
+    ...DEMO_WAREHOUSE_LINE.given,
+    order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } },
   },
-};
+});
 const CARRIER = { how: 'carrier', carrier: 'GHN' } as const;
 
 const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
@@ -155,20 +155,11 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a move',
-    DEMO_WAREHOUSE,
+    flowOfLine(DEMO_WAREHOUSE_LINE),
     ['order/prepared'],
     async (s) => {
       const doc = await alone(s);
       return () => s.api.moveOrderStatus(doc.record.id, { version: doc.v, status: 'prepared' });
-    },
-  ],
-  [
-    'a plain move to the given step, by the give’s list',
-    GIVEN_ON_THE_WAY,
-    ['request/waiting'],
-    async (s) => {
-      const doc = await alone(s);
-      return () => s.api.moveOrderStatus(doc.record.id, { version: doc.v, status: 'on-the-way' });
     },
   ],
   [
@@ -240,12 +231,11 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'a note’s move',
-    DEMO_OWN_STATUSES,
-    ['request/picked-up'],
+    flowOfLine(DEMO_OWN_LINE),
+    ['request/left'],
     async (s) => {
       const note = await noteOf(s);
-      return () =>
-        s.api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'picked-up' });
+      return () => s.api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'left' });
     },
   ],
 ];
@@ -298,24 +288,19 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   const JUMPS: [string, FlowConfig, (s: Shop, doc: OrderDoc) => Promise<unknown>][] = [
     [
-      'a move over the step',
-      DEMO_WAREHOUSE,
-      (s, doc) => s.api.moveOrderStatus(doc.record.id, { version: doc.v, status: 'on-the-way' }),
-    ],
-    [
       'the counter',
-      DEMO_WAREHOUSE,
+      flowOfLine(DEMO_WAREHOUSE_LINE),
       (s, doc) =>
         s.api.sendOrderOutside(doc.record.id, { version: doc.v, outside: { how: 'counter' } }),
     ],
     [
       'a carrier',
-      DEMO_WAREHOUSE,
+      flowOfLine(DEMO_WAREHOUSE_LINE),
       (s, doc) => s.api.sendOrderOutside(doc.record.id, { version: doc.v, outside: CARRIER }),
     ],
     [
       'a give that takes the order over the step',
-      GIVEN_ON_THE_WAY,
+      GIVEN_ORDER,
       (s, doc) => s.api.sendOrder(doc.record.id, toDriver(doc)),
     ],
   ];
@@ -338,7 +323,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('refuses a confirm with a driver that takes the order over the step', async () => {
     const s = shop();
-    await s.flow(GIVEN_ON_THE_WAY);
+    await s.flow(GIVEN_ORDER);
     const doc = await draft(s);
     await s.limit({ 'order/prepared': list() });
     s.as(HOLDER);
@@ -350,7 +335,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('lets a give that leaves the order at its step, and the step is still pressed while the note waits', async () => {
     const s = shop();
-    await s.flow(DEMO_WAREHOUSE);
+    await s.flow(flowOfLine(DEMO_WAREHOUSE_LINE));
     const doc = await alone(s);
     await s.limit({ 'order/prepared': list({ people: [person('EMP-0003').id] }) });
     s.as(HOLDER);
@@ -366,7 +351,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('asks who moves a note forward, not its driver, the order’s steps the move passes', async () => {
     const s = shop();
-    await s.flow(DEMO_WAREHOUSE);
+    await s.flow(flowOfLine(DEMO_WAREHOUSE_LINE));
     const note = async () => {
       await s.limit({});
       s.as(ROOT);
@@ -374,7 +359,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     };
     const pick = async (of: Awaited<ReturnType<typeof note>>, as: string) => {
       s.as(as);
-      return status(s.api.moveDeliveryStatus(of.record.id, { version: of.v, status: 'picked-up' }));
+      return status(s.api.moveDeliveryStatus(of.record.id, { version: of.v, status: 'left' }));
     };
 
     const first = await note();
@@ -389,21 +374,19 @@ describe('the fake on a step a company’s list limits, as the server', () => {
 
   it('asks no list of the driver’s own press', async () => {
     const s = shop();
-    await s.flow(DEMO_OWN_STATUSES);
+    await s.flow(flowOfLine(DEMO_OWN_LINE));
     const note = await noteOf(s);
-    await s.limit({ 'request/picked-up': list() });
+    await s.limit({ 'request/left': list() });
     s.as(handleOf('EMP-0005'));
 
     expect(
-      await status(
-        s.api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'picked-up' }),
-      ),
+      await status(s.api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'left' })),
     ).toBe('answered');
   });
 
   it('lets no driver past their right: one it was taken from moves nothing a list does not give them', async () => {
     const s = shop();
-    await s.flow(DEMO_OWN_STATUSES);
+    await s.flow(flowOfLine(DEMO_OWN_LINE));
     const note = await noteOf(s);
     await s.limit({ 'order/draft': list() });
     const driver = person('EMP-0005');
@@ -420,9 +403,7 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     s.as(handleOf('EMP-0005'));
 
     expect(
-      await status(
-        s.api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'picked-up' }),
-      ),
+      await status(s.api.moveDeliveryStatus(note.record.id, { version: note.v, status: 'left' })),
     ).toBe(403);
   });
 

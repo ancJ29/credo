@@ -25,9 +25,10 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { recordingActivity } from '../../tests/audit';
 import { putPart } from '../../tests/settings';
-import { DEMO_PREPARED } from '@credo/shared/demo';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant, PHOTO_ASK } from '../../tests/orders';
+import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -287,13 +288,14 @@ describe('Rows 4, 11 and 12: the close', () => {
   it('words-details#11: the cancel entered for a request holds the order its rule moved, that order alone', async () => {
     const recorded = recordingActivity();
     const d = await dayEnd({ activity: recorded.client });
-    await putPart(d.w.t.client, d.w.t.id, 'flow', DEMO_PREPARED);
+    await putPart(d.w.t.client, d.w.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
     const prepared = await d.sentTo();
     const other = await d.sentTo();
-    const moved = await d.w.office.call.send('POST', orderRoutes.status(prepared.order.record.id), {
-      version: (await d.w.read(DAY, prepared.order.record.id)).v,
-      status: 'prepared',
-    });
+    const moved = await d.w.office.call.send(
+      'POST',
+      deliveryRoutes.status(prepared.request.record.id),
+      { version: prepared.request.v, status: 'left' },
+    );
     expect(moved.statusCode).toBe(200);
     recorded.entries.length = 0;
 
@@ -310,7 +312,7 @@ describe('Rows 4, 11 and 12: the close', () => {
         {
           kind: 'order',
           id: prepared.order.record.id,
-          from: 'prepared',
+          from: 'left',
           to: 'confirmed',
           rule: 'cancelled-frees',
         },

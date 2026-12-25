@@ -238,7 +238,11 @@ describe('a step a company’s list limits, on the pages', () => {
         spied.sendOrderOutside.mockImplementation(async (id, request) => {
           await byRoot(device, () =>
             original.savePresses({
-              presses: { 'order/fulfilled': list(), 'request/waiting': list() },
+              presses: {
+                'order/fulfilled': list(),
+                'request/waiting': list(),
+                'request/left': list(),
+              },
               version: null,
             }),
           );
@@ -384,7 +388,7 @@ describe('a step a company’s list limits, on the pages', () => {
               ...read.data,
               flow: {
                 ...flow!,
-                kinds: { ...flow!.kinds, order: { ...order, given: 'on-the-way' } },
+                kinds: { ...flow!.kinds, order: { ...order, given: 'left' } },
               },
             },
           };
@@ -401,7 +405,6 @@ describe('a step a company’s list limits, on the pages', () => {
     atWidth('wide');
     const drawn = open(`/deliveries/${waiting.id}`, OFFICE, {
       'order/prepared': list({ departments: [KHO.id] }),
-      'order/on-the-way': list({ departments: [KHO.id] }),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Đã lấy hàng' }));

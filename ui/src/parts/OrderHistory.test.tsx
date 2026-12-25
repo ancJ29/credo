@@ -89,14 +89,14 @@ describe('the history of an order, on a phone', () => {
           action: 'delivery.deliver',
           ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
         }),
-        act({ id: 'x4', action: 'delivery.status', status: 'picked-up' }),
+        act({ id: 'x4', action: 'delivery.status', status: 'left' }),
         act({
           id: 'x3',
           action: 'delivery.status',
-          ruled: { status: 'on-the-way', rule: 'on-its-way', kind: 'order' },
+          ruled: { status: 'left', rule: 'on-its-way', kind: 'order' },
         }),
         act({ id: 'x2', action: 'order.status', status: 'confirmed' }),
-        act({ id: 'x1', action: 'order.status', status: 'on-the-way' }),
+        act({ id: 'x1', action: 'order.status', status: 'left' }),
       ]),
     });
     await user.click(await fold());
@@ -158,7 +158,7 @@ describe('the history of an order, on a phone', () => {
         act({
           id: 'z2',
           action: 'order.status',
-          ruled: { status: 'picked-up', rule: 'follows-the-order', kind: 'request' },
+          ruled: { status: 'left', rule: 'follows-the-order', kind: 'request' },
         }),
         act({
           id: 'z1',

@@ -5,12 +5,13 @@ import {
   savedOrderSchema,
   type OrderDoc,
 } from '@credo/shared';
-import { DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, logTo, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
+import { DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -95,7 +96,16 @@ describe('An order handed over outside', () => {
 
   it('with a carrier keeps its step where the company holds no "Đã gửi" in the confirmed stage, until the finish', async () => {
     const { w, alone, out, done } = await outsideTenant();
-    await putPart(w.t.client, w.t.id, 'flow', DEMO_WAREHOUSE);
+    await putPart(
+      w.t.client,
+      w.t.id,
+      'flow',
+      flowOfLine({
+        ...DEMO_WAREHOUSE_LINE,
+        left: { note: DEMO_WAREHOUSE_LINE.left!.note },
+        stock: { hold: 'confirmed', out: 'delivered' },
+      }),
+    );
     const confirmed = await alone();
     const prepared = await w.office.call.send('POST', orderRoutes.status(confirmed.record.id), {
       version: confirmed.v,

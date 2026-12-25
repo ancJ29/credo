@@ -61,7 +61,7 @@ type SceneOptions = {
   /** A delivered request whose picture never arrived. */
   photoLost?: boolean;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
-  ownStatuses?: boolean | 'prepared' | 'warehouse' | 'turns';
+  ownStatuses?: boolean | 'hand' | 'prepared' | 'warehouse' | 'turns';
   /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
   bareFlow?: true;
   /** The company says who presses some steps (`DEMO_PRESSES`). */

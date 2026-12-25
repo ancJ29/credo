@@ -8,7 +8,6 @@ import {
   ROUTES,
   STARTING_SHOWN,
 } from '@credo/shared';
-import { DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -16,6 +15,8 @@ import { joinedOperator } from '../../tests/operator';
 import { logTo, ordersTenant } from '../../tests/orders';
 import { partOf, putPart } from '../../tests/settings';
 import { withAuth } from '../../tests/tenant';
+import { DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -101,7 +102,7 @@ describe('Who presses each step, saved and served', () => {
     expect((await save({ 'bill/draft': list() }, null)).statusCode).toBe(400);
     expect(await read()).toEqual({ presses: {}, version: null });
 
-    await putPart(w.t.client, w.t.id, 'flow', DEMO_WAREHOUSE);
+    await putPart(w.t.client, w.t.id, 'flow', flowOfLine(DEMO_WAREHOUSE_LINE));
     const held = pressesDocSchema.parse((await save({ 'order/prepared': list() }, null)).json());
     // the status taken off since: its stored list stays
     await putPart(w.t.client, w.t.id, 'flow', { kinds: {}, rules: [] });

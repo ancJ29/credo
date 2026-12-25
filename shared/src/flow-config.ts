@@ -268,9 +268,15 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
       if (from === to || all.get(from) !== all.get(to))
         return bad('bad-move', `${kind}/${from}>${to}`);
     }
+    // where a rule of credo's own takes a record: reached with no way among the moves
+    const jumped = flow.rules
+      .filter(({ then }) => then.link === kind && (then.jumps === true || then.back === true))
+      .map(({ then }) => then.status);
+    // with such a rule, the step a give lands on is one too: the give reaches it, never a move
+    const own = jumped.length > 0 && given !== undefined ? [...jumped, given] : jumped;
     for (const [key, stage] of all) {
       // reach every status from its stage's own by the moves
-      const reached = new Set([stage]);
+      const reached = new Set([stage, ...own]);
       for (let grew = true; grew;) {
         grew = false;
         for (const [from, to] of moves) {
@@ -317,7 +323,9 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
     keys.add(slot).add(key);
     const stands = kind.stands[from];
     if (stands === null) return bad('never-found', key);
-    if (to === stands) {
+    if (then.jumps === true || then.back === true) {
+      // credo's own rule between a note and its order: no way among the moves is asked of it
+    } else if (to === stands) {
       for (const [other, stage] of held(then.link)) {
         const way = moves(then.link).some(([f, t]) => f === other && t === then.status);
         if (stage === stands && other !== then.status && !way) return bad('no-way', key);

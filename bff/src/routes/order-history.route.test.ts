@@ -10,13 +10,14 @@ import {
   orderRoutes,
   reconciliationRoutes,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { clientOf, type RunningAudit, startAudit } from '../../tests/audit';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
+import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 let audit: RunningAudit;
@@ -168,33 +169,33 @@ describe('An order’s history is who acted on it and on each delivery it ever h
 
   it('own-statuses#15: reads a delivery’s move to another status, and the rule that moved the order after it, as two lines of the order', async () => {
     const w = await setup();
-    await putPart(w.t.client, w.t.id, 'flow', DEMO_OWN_STATUSES);
+    await putPart(w.t.client, w.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
     const draft = await w.made();
     const given = await w.confirmed(draft);
+    const prepared = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: (await w.read(DAY, draft.record.id)).v,
+      status: 'prepared',
+    });
+    expect(prepared.statusCode).toBe(200);
+
     const request = await w.requestDoc(given.record.request!.id);
     const moved = await w.office.call.send('POST', deliveryRoutes.status(request.record.id), {
       version: request.v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(moved.statusCode).toBe(200);
-    const onwards = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
-      version: (await w.read(DAY, draft.record.id)).v,
-      status: 'confirmed',
-    });
-    expect(onwards.statusCode).toBe(200);
-
     const { lines } = orderHistoryReplySchema.parse(
       (await history(w.office.call, draft.record)).json(),
     );
 
     expect(lines.map((line) => [line.action, line.status, line.ruled?.status])).toEqual([
-      ['order.status', 'confirmed', undefined],
-      ['delivery.status', undefined, 'on-the-way'],
-      ['delivery.status', 'picked-up', undefined],
+      ['delivery.status', undefined, 'left'],
+      ['delivery.status', 'left', undefined],
+      ['order.status', 'prepared', undefined],
       ['order.confirm', undefined, undefined],
       ['order.create', undefined, undefined],
     ]);
-    expect(lines[1]?.ruled?.rule).toBe('on-its-way');
+    expect(lines[0]?.ruled?.rule).toBe('on-its-way');
   });
 
   it('reads a delivery’s move as a line of the order, with the day it was moved to, and never the day before or any other value', async () => {

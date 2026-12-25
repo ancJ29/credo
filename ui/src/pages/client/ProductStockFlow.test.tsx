@@ -66,7 +66,7 @@ describe('a product’s figures follow its orders, company B', () => {
     expect(prepared).toMatchObject({ kind: 'done' });
     const taken = await drawn.api.moveDeliveryStatus(mine.id, {
       version: (await versions()).delivery,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(taken).toMatchObject({ kind: 'done' });
 

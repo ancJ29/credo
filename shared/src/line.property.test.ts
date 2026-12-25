@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { DEMO_OWN_LINE, DEMO_PREPARED_LINE, DEMO_TURNS_LINE } from './demo';
 import { flowKey, run, statusOf } from './flow';
-import { type FlowConfig, type FlowRecord } from './flow-config';
+import { checkFlow, type FlowConfig, type FlowRecord } from './flow-config';
 import { FLOW_KINDS } from './kinds';
-import { checkLine, flowOfLine, type Line } from './line';
+import { checkLine, DEFAULT_LINE, flowOfLine, type Line } from './line';
 import { stepsAsked, stepsPassed, unaskedSteps } from './presses';
 
 /** A small seeded generator, so a counterexample is the same every run. */
@@ -116,6 +117,7 @@ describe('the flow of a random line under random presses', () => {
       const line = lineOf(random);
       expect(checkLine(line), JSON.stringify(line)).toHaveProperty('line');
       const config = flowOfLine(line);
+      expect(checkFlow(FLOW_KINDS, config), JSON.stringify(line)).toHaveProperty('flow');
       const world: World = new Map([
         [
           flowKey('order', 'o'),
@@ -244,5 +246,13 @@ describe('the line of a shop that records the goods leaving', () => {
     expect(result).toMatchObject({
       moved: [{ kind: 'order', from: 'left', to: 'confirmed', rule: 'cancelled-frees' }],
     });
+  });
+});
+
+describe('the config a line makes', () => {
+  it('passes the check of configs, its delivery steps reached by credo’s rules alone', () => {
+    for (const line of [DEFAULT_LINE, DEMO_PREPARED_LINE, DEMO_OWN_LINE, DEMO_TURNS_LINE]) {
+      expect(checkFlow(FLOW_KINDS, flowOfLine(line))).toHaveProperty('flow');
+    }
   });
 });

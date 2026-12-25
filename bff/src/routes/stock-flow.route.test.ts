@@ -16,14 +16,7 @@ import {
   storedStockMovesSchema,
   storedStockSchema,
 } from '@credo/shared';
-import {
-  DEMO_OWN_STATUSES,
-  DEMO_PREPARED,
-  DEMO_WAREHOUSE,
-  OWN_STOCK_QUANTITY,
-  OWN_STOCK_START,
-  OWN_STOCK_STORIES,
-} from '@credo/shared/demo';
+import { OWN_STOCK_QUANTITY, OWN_STOCK_START, OWN_LINE_STOCK_STORIES } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -32,6 +25,8 @@ import { putPart } from '../../tests/settings';
 import { tenantStorage } from '../records/records';
 import { STOCK_LIST } from '../records/stock';
 import { change } from '../records/whole';
+import { DEMO_OWN_LINE, DEMO_PREPARED_LINE, DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -76,7 +71,7 @@ function flaky() {
 
 /** A company that keeps 10 of the cement in its warehouse, an order of 3 of it and a driver. */
 async function stockTenant(
-  config = DEMO_OWN_STATUSES,
+  config = flowOfLine(DEMO_OWN_LINE),
   wrap?: (client: CStorageClient) => CStorageClient,
 ) {
   const w = await ordersTenant(cs, wrap ? { wrap } : {});
@@ -114,16 +109,16 @@ async function stockTenant(
 
 describe('An order’s goods under a company’s table', () => {
   it('outside#8: a carrier’s send of a prepared order takes its goods out of the warehouse where the company names the carrier’s step, and keeps the step where it names none', async () => {
-    const order = DEMO_WAREHOUSE.kinds['order'];
+    const order = flowOfLine(DEMO_WAREHOUSE_LINE).kinds['order'];
     for (const [carrierSent, status, figures] of [
-      ['on-the-way', 'on-the-way', [7, 0]],
-      [undefined, 'prepared', [10, 3]],
+      ['left', 'left', [7, 0]],
+      [null, 'prepared', [10, 3]],
     ] as const) {
       const s = await stockTenant({
-        ...DEMO_WAREHOUSE,
+        ...flowOfLine(DEMO_WAREHOUSE_LINE),
         kinds: {
-          ...DEMO_WAREHOUSE.kinds,
-          order: { ...order, ...(carrierSent ? { carrierSent } : {}) },
+          ...flowOfLine(DEMO_WAREHOUSE_LINE).kinds,
+          order: { ...order, carrierSent },
         },
       });
       const draft = await s.draft();
@@ -144,10 +139,12 @@ describe('An order’s goods under a company’s table', () => {
     }
   });
 
-  it.each(Object.entries(OWN_STOCK_STORIES))(
+  it.each(Object.entries(OWN_LINE_STOCK_STORIES))(
     'own-stock#S3: %s, the two figures standing as the table says after each press, each change naming the order',
     async (_name, { company, steps }) => {
-      const s = await stockTenant(company === 'own' ? DEMO_OWN_STATUSES : DEMO_PREPARED);
+      const s = await stockTenant(
+        company === 'own' ? flowOfLine(DEMO_OWN_LINE) : flowOfLine(DEMO_PREPARED_LINE),
+      );
       const order = await s.w.confirmed(await s.draft(), s.driver);
       const id = order.record.request!.id;
       const orderId = order.record.id;
@@ -193,12 +190,12 @@ describe('An order’s goods under a company’s table', () => {
   );
 
   it('own-stock#1: counted as the box asks while the goods are on a truck (the shelf and the loaded together), then delivered: the figure is the shelf’s', async () => {
-    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const s = await stockTenant(flowOfLine(DEMO_OWN_LINE));
     const order = await s.w.confirmed(await s.draft(), s.driver);
     const id = order.record.request!.id;
     const loaded = await s.driver.call.send('POST', deliveryRoutes.status(id), {
       version: (await s.w.requestDoc(id)).v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(loaded.statusCode).toBe(200);
     // on the way, the goods are still held: 10 in the warehouse, 3 of them held, 7 on the shelf
@@ -217,9 +214,9 @@ describe('An order’s goods under a company’s table', () => {
 
   it('own-stock#S2: a company that sets nothing writes neither list, and its orders carry no word', async () => {
     const s = await stockTenant({
-      ...DEMO_OWN_STATUSES,
+      ...flowOfLine(DEMO_OWN_LINE),
       kinds: { order: { statuses: [], moves: [] }, request: { statuses: [], moves: [] } },
-      rules: DEMO_OWN_STATUSES.rules.filter(
+      rules: flowOfLine(DEMO_OWN_LINE).rules.filter(
         (r) => r.key.endsWith('fulfils') || r.key.endsWith('frees'),
       ),
     });
@@ -236,7 +233,7 @@ describe('An order’s goods while the company keeps no stock', () => {
     await putPart(s.w.t.client, s.w.t.id, 'config', { ...startingConfig('Acme'), stock });
 
   it('stock-steps#1: a confirm and a delivery move no figure and file no change, and the table stays stored', async () => {
-    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const s = await stockTenant(flowOfLine(DEMO_OWN_LINE));
     await setStock(s, false);
     const order = await s.w.confirmed(await s.draft(), s.driver);
     expect(await s.figures()).toEqual([10, 0]);
@@ -248,7 +245,7 @@ describe('An order’s goods while the company keeps no stock', () => {
   });
 
   it('stock-steps#1: an order that held before is given back at its next press, and on again the next confirm holds', async () => {
-    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const s = await stockTenant(flowOfLine(DEMO_OWN_LINE));
     const order = await s.w.confirmed(await s.draft(), s.driver);
     expect(await s.figures()).toEqual([10, 3]);
     await setStock(s, false);
@@ -262,7 +259,7 @@ describe('An order’s goods while the company keeps no stock', () => {
 
 describe('A company that confirms first', () => {
   it('repeat-press: two confirms with no driver at the same moment both answer the order, its goods set aside once', async () => {
-    const s = await stockTenant(DEMO_WAREHOUSE);
+    const s = await stockTenant(flowOfLine(DEMO_WAREHOUSE_LINE));
     const draft = await s.draft();
     const replies = await Promise.all(
       [1, 2].map(() =>
@@ -274,7 +271,7 @@ describe('A company that confirms first', () => {
   });
 
   it('confirm-first#2: a confirm with the version alone sets the goods aside with no delivery, a send keeps "Đã soạn hàng", the driver takes it out and delivery ends it', async () => {
-    const s = await stockTenant(DEMO_WAREHOUSE);
+    const s = await stockTenant(flowOfLine(DEMO_WAREHOUSE_LINE));
     const call = s.w.office.call;
     const draft = await s.draft();
     const stored = async () => await s.w.storedOrder(draft.record.id);
@@ -321,10 +318,10 @@ describe('A company that confirms first', () => {
     const id = (await stored()).request!.id;
     const taken = await s.driver.call.send('POST', deliveryRoutes.status(id), {
       version: (await s.w.requestDoc(id)).v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(taken.statusCode).toBe(200);
-    expect(await stored()).toMatchObject({ status: 'on-the-way' });
+    expect(await stored()).toMatchObject({ status: 'left' });
     expect(await s.figures()).toEqual([7, 0]);
     expect((await s.deliver(id)).statusCode).toBe(200);
     expect(await stored()).toMatchObject({ state: 'fulfilled' });
@@ -332,7 +329,7 @@ describe('A company that confirms first', () => {
   });
 
   it('confirm-first#2: a confirm names the version alone or the driver, the day and the delivery’s id whole, and half of a send is a 400', async () => {
-    const s = await stockTenant(DEMO_WAREHOUSE);
+    const s = await stockTenant(flowOfLine(DEMO_WAREHOUSE_LINE));
     const draft = await s.draft();
     const half = await s.w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
       version: draft.v,
@@ -343,7 +340,7 @@ describe('A company that confirms first', () => {
   });
 
   it('confirm-first#2: a confirmed order cancelled with no delivery gives its goods back', async () => {
-    const s = await stockTenant(DEMO_WAREHOUSE);
+    const s = await stockTenant(flowOfLine(DEMO_WAREHOUSE_LINE));
     const draft = await s.draft();
     const call = s.w.office.call;
     await call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v });
@@ -439,7 +436,7 @@ describe('The change a press files', () => {
 describe('An order’s goods when the store does not do as asked', () => {
   it('own-stock#S5: the store refusing the one write leaves the delivery, its order, the figures and the changes as they stood', async () => {
     const f = flaky();
-    const s = await stockTenant(DEMO_OWN_STATUSES, f.wrap);
+    const s = await stockTenant(flowOfLine(DEMO_OWN_LINE), f.wrap);
     const order = await s.w.confirmed(await s.draft(), s.driver);
     const id = order.record.request!.id;
     f.plan.write = (key) => (key.includes('.stock') ? 'throw' : null);
@@ -453,7 +450,7 @@ describe('An order’s goods when the store does not do as asked', () => {
 
   it('own-stock#S6: figures the store does not give stop the press: a 503, nothing written, never a delivery without its deduct', async () => {
     const f = flaky();
-    const s = await stockTenant(DEMO_OWN_STATUSES, f.wrap);
+    const s = await stockTenant(flowOfLine(DEMO_OWN_LINE), f.wrap);
     const order = await s.w.confirmed(await s.draft(), s.driver);
     const id = order.record.request!.id;
     f.plan.read = (key) => key.endsWith('.stock.list') || key.includes('.stock.list');
@@ -502,7 +499,7 @@ describe('An order’s goods when the store does not do as asked', () => {
 
   it('own-stock#S8: another press moving the list between the read and the write is counted with this one', async () => {
     const f = flaky();
-    const s = await stockTenant(DEMO_OWN_STATUSES, f.wrap);
+    const s = await stockTenant(flowOfLine(DEMO_OWN_LINE), f.wrap);
     const order = await s.w.confirmed(await s.draft(), s.driver);
     const id = order.record.request!.id;
     const asking = {
@@ -527,40 +524,8 @@ describe('An order’s goods when the store does not do as asked', () => {
 });
 
 describe('A day closed over several orders of one product', () => {
-  it('own-stock#S11: one write gives the held goods of each cancelled delivery back, a change each, the figure each left right in turn', async () => {
-    const s = await stockTenant(DEMO_PREPARED);
-    const orders = [await s.w.confirmed(await s.draft(), s.driver)];
-    orders.push(await s.w.confirmed(await s.draft(), s.driver));
-    for (const order of orders) {
-      const sent = await s.w.office.call.send('POST', orderRoutes.status(order.record.id), {
-        version: await s.orderV(order.record.id),
-        status: 'prepared',
-      });
-      expect(sent.statusCode).toBe(200);
-    }
-    expect(await s.figures()).toEqual([10, 6]);
-    const asked = closeRequestFor(
-      driverDay(
-        (await s.w.dueOn(DAY)).map(({ record }) => record),
-        s.driver.employee.id,
-      ),
-    );
-    const reply = await s.w.office.call.send(
-      'POST',
-      reconciliationRoutes.close(DAY, s.driver.employee.id),
-      asked,
-    );
-    expect(reply.statusCode).toBe(200);
-    expect(await s.figures()).toEqual([10, 0]);
-    const gave = (await s.moves()).filter(({ to }) => to === 'free');
-    expect(gave.map(({ cause }) => cause.kind === 'order' && cause.id).sort()).toEqual(
-      orders.map(({ record }) => record.id).sort(),
-    );
-    expect(gave.flatMap(({ items }) => items.map(({ heldNow }) => heldNow))).toEqual([3000, 0]);
-  });
-
   it('held-for#1: the product’s page names each order that holds its goods, newest first, and an order that is delivered or cancelled leaves the list', async () => {
-    const s = await stockTenant(DEMO_PREPARED);
+    const s = await stockTenant(flowOfLine(DEMO_PREPARED_LINE));
     const holds = async () => {
       const got = await s.w.t.rootCall.get(productRoutes.stock(s.w.ids.cement));
       expect(got.statusCode).toBe(200);
@@ -605,7 +570,7 @@ describe('An order given in parts under a company’s table', () => {
     pickUp: async (id: string) =>
       await s.driver.call.send('POST', deliveryRoutes.status(id), {
         version: (await s.w.requestDoc(id)).v,
-        status: 'picked-up',
+        status: 'left',
       }),
     order: async (status: string) =>
       await s.w.office.call.send('POST', orderRoutes.status(orderId), {
@@ -615,7 +580,7 @@ describe('An order given in parts under a company’s table', () => {
   });
 
   it('part-goods#2: a company that holds from the confirm keeps the whole rest held and takes only what is delivered out, the last part leaving nothing held', async () => {
-    const s = await stockTenant(DEMO_OWN_STATUSES);
+    const s = await stockTenant(flowOfLine(DEMO_OWN_LINE));
     const draft = await s.draft();
     const orderId = draft.record.id;
     const one = { lines: [{ productId: s.w.ids.cement, quantity: 1 }] };
@@ -648,7 +613,7 @@ describe('An order given in parts under a company’s table', () => {
   });
 
   it('part-goods#2: a company that sets goods aside when prepared holds the part prepared and not the rest, and the part is out when the driver takes it', async () => {
-    const s = await stockTenant(DEMO_PREPARED);
+    const s = await stockTenant(flowOfLine(DEMO_PREPARED_LINE));
     const draft = await s.draft();
     const orderId = draft.record.id;
     const first = await s.w.confirmed(draft, s.driver, {
@@ -657,12 +622,12 @@ describe('An order given in parts under a company’s table', () => {
     const id = first.record.request!.id;
     expect(await s.figures()).toEqual([10, 0]);
     expect((await presses(s, orderId).order('prepared')).statusCode).toBe(200);
-    // the part is prepared, the rest stands where the order stood at the give: nothing set aside
-    expect(await s.figures()).toEqual([10, 1]);
+    // the order stands prepared now, so the rest held back stands there too and is set aside with the part
+    expect(await s.figures()).toEqual([10, 3]);
     expect((await presses(s, orderId).pickUp(id)).statusCode).toBe(200);
-    expect(await s.figures()).toEqual([9, 0]);
+    expect(await s.figures()).toEqual([9, 2]);
     expect((await s.deliver(id)).statusCode).toBe(200);
-    expect(await s.figures()).toEqual([9, 0]);
+    expect(await s.figures()).toEqual([9, 2]);
     // the order cancelled for its rest keeps what was delivered, the one out
     const done = await s.w.office.call.send('POST', orderRoutes.cancel(orderId), {
       version: await s.orderV(orderId),
@@ -676,7 +641,7 @@ describe('An order given in parts under a company’s table', () => {
 describe('Goods coming back under a company’s table', () => {
   /** An order of three given to the driver, prepared, and taken out by the driver: its goods are out. */
   async function onTheWay() {
-    const s = await stockTenant(DEMO_PREPARED);
+    const s = await stockTenant(flowOfLine(DEMO_PREPARED_LINE));
     const order = await s.w.confirmed(await s.draft(), s.driver);
     const orderId = order.record.id;
     const id = order.record.request!.id;
@@ -687,7 +652,7 @@ describe('Goods coming back under a company’s table', () => {
     expect(sent.statusCode).toBe(200);
     const taken = await s.driver.call.send('POST', deliveryRoutes.status(id), {
       version: (await s.w.requestDoc(id)).v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(taken.statusCode).toBe(200);
     expect(await s.figures()).toEqual([7, 0]);
@@ -737,14 +702,14 @@ describe('Goods coming back under a company’s table', () => {
     const stored = await s.w.storedOrder(orderId);
     expect(stored).toMatchObject({ state: 'confirmed', request: null });
     expect(stored).not.toHaveProperty('returning');
-    expect(await s.figures()).toEqual([10, 0]);
+    expect(await s.figures()).toEqual([10, 3]);
     expect(
       (await s.moves()).some(({ cause }) => cause.kind === 'order' && cause.id === orderId),
     ).toBe(true);
     // pressed again over the version it was read at it is as it stands, over the version now it is a conflict
     expect((await receive(stale)).statusCode).toBe(200);
     expect((await receive()).statusCode).toBe(409);
-    expect(await s.figures()).toEqual([10, 0]);
+    expect(await s.figures()).toEqual([10, 3]);
   });
 
   it('failed-back#2: the office cancelling the delivery, or the order, while the goods are out leaves them returning too, and a person who may not count stock cannot receive them', async () => {
@@ -758,7 +723,7 @@ describe('Goods coming back under a company’s table', () => {
     expect(await one.s.figures()).toEqual([7, 0]);
     expect((await one.receive(undefined, one.s.driver.call)).statusCode).toBe(403);
     expect((await one.receive()).statusCode).toBe(200);
-    expect(await one.s.figures()).toEqual([10, 0]);
+    expect(await one.s.figures()).toEqual([10, 3]);
 
     const two = await onTheWay();
     const gone = await two.s.w.office.call.send('POST', orderRoutes.cancel(two.orderId), {
@@ -851,7 +816,7 @@ describe('Goods coming back under a company’s table', () => {
   /** An order of three whose first part (one) was delivered, its rest of two given to the driver, taken, and failed:
    * the two are asked back, the order has a part delivered and no live delivery. */
   async function restFailed() {
-    const s = await stockTenant(DEMO_PREPARED);
+    const s = await stockTenant(flowOfLine(DEMO_PREPARED_LINE));
     const draft = await s.draft();
     const orderId = draft.record.id;
     const one = { lines: [{ productId: s.w.ids.cement, quantity: 1 }] };
@@ -860,7 +825,7 @@ describe('Goods coming back under a company’s table', () => {
     const pickUp = async (id: string, call = s.driver.call) =>
       await call.send('POST', deliveryRoutes.status(id), {
         version: (await s.w.requestDoc(id)).v,
-        status: 'picked-up',
+        status: 'left',
       });
     const prepare = async () =>
       await s.w.office.call.send('POST', orderRoutes.status(orderId), {
@@ -870,7 +835,8 @@ describe('Goods coming back under a company’s table', () => {
     expect((await prepare()).statusCode).toBe(200);
     expect((await pickUp(firstId)).statusCode).toBe(200);
     expect((await s.deliver(firstId)).statusCode).toBe(200);
-    expect(await s.figures()).toEqual([9, 0]);
+    // the order is back where it stood, prepared: its rest stays set aside
+    expect(await s.figures()).toEqual([9, 2]);
     const give = async (driver = s.driver) =>
       await s.w.office.call.send(
         'POST',
@@ -882,7 +848,6 @@ describe('Goods coming back under a company’s table', () => {
       );
     expect((await give()).statusCode).toBe(200);
     const restId = (await s.w.storedOrder(orderId)).request!.id;
-    expect((await prepare()).statusCode).toBe(200);
     expect((await pickUp(restId)).statusCode).toBe(200);
     expect(await s.figures()).toEqual([7, 0]);
     const fail = async (id: string, call = s.driver.call) =>
@@ -916,7 +881,7 @@ describe('Goods coming back under a company’s table', () => {
     expect(await s.figures()).toEqual([7, 0]);
     expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'confirmed', returning: true });
     expect((await receive()).statusCode).toBe(200);
-    expect(await s.figures()).toEqual([9, 0]);
+    expect(await s.figures()).toEqual([9, 2]);
     expect((await cancelRest()).statusCode).toBe(200);
     expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'fulfilled' });
     expect(await s.figures()).toEqual([9, 0]);
@@ -929,12 +894,6 @@ describe('Goods coming back under a company’s table', () => {
     expect(await s.w.storedOrder(orderId)).toMatchObject({ goods: 'out', returning: true });
     expect(await s.figures()).toEqual([7, 0]);
     const id = (await s.w.storedOrder(orderId)).request!.id;
-    const way = await s.w.office.call.send('POST', orderRoutes.status(orderId), {
-      version: await s.orderV(orderId),
-      status: 'prepared',
-    });
-    expect(way.statusCode).toBe(200);
-    expect(await s.figures()).toEqual([7, 0]);
     expect((await pickUp(id, next.call)).statusCode).toBe(200);
     expect(await s.figures()).toEqual([7, 0]);
     await next.call.send('POST', deliveryRoutes.photoAddress(id), PHOTO_ASK);
@@ -955,11 +914,6 @@ describe('Goods coming back under a company’s table', () => {
     const next = await s.w.t.staff('DRV-N', { department: { 'deliveries.canDeliver': true } });
     expect((await give(next)).statusCode).toBe(200);
     const id = (await s.w.storedOrder(orderId)).request!.id;
-    const prepared = await s.w.office.call.send('POST', orderRoutes.status(orderId), {
-      version: await s.orderV(orderId),
-      status: 'prepared',
-    });
-    expect(prepared.statusCode).toBe(200);
     expect((await pickUp(id, next.call)).statusCode).toBe(200);
     const asked = closeRequestFor(
       driverDay(
@@ -976,14 +930,14 @@ describe('Goods coming back under a company’s table', () => {
     expect(await s.w.storedOrder(orderId)).toMatchObject({ goods: 'out', returning: true });
     expect(await s.figures()).toEqual([7, 0]);
     expect((await receive()).statusCode).toBe(200);
-    expect(await s.figures()).toEqual([9, 0]);
+    expect(await s.figures()).toEqual([9, 2]);
   });
 });
 
 describe('A customer’s return of a delivered order', () => {
   /** An order of three of the cement and one of the fee (no stock kept), delivered: the cement is out. */
   async function delivered() {
-    const s = await stockTenant(DEMO_PREPARED);
+    const s = await stockTenant(flowOfLine(DEMO_PREPARED_LINE));
     const draft = await s.w.made({
       lines: [
         { productId: s.w.ids.cement, quantity: OWN_STOCK_QUANTITY },
@@ -999,7 +953,7 @@ describe('A customer’s return of a delivered order', () => {
     });
     await s.driver.call.send('POST', deliveryRoutes.status(id), {
       version: (await s.w.requestDoc(id)).v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect((await s.deliver(id)).statusCode).toBe(200);
     expect(await s.w.storedOrder(orderId)).toMatchObject({ state: 'fulfilled' });

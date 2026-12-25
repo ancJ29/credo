@@ -8,7 +8,6 @@ import {
   savedOrderSchema,
   deliveryDocSchema,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_WAREHOUSE } from '@credo/shared/demo';
 import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -17,6 +16,8 @@ import { GUARDS } from '../../tests/guards';
 import { deliverWithPhoto, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 import { movePerson } from '../../tests/tenant';
+import { DEMO_OWN_LINE, DEMO_WAREHOUSE_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -27,13 +28,19 @@ afterAll(async () => {
 });
 
 /** A company that names a status as where a give lands, with a way to it by hand. */
-const GIVEN_ON_THE_WAY: FlowConfig = {
-  ...DEMO_WAREHOUSE,
-  kinds: {
-    ...DEMO_WAREHOUSE.kinds,
-    order: { ...DEMO_WAREHOUSE.kinds.order, given: 'on-the-way' },
+/** The warehouse's company where a give takes the order to a step of its own, and a carrier's send to one too. */
+const GIVEN_ORDER = flowOfLine({
+  ...DEMO_WAREHOUSE_LINE,
+  given: {
+    ...DEMO_WAREHOUSE_LINE.given,
+    order: { word: { vi: 'Đã giao cho tài xế', en: 'Given' } },
   },
-};
+});
+/** A company whose order keeps its step when a carrier takes the goods: no order step "left". */
+const KEEPS_STEP = flowOfLine({
+  ...DEMO_OWN_LINE,
+  left: { note: DEMO_OWN_LINE.left!.note },
+});
 const SEES = { 'orders.canView': true, 'deliveries.canView': true };
 const list = (named: Partial<PressList> = {}): PressList => ({
   departments: [],
@@ -127,7 +134,7 @@ const ROWS: Row[] = [
   {
     route: 'POST /api/orders/:id/status',
     what: 'a move forward',
-    flow: DEMO_WAREHOUSE,
+    flow: flowOfLine(DEMO_WAREHOUSE_LINE),
     steps: ['order/prepared'],
     ready: async (t) => {
       const doc = await alone(t);
@@ -137,7 +144,7 @@ const ROWS: Row[] = [
   {
     route: 'POST /api/orders/:id/status',
     what: 'a move back',
-    flow: DEMO_WAREHOUSE,
+    flow: flowOfLine(DEMO_WAREHOUSE_LINE),
     steps: ['order/confirmed'],
     ready: async (t) => {
       const doc = await alone(t);
@@ -148,16 +155,6 @@ const ROWS: Row[] = [
         }),
       );
       return post(orderRoutes.status(doc.record.id), { version: moved.v, status: 'confirmed' });
-    },
-  },
-  {
-    route: 'POST /api/orders/:id/status',
-    what: 'a plain move to the given step, which asks the give’s list',
-    flow: GIVEN_ON_THE_WAY,
-    steps: ['request/waiting'],
-    ready: async (t) => {
-      const doc = await alone(t);
-      return post(orderRoutes.status(doc.record.id), { version: doc.v, status: 'on-the-way' });
     },
   },
   {
@@ -209,7 +206,7 @@ const ROWS: Row[] = [
   {
     route: 'POST /api/orders/:id/outside',
     what: 'a carrier where the order keeps its step',
-    flow: DEMO_WAREHOUSE,
+    flow: KEEPS_STEP,
     steps: ['request/waiting'],
     ready: async (t) => {
       const doc = await alone(t);
@@ -258,13 +255,13 @@ const ROWS: Row[] = [
   {
     route: 'POST /api/deliveries/:id/status',
     what: 'a note’s move',
-    flow: DEMO_OWN_STATUSES,
-    steps: ['request/picked-up'],
+    flow: flowOfLine(DEMO_OWN_LINE),
+    steps: ['request/left'],
     ready: async (t) => {
       const note = await noteOf(t);
       return post(deliveryRoutes.status(note.record.id), {
         version: note.v,
-        status: 'picked-up',
+        status: 'left',
       });
     },
   },
@@ -353,7 +350,7 @@ describe('A press on a step a company’s list limits', () => {
     const driver = w.driverTwo;
     const nobody = list();
     await t.limit({});
-    await t.flow(DEMO_OWN_STATUSES);
+    await t.flow(flowOfLine(DEMO_OWN_LINE));
     const phone = await w.t.staff('DRV-3', { department: { 'deliveries.canDeliver': true } });
     const sent = async () => {
       const order = await w.confirmed(await draft(t), phone);
@@ -366,7 +363,7 @@ describe('A press on a step a company’s list limits', () => {
       await w.confirmed(await draft(t), driver),
     ];
     await t.limit({
-      'request/picked-up': nobody,
+      'request/left': nobody,
       'request/delivered': nobody,
       'request/cancelled': nobody,
       'order/fulfilled': nobody,
@@ -374,7 +371,7 @@ describe('A press on a step a company’s list limits', () => {
 
     const moved = await phone.call.send('POST', deliveryRoutes.status(moving.record.id), {
       version: moving.v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(moved.statusCode).toBe(200);
     expect(
@@ -404,7 +401,7 @@ describe('A press on a step a company’s list limits', () => {
     const t = shared;
     const { w } = t;
     await t.limit({});
-    await t.flow(DEMO_OWN_STATUSES);
+    await t.flow(flowOfLine(DEMO_OWN_LINE));
     const driver = await w.t.staff('DRV-4', { department: { 'deliveries.canDeliver': true } });
     const order = await w.confirmed(await draft(t), driver);
     const note = await w.requestDoc(order.record.request!.id);
@@ -415,7 +412,7 @@ describe('A press on a step a company’s list limits', () => {
 
     const reply = await driver.call.send('POST', deliveryRoutes.status(note.record.id), {
       version: note.v,
-      status: 'picked-up',
+      status: 'left',
     });
 
     expect(reply.statusCode).toBe(403);
@@ -439,30 +436,12 @@ describe('A press on a step a company’s list limits', () => {
 
   /** The warehouse's company, "Đã soạn hàng" given to nobody but the person named. */
   const PREPARED_LIMITED = { 'order/prepared': list() };
-  const preparedGiven: FlowConfig = {
-    ...DEMO_WAREHOUSE,
-    kinds: {
-      ...DEMO_WAREHOUSE.kinds,
-      order: { ...DEMO_WAREHOUSE.kinds.order, given: 'on-the-way' },
-    },
-  };
-
-  /** The five presses that may take an order past a step, each from an order at "Chờ kho". */
+  /** The four presses that may take an order past a step, each from an order at "Chờ kho". */
   const JUMPS: Row[] = [
-    {
-      route: 'POST /api/orders/:id/status',
-      what: 'a move over the step',
-      flow: DEMO_WAREHOUSE,
-      steps: [],
-      ready: async (t) => {
-        const doc = await alone(t);
-        return post(orderRoutes.status(doc.record.id), { version: doc.v, status: 'on-the-way' });
-      },
-    },
     {
       route: 'POST /api/orders/:id/outside',
       what: 'the counter',
-      flow: DEMO_WAREHOUSE,
+      flow: flowOfLine(DEMO_WAREHOUSE_LINE),
       steps: [],
       ready: async (t) => {
         const doc = await alone(t);
@@ -475,7 +454,7 @@ describe('A press on a step a company’s list limits', () => {
     {
       route: 'POST /api/orders/:id/outside',
       what: 'a carrier',
-      flow: DEMO_WAREHOUSE,
+      flow: flowOfLine(DEMO_WAREHOUSE_LINE),
       steps: [],
       ready: async (t) => {
         const doc = await alone(t);
@@ -488,7 +467,7 @@ describe('A press on a step a company’s list limits', () => {
     {
       route: 'POST /api/orders/:id/send',
       what: 'a give that takes the order over the step',
-      flow: preparedGiven,
+      flow: GIVEN_ORDER,
       steps: [],
       ready: async (t) => {
         const doc = await alone(t);
@@ -498,7 +477,7 @@ describe('A press on a step a company’s list limits', () => {
     {
       route: 'POST /api/orders/:id/confirm',
       what: 'a confirm with a driver that does',
-      flow: preparedGiven,
+      flow: GIVEN_ORDER,
       steps: [],
       ready: async (t) => {
         const doc = await draft(t);
@@ -539,7 +518,7 @@ describe('A press on a step a company’s list limits', () => {
     const t = shared;
     const { w } = t;
     await t.limit({});
-    await t.flow(DEMO_WAREHOUSE);
+    await t.flow(flowOfLine(DEMO_WAREHOUSE_LINE));
     const doc = await alone(t);
     await t.limit({ 'order/prepared': list({ people: [t.named.employee.id] }) });
 
@@ -563,12 +542,12 @@ describe('A press on a step a company’s list limits', () => {
     const t = shared;
     const { w } = t;
     await t.limit({});
-    await t.flow(DEMO_WAREHOUSE);
+    await t.flow(flowOfLine(DEMO_WAREHOUSE_LINE));
     const doc = await alone(t);
     const moved = w.orderDoc(
       await w.office.call.send('POST', orderRoutes.status(doc.record.id), {
         version: doc.v,
-        status: 'on-the-way',
+        status: 'prepared',
       }),
     );
     await t.limit(PREPARED_LIMITED);
@@ -585,7 +564,7 @@ describe('A press on a step a company’s list limits', () => {
     // a press on a version gone by is the conflict's, not a refusal of the steps
     const stale = await w.office.call.send('POST', orderRoutes.status(doc.record.id), {
       version: doc.v,
-      status: 'on-the-way',
+      status: 'confirmed',
     });
     expect(stale.statusCode).toBe(409);
   });
@@ -596,7 +575,7 @@ describe('A press on a step a company’s list limits', () => {
     const phone = await w.t.staff('DRV-5', { department: { 'deliveries.canDeliver': true } });
     const sent = async () => {
       await t.limit({});
-      await t.flow(DEMO_WAREHOUSE);
+      await t.flow(flowOfLine(DEMO_WAREHOUSE_LINE));
       const doc = await alone(t);
       const order = w.orderDoc(
         await w.office.call.send('POST', orderRoutes.send(doc.record.id), w.sendBody(doc, phone)),
@@ -607,7 +586,7 @@ describe('A press on a step a company’s list limits', () => {
     const pick = (call: Call, { note }: Sent) =>
       call.send('POST', deliveryRoutes.status(note.record.id), {
         version: note.v,
-        status: 'picked-up',
+        status: 'left',
       });
 
     const first = await sent();
@@ -627,7 +606,7 @@ describe('A press on a step a company’s list limits', () => {
 
     // the landing step's own list is asked too
     const fourth = await sent();
-    await t.limit({ 'order/on-the-way': list() });
+    await t.limit({ 'request/left': list() });
     expect((await pick(w.office.call, fourth)).statusCode).toBe(403);
 
     // once the warehouse has prepared it, the office's move passes nothing

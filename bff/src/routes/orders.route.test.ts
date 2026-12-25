@@ -24,7 +24,6 @@ import {
   newFiledId,
   withheldFrom,
 } from '@credo/shared';
-import { DEMO_OWN_STATUSES, DEMO_PREPARED } from '@credo/shared/demo';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { newId, newVersion } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
@@ -32,6 +31,8 @@ import { docIn, putInList } from '../../tests/lists';
 import { DAY, deliverWithPhoto, logTo, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
 import { personCalls } from '../../tests/staff';
+import { DEMO_PREPARED_LINE } from '@credo/shared/demo';
+import { flowOfLine } from '@credo/shared';
 
 let cs: RunningCStorage;
 beforeAll(async () => {
@@ -1581,10 +1582,10 @@ describe('an order delivered in parts', () => {
 
   it('part-give#2: a part delivered puts the order back at the status it stood at when it was given', async () => {
     const own = {
-      ...DEMO_OWN_STATUSES,
+      ...flowOfLine(DEMO_PREPARED_LINE),
       kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: { ...DEMO_OWN_STATUSES.kinds.order, goods: undefined },
+        ...flowOfLine(DEMO_PREPARED_LINE).kinds,
+        order: { ...flowOfLine(DEMO_PREPARED_LINE).kinds.order, goods: undefined },
       },
     };
     const { w, docOf, give, deliver } = await parts(async (tenant) => {
@@ -1597,28 +1598,28 @@ describe('an order delivered in parts', () => {
     expect(alone.statusCode).toBe(200);
     const moved = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
       version: (await docOf(draft.record.id)).v,
-      status: 'on-the-way',
+      status: 'prepared',
     });
     expect(moved.statusCode).toBe(200);
     const sent = await give(draft.record.id, 'send', {
       lines: [{ productId: w.ids.sand, quantity: 1 }],
     });
     expect(sent.statusCode).toBe(200);
-    expect((await w.storedOrder(draft.record.id)).request).toMatchObject({ from: 'on-the-way' });
+    expect((await w.storedOrder(draft.record.id)).request).toMatchObject({ from: 'prepared' });
     await deliver(draft.record.id);
     expect(await w.storedOrder(draft.record.id)).toMatchObject({
       state: 'confirmed',
-      status: 'on-the-way',
+      status: 'prepared',
       request: null,
     });
   });
 
   it('given-status#6: a give lands the order on the company’s given step, naming the step it was given from, and a part delivered brings it back there', async () => {
     const own = {
-      ...DEMO_PREPARED,
+      ...flowOfLine(DEMO_PREPARED_LINE),
       kinds: {
-        ...DEMO_PREPARED.kinds,
-        order: { ...DEMO_PREPARED.kinds.order, goods: undefined, given: 'on-the-way' },
+        ...flowOfLine(DEMO_PREPARED_LINE).kinds,
+        order: { ...flowOfLine(DEMO_PREPARED_LINE).kinds.order, goods: undefined, given: 'left' },
       },
     };
     const { w, docOf, give, deliver } = await parts(async (tenant) => {
@@ -1640,7 +1641,7 @@ describe('an order delivered in parts', () => {
     expect(sent.statusCode).toBe(200);
     expect(await w.storedOrder(draft.record.id)).toMatchObject({
       state: 'confirmed',
-      status: 'on-the-way',
+      status: 'left',
       request: { from: 'prepared' },
     });
     await deliver(draft.record.id);
@@ -1696,7 +1697,7 @@ describe('an order delivered in parts', () => {
 
   it('part-goods#1: a company that keeps stock is given a part as any other, its link naming the part, and a whole give names none', async () => {
     const { w, give } = await parts(async (tenant) => {
-      await putPart(tenant.t.client, tenant.t.id, 'flow', DEMO_PREPARED);
+      await putPart(tenant.t.client, tenant.t.id, 'flow', flowOfLine(DEMO_PREPARED_LINE));
     });
     const draft = await w.made();
     const part = await give(draft.record.id, 'confirm', {

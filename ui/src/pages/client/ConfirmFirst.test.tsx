@@ -78,7 +78,7 @@ describe('a company that confirms first, on a phone', () => {
     if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the send was made');
     const taken = await drawn.api.moveDeliveryStatus(sent.doc.request.record.id, {
       version: sent.doc.request.v,
-      status: 'picked-up',
+      status: 'left',
     });
     expect(taken.kind).toBe('done');
     expect(await figures(drawn.api)).toEqual([10 - quantity, 0]);

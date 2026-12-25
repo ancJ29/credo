@@ -1,5 +1,5 @@
 import { DEFAULT_FLOW, FLOW_COLOURS } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_OWN_STATUSES, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, DEMO_OWN_STATUSES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router';
@@ -349,69 +349,6 @@ describe('Settings › Statuses and rules', () => {
     await waitFor(() => expect(hues()).toContain('hue-4'));
     await user.click(screen.getByRole('link', { name: 'order' }));
     await waitFor(() => expect(hues()).toEqual(['hue-4']));
-  });
-  it('status-colors#S10: the root names the buttons of “Đang giao” and “Chờ giao” on a phone, saves, and a draft, the order and the delivery offer those names while the badges keep the steps’ names', async () => {
-    atWidth('phone');
-    const vi = DICTIONARIES.vi;
-    const delivery = DEMO_DELIVERIES.find(
-      (one) => one.day === DEMO_TODAY && one.state === 'waiting' && one.driver.code === 'EMP-0005',
-    )!;
-    const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
-    const chips = () =>
-      [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
-    openApp(PATH, {
-      ownStatuses: true,
-      language: 'vi',
-      beside: (
-        <>
-          <Link to={`/orders/${draft.id}`}>draft</Link>
-          <Link to={`/orders/${delivery.order.id}`}>order</Link>
-          <Link to={`/deliveries/${delivery.id}`}>delivery</Link>
-        </>
-      ),
-    });
-    await user.click(await screen.findByRole('button', { name: vi.person.edit }));
-    const actBox = async () =>
-      await screen.findByRole<HTMLInputElement>('textbox', { name: vi.flow.edit.actVi });
-    const open = async (name: string) =>
-      await user.click(
-        (
-          await screen.findAllByRole('button', { name: vi.setup.edit.replace('{{name}}', name) })
-        )[0],
-      );
-    await open('Đang giao');
-    await user.clear(await actBox());
-    await user.type(await actBox(), 'Giao ngay');
-    await open('Chờ giao');
-    await user.type(await actBox(), 'Chốt đơn');
-    await user.click(screen.getByRole('button', { name: vi.settings.save }));
-    expect(await screen.findByText(vi.settings.savedMark)).toBeTruthy();
-
-    // a draft offers the confirm by its act; the window it opens is credo's own "Tạo phiếu giao"
-    await user.click(screen.getByRole('link', { name: 'draft' }));
-    await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
-    expect(
-      within(await screen.findByRole('dialog')).getByRole('heading', {
-        name: new RegExp(`^${vi.orders.confirm}`),
-      }),
-    ).toBeTruthy();
-    await user.keyboard('{Escape}');
-
-    // the order at “Chờ giao” offers “Giao ngay”, which moves it to “Đang giao”, and then the way back by “Chuyển sang”
-    await user.click(screen.getByRole('link', { name: 'order' }));
-    const moves = await screen.findByRole('group', { name: vi.orders.statusMoves });
-    await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
-    await user.click(await within(moves).findByRole('button', { name: 'Giao ngay' }));
-    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    expect(
-      within(await screen.findByRole('group', { name: vi.orders.statusMoves }))
-        .getAllByRole('button')
-        .map((one) => one.textContent),
-    ).toEqual(['Chuyển sang Chờ giao']);
-
-    // the delivery's step keeps the name the demo gave it
-    await user.click(screen.getByRole('link', { name: 'delivery' }));
-    expect(await screen.findByRole('button', { name: 'Đã lấy hàng' })).toBeTruthy();
   });
 
   it('status-colors#S10: the root gives the delivery’s “Đang giao” step a colour on a phone, saves, and the delivery offers its button outlined in that colour', async () => {

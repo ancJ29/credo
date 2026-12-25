@@ -49,7 +49,7 @@ const movesOf = async () =>
 
 describe('the company’s own words and moves on the order’s and the delivery’s pages', () => {
   it('own-statuses#8: the order reads in the company’s word and is moved by the button its map allows, and back', async () => {
-    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+    openApp(`/orders/${order.id}`, { ownStatuses: 'hand', language: 'vi' });
 
     expect(await screen.findByText(new RegExp(order.number))).toBeTruthy();
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
@@ -67,7 +67,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
   });
 
   it('orders-round#next-step: the order page says the status it stands at in the company’s word, and the next move is the one filled button', async () => {
-    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+    openApp(`/orders/${order.id}`, { ownStatuses: 'hand', language: 'vi' });
 
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
     const filled = within(await row()).getByRole('button', { name: 'Bắt đầu giao' });
@@ -126,7 +126,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
     expect(picked.getAttribute('data-look')).toBe('outline');
     driver.unmount();
 
-    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+    openApp(`/orders/${order.id}`, { ownStatuses: 'hand', language: 'vi' });
     const start = within(await row()).getByRole('button', { name: 'Bắt đầu giao' });
     expect(start.getAttribute('data-colour')).toBe('hue-3');
     expect(start.getAttribute('data-look')).toBe('filled');
@@ -143,13 +143,13 @@ describe('the company’s own words and moves on the order’s and the delivery�
     expect(
       read.changed && read.data.records.find((one) => one.record.id === order.id)?.record,
     ).toMatchObject({
-      status: 'on-the-way',
+      status: 'left',
     });
   });
 
   it('own-statuses#16: a refused move says why under the buttons and leaves the chip as it was', async () => {
     openApp(`/orders/${order.id}`, {
-      ownStatuses: true,
+      ownStatuses: 'hand',
       language: 'vi',
       override: (spied) => {
         spied.moveOrderStatus.mockRejectedValue(new ApiError(409, true, null, 'flow:no-move'));
@@ -165,7 +165,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
 
   it('own-statuses#16: a move that failed or was not allowed says so, and a newer record is shown on the press of its act', async () => {
     openApp(`/orders/${order.id}`, {
-      ownStatuses: true,
+      ownStatuses: 'hand',
       language: 'vi',
       override: (spied) => {
         spied.moveOrderStatus
@@ -297,7 +297,7 @@ describe('the moves where the company names only some statuses', () => {
             current: {
               ...found,
               v: demoId(9001),
-              record: { ...found.record, status: 'picked-up' },
+              record: { ...found.record, status: 'left' },
             },
           };
         });
@@ -367,7 +367,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     await as(`fake.session.${tung.id}`, async () =>
       api.moveDeliveryStatus(delivery.record.id, {
         version: await versionOf(DEMO_TODAY, delivery.record.id, 'deliveriesCopy'),
-        status: 'picked-up',
+        status: 'left',
       }),
     );
     await goTo('the order');
@@ -414,7 +414,7 @@ describe('the colour a company gives a status, on every screen of one order', ()
   const hues = () => [...document.querySelectorAll('[data-status]')].map(hueOf);
 
   it('status-colors#S7: an order’s page shows “Chờ giao” in its stage’s blue and, once moved, “Đang giao” in its step’s hue', async () => {
-    openApp(`/orders/${order.id}`, { ownStatuses: true, language: 'vi' });
+    openApp(`/orders/${order.id}`, { ownStatuses: 'hand', language: 'vi' });
     await waitFor(() => expect(chips()).toEqual(['Chờ giao']));
     expect(hues()).toEqual([STAGE_LOOKS['confirmed'].colour]);
     await user.click(within(await row()).getByRole('button', { name: 'Bắt đầu giao' }));
@@ -427,7 +427,7 @@ describe('the colour a company gives a status, on every screen of one order', ()
     const onTheWay = { ...full, status: 'on-the-way' };
     openApp('/orders', {
       as: 'EMP-0001',
-      ownStatuses: true,
+      ownStatuses: 'hand',
       language: 'vi',
       override: (spied) => holdOrders(spied, [onTheWay]),
     });
@@ -439,7 +439,7 @@ describe('the colour a company gives a status, on every screen of one order', ()
 
   it('status-colors#S7: the driver’s list holds a delivery at “Đang giao” under that step’s own tab, and a waiting card draws no chip', async () => {
     atWidth('phone');
-    const onTheWay = { ...mine, status: 'picked-up' };
+    const onTheWay = { ...mine, status: 'left' };
     openApp('/my-deliveries', {
       as: TUNG,
       ownStatuses: true,
