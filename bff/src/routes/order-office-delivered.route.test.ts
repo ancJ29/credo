@@ -97,10 +97,11 @@ describe('A waiting delivery note marked delivered by the office', () => {
   it('sends an order given in a part back to where it was given from, the part delivered as a note is (the note’s own step does not matter) the order back to where it was given from', async () => {
     const { w, driver, press } = await officeTenant();
     const draft = await w.made();
-    const sent = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft, driver, { lines: [{ productId: w.ids.cement, quantity: 6 }] }),
+    const sent = await w.give(
+      draft,
+      { lines: [{ productId: w.ids.cement, quantity: 6 }] },
+      w.office.call,
+      driver,
     );
     const order = w.orderDoc(sent);
     expect(order.record.request?.part).toBeDefined();

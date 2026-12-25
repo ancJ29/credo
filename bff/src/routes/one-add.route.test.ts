@@ -8,7 +8,6 @@ import {
   employeeRoutes,
   RECORD_DELETED,
   storedUserSchema,
-  orderRoutes,
   listImportRoute,
   ROUTES,
   savedCustomerSchema,
@@ -498,11 +497,7 @@ describe('An order add pressed again is one order', () => {
     const { w, press } = await started();
     const id = orderId();
     const doc = (await press({ id })).json<{ v: string; record: { id: string; day: string } }>();
-    const confirmed = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(doc.record.id),
-      w.sendBody(doc),
-    );
+    const confirmed = await w.give(doc);
     expect(confirmed.statusCode).toBe(200);
 
     const again = await press({ id });

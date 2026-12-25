@@ -278,7 +278,7 @@ describe('a name typed over the one chosen lets the choice go and keeps what was
   it('driver: a name typed over the driver chosen lets it go, so "Giao" waits', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', confirmed: true });
     const box = await driverBox(user);
     await choose(user, box, named(DRIVER));
     expect(giveSubmit().disabled).toBe(false);
@@ -355,7 +355,7 @@ describe('every box of an order says to choose from the list when it is left wit
   it('driver: a name typed and left says it too, and "Giao" waits', async () => {
     const user = userEvent.setup({ delay: null });
     atWidth('wide');
-    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', confirmed: true });
     const box = await driverBox(user);
     await user.type(box, 'Võ');
     await user.tab();

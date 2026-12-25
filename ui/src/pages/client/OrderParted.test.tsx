@@ -39,7 +39,7 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
     override: onlyTung,
     ownStatuses,
     // the dialog that gives the order is the subject, not what a company that sets nothing sees
-    ...(ownStatuses === undefined ? { bareFlow: true as const } : {}),
+    ...(ownStatuses === undefined ? { confirmed: true as const } : {}),
     beside: (
       <>
         <Link to="/orders">orders</Link>
@@ -85,7 +85,7 @@ function story(width: 'phone' | 'wide' = 'phone', ownStatuses?: 'prepared') {
       device.setAuthId(was);
     }
   };
-  const lastGive = async (call: 'confirmOrder' | 'sendOrder') => {
+  const lastGive = async (call: 'sendOrder') => {
     const result = (await api[call].mock.results.at(-1)!.value) as Awaited<
       ReturnType<Api['sendOrder']>
     >;
@@ -109,8 +109,8 @@ describe('an order given in parts, on a phone', () => {
 
     // the box holds the whole line until a person types less; the part is sent as lines
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
-    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
-    const first = await lastGive('confirmOrder');
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    const first = await lastGive('sendOrder');
     expect(first.body).toMatchObject({ lines: [{ productId: line.productId, quantity: 1 }] });
     expect(first.request.lines.map(({ quantity }) => quantity)).toEqual([1]);
     await deliver(first.request.id);
@@ -131,7 +131,7 @@ describe('an order given in parts, on a phone', () => {
     expect(screen.getAllByText(vi.orders.restNotGiven).length).toBeGreaterThan(0);
     expect(screen.queryByText(vi.orders.noRequest)).toBeNull();
     await give(vi.orders.giveRest, vi.orders.sendAgainSubmit);
-    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledTimes(2));
     const rest = await lastGive('sendOrder');
     expect(rest.body).not.toHaveProperty('lines');
     expect(rest.request.lines.map(({ quantity }) => quantity)).toEqual([line.quantity - 1]);
@@ -156,8 +156,8 @@ describe('an order given in parts, on a phone', () => {
   it('part-give#3: cancels the rest of an order with a part delivered: it keeps what was delivered and is done', async () => {
     const { api, give, deliver, reread, lastGive } = story();
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
-    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
-    const part = (await lastGive('confirmOrder')).request;
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    const part = (await lastGive('sendOrder')).request;
     await deliver(part.id);
     await reread();
     await screen.findByRole('button', { name: vi.orders.giveRest });
@@ -189,7 +189,7 @@ describe('an order given in parts, on a phone', () => {
   it('failed-back: while the rest’s goods are on their way back the order offers "Đã nhận lại hàng" and no cancel of the rest, which comes back once they are received', async () => {
     const { api, give, deliver, reread, lastGive } = story('phone', 'prepared');
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
-    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
     await deliver((await lastGive('sendOrder')).request.id);
     await reread();
     await give(vi.orders.giveRest, vi.orders.sendAgainSubmit);
@@ -228,7 +228,7 @@ describe('an order given in parts, on a phone', () => {
     expect(
       dialog.getByRole('button', { name: vi.orders.confirmSubmit }).hasAttribute('disabled'),
     ).toBe(true);
-    expect(api.confirmOrder).not.toHaveBeenCalled();
+    expect(api.sendOrder).not.toHaveBeenCalled();
   });
 });
 
@@ -238,8 +238,8 @@ describe('an order given in parts, from 768', () => {
 
     // the dialog's box holds the whole line; a part is typed over it
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
-    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
-    await deliver((await lastGive('confirmOrder')).request.id);
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    await deliver((await lastGive('sendOrder')).request.id);
     await reread();
 
     // the rest: its press is "Giao phần còn lại", its box holds what is left, and the cancel is the rest's
@@ -250,15 +250,15 @@ describe('an order given in parts, from 768', () => {
     });
     expect((typed as HTMLInputElement).value).toBe(String(line.quantity - 1));
     await user.click(screen.getByRole('button', { name: vi.orders.sendAgainSubmit }));
-    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledTimes(2));
     expect((await lastGive('sendOrder')).body).not.toHaveProperty('lines');
   });
 
   it('part-give#3: cancels the rest from its row, asked once', async () => {
     const { api, give, deliver, reread, lastGive } = story('wide');
     await give(vi.orders.confirm, vi.orders.confirmSubmit, '1');
-    await waitFor(() => expect(api.confirmOrder).toHaveBeenCalledOnce());
-    await deliver((await lastGive('confirmOrder')).request.id);
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalledOnce());
+    await deliver((await lastGive('sendOrder')).request.id);
     await reread();
 
     await user.click(await screen.findByRole('button', { name: vi.orders.cancelRest }));

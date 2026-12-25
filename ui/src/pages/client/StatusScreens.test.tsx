@@ -1,5 +1,5 @@
+import { confirmThenSend } from '../../../tests/give';
 import {
-  type FlowConfig,
   madeOn,
   newFiledId,
   photoAddressRequestOf,
@@ -25,7 +25,6 @@ import { openApp } from '../../../tests/open';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
-import { runsAs } from '../../../tests/bare';
 
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;
@@ -265,89 +264,7 @@ describe('the step back of the driver’s page', () => {
   });
 });
 
-describe('the moves where the company names only some statuses', () => {
-  it('own-statuses#8: a status of the stage’s own that the company gives no word says the state’s word on its button, and the driver’s page shows a newer delivery on the press of its act', async () => {
-    const flow: FlowConfig = {
-      kinds: {
-        order: {
-          statuses: [
-            {
-              key: 'on-the-way',
-              stage: 'confirmed',
-              word: { vi: 'Đang giao', en: 'On its way' },
-            },
-          ],
-          moves: [
-            ['confirmed', 'on-the-way'],
-            ['on-the-way', 'confirmed'],
-          ],
-        },
-        request: { statuses: [], moves: [] },
-      },
-      rules: [],
-    };
-    openApp(`/orders/${order.id}`, {
-      language: 'vi',
-      override: (spied, original) => {
-        runsAs(() => flow);
-        // the order already stands at the company's status
-        spied.ordersCopy.mockImplementation(async (day, version) => {
-          const read = await original.ordersCopy(day, version);
-          if (!read.changed) return read;
-          const records = read.data.records.map((one) =>
-            one.record.id === order.id
-              ? { ...one, record: { ...one.record, status: 'on-the-way' } }
-              : one,
-          );
-          return { ...read, data: { ...read.data, records } };
-        });
-      },
-    });
-
-    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
-    expect(await movesOf()).toEqual([URGENT]);
-    await openMenu(vi.person.moreActs);
-    expect(
-      await screen.findByRole('menuitem', { name: backTo(vi.orders.state.confirmed) }),
-    ).toBeTruthy();
-  });
-
-  it('own-statuses#8: a draft’s moves wait with the same hint as its confirm while something is typed, and are free again once nothing is', async () => {
-    atWidth('wide');
-    const typing = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
-    const flow: FlowConfig = {
-      kinds: {
-        order: {
-          statuses: [{ key: 'checked', stage: 'draft', word: { vi: 'Đã kiểm', en: 'Checked' } }],
-          moves: [
-            ['draft', 'checked'],
-            ['checked', 'draft'],
-          ],
-        },
-        request: { statuses: [], moves: [] },
-      },
-      rules: [],
-    };
-    openApp(`/orders/${typing.id}`, {
-      as: 'EMP-0001',
-      language: 'vi',
-      override: () => {
-        runsAs(() => flow);
-      },
-    });
-    const moveButton = async () =>
-      within(await row()).getByRole<HTMLButtonElement>('button', { name: 'Chuyển sang Đã kiểm' });
-    expect((await moveButton()).disabled).toBe(false);
-
-    await user.type(await screen.findByLabelText(vi.orders.quantity), '7');
-
-    await waitFor(async () => expect((await moveButton()).disabled).toBe(true));
-    expect(within(await row()).getByText(vi.orders.saveFirst)).toBeTruthy();
-    await user.clear(await screen.findByLabelText(vi.orders.quantity));
-    await waitFor(async () => expect((await moveButton()).disabled).toBe(false));
-    expect(within(await row()).queryByText(vi.orders.saveFirst)).toBeNull();
-  });
-
+describe('a delivery’s newer record met by the driver’s move', () => {
   it('own-statuses#16: the driver is shown the delivery’s newer record when a move met it', async () => {
     atWidth('phone');
     openApp(`/my-deliveries/${mine.id}`, {
@@ -417,7 +334,7 @@ describe('the story of an order and its delivery, on a phone', () => {
     };
 
     // the office sends the draft to the driver
-    const sent = await api.confirmOrder(draft.id, {
+    const sent = await confirmThenSend(api, draft.id, {
       id: newFiledId('deliveries', DEMO_TODAY, newId()),
       version: await versionOf(draft.day, draft.id, 'ordersCopy'),
       driverId: tung.id,
@@ -466,6 +383,7 @@ describe('the story of an order and its delivery, on a phone', () => {
       vi.history.order.delivered,
       'Đang giao, tự động theo phiếu giao hàng',
       'Chuyển sang Đang giao',
+      'Chuyển sang Chờ giao',
     ]);
   });
 });

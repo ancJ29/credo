@@ -152,15 +152,25 @@ export async function ordersTenant(
     day: doc.record.day,
     ...over,
   });
-  /** A draft confirmed to a driver. */
-  const confirmed = async (doc: Awaited<ReturnType<typeof made>>, driver = driverOne, over = {}) =>
-    orderDoc(
-      await office.call.send(
-        'POST',
-        orderRoutes.confirm(doc.record.id),
-        sendBody(doc, driver, over),
-      ),
+  /** A draft confirmed and then given to a driver, the two presses a person makes: the send's reply, or the
+   * confirm's where it is refused. `over` is the send's body changed. */
+  const give = async (
+    doc: { v: string; record: { id: string; day: string } },
+    over: object = {},
+    call: Call = office.call,
+    driver = driverOne,
+  ) => {
+    const confirm = await call.send('POST', orderRoutes.confirm(doc.record.id), { version: doc.v });
+    if (confirm.statusCode >= 300) return confirm;
+    return await call.send(
+      'POST',
+      orderRoutes.send(doc.record.id),
+      sendBody({ v: orderDoc(confirm).v, record: doc.record }, driver, over),
     );
+  };
+  /** A draft confirmed and given to a driver. */
+  const confirmed = async (doc: Awaited<ReturnType<typeof made>>, driver = driverOne, over = {}) =>
+    orderDoc(await give(doc, over, office.call, driver));
   const cancelled = async (doc: Pick<Awaited<ReturnType<typeof made>>, 'v' | 'record'>) =>
     orderDoc(
       await office.call.send('POST', orderRoutes.cancel(doc.record.id), {
@@ -254,6 +264,7 @@ export async function ordersTenant(
     confirmed,
     cancelled,
     sendBody,
+    give,
     read,
     ordersOn,
     shownOn,

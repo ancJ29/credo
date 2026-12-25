@@ -26,4 +26,4 @@ settings:
   forwardAuthorizationHeader: true
 
 docs: |-
-  A draft confirmed with its version alone: its goods are set aside and nothing is sent (a company's default confirms first). To confirm and give it to a driver in one press, send the body of "Send an order to a driver" to this address instead.
+  A draft confirmed with its version alone: its goods are set aside and nothing is sent. It is given to a driver by "Send an order to a driver", after.

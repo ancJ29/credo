@@ -69,10 +69,7 @@ describe('which list a step shows', () => {
 
     expect(say(own, { press: 'send' })).toBe('Hand over');
     expect(say(DEFAULT_FLOW, { press: 'send' })).toBe(DICTIONARIES.en.orders.confirm);
-    expect(say(flow(), { press: 'confirm', given: false })).toBe(DICTIONARIES.en.orders.confirm);
-    expect(say(flow({ confirmFirst: true }), { press: 'confirm', given: false })).toBe(
-      DICTIONARIES.en.orders.confirmAlone,
-    );
+    expect(say(flow(), { press: 'confirm' })).toBe(DICTIONARIES.en.orders.confirmAlone);
     expect(say(DEFAULT_FLOW, { press: 'reopen' })).toBe(DICTIONARIES.en.flow.button.order.reopen);
     expect(say(DEFAULT_FLOW, { press: 'cancel' })).toBe(DICTIONARIES.en.flow.button.order.cancel);
     expect(say(DEFAULT_FLOW, { press: 'cancelNote' })).toBe(

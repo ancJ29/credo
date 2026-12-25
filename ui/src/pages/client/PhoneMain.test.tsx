@@ -46,14 +46,15 @@ const openCorrect = async () => {
 
 describe('a phone draws the order page’s one main act as its one filled button', () => {
   it.each([
-    ['a confirmed order not yet given to a driver', false, words.orders.confirm],
-    ['an order whose goods are coming back', true, words.orders.sendAgain],
-  ] as const)('%s', async (_name, back, send) => {
+    ['a confirmed order not yet given to a driver', false, words.orders.confirm, 'main'],
+    // the goods are received back first: the give is offered plain beside that
+    ['an order whose goods are coming back', true, words.orders.sendAgain, 'plain'],
+  ] as const)('%s', async (_name, back, send, meaning) => {
     atWidth('phone');
     openApp(`/orders/${order.id}`, {
       as: OFFICE,
       language: 'vi',
-      bareFlow: true,
+      plain: true,
       override: given(back),
     });
     await screen.findByRole('heading', {
@@ -62,7 +63,7 @@ describe('a phone draws the order page’s one main act as its one filled button
     });
     await screen.findByRole('button', { name: send });
     expect(filled().length).toBe(1);
-    expect(screen.getByRole('button', { name: send }).getAttribute('data-meaning')).toBe('main');
+    expect(screen.getByRole('button', { name: send }).getAttribute('data-meaning')).toBe(meaning);
     // the filled act is in the status row, not apart from it
     expect(
       within(screen.getByRole('group', { name: words.orders.statusMoves })).getByRole('button', {
@@ -76,7 +77,7 @@ describe('a phone draws the order page’s one main act as its one filled button
     ['plain while "Sửa lại đơn" is open', true],
   ] as const)('the send, %s, is pressed and the dialog asks', async (_name, correcting) => {
     atWidth('phone');
-    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
+    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', plain: true });
     await screen.findByRole('heading', {
       level: 2,
       name: words.orders.orderTitle.replace('{{number}}', unsent.number),
@@ -97,7 +98,7 @@ describe('a phone draws the order page’s one main act as its one filled button
     openApp(`/orders/${order.id}`, {
       as: OFFICE,
       language: 'vi',
-      bareFlow: true,
+      plain: true,
       override: given(false),
     });
     await screen.findByRole('heading', {

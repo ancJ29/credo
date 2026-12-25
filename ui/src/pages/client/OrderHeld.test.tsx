@@ -59,7 +59,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005'),
     });
 
@@ -78,7 +78,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005', 'EMP-0006'),
     });
 
@@ -95,7 +95,7 @@ describe('the window that gives an order on a phone, with one person who can del
 
   it('with nobody who can deliver, says so', async () => {
     atWidth('phone');
-    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', bareFlow: true, noDrivers: true });
+    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', confirmed: true, noDrivers: true });
 
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
 
@@ -107,7 +107,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005'),
     });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
@@ -130,13 +130,13 @@ describe('the window that gives an order on a phone, with one person who can del
     const drawn = openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
-      cue: 'confirmOrder:503',
+      confirmed: true,
+      cue: 'sendOrder:503',
       override: (spied, original) => {
         only('EMP-0005')(spied, original);
-        spied.confirmOrder.mockImplementationOnce(async (...call) => {
+        spied.sendOrder.mockImplementationOnce(async (...call) => {
           await new Promise<void>((release) => (answer.release = release));
-          return await original.confirmOrder(...call);
+          return await original.sendOrder(...call);
         });
       },
     });
@@ -147,7 +147,7 @@ describe('the window that gives an order on a phone, with one person who can del
 
     await user.click(submit);
 
-    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(true));
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(document.activeElement).not.toBe(await box());
@@ -162,7 +162,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005'),
     });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
@@ -187,7 +187,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005', 'EMP-0006'),
     });
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
@@ -211,7 +211,7 @@ describe('the window that gives an order on a phone, with one person who can del
     openApp(`/orders/${unsent.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005'),
     });
 
@@ -228,7 +228,7 @@ describe('the dialog of an order from 768, with one person who can deliver', () 
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005'),
     });
     await pressConfirm();
@@ -246,7 +246,7 @@ describe('the dialog of an order from 768, with one person who can deliver', () 
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005'),
     });
     await pressConfirm();
@@ -264,7 +264,7 @@ describe('the dialog of an order from 768, with one person who can deliver', () 
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: only('EMP-0005', 'EMP-0006'),
     });
     await pressConfirm();

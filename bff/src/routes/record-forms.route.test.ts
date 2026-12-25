@@ -15,6 +15,7 @@ import {
   reconciliationRoutes,
   reconciliationSchema,
   ROUTES,
+  savedOrderSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { newId } from '../ids';
@@ -267,9 +268,13 @@ describe('The orders and the deliveries, written with what this version does not
     await w.made({ customerId: w.ids.lan });
     const first = expectKept(await rawOf(w.t.client, key), id);
 
-    const sent = await w.t.rootCall.send('POST', orderRoutes.confirm(id), {
-      id: newFiledId('deliveries', DAY, newId()),
+    const confirmed = await w.t.rootCall.send('POST', orderRoutes.confirm(id), {
       version: first.v,
+    });
+    expect(confirmed.statusCode).toBe(200);
+    const sent = await w.t.rootCall.send('POST', orderRoutes.send(id), {
+      id: newFiledId('deliveries', DAY, newId()),
+      version: savedOrderSchema.parse(confirmed.json()).v,
       driverId: w.driverOne.employee.id,
       day: DAY,
     });

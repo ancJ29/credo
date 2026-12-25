@@ -224,7 +224,7 @@ import {
   savedOrderSchema,
   type SaveOrderRequest,
   type SendOrderRequest,
-  type ConfirmOrderRequest,
+  type ConfirmAloneRequest,
   type SavePhotoRequest,
   type SaveStaffSetupRequest,
   type ServicesReply,
@@ -1703,7 +1703,7 @@ export function createApi({
     },
 
     /** A draft confirmed with its driver and day, the order and its request made together; or with the version alone, the order confirmed and nothing sent. */
-    async confirmOrder(id: string, request: ConfirmOrderRequest): Promise<OrderResult> {
+    async confirmOrder(id: string, request: ConfirmAloneRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.confirm(id), request);
     },
 

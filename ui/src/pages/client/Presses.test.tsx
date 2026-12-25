@@ -14,7 +14,6 @@ import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { Api } from '../../api';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
-import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -377,10 +376,12 @@ describe('a step a company’s list limits, on the pages', () => {
       ownStatuses: 'warehouse',
       override: (spied, original, device) => {
         limited({ 'order/prepared': list({ departments: [KHO.id] }) })(spied, original, device);
-        // a company that gives without confirming first, its give landing on "Đang giao"
-        runsAs((flow) => {
-          const { confirmFirst: _first, ...order } = flow.kinds['order'];
-          return { ...flow, kinds: { ...flow.kinds, order: { ...order, given: 'left' } } };
+        // the warehouse's company, its give landing the order on "Đang giao"
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (!read.changed) return read;
+          const given = { order: { word: { vi: 'Đang giao', en: 'On its way' } } };
+          return { ...read, data: { ...read.data, line: { ...read.data.line!, given } } };
         });
       },
     });

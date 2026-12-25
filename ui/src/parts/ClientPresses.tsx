@@ -63,7 +63,7 @@ export function useClientPresses({
     const of = kind as Kind;
     const ask = stepAsk(flow, of, step);
     if (!ask) return null;
-    const { driver, alsoGives } = stepNotes(ask, doc.presses, t);
+    const driver = stepNotes(ask, doc.presses, t);
     const { key, press } = ask;
     const list = doc.presses[key];
     const { who, nobodyLeft } = whoCounted(list, departments, t, unlistedWords(press, t));
@@ -86,7 +86,6 @@ export function useClientPresses({
           ...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []),
           ...(ask.press.press === 'outsideDone' ? [t('flow.who.outside')] : []),
           ...driver,
-          ...alsoGives,
         ]}
         // a company with no department has nothing to choose, unless a list is there to take off
         onOpen={departments.length === 0 && list === undefined ? undefined : open}

@@ -65,7 +65,7 @@ const tomorrow = addDays(DEMO_TODAY, 1);
 /** The order is open at a computer's width, its confirm's (or give again's) dialog open, a driver chosen and the day moved to tomorrow. */
 async function chosen(path = at(draft), options: Parameters<typeof openApp>[1] = {}) {
   atWidth('wide');
-  const drawn = openApp(path, { as: LAN, language: 'vi', bareFlow: true, ...options });
+  const drawn = openApp(path, { as: LAN, language: 'vi', confirmed: true, ...options });
   // the confirm and the give open one dialog at every width
   const press = path === at(draft) ? words.orders.confirm : words.orders.sendAgain;
   await user.click(await screen.findByRole('button', { name: press }));
@@ -119,7 +119,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a failed confirm’s message and the driver', async () => {
     await chosen(at(draft), {
-      override: (spied) => spied.confirmOrder.mockRejectedValue(new ApiError(500)),
+      override: (spied) => spied.sendOrder.mockRejectedValue(new ApiError(500)),
     });
     await user.click(confirm());
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
@@ -134,8 +134,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
   it('says a closed day in its words for a confirm and for a send, the real api keeping the refusal’s mark', async () => {
     const closed = refusedWith(DAY_CLOSED);
     await chosen(at(draft), {
-      override: (spied) =>
-        spied.confirmOrder.mockImplementation((...ask) => closed.confirmOrder(...ask)),
+      override: (spied) => spied.sendOrder.mockImplementation((...ask) => closed.sendOrder(...ask)),
     });
     await user.click(confirm());
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
@@ -165,7 +164,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a draft’s unsaved line: at a phone’s width the form is still there with its Hủy, and back wide the line is still there', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -192,7 +191,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a product chosen and a quantity typed in the add row, not added, through a phone’s width and back', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;
@@ -213,7 +212,7 @@ describe('what a person chose or typed on an order stays when the window’s wid
 
   it('keeps a product name typed and not chosen through a phone’s width and back, and does not take the box’s first emptying for the person’s', async () => {
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true });
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true });
     const productBox = () =>
       screen.getByRole<HTMLInputElement>('combobox', { name: words.orders.product });
     await user.type(await screen.findByRole('combobox', { name: words.orders.product }), 'zzz');
@@ -240,31 +239,8 @@ describe('what a person chose or typed on an order stays when the window’s wid
     expect(shown()).toEqual(KEPT);
   });
 
-  it('keeps the driver and the day through this page’s own save: it is a new version, but her own', async () => {
-    await chosen();
-    // the dialog covers the form: it is closed to save, and the choice waits for the press again
-    await user.click(screen.getByRole('button', { name: words.parts.close }));
-    const added = DEMO_PRODUCTS.find(
-      (one) => !draft.lines.some((line) => line.productId === one.id),
-    )!;
-    await choose(
-      user,
-      screen.getByRole('combobox', { name: words.orders.product }),
-      named(added.name),
-    );
-    await user.click(screen.getByRole('button', { name: words.orders.addLine }));
-    holdClock();
-    await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
-    expect(await screen.findByText(words.orders.done.saved)).toBeTruthy();
-
-    await pause(150);
-    // the dialog was closed by hand: the press opens it again, with the choice kept
-    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
-    expect(shown()).toEqual(KEPT);
-  });
-
   it('starts fresh after “show theirs”', async () => {
-    await chosen(at(draft), { cue: 'confirmOrder:409' });
+    await chosen(at(draft), { cue: 'sendOrder:409' });
     await user.click(confirm());
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
 
@@ -284,7 +260,7 @@ describe('an order’s page starts fresh when the address goes straight to anoth
       return <button onClick={() => void navigate(at(other))}>go to the other order</button>;
     }
     atWidth('wide');
-    openApp(at(draft), { as: LAN, language: 'vi', bareFlow: true, beside: <Go /> });
+    openApp(at(draft), { as: LAN, language: 'vi', plain: true, beside: <Go /> });
     const added = DEMO_PRODUCTS.find(
       (one) => !draft.lines.some((line) => line.productId === one.id),
     )!;

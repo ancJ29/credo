@@ -45,7 +45,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const turns = useTurns(page);
   const today = page.today();
   const held = doc ? heldDays(doc.record, today) : null;
-  const confirmFirst = words.flow.kinds['order']?.confirmFirst === true;
   const phone = usePhone();
   const tablet = useMatches(null, TABLET_QUERY);
   const money = useMoney();
@@ -141,7 +140,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     stateWord,
     turns,
     held,
-    confirmFirst,
     phone,
     tablet,
     money,

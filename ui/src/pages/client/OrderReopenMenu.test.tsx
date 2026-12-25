@@ -49,7 +49,7 @@ describe('an order taken back to draft from the page’s “⋯” menu', () => 
 
   it('asks again at the next press of the menu’s item, and a “Giữ nguyên” leaves the order as it is', async () => {
     atWidth('wide');
-    const drawn = openApp(`/orders/${unsent.id}`, { as: LAN, language: 'vi', bareFlow: true });
+    const drawn = openApp(`/orders/${unsent.id}`, { as: LAN, language: 'vi', confirmed: true });
     await screen.findByRole('heading', {
       level: 2,
       name: words.orders.orderTitle.replace('{{number}}', unsent.number),

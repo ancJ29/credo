@@ -137,7 +137,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
 
   it('the send of an order with no delivery is plain while the form is open, and filled again once it closes', async () => {
     const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
-    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
+    openApp(`/orders/${unsent.id}`, { as: OFFICE, language: 'vi', confirmed: true });
     await heading(unsent.number);
     await waitFor(() => expect(filled()).toContain(words.orders.sendAgain));
     await pressMenuAct(user, words.orders.correct);

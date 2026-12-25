@@ -101,7 +101,7 @@ function Lines() {
         rights={{ text: t('flow.who.rights'), to: '/staff' }}
       />
       <StepLine who={t('flow.who.everybody')} press={t('orders.outsideDone')} />
-      <StepLine notes={[opened ? t('flow.who.alsoGives') : t('flow.who.driver')]} />
+      <StepLine notes={[opened ? t('flow.who.outside') : t('flow.who.driver')]} />
     </Stack>
   );
 }

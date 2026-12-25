@@ -1,3 +1,4 @@
+import { confirmThenSend } from '../tests/give';
 import { newFiledId, unpricedProduct } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, DEMO_PRODUCTS, DEMO_TODAY } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
@@ -92,7 +93,7 @@ describe('the fake Api’s rule about prices, as the back end holds it', () => {
         extra: {},
       }),
     );
-    const sent = await api.confirmOrder(draft.record.id, {
+    const sent = await confirmThenSend(api, draft.record.id, {
       id: newFiledId('deliveries', DEMO_TODAY, newId()),
       version: draft.v,
       driverId: tung.id,
@@ -158,7 +159,7 @@ describe('the fake Api’s rule about prices, as the back end holds it', () => {
         extra: {},
       }),
     );
-    const sent = await api.confirmOrder(draft.record.id, {
+    const sent = await confirmThenSend(api, draft.record.id, {
       id: newFiledId('deliveries', DEMO_TODAY, newId()),
       version: draft.v,
       driverId: tung.id,

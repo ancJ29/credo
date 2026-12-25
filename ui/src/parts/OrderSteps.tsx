@@ -26,7 +26,6 @@ import {
   usePressActs,
   usePressColours,
   usePressIcons,
-  useStatusWords,
 } from '../flow';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { flowIconNode, ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
@@ -70,8 +69,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
    * keeps its id for good, so a send again makes a new one), so the next press makes it anew from the date as it stands. */
   const made = useRef<{ id: string; over: string } | null>(null);
   const send =
-    (doc: OrderDoc, confirming: boolean) =>
-    (driverId: string, day: string, lines?: SendLines, place?: SendPlace) => {
+    (doc: OrderDoc) => (driverId: string, day: string, lines?: SendLines, place?: SendPlace) => {
       // "again" only where the order had a note before this press (a live one is not sent over): a dropped one or a
       // delivered part. Read on the order as it stands now, never on the answer.
       const again = doc.record.dropped !== undefined || hasParts(doc.record);
@@ -89,21 +87,19 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
             ...(lines === undefined ? {} : { lines }),
             ...(place === undefined ? {} : { place }),
           };
-          const result = await (
-            confirming
-              ? page.api.confirmOrder(doc.record.id, request)
-              : page.api.sendOrder(doc.record.id, request)
-          ).catch((error: unknown) => {
-            if (error instanceof ApiError && error.status === 400) made.current = null;
-            throw error;
-          });
+          const result = await page.api
+            .sendOrder(doc.record.id, request)
+            .catch((error: unknown) => {
+              if (error instanceof ApiError && error.status === 400) made.current = null;
+              throw error;
+            });
           if (result.kind === 'conflict') made.current = null;
           return result;
         },
         again ? 'sent' : 'given',
       );
     };
-  /** A draft confirmed with no driver and no day, for a company that confirms first. */
+  /** A draft confirmed. */
   const confirmAlone = (doc: OrderDoc) => () =>
     void run(
       sending.run,
@@ -163,14 +159,9 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
 /** A new order, before it has an id: where the confirm of "Lưu" starts from. */
 const NEW_DRAFT = { id: '', state: 'draft' };
 
-/** Whether the order page's main press on a draft is the plain confirm, which this person may make: the company confirms first and the person may confirm (`usePresses`). The page and a new order's "Lưu" read it alike. */
+/** Whether this person may confirm a draft (`usePresses`), the order page's main press on one. The page and a new order's "Lưu" read it alike. */
 export function useConfirmsAlone(page: PageProps): boolean {
-  const words = useStatusWords(page);
-  const presses = usePresses(page);
-  return (
-    presses.may({ press: 'confirm', given: false }, NEW_DRAFT) &&
-    words.flow.kinds['order']?.confirmFirst === true
-  );
+  return usePresses(page).may({ press: 'confirm' }, NEW_DRAFT);
 }
 
 export type Steps = ReturnType<typeof useSteps>;
@@ -202,7 +193,6 @@ export function OrderStatusRow({
   steps,
   choice,
   unsaved,
-  confirmFirst,
   urgent,
   outside,
   back,
@@ -224,8 +214,6 @@ export function OrderStatusRow({
   filled: boolean;
   /** The page holds changes not saved yet: a confirm would send the version read. */
   unsaved: boolean;
-  /** The company confirms first: a draft is confirmed with no driver and day. */
-  confirmFirst: boolean;
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
   /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
@@ -253,40 +241,29 @@ export function OrderStatusRow({
   const rest = restOf(order);
   const resting = hasParts(order);
   const confirming = order.state === 'draft';
-  const alone = confirming && confirmFirst;
-  // where a company confirms first, a confirmed order's filled button is its next step while it has one, the give plain beside it
-  const steps1 = confirmFirst && !confirming;
+  // a confirmed order's filled button is its next step while it has one, the give plain beside it
   const hasNext =
     nextMoveFor(flow, 'order', order, presses.moves('order', order, i18n.language as Language)) !==
     undefined;
   // while it is another's turn, every press of the row is a second act: none is filled
   const turn = presses.turnOf(order);
-  const giveMain = turn === null && !plain && (!steps1 || (filled && !hasNext));
-  // a confirmed order never given is given as a first send reads: "Giao đơn này"
-  const first = confirming || neverGiven(order);
+  const giveMain = turn === null && !plain && (confirming || (filled && !hasNext));
+  // an order never given is given as a first send reads: "Giao đơn này"
+  const first = neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
   const confirmAct = actOf('order', 'confirm');
   const giveAct = useGiveAct(page);
   const confirmColour = colourOf('order', 'confirm');
   const gives =
-    presses.may(confirming ? { press: 'confirm', given: !alone } : { press: 'send' }, order) &&
+    presses.may({ press: confirming ? 'confirm' : 'send' }, order) &&
     (confirming ||
       (order.state === 'confirmed' && order.request === null && order.outside === undefined));
-  // the confirm of a draft says the act the company named for it, a first give the act of the step it lands on; the rest are credo's words
-  const giveLabel =
-    confirming && confirmAct !== undefined
-      ? confirmAct
-      : first && !confirming && giveAct !== undefined
-        ? giveAct
-        : t(
-            alone
-              ? 'orders.confirmAlone'
-              : resting
-                ? 'orders.giveRest'
-                : first
-                  ? 'orders.confirm'
-                  : 'orders.sendAgain',
-          );
+  // the confirm of a draft says the act the company named for it, a first give the line's word for it; the rest are credo's words
+  const giveLabel = confirming
+    ? (confirmAct ?? t('orders.confirmAlone'))
+    : first && giveAct !== undefined
+      ? giveAct
+      : t(resting ? 'orders.giveRest' : first ? 'orders.confirm' : 'orders.sendAgain');
   // the colour belongs to the confirm of a draft alone: the gives keep the page's look
   const giveColour = confirming ? confirmColour : undefined;
   const acts: RowAct[] = gives
@@ -298,7 +275,7 @@ export function OrderStatusRow({
           icon: confirming ? iconOf('order', 'confirm') : undefined,
           uiIcon: !confirming,
           main: giveMain,
-          onPress: alone ? confirmAlone(doc) : () => onAsk('give'),
+          onPress: confirming ? confirmAlone(doc) : () => onAsk('give'),
         },
       ]
     : [];
@@ -345,7 +322,7 @@ export function OrderStatusRow({
       : undefined;
   const closeAsk = () => onAsk(null);
   // the confirm made at once says what it left under the row, else the reopen's outcome; the give's dialog says its own, and the cancel's outcome is said under the cancel
-  const said = alone ? steps.sending : steps.reopening;
+  const said = confirming ? steps.sending : steps.reopening;
   const cancelling = take !== undefined && (
     <CancelAsk
       asking={asking === 'cancel'}
@@ -400,7 +377,7 @@ export function OrderStatusRow({
         page={page}
         doc={doc}
         unsaved={unsaved}
-        filled={turn === null && filled && (!gives || steps1)}
+        filled={turn === null && filled && (!gives || !confirming)}
         acts={acts}
         busy={steps.busy || outside?.busy === true || back?.busy === true}
         below={
@@ -418,7 +395,7 @@ export function OrderStatusRow({
         onDone={onDone}
         onTheirs={onTheirs}
       />
-      {gives && asking === 'give' && !alone && (
+      {gives && asking === 'give' && !confirming && (
         <SendDialog
           page={page}
           title={t('orders.confirmSubmit')}
@@ -433,7 +410,7 @@ export function OrderStatusRow({
           choice={choice}
           rest={rest}
           customer={order.customer}
-          onSend={send(doc, confirming)}
+          onSend={send(doc)}
           onTheirs={(current) => {
             closeAsk();
             clearSend();

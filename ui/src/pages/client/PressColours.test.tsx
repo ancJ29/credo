@@ -1,14 +1,13 @@
-import { DEFAULT_FLOW, type FlowConfig, STAGE_LOOKS } from '@credo/shared';
+import { type Line, STAGE_LOOKS } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp } from '../../../tests/open';
+import { openApp, saves } from '../../../tests/open';
 import { changeOrders } from '../../../tests/orders';
 import { atWidth } from '../../../tests/width';
 import { flowTone } from '../../design-system/tokens';
 import { DICTIONARIES } from '../../i18n';
-import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -21,50 +20,19 @@ const waiting = DEMO_DELIVERIES.find(
 )!;
 
 /** A company that gives a colour to the four steps a press of credo's lands on, naming no act: the button wears its status's own colour, as the badge does. */
-const coloured: FlowConfig = {
-  ...DEFAULT_FLOW,
-  kinds: {
-    order: {
-      statuses: [
-        {
-          key: 'confirmed',
-          stage: 'confirmed',
-          word: { vi: 'Chờ giao', en: 'To deliver' },
-          colour: 'hue-2',
-        },
-        {
-          key: 'cancelled',
-          stage: 'cancelled',
-          word: { vi: 'Đã hủy', en: 'Cancelled' },
-          colour: 'info',
-        },
-      ],
-      moves: [],
-    },
-    request: {
-      statuses: [
-        {
-          key: 'delivered',
-          stage: 'delivered',
-          word: { vi: 'Đã giao', en: 'Delivered' },
-          colour: 'hue-5',
-        },
-        {
-          key: 'cancelled',
-          stage: 'cancelled',
-          word: { vi: 'Đã hủy', en: 'Cancelled' },
-          colour: 'success',
-        },
-      ],
-      moves: [],
-    },
+const both = (vi: string, en: string) => ({ vi, en });
+const cancelled = both('Đã hủy', 'Cancelled');
+/** A company that gave a colour to the step each press of credo's lands on. */
+const coloured: Line = {
+  steps: [],
+  confirmed: { word: both('Chờ giao', 'To deliver'), colour: 'hue-2' },
+  delivered: { note: { word: both('Đã giao', 'Delivered'), colour: 'hue-5' } },
+  cancelled: {
+    order: { word: cancelled, colour: 'info' },
+    note: { word: cancelled, colour: 'success' },
   },
 };
-/** The company's flow as the copy gives it, changed by `change`. */
-const flowIs =
-  (change: (flow: FlowConfig) => FlowConfig = () => coloured) =>
-  () =>
-    runsAs(change);
+const flowIs = (line: Line = coloured) => saves(line);
 const picture = () => {
   const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
   return new File([bytes], 'photo.png', { type: 'image/png' });
@@ -73,26 +41,20 @@ const colourOf = (button: HTMLElement) => button.getAttribute('data-colour');
 const [CONFIRMED, CANCELLED] = [STAGE_LOOKS['confirmed'].colour, STAGE_LOOKS['cancelled'].colour];
 
 describe('credo’s own presses wear the colour the company gave their button', () => {
-  it('status-colors#S14: a phone’s filled confirm wears the confirm’s colour, its dialog’s main and a send of a confirmed order, which credo words alone, wear none', async () => {
+  it('status-colors#S14: a phone’s filled confirm wears the confirm’s colour, and a send of a confirmed order, which credo words alone, wear none', async () => {
     atWidth('phone');
     const drawn = openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
-    const confirm = await screen.findByRole('button', { name: words.orders.confirm });
+    const confirm = await screen.findByRole('button', { name: words.orders.confirmAlone });
     expect(colourOf(confirm)).toBe('hue-2');
     expect(confirm.getAttribute('data-look')).toBe('filled');
-    await user.click(confirm);
-    const dialog = within(await screen.findByRole('dialog'));
-    // the window's own main press keeps the window's look: the colour is the page's press alone
-    expect(
-      dialog.getByRole('button', { name: words.orders.confirmSubmit }).hasAttribute('data-colour'),
-    ).toBe(false);
     drawn.unmount();
 
     openApp(`/orders/${unsent.id}`, {
       as: LAN,
       language: 'vi',
-      override: (spied, original) => {
-        flowIs()();
+      override: (spied, original, device) => {
+        flowIs()(spied, original, device);
         changeOrders(spied, original, (doc) => ({
           ...doc,
           record: { ...doc.record, confirmedOn: DEMO_TODAY, dropped: undefined },
@@ -126,17 +88,9 @@ describe('credo’s own presses wear the colour the company gave their button', 
     atWidth('wide');
     openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', override: flowIs() });
 
-    const confirm = await screen.findByRole('button', { name: words.orders.confirm });
+    const confirm = await screen.findByRole('button', { name: words.orders.confirmAlone });
     expect(colourOf(confirm)).toBe('hue-2');
     expect(confirm.getAttribute('data-look')).toBe('filled');
-    await user.click(confirm);
-    expect(
-      within(await screen.findByRole('dialog'))
-        .getByRole('button', { name: words.orders.confirmSubmit })
-        .hasAttribute('data-colour'),
-    ).toBe(false);
-    await user.click(screen.getByRole('button', { name: words.parts.close }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const cancel = await screen.findByRole('button', { name: words.orders.cancelOrder });
     expect(colourOf(cancel)).toBe('info');
     expect(cancel.getAttribute('data-look')).toBe('outline');
@@ -154,19 +108,10 @@ describe('credo’s own presses wear the colour the company gave their button', 
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      ownStatuses: 'warehouse',
-      override: flowIs((flow) => ({
-        ...flow,
-        kinds: {
-          ...flow.kinds,
-          order: {
-            ...flow.kinds.order,
-            statuses: flow.kinds.order.statuses.map((one) =>
-              one.key === 'confirmed' ? { ...one, colour: 'hue-7' as const } : one,
-            ),
-          },
-        },
-      })),
+      override: flowIs({
+        steps: [],
+        confirmed: { word: both('Chờ kho', 'With the warehouse'), colour: 'hue-7' },
+      }),
     });
     expect(colourOf(await screen.findByRole('button', { name: words.orders.confirmAlone }))).toBe(
       'hue-7',
@@ -219,10 +164,12 @@ describe('credo’s own presses wear the colour the company gave their button', 
 
   it('status-colors#S14: with no colour given a press wears its stage’s own colour, as its badge does', async () => {
     atWidth('wide');
-    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', bareFlow: true });
+    openApp(`/orders/${draft.id}`, { as: LAN, language: 'vi', plain: true });
     expect(colourOf(await screen.findByRole('button', { name: words.orders.cancelOrder }))).toBe(
       CANCELLED,
     );
-    expect(colourOf(screen.getByRole('button', { name: words.orders.confirm }))).toBe(CONFIRMED);
+    expect(colourOf(screen.getByRole('button', { name: words.orders.confirmAlone }))).toBe(
+      CONFIRMED,
+    );
   });
 });

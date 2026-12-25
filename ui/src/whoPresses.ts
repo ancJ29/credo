@@ -34,8 +34,6 @@ export type StepAsk = {
   press: Press;
   /** The delivery note's own driver presses it whatever a list says. */
   driver?: boolean;
-  /** This press also gives the order to a driver: a person must be on both lists. */
-  alsoGives?: boolean;
 };
 
 const listed = (kind: Kind, status: string, press: Press): StepAsk => ({
@@ -55,10 +53,7 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
     if (step.key === 'left') return null;
     switch (step.key) {
       case 'confirmed':
-        return {
-          ...listed(kind, step.key, { press: 'confirm', given: false }),
-          alsoGives: flow.kinds['order']?.confirmFirst !== true,
-        };
+        return listed(kind, step.key, { press: 'confirm' });
       case 'draft':
         return listed(kind, step.key, { press: 'reopen' });
       case 'cancelled':
@@ -96,14 +91,11 @@ export const unlistedWords = (press: Press, t: TFunction) =>
   t(press.press === 'delivered' ? 'flow.who.driverOnly' : 'flow.who.everybody');
 
 /** What else a step's line says of who presses it, whoever reads it: the note's own driver, where the line does
- * not already name them alone, and a press that also gives the order where the give is limited. */
-export const stepNotes = (ask: StepAsk, presses: Presses | ClientPresses, t: TFunction) => ({
-  driver:
-    ask.driver && !(ask.press.press === 'delivered' && !presses[ask.key])
-      ? [t('flow.who.driver')]
-      : [],
-  alsoGives: ask.alsoGives && presses['request/waiting'] ? [t('flow.who.alsoGives')] : [],
-});
+ * not already name them alone. */
+export const stepNotes = (ask: StepAsk, presses: Presses | ClientPresses, t: TFunction) =>
+  ask.driver && !(ask.press.press === 'delivered' && !presses[ask.key])
+    ? [t('flow.who.driver')]
+    : [];
 
 /** The words of the button a step's list is for, as the pages say it. */
 export function pressWords(
@@ -129,14 +121,7 @@ export function pressWords(
       );
     }
     case 'confirm':
-      return (
-        actAt(step.key) ??
-        t(
-          press.given || flow.kinds['order']?.confirmFirst !== true
-            ? 'orders.confirm'
-            : 'orders.confirmAlone',
-        )
-      );
+      return actAt(step.key) ?? t('orders.confirmAlone');
     case 'reopen':
       return actAt(step.key) ?? t('flow.button.order.reopen');
     case 'cancel':

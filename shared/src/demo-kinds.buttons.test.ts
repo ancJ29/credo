@@ -111,7 +111,7 @@ function orderButtons({ config, presses }: Company, who: Who, record: object): s
   const at = record as FlowRecord;
   const may = (press: Press) => mayPress(presses, config, who, press, at);
   const out: [string, boolean][] = [
-    ['confirm', order.state === 'draft' && may({ press: 'confirm', given: false })],
+    ['confirm', order.state === 'draft' && may({ press: 'confirm' })],
     [
       'give',
       order.state === 'confirmed' &&

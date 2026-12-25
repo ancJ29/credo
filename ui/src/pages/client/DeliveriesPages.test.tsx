@@ -33,7 +33,7 @@ import {
 import { deliveriesAddress } from '../../parts/DayDeliveries';
 import { choose, named } from '../../../tests/choose';
 import { DAYS_A_BATCH } from '../../copies';
-import { openApp, type Spied } from '../../../tests/open';
+import { openApp, type Spied, saves } from '../../../tests/open';
 import { refusedWith } from '../../../tests/refused';
 import { boxDay, boxDays, pickDays, typeDay } from '../../../tests/typeDay';
 import { openRecordPage } from '../../../tests/record';
@@ -42,7 +42,6 @@ import { type Api, ApiError, type DeliveryResult } from '../../api';
 import { dayOf, minuteOf, shownDay } from '../../day';
 
 import { DICTIONARIES } from '../../i18n';
-import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.en;
 /** The word the badge draws for a status of a company that sets nothing: the default flow's own. */
@@ -1036,21 +1035,16 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     atWidth('wide');
     openApp(at(waiting), {
       as: LAN,
-      override: () =>
-        runsAs((flow) => ({
-          ...flow,
-          kinds: {
-            ...flow.kinds,
-            request: {
-              ...flow.kinds.request,
-              statuses: flow.kinds.request.statuses.map((one) =>
-                one.key === 'cancelled'
-                  ? { ...one, act: { vi: 'Bỏ yêu cầu', en: 'Drop the request' } }
-                  : one,
-              ),
-            },
+      override: saves({
+        ...DEFAULT_LINE,
+        cancelled: {
+          ...DEFAULT_LINE.cancelled,
+          note: {
+            word: { vi: 'Đã hủy', en: 'Cancelled' },
+            act: { vi: 'Bỏ yêu cầu', en: 'Drop the request' },
           },
-        })),
+        },
+      }),
     });
     await heading(requestTitle(waiting.number));
     await userEvent.click(await screen.findByRole('button', { name: 'Drop the request' }));

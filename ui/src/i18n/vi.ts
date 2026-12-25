@@ -1965,7 +1965,6 @@ export const vi: Dictionary = {
       blockedNotes: '{{count}} người chưa xem được phiếu giao hàng nên chưa bấm được',
       rights: 'Sửa quyền',
       driver: 'Tài xế của phiếu luôn bấm được',
-      alsoGives: 'Bấm kèm tài xế cũng là giao đơn: phải có tên trong cả hai danh sách.',
       outside: 'Dùng khi giao ngoài hoặc khách lấy tại cửa hàng',
       title: 'Ai được bấm “{{button}}”',
       departments: 'Phòng ban',

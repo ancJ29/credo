@@ -598,7 +598,7 @@ describe('a new order', () => {
   });
 
   it('An order is saved as a draft and changed again, or confirmed; once confirmed it is not changed', async () => {
-    const drawn = openApp('/orders/new', { as: LAN, bareFlow: true });
+    const drawn = openApp('/orders/new', { as: LAN, plain: true });
     await heading(words.orders.newTitle);
     await customerBox();
     expect(
@@ -633,6 +633,7 @@ describe('a new order', () => {
     expect(drawn.api.saveOrder.mock.calls[0]?.[1].version).toEqual(expect.any(String));
 
     // confirmed: the page reads, and offers no change
+    await userEvent.click(await screen.findByRole('button', { name: words.orders.confirmAlone }));
     await userEvent.click(await screen.findByRole('button', { name: words.orders.confirm }));
     await choose(
       userEvent,
@@ -1076,9 +1077,8 @@ describe('confirming an order', () => {
     within(screen.getByRole('dialog')).getByRole('button', { name: words.orders.confirmSubmit });
 
   it('Confirm asks for the driver, among the people allowed to deliver who have not left, and the day, today unless another is picked, never before the order’s; the order is confirmed and its request made, and the order shows the request’s number, driver and day', async () => {
-    const drawn = openApp(at(draftToday), { as: LAN, bareFlow: true });
+    const drawn = openApp(at(draftToday), { as: LAN, confirmed: true });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
 
     // the drivers: those allowed to deliver, not the office, the warehouse or the one who left
@@ -1100,7 +1100,7 @@ describe('confirming an order', () => {
     await userEvent.click(confirmButton());
 
     const driver = DEMO_DELIVERIES.find((one) => one.driver.code === 'EMP-0006')!.driver;
-    expect(drawn.api.confirmOrder).toHaveBeenCalledExactlyOnceWith(draftToday.id, {
+    expect(drawn.api.sendOrder).toHaveBeenCalledExactlyOnceWith(draftToday.id, {
       // the delivery's id, made by the page at the press on its own date
       id: expect.stringMatching(`^D${DEMO_TODAY.replaceAll('-', '')}`) as string,
       version: expect.any(String) as string,
@@ -1122,9 +1122,8 @@ describe('confirming an order', () => {
   });
 
   it('keeps the order’s own day as the least when it is later than today, and a day that is cleared sends nothing', async () => {
-    openApp(at(draftOlder), { as: LAN, bareFlow: true });
+    openApp(at(draftOlder), { as: LAN, confirmed: true });
     await heading(orderTitle(draftOlder.number));
-    await formReady();
     await openGive();
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(boxDay(DEMO_TODAY));
@@ -1138,9 +1137,8 @@ describe('confirming an order', () => {
   });
 
   it('takes no day after 60 days from the day it is made, nor before 29 days back: a day typed outside is refused in words, and the box keeps the day it had', async () => {
-    const drawn = openApp(at(draftToday), { as: LAN, bareFlow: true });
+    const drawn = openApp(at(draftToday), { as: LAN, confirmed: true });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
     await choose(userEvent, await driverField(), named('Đặng Hoài Nam'));
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
@@ -1156,14 +1154,13 @@ describe('confirming an order', () => {
     typeDay(dayField, addDays(DEMO_TODAY, 60));
     expect(dayField.value).toBe(boxDay(addDays(DEMO_TODAY, 60)));
     expect(confirmButton().hasAttribute('disabled')).toBe(false);
-    expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
+    expect(drawn.api.sendOrder).not.toHaveBeenCalled();
     cleanupPage();
 
     // an order made long ago: a delivery is never for a day more than 29 days before the one it is made on
     const later = addDays(DEMO_TODAY, 40);
-    openApp(at(draftToday), { as: LAN, bareFlow: true, today: later });
+    openApp(at(draftToday), { as: LAN, confirmed: true, today: later });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
     const box = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     typeDay(box, addDays(later, -30));
@@ -1181,46 +1178,28 @@ describe('confirming an order', () => {
       ...draftToday,
       id: newFiledId('orders', later, draftToday.id.slice(9)),
       day: later,
+      state: 'confirmed' as const,
+      confirmedOn: later,
+      request: null,
     };
     const drawn = openApp(at(ordered), {
       as: LAN,
-      bareFlow: true,
+      plain: true,
       override: (spied) => holdOrders(spied, [ordered]),
     });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
 
     const dayField = await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay);
     expect(dayField.value).toBe(boxDay(later));
     fireEvent.submit(dayField.closest('form')!);
 
-    expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
-  });
-
-  it('holds Confirm until what was changed is saved', async () => {
-    openApp(at(draftToday), { as: LAN, bareFlow: true });
-    await heading(orderTitle(draftToday.number));
-    await formReady();
-    const deliver = () => screen.getByRole('button', { name: words.orders.confirm });
-    expect(deliver().hasAttribute('disabled')).toBe(false);
-
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
-      }),
-    );
-    await choose(userEvent, field(words.orders.product), productName(DEMO_PRODUCTS[1]));
-    await userEvent.click(screen.getByRole('button', { name: words.orders.addLine }));
-
-    expect(deliver().hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText(words.orders.saveFirst)).toBeTruthy();
+    expect(drawn.api.sendOrder).not.toHaveBeenCalled();
   });
 
   it('With no one allowed to deliver, Confirm says to ask the admin', async () => {
-    const drawn = openApp(at(draftToday), { as: LAN, bareFlow: true, noDrivers: true });
+    const drawn = openApp(at(draftToday), { as: LAN, confirmed: true, noDrivers: true });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
 
     expect(await screen.findByText(words.orders.noDrivers)).toBeTruthy();
@@ -1233,13 +1212,13 @@ describe('confirming an order', () => {
     expect(
       (await screen.findByRole('link', { name: words.orders.openStaff })).getAttribute('href'),
     ).toBe('/staff');
-    expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
+    expect(drawn.api.sendOrder).not.toHaveBeenCalled();
   });
 
   it('The one signed in can be chosen to deliver, and a part of the name finds the person', async () => {
     openApp(at(draftToday), {
       as: LAN,
-      bareFlow: true,
+      confirmed: true,
       override: (spied, original) =>
         spied.staffCopy.mockImplementation(async (version) => {
           const copy = await original.staffCopy(version);
@@ -1252,7 +1231,6 @@ describe('confirming an order', () => {
         }),
     });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
     const user = userEvent.setup({ delay: null });
     const field = await driverField();
@@ -1270,31 +1248,6 @@ describe('confirming an order', () => {
     expect(confirmButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('A confirm refused because a product of the draft was deleted says which product is gone and that the line must come off, and keeps what was typed', async () => {
-    openApp(at(draftToday), {
-      as: LAN,
-      bareFlow: true,
-      override: (spied) =>
-        spied.confirmOrder.mockRejectedValue(
-          new ApiError(400, false, null, goneProduct(DEMO_PRODUCTS[0].id, 'VT-001')),
-        ),
-    });
-    await heading(orderTitle(draftToday.number));
-    await formReady();
-    await openGive();
-    await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
-
-    await userEvent.click(confirmButton());
-
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      words.orders.productGone.replace('{{code}}', 'VT-001'),
-    );
-    expect(((await driverField()) as HTMLInputElement).value).toBe('Võ Thanh Tùng');
-    expect(
-      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
-    ).toBe(true);
-  });
-
   it('A save refused because the draft’s customer was deleted says to choose another, and one that names no code says a product of the order is gone', async () => {
     const refused = [
       new ApiError(400, false, null, GONE_CUSTOMER),
@@ -1307,7 +1260,6 @@ describe('confirming an order', () => {
       },
     });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await userEvent.click(
       await screen.findByRole('button', {
         name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
@@ -1325,10 +1277,9 @@ describe('confirming an order', () => {
     );
   });
 
-  it('A confirm that fails says so and keeps what was typed', async () => {
-    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'confirmOrder:503' });
+  it('A give that fails says so and keeps what was typed', async () => {
+    openApp(at(draftToday), { as: LAN, confirmed: true, cue: 'sendOrder:503' });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
@@ -1337,14 +1288,13 @@ describe('confirming an order', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.stepFailed);
     expect(((await driverField()) as HTMLInputElement).value).toBe('Võ Thanh Tùng');
     expect(
-      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
   });
 
-  it('A confirm the server refuses says the send is not allowed', async () => {
-    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'confirmOrder:403' });
+  it('A give the server refuses says the send is not allowed', async () => {
+    openApp(at(draftToday), { as: LAN, confirmed: true, cue: 'sendOrder:403' });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
@@ -1352,14 +1302,13 @@ describe('confirming an order', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain(words.orders.sendForbidden);
     expect(
-      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
   });
 
   it('A save or a confirm over someone else’s newer one is refused, what was typed kept, and the page offers theirs', async () => {
     openApp(at(draftToday), { as: LAN, cue: 'saveOrder:409' });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await userEvent.click(
       await screen.findByRole('button', {
         name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
@@ -1381,10 +1330,9 @@ describe('confirming an order', () => {
     await waitFor(() => expect(rows()[1]?.[0]).toContain(draftToday.lines[0].name));
   });
 
-  it('A confirm over someone else’s newer one is refused too, and theirs is offered', async () => {
-    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'confirmOrder:409' });
+  it('A give over someone else’s newer one is refused too, and theirs is offered', async () => {
+    openApp(at(draftToday), { as: LAN, confirmed: true, cue: 'sendOrder:409' });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
 
@@ -1394,7 +1342,7 @@ describe('confirming an order', () => {
     await userEvent.click(screen.getByRole('button', { name: words.orders.showTheirs }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(
-      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+      screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
   });
 
@@ -1402,14 +1350,13 @@ describe('confirming an order', () => {
     const theirs = { v: demoId(7011), record: { ...sentToday, id: draftToday.id } };
     const drawn = openApp(at(draftToday), {
       as: LAN,
-      bareFlow: true,
+      confirmed: true,
       override: (spied, original) => {
-        spied.confirmOrder.mockResolvedValue({ kind: 'conflict', current: theirs });
+        spied.sendOrder.mockResolvedValue({ kind: 'conflict', current: theirs });
         readAgain(spied, original, () => new Promise(() => {}));
       },
     });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await openGive();
     await choose(userEvent, await driverField(), named('Võ Thanh Tùng'));
     await userEvent.click(confirmButton());
@@ -1425,7 +1372,6 @@ describe('confirming an order', () => {
   it('A save that fails keeps what was typed', async () => {
     openApp(at(draftToday), { as: LAN, cue: 'saveOrder:503' });
     await heading(orderTitle(draftToday.number));
-    await formReady();
     await userEvent.click(
       await screen.findByRole('button', {
         name: words.orders.removeLine.replace('{{name}}', draftToday.lines[0].name),
@@ -1443,7 +1389,7 @@ describe('confirming an order', () => {
 
 describe('cancelling and sending again', () => {
   it('The office cancels a draft, or a confirmed order whose request still waits, after a check; its request is cancelled with it, and the order stays in the list as cancelled, under its number', async () => {
-    const drawn = openApp(at(sentToday), { as: LAN, bareFlow: true });
+    const drawn = openApp(at(sentToday), { as: LAN, plain: true });
     await heading(orderTitle(sentToday.number));
 
     // a check first: nothing is cancelled by the first press
@@ -1471,12 +1417,12 @@ describe('cancelling and sending again', () => {
     expect((await deliveryAt(drawn.api, day, id)).record.state).toBe('cancelled');
     // and the order is still in the list under its number
     drawn.unmount();
-    openApp('/orders', { as: LAN, bareFlow: true });
+    openApp('/orders', { as: LAN, plain: true });
     expect(await screen.findByText(sentToday.number)).toBeTruthy();
   });
 
   it('A cancel asks why first: its main waits for a reason, "another reason" opens a box whose words are the reason, and the cancelled order reads it', async () => {
-    const drawn = openApp(at(sentToday), { as: LAN, bareFlow: true });
+    const drawn = openApp(at(sentToday), { as: LAN, plain: true });
     await heading(orderTitle(sentToday.number));
     const confirm = words.orders.cancelOrderConfirm.replace('{{number}}', sentToday.number);
 
@@ -1500,7 +1446,7 @@ describe('cancelling and sending again', () => {
   });
 
   it('back on the list after a cancel that went through, the order is drawn cancelled from the copies held: no day is asked for again', async () => {
-    const { api } = openApp('/orders', { as: LAN, bareFlow: true });
+    const { api } = openApp('/orders', { as: LAN, plain: true });
     await userEvent.click(await screen.findByRole('link', { name: sentToday.number }));
     await userEvent.click(await screen.findByRole('button', { name: words.parts.openPage }));
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
@@ -1528,7 +1474,7 @@ describe('cancelling and sending again', () => {
 
   it('on a phone the cancel sits in the head’s status row: its press opens a sheet that asks once, Keep closes it, the main cancels and the page says so', async () => {
     atWidth('phone');
-    const drawn = openApp(at(sentToday), { as: LAN, bareFlow: true });
+    const drawn = openApp(at(sentToday), { as: LAN, plain: true });
     await heading(orderTitle(sentToday.number));
 
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
@@ -1558,7 +1504,7 @@ describe('cancelling and sending again', () => {
   });
 
   it('A cancel the server refuses says the cancel is not allowed', async () => {
-    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'cancelOrder:403' });
+    openApp(at(draftToday), { as: LAN, plain: true, cue: 'cancelOrder:403' });
     await heading(orderTitle(draftToday.number));
     await formReady();
     await userEvent.click(await screen.findByRole('button', { name: words.orders.cancelOrder }));
@@ -1578,7 +1524,7 @@ describe('cancelling and sending again', () => {
   });
 
   it('cancels a draft the same way, and says when the cancel did not go through', async () => {
-    openApp(at(draftToday), { as: LAN, bareFlow: true, cue: 'cancelOrder:503' });
+    openApp(at(draftToday), { as: LAN, plain: true, cue: 'cancelOrder:503' });
     await heading(orderTitle(draftToday.number));
     await formReady();
     await userEvent.click(screen.getByRole('button', { name: words.orders.cancelOrder }));
@@ -1599,7 +1545,7 @@ describe('cancelling and sending again', () => {
   });
 
   it('The office cancels a waiting request after a check; the order stays confirmed and offers to send it again, to a driver and a day, as a new request with a new number', async () => {
-    const drawn = openApp(at(unsent), { as: LAN, bareFlow: true });
+    const drawn = openApp(at(unsent), { as: LAN, plain: true });
     await heading(orderTitle(unsent.number));
 
     expect(

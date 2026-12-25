@@ -218,6 +218,6 @@ describe('the sheet of who may press a step', () => {
       name: who.line.replace('{{who}}', who.everybody),
     });
     await user.click(lines);
-    expect(screen.getByText(who.alsoGives)).toBeTruthy();
+    expect(screen.getByText(who.outside)).toBeTruthy();
   }, 30_000);
 });

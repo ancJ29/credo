@@ -108,7 +108,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     stateWord,
     turns,
     held,
-    confirmFirst,
     phone,
     tablet,
     money,
@@ -238,20 +237,14 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     : orderActs;
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
-  // Where a company confirms first, a confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
+  // A confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
   const otherMain =
     doc !== null &&
     (correcting ||
       (doc.record.state === 'confirmed' &&
         doc.record.request !== null &&
         opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
-      (doc.record.state === 'draft' &&
-        presses.may({ press: 'confirm', given: !confirmFirst }, doc.record)) ||
-      (doc.record.state === 'confirmed' &&
-        doc.record.request === null &&
-        doc.record.outside === undefined &&
-        !confirmFirst &&
-        presses.may({ press: 'send' }, doc.record)));
+      (doc.record.state === 'draft' && presses.may({ press: 'confirm' }, doc.record)));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
@@ -270,7 +263,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       unsaved={typed}
       plain={correcting}
       filled={!otherMain && !backMain && !seenMain}
-      confirmFirst={confirmFirst}
       urgent={phone ? undefined : urgent.act}
       outside={outside}
       back={back}
@@ -295,7 +287,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       filled={false}
       asking={asking}
       onAsk={setAsking}
-      confirmFirst={confirmFirst}
       onDone={stored}
       onTheirs={onTheirs}
     />

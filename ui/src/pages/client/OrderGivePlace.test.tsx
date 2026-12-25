@@ -93,7 +93,7 @@ const opened = async (override: ReturnType<typeof knowing>) => {
   const drawn = openApp(`/orders/${draft.id}`, {
     as: LAN,
     language: 'vi',
-    bareFlow: true,
+    confirmed: true,
     override,
   });
   await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
@@ -123,7 +123,7 @@ describe('the give window’s address', () => {
     openApp(`/orders/${draft.id}`, {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      plain: true,
       override: knowing(OWN, [{ id: newId(), address: SECOND }], '', 'confirmed'),
     });
     await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
@@ -143,9 +143,9 @@ describe('the give window’s address', () => {
     await user.type(await dialog.findByRole('textbox', { name: words.orders.placeLink }), MAP);
     await user.click(give());
 
-    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     expect(
-      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+      (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
     ).toEqual({ address: THIRD, mapUrl: MAP });
   });
 
@@ -161,10 +161,10 @@ describe('the give window’s address', () => {
     expect(await dialog.findByText(OWN)).toBeTruthy();
     await user.click(give());
 
-    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     // the order's own address is the one the order holds: no place is sent for it
     expect(
-      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+      (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
     ).toBeUndefined();
   });
 
@@ -188,9 +188,9 @@ describe('the give window’s address', () => {
     await user.click(await card(SECOND));
     await user.click(give());
 
-    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     expect(
-      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+      (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
     ).toEqual({
       address: SECOND,
       mapUrl: MAP,
@@ -205,9 +205,9 @@ describe('the give window’s address', () => {
     await user.type(await dialog.findByPlaceholderText(words.orders.placeTyped), THIRD);
     await user.click(give());
 
-    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     expect(
-      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+      (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
     ).toEqual({ address: THIRD });
   });
 
@@ -222,9 +222,9 @@ describe('the give window’s address', () => {
     expect((await card(SECOND)).getAttribute('aria-checked')).toBe('true');
     await user.click(give());
 
-    await waitFor(() => expect(drawn.api.confirmOrder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
     expect(
-      (drawn.api.confirmOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
+      (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
     ).toEqual({ address: SECOND });
   });
 });

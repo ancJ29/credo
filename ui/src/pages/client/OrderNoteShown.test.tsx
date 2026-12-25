@@ -1,3 +1,4 @@
+import { confirmThenSend } from '../../../tests/give';
 import { newFiledId } from '@credo/shared';
 import {
   DEMO_CUSTOMERS,
@@ -110,7 +111,7 @@ describe('the note an order holds is copied to its delivery at the give', () => 
           ...(note === undefined ? {} : { note }),
         }),
       );
-      const sentOut = await api.confirmOrder(made.record.id, {
+      const sentOut = await confirmThenSend(api, made.record.id, {
         id: newFiledId('deliveries', DEMO_TODAY, newId()),
         version: made.v,
         driverId: driver.id,

@@ -208,7 +208,7 @@ describe('the driver box of a step that sends', () => {
   });
 
   it('keeps the driver on a second press of the chosen driver, and Confirm stays on', async () => {
-    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', bareFlow: true });
+    openApp(`/orders/${draftToday.id}`, { as: 'EMP-0001', language: 'vi', confirmed: true });
     const user = userEvent.setup({ delay: null });
     // the confirm's press opens the dialog that holds the boxes
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));

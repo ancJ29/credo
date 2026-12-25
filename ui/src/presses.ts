@@ -28,22 +28,19 @@ type Staff = NonNullable<CopyData['staff']>;
 const ANYBODY = { root: true, permissions: {} };
 
 /** The presses an order waits on, the first of them that has a list being its turn: a draft's confirm; else the
- * next step by hand, where the company confirms first or the order went with a carrier, then the give or the
- * carrier's delivery, while no delivery of its own is out, which is the driver's. */
+ * next step by hand, then the give or the carrier's delivery, while no delivery of its own is out, which is the
+ * driver's. */
 export function pressesAwaited(
   flow: FlowConfig,
   order: FlowRecord & Pick<Order, 'request' | 'outside'>,
 ): Press[] {
-  const confirmFirst = flow.kinds['order']?.confirmFirst === true;
-  if (order.state === 'draft') return [{ press: 'confirm', given: !confirmFirst }];
+  if (order.state === 'draft') return [{ press: 'confirm' }];
   if (order.state !== 'confirmed') return [];
   const outside = order.outside !== undefined;
   const awaited: Press[] = [];
-  if (confirmFirst || outside) {
-    const moves = movesFrom(flow, 'order', order, ANYBODY, 'vi');
-    const next = nextMoveFor(flow, 'order', order, moves);
-    if (next) awaited.push({ press: 'move', kind: 'order', to: next.key });
-  }
+  const moves = movesFrom(flow, 'order', order, ANYBODY, 'vi');
+  const next = nextMoveFor(flow, 'order', order, moves);
+  if (next) awaited.push({ press: 'move', kind: 'order', to: next.key });
   if (order.request === null) awaited.push({ press: outside ? 'outsideDone' : 'send' });
   return awaited;
 }

@@ -51,7 +51,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
     const of = kind as Kind;
     const ask = flow && doc && staff && stepAsk(flow, of, step);
     if (!ask) return null;
-    const { driver, alsoGives } = stepNotes(ask, doc.presses, t);
+    const driver = stepNotes(ask, doc.presses, t);
     const { key, press } = ask;
     const list = doc.presses[key];
     const { who, nobodyLeft } = whoSaid(list, staff, t, unlistedWords(press, t));
@@ -68,7 +68,6 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
         : []),
       ...(press.press === 'outsideDone' ? [t('flow.who.outside')] : []),
       ...driver,
-      ...alsoGives,
     ];
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
     const button = pressWords(flow, of, step, press, { t, language, name, giveAct });

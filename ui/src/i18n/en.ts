@@ -1981,7 +1981,6 @@ export const en = {
       blockedNotes: '{{count}} of them cannot see delivery notes yet, so cannot press',
       rights: 'Change rights',
       driver: 'The note’s driver may always press',
-      alsoGives: 'Pressed with a driver it gives the order too: a person must be on both lists.',
       outside: 'For goods sent another way or taken at the shop',
       title: 'Who may press “{{button}}”',
       departments: 'Departments',

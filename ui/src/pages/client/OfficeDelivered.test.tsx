@@ -1,16 +1,15 @@
-import { type FlowConfig } from '@credo/shared';
+import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
-import { byRoot, openApp, type Spied } from '../../../tests/open';
+import { byRoot, openApp, saves, type Spied } from '../../../tests/open';
 import { atWidth } from '../../../tests/width';
 import type { Api } from '../../api';
 import { dayOf, minuteOf } from '../../day';
 import type { DeviceStore } from '../../device';
 import { DICTIONARIES } from '../../i18n';
-import { runsAs } from '../../../tests/bare';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -32,36 +31,27 @@ const marked = (request: typeof delivered) => ({
   deliveredAt: request.deliveredAt!,
 });
 
-/** The company's flow with the delivered step's act where one is given. */
-const on =
-  (act?: { vi: string; en: string }) =>
-  (flow: FlowConfig): FlowConfig => ({
-    ...flow,
-    kinds: {
-      ...flow.kinds,
-      order: {
-        ...flow.kinds['order'],
-        statuses: flow.kinds['order'].statuses.map((status) =>
-          act !== undefined && status.key === 'fulfilled' ? { ...status, act } : status,
-        ),
-      },
+/** The company's line with the delivered step's act where one is given. */
+const on = (act?: { vi: string; en: string }): Line | undefined =>
+  act && {
+    ...DEFAULT_LINE,
+    delivered: {
+      ...DEFAULT_LINE.delivered,
+      order: { ...DEFAULT_LINE.delivered!.order!, act },
     },
-  });
-/** A company that names Lan of the office at the note's "delivered", its flow read as `change` leaves it by the
- * page, and so by the fake's own press. */
-const flowIs =
-  (change: (flow: FlowConfig) => FlowConfig) =>
-  (spied: Spied, original: Api, device: DeviceStore) => {
-    void byRoot(device, () =>
-      original.savePresses({
-        presses: {
-          'request/delivered': { departments: [], people: [DEMO_EMPLOYEES[0].id], without: [] },
-        },
-        version: null,
-      }),
-    );
-    runsAs(change);
   };
+/** A company that names Lan of the office at the note's "delivered", on the line it saved where one is given. */
+const flowIs = (line: Line | undefined) => (spied: Spied, original: Api, device: DeviceStore) => {
+  void byRoot(device, () =>
+    original.savePresses({
+      presses: {
+        'request/delivered': { departments: [], people: [DEMO_EMPLOYEES[0].id], without: [] },
+      },
+      version: null,
+    }),
+  );
+  if (line) saves(line)(spied, original, device);
+};
 
 describe('the order page’s report of a delivery, in the driver’s place', () => {
   it.each([

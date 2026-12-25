@@ -429,10 +429,13 @@ async function replayWeek(
     made[order.number] = { orderId: id, requestId: null };
     if (request) {
       setClock(request.madeAt);
-      doc = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
+      const alone = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
+        version: saved.v,
+      });
+      doc = await call<SavedOrder>('POST', orderRoutes.send(id), root, {
         // The generator is the page here too: the delivery's id is made on the day the data set says.
         id: newFiledId('deliveries', order.day, newId()),
-        version: saved.v,
+        version: alone.v,
         driverId: drivers.find((one) => one.code === request.driver.code)!.id,
         day: request.day,
       });
@@ -540,9 +543,12 @@ async function replayAround(
       }
       continue;
     }
-    const confirmed = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
-      id: newFiledId('deliveries', spec.day, newId()),
+    const alone = await call<SavedOrder>('POST', orderRoutes.confirm(id), root, {
       version: saved.v,
+    });
+    const confirmed = await call<SavedOrder>('POST', orderRoutes.send(id), root, {
+      id: newFiledId('deliveries', spec.day, newId()),
+      version: alone.v,
       driverId: drivers.find((one) => one.code === spec.driver)!.id,
       day: spec.sentFor,
     });

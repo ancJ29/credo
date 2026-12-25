@@ -12,16 +12,11 @@ const order = (state: string, over: object = {}) => ({
 const carrier = { outside: { how: 'carrier' as const, carrier: 'GHN' } };
 
 describe('the presses an order waits on', () => {
-  it('is a draft’s confirm, the give as well where the company does not confirm first', () => {
-    expect(pressesAwaited(DEFAULT_FLOW, order('draft'))).toEqual([
-      { press: 'confirm', given: false },
-    ]);
-    expect(pressesAwaited({ kinds: {}, rules: [] }, order('draft'))).toEqual([
-      { press: 'confirm', given: true },
-    ]);
+  it('is a draft’s confirm', () => {
+    expect(pressesAwaited(DEFAULT_FLOW, order('draft'))).toEqual([{ press: 'confirm' }]);
   });
 
-  it('is a confirmed order’s next step where the company confirms first, then its give', () => {
+  it('is a confirmed order’s next step, then its give', () => {
     expect(pressesAwaited(DEMO_WAREHOUSE, order('confirmed'))).toEqual([
       { press: 'move', kind: 'order', to: 'prepared' },
       { press: 'send' },

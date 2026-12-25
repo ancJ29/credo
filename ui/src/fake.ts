@@ -210,7 +210,7 @@ import {
   resolvePermissions,
   sameIds,
   type SaveOrderRequest,
-  type ConfirmOrderRequest,
+  type SendOrderRequest,
   HOME_BOX,
   type MoveClientReply,
   sendableOn,
@@ -1739,17 +1739,10 @@ export function createFakeApi({
     enter('order.confirm', id, null, { number: found.number, day }, flowed({ moved, passed }));
     return { kind: 'done', doc: { ...docs.get(id)!, request: null } as never };
   };
-  /** Confirming a draft and sending a confirmed order again make a request the same way. An order that
-   * moved and is already sent to that driver for that day is answered as it stands, nothing written. */
-  const issue = (
-    day: string,
-    id: string,
-    asked: ConfirmOrderRequest,
-    confirming: boolean,
-  ): OrderResult => {
+  /** A send makes a request. An order that moved and is already sent to that driver for that day is
+   * answered as it stands, nothing written. */
+  const issue = (day: string, id: string, request: SendOrderRequest): OrderResult => {
     const { v, record: found } = orderAt(day, id);
-    if (!('id' in asked)) return confirmAlone(day, id, asked.version);
-    const request = asked;
     const { request: live } = found;
     if (
       v !== request.version &&
@@ -1762,12 +1755,8 @@ export function createFakeApi({
     }
     // The fake's own date is the data set's today, as the page's is; judged after the search above.
     if (isWrongDate(request.id, DEMO_TODAY)) throw new ApiError(400, true, null, WRONG_DATE);
-    const allowed = confirming
-      ? found.state === 'draft'
-      : found.state === 'confirmed' && live === null && found.outside === undefined;
+    const allowed = found.state === 'confirmed' && live === null && found.outside === undefined;
     if (v !== request.version || !allowed) return metIn(ordersAt(day), id);
-    // A draft is confirmed only with its customer and products still in the lists, as the BFF holds it.
-    if (confirming) mustStillHold(found);
     const driver = driversNow().find((one) => one.id === request.driverId);
     if (!driver || !sendableOn(orderDayOf(found), madeOn(request.id)!, request.day))
       throw new ApiError(400);
@@ -1804,7 +1793,7 @@ export function createFakeApi({
     };
     const made = withToCollect(whole, (whole.total ?? 0) - free);
     // the status the order stands at as it is given, which a part delivered brings it back to
-    const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, flowOf(DEMO_CODE), 'order', found);
+    const from = statusOf(FLOW_KINDS, flowOf(DEMO_CODE), 'order', found);
     const givenStatus = givenAt(flowOf(DEMO_CODE));
     const link = {
       id: made.id,
@@ -1822,12 +1811,11 @@ export function createFakeApi({
         {
           kind: 'order',
           id: found.id,
-          button: confirming ? 'confirm' : 'send',
+          button: 'send',
           next: {
             ...withoutDropped(found),
             state: 'confirmed',
             request: link,
-            ...(confirming ? { confirmedOn: DEMO_TODAY } : {}),
           },
           made: [{ kind: 'request', record: made }],
           ...(givenStatus === undefined ? {} : { status: givenStatus }),
@@ -1837,7 +1825,7 @@ export function createFakeApi({
       [madeOn(made.id)!],
     );
     enter(
-      confirming ? 'order.confirm' : 'order.send',
+      'order.send',
       found.id,
       null,
       { number: found.number, day: found.day, request: { id: made.id, driver } },
@@ -3913,8 +3901,8 @@ export function createFakeApi({
       call(
         'confirmOrder',
         () => {
-          mustPass({ press: 'confirm', given: 'id' in request }, id, request.version);
-          return issue(dayOfOrder(id), id, request, true);
+          mustPass({ press: 'confirm' }, id, request.version);
+          return confirmAlone(dayOfOrder(id), id, request.version);
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
@@ -3924,7 +3912,7 @@ export function createFakeApi({
         'sendOrder',
         () => {
           mustPass({ press: 'send' }, id, request.version);
-          return issue(dayOfOrder(id), id, request, false);
+          return issue(dayOfOrder(id), id, request);
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),

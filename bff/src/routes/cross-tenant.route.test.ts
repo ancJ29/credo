@@ -134,9 +134,13 @@ async function twoCompanies() {
     });
     expect(made.statusCode).toBe(201);
     const draft = savedOrderSchema.parse(made.json());
-    const sent = await alpha.send('POST', orderRoutes.confirm(draft.record.id), {
-      id: newFiledId('deliveries', DAY, newId()),
+    const confirmed = await alpha.send('POST', orderRoutes.confirm(draft.record.id), {
       version: draft.v,
+    });
+    expect(confirmed.statusCode).toBe(200);
+    const sent = await alpha.send('POST', orderRoutes.send(draft.record.id), {
+      id: newFiledId('deliveries', DAY, newId()),
+      version: savedOrderSchema.parse(confirmed.json()).v,
       driverId: to.id,
       day: DAY,
     });

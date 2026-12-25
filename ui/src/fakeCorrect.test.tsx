@@ -1,3 +1,4 @@
+import { confirmThenSend } from '../tests/give';
 import { correctOrderRequestSchema, goneProduct, newFiledId } from '@credo/shared';
 import {
   DEMO_CUSTOMERS,
@@ -53,7 +54,7 @@ describe('the fake Api’s corrections', () => {
       if (confirmed.kind !== 'done') throw new Error('confirmed');
       return { id: draft.record.id, request: null, v: confirmed.doc.v };
     }
-    const sent = await api.confirmOrder(draft.record.id, {
+    const sent = await confirmThenSend(api, draft.record.id, {
       id: newFiledId('deliveries', DEMO_TODAY, newId()),
       version: draft.v,
       driverId,

@@ -110,8 +110,8 @@ export const withKeptPeople = (
 
 /** A press a person makes on an order or a delivery that moves it to a step. */
 export type Press =
-  /** A draft confirmed; `given`: with a driver and a day, which is the give as well. */
-  | { press: 'confirm'; given: boolean }
+  /** A draft confirmed. */
+  | { press: 'confirm' }
   | { press: 'send' }
   | { press: 'move'; kind: 'order' | 'request'; to: string }
   | { press: 'reopen' }
@@ -140,7 +140,7 @@ export function pressRight(press: Press): { right: PermissionId; sees: Permissio
 export function stepsAsked(flow: FlowConfig, press: Press): string[] {
   switch (press.press) {
     case 'confirm':
-      return press.given ? ['order/confirmed', 'request/waiting'] : ['order/confirmed'];
+      return ['order/confirmed'];
     case 'send':
       return ['request/waiting'];
     case 'move':
@@ -279,7 +279,7 @@ function passedTo(flow: FlowConfig, path: string[], press: Press): number {
   const landed = given === undefined ? 0 : path.indexOf(given) + 1;
   switch (press.press) {
     case 'confirm':
-      return press.given && landed > 0 ? landed : path.indexOf('confirmed');
+      return path.indexOf('confirmed');
     case 'send':
       return landed;
     case 'move':

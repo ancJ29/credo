@@ -70,7 +70,7 @@ describe('the permissions to see orders, to make and send them, and to deliver a
     const request = await w.requestDoc(sent.record.request!.id);
 
     const writes = await Promise.all([
-      w.viewer.call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft)),
+      w.give(draft, {}, w.viewer.call),
       w.viewer.call.send('POST', orderRoutes.send(draft.record.id), w.sendBody(draft)),
       w.viewer.call.send('POST', deliveryRoutes.cancel(request.record.id), {
         version: request.v,
@@ -384,7 +384,6 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
       driver: w.asDriver(w.driverTwo),
     });
     // the answer carries the request it made, with how both days moved
-    expect(sent.copy.before).toBe(draft.copy.after);
     expect(sent.request).toMatchObject({
       record: { id: sent.record.request!.id, state: 'waiting' },
       copy: { before: '' },
@@ -405,12 +404,7 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
       version: (await personCalls.doc(w.t.rootCall, left.employee.id)).version,
     });
     expect(archive.statusCode).toBe(200);
-    const confirm = (over: object) =>
-      w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        w.sendBody(draft, w.driverOne, over),
-      );
+    const confirm = (over: object) => w.give(draft, over, w.office.call, w.driverOne);
 
     const replies = await Promise.all([
       confirm({ day: '2026-10-27' }),
@@ -420,7 +414,7 @@ describe('Confirm names a driver and a day, and makes the order confirmed with i
     ]);
 
     expect(replies.map((reply) => reply.statusCode)).toEqual([400, 400, 400, 400]);
-    expect((await w.read(DAY, draft.record.id)).record.state).toBe('draft');
+    expect((await w.read(DAY, draft.record.id)).record.state).toBe('confirmed');
     expect((await w.deliveriesOn(DAY)).records).toEqual([]);
   });
 });
@@ -518,11 +512,7 @@ describe('a request carries the order’s number, customer, lines and total, and
     const w = await ordersTenant(cs);
     const sent = await w.confirmed(await w.made());
 
-    const confirm = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(sent.record.id),
-      w.sendBody(sent),
-    );
+    const confirm = await w.give(sent);
     const send = await w.office.call.send(
       'POST',
       orderRoutes.send(sent.record.id),
@@ -722,11 +712,7 @@ describe('a save or a confirm over someone else’s newer one is refused and off
       ...w.resaveBody(),
       version: draft.v,
     });
-    const confirm = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft),
-    );
+    const confirm = await w.give(draft);
 
     expect([save.statusCode, confirm.statusCode]).toEqual([409, 409]);
     for (const reply of [save, confirm]) {
@@ -742,16 +728,8 @@ describe('a save or a confirm over someone else’s newer one is refused and off
     const draft = await w.made();
 
     const replies = await Promise.all([
-      w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        w.sendBody(draft, w.driverOne),
-      ),
-      w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        w.sendBody(draft, w.driverTwo),
-      ),
+      w.give(draft, {}, w.office.call, w.driverOne),
+      w.give(draft, {}, w.office.call, w.driverTwo),
     ]);
 
     expect(replies.map((reply) => reply.statusCode).sort()).toEqual([200, 409]);
@@ -778,11 +756,7 @@ describe('a save or a confirm over someone else’s newer one is refused and off
     });
     expect(saved.statusCode).toBe(200);
 
-    const confirm = await w.t.rootCall.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft),
-    );
+    const confirm = await w.give(draft, {}, w.t.rootCall);
 
     expect(await personCalls.drivers(w.t.rootCall)).toEqual([]);
     expect(confirm.statusCode).toBe(400);
@@ -796,14 +770,13 @@ describe('a save or a confirm over someone else’s newer one is refused and off
       { department: null },
     );
     const confirm = async (draft: Awaited<ReturnType<typeof w.made>>, call = w.office.call) =>
-      (await call.send('POST', orderRoutes.confirm(draft.record.id), w.sendBody(draft, loose)))
-        .statusCode;
+      (await w.give(draft, {}, call, loose)).statusCode;
 
     const first = await w.made();
     const second = await w.made();
     expect(await personCalls.drivers(w.office.call)).not.toContain('LOOSE');
     expect(await confirm(first)).toBe(400);
-    expect((await w.read(DAY, first.record.id)).record.state).toBe('draft');
+    expect((await w.read(DAY, first.record.id)).record.state).toBe('confirmed');
 
     const setup = (await w.t.rootCall.get('/api/staff-setup')).json<{
       setup: { departments: object[]; positions: object[]; extra: object };
@@ -1135,8 +1108,7 @@ describe('A customer or a product deleted: past orders read as before, a draft t
     });
     await removed(w, 'products', w.ids.cement);
     await removed(w, 'customers', w.ids.lan);
-    const confirm = (doc: typeof one) =>
-      w.office.call.send('POST', orderRoutes.confirm(doc.record.id), w.sendBody(doc));
+    const confirm = (doc: typeof one) => w.give(doc);
 
     const product = await confirm(one);
     const customer = await confirm(two);
@@ -1268,7 +1240,7 @@ describe('A delivery’s cancel that meets a Delivered between the two lists it 
   });
 });
 
-describe('The same confirm sent twice at once', () => {
+describe('The same send sent twice at once', () => {
   it('answers the second as the order the first made, never as the draft read at its start', async () => {
     let reads = 0;
     let firstRead!: () => void;
@@ -1299,8 +1271,11 @@ describe('The same confirm sent twice at once', () => {
       }),
     });
     const draft = await w.made();
-    const body = w.sendBody(draft);
-    const press = () => w.office.call.send('POST', orderRoutes.confirm(draft.record.id), body);
+    const alone = w.orderDoc(
+      await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), { version: draft.v }),
+    );
+    const body = w.sendBody({ v: alone.v, record: draft.record });
+    const press = () => w.office.call.send('POST', orderRoutes.send(draft.record.id), body);
     held = true;
     const second = press();
     await read;
@@ -1333,20 +1308,17 @@ describe('A stored line with a field this version does not know', () => {
   });
 });
 
-describe('A confirm whose delivery id is another order’s delivery', () => {
+describe('A send whose delivery id is another order’s delivery', () => {
   it('is a 409 that carries the order as it stands, and writes nothing', async () => {
     const w = await ordersTenant(cs);
     const taken = (await w.confirmed(await w.made())).record.request!.id;
     const draft = await w.made();
 
-    const reply = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
-      ...w.sendBody(draft),
-      id: taken,
-    });
+    const reply = await w.give(draft, { id: taken });
 
     expect(reply.statusCode).toBe(409);
     expect(reply.json<{ current: unknown }>().current).toEqual(await w.read(DAY, draft.record.id));
-    expect((await w.read(DAY, draft.record.id)).record.state).toBe('draft');
+    expect((await w.read(DAY, draft.record.id)).record.state).toBe('confirmed');
   });
 });
 
@@ -1410,20 +1382,25 @@ describe('an order delivered in parts', () => {
       v: (await w.ordersOn(DAY)).records.find(({ record }) => record.id === id)!.v,
       record: await w.storedOrder(id),
     });
-    /** A draft confirmed, or a confirmed order sent, with the body's extra fields. */
-    const give = async (id: string, route: 'confirm' | 'send', over: object = {}) =>
-      await w.office.call.send(
+    /** A draft confirmed first ('confirm'), then the order sent, with the body's extra fields. */
+    const confirmAlone = async (id: string) =>
+      await w.office.call.send('POST', orderRoutes.confirm(id), { version: (await docOf(id)).v });
+    const give = async (id: string, route: 'confirm' | 'send', over: object = {}) => {
+      if (route === 'confirm' && (await w.storedOrder(id)).state === 'draft')
+        await confirmAlone(id);
+      return await w.office.call.send(
         'POST',
-        orderRoutes[route](id),
+        orderRoutes.send(id),
         w.sendBody(await docOf(id), driver, over),
       );
+    };
     const deliver = async (id: string) => {
       const request = await w.requestDoc((await w.storedOrder(id)).request!.id, driver.call);
       expect((await deliverWithPhoto(driver.call, request.record.id, request.v)).statusCode).toBe(
         200,
       );
     };
-    return { w, driver, docOf, give, deliver };
+    return { w, driver, docOf, give, deliver, confirmAlone };
   };
 
   it('part-give#2: gives 6 of the cement, delivers them, gives the rest, and the parts add to the order’s total exactly', async () => {
@@ -1468,8 +1445,9 @@ describe('an order delivered in parts', () => {
   });
 
   it('part-give#2: refuses a part past a line’s rest, a product that is not the order’s, and half of one, 400, writing nothing', async () => {
-    const { w, give } = await parts();
+    const { w, give, confirmAlone } = await parts();
     const draft = await w.made();
+    expect((await confirmAlone(draft.record.id)).statusCode).toBe(200);
     const refusals = await Promise.all(
       [
         [{ productId: w.ids.cement, quantity: 10.001 }],
@@ -1482,7 +1460,7 @@ describe('an order delivered in parts', () => {
       ].map(async (lines) => (await give(draft.record.id, 'confirm', { lines })).statusCode),
     );
     expect(refusals).toEqual([400, 400, 400, 400]);
-    expect((await w.storedOrder(draft.record.id)).state).toBe('draft');
+    expect((await w.storedOrder(draft.record.id)).state).toBe('confirmed');
   });
 
   it('part-give#2: refuses a part once the order has PARTS_MAX of them, 400', async () => {
@@ -1808,11 +1786,7 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
 
     // the send window opens on the order's own date: a delivery for a day before it is refused, the date itself is not
     const dated = await w.made({ orderedOn: '2026-10-26' });
-    const early = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(dated.record.id),
-      w.sendBody(dated, w.driverOne, { day: '2026-10-25' }),
-    );
+    const early = await w.give(dated, { day: '2026-10-25' }, w.office.call, w.driverOne);
     expect(early.statusCode).toBe(400);
     const sent = await w.confirmed(dated, w.driverOne, { day: '2026-10-26' });
     const delivery = await w.requestDoc(sent.record.request!.id);

@@ -93,7 +93,7 @@ function walker(kind: DemoKind, { config, presses }: Shop) {
     const one = at as unknown as Order;
     const may = (press: Press) => mayPress(presses, config, who, press, at);
     const out: [string, boolean][] = [
-      ['confirm', one.state === 'draft' && may({ press: 'confirm', given: false })],
+      ['confirm', one.state === 'draft' && may({ press: 'confirm' })],
       [
         'give',
         one.state === 'confirmed' &&

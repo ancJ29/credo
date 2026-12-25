@@ -87,6 +87,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       'delivery.deliver',
       'order.send',
       'delivery.cancel',
+      'order.send',
       'order.confirm',
       'order.create',
     ]);
@@ -95,6 +96,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       undefined,
       undefined,
       'Sai địa chỉ',
+      undefined,
       undefined,
       undefined,
     ]);
@@ -111,16 +113,18 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       undefined,
       w.driverOne.employee.name,
       undefined,
+      undefined,
     ]);
     expect(lines.slice(0, 2).map((line) => line.by)).toEqual([
       driver.employee.name,
       driver.employee.name,
     ]);
-    expect(lines[5]?.by).toBe(w.office.employee.name);
+    expect(lines[6]?.by).toBe(w.office.employee.name);
     // each delivery's line names its own delivery, and says where its driver did it
     expect(lines.map((line) => line.byDriver)).toEqual([
       undefined,
       true,
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -191,6 +195,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       ['delivery.status', undefined, 'left'],
       ['delivery.status', 'left', undefined],
       ['order.status', 'prepared', undefined],
+      ['order.send', undefined, undefined],
       ['order.confirm', undefined, undefined],
       ['order.create', undefined, undefined],
     ]);
@@ -213,6 +218,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     const { lines } = orderHistoryReplySchema.parse(reply.json());
     expect(lines.map((line) => [line.action, line.day, line.by])).toEqual([
       ['delivery.day', '2026-10-30', w.office.employee.name],
+      ['order.send', undefined, w.office.employee.name],
       ['order.confirm', undefined, w.office.employee.name],
       ['order.create', undefined, w.office.employee.name],
     ]);
@@ -260,7 +266,11 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       (await history(w.office.call, draft.record)).json(),
     );
 
-    expect(lines.map((line) => line.action)).toEqual(['order.confirm', 'order.create']);
+    expect(lines.map((line) => line.action)).toEqual([
+      'order.send',
+      'order.confirm',
+      'order.create',
+    ]);
   });
 
   it('is a 403 without the right to see orders, a 401 unsigned and a 404 for no order', async () => {

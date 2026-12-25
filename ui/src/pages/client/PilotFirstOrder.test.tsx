@@ -120,7 +120,7 @@ describe('the first order of a new owner who goes straight to it', () => {
   it('from the first screen to the delivered order, alone, with no detour: "Bỏ qua và tạo đơn hàng", the order written, given to herself with one press, opened to deliver, the photo sent', async () => {
     atWidth('phone');
     // her company runs credo's own confirm and give press: the dialog that asks the driver is this test's subject
-    const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi', bareFlow: true });
+    const drawn = openApp('/orders', { firstSetup: 'open', language: 'vi', confirmed: true });
 
     // the first screen's second way leads to a new order
     await user.click(await screen.findByRole('button', { name: words.firstSetup.toOrder }));
@@ -157,6 +157,7 @@ describe('the first order of a new owner who goes straight to it', () => {
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
 
     // given to herself: her name is in the box and "Giao" is ready, nothing focused (a phone's window opens quiet)
+    await user.click(await screen.findByRole('button', { name: words.orders.confirmAlone }));
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
     const dialog = within(await screen.findByRole('dialog'));
     const give = dialog.getByRole('button', { name: words.orders.confirmSubmit });

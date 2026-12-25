@@ -64,18 +64,6 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     expect(drafted.api.confirmOrder).not.toHaveBeenCalled();
   });
 
-  it('offers no “Lưu” where the company does not confirm first: its one press, “Lưu nháp”, is the main one and only saves', async () => {
-    atWidth('wide');
-    const bare = openApp('/orders/new', { as: LAN, language: 'vi', bareFlow: true });
-    await filled();
-
-    expect(screen.queryByRole('button', { name: words.orders.saveOrder })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: words.orders.saveDraft }));
-
-    await waitFor(() => expect(bare.api.createOrder).toHaveBeenCalledOnce());
-    expect(bare.api.confirmOrder).not.toHaveBeenCalled();
-  });
-
   it('keeps the saved draft and says the move did not take: refused where the order moved under it, not allowed, or not done', async () => {
     atWidth('wide');
     const cases: [(spied: Spied) => void, string][] = [

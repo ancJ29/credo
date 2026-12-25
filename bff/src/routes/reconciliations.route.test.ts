@@ -134,11 +134,7 @@ async function dayEnd(options: Parameters<typeof ordersTenant>[1] = {}) {
   /** An order made and sent to a driver by the office, at whatever moment this runs. */
   const sendNow = async (driver = tung, send: object = {}) => {
     const draft = await w.made();
-    const reply = await w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      w.sendBody(draft, driver, send),
-    );
+    const reply = await w.give(draft, send, w.office.call, driver);
     return { reply, draft };
   };
   return { w, tung, nam, sentTo, deliver, requests, asked, close, closed, listed, keys, sendNow };
@@ -494,33 +490,15 @@ describe('Rows 5 and 17: a closed day is final', () => {
       record,
     );
     expect(await d.listed()).toEqual([record]);
-    const refused = await d.w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      d.w.sendBody(draft, d.tung),
-    );
+    const refused = await d.w.give(draft, {}, d.w.office.call, d.tung);
     expect(refused.statusCode).toBe(400);
     expect(JSON.stringify(refused.json())).toContain(DAY_CLOSED);
     // the other driver, and the same driver on another day, are sent as before
-    expect(
-      (
-        await d.w.office.call.send(
-          'POST',
-          orderRoutes.confirm(draft.record.id),
-          d.w.sendBody(draft, d.nam),
-        )
-      ).statusCode,
-    ).toBe(200);
+    expect((await d.w.give(draft, {}, d.w.office.call, d.nam)).statusCode).toBe(200);
     const later = await d.w.made();
-    expect(
-      (
-        await d.w.office.call.send(
-          'POST',
-          orderRoutes.confirm(later.record.id),
-          d.w.sendBody(later, d.tung, { day: '2026-10-29' }),
-        )
-      ).statusCode,
-    ).toBe(200);
+    expect((await d.w.give(later, { day: '2026-10-29' }, d.w.office.call, d.tung)).statusCode).toBe(
+      200,
+    );
     // sending again a cancelled request's order is refused the same way
     const cancelled = await d.sentTo(d.nam);
     await d.w.office.call.send('POST', deliveryRoutes.cancel(cancelled.request.record.id), {
@@ -724,13 +702,18 @@ describe('the close’s writes', () => {
     await d.deliver();
     const body = await d.asked(d.tung, 0);
     const draft = await d.w.made();
+    const alone = d.w.orderDoc(
+      await d.w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+        version: draft.v,
+      }),
+    );
     // the day is closed between the confirm's check and its request's write
     f.at('before', d.w.t.keys.orders(DAY), async () => {
       expect((await d.close(d.tung, body)).statusCode).toBe(200);
     });
 
-    const confirm = orderRoutes.confirm(draft.record.id);
-    const reply = await d.w.office.call.send('POST', confirm, d.w.sendBody(draft, d.tung));
+    const send = d.w.sendBody({ v: alone.v, record: draft.record }, d.tung);
+    const reply = await d.w.office.call.send('POST', orderRoutes.send(draft.record.id), send);
     f.plan.beforePut = undefined;
 
     expect(reply.statusCode).toBe(200);
@@ -1191,10 +1174,11 @@ describe('The race table over several made-days: one driver’s day sits in more
     const sendNowOn = async (madeDay: string) => {
       const draft = await d.w.made();
       moveTo(madeDay);
-      const reply = await d.w.office.call.send(
-        'POST',
-        orderRoutes.confirm(draft.record.id),
-        d.w.sendBody(draft, d.tung, { id: newFiledId('deliveries', madeDay, newId()) }),
+      const reply = await d.w.give(
+        draft,
+        { id: newFiledId('deliveries', madeDay, newId()) },
+        d.w.office.call,
+        d.tung,
       );
       moveTo(DAY);
       return { reply, draft };
@@ -1949,11 +1933,7 @@ describe('A company that turned reconciling off', () => {
 
     await switchTo(d, false);
 
-    const refused = await d.w.office.call.send(
-      'POST',
-      orderRoutes.confirm(draft.record.id),
-      d.w.sendBody(draft, d.tung),
-    );
+    const refused = await d.w.give(draft, {}, d.w.office.call, d.tung);
     expect(refused.statusCode).toBe(400);
     expect(JSON.stringify(refused.json())).toContain(DAY_CLOSED);
     expect(await d.listed()).toEqual([record]);

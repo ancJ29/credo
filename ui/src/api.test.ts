@@ -2617,7 +2617,7 @@ describe('the API client', () => {
       const { calls, api } = fake(json(sent));
       const id = newFiledId('deliveries', '2026-11-04', demoId(7));
 
-      await api.confirmOrder(order.id, { ...send, id });
+      await api.sendOrder(order.id, { ...send, id });
 
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ ...send, id });
       expect(filedKindOf(id)).toBe('deliveries');

@@ -66,18 +66,7 @@ const sentFlow: FlowConfig = {
 };
 
 const TABLE: [string, Press, FlowConfig, string[]][] = [
-  [
-    'a confirm with no driver',
-    { press: 'confirm', given: false },
-    DEFAULT_FLOW,
-    ['order/confirmed'],
-  ],
-  [
-    'a confirm that gives',
-    { press: 'confirm', given: true },
-    DEFAULT_FLOW,
-    ['order/confirmed', 'request/waiting'],
-  ],
+  ['a confirm', { press: 'confirm' }, DEFAULT_FLOW, ['order/confirmed']],
   ['the give', { press: 'send' }, DEMO_WAREHOUSE, ['request/waiting']],
   ['a move', { press: 'move', kind: 'order', to: 'prepared' }, DEMO_WAREHOUSE, ['order/prepared']],
   [
@@ -227,15 +216,6 @@ describe('who may press each step', () => {
     expect(unaskedStep(given('confirmed'))).toBeUndefined();
   });
 
-  it('asks both lists of a confirm that gives, each step with no list asking the right', () => {
-    const press: Press = { press: 'confirm', given: true };
-    const named = { 'order/confirmed': list({ people: [TU] }) };
-    expect(mayPress(named, DEFAULT_FLOW, who({ permissions: sees }), press)).toBe(false);
-    expect(mayPress(named, DEFAULT_FLOW, who({ permissions: { ...sees, ...rights } }), press)).toBe(
-      true,
-    );
-  });
-
   it('names nobody by an id nobody holds, a person with no department, or the root with no person', () => {
     const named = list({ departments: [VAN], people: [AN], without: [TU] });
     expect(namedBy(named, who({ employeeId: null, department: null }))).toBe(false);
@@ -382,21 +362,7 @@ describe('who may press each step', () => {
       at('confirmed'),
       ['order/prepared', 'request/waiting'],
     ],
-    [
-      'a confirm with a driver',
-      givenFlow,
-      { press: 'confirm', given: true },
-      at('draft', 'draft'),
-      ['order/confirmed', 'order/prepared', 'request/waiting'],
-    ],
-    [
-      'a confirm with a driver that lands nowhere',
-      DEMO_WAREHOUSE,
-      { press: 'confirm', given: true },
-      at('draft', 'draft'),
-      [],
-    ],
-    ['a confirm alone', givenFlow, { press: 'confirm', given: false }, at('draft', 'draft'), []],
+    ['a confirm', givenFlow, { press: 'confirm' }, at('draft', 'draft'), []],
     ['back to draft', givenFlow, { press: 'reopen' }, at('on-the-way'), []],
     ['a cancel', givenFlow, { press: 'cancel' }, at('confirmed'), []],
     ['the office’s delivery', givenFlow, { press: 'delivered' }, at('confirmed'), []],

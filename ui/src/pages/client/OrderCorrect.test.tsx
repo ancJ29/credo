@@ -86,7 +86,7 @@ describe('order-correct: a confirmed order put right', () => {
   });
 
   it('a product is added with its own quantity, a row is removed (never the last one), and a quantity that is no quantity shuts the save', async () => {
-    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', bareFlow: true });
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', confirmed: true });
     await heading(order.number);
     await pressMenuAct(user, words.orders.correct);
     const rowBox = (await screen.findAllByLabelText(words.orders.quantity))[0];

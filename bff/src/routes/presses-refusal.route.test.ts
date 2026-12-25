@@ -102,22 +102,12 @@ const post =
 const ROWS: Row[] = [
   {
     route: 'POST /api/orders/:id/confirm',
-    what: 'a confirm with no driver',
+    what: 'a confirm',
     flow: DEFAULT_LINE,
     steps: ['order/confirmed'],
     ready: async (t) => {
       const doc = await draft(t);
       return post(orderRoutes.confirm(doc.record.id), { version: doc.v });
-    },
-  },
-  {
-    route: 'POST /api/orders/:id/confirm',
-    what: 'a confirm with a driver and a day',
-    flow: DEFAULT_LINE,
-    steps: ['order/confirmed', 'request/waiting'],
-    ready: async (t) => {
-      const doc = await draft(t);
-      return post(orderRoutes.confirm(doc.record.id), t.w.sendBody(doc));
     },
   },
   {
@@ -325,24 +315,6 @@ describe('A press on a step a company’s list limits', () => {
     30_000,
   );
 
-  it('asks both lists of a confirm that gives: a person on one alone is refused', async () => {
-    const t = shared;
-    await t.limit({});
-    await t.flow(DEFAULT_LINE);
-    const doc = await draft(t);
-    const press = post(orderRoutes.confirm(doc.record.id), t.w.sendBody(doc));
-    const mine = list({ people: [t.named.employee.id] });
-    const halves: Presses[] = [
-      { 'order/confirmed': mine, 'request/waiting': list() },
-      { 'order/confirmed': mine },
-      { 'request/waiting': mine },
-    ];
-    for (const presses of halves) {
-      await t.limit(presses);
-      expect((await press(t.named.call)).statusCode).toBe(403);
-    }
-  });
-
   it('never asks a list of the driver’s own presses, nor of a step a rule follows', async () => {
     const t = shared;
     const { w } = t;
@@ -471,16 +443,6 @@ describe('A press on a step a company’s list limits', () => {
       ready: async (t) => {
         const doc = await alone(t);
         return post(orderRoutes.send(doc.record.id), t.w.sendBody(doc));
-      },
-    },
-    {
-      route: 'POST /api/orders/:id/confirm',
-      what: 'a confirm with a driver that does',
-      flow: GIVEN_ORDER,
-      steps: [],
-      ready: async (t) => {
-        const doc = await draft(t);
-        return post(orderRoutes.confirm(doc.record.id), t.w.sendBody(doc));
       },
     },
   ];

@@ -1,4 +1,4 @@
-import { BARE_FLOW } from '@credo/shared';
+import { type Line, madeOn } from '@credo/shared';
 import { DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,7 +11,6 @@ import { DICTIONARIES } from '../src/i18n';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from '../src/photoTypes';
 import { loadPages } from '../src/lazyPage';
 import { sceneParts } from '../src/scene';
-import { bare, runsAs } from './bare';
 import type { KeyValue } from '../src/copies';
 import { drawApp } from './render';
 
@@ -47,8 +46,10 @@ type Options = {
   photoLost?: boolean;
   /** The company runs the second config: its own statuses and the rule between an order and its delivery. */
   ownStatuses?: boolean | 'hand' | 'prepared' | 'warehouse' | 'turns';
-  /** The company runs credo's own confirm and give press: the legacy statuses without confirm-first. */
-  bareFlow?: true;
+  /** The company saved a line with no steps of its own and no words: credo's words alone on every press. */
+  plain?: true;
+  /** A plain company, and the draft the address names confirmed before the page reads it: a confirmed order with no driver yet. */
+  confirmed?: true;
   /** The company chose prices optional (`off`), and holds the first product's price alone (`some`) or none (`none`). */
   prices?: 'off' | 'some' | 'none';
   /** The company turned inventory off. */
@@ -110,7 +111,8 @@ export function openApp(
     firstSetup,
     photoLost,
     ownStatuses,
-    bareFlow,
+    plain,
+    confirmed,
     prices,
     stock,
     reconcile,
@@ -127,10 +129,6 @@ export function openApp(
     pageIsOld,
   }: Options = {},
 ) {
-  // one page opened after another in a test runs its own company's steps
-  bare.change = undefined;
-  // a company whose draft is confirmed by the give: the press goes with piece 4, and so does this
-  if (bareFlow) runsAs(() => BARE_FLOW);
   const parts = sceneParts({
     as,
     cue,
@@ -159,6 +157,11 @@ export function openApp(
   for (const name of Object.keys(api) as (keyof Api)[]) vi.spyOn(api, name);
   const spied = api as unknown as Spied;
   override?.(spied, original, device);
+  if (plain || confirmed) {
+    void byRoot(device, () => original.saveFlowSetup({ line: { steps: [] }, version: null }));
+  }
+  const named = typeof path === 'string' ? /^\/orders\/(O[0-9A-Za-z]+)/.exec(path)?.[1] : undefined;
+  if (confirmed && named) void confirmDraft(original, named);
   return {
     api: spied,
     device,
@@ -185,6 +188,13 @@ export function openApp(
       path,
     ),
   };
+}
+
+/** The press a draft's writer makes, made ahead of the page. */
+async function confirmDraft(api: Api, id: string) {
+  const read = await api.ordersCopy(madeOn(id)!, '');
+  const held = read.changed ? read.data.records.find(({ record }) => record.id === id) : undefined;
+  if (held?.record.state === 'draft') await api.confirmOrder(id, { version: held.v });
 }
 
 type CopyData = Extract<Awaited<ReturnType<Api['staffCopy']>>, { changed: true }>['data'];
@@ -243,3 +253,7 @@ export async function openFromList(name: string, language: 'en' | 'vi' = 'en') {
     await screen.findByRole('button', { name: DICTIONARIES[language].staff.openFull }),
   );
 }
+
+/** The company saved this line before the page reads it: for a company that saved none yet. */
+export const saves = (line: Line) => (_spied: Spied, original: Api, device: DeviceStore) =>
+  void byRoot(device, () => original.saveFlowSetup({ line, version: null }));

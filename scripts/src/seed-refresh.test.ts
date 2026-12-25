@@ -262,9 +262,13 @@ describe('seed --refresh', () => {
         address: string;
         mapUrl: string;
       }[];
-      const given = await call('POST', orderRoutes.confirm(order.record.id), {
-        id: newFiledId('deliveries', day, newId()),
+      const confirmed = await call('POST', orderRoutes.confirm(order.record.id), {
         version: order.v,
+      });
+      expect(confirmed.statusCode, confirmed.body).toBe(200);
+      const given = await call('POST', orderRoutes.send(order.record.id), {
+        id: newFiledId('deliveries', day, newId()),
+        version: savedOrderSchema.parse(confirmed.json()).v,
         driverId: driver.id,
         day: order.record.day,
         place: { address: nhaXe.address, mapUrl: nhaXe.mapUrl },

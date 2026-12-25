@@ -103,7 +103,7 @@ import {
   sendableOn,
   SEND_AHEAD_DAYS,
   sendOrderRequestSchema,
-  confirmOrderRequestSchema,
+  confirmAloneRequestSchema,
   thousandthsOf,
   TOTAL_MAX,
   requestOrderOf,
@@ -593,19 +593,19 @@ describe('the lists and the routes', () => {
     expect(sendOrderRequestSchema.safeParse({ ...ask, day: '2026-02-30' }).success).toBe(false);
   });
 
-  it('confirm-first#2: a confirm is a send’s body or the version alone, and a half of a send is neither', () => {
+  it('confirm-first#2: a confirm is the version alone, a driver and a day going by a send', () => {
     const ask = {
       id: newFiledId('deliveries', DEMO_TODAY, demoId(98)),
       version: demoId(99),
       driverId: DEMO_DELIVERIES[0].driver.id,
       day: DEMO_TODAY,
     };
-    expect(confirmOrderRequestSchema.safeParse(ask).success).toBe(true);
-    expect(confirmOrderRequestSchema.safeParse({ version: demoId(99) }).success).toBe(true);
+    expect(confirmAloneRequestSchema.safeParse(ask).success).toBe(false);
+    expect(confirmAloneRequestSchema.safeParse({ version: demoId(99) }).success).toBe(true);
     expect(
-      confirmOrderRequestSchema.safeParse({ version: demoId(99), day: DEMO_TODAY }).success,
+      confirmAloneRequestSchema.safeParse({ version: demoId(99), day: DEMO_TODAY }).success,
     ).toBe(false);
-    expect(confirmOrderRequestSchema.safeParse({}).success).toBe(false);
+    expect(confirmAloneRequestSchema.safeParse({}).success).toBe(false);
   });
 
   it('A send names its delivery by an id the page made: a delivery’s, never an order’s, a ulid alone or none', () => {

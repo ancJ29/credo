@@ -229,12 +229,12 @@ describe('an order on a phone, read', () => {
 });
 
 describe('an order on a phone, its steps', () => {
-  it('confirms a draft from its quick act: a dialog asks the driver and the day, and the page says it is done', async () => {
+  it('gives a confirmed order from its quick act: a dialog asks the driver and the day, and the page says it is done', async () => {
     atWidth('phone');
-    // a company on credo's own press: the confirm asks the driver and the day in a dialog
-    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true });
+    // the give asks the driver and the day in a dialog
+    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', confirmed: true });
     await heading(draftToday.number);
-    expect(moves()).toEqual([vi.orders.confirm]);
+    expect(moves()).toEqual([vi.orders.confirm, vi.orders.outside]);
     expect(cancelIsLast()).toBe(true);
 
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
@@ -249,7 +249,7 @@ describe('an order on a phone, its steps', () => {
     expect(submit.hasAttribute('disabled')).toBe(false);
     await user.click(submit);
 
-    expect(drawn.api.confirmOrder).toHaveBeenCalledOnce();
+    expect(drawn.api.sendOrder).toHaveBeenCalledOnce();
     expect((await screen.findByRole('status')).textContent).toContain('GH-');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(
@@ -259,7 +259,7 @@ describe('an order on a phone, its steps', () => {
 
   it('draws the newer order a pull brings after the page itself wrote one', async () => {
     atWidth('phone');
-    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true });
+    const drawn = openApp(at(draftToday), { as: LAN, language: 'vi', confirmed: true });
     await heading(draftToday.number);
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -288,8 +288,8 @@ describe('an order on a phone, its steps', () => {
     openApp(at(draftToday), {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
-      cue: 'confirmOrder:503',
+      confirmed: true,
+      cue: 'sendOrder:503',
     });
     await heading(draftToday.number);
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
@@ -314,8 +314,8 @@ describe('an order on a phone, its steps', () => {
     openApp(at(draftToday), {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
-      cue: 'confirmOrder:503',
+      confirmed: true,
+      cue: 'sendOrder:503',
     });
     await heading(draftToday.number);
     await user.click(screen.getByRole('button', { name: vi.orders.confirm }));
@@ -336,7 +336,7 @@ describe('an order on a phone, its steps', () => {
     const drawn = openApp(at(draftToday), {
       as: LAN,
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       cue: 'cancelOrder:503',
     });
     await heading(draftToday.number);
@@ -354,14 +354,14 @@ describe('an order on a phone, its steps', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('alert')).toBeNull();
     // a confirm that runs does not bring the failed cancel's sheet up again
-    drawn.api.confirmOrder.mockImplementation(() => new Promise(() => undefined));
+    drawn.api.sendOrder.mockImplementation(() => new Promise(() => undefined));
     await choose(
       user,
       await within(dialog).findByRole('combobox', { name: vi.orders.driver }),
       named('Đặng Hoài Nam'),
     );
     await user.click(within(dialog).getByRole('button', { name: vi.orders.confirmSubmit }));
-    expect(drawn.api.confirmOrder).toHaveBeenCalledOnce();
+    expect(drawn.api.sendOrder).toHaveBeenCalledOnce();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
 
     await user.click(within(dialog).getByRole('button', { name: vi.parts.close }));
@@ -371,7 +371,7 @@ describe('an order on a phone, its steps', () => {
 
   it('says there is no one to send to when no one may deliver', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true, noDrivers: true });
+    openApp(at(draftToday), { as: LAN, language: 'vi', confirmed: true, noDrivers: true });
     await heading(draftToday.number);
     await user.click(await screen.findByRole('button', { name: vi.orders.confirm }));
     const dialog = await screen.findByRole('dialog');
@@ -381,7 +381,7 @@ describe('an order on a phone, its steps', () => {
 
   it('sends an order again from its quick act once its request is gone, and the act leaves with it', async () => {
     atWidth('phone');
-    const drawn = openApp(at(unsent), { as: LAN, language: 'vi', bareFlow: true });
+    const drawn = openApp(at(unsent), { as: LAN, language: 'vi', confirmed: true });
     await heading(unsent.number);
     expect(moves()).toContain(vi.orders.sendAgain);
     expect(moves()).not.toContain(vi.orders.cancelOrder);
@@ -423,7 +423,7 @@ describe('an order on a phone, its steps', () => {
 
   it('cancels from the status row’s last button, asked once in a sheet', async () => {
     atWidth('phone');
-    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi', bareFlow: true });
+    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi', confirmed: true });
     await heading(sentToday.number);
 
     await user.click(await cancelPress());
@@ -439,7 +439,7 @@ describe('an order on a phone, its steps', () => {
 
   it('lets the sheet go with its close, nothing cancelled', async () => {
     atWidth('phone');
-    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi', bareFlow: true });
+    const drawn = openApp(at(sentToday), { as: LAN, language: 'vi', confirmed: true });
     await heading(sentToday.number);
 
     await user.click(await cancelPress());
@@ -451,7 +451,7 @@ describe('an order on a phone, its steps', () => {
 
   it('says a cancel failed above the tabs, and keeps the draft read under its head', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true, cue: 'cancelOrder:503' });
+    openApp(at(draftToday), { as: LAN, language: 'vi', confirmed: true, cue: 'cancelOrder:503' });
     await heading(draftToday.number);
 
     await user.click(await cancelPress());
@@ -467,7 +467,7 @@ describe('an order on a phone, its steps', () => {
 
   it('says a cancel the server refuses is not allowed, in the cancel’s words', async () => {
     atWidth('phone');
-    openApp(at(draftToday), { as: LAN, language: 'vi', bareFlow: true, cue: 'cancelOrder:403' });
+    openApp(at(draftToday), { as: LAN, language: 'vi', confirmed: true, cue: 'cancelOrder:403' });
     await heading(draftToday.number);
 
     await user.click(await cancelPress());

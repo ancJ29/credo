@@ -72,7 +72,6 @@ describe('Who may press, on the statuses page', () => {
     expect(await report()).toBeTruthy();
     // "Gửi hàng" is the driver's too; the report of a delivery says the driver alone already, so no second line
     expect(screen.getAllByText(who.driver)).toHaveLength(1);
-    expect(screen.queryByText(who.alsoGives)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -202,23 +201,11 @@ describe('Who may press, on the statuses page', () => {
 
     const line = await screen.findByRole('button', { name: named(words.orders.confirm, KHO.name) });
     expect(screen.getAllByRole('button', { name: new RegExp(`: ${KHO.name}$`) })).toHaveLength(1);
-    // the company confirms first, so no press both confirms and gives
-    expect(screen.queryByText(who.alsoGives)).toBeNull();
     await user.click(line);
     const dialog = await sheet();
     await save(dialog);
     await closed();
     expect(Object.keys((await api.getPresses()).presses)).toEqual(['request/waiting']);
-  });
-
-  it('tells that the confirm gives the order too where it does and the give is limited', async () => {
-    atWidth('wide');
-    open({
-      bareFlow: true,
-      override: limited({ 'request/waiting': list({ departments: [KHO.id] }) }),
-    });
-
-    expect(await screen.findByText(who.alsoGives)).toBeTruthy();
   });
 
   it('opens the office’s “delivered” by the note’s own button word', async () => {

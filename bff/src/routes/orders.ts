@@ -2,7 +2,7 @@ import {
   asShown,
   cancelRequestSchema,
   confirmedAlone,
-  confirmOrderRequestSchema,
+  confirmAloneRequestSchema,
   DAY_CLOSED,
   FLOW_KINDS,
   givenAt,
@@ -359,28 +359,26 @@ export function registerOrderRoutes(
     );
   }
 
-  /** The request a confirm or a send makes, written with the order that names it. The driver must be
+  /** A draft confirmed, over the version read. */
+  async function confirm(request: FastifyRequest) {
+    const { version } = parse(confirmAloneRequestSchema, request.body);
+    const rules = await readFlowAndPresses(request.storage);
+    const passing = mustBegin(whoOf(request), rules, { press: 'confirm' });
+    return confirmAlone(request, version, passing, rules.flow);
+  }
+
+  /** The request a send makes, written with the order that names it. The driver must be
    * there, not left and allowed to deliver, and the day not before the order's, nor too far from the day the
    * request is made (`sendableOn`, 400). The request's id is the page's own, made at the press: one pressed
    * again after its answer was lost finds its order sent with that id to that driver for that day, and both
    * are answered as they stand; that is looked for before the id's date is judged (`mustBeToday`), so a press
    * after midnight still finds its request, on the day it was first pressed. */
-  async function issue(request: FastifyRequest, confirming: boolean) {
+  async function issue(request: FastifyRequest) {
     const entry = entryOf(request);
-    const said = parse(
-      confirming ? confirmOrderRequestSchema : sendOrderRequestSchema,
-      request.body,
-    );
+    const body = parse(sendOrderRequestSchema, request.body);
     const { storage } = request;
     const rules = await readFlowAndPresses(storage);
-    // A confirm with a driver and a day is two presses in one, the confirm and the give.
-    const passing = mustBegin(
-      whoOf(request),
-      rules,
-      confirming ? { press: 'confirm', given: 'id' in said } : { press: 'send' },
-    );
-    if (!('id' in said)) return confirmAlone(request, said.version, passing, rules.flow);
-    const body = said;
+    const passing = mustBegin(whoOf(request), rules, { press: 'send' });
     const id = filedIdOf(request, 'orders');
     const held = await findFiled(storage, 'orders', id);
     const order = held.record;
@@ -400,13 +398,8 @@ export function registerOrderRoutes(
       return { ...entered(request, entry, standing), request: { ...answer, copy } };
     }
     mustBeToday(body.id, dateNow());
-    const allowed = confirming
-      ? order.state === 'draft'
-      : order.state === 'confirmed' && sent === null && order.outside === undefined;
+    const allowed = order.state === 'confirmed' && sent === null && order.outside === undefined;
     if (held.v !== body.version || !allowed) throw conflict(held);
-    // A draft is confirmed only with the customer and the products it names still in the lists: an
-    // order already confirmed keeps what it was made with, and a send again needs none of them.
-    if (confirming) await mustStillHold(storage, order);
     const driver = await driverOf(storage, body.driverId);
     if (!driver || !sendableOn(orderDayOf(order), madeOn(body.id) as string, body.day)) {
       throw new HttpError(400, 'Bad request', {
@@ -425,7 +418,7 @@ export function registerOrderRoutes(
       throw new HttpError(400, 'Bad request', { details: 'a part within what is left to deliver' });
     }
     // the status the order stands at as it is given, which a part delivered brings it back to
-    const from = confirming ? 'confirmed' : statusOf(FLOW_KINDS, flow, 'order', order);
+    const from = statusOf(FLOW_KINDS, flow, 'order', order);
     // What was taken by hand and no earlier part holds lowers what this one has to collect; read after the order,
     // which the write holds at this version, and only where something was taken by hand.
     const free =
@@ -451,7 +444,7 @@ export function registerOrderRoutes(
           throw conflict(mustFind(orders, id));
         }
         // The request's number is drawn here, from the list as this try read it: a list moved by another
-        // confirm is read again and the number drawn again.
+        // send is read again and the number drawn again.
         const whole: DeliveryRequest = {
           id: body.id,
           number: dayCode(
@@ -485,13 +478,12 @@ export function registerOrderRoutes(
           ...rest,
           state: 'confirmed',
           request: link,
-          ...(confirming ? { confirmedOn: vietnamDay(dateNow()) } : {}),
         };
         return [
           {
             kind: 'order',
             id,
-            button: confirming ? 'confirm' : 'send',
+            button: 'send',
             next: confirmed,
             made: [{ kind: 'request', record: made }],
             ...(givenStatus === undefined ? {} : { status: givenStatus }),
@@ -514,12 +506,12 @@ export function registerOrderRoutes(
   app.post(
     orderRoutes.confirm(':id'),
     guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.confirm', target: ':id' }),
-    (request) => issue(request, true),
+    (request) => confirm(request),
   );
   app.post(
     orderRoutes.send(':id'),
     guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.send', target: ':id' }),
-    (request) => issue(request, false),
+    (request) => issue(request),
   );
 
   app.post(

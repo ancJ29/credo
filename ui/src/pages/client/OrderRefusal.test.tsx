@@ -26,7 +26,7 @@ beforeEach(hideByWidthNow);
 
 /** Whoever reads the person again after `refused` ran holds none of `rights`: what a real refusal means. */
 const losing =
-  (refused: 'confirmOrder' | 'cancelOrder', ...rights: string[]) =>
+  (refused: 'sendOrder' | 'cancelOrder', ...rights: string[]) =>
   (api: Spied, original: Api) =>
     api.me.mockImplementation(async () => {
       const read = await original.me();
@@ -93,9 +93,9 @@ describe('a refused step says so at the page’s level once the right is gone', 
       openApp(at(draftToday), {
         as: LAN,
         language: 'vi',
-        bareFlow: true,
-        cue: 'confirmOrder:403',
-        override: losing('confirmOrder', 'orders.canEdit', 'orders.canDelete'),
+        confirmed: true,
+        cue: 'sendOrder:403',
+        override: losing('sendOrder', 'orders.canEdit', 'orders.canDelete'),
       });
       await heading();
       await user.click(await screen.findByRole('button', { name: vi.orders.confirm }));
@@ -123,7 +123,7 @@ describe('a refused step says so at the page’s level once the right is gone', 
       openApp(at(draftToday), {
         as: LAN,
         language: 'vi',
-        bareFlow: true,
+        confirmed: true,
         cue: 'cancelOrder:403',
         override: losing('cancelOrder', 'orders.canEdit', 'orders.canDelete'),
       });

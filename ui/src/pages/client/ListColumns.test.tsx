@@ -1,3 +1,4 @@
+import { confirmThenSend } from '../../../tests/give';
 import { newFiledId, type UserView } from '@credo/shared';
 import {
   DEMO_CODE,
@@ -441,7 +442,7 @@ describe('the products’ list offers the stock as two columns', () => {
         extra: {},
       }),
     );
-    await marked.confirmOrder(made.record.id, {
+    await confirmThenSend(marked, made.record.id, {
       id: newFiledId('deliveries', DEMO_TODAY, newId()),
       version: made.v,
       driverId: DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!.id,

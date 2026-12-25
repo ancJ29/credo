@@ -1,4 +1,4 @@
-import { addDays, HISTORY_DAYS, newFiledId } from '@credo/shared';
+import { addDays, HISTORY_DAYS, newFiledId, type Line } from '@credo/shared';
 import { firstMade } from '../../tests/made';
 import { newId } from '../ids';
 import { driversIn } from '../../tests/staff';
@@ -7,12 +7,11 @@ import { isWalkIn, type OrderAct } from '@credo/shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { openApp, person } from '../../tests/open';
+import { confirmThenSend } from '../../tests/give';
+import { openApp, person, saves } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
-import { runsAs } from '../../tests/bare';
-import { DEMO_GIVEN_CONFIG } from '@credo/shared/demo';
 
 const user = userEvent.setup({ delay: null });
 const vi = DICTIONARIES.vi;
@@ -115,7 +114,7 @@ describe('the history of an order, on a phone', () => {
   it('words-details#22: a company that sets nothing reads no rule’s line for a status that is only credo’s own state, the order delivered and the delivery cancelled alike, and a status it no longer holds as written', async () => {
     openApp(at, {
       language: 'vi',
-      bareFlow: true,
+      confirmed: true,
       override: reading([
         act({
           id: 'y4',
@@ -217,16 +216,19 @@ describe('the history of an order, on a phone', () => {
   it.each([
     ['a company that sets nothing', {}, 'Mới'],
     // a shop with steps of its own, as its entry writes them (the flow alone is read)
-    ['a company with its own steps', { flow: DEMO_GIVEN_CONFIG }, 'Chờ soạn hàng'],
-    ['a company with no steps', { bareFlow: true }, vi.orders.state.confirmed],
+    [
+      'a company with its own steps',
+      { line: { steps: [], confirmed: { word: { vi: 'Chờ soạn hàng', en: 'To prepare' } } } },
+      'Chờ soạn hàng',
+    ],
+    ['a company with no steps', { line: { steps: [] } }, vi.orders.state.confirmed],
   ] as const)(
     'reads %s’s confirm with nobody chosen as the step reached, and its first give as a give',
     async (_name, company, word) => {
       openApp(at, {
         language: 'vi',
-        ...('bareFlow' in company ? { bareFlow: company.bareFlow } : {}),
-        override: (spied) => {
-          if ('flow' in company) runsAs(() => company.flow);
+        override: (spied, original, device) => {
+          if ('line' in company) saves(company.line as unknown as Line)(spied, original, device);
           reading([
             act({ id: 'f2', action: 'order.send', to: 'Cường' }),
             act({ id: 'f1', action: 'order.confirm' }),
@@ -459,7 +461,7 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
       }),
     );
     const [driver] = await driversIn(api);
-    const given = await api.confirmOrder(made.record.id, {
+    const given = await confirmThenSend(api, made.record.id, {
       id: newFiledId('deliveries', made.record.day, newId()),
       version: made.v,
       driverId: driver.id,
@@ -470,7 +472,8 @@ describe('the fake keeps what it did to an order and its deliveries', () => {
     const read = await api.orderHistory(made.record.id);
 
     expect(read.lines.map((line) => [line.action, line.by, line.to])).toEqual([
-      ['order.confirm', null, driver.name],
+      ['order.send', null, driver.name],
+      ['order.confirm', null, undefined],
       ['order.create', null, undefined],
     ]);
   });
