@@ -303,6 +303,74 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     30_000,
   );
 
+  const JUMPS: [string, FlowConfig, (s: Shop, doc: OrderDoc) => Promise<unknown>][] = [
+    [
+      'a move over the step',
+      DEMO_WAREHOUSE,
+      (s, doc) => s.api.moveOrderStatus(doc.record.id, { version: doc.v, status: 'on-the-way' }),
+    ],
+    [
+      'the counter',
+      DEMO_WAREHOUSE,
+      (s, doc) =>
+        s.api.sendOrderOutside(doc.record.id, { version: doc.v, outside: { how: 'counter' } }),
+    ],
+    [
+      'a carrier',
+      DEMO_WAREHOUSE,
+      (s, doc) => s.api.sendOrderOutside(doc.record.id, { version: doc.v, outside: CARRIER }),
+    ],
+    [
+      'a give that takes the order over the step',
+      GIVEN_ON_THE_WAY,
+      (s, doc) => s.api.sendOrder(doc.record.id, toDriver(doc)),
+    ],
+  ];
+
+  it.each(JUMPS)(
+    'refuses %s to who is not on the passed step’s list',
+    async (_name, config, press) => {
+      const s = shop();
+      await s.flow(config);
+      const doc = await alone(s);
+      await s.limit({ 'order/prepared': list() });
+      s.as(HOLDER);
+      expect(await status(press(s, doc))).toBe(403);
+      await s.limit({ 'order/prepared': list({ people: [person('EMP-0001').id] }) });
+      s.as(HOLDER);
+      expect(await status(press(s, doc))).toBe('answered');
+    },
+    30_000,
+  );
+
+  it('refuses a confirm with a driver that takes the order over the step', async () => {
+    const s = shop();
+    await s.flow(GIVEN_ON_THE_WAY);
+    const doc = await draft(s);
+    await s.limit({ 'order/prepared': list() });
+    s.as(HOLDER);
+    expect(await status(s.api.confirmOrder(doc.record.id, toDriver(doc)))).toBe(403);
+    // over a version gone by the answer is the conflict's, not a refusal of the steps
+    const stale = { ...toDriver(doc), version: 'gone' };
+    expect(await status(s.api.confirmOrder(doc.record.id, stale))).toBe('answered');
+  });
+
+  it('lets a give that leaves the order at its step, and the step is still pressed while the note waits', async () => {
+    const s = shop();
+    await s.flow(DEMO_WAREHOUSE);
+    const doc = await alone(s);
+    await s.limit({ 'order/prepared': list({ people: [person('EMP-0003').id] }) });
+    s.as(HOLDER);
+    const sent = await done(s.api.sendOrder(doc.record.id, toDriver(doc)));
+    expect(sent.record.status).toBeUndefined();
+
+    s.as(NAMED);
+    const prepared = await done(
+      s.api.moveOrderStatus(doc.record.id, { version: sent.v, status: 'prepared' }),
+    );
+    expect(prepared.record.status).toBe('prepared');
+  });
+
   it('asks no list of the driver’s own press', async () => {
     const s = shop();
     await s.flow(DEMO_OWN_STATUSES);

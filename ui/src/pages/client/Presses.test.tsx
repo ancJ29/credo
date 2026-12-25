@@ -75,21 +75,12 @@ describe('a step a company’s list limits, on the pages', () => {
         'order/prepared': list({ departments: [KHO.id] }),
       });
       await screen.findByText(turn(KHO.name));
-      // the way over the step stays, not filled
-      expect(await screen.findByRole('button', { name: 'Chuyển sang Đang giao' })).toBeTruthy();
+      // no way over the step, by hand or with no driver; the give, which leaves the order there, stays
+      expect(await screen.findByRole('button', { name: words.orders.sendAgain })).toBeTruthy();
+      expect(button('Chuyển sang Đang giao')).toBeNull();
+      expect(button(words.orders.outside)).toBeNull();
       expect(await filled()).toBe(0);
       barred.unmount();
-
-      // with no step left for this reader, the give is not filled either
-      const giving = open(`/orders/${free.id}`, OFFICE, {
-        'order/prepared': list({ departments: [KHO.id] }),
-        'order/on-the-way': list({ departments: [KHO.id] }),
-      });
-      await screen.findByText(turn(KHO.name));
-      expect(button('Chuyển sang Đang giao')).toBeNull();
-      expect(await screen.findByRole('button', { name: words.orders.sendAgain })).toBeTruthy();
-      expect(await filled()).toBe(0);
-      giving.unmount();
 
       openApp(`/orders/${free.id}`, { as: OFFICE, language: 'vi', ownStatuses: 'warehouse' });
       await screen.findByRole('button', { name: 'Chuyển sang Đã soạn hàng' });
@@ -371,5 +362,38 @@ describe('a step a company’s list limits, on the pages', () => {
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
     expect(await screen.findByText(turn(KHO.name))).toBeTruthy();
     expect(drawn.api.confirmOrder).not.toHaveBeenCalled();
+  });
+
+  it('offers no give that would take the order over a kept step, and says whose turn it is', async () => {
+    atWidth('wide');
+    openApp(`/orders/${free.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      ownStatuses: 'warehouse',
+      override: (spied, original, device) => {
+        limited({ 'order/prepared': list({ departments: [KHO.id] }) })(spied, original, device);
+        // a company that gives without confirming first, its give landing on "Đang giao"
+        spied.listFieldsCopy.mockImplementation(async (version) => {
+          const read = await original.listFieldsCopy(version);
+          if (!read.changed) return read;
+          const { flow } = read.data;
+          const { confirmFirst: _first, ...order } = flow!.kinds['order'];
+          return {
+            ...read,
+            data: {
+              ...read.data,
+              flow: {
+                ...flow!,
+                kinds: { ...flow!.kinds, order: { ...order, given: 'on-the-way' } },
+              },
+            },
+          };
+        });
+      },
+    });
+
+    expect(await screen.findByText(turn(KHO.name))).toBeTruthy();
+    expect(button(words.orders.sendAgain)).toBeNull();
+    expect(button(words.orders.outside)).toBeNull();
   });
 });

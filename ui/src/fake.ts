@@ -1403,12 +1403,20 @@ export function createFakeApi({
       department: person?.department?.id,
     };
   };
-  /** The step's list asked once the call says which step, as the BFF asks it: a 403 for who it does not let. */
-  const mustPress = (press: Press) => {
+  /** The step's list asked once the call says which step, as the BFF asks it: a 403 for who it does not let.
+   * With the order as it stands (`at`), the steps the press takes it past are asked as well. */
+  const mustPress = (press: Press, at?: Order) => {
     // the owner is let by every list
     if (isRoot()) return;
     const held = pressesOf(DEMO_CODE).presses;
-    if (!mayPress(held, flowOf(DEMO_CODE).flow, pressingNow(), press)) throw new ApiError(403);
+    if (!mayPress(held, flowOf(DEMO_CODE).flow, pressingNow(), press, at)) throw new ApiError(403);
+  };
+  /** The same asked again of an order's press that may pass a step, on the version it was made on: on any
+   * other the press's own answer stands. */
+  const mustPass = (press: Press, id: string, version: string) => {
+    mustPress(press);
+    const { v, record } = orderAt(dayOfOrder(id), id);
+    if (v === version) mustPress(press, record);
   };
   /** The signed-in driver: a staff member whom their layers allow to deliver, never the root (it
    * holds no employee, and no request names it). */
@@ -3901,7 +3909,7 @@ export function createFakeApi({
       call(
         'confirmOrder',
         () => {
-          mustPress({ press: 'confirm', given: 'id' in request });
+          mustPass({ press: 'confirm', given: 'id' in request }, id, request.version);
           return issue(dayOfOrder(id), id, request, true);
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
@@ -3911,7 +3919,7 @@ export function createFakeApi({
       call(
         'sendOrder',
         () => {
-          mustPress({ press: 'send' });
+          mustPass({ press: 'send' }, id, request.version);
           return issue(dayOfOrder(id), id, request, false);
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),
@@ -4093,7 +4101,7 @@ export function createFakeApi({
       call<OrderResult>(
         'moveOrderStatus',
         () => {
-          mustPress({ press: 'move', kind: 'order', to: request.status });
+          mustPass({ press: 'move', kind: 'order', to: request.status }, id, request.version);
           const list = ordersAt(dayOfOrder(id));
           const moved = moveStatus('order', id, request);
           if (moved === 'moved') return metIn(list, id);
@@ -4379,7 +4387,7 @@ export function createFakeApi({
         'sendOrderOutside',
         () => {
           if (!outsideOrderRequestSchema.safeParse(request).success) throw new ApiError(400);
-          mustPress({ press: 'outside', how: request.outside.how });
+          mustPass({ press: 'outside', how: request.outside.how }, id, request.version);
           const day = dayOfOrder(id);
           const list = ordersAt(day);
           const found = orderAt(day, id);

@@ -11,6 +11,7 @@ import {
   type Press,
   type PressList,
   stepsAsked,
+  stepsPassed,
 } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { type CopyData, useCopy } from './copies';
@@ -68,7 +69,7 @@ export const shortOf = ({ shortName, name }: { shortName?: string; name: string 
 /**
  * Who presses each step, as the page reads it: whether the company limits any (`on`; the staff's copy is read
  * only then, for the reader's department and the names), whether the reader may make a press (`may`, the
- * server's own question, today's right on a step with no list), the moves they are offered, and whose turn an
+ * server's own question, today's right on a step with no list; with the order, the steps it passes too), the moves they are offered, and whose turn an
  * order is. `page` is the page as a step's save takes it: a refusal reads the lists and the staff again, so
  * that the button goes and the turn is said.
  */
@@ -83,13 +84,13 @@ export function usePresses(page: PageProps) {
   const { data } = staff;
   const { user } = page;
   const who = pressWho(user, mineOf(data?.people ?? [], user)?.employee.department?.id);
-  const may = (press: Press) => mayPress(presses, flow, who, press);
+  const may = (press: Press, order?: FlowRecord) => mayPress(presses, flow, who, press, order);
 
-  /** The lists of the steps the order's next press asks, where they have one. */
+  /** The lists of the steps the order's next press asks and passes, where they have one. */
   const listed = (order: Order) => {
     const press = presses && nextPress(flow, order);
     if (!press) return [];
-    return stepsAsked(flow, press).flatMap((step) => {
+    return [...stepsAsked(flow, press), ...stepsPassed(flow, press, order)].flatMap((step) => {
       const list = presses[step];
       return list ? [{ press, list }] : [];
     });
@@ -107,14 +108,14 @@ export function usePresses(page: PageProps) {
     nextNames: (order: Order) => {
       const steps = listed(order);
       if (steps.length === 0) return null;
-      return may(steps[0].press) && steps.every(({ list }) => names(list));
+      return may(steps[0].press, order) && steps.every(({ list }) => names(list));
     },
     /** Whether any list names the reader: there may be orders that wait on them. */
     namedSomewhere: Object.values(presses ?? {}).some(names),
     /** "Đến lượt: …", where the order's next press has a list the reader is not let by; null else. */
     turnOf: (order: Order) => {
       const barred = listed(order).find(
-        ({ press, list }) => !may(press) && !(who.root || namedBy(list, who)),
+        ({ press, list }) => !may(press, order) && !(who.root || namedBy(list, who)),
       );
       if (!barred || !data) return null;
       const said = named(barred.list, data);

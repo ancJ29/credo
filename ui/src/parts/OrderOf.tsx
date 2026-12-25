@@ -233,12 +233,13 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       (doc.record.state === 'confirmed' &&
         doc.record.request !== null &&
         opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
-      (doc.record.state === 'draft' && presses.may({ press: 'confirm', given: !confirmFirst })) ||
+      (doc.record.state === 'draft' &&
+        presses.may({ press: 'confirm', given: !confirmFirst }, doc.record)) ||
       (doc.record.state === 'confirmed' &&
         doc.record.request === null &&
         doc.record.outside === undefined &&
         !confirmFirst &&
-        presses.may({ press: 'send' })));
+        presses.may({ press: 'send' }, doc.record)));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);

@@ -160,12 +160,15 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
     },
   };
 }
+/** A new order, before it has an id: where the confirm of "Lưu" starts from. */
+const NEW_DRAFT = { id: '', state: 'draft' };
+
 /** Whether the order page's main press on a draft is the plain confirm, which this person may make: the company confirms first and the person may confirm (`usePresses`). The page and a new order's "Lưu" read it alike. */
 export function useConfirmsAlone(page: PageProps): boolean {
   const words = useStatusWords(page);
   const presses = usePresses(page);
   return (
-    presses.may({ press: 'confirm', given: false }) &&
+    presses.may({ press: 'confirm', given: false }, NEW_DRAFT) &&
     words.flow.kinds['order']?.confirmFirst === true
   );
 }
@@ -263,7 +266,7 @@ export function OrderStatusRow({
   const giveAct = useGiveAct(page);
   const confirmColour = colourOf('order', 'confirm');
   const gives =
-    presses.may(confirming ? { press: 'confirm', given: !alone } : { press: 'send' }) &&
+    presses.may(confirming ? { press: 'confirm', given: !alone } : { press: 'send' }, order) &&
     (confirming ||
       (order.state === 'confirmed' && order.request === null && order.outside === undefined));
   // the confirm of a draft says the act the company named for it, a first give the act of the step it lands on; the rest are credo's words

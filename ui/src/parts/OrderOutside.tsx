@@ -140,9 +140,10 @@ export function useOutside(
   const [asking, setAsking] = useState(false);
   const actOf = usePressActs(page);
   const officeMay = officeDelivers(useFlow(page));
+  // neither way where the goods would leave over a step kept from this person
   const ways = {
-    counter: presses.may({ press: 'outside', how: 'counter' }),
-    carrier: presses.may({ press: 'outside', how: 'carrier' }),
+    counter: presses.may({ press: 'outside', how: 'counter' }, doc?.record),
+    carrier: presses.may({ press: 'outside', how: 'carrier' }, doc?.record),
   };
   const offered =
     (ways.counter || ways.carrier) && doc !== null && mayGoOutside(doc.record) ? doc : null;
