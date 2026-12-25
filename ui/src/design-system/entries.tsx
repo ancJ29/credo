@@ -1134,7 +1134,7 @@ export const ENTRIES: Entry[] = [
     description:
       '“Sửa bước”: one step’s name, its button’s name and its colour, in a window that is a sheet on a phone; a delivery step’s order name and whether the goods’ leaving is recorded; a step of the shop’s own its places and its removal; a new step’s sheet, and the question that takes credo’s default back (ResetAsk). A box a language where the company uses both, one box where it uses one. “Lưu” hands over only what was changed; a refused save says why and keeps what was typed.',
     props:
-      'draft: StepDraft · languages?: Language[] · keys?: boolean · busy?: boolean · problem?: string · adding?: boolean · onUp?: () => void · onDown?: () => void · removal?: Removal · offLines?: string[] · onSave: (change: StepChange) => void · onClose: () => void',
+      'draft: StepDraft · languages?: Language[] · keys?: boolean · busy?: boolean · problem?: string · adding?: boolean · onUp?: () => void · onDown?: () => void · removal?: Removal · offLines?: string[] · unnamedLines?: string[] · onSave: (change: StepChange) => void · onClose: () => void',
     useWhen: ['The owner renames a step or its button, or gives the step another colour.'],
     dontUseWhen: ['Who may press the step: that is StepPeople’s.'],
     instead: 'StepPeople',

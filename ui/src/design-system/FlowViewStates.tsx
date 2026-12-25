@@ -78,6 +78,7 @@ function Sheet({
     | 'onDown'
     | 'removal'
     | 'offLines'
+    | 'unnamedLines'
   >
 >) {
   const [opened, setOpened] = useState(false);
@@ -156,7 +157,14 @@ export const StepSheetStates = [
   },
   {
     name: 'A delivery step',
-    node: <Sheet name="A delivery step" draft={DELIVERY} offLines={['Không còn bước này nữa.']} />,
+    node: (
+      <Sheet
+        name="A delivery step"
+        draft={DELIVERY}
+        offLines={['Không còn bước này nữa.']}
+        unnamedLines={['Đơn đang ở bước này sẽ hiện lại bước đã có trước khi giao.']}
+      />
+    ),
   },
   { name: 'Back to credo’s default', node: <Reset name="Back to credo’s default" /> },
 ];

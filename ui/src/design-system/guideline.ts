@@ -6073,6 +6073,11 @@ export const GUIDELINE: {
           line: 'What is said as the recording of the goods’ leaving is switched off.',
         },
         {
+          prop: 'unnamedLines',
+          is: 'content',
+          line: 'What is said as the order’s own name, there as the sheet opened, is emptied.',
+        },
+        {
           prop: 'onSave',
           is: 'content',
           line: 'What it does at “Lưu”, handed only what was changed.',
