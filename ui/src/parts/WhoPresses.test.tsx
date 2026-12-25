@@ -32,6 +32,15 @@ const limited = (presses: Presses) => (_spied: Spied, original: Api, device: Dev
   void byRoot(device, () => original.savePresses({ presses, version: null }));
 /** The line of the orders' step a confirm lands on: the first press of the orders' path after the draft. */
 const lines = async (text: string) => await screen.findAllByRole('button', { name: said(text) });
+/** The line of a step drawn with no button: it names its press by the button's words. */
+const named = (button: string, text: string) =>
+  who.lineOf.replace('{{button}}', button).replace('{{who}}', text);
+/** The two such steps of credo's own path, the note's first and the order's last. */
+const bare = async (text: string) => {
+  for (const button of [words.orders.confirm, words.orders.outsideDone]) {
+    expect(await screen.findByRole('button', { name: named(button, text) })).toBeTruthy();
+  }
+};
 const sheet = () => screen.findByRole('dialog');
 const radio = (within_: HTMLElement, name: string) => within(within_).getByRole('radio', { name });
 const save = async (dialog: HTMLElement) =>
@@ -46,7 +55,8 @@ describe('Who may press, on the statuses page', () => {
     open();
 
     // credo's own path: the orders' seven steps, the note's waiting and cancelled; its delivered is the driver's
-    expect(await lines(who.everybody)).toHaveLength(9);
+    expect(await lines(who.everybody)).toHaveLength(7);
+    await bare(who.everybody);
     expect(screen.getByText(who.driver)).toBeTruthy();
     expect(screen.queryByText(who.alsoGives)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -106,7 +116,8 @@ describe('Who may press, on the statuses page', () => {
     await closed();
 
     expect((await api.getPresses()).presses).toEqual({});
-    expect(await lines(who.everybody)).toHaveLength(9);
+    expect(await lines(who.everybody)).toHaveLength(7);
+    await bare(who.everybody);
   });
 
   it('says those left out, and reads a list whose ids are all gone as the owner alone', async () => {
@@ -195,7 +206,7 @@ describe('Who may press, on the statuses page', () => {
     expect(await screen.findByText(who.alsoGives)).toBeTruthy();
   });
 
-  it('says a step a rule alone reaches is automatic', async () => {
+  it('draws no line on a step a rule alone reaches: no press reaches it', async () => {
     atWidth('wide');
     open({
       override: (spied, original) => {
@@ -225,7 +236,41 @@ describe('Who may press, on the statuses page', () => {
       },
     });
 
-    expect((await screen.findAllByText(said(who.auto))).length).toBeGreaterThan(0);
+    const notes = await screen.findByRole('list', { name: words.flow.kind.request });
+    await waitFor(() =>
+      expect(within(notes).getAllByRole('button', { name: /^Ai được bấm/ }).length).toBeGreaterThan(
+        0,
+      ),
+    );
+    const ghost = within(notes).getByText('Ma').closest('li')!;
+    expect(within(ghost).queryByText(/^Ai được bấm/)).toBeNull();
+    expect(within(ghost).queryByRole('button', { name: /^Ai được bấm/ })).toBeNull();
+  });
+
+  it('opens the office’s “delivered” by the note’s own button word', async () => {
+    atWidth('wide');
+    open({
+      override: (spied, original) => {
+        spied.getFlowSetup.mockImplementation(async () => {
+          const doc = await original.getFlowSetup();
+          const { kinds } = doc.flow;
+          return {
+            ...doc,
+            flow: {
+              ...doc.flow,
+              kinds: { ...kinds, order: { ...kinds['order'], officeDelivered: true } },
+            },
+          };
+        });
+      },
+    });
+    const notes = await screen.findByRole('list', { name: words.flow.kind.request });
+    const step = (await within(notes).findByText(who.driver)).closest('li')!;
+
+    await user.click(within(step).getByRole('button', { name: said(who.everybody) }));
+
+    const title = who.title.replace('{{button}}', words.flow.button.request.deliver);
+    expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
   });
 
   it('keeps what was ticked when someone else saved first, shows theirs, and saves over it', async () => {
@@ -318,6 +363,7 @@ describe('Who may press, on the statuses page', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: words.common.retry }));
-    expect(await lines(who.everybody)).toHaveLength(9);
+    expect(await lines(who.everybody)).toHaveLength(7);
+    await bare(who.everybody);
   });
 });

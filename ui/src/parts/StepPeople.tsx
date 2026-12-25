@@ -20,12 +20,15 @@ type Unit = { id: string; name: string };
 /** The line under a step that says who may press it and opens the sheet, with what else must be said of it. */
 export function StepLine({
   who,
+  press,
   notes = [],
   rights,
   onOpen,
 }: {
   /** Who may press, as words; none where the step has no press to say it of. */
   who?: string;
+  /** The press the line is about, by its button's words, for a step drawn with no button. */
+  press?: string;
   notes?: string[];
   /** The way to the rights of the people who cannot see. */
   rights?: { text: string; to: string };
@@ -33,7 +36,12 @@ export function StepLine({
   onOpen?: () => void;
 }) {
   const { t } = useTranslation();
-  const line = who === undefined ? null : t('flow.who.line', { who });
+  const line =
+    who === undefined
+      ? null
+      : press === undefined
+        ? t('flow.who.line', { who })
+        : t('flow.who.lineOf', { button: press, who });
   return (
     <Stack gap={0} align="flex-start">
       {line !== null &&

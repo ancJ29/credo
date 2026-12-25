@@ -36,7 +36,8 @@ export type DeviceWidth = (typeof DEVICE_WIDTH)[Device];
  */
 export type Step =
   /** Presses the button, link, switch or choice with these words; `within` names the group of
-   * choices it sits in by the words of its label, `with` fills a word's `{{name}}`; `text` says the
+   * choices it sits in by the words of its label, `with` fills a word's `{{name}}`, `keys` one by
+   * the words of another key, in the scene's own language; `text` says the
    * words are the control's own (the signed-in person's name on the menu button), not a key;
    * `after` is what follows the words in the control's own name, the same in both languages (a
    * device's name after "Remove"); `link` says it is a link and no button, for a name the menu's
@@ -45,6 +46,7 @@ export type Step =
       press: string;
       within?: string;
       with?: Record<string, string>;
+      keys?: Record<string, string>;
       text?: true;
       after?: string;
       link?: true;
@@ -162,7 +164,10 @@ const WHO_PRESSES_SHEET: Scene = {
   path: '/settings/flow',
   ownStatuses: 'warehouse',
   presses: true,
-  steps: [{ press: 'flow.who.line', with: { who: 'Kho' } }, { wait: 'parts.save' }],
+  steps: [
+    { press: 'flow.who.lineOf', with: { who: 'Kho' }, keys: { button: 'orders.outsideDone' } },
+    { wait: 'parts.save' },
+  ],
 };
 /** A confirmed order of the demo's today with no delivery yet. */
 const CONFIRMED_TODAY = DEMO_ORDERS.find(

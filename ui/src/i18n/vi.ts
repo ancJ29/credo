@@ -1944,6 +1944,7 @@ export const vi: Dictionary = {
     turnNone: 'Không ai',
     who: {
       line: 'Ai được bấm: {{who}}',
+      lineOf: 'Ai được bấm “{{button}}”: {{who}}',
       everybody: 'Mọi người có quyền',
       owner: 'chủ cửa hàng',
       without: 'bớt {{names}}',
@@ -1952,7 +1953,6 @@ export const vi: Dictionary = {
       blockedNotes: '{{count}} người chưa xem được phiếu giao hàng nên chưa bấm được',
       rights: 'Sửa quyền',
       driver: 'Tài xế của phiếu luôn bấm được',
-      auto: 'Tự động',
       alsoGives: 'Bấm kèm tài xế cũng là giao đơn: phải có tên trong cả hai danh sách.',
       title: 'Ai được bấm “{{button}}”',
       departments: 'Phòng ban',

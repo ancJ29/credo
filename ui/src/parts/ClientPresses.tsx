@@ -13,7 +13,7 @@ import type { Api } from '../api';
 import { useStateWord } from '../flow';
 import type { FlowStep } from '../flowView';
 import { useSave } from '../useSave';
-import { pressWords, stepAsk, stepNotes, whoCounted } from '../whoPresses';
+import { namedPress, pressWords, stepAsk, stepNotes, whoCounted } from '../whoPresses';
 import { StepLine, StepPeople } from './StepPeople';
 
 type Kind = 'order' | 'request';
@@ -55,24 +55,24 @@ export function useClientPresses({
     const { driver, alsoGives } = stepNotes(ask, doc.presses, t);
     const { key, press } = ask;
     if (!key || !press) {
-      return <StepLine who={ask.auto ? t('flow.who.auto') : undefined} notes={driver} />;
+      return <StepLine notes={driver} />;
     }
     const list = doc.presses[key];
     const { who, nobodyLeft } = whoCounted(list, departments, t);
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
+    const button = pressWords(flow, of, step, press, { t, language, name });
     const open = () => {
       write.clear();
       setAsked({
         key,
         record: pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order',
-        title: t('flow.who.title', {
-          button: pressWords(flow, of, step, press, { t, language, name }),
-        }),
+        title: t('flow.who.title', { button }),
       });
     };
     return (
       <StepLine
         who={who}
+        press={namedPress(step, button)}
         notes={[...(nobodyLeft ? [t('flow.who.nobodyLeft')] : []), ...driver, ...alsoGives]}
         // a company with no department has nothing to choose, unless a list is there to take off
         onOpen={departments.length === 0 && list === undefined ? undefined : open}

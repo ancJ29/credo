@@ -1955,6 +1955,7 @@ export const en = {
     turnNone: 'No one',
     who: {
       line: 'Who may press: {{who}}',
+      lineOf: 'Who may press “{{button}}”: {{who}}',
       everybody: 'Everybody with the right',
       owner: 'the owner',
       without: 'without {{names}}',
@@ -1963,7 +1964,6 @@ export const en = {
       blockedNotes: '{{count}} of them cannot see delivery notes yet, so cannot press',
       rights: 'Change rights',
       driver: 'The note’s driver may always press',
-      auto: 'Automatic',
       alsoGives: 'Pressed with a driver it gives the order too: a person must be on both lists.',
       title: 'Who may press “{{button}}”',
       departments: 'Departments',

@@ -6226,7 +6226,7 @@ export const GUIDELINE: {
         },
         {
           name: 'The line under a step',
-          line: 'Who may press, as a press that opens the sheet, with what else is said of the step (StepLine).',
+          line: 'Who may press, as a press that opens the sheet, naming the press where the step draws no button, with what else is said of the step (StepLine).',
         },
       ],
       serves: 'A screen picks parts, never a style',

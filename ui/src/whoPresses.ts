@@ -37,7 +37,6 @@ export type StepAsk = {
   driver?: boolean;
   /** This press also gives the order to a driver: a person must be on both lists. */
   alsoGives?: boolean;
-  auto?: boolean;
 };
 
 const listed = (kind: Kind, status: string, press: Press): StepAsk => ({
@@ -45,13 +44,12 @@ const listed = (kind: Kind, status: string, press: Press): StepAsk => ({
   press,
 });
 
-/** Which list a step of a company's path shows, or none for a step nobody presses and no rule reaches.
+/** Which list a step of a company's path shows, or none for a step no press reaches.
  * The give's list has one home: at the order's `given` step where the company named one, else at the
  * note's first step. */
 export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk | null {
   const given = givenAt(flow);
   const byHand = step.led || step.how.buttons.length > 0;
-  const auto = step.how.rules.length > 0 ? { auto: true } : null;
   const give = { key: 'request/waiting', press: { press: 'send' } } as const;
   if (kind === 'order') {
     if (step.key === given) return give;
@@ -71,7 +69,7 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
     }
     return byHand || step.key === outsideSentAt(flow)
       ? listed(kind, step.key, { press: 'move', kind, to: step.key })
-      : auto;
+      : null;
   }
   switch (step.key) {
     case 'waiting':
@@ -85,8 +83,13 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
   }
   return step.led
     ? { ...listed(kind, step.key, { press: 'move', kind, to: step.key }), driver: true }
-    : auto;
+    : null;
 }
+
+/** The press a step's line names: where the path draws no button at the step, the line says which press its list
+ * is for; none where the button is drawn. */
+export const namedPress = (step: FlowStep, words: string) =>
+  step.how.buttons.length === 0 && !step.led ? words : undefined;
 
 /** What else a step's line says of who presses it, whoever reads it: the note's own driver, and a press that
  * also gives the order where the give is limited. */

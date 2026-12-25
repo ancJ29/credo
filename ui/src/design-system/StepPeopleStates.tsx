@@ -100,7 +100,7 @@ function Lines() {
         notes={[t('flow.who.nobodyLeft'), t('flow.who.blockedOrders', { count: 2 })]}
         rights={{ text: t('flow.who.rights'), to: '/staff' }}
       />
-      <StepLine who={t('flow.who.auto')} />
+      <StepLine who={t('flow.who.everybody')} press={t('orders.outsideDone')} />
       <StepLine notes={[opened ? t('flow.who.alsoGives') : t('flow.who.driver')]} />
     </Stack>
   );

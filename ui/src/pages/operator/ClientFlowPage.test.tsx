@@ -340,7 +340,7 @@ describe('who presses each step, on the operator’s page of a company’s statu
     });
   });
 
-  it('opens a delivery note’s step, says a rule’s as automatic, and has nothing to choose without a department', async () => {
+  it('opens a delivery note’s step, draws no line on a rule’s, and has nothing to choose without a department', async () => {
     // a note's step that the order's confirm alone reaches
     open({
       override: (spied, original) => {
@@ -374,13 +374,13 @@ describe('who presses each step, on the operator’s page of a company’s statu
       },
     });
 
-    expect((await screen.findAllByText(line(who.auto))).length).toBeGreaterThan(0);
-    const notes = screen.getByRole('list', { name: words.flow.kind.request });
-    await user.click(
-      within(notes)
-        .getAllByRole('button', { name: line(who.everybody) })
-        .at(-1)!,
-    );
+    const notes = await screen.findByRole('list', { name: words.flow.kind.request });
+    const cancel = await within(notes).findAllByRole('button', { name: line(who.everybody) });
+    // the step the order's confirm alone reaches: no press, no line
+    const ghost = within(notes).getByText('Ghost').closest('li')!;
+    expect(within(ghost).queryByRole('button')).toBeNull();
+    expect(ghost.textContent).not.toContain('Who may press');
+    await user.click(cancel.at(-1)!);
     await user.click(radio(who.departments));
     expect(screen.getByText(who.nobody)).toBeTruthy();
   });
