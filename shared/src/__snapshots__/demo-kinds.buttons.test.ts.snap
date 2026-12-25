@@ -1,0 +1,245 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`what a person of the cloth shop is drawn > and the word, the colour and the button’s word of every step 1`] = `
+"order | draft | Nháp | hue-1 | -
+order | confirmed | Chờ soạn hàng | hue-1 | Xác nhận
+order | fulfilled | Hoàn tất | success | Đã giao
+order | cancelled | - | danger | -
+order | prepared | Có hàng | hue-1 | Soạn
+order | on-the-way | Đang giao | hue-2 | Giao
+request | waiting | Nháp | hue-9 | -
+request | delivered | Đã giao | success | Đã giao
+request | cancelled | - | danger | -
+request | picked-up | Đang giao | hue-3 | Bắt đầu giao"
+`;
+
+exports[`what a person of the cloth shop is drawn > on an order and on a note at every step 1`] = `
+"owner
+  draft: confirm, cancel
+  confirmed: give, to prepared, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, reopen, office delivered, cancel
+  confirmed, with a carrier: to prepared, reopen, outside done, cancel
+  prepared: give, reopen, counter, carrier, cancel
+  prepared, given: reopen, office delivered, cancel
+  prepared, with a carrier: reopen, outside done, cancel
+  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way, given: reopen, office delivered, cancel
+  on-the-way, with a carrier: reopen, outside done, cancel
+  fulfilled: 
+  cancelled: 
+  note waiting: to picked-up, cancel
+  note picked-up: cancel
+  note delivered: 
+  note cancelled: 
+Nhân viên -
+  draft: confirm, cancel
+  confirmed: give, to prepared, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, reopen, office delivered, cancel
+  confirmed, with a carrier: to prepared, reopen, outside done, cancel
+  prepared: give, reopen, counter, carrier, cancel
+  prepared, given: reopen, office delivered, cancel
+  prepared, with a carrier: reopen, outside done, cancel
+  on-the-way: give, reopen, counter, carrier, cancel
+  on-the-way, given: reopen, office delivered, cancel
+  on-the-way, with a carrier: reopen, outside done, cancel
+  fulfilled: 
+  cancelled: 
+  note waiting: to picked-up, cancel
+  note picked-up: cancel
+  note delivered: 
+  note cancelled: 
+Giao hàng -
+  sees no order
+  sees no note"
+`;
+
+exports[`what a person of the flowers shop is drawn > and the word, the colour and the button’s word of every step 1`] = `
+"order | draft | - | hue-1 | -
+order | confirmed | Chờ cắm hoa | hue-1 | -
+order | fulfilled | Hoàn tất | success | -
+order | cancelled | - | danger | -
+order | prepared | Đã cắm xong | hue-1 | Cắm xong
+order | on-the-way | Đang giao | hue-2 | -
+request | waiting | Chờ lấy hàng | hue-9 | -
+request | delivered | - | success | -
+request | cancelled | - | danger | -
+request | picked-up | Đang giao | hue-3 | Đã lấy hàng"
+`;
+
+exports[`what a person of the flowers shop is drawn > on an order and on a note at every step 1`] = `
+"owner
+  draft: confirm, cancel
+  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, to on-the-way, reopen, cancel
+  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
+  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, to on-the-way, reopen, cancel
+  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
+  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
+  on-the-way, given: to confirmed, to prepared, reopen, cancel
+  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  fulfilled: 
+  cancelled: 
+  note waiting: to picked-up, cancel
+  note picked-up: to waiting, cancel
+  note delivered: 
+  note cancelled: 
+Nhân viên -
+  draft: confirm, cancel
+  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, to on-the-way, reopen, cancel
+  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
+  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, to on-the-way, reopen, cancel
+  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
+  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
+  on-the-way, given: to confirmed, to prepared, reopen, cancel
+  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  fulfilled: 
+  cancelled: 
+  note waiting: cancel
+  note picked-up: cancel
+  note delivered: 
+  note cancelled: 
+Giao hàng -
+  sees no order
+  sees no note"
+`;
+
+exports[`what a person of the hardware shop is drawn > and the word, the colour and the button’s word of every step 1`] = `
+"order | draft | - | hue-1 | -
+order | confirmed | Chờ kho | hue-3 | -
+order | fulfilled | Hoàn tất | success | -
+order | cancelled | - | danger | -
+order | prepared | Đã soạn hàng | hue-1 | Soạn xong
+order | on-the-way | Đang giao | hue-4 | -
+request | waiting | Chờ lấy hàng | hue-9 | -
+request | delivered | - | success | -
+request | cancelled | - | danger | -
+request | picked-up | Đang giao | hue-3 | Đã lấy hàng"
+`;
+
+exports[`what a person of the hardware shop is drawn > on an order and on a note at every step 1`] = `
+"owner
+  draft: confirm, cancel
+  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, to on-the-way, reopen, cancel
+  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
+  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, to on-the-way, reopen, cancel
+  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
+  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
+  on-the-way, given: to confirmed, to prepared, reopen, cancel
+  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  fulfilled: 
+  cancelled: 
+  note waiting: to picked-up, cancel
+  note picked-up: to waiting, cancel
+  note delivered: 
+  note cancelled: 
+Kinh doanh Quản lý
+  draft: confirm, cancel
+  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, to on-the-way, reopen, cancel
+  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
+  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, to on-the-way, reopen, cancel
+  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
+  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
+  on-the-way, given: to confirmed, to prepared, reopen, cancel
+  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  fulfilled: 
+  cancelled: 
+  note waiting: cancel
+  note picked-up: cancel
+  note delivered: 
+  note cancelled: 
+Kinh doanh Nhân viên
+  draft: confirm, cancel
+  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
+  confirmed, given: to prepared, to on-the-way, reopen, cancel
+  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
+  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
+  prepared, given: to confirmed, to on-the-way, reopen, cancel
+  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
+  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
+  on-the-way, given: to confirmed, to prepared, reopen, cancel
+  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  fulfilled: 
+  cancelled: 
+  note waiting: cancel
+  note picked-up: cancel
+  note delivered: 
+  note cancelled: 
+Kế toán Quản lý
+  draft: 
+  confirmed: 
+  confirmed, given: 
+  confirmed, with a carrier: 
+  prepared: 
+  prepared, given: 
+  prepared, with a carrier: 
+  on-the-way: 
+  on-the-way, given: 
+  on-the-way, with a carrier: 
+  fulfilled: 
+  cancelled: 
+  note waiting: to picked-up
+  note picked-up: to waiting
+  note delivered: 
+  note cancelled: 
+Kế toán Nhân viên
+  draft: 
+  confirmed: 
+  confirmed, given: 
+  confirmed, with a carrier: 
+  prepared: 
+  prepared, given: 
+  prepared, with a carrier: 
+  on-the-way: 
+  on-the-way, given: 
+  on-the-way, with a carrier: 
+  fulfilled: 
+  cancelled: 
+  note waiting: to picked-up
+  note picked-up: to waiting
+  note delivered: 
+  note cancelled: 
+Kho Quản lý
+  draft: confirm
+  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier
+  confirmed, given: to prepared, to on-the-way, reopen
+  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done
+  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier
+  prepared, given: to confirmed, to on-the-way, reopen
+  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done
+  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier
+  on-the-way, given: to confirmed, to prepared, reopen
+  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done
+  fulfilled: 
+  cancelled: 
+  note waiting: 
+  note picked-up: 
+  note delivered: 
+  note cancelled: 
+Kho Nhân viên
+  draft: confirm
+  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier
+  confirmed, given: to prepared, to on-the-way, reopen
+  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done
+  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier
+  prepared, given: to confirmed, to on-the-way, reopen
+  prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done
+  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier
+  on-the-way, given: to confirmed, to prepared, reopen
+  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done
+  fulfilled: 
+  cancelled: 
+  note waiting: 
+  note picked-up: 
+  note delivered: 
+  note cancelled: 
+Giao hàng Nhân viên
+  sees no order
+  sees no note"
+`;
