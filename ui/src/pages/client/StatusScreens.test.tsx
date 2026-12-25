@@ -241,6 +241,30 @@ describe('the step back of a note’s page in the office', () => {
   });
 });
 
+describe('the step back of the driver’s page', () => {
+  it('shows the newer note on the press of its act where the office saved first', async () => {
+    atWidth('phone');
+    const { api } = openApp(`/my-deliveries/${mine.id}`, {
+      as: TUNG,
+      ownStatuses: true,
+      language: 'vi',
+    });
+    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
+    await waitFor(() => expect(chips()).toEqual(['Đang giao']));
+    const read = await api.deliveriesCopy(madeOn(mine.id)!, '');
+    if (!read.changed) throw new Error('the copy is sent');
+    const current = read.data.records.find((one) => one.record.id === mine.id)!;
+    api.moveDeliveryStatus.mockResolvedValueOnce({ kind: 'conflict', current });
+
+    await openMenu(vi.orders.requestActs);
+    await user.click(await screen.findByRole('button', { name: backTo('Chờ lấy hàng') }));
+    await user.click(await screen.findByRole('button', { name: vi.orders.showTheirs }));
+
+    await waitFor(() => expect(screen.queryByText(vi.orders.conflict)).toBeNull());
+    expect(chips()).toEqual(['Đang giao']);
+  });
+});
+
 describe('the moves where the company names only some statuses', () => {
   it('own-statuses#8: a status of the stage’s own that the company gives no word says the state’s word on its button, and the driver’s page shows a newer delivery on the press of its act', async () => {
     const flow: FlowConfig = {
