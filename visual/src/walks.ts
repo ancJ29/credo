@@ -159,7 +159,7 @@ export const PARTS: Part[] = [
 /** A data-set person's page, by their code. */
 const personAt = (code: string) => `/staff/${DEMO_EMPLOYEES.find((p) => p.code === code)!.id}`;
 
-/** The owner's "Who may press" on the order's last step, whose list is the warehouse alone. */
+/** The owner's "Who may press" on the order's own end, whose list is the warehouse alone. */
 const WHO_PRESSES_SHEET: Scene = {
   path: '/settings/flow',
   ownStatuses: 'warehouse',
@@ -753,10 +753,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/settings/flow', steps: [{ see: 'flow.kind.order' }] },
         sentence: {
-          en: 'Settings › Statuses and rules: the order’s and the delivery request’s statuses, each kind a numbered path with where it can move next',
-          vi: 'Cài đặt › Trạng thái và quy tắc: trạng thái của đơn hàng và của yêu cầu giao hàng, mỗi loại là một đường đi có đánh số, kèm nơi nó có thể chuyển tiếp',
+          en: 'Settings › Order steps: one numbered path, the order’s steps then the delivery’s, each with its button, who may press it and a pencil',
+          vi: 'Cài đặt › Quy trình đơn hàng: một đường đi có đánh số, các bước của đơn hàng rồi của phiếu giao hàng, mỗi bước kèm nút, người được bấm và nút sửa',
         },
-        question: 'Can the admin read each status and where it moves next?',
+        question: 'Could an owner read this page aloud as their shop’s day?',
       },
       {
         id: '29-settings-customers',
@@ -1417,10 +1417,10 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'flow.kind.order' }],
         },
         sentence: {
-          en: 'A company’s statuses and rules, set from credo’s console in its root’s place: each status with its key beside its word',
-          vi: 'Trạng thái và quy tắc của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: mỗi trạng thái kèm mã của nó cạnh tên',
+          en: 'A company’s order steps, set from credo’s console in its root’s place: each step with its key beside its word',
+          vi: 'Quy trình đơn hàng của một công ty, đặt từ bảng điều khiển của Credo thay tài khoản quản trị: mỗi bước kèm mã của nó cạnh tên',
         },
-        question: 'Would you know these are that company’s own statuses, read in its root’s place?',
+        question: 'Would you know these are that company’s own steps, read in its root’s place?',
       },
       {
         id: 'op-35-client-customer-setup',
