@@ -5,7 +5,7 @@ import { demoId } from './demo';
 import { fieldValueIsValid, fieldValueToText } from './fields';
 import { saveClientFlowRequestSchema } from './flow-setting';
 import type { FlowRecord } from './flow-config';
-import { movesFrom } from './flow-read';
+import { movesFrom, statusColour } from './flow-read';
 import { checkLine, flowOfLine, type Look } from './line';
 import { mayPress, savePressesRequestSchema, stepsOf } from './presses';
 import {
@@ -19,7 +19,7 @@ import { saveListSetupRequestSchema } from './list-setup';
 import { receiveRequestSchema } from './stock';
 import { layersOf, PERMISSIONS, resolvePermissions } from './permissions';
 import { normalisePhone, phoneIsValid } from './phone';
-import { addEmployeeRequestSchema, saveStaffSetupRequestSchema } from './staff';
+import { addEmployeeRequestSchema, assignColourSlot, saveStaffSetupRequestSchema } from './staff';
 
 describe('the kinds of company a seed fills', () => {
   it('are named once each, the first being today’s demo, and one is found by its word alone', () => {
@@ -570,14 +570,38 @@ describe('the kinds of company a seed fills', () => {
         delivered?.note?.act?.vi,
       ]).toEqual(['Hoàn tất', 'Đã giao', 'Đã giao']);
       expect(stock).toBeUndefined();
-      // the staff prepare, give and report a delivery in a driver's place; the colours are the flower shop's
+      // the staff prepare, give and report a delivery in a driver's place
       expect(flow.presses).toEqual({
         'order/prepared': 'Nhân viên',
         'request/waiting': 'Nhân viên',
         'request/left': 'Giao hàng',
         'request/delivered': 'Nhân viên',
       });
-      expect(flow.hues).toEqual(DEMO_KINDS[2].flow!.hues);
+    });
+
+    it('reads by colour: one for "Đang giao" on the order and its note, no two steps alike, whatever its departments’ hues', () => {
+      // the server gives a department its hue by its name: here the staff's is the purple of "Đang giao"
+      const departments = sportswear.staff.departments.map((unit, at) => ({
+        ...unit,
+        id: demoId(at + 1),
+        colourSlot: assignColourSlot(unit.name, []),
+      }));
+      const config = flowOfLine(demoSteps(sportswear.flow!, departments).line);
+      const of = (kind: string, status: string) => statusColour(config, kind, status);
+
+      expect(of('order', 'left')).toBe(of('request', 'left'));
+      const steps = [
+        of('order', 'draft'),
+        of('order', 'confirmed'),
+        of('order', 'prepared'),
+        of('request', 'waiting'),
+        of('order', 'left'),
+        of('request', 'delivered'),
+        of('order', 'cancelled'),
+      ];
+      expect(new Set(steps).size).toBe(steps.length);
+      // "info" is credo's own for a confirmed order: no step of this shop takes it
+      expect(steps).not.toContain('info');
     });
 
     it('leaves "Bắt đầu giao" to the driver: the office is not offered it, nor a carrier’s send, the owner is, and the counter stays the staff’s', () => {

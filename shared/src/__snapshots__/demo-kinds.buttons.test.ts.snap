@@ -246,10 +246,10 @@ Giao hàng Nhân viên
 
 exports[`what a person of the sportswear shop is drawn > and the word, the colour and the button’s word of every step 1`] = `
 "order | draft | Nháp | hue-1 | -
-order | confirmed | Chờ soạn hàng | hue-2 | Xác nhận
+order | confirmed | Chờ soạn hàng | hue-7 | Xác nhận
 order | fulfilled | Hoàn tất | success | Đã giao
 order | cancelled | - | danger | -
-order | prepared | Có hàng | hue-2 | Soạn
+order | prepared | Có hàng | hue-6 | Soạn
 order | left | Đang giao | hue-3 | -
 request | waiting | Chờ lấy hàng | hue-9 | -
 request | delivered | Đã giao | success | Đã giao

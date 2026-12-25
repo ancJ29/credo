@@ -2271,9 +2271,15 @@ const SPORTSWEAR_FLOW: DemoFlow = {
     confirmed: {
       word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
       act: { vi: 'Xác nhận', en: 'Confirm' },
+      colour: 'hue-7',
     },
     steps: [
-      { key: 'prepared', word: { vi: 'Có hàng', en: 'Ready' }, act: { vi: 'Soạn', en: 'Prepare' } },
+      {
+        key: 'prepared',
+        word: { vi: 'Có hàng', en: 'Ready' },
+        act: { vi: 'Soạn', en: 'Prepare' },
+        colour: 'hue-6',
+      },
     ],
     given: {
       note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, act: { vi: 'Giao', en: 'Deliver' } },
@@ -2284,7 +2290,7 @@ const SPORTSWEAR_FLOW: DemoFlow = {
         act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
         colour: 'hue-3',
       },
-      order: { word: ON_ITS_WAY },
+      order: { word: ON_ITS_WAY, colour: 'hue-3' },
     },
     delivered: {
       note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
@@ -2300,11 +2306,8 @@ const SPORTSWEAR_FLOW: DemoFlow = {
     // who of the office may report a delivery in the driver's place
     'request/delivered': 'Nhân viên',
   },
-  hues: {
-    'order/confirmed': 'Nhân viên',
-    'order/prepared': 'Nhân viên',
-    'order/left': 'Giao hàng',
-  },
+  // each step's colour is its own, above: a department's hue would give two steps one colour
+  hues: {},
 };
 
 /** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
