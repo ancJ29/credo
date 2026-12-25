@@ -38,6 +38,7 @@ import { createPhotoStore } from './running/photo-store';
 
 const KIND = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
 const WHOLE = KIND.days!;
+const STEPS = KIND.flow;
 /** A week and a day of ten orders: long enough for every case the plan holds. */
 const DAYS: DemoDays = { ...WHOLE, back: 8, perDay: [10, 10] };
 const TODAY = '2026-12-25';
@@ -83,6 +84,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   KIND.days = WHOLE;
+  KIND.flow = STEPS;
   await app.close();
 });
 
@@ -274,6 +276,20 @@ describe('the days of a shop, made through the product’s own back end', () => 
       ['order.status', 'packed', false],
       ['delivery.status', 'left', true],
     ]);
+  }, 60_000);
+
+  it('go through credo’s own steps in a shop that saved no line', async () => {
+    KIND.flow = null;
+    await up(false);
+
+    await make({ ...DAYS, back: 3 });
+
+    const { notes, orders, history } = await read();
+    const note = notes.find((one) => one.state === 'delivered')!;
+    const lines = await history(orders.find((one) => one.id === note.order.id)!);
+    expect(
+      lines.filter((line) => line.action === 'order.status').map((line) => line.status),
+    ).toEqual(['accepted', 'ready']);
   }, 60_000);
 
   it('are made by `up` as it makes the shop, said on its line, and never again', async () => {
