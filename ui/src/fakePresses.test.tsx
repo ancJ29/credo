@@ -104,8 +104,8 @@ const alone = async (s: Shop) => {
   return done(s.api.confirmOrder(doc.record.id, { version: doc.v }));
 };
 const given = async (s: Shop) => {
-  const doc = await draft(s);
-  return done(s.api.confirmOrder(doc.record.id, toDriver(doc)));
+  const doc = await alone(s);
+  return done(s.api.sendOrder(doc.record.id, toDriver(doc)));
 };
 const noteOf = async (s: Shop) => {
   const doc = await given(s);
@@ -320,16 +320,18 @@ describe('the fake on a step a company’s list limits, as the server', () => {
     30_000,
   );
 
-  it('refuses a confirm with a driver that takes the order over the step', async () => {
+  it('refuses a give that takes the order over the step, and answers a version gone as a conflict', async () => {
     const s = shop();
     await s.flow(GIVEN_ORDER);
-    const doc = await draft(s);
+    const doc = await alone(s);
     await s.limit({ 'order/prepared': list() });
     s.as(HOLDER);
-    expect(await status(s.api.confirmOrder(doc.record.id, toDriver(doc)))).toBe(403);
+    expect(await status(s.api.sendOrder(doc.record.id, toDriver(doc)))).toBe(403);
     // over a version gone by the answer is the conflict's, not a refusal of the steps
     const stale = { ...toDriver(doc), version: 'gone' };
-    expect(await status(s.api.confirmOrder(doc.record.id, stale))).toBe('answered');
+    await expect(s.api.sendOrder(doc.record.id, stale)).resolves.toMatchObject({
+      kind: 'conflict',
+    });
   });
 
   it('lets a give that leaves the order at its step, and the step is still pressed while the note waits', async () => {
