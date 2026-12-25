@@ -1,0 +1,19 @@
+/*
+ * A phone's row: a button whose words are wider than the screen breaks them onto a further line and grows with them, so it
+ * never leaves the edge. One whose words fit keeps its height: the least one is the button's own, never under a press.
+ */
+@media (--phone) {
+  .row[data-breaks] button {
+    height: auto;
+    min-height: max(var(--button-height), var(--credo-press));
+    padding-block: var(--mantine-spacing-xs);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .row[data-breaks] :global(.mantine-Button-label) {
+    height: auto;
+    line-height: 1.25;
+    white-space: normal;
+  }
+}

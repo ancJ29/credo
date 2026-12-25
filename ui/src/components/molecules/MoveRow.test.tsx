@@ -277,7 +277,7 @@ describe('MoveRow, the page’s own presses', () => {
     // the rest in rows of two share the line evenly, and take a line each where their words do not fit it
     const second = [...lines[1].children] as HTMLElement[];
     expect(second.map((one) => one.style.flex)).toEqual(['1 1 0px', '1 1 0px']);
-    expect(second.map((one) => one.style.minWidth)).toEqual(['max-content', 'max-content']);
+    expect(second.map((one) => one.style.minWidth)).toEqual(['fit-content', 'fit-content']);
     expect((lines[1] as HTMLElement).style.flexWrap).toBe('wrap');
     // a lone one is the whole width already
     expect((lines[2] as HTMLElement).style.flexWrap).toBe('');
@@ -294,6 +294,16 @@ describe('MoveRow, the page’s own presses', () => {
       'Bắt đầu giao',
     ]);
     expect((lines[0].children[0] as HTMLElement).style.flex).toBe('1 1 0px');
+  });
+
+  it('on a phone marks the row that lets a button wider than the screen break its words, in both rows', () => {
+    atWidth('phone');
+    // jsdom draws no stylesheet: the walk and the pins hold the look
+    for (const arranged of [false, true]) {
+      const { unmount } = draw(row({ arranged }));
+      expect(screen.getByRole('group').hasAttribute('data-breaks')).toBe(true);
+      unmount();
+    }
   });
 
   it('draws nothing where there is no move, no act and no take-away, and takes no press of a move while busy or held', async () => {

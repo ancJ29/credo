@@ -194,7 +194,8 @@ const describeMove = (difference: Exclude<Difference, { kind: 'equal' }>) =>
 
 /** The one way a picture is taken. The pointer is parked in the corner first (a button under it is
  * drawn hovered, and which one depends on where the last click left it) and the page is scrolled to
- * the top (a fixed bar is drawn where the scroll left it), once no button loader is on the page. Then full-page shots, animations off and
+ * the top (a fixed bar is drawn where the scroll left it), once no button loader is on the page, and no focus scrolls it from there while
+ * it is shot (`focusWithoutScroll`). Then full-page shots, animations off and
  * the caret hidden and a table's hover scrollbar not drawn, until two in a row are equal (the same bytes, or the same pixel for pixel by the raw reader), at most ten, or a
  * red naming the pixels between the last two. The picture is written to
  * `CREDO_SHOTS_DIR/<screen>-<language>-<width>.png`; `walk/run.sh` compares folders and bases, this
@@ -221,6 +222,7 @@ export async function shot(
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   await page.mouse.move(0, 0);
   await page.evaluate(() => window.scrollTo(0, 0));
+  const focusAsBefore = await focusWithoutScroll(page);
   const name = `${screen}-${language}-${width}.png`;
   const dir = required('CREDO_SHOTS_DIR', 'walk/run.sh gives it the folder for the pictures');
   const take = () =>
@@ -239,12 +241,37 @@ export async function shot(
     const difference = comparePngs(last, next);
     if (difference.kind === 'equal') {
       await writeFile(join(dir, name), next);
+      await focusAsBefore();
       return;
     }
     moved = describeMove(difference);
     last = next;
   }
   throw new Error(`${name} did not settle in ${MAX_SHOTS} shots: the last two differ by ${moved}`);
+}
+
+/**
+ * Makes every focus the page gives keep its scroll, until the function answered is called. A full-page
+ * picture makes the page 1 px wide for an instant, so a part drawn by width is mounted again, and one that
+ * takes the focus as it is mounted (the box of a refused code) takes it again: in one pass that scrolled the
+ * page under the picture, with the header across its middle, and in the next it did not. The box keeps its
+ * focus and its ring either way.
+ */
+async function focusWithoutScroll(page: Page): Promise<() => Promise<void>> {
+  const restore = await page.evaluateHandle(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on the element it is given
+    const own = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      own.call(this, { ...options, preventScroll: true });
+    };
+    return () => {
+      HTMLElement.prototype.focus = own;
+    };
+  });
+  return async () => {
+    await restore.evaluate((back) => back());
+    await restore.dispose();
+  };
 }
 
 /** A mask for the figures of an add-company form's list of boxes alone. Each line reads

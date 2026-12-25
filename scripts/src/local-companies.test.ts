@@ -24,7 +24,14 @@ import {
 } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { LOCAL_ROOT_PASSWORD, readShops, setUpShops, type Shop } from './local-companies';
+import {
+  type DaysSink,
+  type Fills,
+  LOCAL_ROOT_PASSWORD,
+  readShops,
+  setUpShops,
+  type Shop,
+} from './local-companies';
 
 // Invented shops, one of each shape: a sign-in code, an email with drawn letters, another code.
 const FIRST = { code: 'mot-thu', name: 'Tiệm Thử Một', owner: { name: 'Chủ Một', code: 'CHU' } };
@@ -325,20 +332,32 @@ describe('a shop of the local copy that names a kind', () => {
   afterEach(() => server.app.close());
 
   /** A start of the copy at the listening address. */
-  const up = async (shops: unknown, made: Record<string, string> = {}) => {
+  const up = async (
+    shops: unknown,
+    made: Record<string, string> = {},
+    fills?: Fills,
+    days?: DaysSink,
+  ) => {
     let noted = made;
+    let notedFills: Fills = fills ?? {};
+    const every: Fills[] = [];
     const lines = await setUpShops({
       storage: store.storage,
       path: await fileOf(shops),
       origin: server.origin,
       made,
-      note: (now) => {
+      fills,
+      days,
+      note: (now, filled) => {
         noted = now;
+        notedFills = filled;
+        every.push(filled);
         return Promise.resolve();
       },
     });
-    return { lines, made: noted };
+    return { lines, made: noted, fills: notedFills, every };
   };
+  const notWhole = `${SHOP.name}: its making or filling did not end, so it may not be whole; unless you finished it by hand, to make it new: pnpm local down (it deletes every shop on this copy), then pnpm local up`;
   /** The owner's session and what the lists hold. */
   const asRoot = async () => {
     const reply = await signIn(store.storage, SHOP.code, ROOT_NAME, LOCAL_ROOT_PASSWORD);
@@ -452,9 +471,15 @@ describe('a shop of the local copy that names a kind', () => {
       `each shop was made with the password ${LOCAL_ROOT_PASSWORD}`,
     ]);
     expect(Object.keys(first.made).sort()).toEqual(['ba-thu', 'mot-thu']);
+    expect(first.fills).toEqual({ 'mot-thu': 'filling', 'ba-thu': 'filled' });
     server.calls.length = 0;
-    const again = await up([SHOP, THIRD], first.made);
+    const again = await up([SHOP, THIRD], first.made, first.fills);
     expect(again.lines.filter((line) => line.includes('not filled'))).toEqual([]);
+    expect(again.lines.slice(0, 2)).toEqual([
+      `${SHOP.name}: ${address()}, sign in as chu`,
+      notWhole,
+    ]);
+    expect(again.lines.filter((line) => line === notWhole)).toHaveLength(1);
     expect(server.calls).toEqual([]);
   });
 
@@ -467,6 +492,78 @@ describe('a shop of the local copy that names a kind', () => {
       expect(lines[1]).toMatch(/^Tiệm Thử Một: not filled: .*null.*; by hand: pnpm seed --kind/);
     } finally {
       KIND.products.records = records;
+    }
+  }, 30_000);
+
+  it('is noted as filling before it is made and as filled after, and a later start says nothing of it', async () => {
+    const first = await up([SHOP]);
+
+    expect(first.every).toEqual([
+      { 'mot-thu': 'filling' },
+      { 'mot-thu': 'filling' },
+      { 'mot-thu': 'filled' },
+    ]);
+    const again = await up([SHOP], first.made, first.fills);
+    expect(again.lines).not.toContain(notWhole);
+  }, 30_000);
+
+  it('whose start ended part way through its fill says at each later start that it may not be whole, and nothing is written', async () => {
+    const first = await up([SHOP]);
+    const before = snapshot(store.records);
+    server.calls.length = 0;
+
+    for (let start = 0; start < 2; start++) {
+      const again = await up([SHOP], first.made, { 'mot-thu': 'filling' });
+      expect(again.lines[1]).toBe(notWhole);
+      expect(again.fills).toEqual({ 'mot-thu': 'filling' });
+    }
+
+    expect(server.calls).toEqual([]);
+    expect(snapshot(store.records)).toBe(before);
+  }, 30_000);
+
+  it('whose start ended before its id was noted says the same, and the company is left as it is', async () => {
+    await createClient(store.storage, { code: SHOP.code, name: SHOP.name, madeAt: 1 });
+    const before = snapshot(store.records);
+
+    const again = await up([SHOP], {}, { 'mot-thu': 'filling' });
+
+    expect(again.lines).toEqual([notWhole]);
+    expect(again.made).toEqual({});
+    expect(snapshot(store.records)).toBe(before);
+  });
+
+  it('whose code a company made by hand holds is noted as neither', async () => {
+    await createClient(store.storage, { code: SHOP.code, name: 'Của tôi', madeAt: 1 });
+
+    const first = await up([SHOP]);
+
+    expect(first.fills).toEqual({});
+  });
+
+  it('whose days stop part way stays noted as filling', async () => {
+    const days = KIND.days;
+    try {
+      KIND.days = {} as NonNullable<typeof days>;
+      const first = await up([SHOP], {}, undefined, {} as DaysSink);
+
+      expect(first.lines[1]).toContain('stopped, the shop left as it is');
+      expect(first.fills).toEqual({ 'mot-thu': 'filling' });
+    } finally {
+      KIND.days = days;
+    }
+  }, 30_000);
+
+  it('of a kind with no days is noted as filled, and nothing is said of days', async () => {
+    const days = KIND.days;
+    try {
+      delete KIND.days;
+      const first = await up([SHOP], {}, undefined, {} as DaysSink);
+
+      expect(first.lines[0]).not.toContain('orders of the last');
+      expect(first.fills).toEqual({ 'mot-thu': 'filled' });
+    } finally {
+      KIND.days = days;
     }
   }, 30_000);
 

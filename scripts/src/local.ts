@@ -25,7 +25,7 @@ import {
   recordKeys,
   storedClientSchema,
 } from '@credo/shared';
-import { readShops, setUpShops } from './local-companies';
+import { type Fills, readShops, setUpShops } from './local-companies';
 import {
   type ActivityTarget,
   activityTargetOf,
@@ -100,6 +100,8 @@ export type Handle = StackFacts & {
   };
   /** The id each shop of the person's file was made under, by code: a shop is made once. */
   made?: Record<string, string>;
+  /** How far each shop's making got (`Fills`); a handle written before these notes has none. */
+  fills?: Fills;
   /** What the last start said of the shops, for `up` to print. */
   shops?: string[];
   /** Set by `stop`, and by `up` as it takes up a crashed run: the processes are ended and the data
@@ -645,14 +647,16 @@ async function keep(io: LocalIo) {
         ...(stack.operatorPasskey && { operatorPasskey: stack.operatorPasskey }),
       },
       ...(resume?.made && { made: resume.made }),
+      ...(resume?.fills && { fills: resume.fills }),
     };
     await (resume ? replaceHandle : writeHandle)(paths, handle);
-    let { made = {} } = handle;
+    let { made = {}, fills = {} } = handle;
     const shops = await setUpShops({
       storage: stack.storage,
       path: paths.companies,
       origin: stack.url,
       made,
+      fills,
       // the product's own log, written at each act's time; a long history takes longer than one change does
       days: {
         activity: createActivityClient({
@@ -662,9 +666,10 @@ async function keep(io: LocalIo) {
         }),
         photos: stack.photos,
       },
-      note: (now) => replaceHandle(paths, { ...handle, made: (made = now) }),
+      note: (now, filled) =>
+        replaceHandle(paths, { ...handle, made: (made = now), fills: (fills = filled) }),
     });
-    await replaceHandle(paths, { ...handle, made, shops });
+    await replaceHandle(paths, { ...handle, made, fills, shops });
     io.out(`listening: the stack stands at ${stack.url}`);
     await io.stopped;
   } catch (error) {
