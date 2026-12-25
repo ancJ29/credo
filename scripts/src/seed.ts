@@ -125,7 +125,7 @@ function addressOf(typed: string): string {
 }
 
 /**
- * `pnpm seed` fills one company of a running app with a kind of company (`--kind demo|cloth|flowers|hardware`, in `@credo/shared/demo-kinds`;
+ * `pnpm seed` fills one company of a running app with a kind of company (`--kind demo|cloth|flowers|hardware|sportswear`, in `@credo/shared/demo-kinds`;
  * without it the first thing asked is which, `demo` at an empty answer). `--areas settings,staff,customers,products,stock,flow`
  * names what to add; without it a screen of checkboxes follows (all ticked at first), and the line that gives the same run
  * without the questions is printed. Then it asks for the app's address, the company's code and its root's password (typed unseen),

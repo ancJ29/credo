@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { startingConfig, tenantConfigSchema } from './config';
+import { CREDO_COLOUR, startingConfig, tenantConfigSchema } from './config';
 import { DEMO_KINDS, demoKindOf } from './demo-kinds';
 import { DEMO_WAREHOUSE, demoId } from './demo';
 import { fieldValueIsValid, fieldValueToText } from './fields';
@@ -21,7 +21,7 @@ import { addEmployeeRequestSchema, saveStaffSetupRequestSchema } from './staff';
 describe('the kinds of company a seed fills', () => {
   it('are named once each, the first being today’s demo, and one is found by its word alone', () => {
     const keys = DEMO_KINDS.map((kind) => kind.key);
-    expect(keys).toEqual(['demo', 'cloth', 'flowers', 'hardware']);
+    expect(keys).toEqual(['demo', 'cloth', 'flowers', 'hardware', 'sportswear']);
     expect(new Set(keys).size).toBe(keys.length);
     expect(demoKindOf('cloth')).toBe(DEMO_KINDS[1]);
     expect(demoKindOf('toString')).toBeUndefined();
@@ -562,6 +562,47 @@ describe('the kinds of company a seed fills', () => {
       for (const other of DEMO_KINDS.slice(1, 3)) {
         expect(other.flow!.config.kinds['order']).not.toHaveProperty('carrierSent');
       }
+    });
+  });
+
+  describe('the sportswear shop', () => {
+    const sportswear = DEMO_KINDS[4];
+
+    it('is a first day’s company: no prices, credo’s colour, no people, customers or steps of its own', () => {
+      expect(sportswear.settings).toEqual({ colour: CREDO_COLOUR, prices: false });
+      expect(sportswear.staff).toMatchObject({ departments: [], positions: [], people: [] });
+      expect(sportswear.customers).toEqual({ fields: [], records: [] });
+      expect(sportswear.flow).toBeNull();
+      expect(sportswear).not.toHaveProperty('reconcile');
+    });
+
+    it('holds twenty products with their sizes and colours, both fields in the list, no stock kept', () => {
+      const { fields, records, start } = sportswear.products;
+      expect(fields.map((field) => [field.label.vi, field.kind, field.inList])).toEqual([
+        ['Size', 'choices', true],
+        ['Màu', 'words', true],
+      ]);
+      expect(fields[0].options.map((option) => option.value)).toEqual([
+        'S',
+        'M',
+        'L',
+        'XL',
+        '2XL',
+        '3XL',
+        'FreeSize',
+      ]);
+      expect(records).toHaveLength(20);
+      expect(records.some((one) => one.stocked)).toBe(false);
+      expect(start).toEqual({});
+      expect(new Set(records.map((one) => one.unit))).toEqual(new Set(['cái', 'bộ', 'đôi']));
+      expect(records.find((one) => one.code === 'AK-01')).toMatchObject({
+        name: 'Áo khoác gió hai lớp',
+        extra: { size: ['M', 'L', 'XL', '2XL', '3XL'], colour: ['Đen', 'Xanh navy'] },
+      });
+      expect(records.find((one) => one.code === 'VO-01')).toMatchObject({
+        unit: 'đôi',
+        extra: { size: ['FreeSize'], colour: ['Trắng', 'Đen'] },
+      });
     });
   });
 });
