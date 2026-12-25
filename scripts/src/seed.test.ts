@@ -39,7 +39,7 @@ describe('seed: the arguments', () => {
       // the prompt listens on the terminal from the start: a usage error gives it back, or the command hangs
       expect(closed).toBe(1);
       expect(err).toEqual([
-        'usage: pnpm seed [--kind demo|cloth|flowers|hardware|sportswear] [--areas settings,staff,customers,products,stock,flow] [--check] (without --kind or --areas it asks; --check adds nothing)',
+        "usage: pnpm seed [--kind demo|cloth|flowers|hardware|sportswear] [--areas settings,staff,customers,products,stock,flow] [--same-password] [--check] (without --kind or --areas it asks; --check adds nothing; --same-password, on http://localhost alone, gives each person added the root's password)",
       ]);
       expect(asked).toEqual([]);
       expect(shown).toEqual([]);

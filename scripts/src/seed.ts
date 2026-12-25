@@ -81,18 +81,26 @@ const SIGN_IN_HINT =
 
 const KIND_NAMES = DEMO_KINDS.map((kind) => kind.key);
 
-const USAGE = `usage: pnpm seed [--kind ${KIND_NAMES.join('|')}] [--areas ${AREA_NAMES.join(',')}] [--check] (without --kind or --areas it asks; --check adds nothing)`;
+const USAGE = `usage: pnpm seed [--kind ${KIND_NAMES.join('|')}] [--areas ${AREA_NAMES.join(',')}] [--same-password] [--check] (without --kind or --areas it asks; --check adds nothing; --same-password, on http://localhost alone, gives each person added the root's password)`;
 
-/** `--kind k`, `--areas a,b` and `--check`, each at most once, in any order; anything else is null. */
-function parseArgs(
-  argv: string[],
-): { kind: DemoKind | null; areas: Area[] | null; check: boolean } | null {
+type Args = {
+  kind: DemoKind | null;
+  areas: Area[] | null;
+  check: boolean;
+  samePassword: boolean;
+};
+
+/** `--kind k`, `--areas a,b`, `--same-password` and `--check`, each at most once, in any order; anything else is null. */
+function parseArgs(argv: string[]): Args | null {
   let kind: DemoKind | null = null;
   let areas: Area[] | null = null;
   let check = false;
+  let samePassword = false;
   for (let at = 0; at < argv.length; at += 1) {
     if (argv[at] === '--check' && !check) {
       check = true;
+    } else if (argv[at] === '--same-password' && !samePassword) {
+      samePassword = true;
     } else if (argv[at] === '--kind' && kind === null) {
       kind = demoKindOf(argv[at + 1] ?? '') ?? null;
       at += 1;
@@ -108,8 +116,12 @@ function parseArgs(
       return null;
     }
   }
-  return { kind, areas, check };
+  return { kind, areas, check, samePassword };
 }
+
+/** The run's switches, as the line that repeats it says them. */
+const switchesOf = ({ samePassword, check }: Args) =>
+  `${samePassword ? ' --same-password' : ''}${check ? ' --check' : ''}`;
 
 /** The app's address: `https://`, or `http://` on this machine for a test against the local demo. */
 function addressOf(typed: string): string {
@@ -128,7 +140,9 @@ function addressOf(typed: string): string {
  * `pnpm seed` fills one company of a running app with a kind of company (`--kind demo|cloth|flowers|hardware|sportswear`, in `@credo/shared/demo-kinds`;
  * without it the first thing asked is which, `demo` at an empty answer). `--areas settings,staff,customers,products,stock,flow`
  * names what to add; without it a screen of checkboxes follows (all ticked at first), and the line that gives the same run
- * without the questions is printed. Then it asks for the app's address, the company's code and its root's password (typed unseen),
+ * without the questions is printed. `--same-password` gives each person the staff area adds the root's password as typed, so
+ * that one person can sign in as each; it is refused (2) before any call where the address is not `http://localhost` or
+ * `http://127.0.0.1`. Then it asks for the app's address, the company's code and its root's password (typed unseen),
  * signs in as that root through the app's own API (every call sealed, as a page sends it), and sets and adds
  * only what the company has not chosen or does not hold, the areas always in the order settings, staff, customers,
  * products, stock, flow; each area's file says what it adds. Before any write it reads which sections of its Settings the
@@ -164,22 +178,26 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
       kind = typed === '' ? DEMO_KINDS[0] : (demoKindOf(typed) ?? null);
       if (kind === null) throw new Stop(`that is not a kind: ${KIND_NAMES.join(', ')}`, 2);
       io.out(
-        `kind: ${kind.key}; the same run without the question: pnpm seed --kind ${kind.key}${args.areas === null ? '' : ` --areas ${args.areas.join(',')}`}${args.check ? ' --check' : ''}`,
+        `kind: ${kind.key}; the same run without the question: pnpm seed --kind ${kind.key}${args.areas === null ? '' : ` --areas ${args.areas.join(',')}`}${switchesOf(args)}`,
       );
     }
     let named = args.areas;
     if (named === null) {
       const picked = await io.pick(
         AREA_NAMES.map((value) => ({ value, words: AREAS[value].words })),
-        { command: `pnpm seed --kind ${kind.key}${args.check ? ' --check' : ''}` },
+        { command: `pnpm seed --kind ${kind.key}${switchesOf(args)}` },
       );
       named = AREA_NAMES.filter((name) => picked.includes(name));
       io.out(
-        `chosen: ${named.join(', ')}; the same run without the question: pnpm seed --kind ${kind.key} --areas ${named.join(',')}${args.check ? ' --check' : ''}`,
+        `chosen: ${named.join(', ')}; the same run without the question: pnpm seed --kind ${kind.key} --areas ${named.join(',')}${switchesOf(args)}`,
       );
     }
     const areas = named;
     const origin = addressOf(await io.ask('The app address (https://...):'));
+    // `addressOf` takes `http` for this machine alone, so a password one person typed never becomes a deployed company's
+    if (args.samePassword && !origin.startsWith('http:')) {
+      throw new Stop('--same-password is for a copy on this machine alone (http://localhost)', 2);
+    }
     const code = normaliseClientCode(await io.ask("The company's code:"));
     if (!clientCodeSchema.safeParse(code).success) throw new Stop('that is not a company code', 2);
     const password = await io.askSecret("The company root's password (not shown):");
@@ -270,6 +288,7 @@ export async function runSeed(argv: string[], io: SeedIo): Promise<number> {
         kind,
         tally,
         areas,
+        ...(args.samePassword ? { samePassword: password } : {}),
         stockOn: stockOn(settings.config),
       };
       for (const area of areas) {

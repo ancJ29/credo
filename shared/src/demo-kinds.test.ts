@@ -568,12 +568,64 @@ describe('the kinds of company a seed fills', () => {
   describe('the sportswear shop', () => {
     const sportswear = DEMO_KINDS[4];
 
-    it('is a first day’s company: no prices, credo’s colour, no people, customers or steps of its own', () => {
+    it('is a first day’s company: no prices, credo’s colour, no steps of its own', () => {
       expect(sportswear.settings).toEqual({ colour: CREDO_COLOUR, prices: false });
-      expect(sportswear.staff).toMatchObject({ departments: [], positions: [], people: [] });
-      expect(sportswear.customers).toEqual({ fields: [], records: [] });
       expect(sportswear.flow).toBeNull();
       expect(sportswear).not.toHaveProperty('reconcile');
+    });
+
+    it('has three departments, the owner’s with every right but delivering, the drivers’ with delivering alone', () => {
+      const { departments, positions, owner } = sportswear.staff;
+      expect(departments.map((unit) => unit.name)).toEqual([
+        'Chủ cửa hàng',
+        'Nhân viên',
+        'Giao hàng',
+      ]);
+      expect(positions).toEqual([]);
+      expect(owner).toBe('Chủ cửa hàng');
+      const [boss, clerk, driver] = departments.map((unit) => unit.permissions);
+      expect(PERMISSIONS.filter((right) => boss[right] !== true)).toEqual([
+        'deliveries.canDeliver',
+      ]);
+      expect(clerk).toEqual(DEMO_KINDS[1].staff.departments[0].permissions);
+      expect(driver).toEqual({ 'deliveries.canDeliver': true });
+    });
+
+    it('has five invented people, two on the staff and three drivers, none with the owner’s first code', () => {
+      expect(
+        sportswear.staff.people.map((one) => [one.code, one.name, one.department, one.extra]),
+      ).toEqual([
+        ['NV-002', 'Trần Thị Thu Hà', 'Nhân viên', { phone: '0907500002' }],
+        ['NV-003', 'Lê Quốc Bảo', 'Nhân viên', { phone: '0907500003' }],
+        ['NV-004', 'Nguyễn Văn Tài', 'Giao hàng', { phone: '0907500004' }],
+        ['NV-005', 'Phạm Minh Đức', 'Giao hàng', { phone: '0907500005' }],
+        ['NV-006', 'Huỳnh Thanh Sơn', 'Giao hàng', { phone: '0907500006' }],
+      ]);
+    });
+
+    it('has eight invented customers with no own fields, a phone and a shop’s address each, four of them with one nhà xe besides', () => {
+      const { fields, records } = sportswear.customers;
+      expect(fields).toEqual([]);
+      expect(records.map((one) => one.code)).toEqual(
+        [1, 2, 3, 4, 5, 6, 7, 8].map((at) => `KH-00${at}`),
+      );
+      for (const { code, extra } of records) {
+        expect(extra.phone, code).toBe(`090850000${code.slice(-1)}`);
+        expect(extra.address, code).toEqual(expect.stringContaining(', '));
+      }
+      expect(
+        records.flatMap((one) =>
+          ((one.extra.addresses ?? []) as { address: string }[]).map(({ address }) => [
+            one.code,
+            address.split(',')[0],
+          ]),
+        ),
+      ).toEqual([
+        ['KH-005', 'Nhà xe An Phú'],
+        ['KH-006', 'Nhà xe Thành Đạt'],
+        ['KH-007', 'Nhà xe Kim Long'],
+        ['KH-008', 'Nhà xe Tiến Phát'],
+      ]);
     });
 
     it('holds twenty products with their sizes and colours, both fields in the list, no stock kept', () => {

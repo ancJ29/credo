@@ -15,7 +15,7 @@ import {
 import type { CustomField } from './fields';
 import type { FlowConfig } from './flow-config';
 import type { Customer, Product } from './lists';
-import type { PermissionLayer } from './permissions';
+import { PERMISSIONS, type PermissionLayer } from './permissions';
 import type { Employee, Personal, StaffUnit } from './staff';
 
 // The kinds of company `pnpm seed --kind <kind>` fills: a kind is what a company of that trade sets (its
@@ -60,6 +60,8 @@ export type DemoKind = {
     departments: DemoUnit[];
     positions: DemoUnit[];
     people: DemoPerson[];
+    /** The department the company's owner is put in, by name, where they stand in none; left out, the owner is left as they are. */
+    owner?: string;
   };
   customers: {
     fields: CustomField[];
@@ -2151,14 +2153,98 @@ const sportswearProduct = (
   extra: { size, colour },
 });
 
-/** A wholesale sportswear shop on its first day: its products alone, without prices, in credo's own colour; no staff, customers or steps of its own yet. */
+/** The sportswear shop's owner: every right of the catalogue but delivering. */
+const SPORTSWEAR_CHU: PermissionLayer = Object.fromEntries(
+  PERMISSIONS.filter((right) => right !== 'deliveries.canDeliver').map((right) => [right, true]),
+);
+
+/** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
+ * (four with a nhà xe) and its products without prices, in credo's own colour; no steps of its own yet. */
 const SPORTSWEAR: DemoKind = {
   key: 'sportswear',
   words:
-    'sportswear: a wholesale sportswear shop (twenty products with sizes and colours, no prices)',
+    'sportswear: a wholesale sportswear shop (three departments, five people, eight customers, twenty products with sizes and colours, no prices)',
   settings: { colour: CREDO_COLOUR, prices: false },
-  staff: { base: NO_COMMON, departments: [], positions: [], people: [] },
-  customers: { fields: [], records: [] },
+  staff: {
+    base: NO_COMMON,
+    departments: [
+      { name: 'Chủ cửa hàng', permissions: SPORTSWEAR_CHU, extra: {} },
+      { name: 'Nhân viên', permissions: CLOTH_NHAN_VIEN, extra: {} },
+      { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
+    ],
+    positions: [],
+    people: [
+      person('NV-002', 'Trần Thị Thu Hà', 'Nhân viên', '0907500002'),
+      person('NV-003', 'Lê Quốc Bảo', 'Nhân viên', '0907500003'),
+      person('NV-004', 'Nguyễn Văn Tài', 'Giao hàng', '0907500004'),
+      person('NV-005', 'Phạm Minh Đức', 'Giao hàng', '0907500005'),
+      person('NV-006', 'Huỳnh Thanh Sơn', 'Giao hàng', '0907500006'),
+    ],
+    owner: 'Chủ cửa hàng',
+  },
+  customers: {
+    fields: [],
+    records: [
+      {
+        code: 'KH-001',
+        name: 'Shop Thể Thao Minh Quân',
+        extra: { phone: '0908500001', address: '128 Lê Văn Sỹ, Phú Nhuận, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-002',
+        name: 'Thể Thao Gia Huy',
+        extra: { phone: '0908500002', address: '56 Quang Trung, Gò Vấp, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-003',
+        name: 'Shop Đồ Tập Hương Giang',
+        extra: { phone: '0908500003', address: '214 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-004',
+        name: 'Thể Thao Tân Tiến',
+        extra: { phone: '0908500004', address: '89 Võ Văn Ngân, Thủ Đức, TP. Hồ Chí Minh' },
+      },
+      {
+        code: 'KH-005',
+        name: 'Shop Thể Thao Hoàng Long',
+        extra: {
+          phone: '0908500005',
+          address: '37 Trần Hưng Đạo, Ninh Kiều, Cần Thơ',
+          addresses: [nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân')],
+        },
+      },
+      {
+        code: 'KH-006',
+        name: 'Thể Thao Bình An',
+        extra: {
+          phone: '0908500006',
+          address: '142 Lê Lợi, Vũng Tàu',
+          addresses: [nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh')],
+        },
+      },
+      {
+        code: 'KH-007',
+        name: 'Shop Đồ Gym Bảo Ngọc',
+        extra: {
+          phone: '0908500007',
+          address: '65 Phan Chu Trinh, Đà Lạt, Lâm Đồng',
+          addresses: [nhaXe(3, 'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh')],
+        },
+      },
+      {
+        code: 'KH-008',
+        name: 'Thể Thao Phú Thịnh',
+        extra: {
+          phone: '0908500008',
+          address: '210 Hùng Vương, Mỹ Tho, Tiền Giang',
+          addresses: [
+            nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+          ],
+        },
+      },
+    ],
+  },
   products: {
     fields: [
       {

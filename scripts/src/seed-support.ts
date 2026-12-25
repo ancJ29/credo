@@ -297,6 +297,15 @@ export function fake(state: App): typeof fetch {
         holds: [],
       });
     }
+    const given = /^\/api\/employees\/([^/]+)\/password$/.exec(path);
+    if (given) return json(200, { password: body.password });
+    const saved = /^PUT \/api\/employees\/([^/]+)$/.exec(key);
+    if (saved) {
+      const found = state.employees.find((p) => p.id === saved[1])!;
+      const unit = state.setup.departments.find((one) => one.id === body.departmentId)!;
+      found.department = { id: unit.id, name: unit.name };
+      return json(200, {});
+    }
     if (path.endsWith('/archive')) {
       if (state.archiveFails) return json(500, { error: 'Server error' });
       const found = state.employees.find((p) => path.includes(p.id))!;

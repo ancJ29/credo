@@ -64,8 +64,9 @@ const isStartingLayer = (base: Record<string, boolean | undefined>) => {
  * the kind's where they are still a starting layer (a person given no department would hold nearly every right), left as they are
  * where somebody changed them (said in one line); a department or position
  * missing by name, a person missing by code (a code the app says is taken, by a person who left, counts as held), and only where
- * the company's people are the kind's own: a company holding a person the kind does not name keeps its own, and none of the
- * kind's are added (one line says so). A person is sent
+ * the company's people are the kind's own: a company holding a person the kind does not name, its owner apart, keeps its own,
+ * and none of the kind's are added (one line says so). Where the kind names the owner's department and the owner stands in
+ * none, the owner is put in it. With `samePassword` each person this run adds gets that password (the root's own, typed). A person is sent
  * with the fields the company has; what is left out is said in one line a kind. Nothing is changed
  * or removed and a second run adds nothing. With `check` it reads and says what it would add
  * (`would add ...`) and makes no call that writes; a code the app holds for a person who left it
@@ -79,6 +80,7 @@ export async function seedStaff({
   check,
   tally,
   kind,
+  samePassword,
 }: SeedCtx): Promise<void> {
   // The setup: units missing by name are added; every stored one is sent back as read.
   const stored = read(
@@ -134,17 +136,18 @@ export async function seedStaff({
   // The people: a person is held when the code is; a company with a person the kind does not name keeps its own.
   const copy = read(staffCopySchema, await call('GET', copyRoute('staff'), auth), 'the staff copy');
   // Asked with no version, the copy is always answered whole.
-  const listed = (copy as Extract<StaffCopy, { changed: true }>).data.people.map(
-    ({ employee }) => employee,
-  );
+  const people = (copy as Extract<StaffCopy, { changed: true }>).data.people;
+  const listed = people.map(({ employee }) => employee);
+  const placed = await placeOwner({ call, auth, out, check, kind }, people, setup);
   const codes = new Set(listed.map((person) => normaliseEmployeeCode(person.code)));
   const left = new Set<Left>();
   let added = 0;
   let held = 0;
   if (!check) tally.staff = 0;
-  // a company with a person the kind does not name keeps its own people: none of the kind's are added
+  // a company with a person the kind does not name keeps its own people: none of the kind's are added. The owner, as the app
+  // says who that is, is no such person: every company made with one holds them before anybody is added.
   const own = holdsOwn(
-    listed.map((person) => person.code),
+    listed.filter((person) => !person.owner).map((person) => person.code),
     kind.staff.people.map((person) => person.code),
   );
   if (own) out(ownLine('people'));
@@ -175,6 +178,18 @@ export async function seedStaff({
     added += 1;
     tally.staff = added;
     out(`added ${person.code} ${person.name}`);
+    if (samePassword !== undefined) {
+      try {
+        await call('PUT', employeeRoutes.password(reply.employee.employee.id), auth, {
+          password: samePassword,
+        });
+      } catch (error) {
+        throw new Stop(
+          `${person.code} ${person.name} was added but did not get the password (${(error as Stop).message}); set one from their page`,
+          (error as Stop).status,
+        );
+      }
+    }
     if (person.archived) {
       try {
         await call('POST', employeeRoutes.archive(reply.employee.employee.id), auth, {
@@ -191,11 +206,44 @@ export async function seedStaff({
   }
   for (const what of left) out(LEFT_OUT[what]);
   if (own) return;
+  if (samePassword !== undefined && added > 0) {
+    out(
+      check
+        ? `would give each of the ${added} added the password typed for the root`
+        : `password: each of the ${added} added signs in by their code with the password typed for the root`,
+    );
+  }
   out(
-    added === 0 && setupAdds === 0
+    added === 0 && setupAdds === 0 && !placed
       ? `nothing to add: all ${held} people are there`
       : `people: ${added} ${check ? 'would be added' : 'added'}, ${held} already there`,
   );
+}
+
+/** Puts the owner in the department the kind names for them, where they stand in none; an owner who stands in one stays. With
+ * `check` it says so alone. Whether it did, or would. */
+async function placeOwner(
+  { call, auth, out, check, kind }: Pick<SeedCtx, 'call' | 'auth' | 'out' | 'check' | 'kind'>,
+  people: Extract<StaffCopy, { changed: true }>['data']['people'],
+  setup: StaffSetup,
+): Promise<boolean> {
+  const name = kind.staff.owner;
+  const found = people.find(({ employee }) => employee.owner);
+  if (name === undefined || !found || found.employee.department) return false;
+  const { employee, version } = found;
+  const said = `${employee.code} ${employee.name} (the owner) in the department ${name}`;
+  if (check) {
+    out(`would put ${said}`);
+    return true;
+  }
+  await call('PUT', employeeRoutes.one(employee.id), auth, {
+    version,
+    name: employee.name,
+    extra: employee.extra,
+    departmentId: unitLink(setup.departments, name),
+  });
+  out(`put ${said}`);
+  return true;
 }
 
 /** The personal items and the person's own words a company holds, by what its setup switches on. */
