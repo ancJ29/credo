@@ -173,9 +173,11 @@ export function run(
         );
         if (!allowed) throw new Refused('no-move', at);
         const after = settled(before, press.move);
-        // a hand move that takes the goods out is them leaving, not a step the record goes back to
-        const gone = config.kinds[press.kind]?.goods?.[press.move] === 'out';
-        const moved = gone ? undefined : kinds[press.kind].moved?.(after, press.move);
+        // where the company's rules send this kind back where it stood, a move changes where that is
+        const returns = config.rules.some(
+          ({ when, then }) => then.back === true && kinds[when.kind].link.kind === press.kind,
+        );
+        const moved = returns ? kinds[press.kind].moved?.(after, press.move) : undefined;
         land(press.kind, moved ?? after, undefined, 1);
         continue;
       }

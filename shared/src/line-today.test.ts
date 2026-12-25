@@ -1,12 +1,13 @@
 // What a shop of each kind sees on an order and on its delivery note, story by story, after every press:
 // the words, the buttons each department is offered, and the two stock figures. The presses are made as the
 // routes make them, over the engine, so the same stories read any config the kinds are given.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { demoId } from './demo';
 import { DEMO_KINDS, type DemoKind, demoSteps } from './demo-kinds';
 import { flowKey, run, statusOf } from './flow';
 import { DEFAULT_LINE, flowOfLine } from './line';
+import MOVED from './line-moved.json' with { type: 'json' };
+import TODAY from './line-today.json' with { type: 'json' };
 import { type FlowConfig, type FlowRecord, statusStages } from './flow-config';
 import { statusWord, movesFrom } from './flow-read';
 import { FLOW_KINDS } from './kinds';
@@ -386,9 +387,6 @@ function tableOf(shopOf: (kind: DemoKind, departments: Departments) => Shop) {
   ) as Record<string, string[]>;
 }
 
-const read = (name: string): unknown =>
-  JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
-
 /** A row by `kind / story / number`, its press the first line: a press the line says otherwise is a moved
  * line like any other. */
 const numbered = (table: Record<string, string[]>) =>
@@ -402,10 +400,10 @@ const numbered = (table: Record<string, string[]>) =>
 
 /** The table as it stood on the four kinds' configs, before a shop's steps were one line: made then and
  * never written again. */
-const before = numbered(read('./line-today.json') as Record<string, string[]>);
+const before = numbered(TODAY);
 /** Every line of that table the one line moves, under the difference of the plan that moves it: by the
  * difference's name, the row, the line as it was and as it is. */
-const moved = read('./line-moved.json') as Record<string, Record<string, [string, string][]>>;
+const moved = MOVED as unknown as Record<string, Record<string, [string, string][]>>;
 
 /** The table as it was, with exactly the named differences written over it. */
 function expected() {
