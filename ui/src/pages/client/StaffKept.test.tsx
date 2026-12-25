@@ -1,7 +1,8 @@
+import { sha256Hex } from '@credo/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { openApp } from '../../../tests/open';
+import { openApp, person } from '../../../tests/open';
 import { turns } from '../../../tests/turn';
 import { ApiError } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -10,6 +11,9 @@ import type { KeyValue } from '../../copies';
 const user = userEvent.setup({ delay: null });
 
 const words = DICTIONARIES.en;
+
+/** A data-set driver, who holds neither the right to see the staff nor their personal items. */
+const DRIVER = 'EMP-0005';
 
 /** A map as the browser's store. */
 function memory(initial: Record<string, string> = {}): KeyValue & { held: Map<string, string> } {
@@ -114,6 +118,34 @@ describe('the staff copy kept in the browser', () => {
     expect(store.held.has('copy/old/0000000000000000/staff')).toBe(false);
     expect(store.held.get('other/key')).toBe('stays');
     expect(api.staffCopy).toHaveBeenCalledOnce();
+  });
+
+  it('A phone that holds a whole list from before loses it as its driver opens the app, with no page reading the staff', async () => {
+    // A list as the root's phone holds it, put under the key of the driver's own session.
+    const root = memory();
+    const first = openApp('/staff', { copyStore: root });
+    await waitFor(() => expect([...root.held.keys()].join()).toContain('/staff'));
+    const [rootKey, whole] = [...root.held].find(([key]) => key.endsWith('/staff'))!;
+    first.unmount();
+    const own = openApp('/', { as: DRIVER });
+    const hash = (await sha256Hex(own.device.authId()!)).slice(0, 16);
+    own.unmount();
+    const key = rootKey.replace(/[0-9a-f]{16}/, hash);
+    const store = memory({ [key]: whole });
+
+    const home = openApp('/', { as: DRIVER, copyStore: store });
+
+    await waitFor(() => expect(store.held.has(key)).toBe(false));
+    expect(home.api.staffCopy).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('A store that throws still opens the app of a person without the right', async () => {
+    const refuse = () => Promise.reject(new Error('no storage'));
+    openApp('/profile', {
+      as: DRIVER,
+      copyStore: { get: refuse, set: refuse, del: refuse, keys: refuse },
+    });
+    expect((await screen.findAllByText(person(DRIVER).name)).length).toBeGreaterThan(0);
   });
 
   it('Keeps the customers’ and the products’ lists and the lists’ own fields each in a place of its own, and signing out leaves none of them behind', async () => {

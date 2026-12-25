@@ -13,6 +13,7 @@ import {
   type ProductDoc,
   type SchemaForm,
   type StaffCopy,
+  type UserView,
 } from '@credo/shared';
 import { DEMO_DELIVERIES, demoId } from '@credo/shared/demo';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -43,6 +44,7 @@ import {
   useCopies,
   useCopiesAsk,
   useCopy,
+  usePersonalKept,
   useSought,
 } from './copies';
 
@@ -1014,6 +1016,146 @@ describe('a record a page names by its address', () => {
     });
     rerender({ held: { ...copy } });
     expect(copy.refresh).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a kept staff copy that may hold the personal items', () => {
+  const SEES: UserView = {
+    name: 'Mai',
+    root: false,
+    permissions: { 'staff.canSeePersonal': true },
+  };
+  const NOT: UserView = { name: 'Mai', root: false, permissions: {} };
+  const WITHHELD = `${VERSION}.p`;
+  const card = doc(1, { personal: { idCard: '079188000001' } });
+
+  /** The browser's store as an earlier visit left it: a staff copy at this version. */
+  async function left(version: string) {
+    const kv = memory();
+    const first = setup(() => Promise.resolve(whole(version, card)));
+    persistCopies(first.client, copyPersisters(kv, 'acme', 'handle.secret'));
+    first.open();
+    await waitFor(() => expect(kv.held.size).toBe(1));
+    return kv;
+  }
+
+  /** A visit over that store by `user`, with no page that reads the staff. */
+  function visit(kv: KeyValue, user: UserView | null, answer = () => whole(WITHHELD, doc(1))) {
+    const made = setup(() => Promise.resolve(answer()));
+    const persisters = copyPersisters(kv, 'acme', 'handle.secret');
+    persistCopies(made.client, persisters);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={made.client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook((who: UserView | null) => usePersonalKept(persisters, who), {
+      wrapper,
+      initialProps: user,
+    });
+    return { ...made, view };
+  }
+
+  it('leaves the browser of a person without the right though no page reads the staff, and is read anew by the page that needs it', async () => {
+    const kv = await left(VERSION);
+    const { open, staffCopy } = visit(kv, NOT);
+    await waitFor(() => expect(kv.held.size).toBe(0));
+    expect(staffCopy).not.toHaveBeenCalled();
+
+    const { result } = open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(staffCopy).toHaveBeenCalledExactlyOnceWith('');
+  });
+
+  it('is never drawn, though a page reads the staff as the person is known', async () => {
+    const kv = await left(VERSION);
+    const made = setup(() => Promise.resolve(whole(WITHHELD, doc(1))));
+    const persisters = copyPersisters(kv, 'acme', 'handle.secret');
+    persistCopies(made.client, persisters);
+    const drawn: unknown[] = [];
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={made.client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => {
+        usePersonalKept(persisters, NOT);
+        const copy = useCopy('staff', made.page);
+        drawn.push(copy.data?.version);
+        return copy;
+      },
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    expect(made.staffCopy).toHaveBeenCalledExactlyOnceWith('');
+    expect(drawn).not.toContain(VERSION);
+  });
+
+  it('a blank version, left by a write of the page’s own, and a copy that does not read leave too', async () => {
+    const blank = await left(VERSION);
+    const [[key, text]] = [...blank.held];
+    blank.held.set(key, text.replace(VERSION, ''));
+    visit(blank, NOT);
+    await waitFor(() => expect(blank.held.size).toBe(0));
+
+    const spoilt = await left(VERSION);
+    spoilt.held.set([...spoilt.held.keys()][0], 'not a copy');
+    visit(spoilt, NOT);
+    await waitFor(() => expect(spoilt.held.size).toBe(0));
+  });
+
+  it('stays for a person with the right, and before anyone is known, and is drawn with no read', async () => {
+    for (const user of [SEES, null]) {
+      const kv = await left(VERSION);
+      const { open, staffCopy } = visit(kv, user);
+      await turns(3);
+      const { result } = open();
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(result.current.data?.version).toBe(VERSION);
+      expect(staffCopy).not.toHaveBeenCalled();
+      expect(kv.held.size).toBe(1);
+    }
+  });
+
+  it('already without the items, it stays, and is drawn with no read', async () => {
+    const kv = await left(WITHHELD);
+    const { open, staffCopy } = visit(kv, NOT);
+    await turns(3);
+    const { result } = open();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.data?.version).toBe(WITHHELD);
+    expect(staffCopy).not.toHaveBeenCalled();
+    expect(kv.held.size).toBe(1);
+  });
+
+  it('a right taken away while the app is open removes it, from memory too, so no write keeps it again', async () => {
+    const kv = await left(VERSION);
+    const { open, client, view, staffCopy } = visit(kv, SEES);
+    const page = open();
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+    page.unmount();
+
+    view.rerender(NOT);
+
+    await waitFor(() => expect(kv.held.size).toBe(0));
+    expect(held(client)).toBeUndefined();
+    act(() => putDoc(client, 'staff', card));
+    await turns(3);
+    expect([...kv.held.values()].join()).not.toContain('079188000001');
+    expect(staffCopy).not.toHaveBeenCalled();
+  });
+
+  it('a right taken away after the answer has already brought the copy without the items reads nothing more', async () => {
+    const kv = await left(WITHHELD);
+    const { open, view, staffCopy } = visit(kv, SEES);
+    const page = open();
+    await waitFor(() => expect(page.result.current.status).toBe('ready'));
+
+    view.rerender(NOT);
+    await turns(3);
+
+    expect(page.result.current.data?.version).toBe(WITHHELD);
+    expect(staffCopy).not.toHaveBeenCalled();
+    expect(kv.held.size).toBe(1);
   });
 });
 

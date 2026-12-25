@@ -49,6 +49,8 @@ import {
   madeDaysFor,
   madeOn,
   numberOrder,
+  PERSONAL_MARK,
+  personalSentTo,
 } from '@credo/shared';
 import {
   experimental_createQueryPersister as createQueryPersister,
@@ -854,19 +856,42 @@ function deserializerOf(schema: (typeof COPIES)[CopyKind]['schema']) {
   };
 }
 
+/** Whether a staff copy's version says it came without the personal items (`personalVersion`). Any
+ * other may hold them: one from before the mark, one whose version a write of the page's own left blank. */
+const withoutItems = (version: string) => version.endsWith(`.${PERSONAL_MARK}`);
+
+/** The same of a staff copy as it is kept; one that does not read so far is not known to be without. */
+function keptWithoutItems(stored: string) {
+  try {
+    const { state } = JSON.parse(stored) as { state: { data: { version: string } } };
+    return withoutItems(state.data.version);
+  } catch {
+    return false;
+  }
+}
+
 /** One copy kept for one company and one session, under its name in their `home`, the one place the
- * query's own key lands. */
+ * query's own key lands. A stored copy this person may not keep (`mayHold`) is removed as it is
+ * read, and is none. */
 function copyPersister(
   kv: KeyValue,
   home: () => Promise<string>,
   name: CopyName,
   mayKeep: () => Promise<boolean>,
+  mayHold: (stored: string) => boolean,
 ) {
   const { schema } = COPIES[copyPartsOf(name).kind];
   const place = async () => `${await home()}${name}`;
+  const getItem = async () => {
+    const at = await place();
+    const stored = await kv.get(at);
+    if (stored === undefined || mayHold(stored)) return stored;
+    await kv.del(at);
+    return undefined;
+  };
   const persister = createQueryPersister<string>({
     storage: {
-      getItem: async () => kv.get(await place()),
+      getItem,
       setItem: async (_key, value) => {
         if (await mayKeep()) await kv.set(await place(), value);
       },
@@ -886,6 +911,10 @@ function copyPersister(
   return {
     persisterFn: persister.persisterFn,
     persist: (client: QueryClient) => persister.persistQueryByKey(keyOf(name), client),
+    /** A stored copy this person may not keep leaves the browser now, whether or not a page reads it. */
+    sweep: async () => {
+      await getItem();
+    },
     /** This session's copy removed from the browser. */
     clear: async () => {
       await kv.del(await place());
@@ -898,6 +927,10 @@ function copyPersister(
 export function copyPersisters(store: KeyValue, code: string, handle: string) {
   const kv = tolerant(store);
   const session = { ended: false };
+  /** Whether the person is sent the personal items of the company's people, as last said (`sends`). */
+  let sent = true;
+  const mayHold = (name: CopyName) => (stored: string) =>
+    name !== 'staff' || sent || keptWithoutItems(stored);
   /** The last of the days drawn being written down. */
   let last = Promise.resolve();
   /** The days of each list that stay in the browser, once a page has drawn one. */
@@ -913,7 +946,7 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
   const home = async () => `${STORED}${code}/${(await sha256Hex(handle)).slice(0, 16)}/`;
   const made = new Map<CopyName, ReturnType<typeof copyPersister>>();
   const of = (name: CopyName) => {
-    const one = made.get(name) ?? copyPersister(kv, home, name, () => mayKeep(name));
+    const one = made.get(name) ?? copyPersister(kv, home, name, () => mayKeep(name), mayHold(name));
     made.set(name, one);
     return one;
   };
@@ -932,6 +965,11 @@ export function copyPersisters(store: KeyValue, code: string, handle: string) {
   }
   return {
     of,
+    /** Says whether the person is sent the personal items: from now on no kept staff copy that may hold
+     * them is read for one who is not. */
+    sends: (personal: boolean) => {
+      sent = personal;
+    },
     /** The copies of these days of a list, as the device keeps them, put into the app's memory in one go, each with
      * the time it was last checked: all are read together first, and put in with no wait between, so that no
      * page draws them one by one and none is checked by the library on the way back (its own check at a copy's
@@ -1011,6 +1049,23 @@ export function persistCopies(client: QueryClient, kept: CopyPersisters) {
       kept.of(dayCopy(kind, query.queryKey[1] as string)).persisterFn(read, context, query);
     client.setQueryDefaults(COPIES[kind].key, { persister });
   }
+}
+
+/** A person who is not sent the personal items keeps no staff copy that may hold them, from before a
+ * release or before the right was taken away: it leaves the browser as soon as who they are is known,
+ * with no page reading the staff, and one held in memory too, so that no write of the page's own keeps it
+ * again. The next page that needs the staff reads it anew. A copy already without the items stays. */
+export function usePersonalKept(kept: CopyPersisters | null, user: UserView | null) {
+  const client = useQueryClient();
+  const sent = !user || personalSentTo(user);
+  // Said while drawing, as the persisters are set: a page's own read starts before any effect here.
+  kept?.sends(sent);
+  useEffect(() => {
+    if (!kept || sent) return;
+    const held = client.getQueryData<CopyData['staff']>(COPIES.staff.key);
+    if (!held) void kept.of('staff').sweep();
+    else if (!withoutItems(held.version)) void dropCopy(client, 'staff');
+  }, [client, kept, sent]);
 }
 
 /** The session's copies are over: nothing more is kept in the browser, whatever call is still out. */
