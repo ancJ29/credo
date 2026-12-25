@@ -280,7 +280,9 @@ records a payment) or `hardware` (Vật tư Kim khí Tân Phát, a hardware shop
 hàng, the positions Quản lý and Nhân viên, stocked products with a first "Nhập hàng" each and a delivery fee, prices on; its
 steps "Chờ kho" and "Đã soạn hàng" hold an order's goods and "Đang giao" takes them out, Kế toán records the payments and closes
 the drivers' days) or `sportswear` (a wholesale sportswear shop on its first day: products by the piece, the set and the pair with
-their sizes and colours, no prices, no stock counted, and no staff, customers or steps yet; run it with `--areas settings,products`). How many people, customers and products each holds is its entry's. A
+their sizes and colours, no prices, no stock counted; the departments Chủ cửa hàng (every right but delivering), Nhân viên and
+Giao hàng with five people, two on the staff and three drivers, the company's owner put in the first where they stand in none;
+no customers or steps yet; run it with `--areas settings,staff,products`). How many people, customers and products each holds is its entry's. A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products, stock and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 6 tick a line,
 `a` ticks all or none, Enter goes on, `q` or Esc stops), and the line that gives the same run without the questions is printed, for
@@ -289,8 +291,12 @@ and shown nowhere; the 12-character one the sign-up's approval showed once, or t
 It sets and adds only what the company has not chosen or does not hold, the areas in the order settings, staff, customers, products, stock, flow:
 the prices and the colour where the company chose none (the colour while it is still credo's own); the company's common rights (Quyền chung) where they are
 still as a new company starts (a person in no department, or a driver, would hold nearly all of them), so each department then holds only what it names; a department or position missing by name; a
-person missing by code; the kind's own fields of customers and of products missing by key, before their records; a customer and a product missing by code, with the unit, the price where the kind keeps prices and the own fields the company has; the kind's own steps where the company saved none, each step's turn the department the kind names.
-The kind's starting stock is one "Nhập hàng" for each stocked product that holds no figures yet (never a count; a product holding figures, or whose stock is not kept, is left). Orders, deliveries and day closes stay empty (the company's own people make orders). Whatever a person changed stays, said in one line. A second
+person missing by code (none where the company holds a person the kind does not name, its owner apart); the owner into the
+department the kind names for them, where they stand in none; the kind's own fields of customers and of products missing by key, before their records; a customer and a product missing by code, with the unit, the price where the kind keeps prices and the own fields the company has; the kind's own steps where the company saved none, each step's turn the department the kind names.
+The kind's starting stock is one "Nhập hàng" for each stocked product that holds no figures yet (never a count; a product holding figures, or whose stock is not kept, is left). Each person added gets a password the app makes, which the seed shows nowhere: give one from their page. On a copy on your
+own machine alone (`http://localhost`), `--same-password` gives each person the run adds the root's password as you typed it,
+so that you can sign in as each by their code; anywhere else it stops the run with exit 2 before any call.
+Orders, deliveries and day closes stay empty (the company's own people make orders). Whatever a person changed stays, said in one line. A second
 run adds nothing, and the session is signed out at the end, Ctrl-C included. `--check` signs in, says what it would add (`would add
 ...`, `would set ...`) and adds nothing; a code held by a person who left it cannot see. You will see `signed in as the root of` the code, one line for
 each thing set or added, `people: N added, N already there` and `customers: N added, N already there`, `products: N added, N already there` (or `nothing to add`), and `stock: N recorded, N already there` (or `nothing to record`). Exit 2 means an

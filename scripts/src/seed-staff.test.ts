@@ -1,7 +1,21 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildApp } from '@credo/bff';
 import { newId } from '@credo/bff/ids';
-import { NO_FIELDS } from '@credo/shared';
+import { memoryStorage } from '@credo/bff/tests/memory-storage';
+import {
+  CLIENT_HEADER,
+  DEVICE_HEADER,
+  type Employee,
+  NO_FIELDS,
+  ROUTES,
+  type SessionReply,
+} from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
+import { LOCAL_ROOT_PASSWORD, setUpShops } from './local-companies';
 import { ALL, app, CODE, emptySetup, fake, run, SECRET, unit } from './seed-support';
 import { runSeed } from './seed';
 
@@ -438,4 +452,205 @@ describe('seed: the staff area', () => {
     const four = state.bodies.find((b) => b.includes('"code":"EMP-0004"'))!;
     expect(four).toContain('"personalPhone"');
   });
+});
+
+describe('seed: a company that holds its owner alone', () => {
+  const KIND = ['--kind', 'sportswear', '--areas', 'staff'];
+  const PEOPLE = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!.staff.people;
+  const owner = (over: Partial<Employee> = {}): Employee => ({
+    ...DEMO_EMPLOYEES[0],
+    id: newId(),
+    code: 'CHU',
+    name: 'A real owner',
+    department: null,
+    position: null,
+    owner: true,
+    ...over,
+  });
+  const passwordCalls = (calls: string[]) => calls.filter((call) => call.endsWith('/password'));
+  const placing = 'CHU A real owner (the owner) in the department Chủ cửa hàng';
+
+  it('gets the kind’s people: the owner, whatever their code and name, is not a person of the company’s own, and is put in the owner’s department once', async () => {
+    const state = app({ employees: [owner()] });
+    const { status, out } = await run(state, {}, KIND);
+    expect(status).toBe(0);
+    expect(out).toContain(`put ${placing}`);
+    expect(out.at(-1)).toBe('people: 5 added, 0 already there');
+    expect(state.employees.map((one) => [one.code, one.department?.name])).toEqual([
+      ['CHU', 'Chủ cửa hàng'],
+      ...PEOPLE.map((one) => [one.code, one.department]),
+    ]);
+    expect(passwordCalls(state.calls)).toEqual([]);
+
+    const before = state.calls.length;
+    const again = await run(state, {}, KIND);
+    expect(again.out.at(-1)).toBe('nothing to add: all 5 people are there');
+    expect(
+      state.calls.slice(before).filter((call) => /^(PUT|POST \/api\/employees)/.test(call)),
+    ).toEqual([]);
+  });
+
+  it('gets nobody where one more person is not of the kind, the owner still being placed', async () => {
+    const other = owner({ id: newId(), code: 'REAL-1', name: 'Another', owner: undefined });
+    const state = app({ employees: [owner(), other] });
+    const { out } = await run(state, {}, KIND);
+    expect(out).toContain("people: the company keeps its own, so none of the kind's are added");
+    expect(out).toContain(`put ${placing}`);
+    expect(state.employees).toHaveLength(2);
+  });
+
+  it('leaves an owner who stands in a department where they chose to, and says nothing of it', async () => {
+    const state = app({ employees: [owner({ department: { id: newId(), name: 'Kho' } })] });
+    const { out } = await run(state, {}, KIND);
+    expect(out.some((line) => line.includes('(the owner)'))).toBe(false);
+    expect(state.employees[0].department?.name).toBe('Kho');
+  });
+
+  it('says the owner was placed where that is all there was to do', async () => {
+    const state = app({ employees: [owner()] });
+    await run(state, {}, KIND);
+    state.employees[0].department = null;
+    const { out } = await run(state, {}, KIND);
+    expect(out).toContain(`put ${placing}`);
+    expect(out.at(-1)).toBe('people: 0 added, 5 already there');
+  });
+
+  it('--check says all of it and writes nothing', async () => {
+    const state = app({ employees: [owner()] });
+    const argv = [...KIND, '--same-password', '--check'];
+    const { status, out } = await run(state, { address: 'http://localhost:4000' }, argv);
+    expect(status).toBe(0);
+    expect(out).toContain('would add the department Chủ cửa hàng');
+    expect(out).toContain(`would put ${placing}`);
+    expect(out).toContain('would add NV-002 Trần Thị Thu Hà');
+    expect(out).toContain('would give each of the 5 added the password typed for the root');
+    expect(
+      state.calls.filter((call) => /^(PUT|POST \/api\/(employees|products))/.test(call)),
+    ).toEqual([]);
+  });
+
+  it('--same-password is refused with 2 before any call where the address is not this machine’s', async () => {
+    for (const address of ['https://ridge.example.test', 'https://localhost:4000']) {
+      const state = app({ employees: [owner()] });
+      const { status, err } = await run(state, { address }, [...KIND, '--same-password']);
+      expect(status).toBe(2);
+      expect(err).toEqual([
+        '--same-password is for a copy on this machine alone (http://localhost)',
+      ]);
+      expect(state.calls).toEqual([]);
+      expect(state.plain).toEqual([]);
+    }
+  });
+
+  it('gives each person added the typed password on this machine, and repeats the switch in the line that gives the run again', async () => {
+    const state = app({ employees: [owner()] });
+    const { status, out, asked } = await run(
+      state,
+      { address: 'http://127.0.0.1:4000', kind: 'sportswear', picked: ['staff'] },
+      ['--same-password'],
+    );
+    expect(status).toBe(0);
+    expect(asked[0]).toContain('Which kind');
+    expect(out).toContain(
+      'chosen: staff; the same run without the question: pnpm seed --kind sportswear --areas staff --same-password',
+    );
+    expect(passwordCalls(state.calls)).toHaveLength(5);
+    expect(out).toContain(
+      'password: each of the 5 added signs in by their code with the password typed for the root',
+    );
+  });
+
+  it('names who was added without the password where one refusal stops it part way', async () => {
+    const state = app({ employees: [owner()] });
+    // the fake's refusals are by route and each person's route holds their id: the second password call is refused here
+    const send = fake(state);
+    let given = 0;
+    const err: string[] = [];
+    const status = await runSeed([...KIND, '--same-password'], {
+      out: () => undefined,
+      err: (line) => err.push(line),
+      ask: (question) =>
+        Promise.resolve(question.includes('address') ? 'http://localhost:4000' : CODE),
+      askSecret: () => Promise.resolve(SECRET),
+      pick: () => Promise.resolve([]),
+      fetch: async (input, init) => {
+        const answer = await send(input, init);
+        const last = state.calls.at(-1)!;
+        if (!last.endsWith('/password') || ++given !== 2) return answer;
+        return new Response('{"error":"Forbidden"}', { status: 403 });
+      },
+    });
+    expect(status).toBe(1);
+    expect(err[0]).toMatch(
+      /^NV-003 Lê Quốc Bảo was added but did not get the password \(PUT .+ was refused with 403: Forbidden\); set one from their page$/,
+    );
+    expect(err[1]).toBe('stopped after adding 2 people');
+    expect(err.join()).not.toContain(SECRET);
+  });
+
+  it('on the app itself: a shop of the local copy gets the five, each signing in by their code with the root’s password', async () => {
+    const { records, storage } = memoryStorage();
+    const dir = await mkdtemp(join(tmpdir(), 'credo-seed-staff-'));
+    const path = join(dir, 'shops.json');
+    await writeFile(
+      path,
+      JSON.stringify([
+        { code: 'thu-mot', name: 'Tiệm Thử', owner: { name: 'Chủ Thử', code: 'quay' } },
+      ]),
+    );
+    const server = buildApp({
+      storage,
+      now: Date.now,
+      origin: 'http://localhost',
+      serviceKey: 'a test',
+      logger: false,
+    });
+    try {
+      await setUpShops({
+        storage,
+        path,
+        origin: 'http://localhost',
+        made: {},
+        note: async () => {},
+      });
+      expect(records.size).toBeGreaterThan(0);
+      const out: string[] = [];
+      const err: string[] = [];
+      const status = await runSeed([...KIND, '--same-password'], {
+        out: (line) => out.push(line),
+        err: (line) => err.push(line),
+        ask: (question) =>
+          Promise.resolve(question.includes('address') ? 'http://localhost' : 'thu-mot'),
+        askSecret: () => Promise.resolve(LOCAL_ROOT_PASSWORD),
+        pick: () => Promise.resolve([]),
+        fetch: (async (input: string, init: { headers: Headers; body: Uint8Array }) => {
+          const reply = await server.inject({
+            method: 'POST',
+            url: new URL(input).pathname,
+            headers: Object.fromEntries(init.headers),
+            payload: Buffer.from(init.body),
+          });
+          return new Response(new Uint8Array(reply.rawPayload), { status: reply.statusCode });
+        }) as unknown as typeof fetch,
+      });
+      expect(err).toEqual([]);
+      expect(status).toBe(0);
+      expect(out).toContain('put QUAY Chủ Thử (the owner) in the department Chủ cửa hàng');
+      expect(out.at(-1)).toBe('people: 5 added, 0 already there');
+      expect([...out, ...err].join()).not.toContain(LOCAL_ROOT_PASSWORD);
+      for (const { code, name, department } of PEOPLE) {
+        const reply = await server.inject({
+          method: 'POST',
+          url: ROUTES.signIn,
+          headers: { [CLIENT_HEADER]: 'thu-mot', [DEVICE_HEADER]: `device-${code}` },
+          payload: { name: code, password: LOCAL_ROOT_PASSWORD },
+        });
+        expect([code, reply.statusCode]).toEqual([code, 200]);
+        expect(reply.json<SessionReply>().user.name, department!).toBe(name);
+      }
+    } finally {
+      await server.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

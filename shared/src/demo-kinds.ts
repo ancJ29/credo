@@ -15,7 +15,7 @@ import {
 import type { CustomField } from './fields';
 import type { FlowConfig } from './flow-config';
 import type { Customer, Product } from './lists';
-import type { PermissionLayer } from './permissions';
+import { PERMISSIONS, type PermissionLayer } from './permissions';
 import type { Employee, Personal, StaffUnit } from './staff';
 
 // The kinds of company `pnpm seed --kind <kind>` fills: a kind is what a company of that trade sets (its
@@ -60,6 +60,8 @@ export type DemoKind = {
     departments: DemoUnit[];
     positions: DemoUnit[];
     people: DemoPerson[];
+    /** The department the company's owner is put in, by name, where they stand in none; left out, the owner is left as they are. */
+    owner?: string;
   };
   customers: {
     fields: CustomField[];
@@ -2151,13 +2153,35 @@ const sportswearProduct = (
   extra: { size, colour },
 });
 
-/** A wholesale sportswear shop on its first day: its products alone, without prices, in credo's own colour; no staff, customers or steps of its own yet. */
+/** The sportswear shop's owner: every right of the catalogue but delivering. */
+const SPORTSWEAR_CHU: PermissionLayer = Object.fromEntries(
+  PERMISSIONS.filter((right) => right !== 'deliveries.canDeliver').map((right) => [right, true]),
+);
+
+/** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, its products
+ * without prices, in credo's own colour; no customers or steps of its own yet. */
 const SPORTSWEAR: DemoKind = {
   key: 'sportswear',
   words:
-    'sportswear: a wholesale sportswear shop (twenty products with sizes and colours, no prices)',
+    'sportswear: a wholesale sportswear shop (three departments, five people, twenty products with sizes and colours, no prices)',
   settings: { colour: CREDO_COLOUR, prices: false },
-  staff: { base: NO_COMMON, departments: [], positions: [], people: [] },
+  staff: {
+    base: NO_COMMON,
+    departments: [
+      { name: 'Chủ cửa hàng', permissions: SPORTSWEAR_CHU, extra: {} },
+      { name: 'Nhân viên', permissions: CLOTH_NHAN_VIEN, extra: {} },
+      { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
+    ],
+    positions: [],
+    people: [
+      person('NV-002', 'Trần Thị Thu Hà', 'Nhân viên', '0907500002'),
+      person('NV-003', 'Lê Quốc Bảo', 'Nhân viên', '0907500003'),
+      person('NV-004', 'Nguyễn Văn Tài', 'Giao hàng', '0907500004'),
+      person('NV-005', 'Phạm Minh Đức', 'Giao hàng', '0907500005'),
+      person('NV-006', 'Huỳnh Thanh Sơn', 'Giao hàng', '0907500006'),
+    ],
+    owner: 'Chủ cửa hàng',
+  },
   customers: { fields: [], records: [] },
   products: {
     fields: [

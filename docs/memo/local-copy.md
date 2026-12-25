@@ -81,7 +81,7 @@ Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bf
 
 ## Fill a company with a kind of shop
 
-`pnpm seed` signs in to a company as its root and adds what a kind of shop has: settings, staff, customers, products, first stock and steps. It adds no orders. The kinds are `demo`, `cloth`, `flowers`, `hardware` and `sportswear` ([what each holds](../operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)).
+`pnpm seed` signs in to a company as its root and adds what a kind of shop has: settings, staff, customers, products, first stock and steps. It adds no orders. With `--same-password` (this copy alone) each person it adds signs in by their code with the root's password, as `pnpm seed --kind sportswear --areas staff --same-password` does for a sportswear shop's five. The kinds are `demo`, `cloth`, `flowers`, `hardware` and `sportswear` ([what each holds](../operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)).
 
 **Start from an empty company:** a shop of your file, before you have added to it, or one you add in the console. A company that already holds people, customers and products of its own does not take another kind's.
 
