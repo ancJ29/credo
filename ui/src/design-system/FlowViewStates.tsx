@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW } from '@credo/shared';
+import { DEFAULT_LINE, flowOfLine } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { FlowView } from '../parts/FlowView';
 import { ACT_FLOW, CONFIRM_FIRST_FLOW, LIMITED_FLOW, SAMPLE_FLOW, COLOUR_FLOW } from './flowSample';
@@ -9,7 +9,7 @@ export const FlowViewStates = [
     name: 'A company that set nothing',
     node: (
       <Stack p="md">
-        <FlowView config={DEFAULT_FLOW} />
+        <FlowView config={flowOfLine(DEFAULT_LINE)} />
       </Stack>
     ),
   },

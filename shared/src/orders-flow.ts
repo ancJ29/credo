@@ -208,9 +208,8 @@ export const BARE_FLOW: FlowConfig = {
   ],
 };
 
-/** What a company that sets nothing runs: the legacy app's default order statuses (new, confirmed, ready,
- * shipped, delivered, cancelled), their words and colours (the nearest of credo's, never a hex) and the
- * button each carries; the company confirms first, and the steps go forward only. */
+/** The config a company that set nothing ran before steps were one line (`DEFAULT_LINE` is what it runs now): the
+ * legacy app's default order statuses, going forward only. The engine's tests run it. */
 export const DEFAULT_FLOW: FlowConfig = {
   kinds: {
     order: {

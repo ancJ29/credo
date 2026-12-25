@@ -403,6 +403,11 @@ const numbered = (table: Record<string, string[]>) =>
 const before = numbered(TODAY);
 /** Every line of that table the one line moves, under the difference of the plan that moves it: by the
  * difference's name, the row, the line as it was and as it is. */
+//
+// "No step of its own once the order takes a delivery step's name" (flowers, hardware): while the note waits or
+// has left and the order reads "Đang giao", today's buttons back to its own steps are gone. It is the plan's
+// "Built so" item 3 (one step back until the goods leave or the order takes a delivery step's name) and its
+// row on steps pressed in any order, confirmed so by the session on 2026-12-25.
 const moved = MOVED as unknown as Record<string, Record<string, [string, string][]>>;
 
 /** The table as it was, with exactly the named differences written over it. */
