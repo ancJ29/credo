@@ -39,6 +39,9 @@ const { order } = mine;
 const chips = () => [...document.querySelectorAll('[data-status]')].map((one) => one.textContent);
 /** The moves row, found by its label. */
 const row = () => screen.findByRole('group', { name: vi.orders.statusMoves });
+/** The driver's next step, at the foot of the phone's page. */
+const atFoot = async (name: string) =>
+  await within(await screen.findByTestId('bottom-bar')).findByRole('button', { name });
 /** The row's last press, plain: the urgent mark. "Chuyển về nháp" is in the ⋯ menu and the cancel is the page's last part, neither in the row. */
 const URGENT = vi.orders.urgentOn;
 const CANCEL = vi.flow.button.order.cancel;
@@ -113,8 +116,7 @@ describe('the company’s own words and moves on the order’s and the delivery�
     openApp(`/my-deliveries/${mine.id}`, { as: TUNG, ownStatuses: true, language: 'vi' });
 
     await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
-    expect(await movesOf()).toEqual(['Đã lấy hàng']);
-    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
+    await user.click(await atFoot('Đã lấy hàng'));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
     expect(screen.queryByRole('group', { name: vi.orders.statusMoves })).toBeNull();
@@ -124,16 +126,15 @@ describe('the company’s own words and moves on the order’s and the delivery�
     await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
   });
 
-  it('status-colors#S14: the driver’s Đã lấy hàng wears the hue the demo company gave it, outlined, and the order’s Bắt đầu giao wears it filled', async () => {
+  it('status-colors#S14: the driver’s Đã lấy hàng wears the hue the demo company gave it, filled at the foot, and the order’s Bắt đầu giao wears it filled', async () => {
     atWidth('phone');
     const driver = openApp(`/my-deliveries/${mine.id}`, {
       as: TUNG,
       ownStatuses: true,
       language: 'vi',
     });
-    const picked = within(await row()).getByRole('button', { name: 'Đã lấy hàng' });
-    expect(picked.getAttribute('data-colour')).toBe('hue-3');
-    expect(picked.getAttribute('data-look')).toBe('outline');
+    const picked = await atFoot('Đã lấy hàng');
+    expect(picked.style.getPropertyValue('--button-bg')).toBe(STATUS_COLOURS['hue-3'].solid);
     driver.unmount();
 
     openApp(`/orders/${order.id}`, { ownStatuses: 'hand', language: 'vi' });
@@ -248,7 +249,7 @@ describe('the step back of the driver’s page', () => {
       ownStatuses: true,
       language: 'vi',
     });
-    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
+    await user.click(await atFoot('Đã lấy hàng'));
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));
     const read = await api.deliveriesCopy(madeOn(mine.id)!, '');
     if (!read.changed) throw new Error('the copy is sent');
@@ -290,7 +291,7 @@ describe('a delivery’s newer record met by the driver’s move', () => {
     });
     await waitFor(() => expect(chips()).toEqual(['Chờ lấy hàng']));
 
-    await user.click(within(await row()).getByRole('button', { name: 'Đã lấy hàng' }));
+    await user.click(await atFoot('Đã lấy hàng'));
     await user.click(await screen.findByRole('button', { name: vi.orders.showTheirs }));
 
     await waitFor(() => expect(chips()).toEqual(['Đang giao']));

@@ -7,7 +7,8 @@ import {
   type SavedOrder,
 } from '@credo/shared';
 import { IconArrowBackUp } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MoveRow, type RowAct } from '../components/molecules/MoveRow';
 import { ICON_SIZES } from '../design-system/tokens';
@@ -45,6 +46,21 @@ function MoveSays<Doc>({
       onTheirs={onTheirs}
     />
   );
+}
+
+/** A move as its button says it: the act the company named, else "Chuyển sang" and the step's name, in the
+ * button's own colour and icon. */
+function buttonOf(
+  { key, word, act, actColour, icon }: ReturnType<ReturnType<typeof usePresses>['moves']>[number],
+  t: TFunction,
+  stateWord: (key: string) => string,
+) {
+  return {
+    key,
+    word: act ?? t('orders.nextTo', { status: word ?? stateWord(key) }),
+    colour: actColour,
+    icon,
+  };
 }
 
 /** The moves row of an order or a delivery: a button for each status the company's map allows from where it stands, for
@@ -91,12 +107,7 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
   // every button names an act: the step's own, or “Chuyển sang” and its name, never the name alone
   const moves = presses
     .moves(kind, doc.record, i18n.language as Language)
-    .map(({ key, word, act, actColour, icon }) => ({
-      key,
-      word: act ?? t('orders.nextTo', { status: word ?? stateWord(key) }),
-      colour: actColour,
-      icon,
-    }));
+    .map((move) => buttonOf(move, t, stateWord));
   // the way back is in the page's "⋯" menu (`useBackAct`), never in the row
   const back = backMovesFor(flow, kind, doc.record, moves);
   const ahead = moves.filter((move) => !back.includes(move));
@@ -125,6 +136,38 @@ function Moves<Doc extends { record: FlowRecord }, Done>({
       says={says}
     />
   );
+}
+
+/** The record's next step as a press the page draws itself, apart from the row of moves (the driver's foot): the
+ * move, over the version read, none where the person may not press it or the record has none. What the press was
+ * refused with is `says`, which stays drawn when the move is gone. */
+export function useNextAct<Doc extends { record: FlowRecord; v: string }, Done>(
+  page: PageProps,
+  kind: 'order' | 'request',
+  doc: Doc | null | undefined,
+  move: Moving<Doc, Done>,
+  onDone: (saved: Done) => void,
+  onTheirs: (current: Doc) => void,
+) {
+  const { t, i18n } = useTranslation();
+  const flow = useFlow(page);
+  const stateWord = useStateWord();
+  const presses = usePresses(page);
+  const save = useSave<Doc>(presses.page);
+  // the version the last press was made over: what it left is said until a later act saves another
+  const [over, setOver] = useState<string>();
+  const moves = doc ? presses.moves(kind, doc.record, i18n.language as Language) : [];
+  const ahead = doc ? nextMoveFor(flow, kind, doc.record, moves) : undefined;
+  const next = ahead && buttonOf(ahead, t, stateWord);
+  return {
+    next,
+    busy: save.busy,
+    press: () => {
+      setOver(doc!.v);
+      void save.run(() => move(next!.key)).then((done) => done && onDone(done.doc));
+    },
+    says: over === doc?.v && <MoveSays page={page} save={save} onTheirs={onTheirs} />,
+  };
 }
 
 /** The step before, for the page's "⋯" menu: an act that takes the record back to it at once, over the version

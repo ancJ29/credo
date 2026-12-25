@@ -1,3 +1,4 @@
+import { DEFAULT_LINE } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY, DEMO_WALK_PROOF } from '@credo/shared/demo';
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -25,7 +26,9 @@ describe('the photo and its buttons on one screen', () => {
     atWidth('phone');
     openApp(`/my-deliveries/${waiting.id}`, { as: 'EMP-0005' });
     const bar = await screen.findByTestId('bottom-bar');
-    expect(within(bar).getByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
+    // the start is at the foot while it is not taken, the way to the photo in the page
+    await within(bar).findByRole('button', { name: DEFAULT_LINE.left!.note.act!.en });
+    expect(screen.getByRole('button', { name: words.myDeliveries.deliver })).toBeTruthy();
     await userEvent.upload(await screen.findByLabelText(words.myDeliveries.photoField), picture());
 
     const image = await screen.findByRole('img', { name: words.myDeliveries.photoAlt });

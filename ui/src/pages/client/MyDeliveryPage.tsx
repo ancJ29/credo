@@ -9,7 +9,7 @@ import {
   PROOF_MAX,
   toCollectOf,
 } from '@credo/shared';
-import { Radio, Stack } from '@mantine/core';
+import { Group, Radio, Stack } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconArrowLeft,
@@ -27,7 +27,7 @@ import { Link, useParams } from 'react-router';
 import { Text } from '@mantine/core';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
-import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
+import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
 import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { dayOf, minuteOf, shortDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
@@ -42,7 +42,8 @@ import { numberOf, useCollectWords } from '../../number';
 import type { PageProps } from '../../page';
 import { useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
-import { ICON_SIZES, TYPE, WIDTHS } from '../../design-system/tokens';
+import { flowIconNode, ICON_SIZES, TYPE, WIDTHS } from '../../design-system/tokens';
+import { ActionButton } from '../../components/atoms/ActionButton';
 import { BarPress } from '../../components/atoms/BarPress';
 import { OpenPress } from '../../components/atoms/OpenPress';
 import { StatusBadge } from '../../components/atoms/StatusBadge';
@@ -166,6 +167,20 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     (current) =>
       putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
   );
+  // the step the driver takes before the report, where the company's line has one and this reader may press it
+  const start = useNextAct(
+    page,
+    'request',
+    doc,
+    (status) => api.moveDeliveryStatus(id, { version: doc!.v, status }),
+    (saved) => putDelivery(client, saved),
+    (current) =>
+      putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+  );
+  // It is the foot's press until it is taken, the photo then standing where it was; a photo held or
+  // "Không giao được" open keeps the foot's own press.
+  const startAtFoot =
+    start.next !== undefined && request?.state === 'waiting' && !reasonsOpen && photos.length === 0;
   const menu: MenuAct[] = [
     {
       label: t('orders.menuCopy'),
@@ -345,21 +360,37 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     <Text>{request.note}</Text>
                   </Stack>
                 )}
-                <DeliveryMoves
-                  key={`moves:${doc!.v}`}
-                  page={page}
-                  doc={doc!}
-                  busy={stepBack.busy}
-                  below={stepBack.says}
-                  onDone={(saved) => putDelivery(client, saved)}
-                  onTheirs={(current) =>
-                    putDoc(
-                      client,
-                      dayCopy('deliveries', madeOn(current.record.id) as string),
-                      current,
-                    )
-                  }
-                />
+                {startAtFoot ? (
+                  <>
+                    <Group>
+                      <ActionButton
+                        meaning="other"
+                        icon={<IconCamera size={ICON_SIZES.button} />}
+                        onClick={takePicture}
+                      >
+                        {t('myDeliveries.deliver')}
+                      </ActionButton>
+                    </Group>
+                    {stepBack.says}
+                  </>
+                ) : (
+                  <DeliveryMoves
+                    key={`moves:${doc!.v}`}
+                    page={page}
+                    doc={doc!}
+                    busy={stepBack.busy}
+                    below={stepBack.says}
+                    onDone={(saved) => putDelivery(client, saved)}
+                    onTheirs={(current) =>
+                      putDoc(
+                        client,
+                        dayCopy('deliveries', madeOn(current.record.id) as string),
+                        current,
+                      )
+                    }
+                  />
+                )}
+                {start.says}
               </>
             )}
             {request.state === 'waiting' && (
@@ -438,6 +469,19 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   onClick={() => void fail(doc!.v, reason)}
                 >
                   {t('myDeliveries.failMain')}
+                </BarPress>
+              </>
+            ) : startAtFoot ? (
+              <>
+                {back}
+                <BarPress
+                  tone={start.next!.colour === undefined ? 'main' : 'success'}
+                  stepColour={start.next!.colour}
+                  icon={start.next!.icon && flowIconNode(start.next!.icon, ICON_SIZES.bar)}
+                  disabled={start.busy || stepBack.busy}
+                  onClick={start.press}
+                >
+                  {start.next!.word}
                 </BarPress>
               </>
             ) : photos.length === 0 ? (

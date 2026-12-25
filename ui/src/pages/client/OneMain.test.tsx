@@ -1,4 +1,4 @@
-import { addDays, type OrderDoc } from '@credo/shared';
+import { DEFAULT_LINE, addDays, type OrderDoc } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -169,7 +169,7 @@ describe('one filled button a page: the order’s notices and day move', () => {
     });
   });
 
-  it('the driver’s page draws "Đã hiểu" plain above the one filled photo press', async () => {
+  it('the driver’s page draws "Đã hiểu" plain above the one filled press, the start', async () => {
     openApp(`/my-deliveries/${mine.id}`, {
       as: TUNG,
       language: 'vi',
@@ -186,10 +186,12 @@ describe('one filled button a page: the order’s notices and day move', () => {
         }),
     });
     await screen.findByText(/^Đơn vừa được sửa lúc/);
-    // the driver's page draws its presses in its bottom bar, whose filled one is the tone "main" (not the shared data-meaning)
+    // the driver's page draws its presses in its bottom bar, whose filled ones are told by their tone (not the shared data-meaning)
     expect(
-      [...document.querySelectorAll('[data-tone="main"]')].map((one) => one.textContent),
-    ).toEqual([words.myDeliveries.deliver]);
+      [...document.querySelectorAll('[data-tone="main"], [data-tone="success"]')].map(
+        (one) => one.textContent,
+      ),
+    ).toEqual([DEFAULT_LINE.left!.note.act!.vi]);
     expect(filled()).toEqual([]);
     expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
   });
