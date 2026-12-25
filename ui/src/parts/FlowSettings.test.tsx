@@ -443,6 +443,34 @@ describe('Settings › the shop’s own steps', () => {
     expect(api.saveFlowSetup).not.toHaveBeenCalled();
   });
 
+  it('refuses a name the orders already read at a delivery step, for any step but that one', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+    const said = (name: string) => words.flow.sheet.sameName.replace('{{name}}', name);
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'shipped');
+    await save();
+    expect(within(sheet()).getByText(said('shipped'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+    // typed as the order's own name at another delivery step
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.type(box(words.flow.sheet.orderName, 'English'), 'Delivered');
+    await save();
+    expect(within(sheet()).getByText(said('Delivered'))).toBeTruthy();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    await closed();
+    // the step's own name at its own delivery step is no second one
+    await user.click(screen.getByRole('button', { name: editOf('Shipped') }));
+    await retype(box(words.flow.sheet.name, 'English'), 'Sent');
+    await retype(box(words.flow.sheet.orderName, 'English'), 'Sent');
+    await save();
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+  });
+
   it('opens and saves a line already stored with a name said twice', async () => {
     const twin = { word: { vi: 'Đã gói', en: 'Packed' } };
     const line: Line = {

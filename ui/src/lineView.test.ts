@@ -189,6 +189,14 @@ describe('the delivery’s sheet', () => {
     expect(next.given!.note).toMatchObject({ word: both('Chờ xe'), act: both('Giao') });
   });
 
+  it('keeps the step somebody has just switched the leaving on with', () => {
+    const theirs = {
+      ...SPORTSWEAR,
+      left: { note: { word: both('x'), act: both('y') } },
+    };
+    expect(change(theirs, 'waiting', { records: true }).left).toEqual(theirs.left);
+  });
+
   it('records the leaving again with credo’s words', () => {
     const { left: _left, ...rest } = SPORTSWEAR;
     expect(change(rest, 'waiting', { records: true }).left).toEqual(DEFAULT_LINE.left);

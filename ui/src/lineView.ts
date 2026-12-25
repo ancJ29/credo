@@ -119,7 +119,10 @@ export function withStep(
   const named =
     orderWord === undefined ? changedLine : ordered(changedLine, row, orderWord, wordOf);
   if (records === false) return notRecorded(named);
-  return records === true ? { ...named, left: structuredClone(DEFAULT_LINE.left) } : named;
+  // switched on over somebody who just did so, their step stays
+  return records === true && !named.left
+    ? { ...named, left: structuredClone(DEFAULT_LINE.left) }
+    : named;
 }
 
 /** Credo's own name of an order's end, in both languages. */

@@ -134,7 +134,7 @@ export function useStepEditor({
   const buttonOf = (row: StepRow): Words =>
     actOfRow(doc!.line, row) ?? { vi: hintOf(row, 'vi'), en: hintOf(row, 'en') };
   /**
-   * Why a change may not be saved: a name another of the order's steps bears, or a button another step on the
+   * Why a change may not be saved: a name the order already reads at another step, its own or a delivery one, or a button another step on the
    * same record draws. Only what is typed now is judged, so a line stored so still opens and saves. `row` none:
    * a new step.
    */
@@ -150,7 +150,13 @@ export function useStepEditor({
       );
     const rows = lineRows(line);
     const others = (of: StepRow[]) => of.filter(({ key }) => key !== row?.key);
-    const order = others(rows.order);
+    // what the order reads at every other step: its own steps', and the names it takes at the delivery's
+    const read = [
+      ...others(rows.order).map(({ kind, key }) => wordOf(kind, key)),
+      ...others(rows.request).flatMap(({ order }) =>
+        order === undefined ? [] : [wordOf('order', order)],
+      ),
+    ];
     // the names the change gives the order: a step's own, or the order's at a delivery step
     const together =
       row?.order !== undefined && sameValue(wordOf('order', row.order), wordOf('request', row.key));
@@ -162,9 +168,7 @@ export function useStepEditor({
         ? [{ typed: orderWord, was: row!.order ? wordOf('order', row!.order) : undefined }]
         : []),
     ];
-    const name = names.find(({ typed, was }) =>
-      order.some(({ kind, key }) => same(typed, wordOf(kind, key), was)),
-    );
+    const name = names.find(({ typed, was }) => read.some((word) => same(typed, word, was)));
     if (name)
       return t('flow.sheet.sameName', { name: name.typed[i18n.language as Language].trim() });
     if (!act) return undefined;
