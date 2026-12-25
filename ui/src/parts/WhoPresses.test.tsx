@@ -192,6 +192,32 @@ describe('Who may press, on the statuses page', () => {
     ]);
   });
 
+  it('counts nobody blocked on a driver’s own press who may deliver and nothing more, on the page or its sheet', async () => {
+    atWidth('wide');
+    open({
+      override: (spied, original, device) => {
+        limited({ 'request/left': list({ departments: [GIAO.id] }) })(spied, original, device);
+        changeCopy(spied, original, ({ setup, people }) => ({
+          setup,
+          people: people.map((doc) => ({
+            ...doc,
+            employee: {
+              ...doc.employee,
+              permissions: { 'deliveries.canView': false, 'deliveries.canDeliver': true },
+            },
+          })),
+        }));
+      },
+    });
+    const inGiao = working.filter((one) => one.department?.id === GIAO.id).length;
+
+    const [line] = await lines(GIAO.name);
+
+    expect(screen.queryByText(who.blockedNotes.replace('{{count}}', String(inGiao)))).toBeNull();
+    await user.click(line);
+    expect(within(await sheet()).queryByText(who.noNotes)).toBeNull();
+  });
+
   it('has the give’s list on the given step where the company named one, else on the note’s first step', async () => {
     atWidth('wide');
     const { api } = open({

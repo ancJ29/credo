@@ -1,4 +1,4 @@
-import { type PressList, type Presses } from '@credo/shared';
+import { DEFAULT_LINE, type PressList, type Presses } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -49,6 +49,29 @@ describe('one place, never two: a person and a department where a step is limite
     expect(screen.getByRole('link', { name: who.setAt }).getAttribute('href')).toBe(
       '/settings/flow',
     );
+  });
+
+  it('says a driver’s own step for a person who may deliver and nothing more', async () => {
+    atWidth('wide');
+    openApp(`/staff/${inKho.id}`, {
+      language: 'vi',
+      override: (spied, original, device) => {
+        limited({ 'request/left': list({ people: [inKho.id] }) })(spied, original, device);
+        changeCopy(spied, original, ({ setup, people }) => ({
+          setup,
+          people: people.map((doc) => ({
+            ...doc,
+            employee: {
+              ...doc.employee,
+              permissions: { 'deliveries.canView': false, 'deliveries.canDeliver': true },
+            },
+          })),
+        }));
+      },
+    });
+    await rights();
+
+    expect(await screen.findByText(stepsLine(DEFAULT_LINE.left!.note.act!.vi))).toBeTruthy();
   });
 
   it('says a dash for a person no list names', async () => {
