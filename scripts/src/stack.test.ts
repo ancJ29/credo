@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SoftwareAuthenticator } from '@credo/bff/tests/authenticator';
+import { signUrl } from '@credo/bff/photo-store';
 import {
   AUTH_HEADER,
   DEVICE_HEADER,
@@ -30,6 +31,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { commandOf, runStack } from './cli';
 import { LOCAL_ROOT_PASSWORD } from './local-companies';
 import { BFF_ENV_KEYS } from '@credo/bff/env';
+import type { PhotoSink } from './running/photo-store';
 import { freePort, freePorts } from './running/processes';
 import {
   type Artifacts,
@@ -976,6 +978,48 @@ describe('a stack that is started and stopped on its own', () => {
         const signedIn = await signIn(again.url, again.rootName, first.rootPassword);
         expect(signedIn.status).toBe(200);
         expect(await signedIn.json()).toMatchObject({ user: { root: true } });
+      } finally {
+        await again.stop();
+      }
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it('the local copy started again on its data still gives the pictures kept before the stop', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'credo-stack-photos-'));
+    const [cStorage, front, bff] = await freePorts(3);
+    const options = { dataDir, ports: { cStorage, front, bff }, localCopy: true };
+    /** A picture's signed address on the stand-in of one start: each start holds a key of its own. */
+    const addressOn = ({ photos: { store } }: { photos: PhotoSink }) =>
+      signUrl({
+        method: 'GET',
+        url: `${store.url}/kept.jpg`,
+        accessKeyId: store.keyId,
+        secretAccessKey: store.keySecret,
+        region: 'auto',
+        now: new Date(),
+        expiresSeconds: 60,
+      });
+    try {
+      const first = await startStack(artifacts, options);
+      first.photos.keep(addressOn(first), Buffer.from('a picture'), 'image/jpeg');
+      await first.stop();
+      const again = await startStack(artifacts, {
+        ...options,
+        resume: {
+          internalAccessKey: first.facts.cStorage.internalAccessKey,
+          superAdminKey: first.facts.cStorage.superAdminKey,
+          service: first.facts.service,
+          auditKey: first.facts.audit.key,
+          demo: { operatorLink: first.operatorLink, operatorPasskey: first.operatorPasskey },
+        },
+      });
+      try {
+        const read = await fetch(addressOn(again));
+        expect([read.status, await read.text()]).toEqual([200, 'a picture']);
+        // the local copy holds no demo company, so a start on its data has no root's password to give
+        expect(again.rootPassword).toBe('');
       } finally {
         await again.stop();
       }
