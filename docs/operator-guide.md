@@ -280,9 +280,10 @@ records a payment) or `hardware` (Vật tư Kim khí Tân Phát, a hardware shop
 hàng, the positions Quản lý and Nhân viên, stocked products with a first "Nhập hàng" each and a delivery fee, prices on; its
 steps "Chờ kho" and "Đã soạn hàng" hold an order's goods and "Đang giao" takes them out, Kế toán records the payments and closes
 the drivers' days) or `sportswear` (a wholesale sportswear shop on its first day: products by the piece, the set and the pair with
-their sizes and colours, no prices, no stock counted; the departments Chủ cửa hàng (every right but delivering), Nhân viên and
-Giao hàng with five people, two on the staff and three drivers, the company's owner put in the first where they stand in none;
-eight customers, four of them out of the city with a nhà xe in their address book; no steps yet; run it with
+their sizes and colours, no prices, no stock counted; the departments Chủ cửa hàng (every right but delivering), Nhân viên (orders and
+delivery notes alone, so their menu holds those two pages) and Giao hàng with five people, two on the staff and three drivers,
+the company's owner put in the first where they stand in none; eight customers, four of them out of the city with a nhà xe in
+their address book, every address with a map link; no steps yet; run it with
 `--areas settings,staff,customers,products`). How many people, customers and products each holds is its entry's. A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products, stock and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 6 tick a line,
@@ -297,6 +298,12 @@ department the kind names for them, where they stand in none; the kind's own fie
 The kind's starting stock is one "Nhập hàng" for each stocked product that holds no figures yet (never a count; a product holding figures, or whose stock is not kept, is left). Each person added gets a password the app makes, which the seed shows nowhere: give one from their page. On a copy on your
 own machine alone (`http://localhost`), `--same-password` gives each person the run adds the root's password as you typed it,
 so that you can sign in as each by their code; anywhere else it stops the run with exit 2 before any call.
+There alone too, `--refresh` brings what the company already holds under the kind's own names to the entry: a department's
+rights, and a customer's and a product's name, unit and own values, found by code. It writes over what a person changed on
+those same records, and prints one `changed ...` line for each, naming what; an address the person added to a customer stays,
+as does every record the kind does not name. People, settings and steps are not refreshed, and nothing is removed; with
+`--check` it prints `would change ...` and writes nothing. A code of your own that the kind also uses (`KH-001`) is read as
+the kind's, so look at the `--check` lines first.
 Orders, deliveries and day closes stay empty (the company's own people make orders). Whatever a person changed stays, said in one line. A second
 run adds nothing, and the session is signed out at the end, Ctrl-C included. `--check` signs in, says what it would add (`would add
 ...`, `would set ...`) and adds nothing; a code held by a person who left it cannot see. You will see `signed in as the root of` the code, one line for

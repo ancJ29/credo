@@ -2158,6 +2158,21 @@ const SPORTSWEAR_CHU: PermissionLayer = Object.fromEntries(
   PERMISSIONS.filter((right) => right !== 'deliveries.canDeliver').map((right) => [right, true]),
 );
 
+/** The sportswear shop's staff see orders and delivery notes alone, and do their part of them; a price, where the shop has one. */
+const SPORTSWEAR_NHAN_VIEN: PermissionLayer = {
+  'orders.canView': true,
+  'orders.canCreate': true,
+  'orders.canEdit': true,
+  'orders.canDelete': true,
+  'deliveries.canView': true,
+  'deliveries.canEdit': true,
+  'deliveries.canDelete': true,
+  'prices.canView': true,
+};
+
+/** The map link of every address of the sportswear shop, its customers' and their nhà xe's. */
+const SPORTSWEAR_MAP = 'https://maps.app.goo.gl/GwqtFBjJw6jmtRHLA';
+
 /** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
  * (four with a nhà xe) and its products without prices, in credo's own colour; no steps of its own yet. */
 const SPORTSWEAR: DemoKind = {
@@ -2169,7 +2184,7 @@ const SPORTSWEAR: DemoKind = {
     base: NO_COMMON,
     departments: [
       { name: 'Chủ cửa hàng', permissions: SPORTSWEAR_CHU, extra: {} },
-      { name: 'Nhân viên', permissions: CLOTH_NHAN_VIEN, extra: {} },
+      { name: 'Nhân viên', permissions: SPORTSWEAR_NHAN_VIEN, extra: {} },
       { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
     ],
     positions: [],
@@ -2188,22 +2203,38 @@ const SPORTSWEAR: DemoKind = {
       {
         code: 'KH-001',
         name: 'Shop Thể Thao Minh Quân',
-        extra: { phone: '0908500001', address: '128 Lê Văn Sỹ, Phú Nhuận, TP. Hồ Chí Minh' },
+        extra: {
+          phone: '0908500001',
+          address: '128 Lê Văn Sỹ, Phú Nhuận, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
       },
       {
         code: 'KH-002',
         name: 'Thể Thao Gia Huy',
-        extra: { phone: '0908500002', address: '56 Quang Trung, Gò Vấp, TP. Hồ Chí Minh' },
+        extra: {
+          phone: '0908500002',
+          address: '56 Quang Trung, Gò Vấp, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
       },
       {
         code: 'KH-003',
         name: 'Shop Đồ Tập Hương Giang',
-        extra: { phone: '0908500003', address: '214 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh' },
+        extra: {
+          phone: '0908500003',
+          address: '214 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
       },
       {
         code: 'KH-004',
         name: 'Thể Thao Tân Tiến',
-        extra: { phone: '0908500004', address: '89 Võ Văn Ngân, Thủ Đức, TP. Hồ Chí Minh' },
+        extra: {
+          phone: '0908500004',
+          address: '89 Võ Văn Ngân, Thủ Đức, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
       },
       {
         code: 'KH-005',
@@ -2211,7 +2242,13 @@ const SPORTSWEAR: DemoKind = {
         extra: {
           phone: '0908500005',
           address: '37 Trần Hưng Đạo, Ninh Kiều, Cần Thơ',
-          addresses: [nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân')],
+          mapUrl: SPORTSWEAR_MAP,
+          addresses: [
+            {
+              ...nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
+          ],
         },
       },
       {
@@ -2220,7 +2257,13 @@ const SPORTSWEAR: DemoKind = {
         extra: {
           phone: '0908500006',
           address: '142 Lê Lợi, Vũng Tàu',
-          addresses: [nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh')],
+          mapUrl: SPORTSWEAR_MAP,
+          addresses: [
+            {
+              ...nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
+          ],
         },
       },
       {
@@ -2229,7 +2272,13 @@ const SPORTSWEAR: DemoKind = {
         extra: {
           phone: '0908500007',
           address: '65 Phan Chu Trinh, Đà Lạt, Lâm Đồng',
-          addresses: [nhaXe(3, 'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh')],
+          mapUrl: SPORTSWEAR_MAP,
+          addresses: [
+            {
+              ...nhaXe(3, 'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
+          ],
         },
       },
       {
@@ -2238,8 +2287,12 @@ const SPORTSWEAR: DemoKind = {
         extra: {
           phone: '0908500008',
           address: '210 Hùng Vương, Mỹ Tho, Tiền Giang',
+          mapUrl: SPORTSWEAR_MAP,
           addresses: [
-            nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+            {
+              ...nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
           ],
         },
       },
