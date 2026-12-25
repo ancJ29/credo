@@ -9,6 +9,7 @@ import { saveClientFlowRequestSchema } from './flow-setting';
 import {
   addCustomerRequestSchema,
   addProductRequestSchema,
+  customerPlaces,
   deliveryPlaceSchema,
   mapUrlIsValid,
 } from './lists';
@@ -587,7 +588,17 @@ describe('the kinds of company a seed fills', () => {
       expect(PERMISSIONS.filter((right) => boss[right] !== true)).toEqual([
         'deliveries.canDeliver',
       ]);
-      expect(clerk).toEqual(DEMO_KINDS[1].staff.departments[0].permissions);
+      // the staff see orders and delivery notes alone
+      expect(PERMISSIONS.filter((right) => clerk[right] === true)).toEqual([
+        'orders.canView',
+        'orders.canCreate',
+        'orders.canEdit',
+        'orders.canDelete',
+        'deliveries.canView',
+        'deliveries.canEdit',
+        'deliveries.canDelete',
+        'prices.canView',
+      ]);
       expect(driver).toEqual({ 'deliveries.canDeliver': true });
     });
 
@@ -612,6 +623,12 @@ describe('the kinds of company a seed fills', () => {
       for (const { code, extra } of records) {
         expect(extra.phone, code).toBe(`090850000${code.slice(-1)}`);
         expect(extra.address, code).toEqual(expect.stringContaining(', '));
+        const places = customerPlaces({ extra });
+        expect(places.length, code).toBe(code > 'KH-004' ? 2 : 1);
+        for (const place of places) {
+          expect(place.mapUrl, code).toBe('https://maps.app.goo.gl/GwqtFBjJw6jmtRHLA');
+          expect(mapUrlIsValid(place.mapUrl!), code).toBe(true);
+        }
       }
       expect(
         records.flatMap((one) =>

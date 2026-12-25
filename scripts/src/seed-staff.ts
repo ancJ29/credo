@@ -66,7 +66,8 @@ const isStartingLayer = (base: Record<string, boolean | undefined>) => {
  * missing by name, a person missing by code (a code the app says is taken, by a person who left, counts as held), and only where
  * the company's people are the kind's own: a company holding a person the kind does not name, its owner apart, keeps its own,
  * and none of the kind's are added (one line says so). Where the kind names the owner's department and the owner stands in
- * none, the owner is put in it. With `samePassword` each person this run adds gets that password (the root's own, typed). A person is sent
+ * none, the owner is put in it. With `refresh` a department held under the kind's name is given the kind's rights, its people
+ * never changed. With `samePassword` each person this run adds gets that password (the root's own, typed). A person is sent
  * with the fields the company has; what is left out is said in one line a kind. Nothing is changed
  * or removed and a second run adds nothing. With `check` it reads and says what it would add
  * (`would add ...`) and makes no call that writes; a code the app holds for a person who left it
@@ -81,6 +82,7 @@ export async function seedStaff({
   tally,
   kind,
   samePassword,
+  refresh,
 }: SeedCtx): Promise<void> {
   // The setup: units missing by name are added; every stored one is sent back as read.
   const stored = read(
@@ -103,12 +105,22 @@ export async function seedStaff({
     out('setup: the common rights (Quyền chung) were changed by the company; left as they are');
   }
   const setupAdds = newDepartments.length + newPositions.length + (emptied ? 1 : 0);
-  if (setupAdds === 0) {
+  // with `refresh`, a department the company holds under the kind's name is given the kind's rights
+  const rights = new Map(
+    (refresh ? kind.staff.departments : []).flatMap((wanted) => {
+      const held = setup.departments.find((one) => one.name.trim() === wanted.name);
+      return held && !sameLayer(held.permissions, wanted.permissions)
+        ? [[held.id, wanted] as const]
+        : [];
+    }),
+  );
+  if (setupAdds + rights.size === 0) {
     out('setup: nothing to add');
   } else if (check) {
     if (emptied) out('would set the common rights (Quyền chung) to the kind’s');
     for (const unit of newDepartments) out(`would add the department ${unit.name}`);
     for (const unit of newPositions) out(`would add the position ${unit.name}`);
+    for (const { name } of rights.values()) out(`would change the department ${name}: rights`);
   } else {
     const unit = ({ name, permissions, extra }: DemoUnit) => ({ name, permissions, extra });
     const saved = read(
@@ -117,7 +129,13 @@ export async function seedStaff({
         setup: {
           ...setup,
           ...(emptied ? { base: kind.staff.base } : {}),
-          departments: [...setup.departments.map(keep), ...newDepartments.map(unit)],
+          departments: [
+            ...setup.departments.map((held) => ({
+              ...keep(held),
+              ...(rights.has(held.id) ? { permissions: rights.get(held.id)!.permissions } : {}),
+            })),
+            ...newDepartments.map(unit),
+          ],
           positions: [...setup.positions.map(keep), ...newPositions.map(unit)],
         },
         version: stored.version,
@@ -131,6 +149,7 @@ export async function seedStaff({
       );
     for (const unit of newDepartments) out(`setup: added the department ${unit.name}`);
     for (const unit of newPositions) out(`setup: added the position ${unit.name}`);
+    for (const { name } of rights.values()) out(`changed the department ${name}: rights`);
   }
 
   // The people: a person is held when the code is; a company with a person the kind does not name keeps its own.

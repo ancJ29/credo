@@ -27,7 +27,7 @@ const MAP = 'https://maps.app.goo.gl/abc';
 
 const office = person(LAN);
 const rights = office.permissions;
-// the office may read the customers, whose book of addresses the window offers
+// the office may see the customers' page too
 beforeEach(() => {
   hideByWidthNow();
   office.permissions = { ...rights, 'customers.canView': true };
@@ -38,7 +38,12 @@ afterEach(() => {
 
 /** The draft's customer as the order holds it and as the customers' list holds it now, each with these addresses. */
 const knowing =
-  (own: string, book: { id: string; address: string; mapUrl?: string }[], ownMap = '') =>
+  (
+    own: string,
+    book: { id: string; address: string; mapUrl?: string }[],
+    ownMap = '',
+    state?: 'confirmed',
+  ) =>
   (spied: Spied, original: Api) => {
     changeOrders(spied, original, (doc: OrderDoc) => {
       if (isWalkIn(doc.record.customer)) return doc;
@@ -47,6 +52,7 @@ const knowing =
         ...doc,
         record: {
           ...doc.record,
+          ...(state && doc.record.id === draft.id ? { state } : {}),
           customer: {
             ...doc.record.customer,
             extra: {
@@ -110,6 +116,24 @@ const give = () =>
   });
 
 describe('the give window’s address', () => {
+  it('offers the addresses the customer has saved to whoever may give, without the right to see customers', async () => {
+    office.permissions = { ...rights, 'customers.canView': false };
+    atWidth('wide');
+    // a confirmed order's page draws no form, so nothing but the window reads the customers
+    openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      bareFlow: true,
+      override: knowing(OWN, [{ id: newId(), address: SECOND }], '', 'confirmed'),
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(
+      await dialog.findByRole('radio', { name: (name) => name.startsWith(SECOND) }),
+    ).toBeTruthy();
+  });
+
   it('with none known, the boxes are there at once, and what is typed goes with the give', async () => {
     const { drawn, dialog } = await opened(knowing('', []));
 
