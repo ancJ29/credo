@@ -154,6 +154,11 @@ describe('the shop’s own steps', () => {
     }
   });
 
+  it('holds goods from the confirm where the step they were held from is taken off', () => {
+    const held: Line = { ...HARDWARE, stock: { hold: 'prepared', out: 'delivered' } };
+    expect(withoutStep(held, 'prepared').stock).toEqual({ hold: 'confirmed', out: 'delivered' });
+  });
+
   it('gives a new step a key nothing has had', () => {
     const made = ['a', 'b', 'c'];
     expect(newStepKey(new Set(['step-a', 'step-b']), () => made.shift()!)).toBe('step-c');

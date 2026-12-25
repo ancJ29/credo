@@ -5,6 +5,7 @@ import {
   flowOfLine,
   type Language,
   type Line,
+  LINE_STEPS_MAX,
   statusColour,
   statusIcon,
   statusWord,
@@ -184,6 +185,9 @@ export function FlowPath({
           return one(row, exit ? null : from + at, exit || at === rows[kind].length - 1);
         })}
       </ol>
+      {kind === 'order' && onEdit && !onAdd && line.steps.length >= LINE_STEPS_MAX && (
+        <Text {...TYPE.caption}>{t('flow.sheet.full', { count: LINE_STEPS_MAX })}</Text>
+      )}
       {kind === 'order' && onAdd && (
         <Group>
           <ActionButton

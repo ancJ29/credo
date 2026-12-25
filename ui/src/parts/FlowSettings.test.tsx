@@ -348,6 +348,118 @@ describe('Settings › the shop’s own steps', () => {
     expect(saved(api)).not.toHaveProperty('left');
   });
 
+  it('says a step someone else took away is gone, saving nothing under its key’s name', async () => {
+    const { left: _left, ...without } = DEFAULT_LINE;
+    const theirs = { line: without, version: 'v2' };
+    const { api } = openApp(PATH, {
+      override: (spied) =>
+        spied.saveFlowSetup.mockResolvedValue({ kind: 'conflict', current: theirs }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Shipped') }));
+    await retype(box(words.flow.sheet.name, 'English'), 'Sent');
+    await save();
+
+    expect(await within(sheet()).findByText(words.flow.sheet.gone)).toBeTruthy();
+    expect(within(sheet()).queryByRole('button', { name: words.parts.save })).toBeNull();
+    await user.click(within(sheet()).getAllByRole('button', { name: words.parts.close }).at(-1)!);
+    await closed();
+    expect(api.saveFlowSetup).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the step goods are held from where the shop keeps no stock, the goods then held from the confirm', async () => {
+    const line: Line = {
+      steps: [{ key: 'packed', word: { vi: 'Đã gói', en: 'Packed' } }],
+      stock: { hold: 'packed', out: 'delivered' },
+    };
+    const { api } = openApp(PATH, {
+      stock: 'off',
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    await user.click(screen.getByRole('button', { name: editOf('Packed') }));
+    await user.click(inSheet(words.flow.sheet.remove));
+    await user.click(inSheet(words.flow.sheet.remove));
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+    expect(saved(api)).toEqual({ steps: [], stock: { hold: 'confirmed', out: 'delivered' } });
+  });
+
+  it('refuses a name or a button another step of the order bears, saying which, and saves nothing', async () => {
+    const { api } = openApp(PATH);
+    await ready();
+    const said = (which: string, name: string) => which.replace('{{name}}', name);
+
+    await user.click(screen.getByRole('button', { name: words.flow.sheet.add }));
+    await user.type(box(words.flow.sheet.name, 'English'), 'in stock ');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameName, 'in stock'))).toBeTruthy();
+    await retype(box(words.flow.sheet.name, 'English'), 'Packed');
+    await user.type(box(words.flow.sheet.button, 'English'), 'Confirm');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameAct, 'Confirm'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+
+    // the order's own name at a delivery step, and a delivery button said twice
+    await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
+    await user.type(box(words.flow.sheet.orderName, 'English'), 'New');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameName, 'New'))).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await closed();
+    await user.click(screen.getByRole('button', { name: editOf('Shipped') }));
+    await retype(box(words.flow.sheet.orderName, 'English'), 'Confirmed');
+    await save();
+    expect(within(sheet()).getByText(said(words.flow.sheet.sameName, 'Confirmed'))).toBeTruthy();
+    await retype(box(words.flow.sheet.orderName, 'English'), 'Shipped');
+    await retype(box(words.flow.sheet.button, 'English'), words.flow.button.request.deliver);
+    await save();
+    expect(
+      within(sheet()).getByText(said(words.flow.sheet.sameAct, words.flow.button.request.deliver)),
+    ).toBeTruthy();
+    expect(api.saveFlowSetup).not.toHaveBeenCalled();
+  });
+
+  it('opens and saves a line already stored with a name said twice', async () => {
+    const twin = { word: { vi: 'Đã gói', en: 'Packed' } };
+    const line: Line = {
+      steps: [
+        { key: 'a', ...twin },
+        { key: 'b', ...twin },
+      ],
+    };
+    const { api } = openApp(PATH, {
+      override: (spied) => spied.getFlowSetup.mockResolvedValue({ line, version: 'v1' }),
+    });
+    await ready();
+
+    // the Vietnamese box left as stored is not judged again
+    await user.click(screen.getAllByRole('button', { name: editOf('Packed') })[0]);
+    await retype(box(words.flow.sheet.name, 'English'), 'Boxed');
+    await save();
+
+    await waitFor(() => expect(api.saveFlowSetup).toHaveBeenCalled());
+  });
+
+  it('shows faint credo’s own name for an end whose order name is emptied', async () => {
+    openApp(PATH, { ownStatuses: 'warehouse' });
+    await ready();
+
+    for (const [step, state] of [
+      ['Delivered', 'fulfilled'],
+      ['Cancelled', 'cancelled'],
+    ] as const) {
+      await user.click(screen.getByRole('button', { name: editOf(step) }));
+      const name = box(words.flow.sheet.orderName, 'English') as HTMLInputElement;
+      expect(name.placeholder).toBe(words.orders.state[state]);
+      await user.keyboard('{Escape}');
+      await closed();
+    }
+  });
+
   it('takes credo’s default again after saying what is lost', async () => {
     const { api } = openApp(PATH, { ownStatuses: 'warehouse' });
     await ready();
@@ -411,6 +523,9 @@ describe('Settings › the shop’s own steps', () => {
     });
     await ready();
     expect(screen.queryByRole('button', { name: words.flow.sheet.add })).toBeNull();
+    expect(
+      screen.getByText(words.flow.sheet.full.replace('{{count}}', String(LINE_STEPS_MAX))),
+    ).toBeTruthy();
   });
 
   it('says nothing of steps or stock it does not lose', async () => {

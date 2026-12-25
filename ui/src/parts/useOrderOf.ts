@@ -93,12 +93,10 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const choice = useSendChoice(page, doc ? orderDayOf(doc.record) : '', doc?.record.deliverOn);
   const stepsOf = doc ? `${doc.record.id}:${doc.v}` : '';
   const [stepsFor, setStepsFor] = useState(stepsOf);
-  // The version this page's own save made: the driver and the day chosen go on through it (a person added, then "save first", comes back to the same choice); a version from elsewhere forgets them.
-  const [ownSave, setOwnSave] = useState<string | null>(null);
   if (stepsFor !== stepsOf) {
     setStepsFor(stepsOf);
     steps.clear();
-    if (ownSave !== stepsOf) choice.reset();
+    choice.reset();
   }
   /** Their newer order, as the refusal carried it, is shown and the form drawn again from it. Its request may
    * have moved with it, so both are checked. */
@@ -121,7 +119,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
       {
         put: (_order, { doc: saved }) => {
           setTyped(false);
-          setOwnSave(`${saved.record.id}:${saved.v}`);
           putOrder(client, saved);
           drop();
         },

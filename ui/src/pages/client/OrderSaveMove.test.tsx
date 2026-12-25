@@ -1,3 +1,4 @@
+import { goneProduct } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -121,6 +122,31 @@ describe('a new order saved in one press, “Lưu”, and in two, “Lưu nháp�
     );
     expect(drawn.api.confirmOrder).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('heading', { level: 2, name: ordered })).toBe(title);
+  });
+
+  it('a draft’s confirm refused because a product of it was deleted says which, and the order stays a draft', async () => {
+    atWidth('wide');
+    openApp('/orders/new', {
+      as: LAN,
+      language: 'vi',
+      override: (spied) =>
+        spied.confirmOrder
+          .mockRejectedValueOnce(new ApiError(503))
+          .mockRejectedValue(
+            new ApiError(400, false, null, goneProduct(DEMO_PRODUCTS[0].id, 'VT-001')),
+          ),
+    });
+    await filled();
+    await user.click(await screen.findByRole('button', { name: words.orders.saveOrder }));
+    expect(await savedNotMoved()).toBeTruthy();
+
+    await user.click(await screen.findByRole('button', { name: 'Chốt đơn' }));
+
+    const gone = words.orders.productGone.replace('{{code}}', 'VT-001');
+    expect(await screen.findByText(new RegExp(gone))).toBeTruthy();
+    expect(
+      screen.getAllByText(words.orders.state.draft).some((one) => one.closest('[data-status]')),
+    ).toBe(true);
   });
 
   it('a new order made urgent with its switch is created with the flag, and one not made so has none', async () => {

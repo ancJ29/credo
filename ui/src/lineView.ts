@@ -123,7 +123,7 @@ export function withStep(
 }
 
 /** Credo's own name of an order's end, in both languages. */
-const stateWords = (state: 'fulfilled' | 'cancelled'): Words => ({
+export const stateWords = (state: 'fulfilled' | 'cancelled'): Words => ({
   vi: DICTIONARIES.vi.orders.state[state],
   en: DICTIONARIES.en.orders.state[state],
 });
@@ -237,8 +237,10 @@ export function movedStep(line: Line, key: string, by: -1 | 1): Line {
   return { ...line, steps };
 }
 
-/** The line without a step of its own. The one goods are held from stays (`stock.hold`). */
+/** The line without a step of its own. Where goods were held from it (a removal the page offers only while the
+ * company keeps no stock), they are then held from the confirm. */
 export const withoutStep = (line: Line, key: string): Line => ({
   ...line,
   steps: line.steps.filter((step) => step.key !== key),
+  ...(line.stock?.hold === key ? { stock: { ...line.stock, hold: 'confirmed' } } : {}),
 });

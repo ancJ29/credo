@@ -4,6 +4,7 @@ import {
   flowOfLine,
   LINE_STEPS_MAX,
   type Language,
+  LANGUAGES,
   type OrderState,
   type RequestState,
   sameValue,
@@ -15,8 +16,10 @@ import type { SaveFlowResult } from '../api';
 import { newId } from '../ids';
 import {
   actOfRow,
+  lineRows,
   movedStep,
   newStepKey,
+  stateWords,
   type StepChange,
   type StepRow,
   type Words,
@@ -26,7 +29,7 @@ import {
 } from '../lineView';
 import { useSave } from '../useSave';
 import { stepColourOf } from './FlowPath';
-import { ResetAsk, type StepDraft, StepSheet } from './StepSheet';
+import { ResetAsk, type StepDraft, StepGone, StepSheet } from './StepSheet';
 
 /** The empty words of a box. */
 const NONE: Words = { vi: '', en: '' };
@@ -47,6 +50,7 @@ export function useStepEditor({
   keys,
   listed,
   stepsListed,
+  stockKept = true,
   onSignedOut,
   onForbidden,
 }: {
@@ -62,6 +66,8 @@ export function useStepEditor({
   listed: (step: string) => string | undefined;
   /** The steps a list of who may press names, whose keys no new step takes. */
   stepsListed: string[];
+  /** False where the company keeps no stock: no step is held back from removal for the goods. */
+  stockKept?: boolean | undefined;
   onSignedOut: () => void;
   onForbidden?: () => void;
 }) {
@@ -69,6 +75,8 @@ export function useStepEditor({
   const [asked, setAsked] = useState<Asked | null>(null);
   /** Every key a step has had while the page is open: an order may still stand at it. */
   const [had, setHad] = useState<readonly string[]>([]);
+  /** Why the sheet's last press was not saved: a name or a button said twice. */
+  const [twice, setTwice] = useState<string>();
   const write = useSave<ClientFlowReply>({ onSignedOut, onForbidden }, { refusedOn400: true });
   const config = doc ? flowOfLine(doc.line) : undefined;
 
@@ -106,7 +114,10 @@ export function useStepEditor({
     const ends = row.key === 'delivered' || row.key === 'cancelled';
     return {
       value: own?.word ?? (ends ? read! : NONE),
-      hint: ends ? read! : (read ?? { vi: keeps('vi'), en: keeps('en') }),
+      // an end emptied is saved under credo's own name
+      hint: ends
+        ? stateWords(row.key === 'delivered' ? 'fulfilled' : 'cancelled')
+        : (read ?? { vi: keeps('vi'), en: keeps('en') }),
     };
   };
 
@@ -119,7 +130,57 @@ export function useStepEditor({
     ...(row.key === 'waiting' || row.key === 'left' ? { records: !!doc!.line.left } : {}),
   });
 
+  /** What a button says: the company's words, else credo's. */
+  const buttonOf = (row: StepRow): Words =>
+    actOfRow(doc!.line, row) ?? { vi: hintOf(row, 'vi'), en: hintOf(row, 'en') };
+  /**
+   * Why a change may not be saved: a name another of the order's steps bears, or a button another step on the
+   * same record draws. Only what is typed now is judged, so a line stored so still opens and saves. `row` none:
+   * a new step.
+   */
+  const saidTwice = (row: StepRow | undefined, { word, act, orderWord }: StepChange) => {
+    const { line } = doc!;
+    const plain = (word: string) => word.trim().toLocaleLowerCase();
+    // judged in the languages whose word changes: a box left alone says what was stored
+    const same = (typed: Words, other: Words, was: Words | undefined) =>
+      LANGUAGES.some(
+        (language) =>
+          (was === undefined || plain(typed[language]) !== plain(was[language])) &&
+          plain(typed[language]) === plain(other[language]),
+      );
+    const rows = lineRows(line);
+    const others = (of: StepRow[]) => of.filter(({ key }) => key !== row?.key);
+    const order = others(rows.order);
+    // the names the change gives the order: a step's own, or the order's at a delivery step
+    const together =
+      row?.order !== undefined && sameValue(wordOf('order', row.order), wordOf('request', row.key));
+    const names = [
+      ...(word && (row === undefined || row.kind === 'order' || together)
+        ? [{ typed: word, was: row && wordOf(row.kind, row.key) }]
+        : []),
+      ...(orderWord
+        ? [{ typed: orderWord, was: row!.order ? wordOf('order', row!.order) : undefined }]
+        : []),
+    ];
+    const name = names.find(({ typed, was }) =>
+      order.some(({ kind, key }) => same(typed, wordOf(kind, key), was)),
+    );
+    if (name)
+      return t('flow.sheet.sameName', { name: name.typed[i18n.language as Language].trim() });
+    if (!act) return undefined;
+    // the order draws its own buttons, the give's and the cancel's; a note its other two
+    const onOrder = (one: StepRow) =>
+      one.kind === 'order' || one.key === 'waiting' || one.key === 'cancelled';
+    const beside = others([...rows.order, ...rows.request]).filter(
+      (one) => onOrder(one) === (row === undefined || onOrder(row)),
+    );
+    return beside.some((one) => same(act, buttonOf(one), row && buttonOf(row)))
+      ? t('flow.sheet.sameAct', { name: act[i18n.language as Language].trim() })
+      : undefined;
+  };
+
   const open = (next: Asked) => {
+    setTwice(undefined);
     write.clear();
     setAsked(next);
   };
@@ -133,6 +194,7 @@ export function useStepEditor({
   /** The whole line over the version read; the sheet closes once it is kept, unless `stays`. */
   const store = async (line: ClientFlowReply['line'], stays = false) => {
     const { version } = doc!;
+    setTwice(undefined);
     setHad((was) => [...was, ...doc!.line.steps.map(({ key }) => key)]);
     const done = await write.run(
       () => save({ line, version }),
@@ -145,15 +207,16 @@ export function useStepEditor({
   };
   const close = () => setAsked(null);
   const problem =
-    write.outcome === null
+    twice ??
+    (write.outcome === null
       ? undefined
-      : t(write.outcome.kind === 'conflict' ? 'setup.conflict' : 'setup.saveFailed');
+      : t(write.outcome.kind === 'conflict' ? 'setup.conflict' : 'setup.saveFailed'));
   const sheetProps = { languages, keys, busy: write.busy, problem, onClose: close };
 
   /** "Xóa bước" of an own step: where its orders will show, and whose list goes with it. */
   const removalOf = (key: string) => {
     const { line } = doc!;
-    if (line.stock?.hold === key) return { refused: t('flow.sheet.holds') };
+    if (stockKept && line.stock?.hold === key) return { refused: t('flow.sheet.holds') };
     const who = listed(`order/${key}`);
     return {
       lines: [
@@ -185,9 +248,11 @@ export function useStepEditor({
       : [];
   };
 
-  const stepSheet = ({ row, draft }: { row: StepRow; draft: StepDraft }) => {
+  const stepSheet = ({ row: opened, draft }: { row: StepRow; draft: StepDraft }) => {
     const { line } = doc!;
-    // a step someone else took away meanwhile has no place among the others
+    // the step as the line now holds it: someone else may have changed it, or taken it away
+    const row = lineRows(line)[opened.kind].find(({ key }) => key === opened.key);
+    if (!row) return <StepGone onClose={close} />;
     const at = row.kind === 'order' ? line.steps.findIndex(({ key }) => key === row.key) : -1;
     const move = (by: -1 | 1) => () => void store(movedStep(line, row.key, by), true);
     const who = listed('request/left');
@@ -209,6 +274,8 @@ export function useStepEditor({
         onSave={(change: StepChange) => {
           // saved as it opened: nothing to write
           if (Object.keys(change).length === 0) return close();
+          const said = saidTwice(row, change);
+          if (said) return setTwice(said);
           void store(withStep(line, row, change, wordOf));
         }}
       />
@@ -221,6 +288,8 @@ export function useStepEditor({
       adding
       draft={draft}
       onSave={({ word, act, colour = draft.colour }) => {
+        const said = saidTwice(undefined, { word, act });
+        if (said) return setTwice(said);
         const taken = new Set([
           ...had,
           ...stepsListed.map((step) => step.slice(step.indexOf('/') + 1)),

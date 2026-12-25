@@ -239,6 +239,21 @@ export function StepSheet({
   );
 }
 
+/** A step's sheet whose step someone else has taken away meanwhile: said, and nothing of it is saved. */
+export function StepGone({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      opened
+      onClose={onClose}
+      title={t('flow.sheet.title')}
+      acts={{ main: { label: t('parts.close'), onClick: onClose } }}
+    >
+      <Text>{t('flow.sheet.gone')}</Text>
+    </Dialog>
+  );
+}
+
 /** "Dùng lại mặc định của Credo": what is lost is said, and only the second press saves. */
 export function ResetAsk({
   lines,

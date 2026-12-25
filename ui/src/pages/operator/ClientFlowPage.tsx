@@ -4,6 +4,7 @@ import {
   flowOfLine,
   type Language,
   type StaffSetup,
+  stockOn,
 } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { companyAddress } from '../../companyGroups';
@@ -20,6 +21,7 @@ type Doc = {
   presses: ClientPressesDoc;
   departments: StaffSetup['departments'];
   languages: Language[];
+  stockKept: boolean;
 };
 
 function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>) {
@@ -43,6 +45,7 @@ function ClientFlow({ api, client, doc, put, onSignedOut }: ClientFormProps<Doc>
     keys: true,
     listed: who.listed,
     stepsListed: Object.keys(doc.presses.presses),
+    stockKept: doc.stockKept,
     onSignedOut,
   });
   return (
@@ -89,6 +92,7 @@ export function ClientFlowPage({ api, onSignedOut }: OperatorPageProps) {
           presses,
           departments: staff.setup.departments,
           languages: settings.config.languages,
+          stockKept: stockOn(settings.config),
         };
       }}
       form={(props) => <ClientFlow {...props} />}

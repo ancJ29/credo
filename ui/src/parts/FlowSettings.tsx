@@ -29,6 +29,7 @@ export function FlowSettings(page: PageProps) {
     languages: page.languages,
     listed: who.listed,
     stepsListed: who.stepsListed,
+    stockKept: page.stockKept,
     onSignedOut: page.onSignedOut,
     onForbidden: page.onForbidden,
   });
