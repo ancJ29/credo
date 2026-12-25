@@ -279,7 +279,8 @@ address book, products without a price, its own steps "Chờ soạn hàng", "Có
 records a payment) or `hardware` (Vật tư Kim khí Tân Phát, a hardware shop: the departments Kinh doanh, Kế toán, Kho and Giao
 hàng, the positions Quản lý and Nhân viên, stocked products with a first "Nhập hàng" each and a delivery fee, prices on; its
 steps "Chờ kho" and "Đã soạn hàng" hold an order's goods and "Đang giao" takes them out, Kế toán records the payments and closes
-the drivers' days). How many people, customers and products each holds is its entry's. A
+the drivers' days) or `sportswear` (a wholesale sportswear shop on its first day: products by the piece, the set and the pair with
+their sizes and colours, no prices, no stock counted, and no staff, customers or steps yet; run it with `--areas settings,products`). How many people, customers and products each holds is its entry's. A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products, stock and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 6 tick a line,
 `a` ticks all or none, Enter goes on, `q` or Esc stops), and the line that gives the same run without the questions is printed, for

@@ -39,7 +39,7 @@ describe('seed: the arguments', () => {
       // the prompt listens on the terminal from the start: a usage error gives it back, or the command hangs
       expect(closed).toBe(1);
       expect(err).toEqual([
-        'usage: pnpm seed [--kind demo|cloth|flowers|hardware] [--areas settings,staff,customers,products,stock,flow] [--check] (without --kind or --areas it asks; --check adds nothing)',
+        'usage: pnpm seed [--kind demo|cloth|flowers|hardware|sportswear] [--areas settings,staff,customers,products,stock,flow] [--check] (without --kind or --areas it asks; --check adds nothing)',
       ]);
       expect(asked).toEqual([]);
       expect(shown).toEqual([]);
@@ -156,7 +156,7 @@ describe('seed: the question', () => {
     const a = await run(first, { kind: '' }, ['--areas', 'customers']);
     expect(a.status).toBe(0);
     expect(a.asked[0]).toBe(
-      'Which kind of company to fill (demo, cloth, flowers, hardware; Enter for demo)?',
+      'Which kind of company to fill (demo, cloth, flowers, hardware, sportswear; Enter for demo)?',
     );
     expect(a.asked).toHaveLength(3);
     expect(a.out[0]).toBe(
@@ -185,7 +185,7 @@ describe('seed: the question', () => {
     const state = app();
     const { status, err, shown, asked } = await run(state, { kind: 'shop' }, []);
     expect(status).toBe(2);
-    expect(err).toEqual(['that is not a kind: demo, cloth, flowers, hardware']);
+    expect(err).toEqual(['that is not a kind: demo, cloth, flowers, hardware, sportswear']);
     expect(asked).toHaveLength(1);
     expect(shown).toEqual([]);
     expect(state.calls).toEqual([]);

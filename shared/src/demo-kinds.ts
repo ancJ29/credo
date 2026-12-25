@@ -1,4 +1,4 @@
-import type { TenantConfig } from './config';
+import { CREDO_COLOUR, type TenantConfig } from './config';
 import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_FIELDS,
@@ -2136,8 +2136,174 @@ const HARDWARE: DemoKind = {
   ),
 };
 
+/** A product of the sportswear shop: the sizes and the colours it comes in; no price, and no stock kept. */
+const sportswearProduct = (
+  code: string,
+  name: string,
+  unit: string,
+  size: string[],
+  colour: string[],
+): DemoKind['products']['records'][number] => ({
+  code,
+  name,
+  unit,
+  stocked: false,
+  extra: { size, colour },
+});
+
+/** A wholesale sportswear shop on its first day: its products alone, without prices, in credo's own colour; no staff, customers or steps of its own yet. */
+const SPORTSWEAR: DemoKind = {
+  key: 'sportswear',
+  words:
+    'sportswear: a wholesale sportswear shop (twenty products with sizes and colours, no prices)',
+  settings: { colour: CREDO_COLOUR, prices: false },
+  staff: { base: NO_COMMON, departments: [], positions: [], people: [] },
+  customers: { fields: [], records: [] },
+  products: {
+    fields: [
+      {
+        key: 'size',
+        label: { vi: 'Size', en: 'Size' },
+        kind: 'choices',
+        options: ['S', 'M', 'L', 'XL', '2XL', '3XL', 'FreeSize'].map((size) => ({
+          value: size,
+          label: { vi: size, en: size },
+        })),
+        inList: true,
+      },
+      {
+        key: 'colour',
+        label: { vi: 'Màu', en: 'Colour' },
+        kind: 'words',
+        options: [],
+        inList: true,
+      },
+    ],
+    records: [
+      sportswearProduct(
+        'AT-01',
+        'Áo thun thể thao nam cổ tròn',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Trắng', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'AT-02',
+        'Áo thun thể thao nữ dáng ôm',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Trắng', 'Hồng'],
+      ),
+      sportswearProduct(
+        'AT-03',
+        'Áo thun chạy bộ dài tay',
+        'cái',
+        ['M', 'L', 'XL'],
+        ['Đen', 'Xám', 'Xanh dương'],
+      ),
+      sportswearProduct(
+        'AL-01',
+        'Áo ba lỗ tập gym nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám'],
+      ),
+      sportswearProduct(
+        'AL-02',
+        'Áo ba lỗ tập yoga nữ',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Đen', 'Tím', 'Xanh ngọc'],
+      ),
+      sportswearProduct(
+        'AB-01',
+        'Áo bra thể thao nữ',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Đen', 'Hồng', 'Xám'],
+      ),
+      sportswearProduct(
+        'AP-01',
+        'Áo polo thể thao nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Trắng', 'Đỏ đô'],
+      ),
+      sportswearProduct(
+        'AP-02',
+        'Áo polo thể thao nữ',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Trắng', 'Hồng', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'AK-01',
+        'Áo khoác gió hai lớp',
+        'cái',
+        ['M', 'L', 'XL', '2XL', '3XL'],
+        ['Đen', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'AK-02',
+        'Áo khoác nỉ có mũ',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám'],
+      ),
+      sportswearProduct('QS-01', 'Quần short chạy bộ', 'cái', ['M', 'L', 'XL'], ['Đen', 'Xám']),
+      sportswearProduct('QS-02', 'Quần short thể thao nữ', 'cái', ['S', 'M', 'L'], ['Đen', 'Hồng']),
+      sportswearProduct(
+        'QD-01',
+        'Quần jogger thể thao nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'QD-02',
+        'Quần dài thể thao ống suông',
+        'cái',
+        ['M', 'L', 'XL', '2XL', '3XL'],
+        ['Đen', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'QL-01',
+        'Quần legging tập gym nữ',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Xám', 'Tím'],
+      ),
+      sportswearProduct(
+        'BD-01',
+        'Bộ đồ đá banh',
+        'bộ',
+        ['S', 'M', 'L', 'XL'],
+        ['Đỏ', 'Xanh dương', 'Vàng'],
+      ),
+      sportswearProduct(
+        'BD-02',
+        'Bộ đồ cầu lông',
+        'bộ',
+        ['S', 'M', 'L', 'XL'],
+        ['Trắng', 'Đỏ', 'Xanh dương'],
+      ),
+      sportswearProduct('BD-03', 'Bộ đồ bóng chuyền', 'bộ', ['M', 'L', 'XL'], ['Đỏ', 'Xanh navy']),
+      sportswearProduct('VO-01', 'Vớ thể thao cổ cao', 'đôi', ['FreeSize'], ['Trắng', 'Đen']),
+      sportswearProduct(
+        'NO-01',
+        'Nón thể thao lưỡi trai',
+        'cái',
+        ['FreeSize'],
+        ['Đen', 'Trắng', 'Xanh navy'],
+      ),
+    ],
+    start: {},
+  },
+  flow: null,
+};
+
 /** The kinds, in the order `pnpm seed` offers them: `demo` first. A new kind is one more entry. */
-export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH, FLOWERS, HARDWARE];
+export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH, FLOWERS, HARDWARE, SPORTSWEAR];
 
 /** The kind a word names, none where it names none. */
 export const demoKindOf = (key: string): DemoKind | undefined =>

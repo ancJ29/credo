@@ -8,14 +8,14 @@ const made = (shown = ALL_SHOWN) =>
   app({ config: startingConfig('Acme', STARTING_SETTINGS), shown });
 
 describe('seed: the settings area and Đối soát', () => {
-  it('reconcile-toggle#7: turns it on for every kind in a company made with it off, says so, and a second run sets nothing', async () => {
-    for (const { key } of DEMO_KINDS) {
+  it('reconcile-toggle#7: turns it on for every kind that closes its days in a company made with it off, says so, and a second run sets nothing', async () => {
+    for (const { key, reconcile } of DEMO_KINDS) {
       const state = made();
       const argv = ['--kind', key, '--areas', 'settings'];
       const { status, out } = await run(state, {}, argv);
       expect(status).toBe(0);
-      expect(out).toContain('settings: set Đối soát on');
-      expect(state.config.reconcile).toBe(true);
+      expect(out.includes('settings: set Đối soát on'), key).toBe(reconcile === true);
+      expect(state.config.reconcile, key).toBe(reconcile === true);
       expect((await run(state, {}, argv)).out).not.toContain('settings: set Đối soát on');
     }
   });

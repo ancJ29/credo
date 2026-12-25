@@ -597,7 +597,7 @@ and nothing makes them again: the operator makes empty clients at `/operator`. T
 deliveries, day closes) is made on a local stack alone (`pnpm local up`, `DEMO_FILL=around-today pnpm stack`), never on ridge: each
 builds its own stack on this Mac and writes straight into that stack's storage, so it cannot reach ridge. What reaches a ridge
 company is `pnpm seed`: it signs in as the company's root through the app's own API and fills it with a kind of shop, `--kind demo`,
-`cloth`, `flowers` or `hardware`: its settings, staff, customers, products, first stock and steps
+`cloth`, `flowers`, `hardware` or `sportswear`: its settings, staff, customers, products, first stock and steps
 ([the operator guide](../docs/operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)); the root's
 password is the one the sign-up's approval showed once, or the one the operator gave.
 
