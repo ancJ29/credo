@@ -30,7 +30,6 @@ import {
   setGoods,
   setMove,
   setRule,
-  setTurn,
   settled,
   toDefault,
   wayBack,
@@ -50,15 +49,6 @@ function generator(seed: number) {
     pick: <T>(of: readonly T[]) => of[Math.floor(next() * of.length)],
   };
 }
-
-/** Three departments of a staff setup, each with the hue its colour slot gives. */
-const DEPARTMENTS = [
-  '01ARZ3NDEKTSV4RRFFQ69G5FAV',
-  '01ARZ3NDEKTSV4RRFFQ69G5FAW',
-  '01ARZ3NDEKTSV4RRFFQ69G5FAX',
-];
-const hueOf = (id: string): FlowColour | undefined =>
-  DEPARTMENTS.includes(id) ? (`hue-${DEPARTMENTS.indexOf(id) + 2}` as FlowColour) : undefined;
 
 const KINDS = Object.keys(FLOW_KINDS) as (keyof typeof FLOW_KINDS)[];
 const word = (text: string) => ({ vi: text, en: text });
@@ -172,7 +162,6 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       'colour',
       'act',
       'act',
-      'turn',
     ]);
     const kind = random.pick(KINDS);
     const stages = Object.keys(FLOW_KINDS[kind].stands);
@@ -283,23 +272,6 @@ function walk(seed: number, start: FlowConfig, blanks: boolean) {
       const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key)?.act;
       if (draft !== before) {
         expect(now ?? null, `seed ${seed} step ${step}: act`).toEqual(text.vi ? text : null);
-      }
-    } else if (act === 'turn') {
-      // a turn given or taken off: the colour follows it only where none was picked or it was the old department's hue
-      const key = random.pick(all);
-      const was = draft.config.kinds[kind]?.statuses.find((one) => one.key === key);
-      const to = random.chance(0.25) ? null : random.pick(DEPARTMENTS);
-      draft = setTurn(FLOW_KINDS, draft, kind, key, to, { vi: key, en: key }, hueOf);
-      const now = draft.config.kinds[kind]?.statuses.find((one) => one.key === key);
-      if (to !== null) expect(now?.turn, `seed ${seed} step ${step}: turn`).toBe(to);
-      // a turn never sets, changes or takes off a button's colour
-      expect(now?.actColour, `seed ${seed} step ${step}: a turn leaves the button colour`).toBe(
-        was?.actColour,
-      );
-      if (was?.colour !== undefined && was.colour !== (was.turn && hueOf(was.turn))) {
-        expect(now?.colour, `seed ${seed} step ${step}: a colour picked by hand stays`).toBe(
-          was.colour,
-        );
       }
     } else if (act === 'keep') {
       draft = keepGoods(FLOW_KINDS, draft, kind, random.chance(0.5));

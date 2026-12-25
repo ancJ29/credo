@@ -5,13 +5,11 @@ import {
   ACT_FLOW,
   CONFIRM_FIRST_FLOW,
   LIMITED_FLOW,
-  SAMPLE_DEPARTMENTS,
   SAMPLE_FLOW,
-  TURN_FLOW,
   COLOUR_FLOW,
 } from './flowSample';
 
-/** The view of a company's statuses in its states: a company that set nothing, one with statuses of its own, the same with their keys (the console's), one with a way missing in a stage, one that says whose turn each status is, and the own ones on a phone. */
+/** The view of a company's statuses in its states: a company that set nothing, one with statuses of its own, the same with their keys (the console's), one with a way missing in a stage, and the own ones on a phone. */
 export const FlowViewStates = [
   {
     name: 'A company that set nothing',
@@ -50,14 +48,6 @@ export const FlowViewStates = [
     node: (
       <Stack p="md">
         <FlowView config={CONFIRM_FIRST_FLOW} />
-      </Stack>
-    ),
-  },
-  {
-    name: 'Whose turn each status is',
-    node: (
-      <Stack p="md">
-        <FlowView config={TURN_FLOW} departments={SAMPLE_DEPARTMENTS} />
       </Stack>
     ),
   },

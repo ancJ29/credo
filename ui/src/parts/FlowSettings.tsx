@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
-import { useStaff } from '../sees';
 import { FlowSetup } from './FlowSetup';
 import { useSectionBack } from './sectionBack';
 import { useWhoPresses } from './WhoPresses';
@@ -16,8 +15,6 @@ export function FlowSettings(page: PageProps) {
   const head = { title: t('settings.group.flow.name'), back: useSectionBack() };
   const doc = loaded.data;
   const who = useWhoPresses(page, doc?.flow);
-  // the departments a status may name as whose turn it is, from the staff's copy; none while it has not answered
-  const departments = useStaff(page).data?.setup.departments ?? [];
   return (
     <Stack gap="lg">
       {/* The page draws its own head; until the config reads (or when it fails to), this one keeps the way back. */}
@@ -34,7 +31,6 @@ export function FlowSettings(page: PageProps) {
             head={head}
             doc={doc}
             languages={page.languages}
-            departments={departments}
             stockKept={page.stockKept !== false}
             under={who.under}
             limited={who.limited}

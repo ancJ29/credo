@@ -211,12 +211,24 @@ export const namedBy = (
     (!!department && departments.includes(department)));
 
 /** Whether this person is let by one step of a press: with no list, by today's right; with one, the owner,
- * or a person it names who may see the record. */
+ * or a person it names who may see the record. The office's report of a delivery has no right of its own:
+ * with no list it is nobody's, the note being its driver's alone. */
 export function mayStep(list: PressList | undefined, who: PressWho, press: Press): boolean {
   const { right, sees } = pressRight(press);
-  if (list === undefined) return can(who, right);
+  if (list === undefined) return press.press !== 'delivered' && can(who, right);
   return who.root || (can(who, sees) && namedBy(list, who));
 }
+
+/** The list one step of a press is judged by. The list at the note's first step is the give's: a note put back
+ * there is not given again, so that move keeps the right it always asked. */
+export const listAsked = (
+  presses: Presses | undefined,
+  press: Press,
+  step: string,
+): PressList | undefined =>
+  press.press === 'move' && press.kind === 'request' && step === 'request/waiting'
+    ? undefined
+    : presses?.[step];
 
 /** A kind's stages that leave its path: every end but the one its records are meant for. */
 const exitsOf = (kind: keyof typeof FLOW_KINDS): readonly string[] =>
@@ -341,7 +353,7 @@ export const mayPress = (
   at?: FlowRecord,
   note?: FlowRecord,
 ): boolean =>
-  stepsAsked(flow, press).every((step) => mayStep(presses?.[step], who, press)) &&
+  stepsAsked(flow, press).every((step) => mayStep(listAsked(presses, press, step), who, press)) &&
   mayPass(presses, flow, who, press, at, note);
 
 /** Whether a company limits any step at all. */

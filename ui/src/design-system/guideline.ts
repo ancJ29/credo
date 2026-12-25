@@ -5280,11 +5280,6 @@ export const GUIDELINE: {
           line: 'Each status’s key is drawn quietly beside its word, where the reader writes the file.',
         },
         {
-          prop: 'departments',
-          is: 'content',
-          line: 'The company’s departments: a status that names one says “whose turn” in its colour; none where the page does not know them.',
-        },
-        {
           prop: 'stockKept',
           is: 'meaning',
           line: 'False where the company keeps no stock: no step says where the goods are; the config is not changed. None draws them as before.',
@@ -5385,11 +5380,6 @@ export const GUIDELINE: {
           prop: 'request',
           is: 'content',
           line: 'A step whose name box takes the cursor, asked afresh at each press of the save bar.',
-        },
-        {
-          prop: 'departments',
-          is: 'content',
-          line: 'The company’s departments, one of which a status may name as whose turn it is; none where the page does not know them, and no choice is drawn.',
         },
         {
           prop: 'stockKept',
@@ -6178,6 +6168,11 @@ export const GUIDELINE: {
           line: 'The stored list; none for a step with today’s right.',
         },
         {
+          prop: 'unlisted',
+          is: 'content',
+          line: 'The words of the choice that keeps no list, where the step is not for everybody with the right; none says so.',
+        },
+        {
           prop: 'record',
           is: 'meaning',
           line: 'What the press is made on, an order or a delivery note: the words for who cannot see it.',
@@ -6203,7 +6198,7 @@ export const GUIDELINE: {
       decides: [{ what: 'Its title’s style.', from: [{ table: 'TOKENS', key: 'dialogTitle' }] }],
       fixes: [
         'A sheet from the bottom on a phone, a window from 768.',
-        'Three choices as cards: everybody with the right, by department (only where the company has one), one by one.',
+        'Three choices as cards: no list (everybody with the right, or who the screen says), by department (only where the company has one), one by one.',
         'The owner stands first, ticked and not to be unticked.',
         'People are listed whole by name; a search box only above twenty of them.',
         'Nothing is stored before “Lưu”; an id the staff no longer holds stays in the list.',

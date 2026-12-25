@@ -3,6 +3,7 @@ import {
   DEMO_CODE,
   DEMO_EMPLOYEES,
   DEMO_PRESSES,
+  DEMO_TURNS,
   ownFlowOf,
   DEMO_SERVICES,
   DEMO_TODAY,
@@ -143,7 +144,11 @@ export function sceneParts({
       prices,
       stock,
       reconcile,
-      ...(presses ? { presses: DEMO_PRESSES } : {}),
+      ...(presses
+        ? { presses: DEMO_PRESSES }
+        : ownStatuses === 'turns'
+          ? { presses: DEMO_TURNS.presses }
+          : {}),
       ...(ownStatuses ? { flow: ownFlowOf(ownStatuses) } : bareFlow ? { flow: BARE_FLOW } : {}),
     }),
     device,

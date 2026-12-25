@@ -3,6 +3,7 @@ import {
   type Language,
   pressRight,
   type ClientPressesDoc,
+  type Press,
   type PressList,
   type StaffSetup,
   statusWord,
@@ -13,11 +14,18 @@ import type { Api } from '../api';
 import { useStateWord } from '../flow';
 import type { FlowStep } from '../flowView';
 import { useSave } from '../useSave';
-import { namedPress, pressWords, stepAsk, stepNotes, whoCounted } from '../whoPresses';
+import {
+  namedPress,
+  pressWords,
+  stepAsk,
+  stepNotes,
+  unlistedWords,
+  whoCounted,
+} from '../whoPresses';
 import { StepLine, StepPeople } from './StepPeople';
 
 type Kind = 'order' | 'request';
-type Asked = { key: string; title: string; record: Kind };
+type Asked = { key: string; press: Press; title: string; record: Kind };
 
 /**
  * Who presses each step, on the console's page of a company's statuses: each step's line and the sheet it
@@ -58,13 +66,14 @@ export function useClientPresses({
       return <StepLine notes={driver} />;
     }
     const list = doc.presses[key];
-    const { who, nobodyLeft } = whoCounted(list, departments, t);
+    const { who, nobodyLeft } = whoCounted(list, departments, t, unlistedWords(press, t));
     const name = statusWord(flow, kind, step.key, language) ?? stateWord(step.key);
     const button = pressWords(flow, of, step, press, { t, language, name });
     const open = () => {
       write.clear();
       setAsked({
         key,
+        press,
         record: pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order',
         title: t('flow.who.title', { button }),
       });
@@ -107,6 +116,7 @@ export function useClientPresses({
         people: doc.presses[asked.key]?.people ?? 0,
         without: doc.presses[asked.key]?.without ?? 0,
       }}
+      unlisted={unlistedWords(asked.press, t)}
       list={
         doc.presses[asked.key] && {
           departments: doc.presses[asked.key].departments,

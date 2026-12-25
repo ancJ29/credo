@@ -3,7 +3,7 @@ import { STAGE_LOOKS } from './status-colours';
 import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
 import { FLOW_KINDS } from './kinds';
-import { mayPass, mayStep, type Presses, type PressWho } from './presses';
+import { listAsked, mayPass, mayStep, type Presses, type PressWho } from './presses';
 
 /** Who moves a record: what the person holds, their own id where they are a person, and their department's. */
 export type FlowWho = PressWho;
@@ -17,11 +17,6 @@ export function statusWord(
   language: Language,
 ): string | undefined {
   return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.word[language];
-}
-
-/** The department whose turn it is at a status of a kind (its id), or none where the company names none. */
-export function statusTurn(flow: FlowConfig, kind: string, status: string): string | undefined {
-  return flow.kinds[kind]?.statuses.find(({ key }) => key === status)?.turn;
 }
 
 /** The buttons of a kind that a person presses to bring a record to a stage from another stage: the presses of credo's that land on that stage's own step. None for a stage no press lands on (a first stage, or one only a rule reaches). */
@@ -93,25 +88,6 @@ export function statusIconOf(
   return statusIcon(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
 }
 
-/** Whether a company names a turn at any status of any kind. */
-export const setsTurns = (flow: FlowConfig): boolean =>
-  Object.values(flow.kinds).some(({ statuses }) => statuses.some(({ turn }) => turn !== undefined));
-
-/** Whether it is this department's turn on an order: its own status, or its live delivery's status, is a status the company gave to `department`. Never for a viewer with no department. */
-export function isTurnOf(
-  flow: FlowConfig,
-  department: string | null | undefined,
-  order: FlowRecord,
-  delivery?: FlowRecord | null,
-): boolean {
-  if (!department) return false;
-  const at = (kind: string, record: FlowRecord) =>
-    statusTurn(flow, kind, statusOf(FLOW_KINDS, flow, kind, record));
-  return (
-    at('order', order) === department || (!!delivery && at('request', delivery) === department)
-  );
-}
-
 /** The company's word for where a record stands, or none (today's word stays). A status the company
  * removed reads as its stage's own, as the engine reads it. */
 export function statusWordOf(
@@ -137,11 +113,8 @@ export function mayMove(
     const driver = (record.driver as { id?: string } | undefined)?.id;
     if (who.employeeId != null && who.employeeId === driver) return true;
   }
-  return mayStep(presses?.[`${kind}/${to}`], who, {
-    press: 'move',
-    kind: kind as 'order' | 'request',
-    to: to ?? '',
-  });
+  const press = { press: 'move', kind: kind as 'order' | 'request', to: to ?? '' } as const;
+  return mayStep(listAsked(presses, press, `${kind}/${to}`), who, press);
 }
 
 /** The statuses this person may move the record to from where it stands, by the company's map: none

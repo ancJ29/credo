@@ -54,10 +54,12 @@ describe('Who may press, on the statuses page', () => {
     atWidth('wide');
     open();
 
-    // credo's own path: the orders' seven steps, the note's waiting and cancelled; its delivered is the driver's
+    // credo's own path: the orders' seven steps, the note's waiting and cancelled; its delivered is the driver's alone
     expect(await lines(who.everybody)).toHaveLength(7);
     await bare(who.everybody);
-    expect(screen.getByText(who.driver)).toBeTruthy();
+    expect(await lines(who.driverOnly)).toHaveLength(1);
+    // the line names the driver alone, so no second line says they may always press
+    expect(screen.queryByText(who.driver)).toBeNull();
     expect(screen.queryByText(who.alsoGives)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -249,26 +251,11 @@ describe('Who may press, on the statuses page', () => {
 
   it('opens the office’s “delivered” by the note’s own button word', async () => {
     atWidth('wide');
-    open({
-      override: (spied, original) => {
-        spied.getFlowSetup.mockImplementation(async () => {
-          const doc = await original.getFlowSetup();
-          const { kinds } = doc.flow;
-          return {
-            ...doc,
-            flow: {
-              ...doc.flow,
-              kinds: { ...kinds, order: { ...kinds['order'], officeDelivered: true } },
-            },
-          };
-        });
-      },
-    });
-    const notes = await screen.findByRole('list', { name: words.flow.kind.request });
-    const step = (await within(notes).findByText(who.driver)).closest('li')!;
+    open();
+    await user.click((await lines(who.driverOnly))[0]);
 
-    await user.click(within(step).getByRole('button', { name: said(who.everybody) }));
-
+    // the choice that keeps no list says who that is
+    expect(radio(await sheet(), who.driverOnly)).toBeTruthy();
     const title = who.title.replace('{{button}}', words.flow.button.request.deliver);
     expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
   });

@@ -115,13 +115,6 @@ const noteOf = async (s: Shop) => {
   return notes.find(({ record }) => record.id === doc.record.request!.id)!;
 };
 
-const OFFICE_ON: FlowConfig = {
-  ...DEFAULT_FLOW,
-  kinds: {
-    ...DEFAULT_FLOW.kinds,
-    order: { ...DEFAULT_FLOW.kinds.order, officeDelivered: true },
-  },
-};
 /** A company that names a status as where a give lands, with a way to it by hand. */
 const GIVEN_ON_THE_WAY: FlowConfig = {
   ...DEMO_WAREHOUSE,
@@ -229,7 +222,7 @@ const ROWS: [string, FlowConfig, string[], (s: Shop) => Promise<Press>][] = [
   ],
   [
     'the office’s delivery',
-    OFFICE_ON,
+    DEFAULT_FLOW,
     ['request/delivered'],
     async (s) => {
       const doc = await given(s);

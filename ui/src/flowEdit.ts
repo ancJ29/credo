@@ -13,7 +13,6 @@ import {
   actedLanding,
   pressesLanding,
   statusStages,
-  statusTurn,
 } from '@credo/shared';
 import { optionValueFor } from './optionValue';
 
@@ -232,7 +231,7 @@ export function renameStatus(
   if (!was && !own) return draft;
   const blank = word.vi === '' && word.en === '';
   if (!was && blank) return draft;
-  // a stage's own status that names a turn, a colour, an icon, an act or a button colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
+  // a stage's own status that names a colour, an icon, an act or a button colour stays listed with credo's word (`fallback`, the stage's own in both languages) where both boxes are emptied
   const kept = own && blank && heldBesideWord(was) ? fallback : undefined;
   return {
     ...draft,
@@ -251,7 +250,7 @@ export function renameStatus(
 
 type Status = KindConfig['statuses'][number];
 /** The fields of a status that are the company's own besides its word. `actColour` is stored only: no page sets it. */
-const BESIDE_WORD = ['turn', 'colour', 'icon', 'act', 'actColour'] as const;
+const BESIDE_WORD = ['colour', 'icon', 'act', 'actColour'] as const;
 /** Whether a status holds anything of the company's besides its word. A stage's own status is listed only while it holds a word or this. */
 const heldBesideWord = (status: Status | undefined) =>
   status !== undefined && BESIDE_WORD.some((field) => status[field] !== undefined);
@@ -261,10 +260,6 @@ const bare = (status: Status | undefined, fallback: { vi: string; en: string }) 
   status.word.vi === fallback.vi &&
   status.word.en === fallback.en &&
   !heldBesideWord(status);
-
-/** The department whose turn it is at a status of the draft, none where none. */
-export const turnIn = (draft: FlowDraft, kind: string, key: string) =>
-  statusTurn(draft.config, kind, key);
 
 /** One field of a status changed by `change`, at a listed status or at a stage's own. A stage's own status that is not listed is listed with `fallback`, credo's own word in both languages, once the change gives it something of the company's; once nothing of the company's is left on it, it is unlisted again. The same draft where there is no such status, or nothing to take off an unlisted one. */
 function changeStatus(
@@ -292,30 +287,6 @@ function changeStatus(
           : one.statuses.map((other) => (other.key === key ? next : other)),
     })),
   };
-}
-
-/** A status's turn set to a department's id, or to none (`null`). The step takes the department's hue (`hueOf`, a department's id to its hue, none where it has none) as its colour, but only where it has no colour of its own or still has the hue of the department it had before; a colour picked by hand stays. */
-export function setTurn(
-  kinds: FlowKinds,
-  draft: FlowDraft,
-  kind: string,
-  key: string,
-  turn: string | null,
-  fallback: { vi: string; en: string },
-  hueOf: (department: string) => FlowColour | undefined = () => undefined,
-) {
-  const turned = (status: Status): Status => {
-    const { turn: was, colour: held, ...rest } = status;
-    const before = was === undefined ? undefined : hueOf(was);
-    const follows = held === undefined || held === before;
-    const colour = follows ? (turn === null ? undefined : hueOf(turn)) : held;
-    return {
-      ...rest,
-      ...(turn === null ? {} : { turn }),
-      ...(colour === undefined ? {} : { colour }),
-    };
-  };
-  return changeStatus(kinds, draft, kind, key, turned, fallback);
 }
 
 /** A status's colour set to a name of the thirteen, or to none (`null`: its stage's colour). */
@@ -603,21 +574,6 @@ export function setConfirmFirst(kinds: FlowKinds, draft: FlowDraft, kind: string
     ...draft,
     config: withKind(draft.config, kind, ({ confirmFirst: _was, ...rest }) =>
       on ? { ...rest, confirmFirst: true as const } : rest,
-    ),
-  };
-}
-
-/** Whether the company lets the office report a waiting delivery note delivered in its driver's place. */
-export const officeDeliversIn = (draft: FlowDraft, kind: string) =>
-  kindOf(draft.config, kind).officeDelivered === true;
-
-/** The office's report of a delivery turned on or off for a kind whose orders are sent to a driver; any other kind changes nothing. Off, the field is left out, as a company that never set it is. */
-export function setOfficeDelivered(kinds: FlowKinds, draft: FlowDraft, kind: string, on: boolean) {
-  if (!kinds[kind]?.buttons.send) return draft;
-  return {
-    ...draft,
-    config: withKind(draft.config, kind, ({ officeDelivered: _was, ...rest }) =>
-      on ? { ...rest, officeDelivered: true as const } : rest,
     ),
   };
 }
@@ -913,11 +869,10 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
       statuses: sorted(
         // each field in a fixed place: the order a status was built in is no change
         kindOf(config, kind).statuses.map(
-          ({ key, stage, word, turn, colour, icon, act, actColour }) => ({
+          ({ key, stage, word, colour, icon, act, actColour }) => ({
             key,
             stage,
             word: mended(word),
-            turn,
             colour,
             icon,
             act: act ? mended(act) : undefined,
@@ -942,7 +897,6 @@ export function changed(kinds: FlowKinds, original: FlowConfig, draft: FlowDraft
       given: kindOf(config, kind).given ?? null,
       // not named and `null` are two things, and JSON keeps them apart
       carrierSent: kindOf(config, kind).carrierSent,
-      officeDelivered: kindOf(config, kind).officeDelivered === true,
     });
   return Object.keys(kinds).filter((kind) => read(original, kind) !== read(now, kind));
 }

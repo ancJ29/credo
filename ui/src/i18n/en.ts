@@ -266,8 +266,6 @@ export const en = {
           'the step a give moves the order to must be a confirmed step of a kind that has a give button',
         'carrier-status':
           'the step a carrier’s send moves the order to must be a confirmed step of a kind that has a give button',
-        'office-delivered':
-          'the office reporting a delivery is set for a kind that has no give button',
       },
       partInvalid: '{{part}}: must be a JSON object.',
       partList: '{{part}}: must be a list.',
@@ -1950,13 +1948,11 @@ export const en = {
     given: 'When given to a driver, the order moves to',
     carrierSent: 'When sent by a carrier, the order moves to',
     givenNone: 'Stays at its step',
-    officeDelivered: 'The office may report a delivery delivered in the driver’s place',
-    turn: 'Whose turn',
-    turnNone: 'No one',
     who: {
       line: 'Who may press: {{who}}',
       lineOf: 'Who may press “{{button}}”: {{who}}',
       everybody: 'Everybody with the right',
+      driverOnly: 'The note’s driver alone',
       owner: 'the owner',
       without: 'without {{names}}',
       nobodyLeft: 'Nobody is left on the list: only the owner may press.',

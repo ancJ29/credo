@@ -66,7 +66,7 @@ function CorrectedLine<Doc>({
 
 /**
  * The line on an order that was put right while no delivery was live: drawn to everybody who reads the order, with
- * "Đã hiểu" for whoever acts next (`mayRead`: the department whose turn its status is, or anybody where no turn is set).
+ * "Đã hiểu" for whoever acts next (`mayRead`: who the order's next step names, or anybody where it has no list).
  * The press clears the mark.
  */
 export function OrderCorrected({

@@ -243,7 +243,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
-  // who the order's next step names reads the mark away, else the department whose turn its status is; anybody where neither is set
+  // who the order's next step names reads the mark away; anybody where it has no list
   const mayRead = doc !== null && turns.reads(doc.record);
   const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 

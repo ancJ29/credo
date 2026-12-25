@@ -106,9 +106,9 @@ export function OrdersPage(page: PageProps) {
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
   const stateWord = useStateWord();
-  const turns = useTurns(page, words.flow);
+  const turns = useTurns(page);
   /** Whether it is the viewer's department's turn on an order, by its own status or its waiting delivery's. */
-  const mine = (order: Order) => turns.isMine(order, loaded.liveOf(order.id));
+  const mine = turns.isMine;
   const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
   // The customers' copy names a chosen customer no order read names (where the viewer may see it).
   const customers = useCopy('customers', page, { enabled: can(page.user, 'customers.canView') });

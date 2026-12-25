@@ -8,7 +8,6 @@ import {
   type Language,
   layersOf,
   namedBy,
-  officeDelivers,
   outsideSentAt,
   type PermissionId,
   type Press,
@@ -75,9 +74,7 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
     case 'waiting':
       return given === undefined ? give : null;
     case 'delivered':
-      return officeDelivers(flow)
-        ? { ...listed(kind, step.key, { press: 'delivered' }), driver: true }
-        : { driver: true };
+      return { ...listed(kind, step.key, { press: 'delivered' }), driver: true };
     case 'cancelled':
       return listed(kind, step.key, { press: 'cancelNote' });
   }
@@ -91,10 +88,18 @@ export function stepAsk(flow: FlowConfig, kind: Kind, step: FlowStep): StepAsk |
 export const namedPress = (step: FlowStep, words: string) =>
   step.how.buttons.length === 0 && !step.led ? words : undefined;
 
-/** What else a step's line says of who presses it, whoever reads it: the note's own driver, and a press that
- * also gives the order where the give is limited. */
+/** Who a step with no list is for, as words: everybody with the right; the note's driver alone for the report of
+ * a delivery, which has no right of its own. */
+export const unlistedWords = (press: Press, t: TFunction) =>
+  t(press.press === 'delivered' ? 'flow.who.driverOnly' : 'flow.who.everybody');
+
+/** What else a step's line says of who presses it, whoever reads it: the note's own driver, where the line does
+ * not already name them alone, and a press that also gives the order where the give is limited. */
 export const stepNotes = (ask: StepAsk, presses: Presses | ClientPresses, t: TFunction) => ({
-  driver: ask.driver ? [t('flow.who.driver')] : [],
+  driver:
+    ask.driver && !(ask.press?.press === 'delivered' && !presses[ask.key!])
+      ? [t('flow.who.driver')]
+      : [],
   alsoGives: ask.alsoGives && presses['request/waiting'] ? [t('flow.who.alsoGives')] : [],
 });
 
@@ -136,14 +141,15 @@ export function pressWords(
   }
 }
 
-/** Who a step's line says may press: everybody with the right where it has no list, the owner where the list
+/** Who a step's line says may press: `unlisted` where it has no list, the owner where the list
  * names nobody left, else its departments and people, those left out after them. */
 export function whoSaid(
   list: PressList | undefined,
   staff: Staff,
   t: TFunction,
+  unlisted: string,
 ): { who: string; nobodyLeft: boolean } {
-  if (list === undefined) return { who: t('flow.who.everybody'), nobodyLeft: false };
+  if (list === undefined) return { who: unlisted, nobodyLeft: false };
   const said = named(list, staff);
   if (said.length === 0) {
     return {
@@ -173,8 +179,9 @@ export function whoCounted(
   list: ClientPresses[string] | undefined,
   departments: readonly { id?: string | undefined; name: string }[],
   t: TFunction,
+  unlisted: string,
 ): { who: string; nobodyLeft: boolean } {
-  if (list === undefined) return { who: t('flow.who.everybody'), nobodyLeft: false };
+  if (list === undefined) return { who: unlisted, nobodyLeft: false };
   const counted = (count: number) => t('flow.who.members', { count });
   const units = departments
     .filter(({ id }) => id !== undefined && list.departments.includes(id))

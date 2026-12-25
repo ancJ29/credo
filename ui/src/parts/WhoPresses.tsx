@@ -2,6 +2,7 @@ import {
   type FlowConfig,
   type Language,
   pressRight,
+  type Press,
   type PressList,
   type PressesDoc,
   statusWord,
@@ -21,12 +22,13 @@ import {
   pressWords,
   stepAsk,
   stepNotes,
+  unlistedWords,
   whoSaid,
 } from '../whoPresses';
 import { StepLine, StepPeople } from './StepPeople';
 
 type Kind = 'order' | 'request';
-type Asked = { key: string; kind: Kind; title: string; record: Kind };
+type Asked = { key: string; press: Press; kind: Kind; title: string; record: Kind };
 
 /**
  * Who presses each step, on the root's page of the company's statuses: the line each step says (`under`,
@@ -55,7 +57,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
       return <StepLine notes={driver} />;
     }
     const list = doc.presses[key];
-    const { who, nobodyLeft } = whoSaid(list, staff, t);
+    const { who, nobodyLeft } = whoSaid(list, staff, t, unlistedWords(press, t));
     const barred = list ? blocked(list, staff, press) : [];
     const record = pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order';
     const notes = [
@@ -95,6 +97,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
           write.clear();
           setAsked({
             key,
+            press,
             kind: of,
             record,
             title: t('flow.who.title', { button }),
@@ -130,6 +133,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined) {
         asked.record === 'order' ? 'orders.canView' : 'deliveries.canView',
       )}
       list={doc.presses[asked.key]}
+      unlisted={unlistedWords(asked.press, t)}
       busy={write.busy}
       problem={
         write.outcome === null

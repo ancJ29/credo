@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_WAREHOUSE, demoId } from './demo';
 import { type FlowConfig } from './flow-config';
 import { run } from './flow';
-import { movesFrom } from './flow-read';
+import { mayMove, movesFrom } from './flow-read';
 import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
 import {
@@ -125,6 +125,26 @@ const TABLE: [string, Press, FlowConfig, string[]][] = [
 ];
 
 describe('who may press each step', () => {
+  it('refuses the office’s report of a delivery to everybody where no list names who may, the owner too', () => {
+    const owner = who({ root: true, permissions: {} });
+    expect(mayPress(undefined, DEFAULT_FLOW, owner, { press: 'delivered' })).toBe(false);
+    expect(mayPress({}, DEFAULT_FLOW, owner, { press: 'delivered' })).toBe(false);
+    const nobody = { 'request/delivered': list({}) };
+    expect(mayPress(nobody, DEFAULT_FLOW, owner, { press: 'delivered' })).toBe(true);
+  });
+
+  it('asks the give’s list of no note put back to waiting, which keeps the right it asked', () => {
+    const back = { press: 'move', kind: 'request', to: 'waiting' } as const;
+    const gives = { 'request/waiting': list({ people: [TU] }) };
+    const holder = who({ permissions: { 'deliveries.canEdit': true, 'deliveries.canView': true } });
+    const named = who({ permissions: { 'deliveries.canView': true } });
+    expect(mayPress(gives, DEMO_OWN_STATUSES, holder, back)).toBe(true);
+    expect(mayPress(gives, DEMO_OWN_STATUSES, named, back)).toBe(false);
+    const note = { id: 'n', state: 'waiting', status: 'picked-up', driver: { id: 'other' } };
+    expect(mayMove('request', note, holder, gives, 'waiting')).toBe(true);
+    expect(mayMove('request', note, named, gives, 'waiting')).toBe(false);
+  });
+
   it.each(TABLE)('asks for %s the lists of its steps', (_name, press, flow, steps) => {
     expect(stepsAsked(flow, press)).toEqual(steps);
   });
@@ -135,7 +155,8 @@ describe('who may press each step', () => {
       const at = (one: PressList) => Object.fromEntries(steps.map((step) => [step, one]));
       const holder = who({ permissions: { ...rights, ...sees } });
       const seer = who({ permissions: sees });
-      expect(mayPress(undefined, flow, holder, press)).toBe(true);
+      // the office's report of a delivery has no right of its own
+      expect(mayPress(undefined, flow, holder, press)).toBe(press.press !== 'delivered');
       expect(mayPress({}, flow, seer, press)).toBe(false);
       // the right, and not named
       expect(mayPress(at(list({ people: [LAN] })), flow, holder, press)).toBe(false);

@@ -21,7 +21,6 @@ import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { ICON_SIZES } from '../design-system/tokens';
 import { useCredoWords, usePageWords } from '../flow';
-import type { TurnDepartment } from '../flowView';
 import { changed, draftOf, type FlowDraft, missing, over, sent } from '../flowEdit';
 import type { Refusal } from '../page';
 import { useRecordEdit } from '../useRecordEdit';
@@ -114,7 +113,6 @@ function FlowEdit({
   refused,
   busy,
   languages,
-  departments,
   stockKept,
   keys,
   limited,
@@ -126,7 +124,6 @@ function FlowEdit({
   refused: boolean;
   busy: boolean;
   languages: readonly Language[];
-  departments: readonly TurnDepartment[];
   stockKept: boolean;
   keys: boolean;
   onSave: (flow: SaveClientFlowRequest['flow']) => void;
@@ -156,7 +153,6 @@ function FlowEdit({
           languages={languages}
           request={request}
           stored={start}
-          departments={departments}
           stockKept={stockKept}
           keys={keys}
         />
@@ -199,7 +195,6 @@ export function FlowSetup({
   doc,
   keys = false,
   languages = BOTH,
-  departments = [],
   stockKept = true,
   under,
   limited = [],
@@ -215,8 +210,6 @@ export function FlowSetup({
   keys?: boolean;
   /** The languages the company uses, one name box for one: both where the page does not ask (the console). */
   languages?: readonly Language[];
-  /** The company's departments, whose turn a status may be; none where the page does not know them (the console). */
-  departments?: readonly TurnDepartment[];
   /** Whether the company keeps stock; where it does not, the page names no goods and the stored table is kept as it is. Kept where the page does not know (the console). */
   stockKept?: boolean;
   /** A line under each step of the read page; none where the page adds none (the console). */
@@ -281,7 +274,6 @@ export function FlowSetup({
             refused={drawn.problem !== undefined}
             busy={record.saving}
             languages={languages}
-            departments={departments}
             stockKept={stockKept}
             keys={keys}
             limited={limited}
@@ -298,7 +290,6 @@ export function FlowSetup({
         <FlowView
           config={doc.flow}
           keys={keys}
-          departments={departments}
           stockKept={stockKept}
           under={under}
         />

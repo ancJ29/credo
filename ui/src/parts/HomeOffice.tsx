@@ -36,7 +36,7 @@ const ORDER_WORDS = {
 export function useHomeOrders(page: PageProps, shown = true) {
   const loaded = useOrders(page, keptWeeks(page.lists), undefined, { enabled: shown });
   const words = useStatusWords(page);
-  const turns = useTurns(page, words.flow);
+  const turns = useTurns(page);
   const prices = seesPrices(page.user);
   const rows =
     loaded.data === null
@@ -44,7 +44,7 @@ export function useHomeOrders(page: PageProps, shown = true) {
       : orderRows(loaded.data, words.flow, page.today(), {
           turns: turns.mine,
           prices,
-          mine: (order) => turns.isMine(order, loaded.liveOf(order.id)),
+          mine: turns.isMine,
         });
   if (!shown) return undefined;
   return {

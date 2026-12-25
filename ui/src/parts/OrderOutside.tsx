@@ -4,7 +4,6 @@ import {
   CARRIER_CODE_MAX,
   CARRIER_MAX,
   mayGoOutside,
-  officeDelivers,
   type OrderDoc,
   type Outside,
   type SavedOrder,
@@ -15,7 +14,7 @@ import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
-import { useFlow, usePressActs } from '../flow';
+import { usePressActs } from '../flow';
 import type { PageProps } from '../page';
 import { usePresses } from '../presses';
 import { type Outcome, useSave } from '../useSave';
@@ -139,7 +138,6 @@ export function useOutside(
   const finishing = useSave<OrderDoc>(presses.page);
   const [asking, setAsking] = useState(false);
   const actOf = usePressActs(page);
-  const officeMay = officeDelivers(useFlow(page));
   // neither way where the goods would leave over a step kept from this person
   const ways = {
     counter: presses.may({ press: 'outside', how: 'counter' }, doc?.record),
@@ -149,11 +147,9 @@ export function useOutside(
     (ways.counter || ways.carrier) && doc !== null && mayGoOutside(doc.record) ? doc : null;
   const awaiting =
     doc !== null && awaitsOutside(doc.record) && presses.may({ press: 'outsideDone' }) ? doc : null;
-  // a company that lets the office mark a waiting note delivered, in its driver's place
+  // who the list of the note's "delivered" names marks a waiting note delivered, in its driver's place
   const byOffice =
-    officeMay && doc !== null && awaitsOffice(doc.record) && presses.may({ press: 'delivered' })
-      ? doc
-      : null;
+    doc !== null && awaitsOffice(doc.record) && presses.may({ press: 'delivered' }) ? doc : null;
   const forbidden = t(presses.on ? 'orders.pressForbidden' : 'orders.outsideForbidden');
   const close = () => {
     setAsking(false);

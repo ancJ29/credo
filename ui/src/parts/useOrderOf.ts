@@ -42,7 +42,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const presses = usePresses(page);
   const words = useStatusWords(page);
   const stateWord = useStateWord();
-  const turns = useTurns(page, words.flow);
+  const turns = useTurns(page);
   const today = page.today();
   const held = doc ? heldDays(doc.record, today) : null;
   const confirmFirst = words.flow.kinds['order']?.confirmFirst === true;

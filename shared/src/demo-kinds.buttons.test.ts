@@ -5,16 +5,13 @@ import {
   FLOW_KINDS,
   type FlowConfig,
   type FlowRecord,
-  hueOfSlot,
   layersOf,
   mayGoOutside,
   mayPress,
   mayReopen,
   movesFrom,
-  officeDelivers,
   type Order,
   type Press,
-  type Presses,
   resolvePermissions,
   statusAct,
   statusColour,
@@ -22,11 +19,11 @@ import {
   statusWord,
 } from './index';
 import { demoId } from './demo';
-import { DEMO_KINDS, type DemoKind } from './demo-kinds';
+import { DEMO_KINDS, type DemoKind, demoSteps } from './demo-kinds';
 
 // What each person of a kind of shop is drawn and allowed on an order and on a delivery note, at every
-// step, and the words and colours of the steps: written while the kinds said whose turn it is, so that
-// saying it by lists changes no more than the tables below show.
+// step, and the words and colours of the steps. The tables were first written while the kinds said whose
+// turn it is; saying it by lists changed them for the hardware shop's limited steps alone.
 
 /** The company a seed makes of a kind: its departments with ids, its steps, and who presses each. */
 function company(kind: DemoKind) {
@@ -36,28 +33,8 @@ function company(kind: DemoKind) {
     colourSlot: at + 1,
   }));
   const setup = { departments, positions: [], base: kind.staff.base };
-  const flow = kind.flow!;
-  const config: FlowConfig = {
-    ...flow.config,
-    kinds: Object.fromEntries(
-      Object.entries(flow.config.kinds).map(([name, one]) => [
-        name,
-        {
-          ...one,
-          statuses: one.statuses.map((status) => {
-            const unit = departments.find(
-              (one) => one.name === flow.turns[`${name}/${status.key}`],
-            );
-            return unit === undefined
-              ? status
-              : { ...status, turn: unit.id, colour: hueOfSlot(unit.colourSlot) };
-          }),
-        },
-      ]),
-    ),
-  };
-  const presses: Presses | undefined = undefined;
-  return { setup, config, presses: presses as Presses | undefined };
+  const { config, presses } = demoSteps(kind.flow!, departments);
+  return { setup, config, presses };
 }
 type Company = ReturnType<typeof company>;
 
@@ -142,10 +119,7 @@ function orderButtons({ config, presses }: Company, who: Who, record: object): s
     ['counter', mayGoOutside(order) && may({ press: 'outside', how: 'counter' })],
     ['carrier', mayGoOutside(order) && may({ press: 'outside', how: 'carrier' })],
     ['outside done', awaitsOutside(order) && may({ press: 'outsideDone' })],
-    [
-      'office delivered',
-      officeDelivers(config) && awaitsOffice(order) && may({ press: 'delivered' }),
-    ],
+    ['office delivered', awaitsOffice(order) && may({ press: 'delivered' })],
     [
       'cancel',
       FLOW_KINDS.order.buttons.cancel.from.includes(order.state) && may({ press: 'cancel' }),

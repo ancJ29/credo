@@ -42,8 +42,8 @@ describe('which list a step shows', () => {
     expect(stepAsk(flow({ carrierSent: 'x' }), 'order', step())).toMatchObject({ key: 'order/x' });
   });
 
-  it('the give’s on the given step, so none on the note’s first; the office’s only while it may report', () => {
-    const given = flow({ given: 'x', officeDelivered: true });
+  it('the give’s on the given step, so none on the note’s first; the office’s at the note’s “delivered”', () => {
+    const given = flow({ given: 'x' });
     expect(stepAsk(given, 'order', step())).toEqual({
       key: 'request/waiting',
       press: { press: 'send' },
@@ -53,7 +53,10 @@ describe('which list a step shows', () => {
       key: 'request/delivered',
       driver: true,
     });
-    expect(stepAsk(DEFAULT_FLOW, 'request', step({ key: 'delivered' }))).toEqual({ driver: true });
+    expect(stepAsk(DEFAULT_FLOW, 'request', step({ key: 'delivered' }))).toMatchObject({
+      key: 'request/delivered',
+      press: { press: 'delivered' },
+    });
   });
 
   it('says each press by its button: the company’s own word, else credo’s', async () => {
@@ -145,7 +148,7 @@ describe('the console’s line of a step', () => {
     await i18n.init({ lng: 'en', resources: { en: { translation: DICTIONARIES.en } } });
     const units = [{ id: 'kho', name: 'Kho' }];
     const said = (departments: string[], people: number, without: number) =>
-      whoCounted({ departments, people, without }, units, i18n.t).who;
+      whoCounted({ departments, people, without }, units, i18n.t, 'all').who;
 
     expect(said([], 2, 1)).toBe('2 people');
     expect(said(['kho'], 0, 1)).toContain('Kho, ');

@@ -28,20 +28,21 @@ afterAll(async () => {
   await cs.stop();
 });
 
-/** The company's own flow with the office's report of a delivery turned on. */
-const OFFICE_ON: FlowConfig = {
-  ...DEFAULT_FLOW,
-  kinds: {
-    ...DEFAULT_FLOW.kinds,
-    order: { ...DEFAULT_FLOW.kinds.order, officeDelivered: true },
-  },
-};
-
-/** A tenant (with the flow set, where one is given), a driver, and the presses of the office's "Đã giao". */
-async function officeTenant(flow?: unknown, logged: ActivityEntry[] = []) {
+/** A tenant (with the flow set, where one is given, and the office named at the note's "delivered" unless `unnamed`),
+ * a driver, and the presses of the office's "Đã giao". */
+async function officeTenant({
+  flow,
+  unnamed = false,
+  logged = [],
+}: { flow?: unknown; unnamed?: boolean; logged?: ActivityEntry[] } = {}) {
   const w = await ordersTenant(cs, { activity: logTo(logged) });
   const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
   if (flow !== undefined) await putPart(w.t.client, w.t.id, 'flow', flow);
+  if (!unnamed) {
+    await putPart(w.t.client, w.t.id, 'presses', {
+      'request/delivered': { departments: [], people: [w.office.employee.id], without: [] },
+    });
+  }
   /** An order given to the driver for a day: the order as the page reads it, and its note. */
   const sentFor = async (day = DAY) => {
     const order = await w.confirmed(await w.made(), driver, { day });
@@ -57,7 +58,7 @@ async function officeTenant(flow?: unknown, logged: ActivityEntry[] = []) {
 describe('A waiting delivery note marked delivered by the office', () => {
   it('delivers the note and finishes the order, one audit entry, the note saying who marked it', async () => {
     const logged: ActivityEntry[] = [];
-    const { w, sentFor, press } = await officeTenant(OFFICE_ON, logged);
+    const { w, sentFor, press } = await officeTenant({ logged });
     const { order, note } = await sentFor();
 
     const reply = await press(order);
@@ -83,7 +84,7 @@ describe('A waiting delivery note marked delivered by the office', () => {
 
   it('is pressed again after a lost answer and is answered as it stands, with no second entry', async () => {
     const logged: ActivityEntry[] = [];
-    const { w, sentFor, press } = await officeTenant(OFFICE_ON, logged);
+    const { w, sentFor, press } = await officeTenant({ logged });
     const { order } = await sentFor();
     const first = savedOrderSchema.parse((await press(order)).json());
 
@@ -96,7 +97,7 @@ describe('A waiting delivery note marked delivered by the office', () => {
   });
 
   it('sends an order given in a part back to where it was given from, the part delivered as a note is (the note’s own step does not matter) the order back to where it was given from', async () => {
-    const { w, driver, press } = await officeTenant(OFFICE_ON);
+    const { w, driver, press } = await officeTenant();
     const draft = await w.made();
     const sent = await w.office.call.send(
       'POST',
@@ -118,7 +119,7 @@ describe('A waiting delivery note marked delivered by the office', () => {
   });
 
   it('names the account’s owner with no person by a null id and a name', async () => {
-    const { w, sentFor, press } = await officeTenant(OFFICE_ON);
+    const { w, sentFor, press } = await officeTenant();
     const { order, note } = await sentFor();
 
     const reply = await press(order, w.t.rootCall);
@@ -128,14 +129,23 @@ describe('A waiting delivery note marked delivered by the office', () => {
     expect(record.markedBy).toEqual({ id: null, name: expect.any(String) as string });
   });
 
-  it('is refused with a 403 and nothing written where the company has not turned it on, while the driver’s own press is as before', async () => {
+  it('is refused with a 403 and nothing written where no list names who of the office may, the owner too, while the driver’s own press is as before', async () => {
     const logged: ActivityEntry[] = [];
-    const { w, driver, sentFor, press } = await officeTenant(undefined, logged);
+    // the switch an older version saved is read and dropped: it names nobody
+    const flow = {
+      ...DEFAULT_FLOW,
+      kinds: {
+        ...DEFAULT_FLOW.kinds,
+        order: { ...DEFAULT_FLOW.kinds.order, officeDelivered: true },
+      },
+    };
+    const { w, driver, sentFor, press } = await officeTenant({ flow, unnamed: true, logged });
     const { order, note } = await sentFor();
 
     const reply = await press(order);
 
     expect(reply.statusCode).toBe(403);
+    expect((await press(order, w.t.rootCall)).statusCode).toBe(403);
     expect(await w.storedOrder(order.record.id)).toMatchObject({ state: 'confirmed' });
     expect((await w.requestDoc(note.record.id)).record.state).toBe('waiting');
     expect(
@@ -148,7 +158,7 @@ describe('A waiting delivery note marked delivered by the office', () => {
   });
 
   it('is refused with a 403 to a person who may not edit orders', async () => {
-    const { w, sentFor, press } = await officeTenant(OFFICE_ON);
+    const { w, sentFor, press } = await officeTenant();
     const { order, note } = await sentFor();
 
     const reply = await press(order, w.viewer.call);
@@ -158,7 +168,7 @@ describe('A waiting delivery note marked delivered by the office', () => {
   });
 
   it('answers 409 to an order with no waiting note (a draft, a confirmed order never given, one delivered by its driver) and to a moved version', async () => {
-    const { w, driver, sentFor, press } = await officeTenant(OFFICE_ON);
+    const { w, driver, sentFor, press } = await officeTenant();
     const draft = await w.made();
     const { order, note } = await sentFor();
     expect((await deliverWithPhoto(driver.call, note.record.id, note.v)).statusCode).toBe(200);
@@ -182,7 +192,7 @@ describe('A waiting delivery note marked delivered by the office', () => {
   });
 
   it('is refused with a 400 on a day closed for its driver', async () => {
-    const { w, driver, sentFor, press } = await officeTenant(OFFICE_ON);
+    const { w, driver, sentFor, press } = await officeTenant();
     const later = addDays(DAY, 1);
     const first = await sentFor(later);
     expect(
@@ -215,10 +225,9 @@ describe('A waiting delivery note marked delivered by the office', () => {
     expect((await w.storedOrder(order.record.id)).state).toBe('confirmed');
   });
 
-  it('is accepted for the cloth shop, which turns it on: the note at "Đang giao" is delivered and the order, given, is finished', async () => {
+  it('is accepted under the cloth shop’s steps from who is named: the note at "Đang giao" is delivered and the order, given, is finished', async () => {
     const cloth = demoKindOf('cloth')!.flow!.config;
-    const { w, driver, press } = await officeTenant(cloth);
-    expect(cloth.kinds['order']?.officeDelivered).toBe(true);
+    const { w, driver, press } = await officeTenant({ flow: cloth });
     const draft = await w.made();
     const alone = await w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
       version: draft.v,

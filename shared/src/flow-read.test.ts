@@ -2,17 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_STAFF_SETUP, DEMO_TURNS, DEMO_WAREHOUSE } from './demo';
 import {
   actedLanding,
-  isTurnOf,
   mayMove,
   movesFrom,
-  setsTurns,
   statusColour,
   statusAct,
   statusActColour,
   statusColourOf,
   statusIcon,
   statusIconOf,
-  statusTurn,
   statusWord,
   statusWordOf,
 } from './flow-read';
@@ -94,13 +91,15 @@ describe('the company colours on the read side', () => {
     expect(statusIconOf(DEFAULT_FLOW, 'order', order('draft'))).toBe('pencil');
   });
 
-  it('status-colors#15: the demo company that names turns gives each step the hue of its department', () => {
-    const hues = DEMO_TURNS.kinds.order.statuses.flatMap(({ turn, colour }) => {
-      const slot = DEMO_STAFF_SETUP.departments.find(({ id }) => id === turn)?.colourSlot;
-      return turn ? [[colour, `hue-${slot}`]] : [];
-    });
-    expect(hues).toHaveLength(3);
-    for (const [colour, hue] of hues) expect(colour).toBe(hue);
+  it('status-colors#15: the demo company that names who presses gives each listed step the hue of its department', () => {
+    const colours = DEMO_TURNS.flow.kinds.order.statuses.flatMap(({ key, colour }) =>
+      colour ? [[key, colour]] : [],
+    );
+    expect(colours).toEqual([
+      ['confirmed', 'hue-1'],
+      ['prepared', 'hue-7'],
+      ['on-the-way', 'hue-5'],
+    ]);
   });
 });
 
@@ -293,56 +292,6 @@ describe('the moves a person may make', () => {
       );
     expect(coloured('order')).toEqual([]);
     expect(coloured('request')).toEqual([['picked-up', 'hue-3']]);
-  });
-});
-
-describe('whose turn it is', () => {
-  const D1 = 'd-warehouse';
-  const D2 = 'd-office';
-  const turned = {
-    ...DEMO_OWN_STATUSES,
-    kinds: {
-      ...DEMO_OWN_STATUSES.kinds,
-      order: {
-        ...DEMO_OWN_STATUSES.kinds.order,
-        statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
-          one.key === 'on-the-way' ? { ...one, turn: D1 } : one,
-        ),
-      },
-      request: {
-        ...(DEMO_OWN_STATUSES.kinds.request ?? { statuses: [], moves: [] }),
-        statuses: [
-          {
-            key: 'waiting',
-            stage: 'waiting',
-            word: { vi: 'Chờ', en: 'Waiting' },
-            turn: D2,
-          },
-        ],
-      },
-    },
-  };
-
-  it('reads the turn of a status, none where it names none or the kind is not the company’s', () => {
-    expect(statusTurn(turned, 'order', 'on-the-way')).toBe(D1);
-    expect(statusTurn(turned, 'order', 'confirmed')).toBeUndefined();
-    expect(statusTurn(turned, 'nothing', 'x')).toBeUndefined();
-  });
-
-  it('says whether a company sets any turn', () => {
-    expect(setsTurns(turned)).toBe(true);
-    expect(setsTurns(DEMO_OWN_STATUSES)).toBe(false);
-    expect(setsTurns(DEFAULT_FLOW)).toBe(false);
-  });
-
-  it('is a department’s turn on the order’s own status or on its live delivery’s, never for no department', () => {
-    expect(isTurnOf(turned, D1, order('confirmed', 'on-the-way'))).toBe(true);
-    expect(isTurnOf(turned, D2, order('confirmed', 'on-the-way'))).toBe(false);
-    expect(isTurnOf(turned, D2, order('confirmed'), delivery('waiting'))).toBe(true);
-    expect(isTurnOf(turned, D1, order('confirmed'), delivery('waiting'))).toBe(false);
-    expect(isTurnOf(turned, D1, order('confirmed'), null)).toBe(false);
-    expect(isTurnOf(turned, null, order('confirmed', 'on-the-way'))).toBe(false);
-    expect(isTurnOf(turned, undefined, order('confirmed', 'on-the-way'))).toBe(false);
   });
 });
 

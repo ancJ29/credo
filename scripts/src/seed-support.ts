@@ -4,6 +4,7 @@ import {
   type CustomField,
   type Employee,
   type FlowConfig,
+  type Presses,
   type SettingsShown,
   type Product,
   pricesOn,
@@ -49,6 +50,7 @@ export type App = {
   fieldVersions: { customers: string; products: string };
   /** The company's own steps; none, a company that saved none. */
   flow: FlowConfig | null;
+  presses: Presses | null;
   employees: Employee[];
   /** The call count that answers with a refusal, by `METHOD path`, and with what. */
   refuse: Record<string, { status: number; body: unknown; at?: number }>;
@@ -76,6 +78,7 @@ export const app = (over: Partial<App> = {}): App => ({
   configVersion: 'c1',
   fieldVersions: { customers: '', products: '' },
   flow: null,
+  presses: null,
   employees: [],
   refuse: {},
   calls: [],
@@ -110,6 +113,7 @@ type Body = {
   version?: string | null;
   config: TenantConfig;
   flow: FlowConfig;
+  presses: Presses;
 };
 type Reply = { status: number; text: string };
 
@@ -236,6 +240,16 @@ export function fake(state: App): typeof fetch {
         flow: state.flow ?? { kinds: {}, rules: [] },
         version: state.flow === null ? null : 'f1',
       });
+    }
+    if (key === 'GET /api/flow-setup/presses') {
+      return json(200, {
+        presses: state.presses ?? {},
+        version: state.presses === null ? null : '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+      });
+    }
+    if (key === 'PUT /api/flow-setup/presses') {
+      state.presses = body.presses;
+      return json(200, { presses: state.presses, version: '01ARZ3NDEKTSV4RRFFQ69G5FAV' });
     }
     if (key === 'PUT /api/flow-setup') {
       if (body.version !== null) return json(409, { error: 'Conflict' });

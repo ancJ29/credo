@@ -1,58 +1,58 @@
-import {
-  FLOW_KINDS,
-  type FlowConfig,
-  hueOfSlot,
-  isTurnOf,
-  type Order,
-  statusOf,
-  statusTurn,
-} from '@credo/shared';
+import { layersOf, type Order, resolvePermissions } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
-import { DEMO_KINDS, type DemoKind } from '@credo/shared/demo-kinds';
+import { DEMO_KINDS, type DemoKind, demoSteps } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
+import type { CopyData } from './copies';
+import { awaitsReader } from './presses';
 
 // Which orders of a kind of shop each department finds under "Cần bạn xử lý", and whose "đã sửa" mark it
-// reads away: written while the kinds said whose turn it is, so that saying it by lists changes no more
-// than the table shows.
+// reads away. The tables were first written while the kinds said whose turn it is; the lists changed them
+// where the delivery is its driver's, and for the hardware shop's limited steps.
 
-/** The company a seed makes of a kind. */
+/** The company a seed makes of a kind, its staff one person a department. */
 function company(kind: DemoKind) {
   const departments = kind.staff.departments.map((unit, at) => ({
     ...unit,
     id: demoId(at + 1),
     colourSlot: at + 1,
   }));
-  const flow = kind.flow!;
-  const config: FlowConfig = {
-    ...flow.config,
-    kinds: Object.fromEntries(
-      Object.entries(flow.config.kinds).map(([name, one]) => [
-        name,
-        {
-          ...one,
-          statuses: one.statuses.map((status) => {
-            const unit = departments.find((one) => one.name === flow.turns[`${name}/${status.key}`]);
-            return unit === undefined
-              ? status
-              : { ...status, turn: unit.id, colour: hueOfSlot(unit.colourSlot) };
-          }),
-        },
-      ]),
-    ),
-  };
-  return { departments, config };
+  const { config, presses } = demoSteps(kind.flow!, departments);
+  const staff = {
+    setup: { departments, positions: [], base: kind.staff.base },
+    people: departments.map((unit, at) => ({
+      employee: {
+        id: demoId(100 + at),
+        name: unit.name,
+        archived: false,
+        department: { id: unit.id, name: unit.name },
+      },
+    })),
+  } as unknown as CopyData['staff'];
+  return { departments, config, presses, staff };
 }
 
 /** Whether the order waits on this department, and whether it reads the order's mark away. */
 function read(
-  { config }: ReturnType<typeof company>,
+  { departments, config, presses, staff }: ReturnType<typeof company>,
   department: string | undefined,
   order: Order,
 ) {
-  const note = order.request === null ? null : ({ state: 'waiting' } as never);
-  const counted = isTurnOf(config, department, order, note);
-  const set = statusTurn(config, 'order', statusOf(FLOW_KINDS, config, 'order', order));
-  return { counted, reads: set === undefined || counted };
+  const who = departments.find(({ id }) => id === department);
+  const named = awaitsReader(
+    presses,
+    config,
+    {
+      root: who === undefined,
+      permissions: resolvePermissions(
+        layersOf(staff!.setup, { departmentId: department, positionId: undefined, own: {} }),
+      ),
+      employeeId: who === undefined ? 'own' : 'p',
+      department,
+    },
+    staff,
+    order,
+  );
+  return { counted: named === true, reads: named ?? true };
 }
 
 const link = { id: 'note', day: '2026-01-01' };

@@ -5313,11 +5313,12 @@ describe('the fake Api’s orders and delivery requests', () => {
         api.sendOrderOutside(order.id, { version: OLD, outside: { how: 'counter' } }),
       outsideDelivered: (api) => api.outsideDelivered(order.id, { version: OLD }),
       markDelivered: async (api) => {
-        // the company has turned the report on, so the press is read as any other
-        const flow = await api.getFlowSetup();
-        const kinds = { ...flow.flow.kinds };
-        kinds['order'] = { ...kinds['order'], officeDelivered: true };
-        await api.saveFlowSetup({ flow: { ...flow.flow, kinds }, version: flow.version });
+        // the company names who may report one (the owner alone), so the press is read as any other
+        const lists = await api.getPresses();
+        await api.savePresses({
+          presses: { 'request/delivered': { departments: [], people: [], without: [] } },
+          version: lists.version,
+        });
         return await api.markDelivered(sent.id, { version: OLD });
       },
       deliveriesCopy: (api) => api.deliveriesCopy(DEMO_TODAY, ''),
@@ -8758,7 +8759,7 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     }
   });
 
-  it('An order’s waiting note is marked delivered by the office over the order’s version only where the company turns it on: the note carries who marked it, the order follows; off, a press again, a version that moved, an order with no note, a draft, a driver and a request that is none are answered as the BFF does', async () => {
+  it('An order’s waiting note is marked delivered by the office over the order’s version only where a list names who may: the note carries who marked it, the order follows; with none, the owner’s press too, a press again, a version that moved, an order with no note, a draft, a driver and a request that is none are answered as the BFF does', async () => {
     const api = fake('', held);
     const sentOf = async () => {
       const draft = await draftOf(api);
@@ -8767,24 +8768,17 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
       return sent.doc;
     };
     const first = await sentOf();
-    const flow = await api.getFlowSetup();
-
-    // off by default: refused, the note and the order untouched
+    // no list: the note is its driver's alone, the owner's press refused too, the note and the order untouched
     expect(await status(api.markDelivered(first.record.id, { version: first.v }))).toBe(403);
     expect(
       (await orderDocsOn(api, TODAY)).find((one) => one.record.id === first.record.id),
     ).toMatchObject({ record: { state: 'confirmed' } });
 
-    // on: a company’s own switch of the order’s card
-    const on = {
-      ...flow.flow,
-      kinds: {
-        ...flow.flow.kinds,
-        order: { ...flow.flow.kinds['order'], officeDelivered: true as const },
-      },
-    };
-    const saved = await api.saveFlowSetup({ flow: on, version: flow.version });
-    if (saved.kind !== 'saved') throw new Error('the flow was saved');
+    // named: the owner always may
+    await api.savePresses({
+      presses: { 'request/delivered': { departments: [], people: [], without: [] } },
+      version: null,
+    });
 
     // a version that moved, over a note still waiting, is a conflict
     expect(await api.markDelivered(first.record.id, { version: OLD })).toMatchObject({

@@ -139,15 +139,15 @@ exports[`what a person of the hardware shop is drawn > on an order and on a note
   note cancelled: 
 Kinh doanh Quản lý
   draft: confirm, cancel
-  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
-  confirmed, given: to prepared, to on-the-way, reopen, cancel
-  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
+  confirmed: give, reopen, cancel
+  confirmed, given: reopen, cancel
+  confirmed, with a carrier: reopen, outside done, cancel
   prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
   prepared, given: to confirmed, to on-the-way, reopen, cancel
   prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
-  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
-  on-the-way, given: to confirmed, to prepared, reopen, cancel
-  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  on-the-way: give, to confirmed, reopen, counter, carrier, cancel
+  on-the-way, given: to confirmed, reopen, cancel
+  on-the-way, with a carrier: to confirmed, reopen, outside done, cancel
   fulfilled: 
   cancelled: 
   note waiting: cancel
@@ -156,15 +156,15 @@ Kinh doanh Quản lý
   note cancelled: 
 Kinh doanh Nhân viên
   draft: confirm, cancel
-  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier, cancel
-  confirmed, given: to prepared, to on-the-way, reopen, cancel
-  confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done, cancel
+  confirmed: give, reopen, cancel
+  confirmed, given: reopen, cancel
+  confirmed, with a carrier: reopen, outside done, cancel
   prepared: give, to confirmed, to on-the-way, reopen, counter, carrier, cancel
   prepared, given: to confirmed, to on-the-way, reopen, cancel
   prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done, cancel
-  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier, cancel
-  on-the-way, given: to confirmed, to prepared, reopen, cancel
-  on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done, cancel
+  on-the-way: give, to confirmed, reopen, counter, carrier, cancel
+  on-the-way, given: to confirmed, reopen, cancel
+  on-the-way, with a carrier: to confirmed, reopen, outside done, cancel
   fulfilled: 
   cancelled: 
   note waiting: cancel
@@ -207,13 +207,13 @@ Kế toán Nhân viên
   note cancelled: 
 Kho Quản lý
   draft: confirm
-  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier
+  confirmed: to prepared, to on-the-way, reopen, counter, carrier
   confirmed, given: to prepared, to on-the-way, reopen
   confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done
-  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier
+  prepared: to confirmed, to on-the-way, reopen, counter, carrier
   prepared, given: to confirmed, to on-the-way, reopen
   prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done
-  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier
+  on-the-way: to confirmed, to prepared, reopen, counter, carrier
   on-the-way, given: to confirmed, to prepared, reopen
   on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done
   fulfilled: 
@@ -224,13 +224,13 @@ Kho Quản lý
   note cancelled: 
 Kho Nhân viên
   draft: confirm
-  confirmed: give, to prepared, to on-the-way, reopen, counter, carrier
+  confirmed: to prepared, to on-the-way, reopen, counter, carrier
   confirmed, given: to prepared, to on-the-way, reopen
   confirmed, with a carrier: to prepared, to on-the-way, reopen, outside done
-  prepared: give, to confirmed, to on-the-way, reopen, counter, carrier
+  prepared: to confirmed, to on-the-way, reopen, counter, carrier
   prepared, given: to confirmed, to on-the-way, reopen
   prepared, with a carrier: to confirmed, to on-the-way, reopen, outside done
-  on-the-way: give, to confirmed, to prepared, reopen, counter, carrier
+  on-the-way: to confirmed, to prepared, reopen, counter, carrier
   on-the-way, given: to confirmed, to prepared, reopen
   on-the-way, with a carrier: to confirmed, to prepared, reopen, outside done
   fulfilled: 

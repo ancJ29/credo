@@ -26,14 +26,6 @@ afterAll(async () => {
   await cs.stop();
 });
 
-/** The company's flow with the office's report of a delivery turned on. */
-const OFFICE_ON: FlowConfig = {
-  ...DEFAULT_FLOW,
-  kinds: {
-    ...DEFAULT_FLOW.kinds,
-    order: { ...DEFAULT_FLOW.kinds.order, officeDelivered: true },
-  },
-};
 /** A company that names a status as where a give lands, with a way to it by hand. */
 const GIVEN_ON_THE_WAY: FlowConfig = {
   ...DEMO_WAREHOUSE,
@@ -246,7 +238,7 @@ const ROWS: Row[] = [
   {
     route: 'POST /api/orders/:id/delivered',
     what: 'the office’s delivery',
-    flow: OFFICE_ON,
+    flow: DEFAULT_FLOW,
     steps: ['request/delivered'],
     ready: async (t) => {
       const doc = await given(t);

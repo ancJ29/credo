@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { idSchema } from './ids';
 
 /** A record as the engine sees it: its id, its stage (`state`) and, where it is not its stage's own,
  * its status. Every other field is the kind's. */
@@ -131,8 +130,6 @@ export const flowStatusSchema = z.strictObject({
   key: flowKeySchema,
   stage: flowKeySchema,
   word: z.strictObject({ vi: wordSchema, en: wordSchema }),
-  /** Whose turn it is while a record stands here: a department of the staff setup, by its id. Not checked against the departments here (another part of the settings); a department gone reads as none. */
-  turn: idSchema.optional(),
   /** The colour the status is drawn in, wherever it shows; none, its stage's colour. */
   colour: z.enum(FLOW_COLOURS).optional(),
   /** The icon the status's badge draws before its word, wherever it shows; none, no icon. */
@@ -141,9 +138,13 @@ export const flowStatusSchema = z.strictObject({
   act: z.strictObject({ vi: wordSchema, en: wordSchema }).optional(),
   /** Kept readable so no stored company breaks; it no longer changes a look: the button that brings a record here is drawn in the status's own `colour`. */
   actColour: z.enum(FLOW_COLOURS).optional(),
+  /** Whose turn it was, as an older version saved it: read and dropped. Who presses each step says it (`presses`). */
+  turn: z.unknown().optional(),
 });
-const kindConfigSchema = z.strictObject({
-  statuses: z.array(flowStatusSchema).max(FLOW_LIMITS.statuses),
+/** A status as it is read: what an older version saved and nothing asks any more is left behind. */
+const readStatusSchema = flowStatusSchema.transform(({ turn: _turn, ...status }) => status);
+const savedKindSchema = z.strictObject({
+  statuses: z.array(readStatusSchema).max(FLOW_LIMITS.statuses),
   moves: z.array(z.tuple([flowKeySchema, flowKeySchema])).max(FLOW_LIMITS.moves),
   /** At each status, where the goods of a record are: a word of `GOODS`, which the check reads. */
   goods: z.record(flowKeySchema, z.string().max(20)).optional(),
@@ -153,9 +154,11 @@ const kindConfigSchema = z.strictObject({
   given: flowKeySchema.optional(),
   /** The status a carrier's send lands the order on: a status of the confirmed stage, or `null` for none (the order keeps its step). Not set, `outsideSentAt` says which. */
   carrierSent: flowKeySchema.nullable().optional(),
-  /** The office may mark a waiting delivery note delivered in its driver's place: a switch of the company's, off by default. */
-  officeDelivered: z.literal(true).optional(),
+  /** The office's report of a delivery, as an older version switched it on: read and dropped. A list at the note's
+   * "delivered" says who of the office may report one (`presses`). */
+  officeDelivered: z.unknown().optional(),
 });
+const kindConfigSchema = savedKindSchema.transform(({ officeDelivered: _office, ...kind }) => kind);
 export const flowRuleSchema = z.strictObject({
   key: flowKeySchema,
   when: z.strictObject({ kind: flowKeySchema, status: flowKeySchema }),
@@ -191,8 +194,7 @@ export type FlowProblem =
   | 'goods-unsaid'
   | 'confirm-first'
   | 'given-status'
-  | 'carrier-status'
-  | 'office-delivered';
+  | 'carrier-status';
 export type FlowChecked = { flow: FlowConfig } | { problem: FlowProblem; at: string };
 
 /** Every status of a kind and its stage: each stage's own (its key is the stage's name), then the company's. A kind this version does not know has none. */
@@ -221,14 +223,12 @@ export function checkFlowMeaning(kinds: FlowKinds, flow: FlowConfig): FlowChecke
   const bad = (problem: FlowProblem, at: string) => ({ problem, at });
   for (const [
     kind,
-    { statuses, moves, goods, confirmFirst, given, carrierSent, officeDelivered },
+    { statuses, moves, goods, confirmFirst, given, carrierSent },
   ] of Object.entries(flow.kinds)) {
     if (!Object.hasOwn(kinds, kind)) return bad('unknown-kind', kind);
     const { stands, ends } = kinds[kind];
     // confirming first is asked of a kind with a confirm button
     if (confirmFirst && !kinds[kind].buttons.confirm) return bad('confirm-first', kind);
-    // the office marks a note delivered on a kind whose confirmed orders are sent to a driver
-    if (officeDelivered && !kinds[kind].buttons.send) return bad('office-delivered', kind);
     // the given status is one of the confirmed stage, on a kind whose confirmed orders are sent
     if (given !== undefined) {
       const at = statuses.find(({ key }) => key === given);

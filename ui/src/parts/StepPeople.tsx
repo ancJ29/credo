@@ -120,8 +120,8 @@ const toggled = (ids: string[], id: string, on: boolean) =>
   on ? [...ids, id] : ids.filter((one) => one !== id);
 
 /**
- * "Ai được bấm": who may press one step, a sheet on a phone and a window from 768. Everybody with the right,
- * or the owner with the departments and people ticked. The list is the stored one with the ticks changed, so
+ * "Ai được bấm": who may press one step, a sheet on a phone and a window from 768. Everybody with the right
+ * (or who `unlisted` says, the report of a delivery being its driver's alone), or the owner with the departments and people ticked. The list is the stored one with the ticks changed, so
  * that an id the staff no longer holds stays in it untouched; a tick that leaves a person out takes their
  * own name off, and a tick that names them takes them off the left out. Nothing is saved before "Lưu". Mount
  * it anew for each step.
@@ -132,6 +132,7 @@ export function StepPeople({
   departments,
   people,
   list,
+  unlisted,
   record,
   kept,
   busy,
@@ -147,6 +148,8 @@ export function StepPeople({
   people: Person[];
   /** The stored list; none for a step with today's right. */
   list: PressList | undefined;
+  /** The words of the choice that keeps no list: who the step is for without one. */
+  unlisted?: string;
   record: 'order' | 'request';
   /** For who has no staff to name (credo's console): no choice of people, and how many the stored list
    * names and leaves out, shown as counts; the server keeps them. The list given holds no person. */
@@ -228,7 +231,7 @@ export function StepPeople({
       readOnly
     />
   );
-  const modes: [Mode, string][] = [['all', t('flow.who.everybody')]];
+  const modes: [Mode, string][] = [['all', unlisted ?? t('flow.who.everybody')]];
   if (units || kept) modes.push(['departments', t('flow.who.departments')]);
   if (!kept) modes.push(['people', t('flow.who.people')]);
   return (

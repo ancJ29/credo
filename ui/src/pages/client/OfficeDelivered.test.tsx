@@ -1,5 +1,6 @@
 import { DEFAULT_FLOW, type FlowConfig } from '@credo/shared';
-import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES,
+} from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -31,7 +32,7 @@ const marked = (request: typeof delivered) => ({
   deliveredAt: request.deliveredAt!,
 });
 
-/** The company's flow with the office's report of a delivery on, and the delivered step's act where one is given. */
+/** The company's flow with the delivered step's act where one is given. */
 const on =
   (act?: { vi: string; en: string }) =>
   (flow: FlowConfig): FlowConfig => ({
@@ -40,17 +41,25 @@ const on =
       ...flow.kinds,
       order: {
         ...flow.kinds['order'],
-        officeDelivered: true,
         statuses: flow.kinds['order'].statuses.map((status) =>
           act !== undefined && status.key === 'fulfilled' ? { ...status, act } : status,
         ),
       },
     },
   });
-/** The page reads the company's flow as `change` leaves it, and so does the fake's own press. */
+/** A company that names Lan of the office at the note's "delivered", its flow read as `change` leaves it by the
+ * page, and so by the fake's own press. */
 const flowIs =
   (change: (flow: FlowConfig) => FlowConfig) =>
   (spied: Spied, original: Api, device: DeviceStore) => {
+    void byRoot(device, () =>
+      original.savePresses({
+        presses: {
+          'request/delivered': { departments: [], people: [DEMO_EMPLOYEES[0].id], without: [] },
+        },
+        version: null,
+      }),
+    );
     spied.listFieldsCopy.mockImplementation(async (version) => {
       const read = await original.listFieldsCopy(version);
       return read.changed
@@ -71,7 +80,7 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
     ['a phone', 'phone'],
     ['a PC', 'wide'],
   ] as const)(
-    'on %s: a company that turned it on offers the press on an order whose note waits, and one press finishes the order',
+    'on %s: a company that names who may offers the press on an order whose note waits, and one press finishes the order',
     async (_name, width) => {
       atWidth(width);
       const drawn = openApp(`/orders/${order.id}`, {
@@ -105,7 +114,7 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
     expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
   });
 
-  it('draws no press in a company that turned nothing on, and a press is never made', async () => {
+  it('draws no press in a company that names nobody, and a press is never made', async () => {
     atWidth('wide');
     const drawn = openApp(`/orders/${order.id}`, { as: LAN, language: 'vi' });
 

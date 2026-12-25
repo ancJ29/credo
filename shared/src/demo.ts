@@ -1324,24 +1324,31 @@ export const DEMO_WAREHOUSE: FlowConfig = {
   ),
 };
 
-/** A fifth company: the fourth, each of whose statuses says whose turn it is: the warehouse prepares ("Chờ kho"), the office gives the order to a driver ("Đã soạn hàng"), the drivers deliver ("Đang giao"). */
-export const DEMO_TURNS: FlowConfig = {
-  ...DEMO_WAREHOUSE,
-  kinds: {
-    ...DEMO_WAREHOUSE.kinds,
-    order: {
-      ...DEMO_WAREHOUSE.kinds.order,
-      statuses: DEMO_WAREHOUSE.kinds.order.statuses.map((one) => {
-        // each step takes its department's turn and its department's hue (colour slots 1, 7 and 5 of the staff above)
-        const turn: Record<string, [string, FlowColour]> = {
-          confirmed: [DEPARTMENTS.warehouse, 'hue-1'],
-          prepared: [DEPARTMENTS.office, 'hue-7'],
-          'on-the-way': [DEPARTMENTS.delivery, 'hue-5'],
-        };
-        const given = turn[one.key];
-        return given === undefined ? one : { ...one, turn: given[0], colour: given[1] };
-      }),
+/** A fifth company: the fourth, which says who presses its steps: the warehouse marks an order prepared ("Đã soạn
+ * hàng"), the office gives it to a driver. Each step's status takes the hue of the department that works it (colour slots
+ * 1, 7 and 5 of the staff above). */
+export const DEMO_TURNS: { flow: FlowConfig; presses: Presses } = {
+  flow: {
+    ...DEMO_WAREHOUSE,
+    kinds: {
+      ...DEMO_WAREHOUSE.kinds,
+      order: {
+        ...DEMO_WAREHOUSE.kinds.order,
+        statuses: DEMO_WAREHOUSE.kinds.order.statuses.map((one) => {
+          const hues: Record<string, FlowColour> = {
+            confirmed: 'hue-1',
+            prepared: 'hue-7',
+            'on-the-way': 'hue-5',
+          };
+          const colour = hues[one.key];
+          return colour === undefined ? one : { ...one, colour };
+        }),
+      },
     },
+  },
+  presses: {
+    'order/prepared': { departments: [DEPARTMENTS.warehouse], people: [], without: [] },
+    'request/waiting': { departments: [DEPARTMENTS.office], people: [], without: [] },
   },
 };
 
@@ -1352,7 +1359,7 @@ export const ownFlowOf = (which: unknown): FlowConfig =>
     : which === 'warehouse'
       ? DEMO_WAREHOUSE
       : which === 'turns'
-        ? DEMO_TURNS
+        ? DEMO_TURNS.flow
         : DEMO_OWN_STATUSES;
 
 /** What the second config does, one press at a time, as the one table the BFF's route test and the fake's test both

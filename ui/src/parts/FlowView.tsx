@@ -4,7 +4,6 @@ import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageTabs } from '../components/organisms/PageTabs';
 import { PHONE_QUERY, TYPE } from '../design-system/tokens';
-import type { TurnDepartment } from '../flowView';
 import { useMatches } from '../useMatches';
 import { FlowPath } from './FlowPath';
 import classes from './FlowPath.module.css';
@@ -18,19 +17,17 @@ const isDefault = (config: FlowConfig) => sameValue(config, DEFAULT_FLOW);
  * kinds are the tabs of one page (`PageTabs`), one card open at a time, named by the dictionaries and so with no heading of its own. The rules stand at the
  * step that starts them and the goods at the step that holds them, so the page lists none apart. It knows no kind
  * or status by name: it walks the kinds the engine is told of and the config it is given. `keys` shows each
- * status's key beside its word, for the one who writes the file; `departments` lets a status say whose turn it is;
+ * status's key beside its word, for the one who writes the file;
  * `stockKept` false draws no goods at any step (the company keeps no stock; the config is not changed). `under` adds the page's own line under each step.
  */
 export function FlowView({
   config,
   keys,
-  departments,
   stockKept = true,
   under,
 }: {
   config: FlowConfig;
   keys?: boolean;
-  departments?: readonly TurnDepartment[];
   stockKept?: boolean;
   under?: ComponentProps<typeof FlowPath>['under'];
 }) {
@@ -44,7 +41,6 @@ export function FlowView({
       kind={kind}
       config={stockKept ? config : withoutGoods(config)}
       keys={keys}
-      departments={departments}
       tabbed={phone}
       under={under}
     />

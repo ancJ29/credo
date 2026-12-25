@@ -1100,7 +1100,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A company’s statuses, read only, each kind (orders, delivery requests) drawn as a numbered path: the kind’s icon and name, its steps from 1 top to bottom, and at each step how a record gets there (the buttons that land there, named by the company where it named them, and every rule that leads there), what reaching it does to the other kind (an arrow, the other kind’s icon and a badge), what the code always does there (in grey) and where the goods are (a small framed word, only where they are set aside or taken out). The kind’s other ends stand under a dashed line as exits, with a ×. A stage whose steps may all be pressed to each other says so once at the foot of the card; in a stage with a way missing each step’s marks after “Chuyển được sang” say once where it leads, and a step that leads nowhere says no button moves it. From 1200 two cards a row, below it one under another; on a phone the kinds are the tabs of one page, one card open at a time, each card under its tab with no heading of its own; a step with one way says it in a line, and a step with two or more holds them in a closed fold, “How it gets here”, whose line counts them. A company that set nothing is told it uses credo’s default. It knows no kind or status by name: it walks the kinds the engine is told of and the config it is given (the path itself is FlowPath, which the editor draws too).',
     props:
-      'config: FlowConfig · keys?: boolean · departments?: readonly TurnDepartment[] · stockKept?: boolean · under?: (kind: string, step: FlowStep) => ReactNode',
+      'config: FlowConfig · keys?: boolean · stockKept?: boolean · under?: (kind: string, step: FlowStep) => ReactNode',
     useWhen: [
       'A page shows what statuses a company has and what moves a record from one to another, with nothing to change.',
       'The console shows the same, with each status’s key beside its word, for the one who writes the file.',
@@ -1119,7 +1119,7 @@ export const ENTRIES: Entry[] = [
     description:
       'Who may press one step’s button, set in one window that is a sheet on a phone: everybody with the right, by department (the departments ticked, with a fold that adds people and one of their own people, each ticked, where an untick leaves a person out) or one by one, the owner first and always ticked. People are listed whole by name, with a search only above twenty. A person who cannot see the records is said so on their row, and a list that ticks nobody says that only the owner may press. Where the page has no staff to name, the departments alone are ticked and the people already chosen are counted. Under each step the line StepLine says who may press and opens it.',
     props:
-      "title: string · owner?: string · departments: Unit[] · people: Person[] · list: PressList | undefined · record: 'order' | 'request' · kept?: boolean · busy?: boolean · problem?: string · onSave: (list: PressList | undefined) => void · onClose: () => void",
+      "title: string · owner?: string · departments: Unit[] · people: Person[] · list: PressList | undefined · unlisted?: string · record: 'order' | 'request' · kept?: boolean · busy?: boolean · problem?: string · onSave: (list: PressList | undefined) => void · onClose: () => void",
     useWhen: [
       'The owner says who may press the button of one step of an order or a delivery note.',
     ],
@@ -1134,7 +1134,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A company’s statuses changed in place over the same path FlowView reads: each kind a numbered path, every step where it was with a pencil, and a “+” after each step of a stage where work goes on that adds a step exactly there. A step opens in place, one at a time, to its name (one box where the company uses one language, two where it uses both), the name of its button (the same boxes, at a step a press lands on), where its goods are (a switch of the words its stage allows, one word alone a line), where it sends the other kind (drawn where credo’s default or the draft has a rule, else a quiet press; a choice that would make the rules run in a circle says so in its own line and stays off), the ways a press moves it (one line, every other step of its stage unless limited; “Limit” opens the ticks, a way a rule holds is a line with its reason), a warning with one press where a way back was forgotten, and Up, Down and Remove. Where a kind declares goods, a tick under its head keeps them. Nothing is saved here: the page holds the draft and its save bar. It knows no kind or status by name.',
     props:
-      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null · stored?: FlowConfig · departments?: readonly TurnDepartment[] · stockKept?: boolean · keys?: boolean',
+      'draft: FlowDraft · onChange: (draft: FlowDraft) => void · open: string | null · onOpen: (row: string | null) => void · asked?: readonly string[] · languages?: readonly Language[] · request?: { row: string } | null · stored?: FlowConfig · stockKept?: boolean · keys?: boolean',
     useWhen: [
       'A page lets the root change a company’s statuses, the ways between them and the rules that move the linked record.',
     ],

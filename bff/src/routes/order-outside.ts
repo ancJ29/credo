@@ -4,7 +4,6 @@ import {
   mayGoOutside,
   awaitsOutside,
   outsideSentAt,
-  officeDelivers,
   officeDeliveredRequestSchema,
   awaitsOffice,
   DAY_CLOSED,
@@ -123,9 +122,9 @@ export function registerOrderOutsideRoutes(
     },
   );
 
-  /** A waiting delivery note marked delivered in its driver's place (who the list of the note's "delivered" names, else `orders.canEdit`),
-   * over the order's version read, where
-   * the company lets the office (`officeDelivered`; else a 403 and nothing is written): one engine press `deliver` on the
+  /** A waiting delivery note marked delivered in its driver's place, over the order's version read: by who the list
+   * of the note's "delivered" names, and by nobody where the company set none (a 403 and nothing is written, the note
+   * being its driver's alone). One engine press `deliver` on the
    * note (delivered now, marked by this person), and the order follows by the company's rules, both in one write. A day
    * closed for its driver is refused as the driver's own press is. A note already delivered by the office, the version moved,
    * is answered as it stands; any other moved version, or an order with no waiting note, is a 409. */
@@ -140,7 +139,6 @@ export function registerOrderOutsideRoutes(
       const held = await findFiled(storage, 'orders', id);
       const rules = await readFlowAndPresses(storage);
       const { flow } = rules;
-      if (!officeDelivers(flow)) throw forbidden();
       const asked = mustPress(whoOf(request), rules, { press: 'delivered' });
       const link = held.record.request;
       if (!link) throw conflict(held);

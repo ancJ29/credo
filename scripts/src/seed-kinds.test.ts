@@ -278,23 +278,25 @@ describe('seed: the common rights (Quyền chung)', () => {
 describe('seed: the steps area', () => {
   const AREAS = [...KIND, '--areas', 'staff,flow'];
 
-  it('gives the order and the note the kind’s steps, each turn the id of its department, and a second run sets nothing', async () => {
+  it('gives the order and the note the kind’s steps and who presses them, by the ids of its departments, and a second run sets nothing', async () => {
     const state = made();
-    const { status, out } = await run(state, {}, AREAS);
+    const { status, out, err } = await run(state, {}, AREAS);
+    expect(err).toEqual([]);
     expect(status).toBe(0);
-    expect(out.at(-1)).toBe('steps: set 8 own statuses and 2 rules');
-    const [shop, drivers] = state.setup.departments;
-    const order = state.flow!.kinds['order'];
-    expect(order.statuses.map((status) => [status.key, status.turn])).toEqual([
-      ['draft', undefined],
-      ['confirmed', shop.id],
-      ['prepared', shop.id],
-      ['on-the-way', drivers.id],
-      ['fulfilled', undefined],
+    expect(out.slice(-2)).toEqual([
+      'who presses: set on 3 steps',
+      'steps: set 8 own statuses and 2 rules',
     ]);
+    const [shop] = state.setup.departments;
+    const order = state.flow!.kinds['order'];
+    const sellers = { departments: [shop.id], people: [], without: [] };
+    expect(state.presses).toEqual({
+      'order/prepared': sellers,
+      'request/waiting': sellers,
+      'request/delivered': sellers,
+    });
     expect(order.statuses[1].colour).toBe('hue-1');
     expect(order.statuses[4]).not.toHaveProperty('colour');
-    expect(state.flow!.kinds['request'].statuses.some((status) => 'turn' in status)).toBe(false);
     expect(state.flow!.rules.map((rule) => rule.key)).toEqual([
       'delivered-fulfils',
       'cancelled-frees',
@@ -320,7 +322,7 @@ describe('seed: the steps area', () => {
     });
     const { status } = await run(state, {}, [...KIND, '--areas', 'flow']);
     expect(status).toBe(0);
-    expect(state.flow!.kinds['order'].statuses[1].turn).toBe(state.setup.departments[0].id);
+    expect(state.presses!['order/prepared'].departments).toEqual([state.setup.departments[0].id]);
   });
 
   it('a step that names a department the company does not hold stops the run, writing nothing', async () => {
@@ -339,6 +341,7 @@ describe('seed: the steps area', () => {
     const { status, out } = await run(state, {}, [...KIND, '--areas', 'flow', '--check']);
     expect(status).toBe(0);
     expect(out).toContain('would set the steps: 8 own statuses and 2 rules');
+    expect(out).toContain('would set who presses 3 steps');
     expect(state.calls).toEqual([
       'POST /api/auth/sign-in',
       'GET /api/config',
@@ -474,7 +477,7 @@ describe('seed: the flower shop, whole', () => {
 });
 
 describe('seed: the hardware shop, whole', () => {
-  it('fills a company with four departments, eleven people, ten stocked products with their first goods received and steps in each department’s turn, and a second run adds and records nothing', async () => {
+  it('fills a company with four departments, eleven people, ten stocked products with their first goods received and steps with who presses them, and a second run adds and records nothing', async () => {
     const state = made();
     const all = ['--kind', 'hardware', '--areas', 'settings,staff,customers,products,stock,flow'];
     const { status, out, err } = await run(state, {}, all);
@@ -496,13 +499,11 @@ describe('seed: the hardware shop, whole', () => {
     expect(state.customers).toHaveLength(6);
     expect(state.stock).toHaveLength(10);
     const order = state.flow!.kinds['order'];
-    const [kinhDoanh, , kho, giaoHang] = state.setup.departments;
-    expect(order.statuses.map((status) => status.turn)).toEqual([
-      kho.id,
-      kinhDoanh.id,
-      giaoHang.id,
-      undefined,
-    ]);
+    const [kinhDoanh, , kho] = state.setup.departments;
+    expect(state.presses).toEqual({
+      'order/prepared': { departments: [kho.id], people: [], without: [] },
+      'request/waiting': { departments: [kinhDoanh.id], people: [], without: [] },
+    });
     expect(order.goods).toMatchObject({ confirmed: 'held', 'on-the-way': 'out' });
     expect(out.at(-1)).toBe('steps: set 6 own statuses and 4 rules');
     const before = state.calls.length;

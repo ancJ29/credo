@@ -3,7 +3,6 @@ import {
   FLOW_KINDS,
   FLOW_LIMITS,
   type FlowColour,
-  hueOfSlot,
   type FlowConfig,
   type Language,
   statusStages,
@@ -35,8 +34,6 @@ import {
   givenIn,
   carrierSentIn,
   setCarrierSent,
-  officeDeliversIn,
-  setOfficeDelivered,
   givenOptions,
   goodsOf,
   hasOwnStatuses,
@@ -56,15 +53,13 @@ import {
   setGoods,
   setMove,
   setRule,
-  setTurn,
   settled,
   startsRule,
   toDefault,
   toll,
-  turnIn,
   wayBack,
 } from '../flowEdit';
-import { flowPath, type FlowStep, type TurnDepartment } from '../flowView';
+import { flowPath, type FlowStep } from '../flowView';
 import { DeleteButton } from './DeleteButton';
 import { ColourPicker } from './ColourPicker';
 import { FlowPath, stepColour } from './FlowPath';
@@ -83,12 +78,6 @@ function wordIn(config: FlowConfig, kind: string, key: string, language: Languag
   );
 }
 
-/** A department's hue (`hue-<its colour slot>`), none for an id no department holds. */
-const hueOf = (departments: readonly TurnDepartment[], id: string): FlowColour | undefined => {
-  const slot = departments.find((one) => one.id === id)?.colourSlot;
-  return slot === undefined ? undefined : hueOfSlot(slot);
-};
-
 /** What one open step holds: its name (one box where the company uses one language, two where it uses both), where the goods are, where it sends the other kind, the ways a press moves it, and its acts (up, down, remove). */
 function StatusPanel({
   draft,
@@ -103,7 +92,6 @@ function StatusPanel({
   onChange,
   onMove,
   onRemove,
-  departments,
   stockKept,
 }: {
   draft: FlowDraft;
@@ -119,7 +107,6 @@ function StatusPanel({
   onChange: (next: FlowDraft) => void;
   onMove: (way: 'up' | 'down') => void;
   onRemove: () => void;
-  departments: readonly TurnDepartment[];
   stockKept: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -293,30 +280,6 @@ function StatusPanel({
             onChange={(one) => onChange(setGoods(FLOW_KINDS, draft, kind, key, one))}
           />
         ))}
-      {departments.length > 0 && (
-        <Select
-          label={t('flow.turn')}
-          allowDeselect={false}
-          value={departments.find(({ id }) => id === turnIn(draft, kind, key))?.id ?? ''}
-          data={[
-            { value: '', label: t('flow.turnNone') },
-            ...departments.map(({ id, name }) => ({ value: id, label: name })),
-          ]}
-          onChange={(to) =>
-            onChange(
-              setTurn(
-                FLOW_KINDS,
-                draft,
-                kind,
-                key,
-                to || null,
-                { vi: placeholder('vi'), en: placeholder('en') },
-                (department) => hueOf(departments, department),
-              ),
-            )
-          }
-        />
-      )}
       {offer && only !== null && (
         <Text>{t('flow.edit.ruleFixed', { kind: ofLink, status: nameOf(link, only) })}</Text>
       )}
@@ -470,7 +433,6 @@ export function FlowEditor({
   languages = ['vi', 'en'],
   request = null,
   stored = DEFAULT_FLOW,
-  departments = [],
   stockKept = true,
   keys,
 }: {
@@ -487,8 +449,6 @@ export function FlowEditor({
   request?: { row: string } | null;
   /** The config as it was read: whether it kept the goods of a kind decides what the tick and the return to the default say. */
   stored?: FlowConfig;
-  /** The company's departments, which a status may name as whose turn it is; none where the page knows none (no choice is then drawn). */
-  departments?: readonly TurnDepartment[];
   /** Whether the company keeps stock: where it does not, no tick keeps goods and no status says where they are; what the draft holds of them is kept as it is. */
   stockKept?: boolean;
   /** Each status's key and each colour's code name, for the one who writes the file (the console). */
@@ -602,7 +562,6 @@ export function FlowEditor({
             config={stockKept ? config : withoutGoods(config)}
             name={nameOf}
             keys={keys}
-            departments={departments}
             fill={{
               head: (
                 <>
@@ -647,22 +606,6 @@ export function FlowEditor({
                         />
                       ))}
                     </>
-                  )}
-                  {FLOW_KINDS[kind as keyof typeof FLOW_KINDS].buttons.send !== undefined && (
-                    <Stack mb="sm">
-                      <TickList
-                        items={[
-                          {
-                            key: 'officeDelivered',
-                            label: t('flow.officeDelivered'),
-                            ticked: officeDeliversIn(draft, kind),
-                          },
-                        ]}
-                        onChange={(_, ticked) =>
-                          onChange(setOfficeDelivered(FLOW_KINDS, draft, kind, ticked))
-                        }
-                      />
-                    </Stack>
                   )}
                   {stockKept && FLOW_KINDS[kind as keyof typeof FLOW_KINDS].goods !== undefined && (
                     <Stack mb="sm">
@@ -754,7 +697,6 @@ export function FlowEditor({
                       onChange={onChange}
                       onMove={(way) => move(kind, step.key, way)}
                       onRemove={() => remove(kind, step.key)}
-                      departments={departments}
                       stockKept={stockKept}
                     />
                   </div>

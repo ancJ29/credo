@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { startingConfig, tenantConfigSchema } from './config';
-import { DEMO_KINDS, demoKindOf } from './demo-kinds';
+import { DEMO_KINDS, demoKindOf, demoSteps } from './demo-kinds';
 import { DEMO_WAREHOUSE, demoId } from './demo';
 import { fieldValueIsValid, fieldValueToText } from './fields';
 import { checkFlow } from './flow-config';
 import { FLOW_KINDS } from './kinds';
 import { saveClientFlowRequestSchema } from './flow-setting';
+import { savePressesRequestSchema, stepsOf } from './presses';
 import {
   addCustomerRequestSchema,
   addProductRequestSchema,
@@ -137,33 +138,30 @@ describe('the kinds of company a seed fills', () => {
         }
       });
 
-      it('holds steps the check passes once every turn is a department’s id, each turn naming a department and a step of the entry', () => {
+      it('holds steps and lists the save takes once every name is a department’s id, each naming a department and a step of the entry', () => {
         if (kind.flow === null) return;
-        const ids = Object.fromEntries(departmentNames.map((name, at) => [name, demoId(at + 1)]));
-        const config = {
-          ...kind.flow.config,
-          kinds: Object.fromEntries(
-            Object.entries(kind.flow.config.kinds).map(([name, one]) => [
-              name,
-              {
-                ...one,
-                statuses: one.statuses.map((status) => {
-                  const turn = kind.flow?.turns[`${name}/${status.key}`];
-                  return turn === undefined ? status : { ...status, turn: ids[turn] };
-                }),
-              },
-            ]),
-          ),
-        };
+        const departments = departmentNames.map((name, at) => ({
+          name,
+          id: demoId(at + 1),
+          colourSlot: at + 1,
+        }));
+        const { config, presses, missing } = demoSteps(kind.flow, departments);
+        expect(missing).toEqual([]);
         expect(saveClientFlowRequestSchema.safeParse({ flow: config, version: null }).success).toBe(
           true,
         );
-        for (const [turn, department] of Object.entries(kind.flow.turns)) {
-          const [name, key] = turn.split('/');
-          expect(departmentNames, turn).toContain(department);
+        expect(savePressesRequestSchema.safeParse({ presses, version: null }).success).toBe(true);
+        const steps = stepsOf(config);
+        for (const [step, department] of Object.entries(kind.flow.presses)) {
+          expect(departmentNames, step).toContain(department);
+          expect(steps.has(step), step).toBe(true);
+        }
+        for (const [status, department] of Object.entries(kind.flow.hues)) {
+          const [name, key] = status.split('/');
+          expect(departmentNames, status).toContain(department);
           expect(
-            kind.flow.config.kinds[name].statuses.some((status) => status.key === key),
-            turn,
+            kind.flow.config.kinds[name].statuses.some((one) => one.key === key),
+            status,
           ).toBe(true);
         }
       });
@@ -302,12 +300,17 @@ describe('the kinds of company a seed fills', () => {
       });
     });
 
-    it('prepares in the shop’s turn and delivers in the drivers’, giving the order its steps and the note its own', () => {
+    it('prepares and delivers in the shop’s own steps, giving the order its steps and the note its own', () => {
       const flow = cloth.flow!;
-      expect(flow.turns).toEqual({
+      expect(flow.hues).toEqual({
         'order/confirmed': 'Nhân viên',
         'order/prepared': 'Nhân viên',
         'order/on-the-way': 'Giao hàng',
+      });
+      expect(flow.presses).toEqual({
+        'order/prepared': 'Nhân viên',
+        'request/waiting': 'Nhân viên',
+        'request/delivered': 'Nhân viên',
       });
       expect(
         flow.config.kinds['order'].statuses.map((status) => [
@@ -336,7 +339,6 @@ describe('the kinds of company a seed fills', () => {
         ['on-the-way', 'prepared'],
       ]);
       expect(flow.config.kinds['order'].given).toBe('on-the-way');
-      expect(flow.config.kinds['order'].officeDelivered).toBe(true);
       expect(flow.config.kinds['order'].goods).toBeUndefined();
       expect(flow.config.kinds['order'].confirmFirst).toBe(true);
       expect(
@@ -437,9 +439,14 @@ describe('the kinds of company a seed fills', () => {
       expect(flowers.products.records[6].extra).toEqual({});
     });
 
-    it('arranges in the shop’s turn and delivers in the drivers’, in four steps', () => {
+    it('arranges and delivers, in four steps', () => {
       const flow = flowers.flow!;
-      expect(flow.turns).toEqual(DEMO_KINDS[1].flow!.turns);
+      expect(flow.hues).toEqual(DEMO_KINDS[1].flow!.hues);
+      expect(flow.presses).toEqual({
+        'order/prepared': 'Nhân viên',
+        'order/on-the-way': 'Nhân viên',
+        'request/waiting': 'Nhân viên',
+      });
       expect(flow.config.kinds['order'].statuses.map((status) => status.word.vi)).toEqual([
         'Chờ cắm hoa',
         'Đã cắm xong',
@@ -534,13 +541,14 @@ describe('the kinds of company a seed fills', () => {
       expect(hardware.products.start['SP-006']).toBe(25);
     });
 
-    it('holds an order’s goods at "Chờ kho" and "Đã soạn hàng" and takes them out at "Đang giao", each step in its department’s turn, in eight steps with the note’s', () => {
+    it('holds an order’s goods at "Chờ kho" and "Đã soạn hàng" and takes them out at "Đang giao", the warehouse preparing and sales giving, in eight steps with the note’s', () => {
       const flow = hardware.flow!;
-      expect(flow.turns).toEqual({
+      expect(flow.hues).toEqual({
         'order/confirmed': 'Kho',
         'order/prepared': 'Kinh doanh',
         'order/on-the-way': 'Giao hàng',
       });
+      expect(flow.presses).toEqual({ 'order/prepared': 'Kho', 'request/waiting': 'Kinh doanh' });
       const order = flow.config.kinds['order'];
       expect(order.statuses.map((status) => status.word.vi)).toEqual([
         'Chờ kho',

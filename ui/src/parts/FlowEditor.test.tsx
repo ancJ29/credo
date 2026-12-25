@@ -9,7 +9,6 @@ import {
 import {
   DEMO_OWN_STATUSES,
   DEMO_PREPARED,
-  DEMO_STAFF_SETUP,
   DEMO_WAREHOUSE,
 } from '@credo/shared/demo';
 import { cleanup, screen, within } from '@testing-library/react';
@@ -22,7 +21,6 @@ import { atWidth } from '../../tests/width';
 import { flowTone } from '../design-system/tokens';
 import { DICTIONARIES } from '../i18n';
 import { addStatus, draftOf, type FlowDraft, sent, setRule } from '../flowEdit';
-import type { TurnDepartment } from '../flowView';
 import { FlowEditor } from './FlowEditor';
 
 const words = DICTIONARIES.vi;
@@ -38,14 +36,12 @@ function Page({
   open: first = null,
   asked,
   languages,
-  departments,
   stockKept,
 }: {
   start: FlowDraft;
   open?: string | null;
   asked?: readonly string[];
   languages?: readonly Language[];
-  departments?: readonly TurnDepartment[];
   stockKept?: boolean;
 }) {
   const [draft, setDraft] = useState(start);
@@ -60,7 +56,6 @@ function Page({
         asked={asked}
         languages={languages}
         stored={start.config}
-        departments={departments}
         stockKept={stockKept}
         keys
       />
@@ -74,7 +69,6 @@ const show = (
     open?: string;
     asked?: readonly string[];
     languages?: readonly Language[];
-    departments?: readonly TurnDepartment[];
     stockKept?: boolean;
   } = {},
 ) =>
@@ -84,7 +78,6 @@ const show = (
       open={options.open}
       asked={options.asked}
       languages={options.languages}
-      departments={options.departments}
       stockKept={options.stockKept}
     />,
     'vi',
@@ -106,11 +99,6 @@ const stepsOf = (kind: 'order' | 'request') =>
   within(screen.getByRole('list', { name: words.flow.kind[kind] }))
     .getAllByRole('listitem')
     .map((one) => one.textContent ?? '');
-
-/** The demo company's three departments, as the settings know them. */
-const DEPARTMENTS: TurnDepartment[] = DEMO_STAFF_SETUP.departments.map(
-  ({ id, name, colourSlot }) => ({ id, name, colourSlot }),
-);
 
 /** The company that wants one language only. */
 const VI_ONLY = ['vi'] as const;
@@ -694,19 +682,6 @@ describe('FlowEditor', () => {
     expect(sentNow().kinds.order).not.toHaveProperty('confirmFirst');
   });
 
-  it('office-delivered#4: a switch under the orders’ head lets the office report a delivery in the driver’s place, off by default, and the deliveries have none', async () => {
-    show(DEMO_OWN_STATUSES);
-    const box = () =>
-      screen.getByRole<HTMLInputElement>('checkbox', { name: words.flow.officeDelivered });
-    expect(screen.getAllByRole('checkbox', { name: words.flow.officeDelivered })).toHaveLength(1);
-    expect(box().checked).toBe(false);
-    await user.click(box());
-    expect(box().checked).toBe(true);
-    expect(sentNow().kinds.order.officeDelivered).toBe(true);
-    await user.click(box());
-    expect(sentNow().kinds.order).not.toHaveProperty('officeDelivered');
-  });
-
   it('given-status#8: a select under the orders’ head chooses the step a give moves the order to among the confirmed ones, and none takes it off; the deliveries have none', async () => {
     show(DEMO_OWN_STATUSES);
     const box = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.given });
@@ -807,74 +782,6 @@ describe('FlowEditor', () => {
   });
 });
 
-describe('FlowEditor, whose turn', () => {
-  const turnBox = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
-
-  it('whose-turn#2: draws no choice where the page knows no department', async () => {
-    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way' });
-    await screen.findByRole('group', { name: pencilName('Đang giao') });
-    expect(screen.queryByRole('combobox', { name: words.flow.turn })).toBeNull();
-  });
-
-  it('whose-turn#2: names a department at a status of the company’s own and takes it off with “Không ai”', async () => {
-    show(DEMO_OWN_STATUSES, { open: 'order/on-the-way', departments: DEPARTMENTS });
-    expect(turnBox().value).toBe(words.flow.turnNone);
-    await choose(user, turnBox(), DEPARTMENTS[0].name);
-    expect(sentNow().kinds.order.statuses.find(({ key }) => key === 'on-the-way')?.turn).toBe(
-      DEPARTMENTS[0].id,
-    );
-    expect(turnBox().value).toBe(DEPARTMENTS[0].name);
-    // the read line under the step says it, in the department's colour
-    expect(
-      screen
-        .getAllByText(DEPARTMENTS[0].name)
-        .some((one) => one.getAttribute('style')?.includes('--credo-dept-')),
-    ).toBe(true);
-    await choose(user, turnBox(), words.flow.turnNone);
-    expect(
-      'turn' in (sentNow().kinds.order.statuses.find(({ key }) => key === 'on-the-way') ?? {}),
-    ).toBe(false);
-  });
-
-  it('whose-turn#2: lists a stage’s own status that names a turn with credo’s word, unlists it when the turn is taken off, and keeps it when its boxes are emptied', async () => {
-    show(BARE_FLOW, { open: 'order/confirmed', departments: DEPARTMENTS });
-    await choose(user, turnBox(), DEPARTMENTS[1].name);
-    const own = () => sentNow().kinds.order.statuses.find(({ key }) => key === 'confirmed');
-    expect(own()).toEqual({
-      key: 'confirmed',
-      stage: 'confirmed',
-      word: { vi: states.confirmed, en: DICTIONARIES.en.orders.state.confirmed },
-      turn: DEPARTMENTS[1].id,
-      colour: `hue-${DEPARTMENTS[1].colourSlot}`,
-    });
-    await choose(user, turnBox(), words.flow.turnNone);
-    expect(own()).toBeUndefined();
-    await choose(user, turnBox(), DEPARTMENTS[1].name);
-    await user.clear(screen.getByRole('textbox', { name: words.setup.ownNameVi }));
-    expect(own()?.turn).toBe(DEPARTMENTS[1].id);
-  });
-
-  it('whose-turn#2: a department gone reads as none in the choice, and the file keeps it until a person changes it', () => {
-    const gone: FlowConfig = {
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map((one) =>
-            one.key === 'on-the-way' ? { ...one, turn: '01ARZ3NDEKTSV4RRFFQ69G5FAV' } : one,
-          ),
-        },
-      },
-    };
-    show(gone, { open: 'order/on-the-way', departments: DEPARTMENTS });
-    expect(turnBox().value).toBe(words.flow.turnNone);
-    expect(sentNow().kinds.order.statuses.find(({ key }) => key === 'on-the-way')?.turn).toBe(
-      '01ARZ3NDEKTSV4RRFFQ69G5FAV',
-    );
-  });
-});
-
 describe('FlowEditor, a step’s colour', () => {
   const colourOf = (name: string) => edit.colourOf.replace('{{name}}', name);
   /** A step's picker, the trigger on its line (the `at`th of those named so). */
@@ -969,38 +876,6 @@ describe('FlowEditor, a step’s colour', () => {
       stage: 'fulfilled',
       word: { vi: states.fulfilled, en: DICTIONARIES.en.orders.state.fulfilled },
       colour: 'info',
-    });
-  });
-
-  it('status-colors#S4: a department given as a step’s turn gives it the department’s hue, and a colour picked by hand stays', async () => {
-    show(DEMO_OWN_STATUSES, { open: 'order/confirmed', departments: DEPARTMENTS });
-    const turn = () => screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
-    await choose(user, turn(), DEPARTMENTS[1].name);
-    expect(own('confirmed')).toMatchObject({ colour: `hue-${DEPARTMENTS[1].colourSlot}` });
-    await pick('Chờ giao', 'danger');
-    await choose(user, turn(), DEPARTMENTS[2].name);
-    expect(own('confirmed')).toMatchObject({ turn: DEPARTMENTS[2].id, colour: 'danger' });
-  });
-
-  it('status-colors#S4: a turn given to a step whose old department is gone reads that step as having no hue of its department, and gives the new one', async () => {
-    const gone: FlowConfig = {
-      ...DEMO_OWN_STATUSES,
-      kinds: {
-        ...DEMO_OWN_STATUSES.kinds,
-        order: {
-          ...DEMO_OWN_STATUSES.kinds.order,
-          statuses: DEMO_OWN_STATUSES.kinds.order.statuses.map(({ colour: _hue, ...one }) =>
-            one.key === 'on-the-way' ? { ...one, turn: '01ARZ3NDEKTSV4RRFFQ69G5FAV' } : one,
-          ),
-        },
-      },
-    };
-    show(gone, { open: 'order/on-the-way', departments: DEPARTMENTS });
-    const turn = screen.getByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
-    await choose(user, turn, DEPARTMENTS[0].name);
-    expect(own()).toMatchObject({
-      turn: DEPARTMENTS[0].id,
-      colour: `hue-${DEPARTMENTS[0].colourSlot}`,
     });
   });
 

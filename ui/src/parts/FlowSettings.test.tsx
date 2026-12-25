@@ -120,31 +120,6 @@ describe('Settings › Statuses and rules', () => {
     expect(screen.queryByText(words.flow.default)).toBeNull();
   });
 
-  it('whose-turn#2: names a department of the staff’s setup at a status, saves it, and reads it in the department’s colour', async () => {
-    const { api } = openApp(PATH, { bareFlow: true });
-    await ready();
-
-    await press(words.person.edit);
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: words.setup.edit.replace('{{name}}', words.orders.state.confirmed),
-        })
-      )[0],
-    );
-    const turn = await screen.findByRole<HTMLInputElement>('combobox', { name: words.flow.turn });
-    expect(turn.value).toBe(words.flow.turnNone);
-    await choose(user, turn, 'Kho');
-    await press(words.settings.save);
-
-    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
-    const sent = api.saveFlowSetup.mock.calls[0][0];
-    const named = sent.flow.kinds.order.statuses.find(({ key }) => key === 'confirmed');
-    expect(named?.turn).toBeTruthy();
-    const reading = await screen.findAllByText('Kho');
-    expect(reading.some((one) => one.getAttribute('style')?.includes('--credo-dept-'))).toBe(true);
-  });
-
   it('flow-editor#13: keeps what was typed where the save fails or the server refuses it, and says which', async () => {
     const { api } = openApp(PATH, {
       override: (spied) => {

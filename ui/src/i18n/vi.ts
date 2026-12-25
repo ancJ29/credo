@@ -268,8 +268,6 @@ export const vi: Dictionary = {
           'bước đơn chuyển sang khi giao phải là một bước đã xác nhận của loại có nút giao',
         'carrier-status':
           'bước đơn chuyển sang khi gửi hãng vận chuyển phải là một bước đã xác nhận của loại có nút giao',
-        'office-delivered':
-          'văn phòng báo đã giao được chọn cho một loại bản ghi không có nút giao',
       },
       partInvalid: '{{part}}: phải là một khối JSON.',
       partList: '{{part}}: phải là một danh sách.',
@@ -1939,13 +1937,11 @@ export const vi: Dictionary = {
     given: 'Khi giao cho tài xế, đơn chuyển sang',
     carrierSent: 'Khi gửi hãng vận chuyển, đơn chuyển sang',
     givenNone: 'Giữ nguyên bước hiện tại',
-    officeDelivered: 'Văn phòng được báo đã giao thay tài xế',
-    turn: 'Lượt của',
-    turnNone: 'Không ai',
     who: {
       line: 'Ai được bấm: {{who}}',
       lineOf: 'Ai được bấm “{{button}}”: {{who}}',
       everybody: 'Mọi người có quyền',
+      driverOnly: 'Chỉ tài xế của phiếu',
       owner: 'chủ cửa hàng',
       without: 'bớt {{names}}',
       nobodyLeft: 'Không còn ai trong danh sách: chỉ chủ cửa hàng bấm được.',

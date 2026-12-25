@@ -6,7 +6,6 @@ import {
   type Language,
   statusColour,
   statusIcon,
-  statusTurn,
   statusWord,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
@@ -17,9 +16,9 @@ import { Swatch } from '../components/atoms/Swatch';
 import { StatusButton } from '../components/atoms/ActionButton';
 import { STATUS_COLOUR, StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { SectionCard } from '../components/organisms/SectionCard';
-import { deptColour, flowTone, PHONE_QUERY, TOKENS, TYPE } from '../design-system/tokens';
+import { flowTone, PHONE_QUERY, TOKENS, TYPE } from '../design-system/tokens';
 import { useStateWord } from '../flow';
-import { flowPath, type FlowStep, stageOf, type TurnDepartment } from '../flowView';
+import { flowPath, type FlowStep, stageOf } from '../flowView';
 import { useIconSizes } from '../iconSizes';
 import { flowKindIcon } from '../nav';
 import { useMatches } from '../useMatches';
@@ -71,7 +70,6 @@ export function FlowPath({
   keys,
   name,
   fill,
-  departments = [],
   tabbed = false,
   under,
 }: {
@@ -82,8 +80,6 @@ export function FlowPath({
   keys?: boolean;
   name?: (kind: string, key: string) => string;
   fill?: PathFill;
-  /** The company's departments: a status that names one draws "whose turn" in its colour; none where the page knows none. */
-  departments?: readonly TurnDepartment[];
   /** On a phone under the tab that already names the kind: the card draws no heading of its own. */
   tabbed?: boolean;
   /** A line of the page's own under what a step says (who may press it); none draws the step as without it. */
@@ -163,18 +159,6 @@ export function FlowPath({
       )}
     </>
   );
-
-  const turn = (step: FlowStep) => {
-    const department = departments.find(({ id }) => id === statusTurn(config, kind, step.key));
-    return department === undefined ? null : (
-      <Text {...TYPE.caption}>
-        {t('flow.turn')}:{' '}
-        <Text span {...TYPE.caption} c={deptColour(department.colourSlot)}>
-          {department.name}
-        </Text>
-      </Text>
-    );
-  };
 
   const does = (step: FlowStep) => {
     // a stage with no sentence of its own says nothing
@@ -329,7 +313,6 @@ export function FlowPath({
                   {fill?.aside(step)}
                 </span>
               </div>
-              {turn(step)}
               {how(step)}
               {to(step)}
               {does(step)}

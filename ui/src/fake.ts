@@ -99,7 +99,6 @@ import {
   outsideOrderRequestSchema,
   type OfficeDeliveredRequest,
   officeDeliveredRequestSchema,
-  officeDelivers,
   awaitsOffice,
   type OutsideDoneRequest,
   outsideDoneRequestSchema,
@@ -318,6 +317,7 @@ import {
   DEMO_ORDERS,
   ownFlowOf,
   DEMO_PRESSES,
+  DEMO_TURNS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_WALK_PROOF,
@@ -1395,7 +1395,7 @@ export function createFakeApi({
   /** The person signed in, as a press is judged. */
   const pressingNow = () => {
     const user = signedInUser(device.authId()!);
-    // asked of a staff member alone: the owner is let by every list
+    // the owner is judged for the report of a delivery alone, every list letting them
     const person = staff.at(user.person as string)?.record;
     return {
       root: user.root,
@@ -1407,8 +1407,8 @@ export function createFakeApi({
   /** The step's list asked once the call says which step, as the BFF asks it: a 403 for who it does not let.
    * With the order as it stands (`at`), the steps the press takes it past are asked as well. */
   const mustPress = (press: Press, at?: Order, note?: DeliveryRequest) => {
-    // the owner is let by every list
-    if (isRoot()) return;
+    // the owner is let by every list; the report of a delivery with none is nobody's, the owner's neither
+    if (isRoot() && press.press !== 'delivered') return;
     const held = pressesOf(DEMO_CODE).presses;
     if (!mayPress(held, flowOf(DEMO_CODE).flow, pressingNow(), press, at, note)) {
       throw new ApiError(403);
@@ -4497,8 +4497,7 @@ export function createFakeApi({
           if (!officeDeliveredRequestSchema.safeParse(request).success) throw new ApiError(400);
           const day = dayOfOrder(id);
           const found = orderAt(day, id);
-          // a company that does not let the office mark a delivery delivered is refused before anything is read
-          if (!officeDelivers(flowOf(DEMO_CODE).flow)) throw new ApiError(403);
+          // who no list names is refused before anything is read
           mustPress({ press: 'delivered' });
           const link = found.record.request;
           if (!link) return metIn(ordersAt(day), id);
@@ -5155,7 +5154,11 @@ export function fakeParts(search: string, storage: Parameters<typeof createDevic
       // the second company: its own statuses and the rule between an order and its delivery
       ...(params.has('own-statuses') ? { flow: ownFlowOf(params.get('own-statuses')) } : {}),
       // a company that limits who presses some steps
-      ...(params.has('presses') ? { presses: DEMO_PRESSES } : {}),
+      ...(params.has('presses')
+        ? { presses: DEMO_PRESSES }
+        : params.get('own-statuses') === 'turns'
+          ? { presses: DEMO_TURNS.presses }
+          : {}),
       storage,
     }),
     device,
