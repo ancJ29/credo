@@ -164,6 +164,100 @@ describe('the flow of a random line under random presses', () => {
   }, 30_000);
 });
 
+/** A line as an owner may leave it after edits: any of three steps in any order, the order's names, the leaving
+ * and both stock choices changed. */
+function editedOf(random: Random): Line {
+  const steps = ['a', 'b', 'c']
+    .filter(() => random.chance(0.6))
+    .map((key) => ({ key, ...look(key) }));
+  if (random.chance(0.5)) steps.reverse();
+  const left = random.chance(0.6)
+    ? { note: look('left'), ...(random.chance(0.5) ? { order: look('gone') } : {}) }
+    : undefined;
+  return {
+    steps,
+    ...(random.chance(0.5) ? { given: { order: look('given') } } : {}),
+    ...(left ? { left } : {}),
+    ...(random.chance(0.8)
+      ? {
+          stock: {
+            hold: random.pick(['confirmed', 'confirmed', ...steps.map(({ key }) => key)]),
+            out: left ? random.pick(['left', 'delivered'] as const) : 'delivered',
+          },
+        }
+      : {}),
+  };
+}
+
+describe('the line edited under an open order', () => {
+  it('refuses no press, keeps a part’s rest held, and a note cancelled leaves the order at the step it read', () => {
+    const random = generator(20261226);
+    let kept = 0;
+    let rests = 0;
+    for (let at = 0; at < 300; at += 1) {
+      let line = editedOf(random);
+      const world: World = new Map([
+        [
+          flowKey('order', 'o'),
+          {
+            kind: 'order',
+            record: {
+              id: 'o',
+              state: 'draft',
+              request: null,
+              lines: [{ productId: 'p', quantity: 40 }],
+            },
+          },
+        ],
+      ]);
+      const serial = { n: 0 };
+      let held = 0;
+      const trail = [JSON.stringify(line)];
+      for (let step = 0; step < 24; step += 1) {
+        if (random.chance(0.25)) {
+          line = editedOf(random);
+          trail.push(JSON.stringify(line));
+        }
+        const config = flowOfLine(line);
+        const found = options(world, config, serial);
+        if (found.length === 0) break;
+        const { press } = random.pick(found);
+        const before = world.get(flowKey('order', 'o'))!.record;
+        const read = statusOf(FLOW_KINDS, config, 'order', before);
+        const result = run(FLOW_KINDS, config, world, [press]);
+        trail.push(JSON.stringify(press));
+        const label = trail.join('\n');
+        if ('refused' in result) throw new Error(`${result.refused.reason}\n${label}`);
+        for (const { kind, record } of result.writes)
+          world.set(flowKey(kind, record.id), { kind, record });
+        for (const { items } of result.goods) {
+          for (const item of items) held += item.held;
+        }
+        expect(held, label).toBeGreaterThanOrEqual(0);
+        const order = world.get(flowKey('order', 'o'))!.record;
+        if (order.state === 'fulfilled') expect(held, label).toBe(0);
+        const cancels = 'button' in press && press.kind === 'request' && press.button === 'cancel';
+        if (cancels && read !== 'given' && read !== 'left') {
+          expect(statusOf(FLOW_KINDS, config, 'order', order), label).toBe(read);
+          kept += 1;
+        }
+        const waits = order.request as { part?: unknown } | null;
+        const wrote = result.writes.some(({ kind }) => kind === 'order');
+        if (
+          wrote &&
+          order.state === 'confirmed' &&
+          waits?.part &&
+          line.stock?.hold === 'confirmed'
+        ) {
+          expect(order.restGoods, label).toBe('held');
+          rests += 1;
+        }
+      }
+    }
+    expect(Math.min(kept, rests)).toBeGreaterThan(50);
+  }, 30_000);
+});
+
 describe('a line that is refused', () => {
   const steps = [{ key: 'a', ...look('a') }];
 

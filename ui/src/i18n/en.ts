@@ -1931,7 +1931,10 @@ export const en = {
       orderName: 'Name on the order',
       keepsName: 'Keeps the step it has',
       records: 'Record when the goods leave the shop',
-      leftOff: 'This step goes. Orders and notes standing at it will read as the step before.',
+      leftOff:
+        'This step goes. Notes standing at it will read as the step before, and orders as the step they had before the give.',
+      unnamed: 'Orders at this step will read as the step they had before the give.',
+      carrierReads: 'Orders sent with a carrier will read “{{name}}”.',
       leftStock: 'Goods will leave the stock when the customer has them.',
       up: 'Up',
       down: 'Down',

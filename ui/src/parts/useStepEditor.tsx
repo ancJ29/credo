@@ -164,6 +164,27 @@ export function useStepEditor({
     };
   };
 
+  /** Said where the order takes no step of `key` any more: what a carrier's orders there then read. */
+  const carrierLines = (key: 'given' | 'left') =>
+    config!.kinds['order'].carrierSent === key
+      ? [
+          t('flow.sheet.carrierReads', {
+            name: wordOf('order', 'confirmed')[i18n.language as Language],
+          }),
+        ]
+      : [];
+  /** What is said as the order's own name at a delivery step is emptied, where the order's step goes with it. */
+  const unnamedLines = (row: StepRow) => {
+    const key = row.key === 'waiting' ? 'given' : row.key === 'left' ? 'left' : undefined;
+    if (key === undefined) return [];
+    const has = (line: ClientFlowReply['line']) =>
+      flowOfLine(line).kinds['order'].statuses.some((one) => one.key === key);
+    const { line } = doc!;
+    return has(line) && !has(withStep(line, row, { orderWord: null }, wordOf))
+      ? [t('flow.sheet.unnamed'), ...carrierLines(key)]
+      : [];
+  };
+
   const stepSheet = ({ row, draft }: { row: StepRow; draft: StepDraft }) => {
     const { line } = doc!;
     // a step someone else took away meanwhile has no place among the others
@@ -178,8 +199,10 @@ export function useStepEditor({
         onUp={at > 0 ? move(-1) : undefined}
         onDown={at >= 0 && at < line.steps.length - 1 ? move(1) : undefined}
         removal={at >= 0 ? removalOf(row.key) : undefined}
+        unnamedLines={unnamedLines(row)}
         offLines={[
           t('flow.sheet.leftOff'),
+          ...carrierLines('left'),
           ...(line.stock?.out === 'left' ? [t('flow.sheet.leftStock')] : []),
           ...(who === undefined ? [] : [t('flow.sheet.listGoes', { who })]),
         ]}

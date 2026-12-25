@@ -1917,7 +1917,10 @@ export const vi: Dictionary = {
       orderName: 'Tên trên đơn hàng',
       keepsName: 'Giữ nguyên bước đang có',
       records: 'Ghi nhận lúc hàng rời cửa hàng',
-      leftOff: 'Không còn bước này nữa. Đơn và phiếu đang ở bước này sẽ hiện là bước đứng trước.',
+      leftOff:
+        'Không còn bước này nữa. Phiếu đang ở bước này sẽ hiện là bước đứng trước, đơn trở về bước đã có trước khi giao.',
+      unnamed: 'Đơn đang ở bước này sẽ hiện lại bước đã có trước khi giao.',
+      carrierReads: 'Đơn gửi nhà vận chuyển sẽ hiện là “{{name}}”.',
       leftStock: 'Hàng sẽ trừ kho khi khách đã nhận hàng.',
       up: 'Lên',
       down: 'Xuống',

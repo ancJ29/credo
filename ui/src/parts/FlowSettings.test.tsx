@@ -336,8 +336,13 @@ describe('Settings › the shop’s own steps', () => {
     await user.click(screen.getByRole('button', { name: editOf('Waiting') }));
     await user.clear(box(words.flow.sheet.orderName, 'English'));
     await user.clear(box(words.flow.sheet.orderName));
+    // the give's order name emptied says what its open orders, and a carrier's, will read
+    const carrier = words.flow.sheet.carrierReads.replace('{{name}}', 'New');
+    expect(within(sheet()).getByText(words.flow.sheet.unnamed)).toBeTruthy();
+    expect(within(sheet()).queryByText(carrier)).toBeNull();
     await user.click(within(sheet()).getByRole('switch', { name: words.flow.sheet.records }));
     expect(within(sheet()).getByText(words.flow.sheet.leftOff)).toBeTruthy();
+    expect(within(sheet()).getByText(carrier)).toBeTruthy();
     await save();
     await closed();
     expect(saved(api)).not.toHaveProperty('left');

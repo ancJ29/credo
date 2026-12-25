@@ -51,6 +51,7 @@ export function StepSheet({
   onDown,
   removal,
   offLines = [],
+  unnamedLines = [],
   onSave,
   onClose,
 }: {
@@ -69,6 +70,8 @@ export function StepSheet({
   removal?: Removal;
   /** What is said as the goods' leaving is switched off. */
   offLines?: string[];
+  /** What is said as the order's own name, there as the sheet opened, is emptied. */
+  unnamedLines?: string[];
   onSave: (change: StepChange) => void;
   onClose: () => void;
 }) {
@@ -154,6 +157,14 @@ export function StepSheet({
                 setOrderName(typed(orderName, language, currentTarget.value))
               }
             />
+          ))}
+        {orderName !== undefined &&
+          blank(orderName) &&
+          !blank(draft.orderName!.value) &&
+          unnamedLines.map((line) => (
+            <Text key={line} {...TYPE.caption}>
+              {line}
+            </Text>
           ))}
         {records !== undefined && (
           <Stack gap="xs">

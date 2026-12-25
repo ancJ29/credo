@@ -70,7 +70,8 @@ function shop() {
     press,
     confirm: (line: Line) => button(line, 'confirm', { ...order(), request: null }),
     move: (line: Line, to: string) => press(line, { kind: 'order', id: 'o', move: to }),
-    give: (line: Line) => {
+    give: (line: Line, part?: number) => {
+      const lines = part === undefined ? undefined : [{ productId: 'p', quantity: part }];
       const config = flowOfLine(line);
       const from = statusOf(FLOW_KINDS, config, 'order', order());
       const given = givenAt(config);
@@ -84,6 +85,7 @@ function shop() {
             id: 'n',
             day: '2026-12-01',
             ...(from === 'confirmed' ? {} : { from }),
+            ...(lines === undefined ? {} : { part: lines }),
             ...(given === undefined ? {} : { landed: true }),
           },
         },
@@ -96,7 +98,7 @@ function shop() {
               state: 'waiting',
               order: { id: 'o' },
               day: '2026-12-01',
-              lines: order().lines,
+              lines: lines ?? order().lines,
               driver: { id: 'd' },
             },
           },
@@ -199,5 +201,76 @@ describe('a step added, renamed, moved or removed', () => {
     expect(statusOf(FLOW_KINDS, flowOfLine(line), 'order', walk.order())).toBe('confirmed');
     walk.cancel(line);
     expect(walk.figures).toEqual({ hand: 10, held: 0 });
+  });
+});
+
+const word = (text: string) => ({ word: { vi: text, en: text } });
+const TWO: Line = {
+  steps: [
+    { key: 'a', ...word('a') },
+    { key: 'b', ...word('b') },
+  ],
+  given: { order: word('given') },
+  left: { note: word('left') },
+  stock: { hold: 'b', out: 'left' },
+};
+const reads = (line: Line, order: FlowRecord) =>
+  statusOf(FLOW_KINDS, flowOfLine(line), 'order', order);
+/** Confirmed, moved to "b" and given. */
+const given = (line: Line) => {
+  const walk = shop();
+  walk.confirm(line);
+  walk.move(line, 'a');
+  walk.move(line, 'b');
+  walk.give(line);
+  return walk;
+};
+
+describe('a delivery step taken off under an order on the road', () => {
+  it('the leaving turned off: the order reads the step it stood at, its goods held, and a note cancelled leaves it there', () => {
+    const walk = given(TWO);
+    walk.leave(TWO);
+    const { left: _left, ...rest } = TWO;
+    const off: Line = { ...rest, stock: { hold: 'b', out: 'delivered' } };
+
+    expect(reads(off, walk.order())).toBe('b');
+    walk.press(off, { kind: 'order', id: 'o', touch: walk.order() });
+    expect(walk.figures).toEqual({ hand: 10, held: 3 });
+    walk.cancelNote(off);
+    expect(reads(off, walk.order())).toBe('b');
+  });
+
+  it('the order’s name taken off the give: the order reads the step it was given from', () => {
+    const walk = given(TWO);
+    const off: Line = { ...TWO, given: {} };
+
+    expect(reads(off, walk.order())).toBe('b');
+    walk.cancelNote(off);
+    expect(reads(off, walk.order())).toBe('b');
+  });
+
+  it('a step it was given from, removed too: the order reads “Mới”, as does one a carrier took', () => {
+    const walk = given(TWO);
+    const none: Line = { steps: [] };
+    expect(reads(none, walk.order())).toBe('confirmed');
+    expect(reads(none, { id: 'c', state: 'confirmed', status: 'left', request: null })).toBe(
+      'confirmed',
+    );
+  });
+});
+
+describe('a step a part was given from, removed while that part is on its way', () => {
+  it('keeps the rest held, as the order then reads', () => {
+    const line: Line = { ...TWO, stock: { hold: 'confirmed', out: 'left' } };
+    const walk = shop();
+    walk.confirm(line);
+    walk.move(line, 'a');
+    walk.move(line, 'b');
+    walk.give(line, 1);
+    const without: Line = { ...line, steps: [line.steps[0]] };
+
+    walk.leave(without);
+
+    expect(walk.figures).toEqual({ hand: 9, held: 2 });
   });
 });

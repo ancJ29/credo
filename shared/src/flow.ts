@@ -43,12 +43,20 @@ export type FlowResult =
 /** The key a record stands under in a world. */
 export const flowKey = (kind: string, id: string) => `${kind}/${id}`;
 
-/** A record's status under a config: its own if the config holds it for the record's stage, else its stage's. */
-export const statusOf = (kinds: FlowKinds, config: FlowConfig, kind: string, record: FlowRecord) =>
-  record.status !== undefined &&
-  statusStages(kinds, config, kind).get(record.status) === record.state
-    ? record.status
-    : record.state;
+/** A record's status under a config: its own if the config holds it for the record's stage; else where the record
+ * stood (`FlowKind.stood`) while the config holds that step (a step the company took off under it), else its stage's. */
+export const statusOf = (
+  kinds: FlowKinds,
+  config: FlowConfig,
+  kind: string,
+  record: FlowRecord,
+) => {
+  if (record.status === undefined) return record.state;
+  const stages = statusStages(kinds, config, kind);
+  if (stages.get(record.status) === record.state) return record.status;
+  const stood = kinds[kind].stood?.(record);
+  return stood !== undefined && stages.get(stood) === record.state ? stood : record.state;
+};
 
 /** The record with this status, which is dropped where it is the stage's own, so that a company that sets
  * nothing stores what it stored before. */
@@ -142,7 +150,12 @@ export function run(
       const target = stood === undefined ? then.status : stages.has(stood) ? stood : other.state;
       const toStage = stages.get(target)!;
       const nowStatus = statusIn(link.kind, now);
-      if (nowStatus === target) continue;
+      if (nowStatus === target) {
+        // a step the company took off is not kept on the record, so that one recorded again does not take it there
+        if (now.status !== undefined && !stages.has(now.status))
+          work.set(at, { kind: link.kind, record: settled(now, target) });
+        continue;
+      }
       if (toStage === now.state) {
         const allowed =
           then.back === true ||
