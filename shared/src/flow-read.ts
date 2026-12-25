@@ -3,7 +3,7 @@ import { STAGE_LOOKS } from './status-colours';
 import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
 import { FLOW_KINDS } from './kinds';
-import { mayStep, type Presses, type PressWho } from './presses';
+import { mayPass, mayStep, type Presses, type PressWho } from './presses';
 
 /** Who moves a record: what the person holds, their own id where they are a person, and their department's. */
 export type FlowWho = PressWho;
@@ -171,16 +171,24 @@ export function movesFrom(
   const pressed = (key: string) => own(key) && pressesLanding(FLOW_KINDS, kind, key).length > 0;
   // the give and the note's presses move an order into and out of the given status, never a person's move
   const given = kind === 'order' ? flow.kinds['order']?.given : undefined;
-  return (flow.kinds[kind]?.moves ?? [])
-    .filter(([one, other]) => one === from && one !== given && other !== given)
-    .map(([, to]) => to)
-    .filter((to) => mayMove(kind, record, who, presses, to))
-    .sort((one, other) => rank(one) - rank(other))
-    .map((to) => ({
-      key: to,
-      word: statusWord(flow, kind, to, language),
-      act: pressed(to) ? undefined : statusAct(flow, kind, to, language),
-      actColour: statusActColour(flow, kind, to),
-      icon: statusIcon(flow, kind, to),
-    }));
+  return (
+    (flow.kinds[kind]?.moves ?? [])
+      .filter(([one, other]) => one === from && one !== given && other !== given)
+      .map(([, to]) => to)
+      .filter((to) => mayMove(kind, record, who, presses, to))
+      // an order's move passes no step that is kept from them; a note's passes none
+      .filter(
+        (to) =>
+          kind !== 'order' ||
+          mayPass(presses, flow, who, { press: 'move', kind: 'order', to }, record),
+      )
+      .sort((one, other) => rank(one) - rank(other))
+      .map((to) => ({
+        key: to,
+        word: statusWord(flow, kind, to, language),
+        act: pressed(to) ? undefined : statusAct(flow, kind, to, language),
+        actColour: statusActColour(flow, kind, to),
+        icon: statusIcon(flow, kind, to),
+      }))
+  );
 }

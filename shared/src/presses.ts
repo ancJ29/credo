@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { flowKeySchema, type FlowConfig, statusStages } from './flow-config';
+import { statusOf } from './flow';
+import { flowKeySchema, type FlowConfig, type FlowRecord, statusStages } from './flow-config';
 import { idSchema } from './ids';
 import { FLOW_KINDS } from './kinds';
 import { givenAt, outsideSentAt } from './orders-flow';
@@ -217,13 +218,95 @@ export function mayStep(list: PressList | undefined, who: PressWho, press: Press
   return who.root || (can(who, sees) && namedBy(list, who));
 }
 
-/** Whether this person may make a press: asked by the server, the page and the fake alike. */
+/** A kind's stages that leave its path: every end but the one its records are meant for. */
+const exitsOf = (kind: keyof typeof FLOW_KINDS): readonly string[] =>
+  FLOW_KINDS[kind].ends.slice(1);
+
+/** The order's steps from first to last, as its path draws them: stage after stage, each stage's own step
+ * and then the company's; no exit. */
+function orderPath(flow: FlowConfig): string[] {
+  const steps = [...statusStages(FLOW_KINDS, flow, 'order')];
+  return Object.keys(FLOW_KINDS.order.stands)
+    .filter((stage) => !exitsOf('order').includes(stage))
+    .flatMap((stage) => steps.filter(([, of]) => of === stage).map(([step]) => step));
+}
+
+/** Where the delivery begins on the order's path: the first of the steps a give and a carrier's send land
+ * on, and those a rule takes the order to once its note is on the way or delivered; else the path's end. A
+ * note back to waiting or cancelled leads the order back, so its rules say nothing of where goods go. */
+function deliveryStart(flow: FlowConfig, path: string[]): number {
+  const notes = statusStages(FLOW_KINDS, flow, 'request');
+  const reached = flow.rules
+    .filter(({ when, then }) => when.kind === 'request' && then.link === 'order')
+    .filter(({ when }) => when.status !== 'waiting')
+    .filter(({ when }) => !exitsOf('request').includes(notes.get(when.status)!))
+    .map(({ then }) => then.status);
+  return Math.min(
+    path.length - 1,
+    ...[givenAt(flow), outsideSentAt(flow), ...reached]
+      .map((step) => path.indexOf(step!))
+      .filter((at) => at >= 0),
+  );
+}
+
+/** The place on the path a press passes the steps up to (that place not one of them); 0 for a press that
+ * passes none. A give takes the order over the steps up to the one it lands on, that one among them, and
+ * where it leaves the order at its step it passes none. */
+function passedTo(flow: FlowConfig, path: string[], press: Press): number {
+  const given = givenAt(flow);
+  const landed = given === undefined ? 0 : path.indexOf(given) + 1;
+  switch (press.press) {
+    case 'confirm':
+      return press.given && landed > 0 ? landed : path.indexOf('confirmed');
+    case 'send':
+      return landed;
+    case 'move':
+      return press.kind === 'order' ? Math.max(0, path.indexOf(press.to)) : 0;
+    case 'outside':
+      return deliveryStart(flow, path);
+    default:
+      return 0;
+  }
+}
+
+/** The steps a press takes an order past from where it stands (`at`), each as the key of its list (the
+ * give's for the step a give lands on): none for a step back, a cancel, a finish reported, or an order off
+ * the path. */
+export function stepsPassed(flow: FlowConfig, press: Press, at: FlowRecord): string[] {
+  const path = orderPath(flow);
+  const from = path.indexOf(statusOf(FLOW_KINDS, flow, 'order', at));
+  if (from < 0) return [];
+  return path
+    .slice(from + 1, Math.max(from + 1, passedTo(flow, path, press)))
+    .map((step) => (step === givenAt(flow) ? 'request/waiting' : `order/${step}`));
+}
+
+/** Whether nothing a press takes the order past is kept from this person: a passed step with no list asks
+ * nothing, one with a list asks its people. With no record, nothing is passed. */
+export const mayPass = (
+  presses: Presses | undefined,
+  flow: FlowConfig,
+  who: PressWho,
+  press: Press,
+  at: FlowRecord | undefined,
+): boolean =>
+  at === undefined ||
+  stepsPassed(flow, press, at).every((step) => {
+    const list = presses?.[step];
+    return list === undefined || mayStep(list, who, press);
+  });
+
+/** Whether this person may make a press on an order standing at `at`: the lists of the steps it asks, and
+ * of those it passes. Asked by the server, the page and the fake alike. */
 export const mayPress = (
   presses: Presses | undefined,
   flow: FlowConfig,
   who: PressWho,
   press: Press,
-): boolean => stepsAsked(flow, press).every((step) => mayStep(presses?.[step], who, press));
+  at?: FlowRecord,
+): boolean =>
+  stepsAsked(flow, press).every((step) => mayStep(presses?.[step], who, press)) &&
+  mayPass(presses, flow, who, press, at);
 
 /** Whether a company limits any step at all. */
 export const limitsPresses = (presses: Presses | undefined): presses is Presses =>

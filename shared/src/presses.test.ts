@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_OWN_STATUSES, DEMO_WAREHOUSE, demoId } from './demo';
 import { type FlowConfig } from './flow-config';
+import { run } from './flow';
 import { movesFrom } from './flow-read';
+import { FLOW_KINDS } from './kinds';
 import { DEFAULT_FLOW } from './orders-flow';
 import {
   clientPressesDocSchema,
@@ -19,6 +21,7 @@ import {
   settledPresses,
   stepsAsked,
   stepsOf,
+  stepsPassed,
   type PressWho,
   unaskedStep,
   withKeptPeople,
@@ -248,9 +251,10 @@ describe('who may press each step', () => {
     expect(keys('order', order, seer, { 'order/prepared': list({ departments: [KHO] }) })).toEqual([
       'prepared',
     ]);
+    // the way over the kept step goes with it
     expect(
       keys('order', order, who({ permissions: rights }), { 'order/prepared': list() }),
-    ).toEqual(['on-the-way']);
+    ).toEqual([]);
     const moved = movesFrom(DEMO_OWN_STATUSES, 'request', note, who(), 'vi', {
       'request/picked-up': list(),
     });
@@ -287,5 +291,140 @@ describe('who may press each step', () => {
     expect(pressesSentTo(presses, AN)['order/draft'].without).toEqual([]);
     expect(pressesSentTo(presses, null)['order/draft'].without).toEqual([]);
     expect(pressesSentTo(presses, undefined)['order/draft'].departments).toEqual([KHO]);
+  });
+
+  const at = (status: string, state = 'confirmed') => ({ id: demoId(3), state, status });
+  /** The warehouse's demo, whose give lands on a step of its own. */
+  const givenFlow: FlowConfig = {
+    ...DEMO_WAREHOUSE,
+    kinds: {
+      ...DEMO_WAREHOUSE.kinds,
+      order: { ...DEMO_WAREHOUSE.kinds.order, given: 'on-the-way' },
+    },
+  };
+  const move = (to: string): Press => ({ press: 'move', kind: 'order', to });
+  const counter: Press = { press: 'outside', how: 'counter' };
+  const carrier: Press = { press: 'outside', how: 'carrier' };
+
+  it.each([
+    ['a move over a step', DEMO_WAREHOUSE, move('on-the-way'), at('confirmed'), ['order/prepared']],
+    ['a move to the next step', DEMO_WAREHOUSE, move('prepared'), at('confirmed'), []],
+    ['a move back', DEMO_WAREHOUSE, move('confirmed'), at('on-the-way'), []],
+    ['a move nowhere known', DEMO_WAREHOUSE, move('gone'), at('confirmed'), []],
+    [
+      'a note’s move',
+      DEMO_WAREHOUSE,
+      { press: 'move', kind: 'request', to: 'picked-up' },
+      at('confirmed'),
+      [],
+    ],
+    ['the counter', DEMO_WAREHOUSE, counter, at('confirmed'), ['order/prepared']],
+    ['a carrier', DEMO_WAREHOUSE, carrier, at('confirmed'), ['order/prepared']],
+    ['the counter once prepared', DEMO_WAREHOUSE, counter, at('prepared'), []],
+    [
+      'the counter on an order off the path',
+      DEMO_WAREHOUSE,
+      counter,
+      at('cancelled', 'cancelled'),
+      [],
+    ],
+    [
+      'a carrier before the step it lands on',
+      DEFAULT_FLOW,
+      carrier,
+      at('confirmed'),
+      ['order/accepted', 'order/ready'],
+    ],
+    [
+      'the counter with no step of a delivery',
+      { kinds: {}, rules: [] },
+      counter,
+      at('confirmed'),
+      [],
+    ],
+    [
+      'a give that leaves the order where it is',
+      DEMO_WAREHOUSE,
+      { press: 'send' },
+      at('confirmed'),
+      [],
+    ],
+    [
+      'a give that lands on a step',
+      givenFlow,
+      { press: 'send' },
+      at('confirmed'),
+      ['order/prepared', 'request/waiting'],
+    ],
+    [
+      'a confirm with a driver',
+      givenFlow,
+      { press: 'confirm', given: true },
+      at('draft', 'draft'),
+      ['order/confirmed', 'order/prepared', 'request/waiting'],
+    ],
+    [
+      'a confirm with a driver that lands nowhere',
+      DEMO_WAREHOUSE,
+      { press: 'confirm', given: true },
+      at('draft', 'draft'),
+      [],
+    ],
+    ['a confirm alone', givenFlow, { press: 'confirm', given: false }, at('draft', 'draft'), []],
+    ['back to draft', givenFlow, { press: 'reopen' }, at('on-the-way'), []],
+    ['a cancel', givenFlow, { press: 'cancel' }, at('confirmed'), []],
+    ['the office’s delivery', givenFlow, { press: 'delivered' }, at('confirmed'), []],
+    ['a carrier’s delivery', givenFlow, { press: 'outsideDone' }, at('confirmed'), []],
+  ] satisfies [string, FlowConfig, Press, ReturnType<typeof at>, string[]][])(
+    'passes with %s the steps it takes the order over',
+    (_name, flow, press, order, passed) => {
+      expect(stepsPassed(flow, press, order)).toEqual(passed);
+    },
+  );
+
+  it('asks of the passed steps those with a list, of the owner none', () => {
+    const seer = who({ permissions: { ...sees, ...rights } });
+    const kept = { 'order/prepared': list({ people: [LAN] }) };
+    const order = at('confirmed');
+    expect(mayPress(kept, DEMO_WAREHOUSE, seer, counter, order)).toBe(false);
+    expect(mayPress(kept, DEMO_WAREHOUSE, who({ root: true }), counter, order)).toBe(true);
+    expect(
+      mayPress(
+        kept,
+        DEMO_WAREHOUSE,
+        who({ permissions: { ...sees, ...rights }, employeeId: LAN }),
+        counter,
+        order,
+      ),
+    ).toBe(true);
+    expect(mayPress({}, DEMO_WAREHOUSE, seer, counter, order)).toBe(true);
+    expect(mayPress(undefined, DEMO_WAREHOUSE, seer, counter, order)).toBe(true);
+    // with no record nothing is passed
+    expect(mayPress(kept, DEMO_WAREHOUSE, seer, counter)).toBe(true);
+    const moves = movesFrom(DEMO_WAREHOUSE, 'order', order, seer, 'vi', kept);
+    expect(moves.map(({ key }) => key)).toEqual([]);
+  });
+
+  it('leaves the order at its step on a give where no step is named for it, so passes none', () => {
+    const order = { id: demoId(3), state: 'confirmed', request: null, lines: [] };
+    const note = { id: demoId(4), state: 'waiting', order: { id: order.id } };
+    const out = run(
+      FLOW_KINDS,
+      DEMO_WAREHOUSE,
+      new Map([[`order/${order.id}`, { kind: 'order', record: order }]]),
+      [
+        {
+          kind: 'order',
+          id: order.id,
+          button: 'send',
+          next: { ...order, request: { id: note.id } },
+          made: [{ kind: 'request', record: note }],
+        },
+      ],
+    );
+    // the rule of a note back to waiting is not set off by the note a give makes
+    expect('writes' in out && out.writes.find(({ kind }) => kind === 'order')!.record.status).toBe(
+      undefined,
+    );
   });
 });
