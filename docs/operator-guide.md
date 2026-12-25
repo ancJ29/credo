@@ -283,7 +283,8 @@ the drivers' days) or `sportswear` (a wholesale sportswear shop on its first day
 their sizes and colours, no prices, no stock counted; the departments Chủ cửa hàng (every right but delivering), Nhân viên (orders and
 delivery notes alone, so their menu holds those two pages) and Giao hàng with five people, two on the staff and three drivers,
 the company's owner put in the first where they stand in none; eight customers, four of them out of the city with a nhà xe in
-their address book, every address with a map link; no steps yet; run it with
+their address book, every address with a map link; no steps yet; on `pnpm local` alone a shop made from it also gets its orders of the
+last 30 days and 32 more customers; run it with
 `--areas settings,staff,customers,products`). How many people, customers and products each holds is its entry's. A
 kind is one entry in `shared/src/demo-kinds.ts`; a new kind is one more entry. Without `--kind` the first question is which kind (Enter is `demo`).
 Then one screen of checkboxes: settings, staff, customers, products, stock and flow (the steps), all ticked (arrows or j and k move, space ticks, 1 to 6 tick a line,

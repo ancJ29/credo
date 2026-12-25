@@ -355,6 +355,8 @@ export async function startStack(
       keyId: photoKey.keyId,
       secret: photoKey.secret,
       allowedOrigin: () => appOrigin,
+      // the local copy is stopped and started over its data, so its pictures are kept there too
+      ...(options.localCopy ? { folder: join(dataDir, 'photos') } : {}),
     });
     stops.unshift(() => new Promise((resolve) => photoStore.server.close(resolve)));
     const { port: photoPort } = await listening(photoStore.server);

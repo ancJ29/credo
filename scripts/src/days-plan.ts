@@ -1,0 +1,214 @@
+import { addDays, NOTE_MAX, vietnamAt, vietnamDay } from '@credo/shared';
+import type { DemoKind } from '@credo/shared/demo-kinds';
+
+/**
+ * The orders of a shop's last days, as a kind's entry says its days look (`DemoKind.days`). Pure and fixed by the day alone: the
+ * same day, entry, customers and products give the same list. Every time is inside working hours, each act after the one it
+ * follows; what is later than the moment of a run is left to the maker (`days-make.ts`).
+ */
+export type DemoDays = NonNullable<DemoKind['days']>;
+
+/** A product as a line's note is written from: its code and the values of the two fields the entry names. */
+export type DayProduct = { code: string; sizes: string[]; colours: string[] };
+
+export type PlannedOrder = {
+  /** The day it was written. */
+  day: string;
+  customer: string;
+  lines: { code: string; quantity: number }[];
+  note: string;
+  urgent: boolean;
+  made: number;
+  confirmed: number;
+  /** When it is given to a driver, and the delivery day said then. */
+  given: number;
+  sentFor: string;
+  /** When its driver delivers it; a late one is never delivered. */
+  delivered: number;
+  late: boolean;
+  cancelled?: { at: number; reason: string };
+  /** The delivery day moved, once, to the day it is delivered. */
+  moved?: number;
+  /** To the customer's own address, though their book holds another place. */
+  ownAddress: boolean;
+  /** Whether a second picture, of the packed goods, goes with the delivery's slip. */
+  packs: boolean;
+  /** Who writes it, who does the steps after, and who drives it: each a share of the people there are, from 0 to 1. */
+  writer: number;
+  helper: number;
+  driver: number;
+};
+
+/** The working day, in Vietnam: its first minute and its length. */
+const OPENS = '07:30';
+const MINUTES = 11 * 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The last minute after opening an order is written at (17:00). */
+const LAST_WRITTEN = 570;
+/** A delivery is made from 09:00 to 17:30. */
+const FIRST_DELIVERY = 90;
+const DELIVERY_SPAN = 510;
+
+const dayNumber = (day: string) => Date.parse(day) / DAY_MS;
+
+/** An instant as minutes of working time: the nights count for nothing. */
+const workOf = (at: number) => {
+  const day = vietnamDay(at);
+  const into = (at - vietnamAt(day, OPENS)) / 60_000;
+  return dayNumber(day) * MINUTES + Math.min(Math.max(into, 0), MINUTES);
+};
+/** The instant at so many working minutes. */
+const atWork = (work: number) => {
+  const day = Math.floor(work / MINUTES);
+  const date = new Date(day * DAY_MS).toISOString().slice(0, 10);
+  return Math.round(vietnamAt(date, OPENS) + (work - day * MINUTES) * 60_000);
+};
+
+/** The instant a share of the working time from one instant to another has passed. */
+export const between = (from: number, to: number, share: number) =>
+  atWork(workOf(from) + (workOf(to) - workOf(from)) * share);
+
+/** Numbers from 0 to 1, the same run of them for the same word. */
+function random(word: string) {
+  let state = 2166136261;
+  for (const letter of word) state = Math.imul(state ^ letter.charCodeAt(0), 16777619);
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type Random = ReturnType<typeof random>;
+
+const whole = (next: Random, from: number, to: number) =>
+  from + Math.floor(next() * (to - from + 1));
+
+/** `count` of the values, in the order they are listed. */
+function some<T>(next: Random, values: readonly T[], count: number): T[] {
+  const left = values.map((_, at) => at);
+  const taken: number[] = [];
+  while (taken.length < count && left.length > 0) {
+    taken.push(...left.splice(whole(next, 0, left.length - 1), 1));
+  }
+  return taken.sort((a, b) => a - b).map((at) => values[at]);
+}
+
+/** One line of the note: "AT-01 Đen: M 6, L 6; Trắng: L 12", the figures adding up to the quantity, which is at least six (two
+ * colours by three sizes). */
+export function noteLine(next: Random, product: DayProduct, quantity: number) {
+  const orNone = (values: string[], most: number) =>
+    values.length === 0 ? [''] : some(next, values, whole(next, 1, most));
+  const colours = orNone(product.colours, 2);
+  const sizes = orNone(product.sizes, 3);
+  const figures = Array<number>(colours.length * sizes.length).fill(1);
+  for (let left = figures.length; left < quantity; left += 1) {
+    figures[whole(next, 0, figures.length - 1)] += 1;
+  }
+  const parts = colours.map((colour, at) => {
+    const cells = sizes.map((size, of) => `${size} ${figures[at * sizes.length + of]}`.trimStart());
+    return `${colour === '' ? '' : `${colour}: `}${cells.join(', ')}`;
+  });
+  return `${product.code} ${parts.join('; ')}`;
+}
+
+/** Which of the shares a number from 0 to 1 falls in. */
+function shareOf(shares: readonly number[], at: number) {
+  let left = at * shares.reduce((sum, share) => sum + share, 0);
+  let found = 0;
+  while (left >= shares[found]) left -= shares[found++];
+  return found;
+}
+
+/** The first eight customers order three times as often as the others. */
+const OFTEN = 8;
+const REASONS = ['Khách đổi ý', 'Đặt trùng đơn', 'Khách hết vốn, hẹn đợt sau', 'Hết mẫu khách cần'];
+/** The days back whose first order is late: older than any lead, so its delivery day has passed. */
+const LATE = [4, 5];
+
+function plannedOrder(
+  next: Random,
+  days: DemoDays,
+  day: string,
+  minute: number,
+  late: boolean,
+  customers: readonly string[],
+  products: readonly DayProduct[],
+): PlannedOrder {
+  const often = Math.min(OFTEN, customers.length);
+  const customer =
+    customers[
+      shareOf(
+        [...customers.keys()].map((at) => (at < often ? 3 : 1)),
+        next(),
+      )
+    ];
+  const lines = some(next, products, whole(next, 1, 4)).map((product) => {
+    const quantity = whole(next, 6, 60);
+    return { code: product.code, quantity, note: noteLine(next, product, quantity) };
+  });
+  const made = atWork(dayNumber(day) * MINUTES + minute);
+  // now and then an order waits as a draft until the next morning
+  const confirmed =
+    next() < 0.04
+      ? atWork((dayNumber(day) + 1) * MINUTES + whole(next, 10, 70))
+      : atWork(workOf(made) + whole(next, 3, 40));
+  const lead = shareOf(days.lead, next()) + 1;
+  const deliveredOn = (after: number) =>
+    atWork(dayNumber(addDays(day, after)) * MINUTES + FIRST_DELIVERY + minuteOf);
+  const minuteOf = whole(next, 0, DELIVERY_SPAN);
+  const delivered = deliveredOn(lead);
+  const given = between(confirmed, delivered, 0.4 + next() * 0.3);
+  const fate = next();
+  const cancelled =
+    !late && fate < 0.03
+      ? { at: between(confirmed, given, 0.6), reason: REASONS[whole(next, 0, REASONS.length - 1)] }
+      : undefined;
+  const moved = !late && !cancelled && lead < days.lead.length && next() < 0.03;
+  return {
+    day,
+    customer,
+    lines: lines.map(({ code, quantity }) => ({ code, quantity })),
+    note: lines
+      .map((line) => line.note)
+      .join('. ')
+      .slice(0, NOTE_MAX),
+    urgent: next() < 0.05,
+    made,
+    confirmed,
+    given,
+    sentFor: addDays(day, lead),
+    delivered: moved ? deliveredOn(lead + 1) : delivered,
+    late,
+    ...(cancelled ? { cancelled } : {}),
+    ...(moved ? { moved: between(given, delivered, 0.5) } : {}),
+    ownAddress: next() < 0.2,
+    packs: next() < 1 / 3,
+    writer: next(),
+    helper: next(),
+    driver: next(),
+  };
+}
+
+/** The orders of the `days.back` days that end `today`, in the order they were written. */
+export function planDays(
+  today: string,
+  days: DemoDays,
+  customers: readonly string[],
+  products: readonly DayProduct[],
+): PlannedOrder[] {
+  const orders: PlannedOrder[] = [];
+  for (let back = days.back - 1; back >= 0; back -= 1) {
+    const day = addDays(today, -back);
+    const next = random(day);
+    const minutes = Array.from({ length: whole(next, ...days.perDay) }, () =>
+      whole(next, 0, LAST_WRITTEN),
+    ).sort((a, b) => a - b);
+    for (const [at, minute] of minutes.entries()) {
+      const late = at === 0 && LATE.includes(back);
+      orders.push(plannedOrder(next, days, day, minute, late, customers, products));
+    }
+  }
+  return orders;
+}

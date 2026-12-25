@@ -1,0 +1,325 @@
+import { readFile } from 'node:fs/promises';
+import { buildApp } from '@credo/bff';
+import { newId } from '@credo/bff/ids';
+import {
+  type ActivityClient,
+  AUTH_HEADER,
+  CLIENT_HEADER,
+  copyRoute,
+  type CStorageClient,
+  customerPlaces,
+  DEFAULT_FLOW,
+  DEVICE_HEADER,
+  deliveryRoutes,
+  type Employee,
+  FLOW_KINDS,
+  type FlowConfig,
+  type FlowRecord,
+  type FlowWho,
+  IMPORT_CALL_ROWS,
+  listImportRoute,
+  movesFrom,
+  newFiledId,
+  orderRoutes,
+  type PhotoAddressReply,
+  ROUTES,
+  type SavedDelivery,
+  type SavedOrder,
+  type SessionReply,
+  type StaffCopyData,
+  statusOf,
+  type StoredCustomers,
+  type StoredProducts,
+  vietnamAt,
+  vietnamDay,
+} from '@credo/shared';
+import { between, type DemoDays, type PlannedOrder, planDays } from './days-plan';
+import { type PhotoSink, sendPicture } from './running/photo-store';
+
+/** The device every act of the days is signed in on. */
+const DEVICE = 'device-local-days';
+
+/** The two invented pictures a delivery goes with: its slip always, the packed goods besides for some. */
+const PICTURES = ['delivery-slip.jpg', 'delivery-packs.jpg'];
+const pictures = () =>
+  Promise.all(
+    PICTURES.map(async (name) => {
+      const bytes = await readFile(new URL(`./days-photos/${name}`, import.meta.url));
+      return `data:image/jpeg;base64,${bytes.toString('base64')}`;
+    }),
+  );
+
+/** A company's own steps a record goes through inside the stage it stands at, in the order its buttons are offered. */
+export function ownSteps(
+  flow: FlowConfig,
+  kind: 'order' | 'request',
+  record: FlowRecord,
+  who: FlowWho,
+) {
+  const seen = new Set([statusOf(FLOW_KINDS, flow, kind, record)]);
+  const steps: string[] = [];
+  let at = record;
+  for (;;) {
+    const next = movesFrom(flow, kind, at, who, 'vi').find(({ key }) => !seen.has(key));
+    if (!next) return steps;
+    seen.add(next.key);
+    steps.push(next.key);
+    at = { ...at, status: next.key };
+  }
+}
+
+type Act = { at: number; run: () => Promise<unknown> };
+
+/**
+ * A shop just made and filled, given the orders of its last days (`planDays`): the product's own back end in this
+ * process, its clock at each act's time, each act made by the person who would do it, signed in, so every id, number,
+ * rule and line of the log is the product's own. An act later than `now` is left undone, so the newest orders stand
+ * where their day has got to. Answers how many orders were written; a failure says how far it got.
+ */
+export async function makeDays({
+  storage,
+  code,
+  password,
+  days,
+  now,
+  activity,
+  photos,
+}: {
+  storage: CStorageClient;
+  code: string;
+  /** The password of the company's root and of each of its people. */
+  password: string;
+  days: DemoDays;
+  now: number;
+  activity: ActivityClient;
+  photos: PhotoSink;
+}): Promise<number> {
+  let clock = now;
+  const app = buildApp({
+    storage,
+    now: () => clock,
+    activity,
+    photoStore: photos.store,
+    origin: 'http://localhost',
+    serviceKey: 'the local shops',
+    logger: false,
+  });
+  const call = async <T>(
+    method: 'GET' | 'POST',
+    url: string,
+    authId: string | null,
+    payload?: object,
+  ) => {
+    const reply = await app.inject({
+      method,
+      url,
+      headers: {
+        [CLIENT_HEADER]: code,
+        [DEVICE_HEADER]: DEVICE,
+        ...(authId ? { [AUTH_HEADER]: authId } : {}),
+      },
+      payload,
+    });
+    if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}`);
+    return reply.json<T>();
+  };
+  // Signed in at the moment of the run, the latest of the clock's times, so each session holds for every act before it.
+  const signIn = async (name: string) =>
+    (await call<SessionReply>('POST', ROUTES.signIn, null, { name, password })).authId;
+  let written = 0;
+  let planned = 0;
+  try {
+    const root = await signIn('root');
+    const copy = async <T>(name: 'staff' | 'customers' | 'products' | 'list-fields') =>
+      (await call<{ data: T }>('GET', copyRoute(name), root)).data;
+    const today = vietnamDay(now);
+
+    // The customers the days need, written before the first order.
+    clock = vietnamAt(vietnamDay(now - days.back * 24 * 60 * 60 * 1000), '07:30');
+    for (let from = 0; from < days.customers.length; from += IMPORT_CALL_ROWS) {
+      const rows = days.customers.slice(from, from + IMPORT_CALL_ROWS);
+      await call('POST', listImportRoute('customers'), root, { rows });
+    }
+    clock = now;
+
+    const { people } = await copy<StaffCopyData>('staff');
+    const of = async (department: string) => {
+      const found = people
+        .map(({ employee }) => employee)
+        .filter((one) => one.department?.name === department && !one.archived);
+      if (found.length === 0) throw new Error(`nobody stands in ${department}`);
+      const sessions: { person: Employee; authId: string }[] = [];
+      for (const person of found) sessions.push({ person, authId: await signIn(person.code) });
+      return sessions;
+    };
+    const writers = await of(days.writers);
+    const drivers = await of(days.drivers);
+    const customers = (await copy<StoredCustomers>('customers')).records.map(
+      ({ record }) => record,
+    );
+    const products = (await copy<StoredProducts>('products')).records.map(({ record }) => record);
+    const flow = (await copy<{ flow?: FlowConfig }>('list-fields')).flow ?? DEFAULT_FLOW;
+    const values = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+    const plan = planDays(
+      today,
+      days,
+      customers.map((one) => one.code).sort(),
+      products.map((one) => ({
+        code: one.code,
+        sizes: values(one.extra[days.note.sizes]),
+        colours: values(one.extra[days.note.colours]),
+      })),
+    ).filter((order) => order.made <= now);
+    planned = plan.length;
+
+    const orderSteps = ownSteps(
+      flow,
+      'order',
+      { id: '', state: 'confirmed' },
+      { root: true, permissions: {} },
+    );
+    const noteSteps = ownSteps(
+      flow,
+      'request',
+      { id: '', state: 'waiting', driver: { id: '' } },
+      { root: false, permissions: {}, employeeId: '' },
+    );
+    const images = await pictures();
+    const share = <T>(list: T[], at: number) => list[Math.floor(at * list.length)];
+
+    const actsOf = (order: PlannedOrder): Act[] => {
+      const writer = share(writers, order.writer).authId;
+      const helper = share(writers, order.helper).authId;
+      const driver = share(drivers, order.driver);
+      const customer = customers.find((one) => one.code === order.customer)!;
+      // a place of the customer's book (a carrier's depot), the usual one for who has one
+      const depot = order.ownAddress
+        ? undefined
+        : customerPlaces(customer).find((place) => place.id !== undefined);
+      let saved: SavedOrder;
+      let note: { id: string; v: string };
+      const id = () => saved.record.id;
+      const acts: Act[] = [
+        {
+          at: order.made,
+          run: async () => {
+            saved = await call<SavedOrder>('POST', ROUTES.orders, writer, {
+              id: newFiledId('orders', order.day, newId()),
+              customerId: customer.id,
+              lines: order.lines.map(({ code: of, quantity }) => ({
+                productId: products.find((one) => one.code === of)!.id,
+                quantity,
+              })),
+              extra: {},
+              note: order.note,
+              ...(order.urgent ? { urgent: true } : {}),
+            });
+            written += 1;
+          },
+        },
+        {
+          at: order.confirmed,
+          run: async () => {
+            saved = await call<SavedOrder>('POST', orderRoutes.confirm(id()), writer, {
+              version: saved.v,
+            });
+          },
+        },
+        ...orderSteps.map((status, at) => ({
+          at: between(order.confirmed, order.given, (at + 1) / (orderSteps.length + 1)),
+          run: async () => {
+            saved = await call<SavedOrder>('POST', orderRoutes.status(id()), helper, {
+              version: saved.v,
+              status,
+            });
+          },
+        })),
+      ];
+      const { cancelled } = order;
+      if (cancelled) {
+        return [
+          ...acts.filter((act) => act.at < cancelled.at),
+          {
+            at: cancelled.at,
+            run: () =>
+              call('POST', orderRoutes.cancel(id()), writer, {
+                version: saved.v,
+                reason: cancelled.reason,
+              }),
+          },
+        ];
+      }
+      acts.push({
+        at: order.given,
+        run: async () => {
+          const on = vietnamDay(order.given);
+          saved = await call<SavedOrder>('POST', orderRoutes.send(id()), helper, {
+            id: newFiledId('deliveries', on, newId()),
+            version: saved.v,
+            driverId: driver.person.id,
+            day: order.sentFor,
+            ...(depot ? { place: { address: depot.address, mapUrl: depot.mapUrl } } : {}),
+          });
+          note = { id: saved.request!.record.id, v: saved.request!.v };
+        },
+      });
+      const pressNote = async (url: string, authId: string, body: object) => {
+        const reply = await call<SavedDelivery>('POST', url, authId, { version: note.v, ...body });
+        note = { id: note.id, v: reply.v };
+      };
+      if (order.moved !== undefined) {
+        acts.push({
+          at: order.moved,
+          run: () =>
+            pressNote(deliveryRoutes.day(note.id), helper, { day: vietnamDay(order.delivered) }),
+        });
+      }
+      if (order.late) return acts;
+      // The note's own steps (loaded, left) stand close before the delivery, on its day.
+      const setOff = Math.max(
+        between(order.given, order.delivered, 0.8),
+        order.delivered - 3_600_000,
+      );
+      const gap = (order.delivered - setOff) / (noteSteps.length + 1);
+      acts.push(
+        ...noteSteps.map((status, at) => ({
+          at: Math.round(setOff + gap * at),
+          run: () => pressNote(deliveryRoutes.status(note.id), driver.authId, { status }),
+        })),
+        {
+          at: order.delivered,
+          run: async () => {
+            const kept: string[] = [];
+            for (const picture of images.slice(0, order.packs ? 2 : 1)) {
+              kept.push(
+                await sendPicture(photos, picture, order.delivered, async (body) => {
+                  const url = deliveryRoutes.photoAddress(note.id);
+                  return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
+                }),
+              );
+            }
+            await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
+          },
+        },
+      );
+      return acts;
+    };
+
+    // Every act of every order in the order of its time, so the numbers of a day rise with its hours.
+    const acts = plan
+      .flatMap(actsOf)
+      .filter((act) => act.at <= now)
+      .sort((a, b) => a.at - b.at);
+    for (const act of acts) {
+      clock = act.at;
+      await act.run();
+    }
+    return written;
+  } catch (error) {
+    throw new Error(`${written} of ${planned} orders written: ${(error as Error).message}`, {
+      cause: error,
+    });
+  } finally {
+    await app.close();
+  }
+}

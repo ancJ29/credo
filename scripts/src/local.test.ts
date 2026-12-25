@@ -8,6 +8,7 @@ import { buildApp } from '@credo/bff';
 import { newId } from '@credo/bff/ids';
 import { createActivityClient, passwordIsValid, recordKeys } from '@credo/shared';
 import { demoId } from '@credo/shared/demo';
+import { demoKindOf } from '@credo/shared/demo-kinds';
 import { listClients } from '@credo/bff/clients';
 import { type RunningAudit, startAudit } from '@credo/bff/tests/audit';
 import { buildAudit } from '@credo/bff/tests/build';
@@ -23,6 +24,7 @@ import {
   writeHandle,
 } from './local';
 import { LOCAL_ROOT_PASSWORD } from './local-companies';
+import { FORGETTING_SINK } from './running/photo-store';
 import { freePort, freePorts, type Started, startProcess } from './running/processes';
 import type { StartedStack, StartOptions } from './stack';
 import { until } from './until-support';
@@ -325,6 +327,12 @@ describe('local keep', () => {
       ...stubStack(() => Promise.resolve()),
       storage,
       url,
+      // the days of the kind write their log and their pictures: here to a port nothing listens on, and nowhere
+      facts: {
+        ...stubStack(() => Promise.resolve()).facts,
+        audit: { url: `http://127.0.0.1:${auditPorts.keyed}`, key: 'audit-key' },
+      },
+      photos: FORGETTING_SINK,
     } as unknown as StartedStack;
     await mkdir(paths.dir, { recursive: true });
     await writeFile(
@@ -346,15 +354,20 @@ describe('local keep', () => {
       }
       said.out.push(line);
     };
+    // two days of two orders are enough to read that the keeper hands the days what they are made with
+    const kind = demoKindOf('sportswear')!;
+    const whole = kind.days!;
+    kind.days = { ...whole, back: 2, perDay: [2, 2] };
     try {
       expect(
         await runLocal(['keep'], baseIo(said, { out, start: () => Promise.resolve(stack) })),
       ).toBe(0);
     } finally {
+      kind.days = whole;
       await app.close();
     }
 
-    expect(atListening?.[0]).toContain('filled as sportswear');
+    expect(atListening?.[0]).toMatch(/filled as sportswear, with \d+ orders of the last 2 days/);
   }, 30_000);
 
   it('refuses a file whose shop names no kind there is, before anything is built', async () => {
