@@ -115,7 +115,8 @@ function MoveRowSample({
     | 'refused'
     | 'coloured'
     | 'draft'
-    | 'confirmed';
+    | 'confirmed'
+    | 'long';
 }) {
   const { t } = useTranslation();
   const moves =
@@ -125,7 +126,9 @@ function MoveRowSample({
         ? SAMPLE_MOVES.one
         : state === 'coloured'
           ? COLOURED_MOVES.moves
-          : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
+          : state === 'long'
+            ? LONG_MOVES
+            : SAMPLE_MOVES[state === 'one' ? 'one' : state === 'unnamed' ? 'none named' : 'three'];
   return (
     <Box w={480} maw="100%">
       <MoveRow
@@ -137,7 +140,7 @@ function MoveRowSample({
             ? [{ key: 'give', word: 'Tạo phiếu giao', main: true, onPress: NOTHING }]
             : undefined
         }
-        arranged={state === 'draft' || state === 'confirmed' || state === 'coloured'}
+        arranged={['draft', 'confirmed', 'coloured', 'long'].includes(state)}
         take={
           state === 'draft' || state === 'confirmed'
             ? { word: 'Hủy đơn hàng', onPress: NOTHING }
@@ -167,6 +170,12 @@ const COLOURED_MOVES: { main: Move; moves: Move[] } = {
   ],
 };
 
+/** Two acts whose words do not fit a phone's line together. */
+const LONG_MOVES: Move[] = [
+  { key: 'on-the-way', word: 'Chuyển sang Đang giao cho khách' },
+  { key: 'confirmed', word: 'Chuyển sang Chờ kho soạn hàng' },
+];
+
 export const MoveRowStates: State[] = [
   { name: 'No move', node: <MoveRowSample state="none" /> },
   { name: 'One move', node: <MoveRowSample state="one" /> },
@@ -178,6 +187,7 @@ export const MoveRowStates: State[] = [
   { name: 'In colours', node: <MoveRowSample state="coloured" /> },
   { name: 'A draft order, held while unsaved', node: <MoveRowSample state="draft" /> },
   { name: 'A confirmed order, a move and the cancel', node: <MoveRowSample state="confirmed" /> },
+  { name: 'Two long acts, one a line on a phone', node: <MoveRowSample state="long" /> },
 ];
 
 /** What a save left, one outcome a state, in the words of the person's page. */

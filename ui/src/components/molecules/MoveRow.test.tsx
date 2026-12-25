@@ -274,11 +274,14 @@ describe('MoveRow, the page’s own presses', () => {
     expect(first[0].style.flex).toBe('1 1 auto');
     expect(first[1].style.flex).toBe('1 1 auto');
     expect((first[0].parentElement as HTMLElement).style.flexWrap).toBe('wrap');
-    // the rest in rows of two share the line evenly
-    expect(([...lines[1].children] as HTMLElement[]).map((one) => one.style.flex)).toEqual([
-      '1 1 0px',
-      '1 1 0px',
-    ]);
+    // the rest in rows of two share the line evenly, and take a line each where their words do not fit it
+    const second = [...lines[1].children] as HTMLElement[];
+    expect(second.map((one) => one.style.flex)).toEqual(['1 1 0px', '1 1 0px']);
+    expect(second.map((one) => one.style.minWidth)).toEqual(['max-content', 'max-content']);
+    expect((lines[1] as HTMLElement).style.flexWrap).toBe('wrap');
+    // a lone one is the whole width already
+    expect((lines[2] as HTMLElement).style.flexWrap).toBe('');
+    expect((lines[2].children[0] as HTMLElement).style.minWidth).toBe('0px');
   });
 
   it('arranged, below 1200 with no main and no plain press: the rows hold the rest only', () => {
