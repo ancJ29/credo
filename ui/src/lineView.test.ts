@@ -173,6 +173,16 @@ describe('the delivery’s sheet', () => {
     expect(change(delivered, 'left', { records: false }).stock).toEqual(delivered.stock);
   });
 
+  it('keeps what was typed on the give’s sheet where the leaving is switched off there', () => {
+    const next = change(HARDWARE, 'waiting', {
+      records: false,
+      word: both('Chờ xe'),
+      act: both('Giao'),
+    });
+    expect(next).not.toHaveProperty('left');
+    expect(next.given!.note).toMatchObject({ word: both('Chờ xe'), act: both('Giao') });
+  });
+
   it('records the leaving again with credo’s words', () => {
     const { left: _left, ...rest } = SPORTSWEAR;
     expect(change(rest, 'waiting', { records: true }).left).toEqual(DEFAULT_LINE.left);

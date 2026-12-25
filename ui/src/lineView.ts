@@ -113,11 +113,12 @@ export function withStep(
   wordOf: (kind: StepRow['kind'], key: string) => Words,
 ): Line {
   const { orderWord, records, ...typed } = change;
-  // the step "the goods left" taken off says nothing else of itself
-  if (records === false) return notRecorded(line);
+  // the step "the goods left" taken off says nothing else of itself; the give's sheet has the switch too, and stays
+  if (records === false && row.key === 'left') return notRecorded(line);
   const changedLine = stepChanged(line, row, typed, wordOf);
   const named =
     orderWord === undefined ? changedLine : ordered(changedLine, row, orderWord, wordOf);
+  if (records === false) return notRecorded(named);
   return records === true ? { ...named, left: structuredClone(DEFAULT_LINE.left) } : named;
 }
 
