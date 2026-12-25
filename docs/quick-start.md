@@ -50,6 +50,7 @@ Write a file named `local-companies.json` in the `credo` folder, the one that ho
     "code": "quan-thu",
     "name": "Quán Thử",
     "markLetters": "QT",
+    "kind": "hardware",
     "owner": { "name": "Chủ Quán", "email": "chu@quan-thu.example" }
   }
 ]
@@ -60,12 +61,15 @@ Write a file named `local-companies.json` in the `credo` folder, the one that ho
 | `code` | The company's code, in its sign-in link: lowercase letters, digits and hyphens, three to thirty-two characters |
 | `name` | The company's name |
 | `markLetters` | Optional: one or two letters drawn as its mark, in place of its first letter |
+| `kind` | Optional: one of `demo`, `cloth`, `flowers`, `hardware`, `sportswear`. The shop is then filled with that kind's data as it is made ([what each holds](operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)) |
 | `owner.name` | The owner's full name |
 | `owner.code`, `owner.email` | What the owner types to sign in: one of the two, or both. An email turns the email sign-in on for that company |
 
-Then run step 1. A copy that is up is stopped first (step 4): the file is read at each start. Each shop is made empty, with every part of its Settings open, and its owner signs in by their own name, or as `root`, with the password `up` prints. Change the password as you like; no start sets it again.
+Then run step 1. A copy that is up is stopped first (step 4): the file is read at each start. Each shop is made with every part of its Settings open, empty unless it names a `kind`, and its owner signs in by their own name, or as `root`, with the password `up` prints. Change the password as you like; no start sets it again.
 
-To add a shop later, add an entry, then stop (step 4) and run step 1: only the new one is made. A shop you delete in the operator's console stays deleted. A code that a company here holds already is left as it is. A file that does not read, or names a code twice, stops `up` before anything is changed.
+A shop that names a `kind` is filled right after it is made, by `pnpm seed` itself (every area, with `--same-password`), so `up` ends once the data is there: each of its people signs in by their code with the same password. It is filled once only. A stop and `up` changes nothing in a shop already made, whatever has changed in the kind or in your file; to have its data afresh, make the copy new (`pnpm local down`, which deletes every company here, then `pnpm local up`). A fill that fails prints one line with the reason and the `pnpm seed` command that does it by hand, and no later `up` tries it again.
+
+To add a shop later, add an entry, then stop (step 4) and run step 1: only the new one is made. A shop you delete in the operator's console stays deleted. A code that a company here holds already is left as it is. A file that does not read, names a code twice, or names a kind there is none of, stops `up` before anything is changed.
 
 ## 3. See what is running
 

@@ -265,7 +265,7 @@ the root's place without signing in as it, and a conflict shows the newer setup.
 ### Fill a company with a kind of shop (the demo, or a trade's)
 
 First make the company in the console ("Thêm công ty"); this fills it. On your own local copy the shops of your file are made
-already, and empty ([the quick start](quick-start.md#2-give-it-your-shops)).
+already: empty, or filled where an entry names a `kind` ([the quick start](quick-start.md#2-give-it-your-shops)).
 
 ```sh
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && pnpm seed --kind cloth

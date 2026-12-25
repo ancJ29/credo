@@ -72,7 +72,7 @@ Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bf
 
 | You want to | Use | What you get | When it ends |
 | --- | --- | --- | --- |
-| Show or try the app over several days | `pnpm local up` | The whole app at one fixed address, your own shops, each made empty | `stop` keeps the data, `down` deletes it |
+| Show or try the app over several days | `pnpm local up` | The whole app at one fixed address, your own shops, each made empty or filled with the kind it names | `stop` keeps the data, `down` deletes it |
 | Try something once on clean data | `pnpm stack` | The whole app at a new address each time, with an invented company. Its demo orders sit in one fixed week, so today's pages are empty | Ctrl-C deletes everything |
 | See a company that looks busy around today | `DEMO_FILL=around-today pnpm stack` | As `pnpm stack`, the invented company with 38 people, a history and orders around the day of the run | Ctrl-C deletes everything |
 | Look at the screens only | `pnpm fake` | The screens over invented data, with no server and no storage. Any password signs `root` in, and nothing is really saved | Ctrl-C ends it |
@@ -82,6 +82,8 @@ Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bf
 ## Fill a company with a kind of shop
 
 `pnpm seed` signs in to a company as its root and adds what a kind of shop has: settings, staff, customers, products, first stock and steps. It adds no orders. With `--same-password` (this copy alone) each person it adds signs in by their code with the root's password, as `pnpm seed --kind sportswear --areas staff,customers --same-password` does for a sportswear shop's five people and eight customers. With `--refresh` (this copy alone too) a shop filled before is brought to the kind as it is now; add `--check` first to read what it would change. The kinds are `demo`, `cloth`, `flowers`, `hardware` and `sportswear` ([what each holds](../operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)).
+
+A shop of your file that names a `kind` is filled by `up` as it is made, once, with nothing to type ([how](../quick-start.md#2-give-it-your-shops)).
 
 **Start from an empty company:** a shop of your file, before you have added to it, or one you add in the console. A company that already holds people, customers and products of its own does not take another kind's.
 
