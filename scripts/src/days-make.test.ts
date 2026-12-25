@@ -177,19 +177,21 @@ describe('the days of a shop, made through the product’s own back end', () => 
       'order.create',
       'order.confirm',
       'order.status',
-      'order.status',
       'order.send',
-      // the driver's "Gửi hàng" and the delivery: each the press's own line and the rule's
+      // the driver's "Bắt đầu giao" and "Đã giao": each the press's own line and the rule's
       'delivery.status',
       'delivery.status',
       'delivery.deliver',
       'delivery.deliver',
     ]);
     const staff = KIND.staff.people.filter((one) => one.department === 'Nhân viên');
-    for (const line of lines.slice(0, 5)) expect(staff.map((one) => one.name)).toContain(line.by);
-    expect(lines[4].to).toBe(note.driver.name);
-    expect(lines.slice(5).map((line) => line.by)).toEqual(Array(4).fill(note.driver.name));
-    expect(Date.parse(lines[8].at)).toBe(note.deliveredAt);
+    // the staff write, confirm, prepare and give; the driver starts and delivers
+    for (const line of lines.slice(0, 4)) expect(staff.map((one) => one.name)).toContain(line.by);
+    expect(lines[2].status).toBe('prepared');
+    expect(lines[3].to).toBe(note.driver.name);
+    expect(lines.slice(4).map((line) => line.by)).toEqual(Array(4).fill(note.driver.name));
+    expect(lines.slice(4, 6).map((line) => line.status)).toContain('left');
+    expect(Date.parse(lines[7].at)).toBe(note.deliveredAt);
     const times = lines.map((line) => Date.parse(line.at));
     expect(times).toEqual([...times].sort((a, b) => a - b));
     expect(times.at(-1)!).toBeLessThanOrEqual(NOW);

@@ -373,7 +373,10 @@ const OWN_STEPS: Record<string, number> = { demo: 2 };
 /** Every row of every story of every kind, keyed `kind / story / number and press`. */
 function tableOf(shopOf: (kind: DemoKind, departments: Departments) => Shop) {
   return Object.fromEntries(
-    DEMO_KINDS.flatMap((kind) => {
+    // the kinds the table was made of: a kind made since has no day before the line to be held to
+    DEMO_KINDS.filter(({ key }) =>
+      Object.keys(TODAY).some((row) => row.startsWith(`${key} /`)),
+    ).flatMap((kind) => {
       const shop = shopOf(kind, departmentsOf(kind));
       return Object.entries(STORIES).flatMap(([story, tell]) => {
         const walk = walker(kind, shop);

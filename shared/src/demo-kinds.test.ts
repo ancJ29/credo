@@ -541,10 +541,40 @@ describe('the kinds of company a seed fills', () => {
   describe('the sportswear shop', () => {
     const sportswear = DEMO_KINDS[4];
 
-    it('is a first day’s company: no prices, credo’s colour, no steps of its own', () => {
+    it('is a first day’s company: no prices, credo’s colour', () => {
       expect(sportswear.settings).toEqual({ colour: CREDO_COLOUR, prices: false });
-      expect(sportswear.flow).toBeNull();
       expect(sportswear).not.toHaveProperty('reconcile');
+    });
+
+    it('goes "Chờ soạn hàng", "Có hàng", keeps its step while the note waits, then "Đang giao" and "Hoàn tất", no goods touched', () => {
+      const flow = sportswear.flow!;
+      expect(checkLine(flow.line)).toEqual({ line: flow.line });
+      const { draft, confirmed, steps, given, left, delivered, stock } = flow.line;
+      expect([draft, confirmed, ...steps].map((look) => [look?.word.vi, look?.act?.vi])).toEqual([
+        ['Nháp', undefined],
+        ['Chờ soạn hàng', 'Xác nhận'],
+        ['Có hàng', 'Soạn'],
+      ]);
+      expect(given?.order).toBeUndefined();
+      expect([given?.note?.word.vi, given?.note?.act?.vi]).toEqual(['Chờ lấy hàng', 'Giao']);
+      expect([left?.note.word.vi, left?.note.act?.vi, left?.order?.word.vi]).toEqual([
+        'Đang giao',
+        'Bắt đầu giao',
+        'Đang giao',
+      ]);
+      expect([
+        delivered?.order?.word.vi,
+        delivered?.note?.word.vi,
+        delivered?.note?.act?.vi,
+      ]).toEqual(['Hoàn tất', 'Đã giao', 'Đã giao']);
+      expect(stock).toBeUndefined();
+      // the staff prepare, give and report a delivery in a driver's place; the colours are the flower shop's
+      expect(flow.presses).toEqual({
+        'order/prepared': 'Nhân viên',
+        'request/waiting': 'Nhân viên',
+        'request/delivered': 'Nhân viên',
+      });
+      expect(flow.hues).toEqual(DEMO_KINDS[2].flow!.hues);
     });
 
     it('has three departments, the owner’s with every right but delivering, the drivers’ with delivering alone', () => {

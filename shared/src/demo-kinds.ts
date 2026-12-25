@@ -2262,8 +2262,50 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
   })),
 };
 
+/** The sportswear shop's steps, for wholesale to other shops: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng",
+ * prepared ("Soạn") into "Có hàng", then given ("Giao") to a driver, keeping its step while the note waits; "Đang giao" once the
+ * driver sets off ("Bắt đầu giao"), and done once delivered. A nhà xe is a place of the customer's book, not a step. */
+const SPORTSWEAR_FLOW: DemoFlow = {
+  line: {
+    draft: { word: { vi: 'Nháp', en: 'Draft' } },
+    confirmed: {
+      word: { vi: 'Chờ soạn hàng', en: 'To prepare' },
+      act: { vi: 'Xác nhận', en: 'Confirm' },
+    },
+    steps: [
+      { key: 'prepared', word: { vi: 'Có hàng', en: 'Ready' }, act: { vi: 'Soạn', en: 'Prepare' } },
+    ],
+    given: {
+      note: { word: { vi: 'Chờ lấy hàng', en: 'To pick up' }, act: { vi: 'Giao', en: 'Deliver' } },
+    },
+    left: {
+      note: {
+        word: ON_ITS_WAY,
+        act: { vi: 'Bắt đầu giao', en: 'Start delivery' },
+        colour: 'hue-3',
+      },
+      order: { word: ON_ITS_WAY },
+    },
+    delivered: {
+      note: { word: { vi: 'Đã giao', en: 'Delivered' }, act: { vi: 'Đã giao', en: 'Delivered' } },
+      order: { word: DONE, act: { vi: 'Đã giao', en: 'Delivered' } },
+    },
+  },
+  presses: {
+    'order/prepared': 'Nhân viên',
+    'request/waiting': 'Nhân viên',
+    // who of the office may report a delivery in the driver's place
+    'request/delivered': 'Nhân viên',
+  },
+  hues: {
+    'order/confirmed': 'Nhân viên',
+    'order/prepared': 'Nhân viên',
+    'order/left': 'Giao hàng',
+  },
+};
+
 /** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
- * (four with a nhà xe) and its products without prices, in credo's own colour; no steps of its own yet. */
+ * (four with a nhà xe) and its products without prices, in credo's own colour. */
 const SPORTSWEAR: DemoKind = {
   key: 'sportswear',
   words:
@@ -2527,7 +2569,7 @@ const SPORTSWEAR: DemoKind = {
     ],
     start: {},
   },
-  flow: null,
+  flow: SPORTSWEAR_FLOW,
   days: SPORTSWEAR_DAYS,
 };
 
