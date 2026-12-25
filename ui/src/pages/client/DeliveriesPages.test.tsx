@@ -856,6 +856,13 @@ describe('a waiting delivery’s day changed on its own page', () => {
       waiting.id,
     );
     expect((await requestsOn(drawn.api, later)).map(({ id }) => id)).toContain(waiting.id);
+    // a next step on the note: what the move of the day said is not said of the note it left
+    await userEvent.click(screen.getByRole('button', { name: 'Ship' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText(words.orders.dayMoved.replace('{{day}}', shownDay(later, 'en'))),
+      ).toBeNull(),
+    );
   });
 
   it('takes no day outside the one a send allows: a typed day after the last says so with words and offers no press', async () => {

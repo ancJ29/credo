@@ -57,6 +57,8 @@ describe('a company that confirms first, on a phone', () => {
     await user.click(await screen.findByRole('button', { name: 'Chuyển sang Đã soạn hàng' }));
     await waitFor(() => expect(screen.getAllByText('Đã soạn hàng').length).toBeGreaterThan(0));
     expect(await figures(drawn.api)).toEqual([10, quantity]);
+    // what the confirm said is not said of the order the next step left
+    expect(screen.queryByText(reached('Chờ kho'))).toBeNull();
 
     // then it is given to a driver and a day; its status stays "Đã soạn hàng"
     await user.click(await screen.findByRole('button', { name: words.orders.confirm }));

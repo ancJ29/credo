@@ -37,7 +37,11 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const copy = useOrder(page, id);
   const { doc } = copy;
   // What a step left, with the order as the step left it: its message names the status reached then.
-  const [done, setDone] = useState<{ what: Done; record: OrderDoc['record'] } | null>(null);
+  const [left, setDone] = useState<{ what: Done; v: string; record: OrderDoc['record'] } | null>(
+    null,
+  );
+  // said of the order as that step left it alone: any later act on it saves a new version
+  const done = left && left.v === doc?.v ? left : null;
   const editor = can(page.user, 'orders.canEdit');
   const presses = usePresses(page);
   const words = useStatusWords(page);
@@ -84,7 +88,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     record.clear();
     putOrder(client, saved);
     setAsking(null);
-    setDone({ what, record: saved.record });
+    setDone({ what, v: saved.v, record: saved.record });
   };
   // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
   // since the card or dialog that shows it is drawn by the window's width, which can change under a

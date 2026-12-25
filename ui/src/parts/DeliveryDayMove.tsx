@@ -35,14 +35,16 @@ export function useDayMove(
   const client = useQueryClient();
   const moving = useSave<DeliveryDoc>(page);
   const [picked, setPicked] = useState<string | null>(null);
-  const [movedTo, setMovedTo] = useState<string | null>(null);
+  const [moved, setMoved] = useState<{ day: string; v: string } | null>(null);
+  // said of the note as that move left it alone: any later act on it saves a new version
+  const movedTo = moved && moved.v === doc?.v ? moved.day : null;
   const move = async ({ record, v }: DeliveryDoc, day: string) => {
-    setMovedTo(null);
+    setMoved(null);
     const result = await moving.run(() => page.api.moveDelivery(record.id, { version: v, day }));
     if (result) {
       putDelivery(client, result.doc);
       setPicked(null);
-      setMovedTo(result.doc.record.day);
+      setMoved({ day: result.doc.record.day, v: result.doc.v });
     }
   };
   const box = () => {
