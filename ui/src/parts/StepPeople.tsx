@@ -184,16 +184,37 @@ export function StepPeople({
       .filter(({ id }) => draft[part].includes(id))
       .map(({ short }) => short)
       .join(', ');
+  // a ticked department whose every person is unticked names nobody: it is not saved
+  const emptied = departments
+    .filter(({ id }) => draft.departments.includes(id))
+    .filter(({ id }) => {
+      const of = people.filter(({ department }) => department === id);
+      return of.length > 0 && of.every((one) => draft.without.includes(one.id));
+    })
+    .map(({ id }) => id);
   const nobody =
     mode !== 'all' &&
     !(kept ? kept.people > 0 : people.some(({ id }) => draft.people.includes(id))) &&
-    !(mode === 'departments' && departments.some(({ id }) => draft.departments.includes(id)));
+    !(
+      mode === 'departments' &&
+      departments.some(({ id }) => draft.departments.includes(id) && !emptied.includes(id))
+    );
+  /** The draft without the emptied departments, their people no longer left out of anything. */
+  const settled = (): PressList => {
+    const gone = people.filter(
+      ({ department }) => department !== null && emptied.includes(department),
+    );
+    return {
+      departments: draft.departments.filter((id) => !emptied.includes(id)),
+      people: draft.people,
+      without: draft.without.filter((id) => !gone.some((one) => one.id === id)),
+    };
+  };
   const save = () => {
     if (mode === 'all') return onSave(undefined);
     // one by one, a company with departments names no department and leaves nobody out
-    onSave(
-      mode === 'people' && units ? { departments: [], people: draft.people, without: [] } : draft,
-    );
+    if (mode === 'departments') return onSave(settled());
+    onSave(units ? { departments: [], people: draft.people, without: [] } : draft);
   };
   const outside = people.filter((one) => !inTicked(one));
   const within = people.filter(inTicked);

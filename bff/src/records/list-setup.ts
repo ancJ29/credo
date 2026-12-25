@@ -39,9 +39,12 @@ export async function readListSetup(
 
 /** The own fields of every list, the company's own statuses and rules where it has saved some (none: the
  * page reads the default), and who presses each step where it limits any, as `reader` is sent it (of those
- * left out of a department, the reader alone), from one read of the settings record. A flow part the check
+ * left out of a department, the reader alone; the owner all of them), from one read of the settings record. A flow part the check
  * refuses is a fault naming it, as a part that does not parse is. */
-export async function readListFields(storage: TenantStorage, reader?: string | null) {
+export async function readListFields(
+  storage: TenantStorage,
+  reader?: Parameters<typeof pressesSentTo>[1],
+) {
   const settings = await readSettings(storage);
   const { flow, version } = flowOf(settings);
   const presses = settings?.part('presses')?.record;

@@ -145,7 +145,7 @@ describe('Who presses each step, saved and served', () => {
     });
   });
 
-  it('sends a device, of those left out of a department, its own person alone, by both roads of the copy', async () => {
+  it('sends a device, of those left out of a department, its own person alone, the owner’s all of them, by both roads of the copy', async () => {
     const { w, save, copies } = await tenant();
     const { id } = w.office.employee;
     await save({ 'order/draft': list([], [id, LAN]), 'order/cancelled': list([], [LAN]) }, null);
@@ -153,11 +153,13 @@ describe('Who presses each step, saved and served', () => {
     for (const [call, own] of [
       [w.office.call, [id]],
       [w.viewer.call, []],
-      [w.t.rootCall, []],
+      [w.t.rootCall, [id, LAN]],
     ] as const) {
       for (const data of await copies(call)) {
         expect(data.presses!['order/draft'].without).toEqual(own);
-        expect(data.presses!['order/cancelled'].without).toEqual([]);
+        expect(data.presses!['order/cancelled'].without).toEqual(
+          call === w.t.rootCall ? [LAN] : [],
+        );
         expect(data.presses!['order/draft'].departments).toEqual([KHO]);
       }
     }

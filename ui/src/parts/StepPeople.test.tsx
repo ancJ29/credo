@@ -77,7 +77,12 @@ describe('the sheet of who may press a step', () => {
   });
 
   it('adds a person and leaves one out by an untick, each in its fold, and keeps an id the staff no longer holds', async () => {
-    const { onSave } = draw({ list: list({ departments: ['unit-1', 'gone'], people: ['left'] }) });
+    // a second person of the department, so that it still names somebody
+    const chi = { id: 'c', name: 'Chi Le', short: 'Chi', department: 'unit-1', sees: true };
+    const { onSave } = draw({
+      people: [...PEOPLE, chi],
+      list: list({ departments: ['unit-1', 'gone'], people: ['left'] }),
+    });
 
     await user.click(screen.getByRole('button', { name: who.add }));
     await user.click(await screen.findByRole('checkbox', { name: 'Binh Tran' }));
@@ -115,9 +120,11 @@ describe('the sheet of who may press a step', () => {
     await user.click(box('Kho'));
     await user.click(screen.getByRole('button', { name: who.within }));
     await user.click(await screen.findByRole('checkbox', { name: 'An Nguyen' }));
+    // the department's one person unticked: nobody is chosen, and the department is not saved
+    expect(screen.getByText(who.nobody)).toBeTruthy();
     await save();
 
-    expect(onSave).toHaveBeenCalledWith(list({ departments: ['unit-1'], without: ['a'] }));
+    expect(onSave).toHaveBeenCalledWith(list());
   });
 
   it('takes a person off the left out as they are named again', async () => {
@@ -130,11 +137,15 @@ describe('the sheet of who may press a step', () => {
 
   it('shows a stored person both named and left out as left out', async () => {
     const { onSave } = draw({
-      list: list({ departments: ['unit-1'], people: ['a'], without: ['a'] }),
+      departments: [...UNITS, { id: 'unit-2', name: 'Xe' }],
+      list: list({ departments: ['unit-1', 'unit-2'], people: ['a'], without: ['a', 'left'] }),
     });
+    // another ticked department still names somebody, so nothing is said
+    expect(screen.queryByText(who.nobody)).toBeNull();
     await save();
 
-    expect(onSave).toHaveBeenCalledWith(list({ departments: ['unit-1'], without: ['a'] }));
+    // the emptied one goes with its people's names; one nobody belongs to yet stays
+    expect(onSave).toHaveBeenCalledWith(list({ departments: ['unit-2'], without: ['left'] }));
   });
 
   it('one by one, names no department, and keeps them where the company has none', async () => {

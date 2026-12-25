@@ -929,7 +929,8 @@ export function createFakeApi({
     const held = pressesOf(DEMO_CODE).presses;
     if (!limitsPresses(held)) return {};
     const handle = device.authId();
-    const reader = handle === null ? undefined : signedInUser(handle).person;
+    const user = handle === null ? undefined : signedInUser(handle);
+    const reader = user && { root: user.root, employeeId: user.person };
     return { presses: structuredClone(pressesSentTo(held, reader)) };
   };
   /** The lists' own fields as the root saved them (the demo's two of each, none for a company with

@@ -285,12 +285,17 @@ describe('who may press each step', () => {
     expect(limitsPresses({ 'order/draft': list() })).toBe(true);
   });
 
-  it('sends a device, of those left out, its own person alone', () => {
+  it('sends a device, of those left out, its own person alone, and the owner’s all of them', () => {
     const presses = { 'order/draft': list({ departments: [KHO], without: [TU, LAN] }) };
-    expect(pressesSentTo(presses, TU)['order/draft'].without).toEqual([TU]);
-    expect(pressesSentTo(presses, AN)['order/draft'].without).toEqual([]);
-    expect(pressesSentTo(presses, null)['order/draft'].without).toEqual([]);
+    const sent = (employeeId: string | null | undefined, root = false) =>
+      pressesSentTo(presses, { root, employeeId })['order/draft'].without;
+    expect(sent(TU)).toEqual([TU]);
+    expect(sent(AN)).toEqual([]);
+    expect(sent(null)).toEqual([]);
+    expect(sent(undefined)).toEqual([]);
+    expect(sent(AN, true)).toEqual([TU, LAN]);
     expect(pressesSentTo(presses, undefined)['order/draft'].departments).toEqual([KHO]);
+    expect(pressesSentTo(presses, null)['order/draft'].without).toEqual([]);
   });
 
   const at = (status: string, state = 'confirmed') => ({ id: demoId(3), state, status });

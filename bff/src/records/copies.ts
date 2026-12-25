@@ -26,18 +26,15 @@ import { READ_TOGETHER, readWhole, sizeOf, type WholeList } from './whole';
  * guard's own for a staff member) that one, else one read of the settings record. */
 type SetupOf = () => Promise<Awaited<ReturnType<typeof readSetup>>>;
 
+/** Who a copy is read for, where its data differs by the reader (`list-fields`). */
+type Reader = Parameters<typeof readListFields>[1];
 /** What a kind of copy is made from, by the names the store gives tags of; its version now from those
  * tags, in their order (`''` for a record not there), the BFF's build and, for the staff's, the setup
  * read; and its data at them. */
 type Versioned = {
   names: (tenantId: string) => string[];
   version: (tags: string[], build: string, setup: SetupOf) => string | Promise<string>;
-  data: (
-    storage: TenantStorage,
-    tags: string[],
-    setup: SetupOf,
-    reader: string | null,
-  ) => Promise<object>;
+  data: (storage: TenantStorage, tags: string[], setup: SetupOf, reader: Reader) => Promise<object>;
   /** Whether the list holds money, so that its version tells who is sent every price from who is not. */
   priced?: true;
   /** Whether the list holds people's personal items, so that its version tells who is sent them from who is not. */
@@ -141,7 +138,7 @@ export async function copyNow(
   name: CopyName,
   build: string,
   handed?: Awaited<ReturnType<typeof readSetup>>,
-  reader: string | null = null,
+  reader: Reader = null,
 ) {
   const { names, version, data } = versionedOf(name);
   const setup = setupOnce(storage, handed);
@@ -170,7 +167,7 @@ export async function movedOf(
   sight: PriceSight = 'prices',
   sentTo: SentTo = EVERYBODY,
   personalSent = true,
-  reader: string | null = null,
+  reader: Reader = null,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);

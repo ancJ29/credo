@@ -312,11 +312,17 @@ export const mayPress = (
 export const limitsPresses = (presses: Presses | undefined): presses is Presses =>
   presses !== undefined && Object.keys(presses).length > 0;
 
-/** The lists as one person's device is sent them: of those left out of a department, the reader alone. */
-export const pressesSentTo = (presses: Presses, reader: string | null | undefined): Presses =>
-  Object.fromEntries(
-    Object.entries(presses).map(([step, list]) => [
-      step,
-      { ...list, without: list.without.filter((id) => id === reader) },
-    ]),
-  );
+/** The lists as one person's device is sent them: of those left out of a department, the reader alone. The
+ * owner's whole, so that their page knows a department nobody is left in. */
+export const pressesSentTo = (
+  presses: Presses,
+  reader: Pick<PressWho, 'root' | 'employeeId'> | null | undefined,
+): Presses =>
+  reader?.root
+    ? presses
+    : Object.fromEntries(
+        Object.entries(presses).map(([step, list]) => [
+          step,
+          { ...list, without: list.without.filter((id) => id === reader?.employeeId) },
+        ]),
+      );

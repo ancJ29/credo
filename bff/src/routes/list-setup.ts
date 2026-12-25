@@ -40,7 +40,7 @@ const LISTS = {
 export function registerListSetupRoutes(app: FastifyInstance, { build }: { build: string }) {
   // The copy alone, for a reader that is not the app; the app's own is the minute's call.
   registerCopy(app, 'list-fields', (request) =>
-    copyNow(request.storage, 'list-fields', build, undefined, whoOf(request).employeeId),
+    copyNow(request.storage, 'list-fields', build, undefined, whoOf(request)),
   );
 
   for (const list of Object.keys(LISTS) as SetupList[]) {
