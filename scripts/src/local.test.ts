@@ -214,6 +214,7 @@ describe('local keep', () => {
         dataDir: paths.data,
         demo: { ...handleOf().demo, operatorPasskey: PASSKEY },
         made: {},
+        fills: {},
         shops: [`no shops: there is no file ${paths.companies}, so no company is made`],
       }),
     );
@@ -305,6 +306,8 @@ describe('local keep', () => {
     const again = (await readHandle()) as Handle;
     expect(Object.keys(first.made!)).toEqual(['mot-thu']);
     expect(again.made).toEqual(first.made);
+    expect(first.fills).toEqual({ 'mot-thu': 'filled' });
+    expect(again.fills).toEqual(first.fills);
     expect(again.shops).toEqual(first.shops);
     expect(again.shops![0]).toBe(
       'Tiệm Thử: http://localhost:3180/login?client-code=mot-thu, sign in as chu',

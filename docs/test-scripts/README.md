@@ -2,6 +2,10 @@
 
 This page is for the people who test credo by hand: the product owner today, sales partners and testers later. After it you can start your own copy of credo, sign in, follow a script step by step, and report what you saw so that someone can fix it. You need no code and no terminal beyond two commands.
 
+**For now:** these scripts are written for the old local copy's made-up company, "Minh Phát", which the local copy no longer holds.
+Until `main` holds the new copy, run `pnpm local` from the `pre-merge` folder only, not from the `wip-sales-ready` folder named below.
+`pnpm local down` deletes every shop on your copy.
+
 A script is a page of numbered steps. Each step says what to do, what should show, at which width, and has a box to tick and a line for your note. The scripts follow the life of a new company, in order: it signs up, sets itself up, adds its people, its customers and products, takes orders, delivers them with a driver's phone, closes the day, and makes the app its own.
 
 ## When to run them

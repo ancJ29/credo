@@ -299,9 +299,16 @@ describe('ridge_cli root-password', () => {
     );
   });
 
-  it('every code is read before the first write: a code with no client, an index or a root that is wrong, is status 2 and nothing is written', async () => {
+  it('every code is read before the first write: a code with no client, an index or a root that is wrong, or a line naming another box, is status 2 and nothing is written', async () => {
     const { storage, run, make } = await ridge();
     const [one, two, three, four] = [await make(0), await make(1), await make(2), await make(3)];
+    const elsewhere = await make(4);
+    const line = (await storage.getRecord(recordKeys.client(elsewhere.code)))!;
+    await storage.putRecord(
+      recordKeys.client(elsewhere.code),
+      { ...(line.data as object), box: 'b2' },
+      line.tag,
+    );
     await storage.putRecord(
       recordKeys.client(two.code),
       { nonsense: true },
@@ -322,6 +329,7 @@ describe('ridge_cli root-password', () => {
       [two.code, 'its index record does not parse'],
       [three.code, 'its root record is missing or is no root'],
       [four.code, 'its root record is missing or is no root'],
+      [elsewhere.code, 'its line names box b2, and this script serves the home box'],
     ];
     for (const [code, why] of cases) {
       const result = await run(['root-password', one.code, code]);
