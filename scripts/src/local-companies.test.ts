@@ -1,20 +1,29 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { buildApp } from '@credo/bff';
 import { createClient, deleteClient, listClients, ROOT_NAME } from '@credo/bff/clients';
 import { newId } from '@credo/bff/ids';
 import { memoryStorage } from '@credo/bff/tests/memory-storage';
 import {
+  AUTH_HEADER,
   CLIENT_HEADER,
+  copyRoute,
   type CStorageClient,
+  type Customer,
   DEVICE_HEADER,
+  type Product,
+  productRoutes,
   recordKeys,
   ROUTES,
+  type SessionReply,
+  type StaffCopyData,
   storedClientSchema,
   storedUserSchema,
 } from '@credo/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO_KINDS } from '@credo/shared/demo-kinds';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_ROOT_PASSWORD, readShops, setUpShops, type Shop } from './local-companies';
 
 // Invented shops, one of each shape: a sign-in code, an email with drawn letters, another code.
@@ -267,9 +276,208 @@ describe('the shops of the local copy', () => {
     expect(records.size).toBe(0);
   });
 
+  it('are refused where one names a kind there is none of, the kinds named', async () => {
+    const read = await readShops(await fileOf([{ ...FIRST, kind: 'nothing' }]));
+
+    expect(read).toContain(
+      `0.kind: a kind of \`pnpm seed\`: ${DEMO_KINDS.map((kind) => kind.key).join(', ')}`,
+    );
+  });
+
   it('are read as the file holds them', async () => {
     const read = (await readShops(await fileOf([FIRST]))) as { shops: Shop[] };
 
     expect(read.shops).toEqual([FIRST]);
   });
+});
+
+/** The product's own app over its own store, listening on a free port of this machine, as the front stands before it. */
+async function listening(storage: CStorageClient, down: () => boolean = () => false) {
+  const app = buildApp({
+    storage,
+    now: Date.now,
+    origin: 'http://localhost',
+    serviceKey: 'a test',
+    logger: false,
+  });
+  const calls: string[] = [];
+  app.addHook('onRequest', async (request, reply) => {
+    calls.push(request.url);
+    // the sealed calls of a fill alone: a shop's making goes by the back end's own code, in this process
+    if (down() && request.url === '/api/request') {
+      await reply.status(503).send({ error: 'Unavailable' });
+    }
+  });
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const { port } = app.server.address() as AddressInfo;
+  return { app, calls, origin: `http://127.0.0.1:${port}` };
+}
+
+describe('a shop of the local copy that names a kind', () => {
+  const KIND = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
+  const SHOP = { ...FIRST, kind: KIND.key };
+  let server: Awaited<ReturnType<typeof listening>>;
+  let store: ReturnType<typeof memoryStorage>;
+  beforeEach(async () => {
+    store = memoryStorage();
+    server = await listening(store.storage);
+  });
+  afterEach(() => server.app.close());
+
+  /** A start of the copy at the listening address. */
+  const up = async (shops: unknown, made: Record<string, string> = {}) => {
+    let noted = made;
+    const lines = await setUpShops({
+      storage: store.storage,
+      path: await fileOf(shops),
+      origin: server.origin,
+      made,
+      note: (now) => {
+        noted = now;
+        return Promise.resolve();
+      },
+    });
+    return { lines, made: noted };
+  };
+  /** The owner's session and what the lists hold. */
+  const asRoot = async () => {
+    const reply = await signIn(store.storage, SHOP.code, ROOT_NAME, LOCAL_ROOT_PASSWORD);
+    const { authId } = reply.json<SessionReply>();
+    const headers = {
+      [CLIENT_HEADER]: SHOP.code,
+      [DEVICE_HEADER]: 'device-test-0001',
+      [AUTH_HEADER]: authId,
+    };
+    const read = async <T>(name: 'customers' | 'products' | 'staff') =>
+      (await server.app.inject({ method: 'GET', url: copyRoute(name), headers })).json<{
+        data: T;
+      }>().data;
+    return {
+      headers,
+      products: async () =>
+        (await read<{ records: { v: string; record: Product }[] }>('products')).records,
+      customers: async () => (await read<{ records: { record: Customer }[] }>('customers')).records,
+      people: async () => (await read<StaffCopyData>('staff')).people,
+    };
+  };
+  const counts = async () => {
+    const root = await asRoot();
+    return [
+      (await root.products()).length,
+      (await root.customers()).length,
+      (await root.people()).length,
+    ];
+  };
+  const whole = [
+    KIND.products.records.length,
+    KIND.customers.records.length,
+    KIND.staff.people.length + 1,
+  ];
+  const address = () => `${server.origin}/login?client-code=${SHOP.code}`;
+
+  it('is filled as it is made, each of its people signing in with the one password, and its line says so', async () => {
+    const { lines } = await up([SHOP]);
+
+    expect(lines).toEqual([
+      `${SHOP.name}: ${address()}, sign in as chu, filled as sportswear, each person signing in by their code`,
+      `each shop was made with the password ${LOCAL_ROOT_PASSWORD}`,
+    ]);
+    expect(await counts()).toEqual(whole);
+    for (const { code } of KIND.staff.people) {
+      const reply = await signIn(store.storage, SHOP.code, code, LOCAL_ROOT_PASSWORD);
+      expect([code, reply.statusCode]).toEqual([code, 200]);
+    }
+  }, 30_000);
+
+  it('is never called again by a later start: a changed record, a deleted one and a changed entry are left as they are', async () => {
+    const first = await up([SHOP]);
+    const root = await asRoot();
+    const [changed, deleted] = await root.products();
+    const send = async (method: 'PUT' | 'DELETE', id: string, payload: object) =>
+      (
+        await server.app.inject({
+          method,
+          url: productRoutes.one(id),
+          headers: root.headers,
+          payload,
+        })
+      ).statusCode;
+    const { record } = changed;
+    expect(
+      await send('PUT', record.id, {
+        version: changed.v,
+        name: 'Changed by hand',
+        unit: record.unit,
+        stocked: record.stocked,
+        extra: record.extra,
+      }),
+    ).toBe(200);
+    expect(await send('DELETE', deleted.record.id, { version: deleted.v })).toBe(200);
+    const before = snapshot(store.records);
+    const held = KIND.products.records[2];
+    const { name } = held;
+    server.calls.length = 0;
+    try {
+      held.name = 'The entry changed';
+      const again = await up([SHOP], first.made);
+
+      expect(again.lines[0]).toBe(`${SHOP.name}: ${address()}, sign in as chu`);
+      expect(server.calls).toEqual([]);
+      expect(snapshot(store.records)).toBe(before);
+    } finally {
+      held.name = name;
+    }
+  }, 30_000);
+
+  it('is left as it is where the kind is added to the file after it was made', async () => {
+    const first = await up([FIRST]);
+    server.calls.length = 0;
+
+    await up([SHOP], first.made);
+
+    expect(server.calls).toEqual([]);
+    expect(await counts()).toEqual([0, 0, 1]);
+  });
+
+  it('that cannot be filled says so in one line with the command, stays made, and is not tried again; the others go on', async () => {
+    await server.app.close();
+    server = await listening(store.storage, () => true);
+
+    const first = await up([SHOP, THIRD]);
+
+    expect(first.lines).toEqual([
+      `${SHOP.name}: ${address()}, sign in as chu`,
+      `${SHOP.name}: not filled: POST /api/auth/sign-in was refused with 503: Unavailable; by hand: pnpm seed --kind sportswear --areas settings,staff,customers,products,stock,flow --same-password (address ${server.origin}, code ${SHOP.code})`,
+      `${THIRD.name}: ${server.origin}/login?client-code=ba-thu, sign in as quay`,
+      `each shop was made with the password ${LOCAL_ROOT_PASSWORD}`,
+    ]);
+    expect(Object.keys(first.made).sort()).toEqual(['ba-thu', 'mot-thu']);
+    server.calls.length = 0;
+    const again = await up([SHOP, THIRD], first.made);
+    expect(again.lines.filter((line) => line.includes('not filled'))).toEqual([]);
+    expect(server.calls).toEqual([]);
+  });
+
+  it('that meets a fault of the seed’s own says it on the same line, the shop still made', async () => {
+    const { records } = KIND.products;
+    try {
+      KIND.products.records = null as unknown as typeof records;
+      const { lines } = await up([SHOP]);
+
+      expect(lines[1]).toMatch(/^Tiệm Thử Một: not filled: .*null.*; by hand: pnpm seed --kind/);
+    } finally {
+      KIND.products.records = records;
+    }
+  }, 30_000);
+
+  it('is filled whole again on a copy made new', async () => {
+    await up([SHOP]);
+    await server.app.close();
+    store = memoryStorage();
+    server = await listening(store.storage);
+
+    await up([SHOP]);
+
+    expect(await counts()).toEqual(whole);
+  }, 30_000);
 });

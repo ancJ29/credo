@@ -1,4 +1,4 @@
-import { startingConfig } from '@credo/shared';
+import { ALL_SHOWN, startingConfig, STARTING_SETTINGS } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { DEMO_PRODUCT_FIELDS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
@@ -254,5 +254,28 @@ describe('seed: the products area', () => {
     } finally {
       first.price = priced;
     }
+  });
+
+  it('fills a company as `pnpm local up` makes one with the sportswear twenty, no price required of them, and a second run adds nothing', async () => {
+    const sportswear = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
+    const argv = ['--kind', 'sportswear', '--areas', 'settings,products'];
+    const state = app({ config: startingConfig('Acme', STARTING_SETTINGS), shown: ALL_SHOWN });
+    const { status, out, err } = await run(state, {}, argv);
+    expect(status).toBe(0);
+    expect(err).toEqual([]);
+    expect(out).toContain('settings: set prices not required');
+    expect(out.at(-1)).toBe('products: 20 added, 0 already there');
+    expect(state.config.prices).toBe(false);
+    expect(state.productFields).toEqual(sportswear.products.fields);
+    expect(state.products.map((one) => [one.code, one.price, one.extra])).toEqual(
+      sportswear.products.records.map((one) => [one.code, undefined, one.extra]),
+    );
+
+    const again = await run(state, {}, argv);
+    expect(again.out.slice(1)).toEqual([
+      'settings: nothing to set',
+      'nothing to add: all 20 products are there',
+    ]);
+    expect(state.products).toHaveLength(20);
   });
 });

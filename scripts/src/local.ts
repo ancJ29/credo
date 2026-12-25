@@ -653,6 +653,15 @@ async function keep(io: LocalIo) {
       path: paths.companies,
       origin: stack.url,
       made,
+      // the product's own log, written at each act's time; a long history takes longer than one change does
+      days: {
+        activity: createActivityClient({
+          baseUrl: stack.facts.audit.url,
+          key: stack.facts.audit.key,
+          timeoutMs: 30_000,
+        }),
+        photos: stack.photos,
+      },
       note: (now) => replaceHandle(paths, { ...handle, made: (made = now) }),
     });
     await replaceHandle(paths, { ...handle, made, shops });

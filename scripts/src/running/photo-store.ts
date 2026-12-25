@@ -1,5 +1,7 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import { newId } from '@credo/bff/ids';
 import { signUrl } from '@credo/bff/photo-store';
 
@@ -38,21 +40,41 @@ async function readBody(request: IncomingMessage) {
  * pictures in memory behind the same signed addresses the back end makes, checks each with the back
  * end's own signer, and answers the browser's cross-origin preflight as the bucket will, for the
  * app's address alone. An address that is expired, signed for another method, name, type or length,
- * or made with another key, is a 403, as the bucket answers it.
+ * or made with another key, is a 403, as the bucket answers it. Given a `folder`, the pictures are kept in it instead, so
+ * a stand-in made again over the same folder (the local copy, stopped and started) still holds them.
  */
 export function createPhotoStore({
   secret,
   keyId,
   allowedOrigin,
   now = Date.now,
+  folder,
 }: {
   keyId: string;
   secret: string;
   /** The address the app is opened at, read at each request: the front binds after this does. */
   allowedOrigin: () => string;
   now?: () => number;
+  folder?: string;
 }) {
-  const objects = new Map<string, { bytes: Buffer; type: string }>();
+  type Held = { bytes: Buffer; type: string };
+  const memory = new Map<string, Held>();
+  if (folder !== undefined) mkdirSync(folder, { recursive: true, mode: 0o700 });
+  // a file is named by its object's own name hashed, and holds the type on its first line
+  const fileOf = (folder: string, name: string) =>
+    join(folder, createHash('sha256').update(name).digest('hex'));
+  const hold = (name: string, { bytes, type }: Held) => {
+    if (folder === undefined) memory.set(name, { bytes, type });
+    else writeFileSync(fileOf(folder, name), Buffer.concat([Buffer.from(`${type}\n`), bytes]));
+  };
+  const held = (name: string): Held | undefined => {
+    if (folder === undefined) return memory.get(name);
+    const file = fileOf(folder, name);
+    if (!existsSync(file)) return undefined;
+    const content = readFileSync(file);
+    const end = content.indexOf('\n');
+    return { type: content.subarray(0, end).toString(), bytes: content.subarray(end + 1) };
+  };
 
   /** The headers that let the app's page use the answer: only the app's own address is allowed. */
   const cors = (request: IncomingMessage): Record<string, string> =>
@@ -107,16 +129,16 @@ export function createPhotoStore({
     if (!signedFor(request, url)) return send(response, 403, cors(request));
     const name = decodeURIComponent(url.pathname);
     if (request.method === 'GET') {
-      const held = objects.get(name);
-      if (!held) return send(response, 404, cors(request));
+      const found = held(name);
+      if (!found) return send(response, 404, cors(request));
       send(response, 200, {
         ...cors(request),
-        'content-type': held.type,
-        'content-length': String(held.bytes.length),
+        'content-type': found.type,
+        'content-length': String(found.bytes.length),
       });
-      return void response.end(held.bytes);
+      return void response.end(found.bytes);
     }
-    objects.set(name, {
+    hold(name, {
       bytes: await readBody(request),
       type: request.headers['content-type'] as string,
     });
@@ -139,9 +161,9 @@ export function createPhotoStore({
     settingsAt,
     /** A picture put by the seed, by the path of the address it asked. */
     keep: (address: string, bytes: Buffer, type: string) =>
-      void objects.set(decodeURIComponent(new URL(address).pathname), { bytes, type }),
+      hold(decodeURIComponent(new URL(address).pathname), { bytes, type }),
     /** How many pictures are held. */
-    size: () => objects.size,
+    size: () => (folder === undefined ? memory.size : readdirSync(folder).length),
   };
 }
 

@@ -5,12 +5,14 @@ import {
   productsCopySchema,
   normaliseEmployeeCode,
   pricesOn,
+  productRoutes,
   ROUTES,
   savedProductSchema,
 } from '@credo/shared';
 import { seedFields } from './seed-fields';
 import { holdsOwn, ownLine } from './seed-own';
 import { type SeedCtx, Stop } from './seed-prompt';
+import { refreshRecords } from './seed-refresh';
 
 /**
  * The products area of `pnpm seed`: first the own fields of products the kind brings, added by key where the
@@ -21,7 +23,7 @@ import { type SeedCtx, Stop } from './seed-prompt';
  * does not require them takes one as well). A product is sent with the own fields the company has (the keys its
  * products' fields name) beside the note; what is left out is said in one line. A company that requires prices
  * refuses a product with none (the bff's 400): such a product is skipped with one line and the run goes on. Starting stock is the stock
- * area's (`seed-stock.ts`), not this one's. Nothing is changed or removed and a second run adds nothing. With `check` it reads and says what it would add
+ * area's (`seed-stock.ts`), not this one's. Nothing is removed and a second run adds nothing; a held record is changed only with `refresh` (`refreshRecords`). With `check` it reads and says what it would add
  * (`would add ...`) and writes nothing.
  */
 export async function seedProducts(ctx: SeedCtx): Promise<void> {
@@ -41,6 +43,19 @@ export async function seedProducts(ctx: SeedCtx): Promise<void> {
       : config,
   );
   const kept = new Set<string>(['note', ...keys]);
+  if (ctx.refresh) {
+    await refreshRecords(
+      ctx,
+      {
+        held: data.records,
+        wanted: kind.products.records,
+        keys: kept,
+        route: productRoutes.one,
+        rest: ({ price, stocked }) => ({ stocked, ...(price === undefined ? {} : { price }) }),
+      },
+      normaliseEmployeeCode,
+    );
+  }
   let leftOut = false;
   const codes = new Set(data.records.map(({ record }) => normaliseEmployeeCode(record.code)));
   let added = 0;

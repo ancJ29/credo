@@ -72,7 +72,7 @@ Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bf
 
 | You want to | Use | What you get | When it ends |
 | --- | --- | --- | --- |
-| Show or try the app over several days | `pnpm local up` | The whole app at one fixed address, your own shops, each made empty | `stop` keeps the data, `down` deletes it |
+| Show or try the app over several days | `pnpm local up` | The whole app at one fixed address, your own shops, each made empty or filled with the kind it names | `stop` keeps the data, `down` deletes it |
 | Try something once on clean data | `pnpm stack` | The whole app at a new address each time, with an invented company. Its demo orders sit in one fixed week, so today's pages are empty | Ctrl-C deletes everything |
 | See a company that looks busy around today | `DEMO_FILL=around-today pnpm stack` | As `pnpm stack`, the invented company with 38 people, a history and orders around the day of the run | Ctrl-C deletes everything |
 | Look at the screens only | `pnpm fake` | The screens over invented data, with no server and no storage. Any password signs `root` in, and nothing is really saved | Ctrl-C ends it |
@@ -81,7 +81,9 @@ Drawn from [`front.ts`](../../scripts/src/running/front.ts), [`app.ts`](../../bf
 
 ## Fill a company with a kind of shop
 
-`pnpm seed` signs in to a company as its root and adds what a kind of shop has: settings, staff, customers, products, first stock and steps. It adds no orders. The kinds are `demo`, `cloth`, `flowers` and `hardware` ([what each holds](../operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)).
+`pnpm seed` signs in to a company as its root and adds what a kind of shop has: settings, staff, customers, products, first stock and steps. It adds no orders; `up` does, once, for a shop it has just made whose kind holds its days ([quick-start](../quick-start.md#2-give-it-your-shops)). With `--same-password` (this copy alone) each person it adds signs in by their code with the root's password, as `pnpm seed --kind sportswear --areas staff,customers --same-password` does for a sportswear shop's five people and eight customers. With `--refresh` (this copy alone too) a shop filled before is brought to the kind as it is now; add `--check` first to read what it would change. The kinds are `demo`, `cloth`, `flowers`, `hardware` and `sportswear` ([what each holds](../operator-guide.md#fill-a-company-with-a-kind-of-shop-the-demo-or-a-trades)).
+
+A shop of your file that names a `kind` is filled by `up` as it is made, once, with nothing to type ([how](../quick-start.md#2-give-it-your-shops)).
 
 **Start from an empty company:** a shop of your file, before you have added to it, or one you add in the console. A company that already holds people, customers and products of its own does not take another kind's.
 
@@ -142,7 +144,7 @@ You will see up to five long lines, the newest last; the words after `"msg"` say
 ## What can surprise you
 
 - **`up` after `stop` can take minutes.** It builds the storage and the screens again unless it can tell the code is the same: the same worktree, at the same commit, with nothing uncommitted. With uncommitted changes, even a new file, it builds every time.
-- **The local photo store does not survive `stop`.** Delivery photos are held in memory: the deliveries stay, their photos do not.
+- **Delivery photos are files in the copy's own data folder.** They stay over `stop` and `up`, and `down` deletes them with the rest.
 - **After a crash, `up` may refuse because a part is still running or a port is taken.** It names which. Run `pnpm local stop`, then `pnpm local up`: the data is kept. When everything is gone, as after a restart of the Mac, `up` alone brings it back.
 - **One `up` at a time.** While one is building or starting, a second `up`, a `stop` or a `down` is refused and names its process; Ctrl-C in its terminal ends it.
 - **A part that dies is not started again.** `pnpm local status` shows it as `DOWN`; run `stop`, then `up`.

@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { photoAddress } from '@credo/bff/photo-store';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -143,5 +146,46 @@ describe('the stand-in for the photo bucket', () => {
     // it gives the id the ask carried, which the delivery names to keep the photo
     expect((asks[0] as { id: string }).id).toBe(id);
     expect(FORGETTING_SINK.keep('http://store.test/x', BYTES, 'image/jpeg')).toBeUndefined();
+  });
+});
+
+describe('the stand-in over a folder', () => {
+  it('keeps each picture there, so one made again over the folder still gives it, and none it never had', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'credo-photos-'));
+    const over = () =>
+      createPhotoStore({
+        keyId: key.keyId,
+        secret: key.secret,
+        allowedOrigin: () => APP,
+        now: () => NOW,
+        folder,
+      });
+    const stands = [over(), over()];
+    const at = async (stand: (typeof stands)[number]) => {
+      await new Promise<void>((resolve) => stand.server.listen(0, '127.0.0.1', resolve));
+      return stand.settingsAt((stand.server.address() as AddressInfo).port);
+    };
+    try {
+      const first = await at(stands[0]);
+      expect((await put(putAddress('kept.jpg', NOW, BYTES.length, first))).status).toBe(200);
+      stands[0].keep(photoAddress(first, 'seeded.jpg', NOW), Buffer.from('a\nb'), 'image/jpeg');
+      expect(stands[0].size()).toBe(2);
+      const again = await at(stands[1]);
+      for (const [name, bytes] of [
+        ['kept.jpg', 'a picture'],
+        ['seeded.jpg', 'a\nb'],
+      ]) {
+        const read = await fetch(photoAddress(again, name, NOW));
+        expect([read.status, read.headers.get('content-type'), await read.text()]).toEqual([
+          200,
+          'image/jpeg',
+          bytes,
+        ]);
+      }
+      expect((await fetch(photoAddress(again, 'never.jpg', NOW))).status).toBe(404);
+    } finally {
+      for (const stand of stands) await new Promise((resolve) => stand.server.close(resolve));
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });

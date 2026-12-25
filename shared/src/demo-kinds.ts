@@ -1,4 +1,4 @@
-import type { TenantConfig } from './config';
+import { CREDO_COLOUR, type TenantConfig } from './config';
 import {
   DEMO_CONFIG,
   DEMO_CUSTOMER_FIELDS,
@@ -15,7 +15,7 @@ import type { CustomField } from './fields';
 import { hueOfSlot } from './flow-config';
 import type { Line } from './line';
 import type { Customer, Product } from './lists';
-import type { PermissionLayer } from './permissions';
+import { PERMISSIONS, type PermissionLayer } from './permissions';
 import type { Presses } from './presses';
 import type { Employee, Personal, StaffUnit } from './staff';
 
@@ -95,6 +95,8 @@ export type DemoKind = {
     departments: DemoUnit[];
     positions: DemoUnit[];
     people: DemoPerson[];
+    /** The department the company's owner is put in, by name, where they stand in none; left out, the owner is left as they are. */
+    owner?: string;
   };
   customers: {
     fields: CustomField[];
@@ -110,6 +112,23 @@ export type DemoKind = {
   flow: DemoFlow | null;
   /** The office closes its drivers' days (Cài đặt › Đối soát): a company made from now on starts with it off, and the seed turns it on for a kind that says so. */
   reconcile?: true;
+  /** The days behind a shop of the local copy, made as it is made, as if its people had worked in it; none, a kind that starts with none.
+   * Read by `scripts` alone: `pnpm seed` writes nothing of it. */
+  days?: {
+    /** How many days back, today included. */
+    back: number;
+    /** The fewest and the most orders written a day. */
+    perDay: [number, number];
+    /** How often a delivery comes 1, 2, 3 days (and so on) after its order is written, as shares. */
+    lead: number[];
+    /** Who writes the orders and who drives them, by department. */
+    writers: string;
+    drivers: string;
+    /** The products' own fields a line's quantity is written out by, in the order's note. */
+    note: { sizes: string; colours: string };
+    /** The customers these days need beside the entry's own. */
+    customers: Pick<Customer, 'code' | 'name' | 'extra'>[];
+  };
 };
 
 /** Every right named off that a new company's layer ticks and a department may not need: the company's
@@ -2141,8 +2160,379 @@ const HARDWARE: DemoKind = {
   ),
 };
 
+/** A product of the sportswear shop: the sizes and the colours it comes in; no price, and no stock kept. */
+const sportswearProduct = (
+  code: string,
+  name: string,
+  unit: string,
+  size: string[],
+  colour: string[],
+): DemoKind['products']['records'][number] => ({
+  code,
+  name,
+  unit,
+  stocked: false,
+  extra: { size, colour },
+});
+
+/** The sportswear shop's owner: every right of the catalogue but delivering. */
+const SPORTSWEAR_CHU: PermissionLayer = Object.fromEntries(
+  PERMISSIONS.filter((right) => right !== 'deliveries.canDeliver').map((right) => [right, true]),
+);
+
+/** The sportswear shop's staff see orders and delivery notes alone, and do their part of them; a price, where the shop has one. */
+const SPORTSWEAR_NHAN_VIEN: PermissionLayer = {
+  'orders.canView': true,
+  'orders.canCreate': true,
+  'orders.canEdit': true,
+  'orders.canDelete': true,
+  'deliveries.canView': true,
+  'deliveries.canEdit': true,
+  'deliveries.canDelete': true,
+  'prices.canView': true,
+};
+
+/** The map link of every address of the sportswear shop, its customers' and their nhà xe's. */
+const SPORTSWEAR_MAP = 'https://maps.app.goo.gl/GwqtFBjJw6jmtRHLA';
+
+/** The carriers' depots the sportswear shop's far customers take their goods at, as the first four customers' books name them. */
+const SPORTSWEAR_DEPOTS = [
+  'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+  'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
+  'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
+  'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+];
+
+/** KH-009 on, for the month of orders: name, address and, outside the city, the depot (1 to 4) its goods also go to. */
+const SPORTSWEAR_MORE: [string, string, number?][] = [
+  ['Shop Thể Thao Nhật Tân', '45 Nguyễn Trãi, Quận 5, TP. Hồ Chí Minh'],
+  ['Thể Thao Đại Phát', '312 Cách Mạng Tháng Tám, Quận 3, TP. Hồ Chí Minh'],
+  ['Shop Đồ Chạy Bộ Thanh Trúc', '78 Phan Đăng Lưu, Phú Nhuận, TP. Hồ Chí Minh'],
+  ['Thể Thao Vạn Lộc', '154 Lý Thường Kiệt, Quận 10, TP. Hồ Chí Minh'],
+  ['Shop Bóng Đá Kim Ngân', '23 Nguyễn Sơn, Tân Phú, TP. Hồ Chí Minh'],
+  ['Thể Thao Khải Hoàn', '401 Lê Đức Thọ, Gò Vấp, TP. Hồ Chí Minh'],
+  ['Shop Đồ Tập Mỹ Duyên', '92 Xô Viết Nghệ Tĩnh, Bình Thạnh, TP. Hồ Chí Minh'],
+  ['Thể Thao Trường An', '267 Kha Vạn Cân, Thủ Đức, TP. Hồ Chí Minh'],
+  ['Shop Thể Thao Việt Hùng', '18 Tân Sơn Nhì, Tân Phú, TP. Hồ Chí Minh'],
+  ['Thể Thao Ngọc Lan', '530 Huỳnh Tấn Phát, Quận 7, TP. Hồ Chí Minh'],
+  ['Shop Cầu Lông Đức Trí', '61 Hòa Bình, Quận 11, TP. Hồ Chí Minh'],
+  ['Thể Thao Phương Nam', '149 Âu Cơ, Tân Bình, TP. Hồ Chí Minh'],
+  ['Shop Đồ Gym Tuấn Kiệt', '205 Phạm Văn Đồng, Thủ Đức, TP. Hồ Chí Minh'],
+  ['Thể Thao Hải Yến', '34 Bình Long, Bình Tân, TP. Hồ Chí Minh'],
+  ['Shop Thể Thao An Khang', '117 Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh'],
+  ['Thể Thao Quốc Dũng', '82 Lê Văn Việt, TP. Thủ Đức, TP. Hồ Chí Minh'],
+  ['Shop Đồ Bơi Cẩm Tú', '256 Nơ Trang Long, Bình Thạnh, TP. Hồ Chí Minh'],
+  ['Thể Thao Thiên Ân', '71 Tỉnh Lộ 10, Bình Chánh, TP. Hồ Chí Minh'],
+  ['Shop Bóng Rổ Gia Bảo', '190 Hậu Giang, Quận 6, TP. Hồ Chí Minh'],
+  ['Thể Thao Mạnh Cường', '39 Trần Não, TP. Thủ Đức, TP. Hồ Chí Minh'],
+  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', 1],
+  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', 2],
+  ['Shop Đồ Tập Bích Phượng', '204 Hai Bà Trưng, Buôn Ma Thuột, Đắk Lắk', 3],
+  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', 4],
+  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', 1],
+  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', 2],
+  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', 3],
+  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', 4],
+  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', 1],
+  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', 2],
+  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', 3],
+  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', 4],
+];
+
+const SPORTSWEAR_DAYS: DemoKind['days'] = {
+  back: 30,
+  perDay: [18, 22],
+  lead: [45, 35, 20],
+  writers: 'Nhân viên',
+  drivers: 'Giao hàng',
+  note: { sizes: 'size', colours: 'colour' },
+  customers: SPORTSWEAR_MORE.map(([name, address, depot], at) => ({
+    code: `KH-${String(at + 9).padStart(3, '0')}`,
+    name,
+    extra: {
+      phone: `09085000${String(at + 9).padStart(2, '0')}`,
+      address,
+      mapUrl: SPORTSWEAR_MAP,
+      ...(depot === undefined
+        ? {}
+        : {
+            addresses: [{ ...nhaXe(at + 9, SPORTSWEAR_DEPOTS[depot - 1]), mapUrl: SPORTSWEAR_MAP }],
+          }),
+    },
+  })),
+};
+
+/** A wholesale sportswear shop on its first day: its owner's, staff's and drivers' departments with five people, eight customers
+ * (four with a nhà xe) and its products without prices, in credo's own colour; no steps of its own yet. */
+const SPORTSWEAR: DemoKind = {
+  key: 'sportswear',
+  words:
+    'sportswear: a wholesale sportswear shop (three departments, five people, eight customers, twenty products with sizes and colours, no prices)',
+  settings: { colour: CREDO_COLOUR, prices: false },
+  staff: {
+    base: NO_COMMON,
+    departments: [
+      { name: 'Chủ cửa hàng', permissions: SPORTSWEAR_CHU, extra: {} },
+      { name: 'Nhân viên', permissions: SPORTSWEAR_NHAN_VIEN, extra: {} },
+      { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
+    ],
+    positions: [],
+    people: [
+      person('NV-002', 'Trần Thị Thu Hà', 'Nhân viên', '0907500002'),
+      person('NV-003', 'Lê Quốc Bảo', 'Nhân viên', '0907500003'),
+      person('NV-004', 'Nguyễn Văn Tài', 'Giao hàng', '0907500004'),
+      person('NV-005', 'Phạm Minh Đức', 'Giao hàng', '0907500005'),
+      person('NV-006', 'Huỳnh Thanh Sơn', 'Giao hàng', '0907500006'),
+    ],
+    owner: 'Chủ cửa hàng',
+  },
+  customers: {
+    fields: [],
+    records: [
+      {
+        code: 'KH-001',
+        name: 'Shop Thể Thao Minh Quân',
+        extra: {
+          phone: '0908500001',
+          address: '128 Lê Văn Sỹ, Phú Nhuận, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
+      },
+      {
+        code: 'KH-002',
+        name: 'Thể Thao Gia Huy',
+        extra: {
+          phone: '0908500002',
+          address: '56 Quang Trung, Gò Vấp, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
+      },
+      {
+        code: 'KH-003',
+        name: 'Shop Đồ Tập Hương Giang',
+        extra: {
+          phone: '0908500003',
+          address: '214 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
+      },
+      {
+        code: 'KH-004',
+        name: 'Thể Thao Tân Tiến',
+        extra: {
+          phone: '0908500004',
+          address: '89 Võ Văn Ngân, Thủ Đức, TP. Hồ Chí Minh',
+          mapUrl: SPORTSWEAR_MAP,
+        },
+      },
+      {
+        code: 'KH-005',
+        name: 'Shop Thể Thao Hoàng Long',
+        extra: {
+          phone: '0908500005',
+          address: '37 Trần Hưng Đạo, Ninh Kiều, Cần Thơ',
+          mapUrl: SPORTSWEAR_MAP,
+          addresses: [
+            {
+              ...nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
+          ],
+        },
+      },
+      {
+        code: 'KH-006',
+        name: 'Thể Thao Bình An',
+        extra: {
+          phone: '0908500006',
+          address: '142 Lê Lợi, Vũng Tàu',
+          mapUrl: SPORTSWEAR_MAP,
+          addresses: [
+            {
+              ...nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
+          ],
+        },
+      },
+      {
+        code: 'KH-007',
+        name: 'Shop Đồ Gym Bảo Ngọc',
+        extra: {
+          phone: '0908500007',
+          address: '65 Phan Chu Trinh, Đà Lạt, Lâm Đồng',
+          mapUrl: SPORTSWEAR_MAP,
+          addresses: [
+            {
+              ...nhaXe(3, 'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
+          ],
+        },
+      },
+      {
+        code: 'KH-008',
+        name: 'Thể Thao Phú Thịnh',
+        extra: {
+          phone: '0908500008',
+          address: '210 Hùng Vương, Mỹ Tho, Tiền Giang',
+          mapUrl: SPORTSWEAR_MAP,
+          addresses: [
+            {
+              ...nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              mapUrl: SPORTSWEAR_MAP,
+            },
+          ],
+        },
+      },
+    ],
+  },
+  products: {
+    fields: [
+      {
+        key: 'size',
+        label: { vi: 'Size', en: 'Size' },
+        kind: 'choices',
+        options: ['S', 'M', 'L', 'XL', '2XL', '3XL', 'FreeSize'].map((size) => ({
+          value: size,
+          label: { vi: size, en: size },
+        })),
+        inList: true,
+      },
+      {
+        key: 'colour',
+        label: { vi: 'Màu', en: 'Colour' },
+        kind: 'words',
+        options: [],
+        inList: true,
+      },
+    ],
+    records: [
+      sportswearProduct(
+        'AT-01',
+        'Áo thun thể thao nam cổ tròn',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Trắng', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'AT-02',
+        'Áo thun thể thao nữ dáng ôm',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Trắng', 'Hồng'],
+      ),
+      sportswearProduct(
+        'AT-03',
+        'Áo thun chạy bộ dài tay',
+        'cái',
+        ['M', 'L', 'XL'],
+        ['Đen', 'Xám', 'Xanh dương'],
+      ),
+      sportswearProduct(
+        'AL-01',
+        'Áo ba lỗ tập gym nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám'],
+      ),
+      sportswearProduct(
+        'AL-02',
+        'Áo ba lỗ tập yoga nữ',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Đen', 'Tím', 'Xanh ngọc'],
+      ),
+      sportswearProduct(
+        'AB-01',
+        'Áo bra thể thao nữ',
+        'cái',
+        ['S', 'M', 'L'],
+        ['Đen', 'Hồng', 'Xám'],
+      ),
+      sportswearProduct(
+        'AP-01',
+        'Áo polo thể thao nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Trắng', 'Đỏ đô'],
+      ),
+      sportswearProduct(
+        'AP-02',
+        'Áo polo thể thao nữ',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Trắng', 'Hồng', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'AK-01',
+        'Áo khoác gió hai lớp',
+        'cái',
+        ['M', 'L', 'XL', '2XL', '3XL'],
+        ['Đen', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'AK-02',
+        'Áo khoác nỉ có mũ',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám'],
+      ),
+      sportswearProduct('QS-01', 'Quần short chạy bộ', 'cái', ['M', 'L', 'XL'], ['Đen', 'Xám']),
+      sportswearProduct('QS-02', 'Quần short thể thao nữ', 'cái', ['S', 'M', 'L'], ['Đen', 'Hồng']),
+      sportswearProduct(
+        'QD-01',
+        'Quần jogger thể thao nam',
+        'cái',
+        ['M', 'L', 'XL', '2XL'],
+        ['Đen', 'Xám', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'QD-02',
+        'Quần dài thể thao ống suông',
+        'cái',
+        ['M', 'L', 'XL', '2XL', '3XL'],
+        ['Đen', 'Xanh navy'],
+      ),
+      sportswearProduct(
+        'QL-01',
+        'Quần legging tập gym nữ',
+        'cái',
+        ['S', 'M', 'L', 'XL'],
+        ['Đen', 'Xám', 'Tím'],
+      ),
+      sportswearProduct(
+        'BD-01',
+        'Bộ đồ đá banh',
+        'bộ',
+        ['S', 'M', 'L', 'XL'],
+        ['Đỏ', 'Xanh dương', 'Vàng'],
+      ),
+      sportswearProduct(
+        'BD-02',
+        'Bộ đồ cầu lông',
+        'bộ',
+        ['S', 'M', 'L', 'XL'],
+        ['Trắng', 'Đỏ', 'Xanh dương'],
+      ),
+      sportswearProduct('BD-03', 'Bộ đồ bóng chuyền', 'bộ', ['M', 'L', 'XL'], ['Đỏ', 'Xanh navy']),
+      sportswearProduct('VO-01', 'Vớ thể thao cổ cao', 'đôi', ['FreeSize'], ['Trắng', 'Đen']),
+      sportswearProduct(
+        'NO-01',
+        'Nón thể thao lưỡi trai',
+        'cái',
+        ['FreeSize'],
+        ['Đen', 'Trắng', 'Xanh navy'],
+      ),
+    ],
+    start: {},
+  },
+  flow: null,
+  days: SPORTSWEAR_DAYS,
+};
+
 /** The kinds, in the order `pnpm seed` offers them: `demo` first. A new kind is one more entry. */
-export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH, FLOWERS, HARDWARE];
+export const DEMO_KINDS: readonly DemoKind[] = [DEMO, CLOTH, FLOWERS, HARDWARE, SPORTSWEAR];
 
 /** The kind a word names, none where it names none. */
 export const demoKindOf = (key: string): DemoKind | undefined =>

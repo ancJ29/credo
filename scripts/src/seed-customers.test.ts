@@ -1,3 +1,4 @@
+import { ALL_SHOWN, startingConfig, STARTING_SETTINGS } from '@credo/shared';
 import { DEMO_CUSTOMER_FIELDS, DEMO_CUSTOMERS } from '@credo/shared/demo';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
@@ -223,5 +224,30 @@ describe('seed: the customers area', () => {
     } finally {
       first.extra = before;
     }
+  });
+});
+
+describe('seed: the sportswear shop’s customers', () => {
+  it('fills a shop whose settings and products are there, the nhà xe in the address book, and a second run adds nothing', async () => {
+    const sportswear = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
+    const state = app({ config: startingConfig('Acme', STARTING_SETTINGS), shown: ALL_SHOWN });
+    const kind = ['--kind', 'sportswear'];
+    await run(state, {}, [...kind, '--areas', 'settings,products']);
+    const areas = [...kind, '--areas', 'staff,customers'];
+    const { status, out, err } = await run(state, {}, areas);
+    expect(status).toBe(0);
+    expect(err).toEqual([]);
+    expect(out.at(-1)).toBe('customers: 8 added, 0 already there');
+    expect(out.filter((line) => line.startsWith('left out'))).toEqual([]);
+    expect(state.customers.map(({ code, extra }) => [code, extra])).toEqual(
+      sportswear.customers.records.map(({ code, extra }) => [code, extra]),
+    );
+    expect(state.customers.filter((one) => one.extra.addresses)).toHaveLength(4);
+
+    const again = await run(state, {}, areas);
+    expect(again.out.at(-1)).toBe('nothing to add: all 8 customers are there');
+    expect(state.customers).toHaveLength(8);
+    expect(state.products).toHaveLength(20);
+    expect(state.employees).toHaveLength(5);
   });
 });

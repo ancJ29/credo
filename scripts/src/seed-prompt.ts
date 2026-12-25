@@ -30,6 +30,10 @@ export type SeedCtx = {
   stockOn: boolean;
   /** The kind of company the run fills: what each area adds. */
   kind: DemoKind;
+  /** The password each person the staff area adds is given (`--same-password`, this machine alone); none leaves them as the app makes them. */
+  samePassword?: string;
+  /** What the company holds under the kind's own names is brought to the entry (`--refresh`, this machine alone). */
+  refresh?: boolean;
   /** How many each area added so far, set where an area has begun to add. */
   tally: {
     settings?: number;
