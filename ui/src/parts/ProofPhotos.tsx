@@ -1,9 +1,10 @@
 import { type DeliveryPhotoItem, type Language } from '@credo/shared';
-import { Image, Stack, Text } from '@mantine/core';
+import { Image, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
+import { Dialog } from '../components/organisms/Dialog';
 import { dayOf, minuteOf } from '../day';
 import { TYPE, WIDTHS } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
@@ -17,7 +18,10 @@ function ProofOne({
   language,
   cancelled,
   onRetry,
+  onOpen,
 }: {
+  /** Given for a photo of a grid: a press on the picture opens it whole. */
+  onOpen?: (() => void) | undefined;
   photo: DeliveryPhotoItem;
   phone: boolean;
   language: Language;
@@ -45,18 +49,23 @@ function ProofOne({
     );
   }
   const { taken } = photo;
+  const picture = (
+    <Image
+      src={photo.url}
+      alt={t(cancelled ? 'orders.proofAltAny' : 'orders.proofAlt')}
+      radius="md"
+      maw={phone ? undefined : PROOF_WIDTH}
+      // On a phone a proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
+      mah={phone ? '50dvh' : undefined}
+      fit={phone ? 'contain' : undefined}
+      // A grid's pictures are squares of one size, each cut to its square until it is opened.
+      {...(onOpen ? { h: GRID_SIDE, fit: 'cover' as const } : {})}
+      onError={() => setMissing(true)}
+    />
+  );
   return (
     <Stack gap="xs">
-      <Image
-        src={photo.url}
-        alt={t(cancelled ? 'orders.proofAltAny' : 'orders.proofAlt')}
-        radius="md"
-        maw={phone ? undefined : PROOF_WIDTH}
-        // On a phone a proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
-        mah={phone ? '50dvh' : undefined}
-        fit={phone ? 'contain' : undefined}
-        onError={() => setMissing(true)}
-      />
+      {onOpen ? <UnstyledButton onClick={onOpen}>{picture}</UnstyledButton> : picture}
       {taken && (
         <Text {...TYPE.caption}>
           {t(taken.source === 'file' ? 'orders.proofTakenFile' : 'orders.proofTaken', {
@@ -70,47 +79,71 @@ function ProofOne({
   );
 }
 
-/** A request's photos already read, stacked in the order kept, with no frame of their own: the section that holds them draws it (from 768 each at most 420 wide). `onRetry` reads their addresses again. */
+/** A request's photos already read, stacked in the order kept, with no frame of their own: the section that holds them draws it (from 768 each at most 420 wide). As a `grid` (two across on a phone, four from 768) each is a square that opens whole in a window. `onRetry` reads their addresses again. */
 export function ProofList({
   photos,
   onRetry,
   cancelled = false,
+  grid = false,
 }: {
   photos: readonly DeliveryPhotoItem[];
   onRetry: () => void;
   cancelled?: boolean;
+  grid?: boolean;
 }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [opened, setOpened] = useState<DeliveryPhotoItem | null>(null);
   const language = i18n.language as Language;
   const phone = usePhone();
   if (photos.length === 0) return null;
+  const drawn = photos.map((photo, at) => (
+    <ProofOne
+      key={`${at}-${photo.url}`}
+      photo={photo}
+      phone={phone}
+      language={language}
+      cancelled={cancelled}
+      onRetry={onRetry}
+      onOpen={grid ? () => setOpened(photo) : undefined}
+    />
+  ));
+  if (!grid) return <Stack gap="md">{drawn}</Stack>;
   return (
-    <Stack gap="md">
-      {photos.map((photo, at) => (
-        <ProofOne
-          key={`${at}-${photo.url}`}
-          photo={photo}
-          phone={phone}
-          language={language}
-          cancelled={cancelled}
-          onRetry={onRetry}
-        />
-      ))}
-    </Stack>
+    <>
+      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+        {drawn}
+      </SimpleGrid>
+      {opened && (
+        <Dialog opened wide onClose={() => setOpened(null)} title={t('orders.proofAlt')}>
+          <ProofOne
+            photo={opened}
+            phone={phone}
+            language={language}
+            cancelled={cancelled}
+            onRetry={onRetry}
+          />
+        </Dialog>
+      )}
+    </>
   );
 }
 
 /** A delivered request's photos, drawn from the addresses its own route gives (`ProofList`). */
-export function ProofPhotos({ page, id }: { page: PageProps; id: string }) {
+export function ProofPhotos({ page, id, grid }: { page: PageProps; id: string; grid?: boolean }) {
   const loaded = useLoad(['delivery-photo', id], () => page.api.getDeliveryPhoto(id), page, {
     fresh: true,
   });
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data && <ProofList photos={loaded.data.photos} onRetry={() => void loaded.check()} />}
+      {loaded.data && (
+        <ProofList photos={loaded.data.photos} grid={grid} onRetry={() => void loaded.check()} />
+      )}
     </Loaded>
   );
 }
 
 /** The widest a delivery's photo is drawn on the order's page from 768. */
 const PROOF_WIDTH = WIDTHS.field;
+
+/** A square of the grid of photos, high. */
+const GRID_SIDE = 140;
