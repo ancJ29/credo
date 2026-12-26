@@ -615,7 +615,9 @@ export const vi: Dictionary = {
     differsPerson: 'Khác với phòng ban và vị trí',
     differsBase: 'Khác với quyền chung',
     dependsDepartment: 'Tùy phòng ban',
-    needs: 'Yêu cầu quyền “{{what}}”.',
+    needs: '{{rights}}: cần quyền {{what}}.',
+    needOf: '“{{what}}” của {{area}}',
+    allShort: 'Tất cả quyền',
     all: '{{area}}: tất cả quyền',
     none: 'Không có quyền',
     act: {
@@ -625,6 +627,7 @@ export const vi: Dictionary = {
     },
     short: {
       editConfirm: 'Sửa và xác nhận',
+      record: 'Ghi nhận',
       cancel: 'Hủy',
       delete: 'Xóa',
       lock: 'Khóa hoặc mở khóa',

@@ -614,7 +614,9 @@ export const en = {
     differsPerson: 'Differs from the department and position',
     differsBase: "Differs from everyone's permissions",
     dependsDepartment: 'Depends on the department',
-    needs: 'Requires “{{what}}”.',
+    needs: '{{rights}}: requires {{what}}.',
+    needOf: '“{{what}}” in {{area}}',
+    allShort: 'All permissions',
     all: '{{area}}: all permissions',
     none: 'No permissions',
     act: {
@@ -624,6 +626,7 @@ export const en = {
     },
     short: {
       editConfirm: 'Edit and confirm',
+      record: 'Record',
       cancel: 'Cancel',
       delete: 'Delete',
       lock: 'Lock or unlock',

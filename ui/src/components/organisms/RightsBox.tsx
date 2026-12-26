@@ -49,12 +49,22 @@ export function RightsBox({
   const base = useId();
   const allId = `${base}-all`;
   const lineOf = (id: PermissionId) => `${base}-${id}`;
+  // One line a needed right that is missing, naming every right of the box that wants it; its id is the first of them.
+  const missing = new Map<string, { id: PermissionId; shorts: string[] }>();
+  const lineFor = new Map<PermissionId, string>();
+  for (const { id, short } of [...box.first, ...box.second]) {
+    const what = needs(id);
+    if (what === undefined) continue;
+    const held = missing.get(what) ?? { id, shorts: [] };
+    held.shorts.push(short);
+    missing.set(what, held);
+    lineFor.set(id, lineOf(held.id));
+  }
   const right = ({ id, name, short }: BoxRight) => {
     const here = shown(id);
     const dot = dotted(id);
-    const warn = needs(id);
     const describedBy =
-      [warn === undefined ? '' : lineOf(id), dot ? `${lineOf(id)}-dot` : '']
+      [lineFor.get(id) ?? '', dot ? `${lineOf(id)}-dot` : '']
         .filter((one) => one !== '')
         .join(' ') || undefined;
     return (
@@ -103,7 +113,8 @@ export function RightsBox({
       <div className={classes.tick} data-depends={depends}>
         <Checkbox
           classNames={{ inner: classes.inner }}
-          label={all}
+          label={t('permissions.allShort')}
+          aria-label={all}
           checked={every}
           indeterminate={indeterminate}
           onChange={onPressAll}
@@ -145,13 +156,9 @@ export function RightsBox({
       </Group>
     );
   };
-  const warnings = [...box.first, ...box.second].flatMap(({ id, short }) => {
-    const warn = needs(id);
-    return warn === undefined ? [] : [{ id, text: `${short}: ${warn}` }];
-  });
-  const warningLines = warnings.map(({ id, text }) => (
+  const warningLines = [...missing].map(([what, { id, shorts }]) => (
     <Text key={id} id={lineOf(id)} size="xs" c={TONES.warning}>
-      {text}
+      {t('permissions.needs', { rights: shorts.join(', '), what })}
     </Text>
   ));
   if (fold === true && phone) {
