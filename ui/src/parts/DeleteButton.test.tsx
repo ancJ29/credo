@@ -45,14 +45,12 @@ describe('DeleteButton', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));
     expect(onDelete).not.toHaveBeenCalled();
     expect(screen.getByText(words.deleteTitle.replace('{{name}}', 'Kho'))).toBeDefined();
-    expect(screen.getByText(words.deleteGone.replace('{{name}}', 'Kho'))).toBeDefined();
 
     await userEvent.click(screen.getByRole('button', { name: DICTIONARIES.en.parts.cancel }));
     expect(onDelete).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByText(words.deleteGone.replace('{{name}}', 'Kho'))).toBeNull();
     expect(onDelete).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Kho' }));

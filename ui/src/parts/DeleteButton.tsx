@@ -60,7 +60,7 @@ export function DeleteButton({
           confirm={{
             tone: 'danger',
             icon: <IconTrash size={ICON_SIZES.mark} />,
-            lines: [t('setup.deleteGone', { name }), t('setup.deleteSaves')],
+            lines: [t('setup.deleteSaves')],
           }}
         />
       )}
