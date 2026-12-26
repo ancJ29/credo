@@ -22,6 +22,9 @@ import { useCollectWords, useMoney } from '../number';
 import { type Cell, DeliveryTable, deliveryPath, driverDayPath } from './DayDeliveries';
 import { initialsOf } from './OrderHead';
 import classes from './NotesCard.module.css';
+import { PersonName } from '../components/atoms/PersonName';
+import type { PageProps } from '../page';
+import { staffPathFor } from './personPaths';
 
 /** The notes of a day in the order a driver's card draws them: late first, then urgent, then the rest by number. */
 export function sortedNotes(notes: readonly DeliveryRequest[], today: string): DeliveryRequest[] {
@@ -54,7 +57,10 @@ export function NotesCard({
   colour,
   icon,
   onQuick,
+  user,
 }: {
+  /** Who reads: the driver and, in the table, the customer and the order are links for whoever may open them. */
+  user?: PageProps['user'];
   driver: { id: string; name: string };
   notes: readonly DeliveryRequest[];
   /** How many notes the driver holds on the day, where the page draws only some of them (a narrowing); left out, the notes drawn. */
@@ -136,7 +142,9 @@ export function NotesCard({
           {initialsOf(driver.name)}
         </span>
         <div className={classes.who}>
-          <h3 className={classes.name}>{driver.name}</h3>
+          <h3 className={classes.name}>
+            <PersonName quiet name={driver.name} to={user && staffPathFor(user, driver.id)} />
+          </h3>
           {wide && whole && (
             <span className={classes.count}>
               {t('orders.notesOfDone', { n: count, done: delivered })}
@@ -153,6 +161,7 @@ export function NotesCard({
         <div className={classes.table}>
           <DeliveryTable
             pills
+            user={user}
             requests={notes}
             word={word}
             colour={colour}

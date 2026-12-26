@@ -1802,7 +1802,7 @@ export const GUIDELINE: {
         {
           prop: 'lines',
           is: 'content',
-          line: 'Each line: its cells for the table and, for a phone, the grey line under its name and its amount at the row’s end; for goods being edited, a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px).',
+          line: 'Each line: its cells for the table and, for a phone, the grey line under its name and its amount at the row’s end; for goods being edited, a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px); with `to`, its name is a quiet link to the product’s page.',
         },
         {
           prop: 'total',
@@ -3493,6 +3493,11 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a press on the link does besides following it (a list opens the record’s quick view); none leaves the link as it was.',
         },
+        {
+          prop: 'onPhone',
+          is: 'meaning',
+          line: 'That no row around it is the press, so the code is a link on a phone too; left out, no link there.',
+        },
       ],
       decides: [{ what: 'The code’s style.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
       fixes: ['Its face: the code face, a link where it has an address.'],
@@ -3503,6 +3508,7 @@ export const GUIDELINE: {
           name: 'On a phone',
           line: 'The code in the code face with no link: the row it sits in is the press.',
         },
+        { name: 'A link on a phone', line: 'With `onPhone`, the code a link, a press of `PRESS`.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/RecordCode.test.tsx' },
@@ -3767,15 +3773,22 @@ export const GUIDELINE: {
           is: 'content',
           line: 'What a window does as the link is followed, so it closes; none does nothing more.',
         },
+        {
+          prop: 'quiet',
+          is: 'meaning',
+          line: 'That the name stands in a table’s cell or a small line: not bold, and with no page the words alone; left out, the bold name.',
+        },
       ],
       decides: [{ what: 'The name’s weight.', from: [{ table: 'TYPE', key: 'bodyStrong' }] }],
       fixes: [
         'The name is bold, in the surrounding text’s size, a link only where `to` says so.',
+        'A quiet link takes the surrounding weight and, where a finger presses, a press of `PRESS` by padding that moves no line.',
         'A sentence written with the name’s mark (`NamedIn`) draws the name as this part, so the words around it stay the dictionary’s.',
       ],
       states: [
         { name: 'A link', line: 'The name bold and pressed to open its page.' },
         { name: 'The name alone', line: 'The name bold, as text.' },
+        { name: 'A quiet link', line: 'In a line of small text, the name a link of its weight.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/design-system/Gallery.entries.test.tsx' },
@@ -4015,7 +4028,7 @@ export const GUIDELINE: {
         {
           prop: 'sections',
           is: 'content',
-          line: 'The sections: each a title and its fields, a label over a value with a mark where it has one, or in place of fields a body (an address or a note as plain words in the text style; goods or any other blocks as they are given); a field with no value, and a section with nothing, are not drawn.',
+          line: 'The sections: each a title and its fields, a label over a value with a mark where it has one, or in place of fields a body (an address or a note as plain words in the text style; goods or any other blocks as they are given, or with `words` a sentence with a link in it, in the text style); a field with no value, and a section with nothing, are not drawn.',
         },
         {
           prop: 'foot',
@@ -4917,7 +4930,7 @@ export const GUIDELINE: {
         {
           prop: 'rows',
           is: 'content',
-          line: 'Each row’s key, name, its grey line and its figure; a total is a last row with no line.',
+          line: 'Each row’s key, name (words, or the record’s quiet link), its grey line and its figure; a total is a last row with no line.',
         },
       ],
       decides: [
@@ -5376,6 +5389,11 @@ export const GUIDELINE: {
           prop: 'said',
           is: 'meaning',
           line: 'The message the box begins with: the figure moved meanwhile, or the count failed.',
+        },
+        {
+          prop: 'user',
+          is: 'content',
+          line: 'Who reads: who made a change is a link to their page for whoever may open staff; none draws words.',
         },
       ],
       decides: [

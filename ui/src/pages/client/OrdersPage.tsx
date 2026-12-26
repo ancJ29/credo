@@ -202,6 +202,7 @@ export function OrdersPage(page: PageProps) {
   const yoursLeft = yours.length - yoursShown.length;
   const yoursTitle = `${t('orders.yourTurn')} · ${yours.length}`;
   const { dayGroups, tableRows, yoursRows } = orderRows({
+    user: page.user,
     t,
     language,
     money,
@@ -383,6 +384,7 @@ export function OrdersPage(page: PageProps) {
       )}
       {quick.shown && (
         <OrderSheet
+          user={page.user}
           codes={codes}
           prices={prices}
           order={quick.shown}

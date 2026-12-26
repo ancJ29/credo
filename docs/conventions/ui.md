@@ -319,6 +319,12 @@ From the top:
    nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press on
    top (2026-12-19/20). A person's or a customer's name on a record is bold and links to their page (the order's customer,
    2026-12-20). A row left with no quick act is not drawn. **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
+   **Every record named is a link** (the human, 2026-12-26: "content should be link togethers whenever available"): a customer,
+   a person, a product, an order or a delivery note named on a screen links to its page, for whoever may open it; anybody else
+   reads the words (`ui/src/parts/personPaths.ts` holds each path with its right). In a table's cell or a small line the link is
+   quiet, the weight of what surrounds it (`PersonName`'s `quiet`). Not a link: inside a row that is itself the press (every
+   phone list), inside a form or a window that holds unsaved work, on the record's own page, a walk-in buyer, the owner's
+   account with no person. A record deleted since opens its page's "not there", as the links that exist do.
 4. **Tabs** (`PageTabs`), only if the record has more than its facts: its facts first and the default ("Hồ sơ", "Thông tin"), the
    others after, "Lịch sử" last. **A tab never repeats the head** (2026-12-19). On a phone at most four tabs, with short names; a tab's panel keeps rule 10 where it is read, folding inside.
 5. **The sections** (`SectionCard` in `ui/src/components/organisms/SectionCard.tsx`, with `RecordSections`), one subject each:

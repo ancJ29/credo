@@ -1,5 +1,5 @@
 import { newFiledId, type StockLine, type StockReply } from '@credo/shared';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -481,5 +481,43 @@ describe('A product’s stock', () => {
     ).toBeTruthy();
     expect(screen.getByText(words.byOrderHidden)).toBeTruthy();
     expect(screen.getByText('DH-00042')).toBeTruthy();
+  });
+});
+
+describe('the names on a product’s stock', () => {
+  const order = newFiledId('orders', '2026-12-16', ULID);
+  const held = reply({
+    hand: 10_000,
+    held: 3_000,
+    holds: [{ id: order, number: 'DH-00012', held: 3_000 }],
+    moves: [line({ hand: 1_000, handNow: 10_000 })],
+  });
+  const reader = (staff: boolean) => ({
+    name: 'Xem',
+    root: false,
+    permissions: { 'staff.canView': staff },
+  });
+
+  it('the held order’s number is a link on a phone too, where no row is the press', () => {
+    atWidth('phone');
+    drawn({ reply: held });
+
+    const holds = screen.getByTestId('stock-holds');
+    expect(within(holds).getByRole('link', { name: 'DH-00012' }).getAttribute('href')).toBe(
+      `/orders/${order}`,
+    );
+  });
+
+  it('who made a change is a link to their page for whoever may open staff, and words to anybody else', () => {
+    atWidth('wide');
+    drawn({ reply: held, user: reader(true) });
+    expect(screen.getByRole('link', { name: BY.name }).getAttribute('href')).toBe(
+      `/staff/${BY.id}`,
+    );
+    document.body.innerHTML = '';
+
+    drawn({ reply: held, user: reader(false) });
+    expect(screen.queryByRole('link', { name: BY.name })).toBeNull();
+    expect(screen.getByText(BY.name)).toBeTruthy();
   });
 });

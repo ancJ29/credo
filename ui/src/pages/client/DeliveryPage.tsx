@@ -192,7 +192,15 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     const lines: PageTab = {
       value: 'lines',
       label: t('orders.lines'),
-      panel: <NoteLines request={one} codes={codes} prices={prices} totalShown={collects} />,
+      panel: (
+        <NoteLines
+          request={one}
+          codes={codes}
+          prices={prices}
+          totalShown={collects}
+          user={page.user}
+        />
+      ),
     };
     const read: [PageTab, ...PageTab[]] = [info, lines];
     // The proof of a note its driver delivered comes first; the tuple's type says there is always a first tab. A note the
@@ -223,7 +231,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           />
         }
         menu={menu}
-        delivered={deliveredWords(t, one, i18n.language as Language)}
+        delivered={deliveredWords(t, one, i18n.language as Language, page.user)}
         order={noteOrder(t, one, mayOpenOrder)}
       />
     );

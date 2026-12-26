@@ -25,6 +25,8 @@ export type SheetSection = {
   title: string;
   fields?: { label: string; value?: ReactNode; mark?: Mark; badge?: boolean }[];
   body?: ReactNode;
+  /** The body is words with a link among them: drawn in the text style, as plain words are. */
+  words?: boolean;
 };
 
 // The sheet’s foot: the main act at the end, and at the start an act that opens a confirm, in the danger tone where it is a danger.
@@ -74,9 +76,9 @@ export function Sheet({
     const back = before.current;
     if (back) setTimeout(() => back.isConnected && back.focus());
   };
-  const drawn = sections.flatMap(({ title: heading, fields = [], body }) => {
+  const drawn = sections.flatMap(({ title: heading, fields = [], body, words }) => {
     const held = fields.filter(({ value }) => value !== undefined && value !== '');
-    return body || held.length > 0 ? [{ heading, held, body }] : [];
+    return body || held.length > 0 ? [{ heading, held, body, words }] : [];
   });
   return (
     <>
@@ -142,13 +144,13 @@ export function Sheet({
                   ))}
                 </Group>
               )}
-              {drawn.map(({ heading, held, body }) => (
+              {drawn.map(({ heading, held, body, words }) => (
                 <Stack key={heading} gap={SPACING.sm}>
                   <Title order={3} {...TYPE.sectionLabel} tt="none" lts={0}>
                     {heading}
                   </Title>
                   {body ? (
-                    typeof body === 'string' ? (
+                    typeof body === 'string' || words ? (
                       <Text
                         {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}
                         className={classes.text}

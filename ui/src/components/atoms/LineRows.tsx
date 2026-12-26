@@ -1,11 +1,13 @@
 import { Stack, Text } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { TYPE } from '../../design-system/tokens';
 import classes from './LineRows.module.css';
 
 /** One row: its name, the grey line under it and the figure at its end, each of the last two where there is one. */
 export type LineRow = {
   key: string;
-  name: string;
+  /** The name, or the name as its record's quiet link. */
+  name: ReactNode;
   line?: string | undefined;
   figure?: string | undefined;
 };

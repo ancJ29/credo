@@ -65,7 +65,7 @@ export function ClosedBox({
   recorded,
 }: {
   title: string;
-  text: string;
+  text: ReactNode;
   /** What the close recorded of the cash, one line; none where it says nothing of it. */
   recorded?: string;
 }) {

@@ -23,6 +23,9 @@ import { PaymentTag } from '../../parts/OrderPayments';
 import { groupsShown } from '../../paging';
 import { outsideTag } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
+import { PersonName } from '../../components/atoms/PersonName';
+import { customerPathFor, staffPathFor } from '../../parts/personPaths';
+import type { PageProps } from '../../page';
 
 /** What the orders' page draws as rows: a phone's and a tablet's groups, the PC's table under its day bands, and the viewer's own turn. */
 export function orderRows({
@@ -44,7 +47,9 @@ export function orderRows({
   yoursTitle,
   setAllYours,
   quick,
+  user,
 }: {
+  user: PageProps['user'];
   t: TFunction;
   language: Language;
   money: ReturnType<typeof useMoney>;
@@ -72,7 +77,7 @@ export function orderRows({
         <Tag>{t('orders.walkIn')}</Tag>
       </Group>
     ) : (
-      order.customer.name
+      <PersonName quiet name={order.customer.name} to={customerPathFor(user, order.customer)} />
     );
   /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
   const marked = (order: Order) => (
@@ -208,7 +213,16 @@ export function orderRows({
           ...(prices && moneyShown ? [order.total === undefined ? '' : money(order.total)] : []),
           marked(order),
           ...(moneyShown ? [<PaymentTag key="payment" order={order} />] : []),
-          order.request?.driver.name ?? outsideTag(t, order) ?? '',
+          order.request ? (
+            <PersonName
+              key="driver"
+              quiet
+              name={order.request.driver.name}
+              to={staffPathFor(user, order.request.driver.id)}
+            />
+          ) : (
+            (outsideTag(t, order) ?? '')
+          ),
         ],
       };
     });

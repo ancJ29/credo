@@ -1159,7 +1159,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A product’s two figures, the one in the warehouse and the one held for orders, in the units of the product, with the button that counts what is on the shelf, the button that takes goods in and the changes of the last days, a line each: when, what moved the figures (a count, goods received, an order), who, and what it did in words (goods out, back, held or let go; a count with its difference) with the figure left. Counting opens one box over the figures as they were read: a figure that moved meanwhile says so and shows the new one, and what was typed stays. A shortage is shown as it is, a figure below zero too, in the danger tone with its minus kept; nothing is refused for it. One who may not count sees the figures alone.',
     props:
-      'reply: StockReply | "failed" | null · unit: string · canCount: boolean · onCount: (thousandths: number, version: string) => Promise<"counted" | "moved" | "failed"> · onReceive: (thousandths: number, version: string) => Promise<"received" | "moved" | "failed"> · opened?: boolean · receiving?: boolean · typed?: string · said?: "moved" | "failed" | null',
+      'reply: StockReply | "failed" | null · unit: string · canCount: boolean · onCount: (thousandths: number, version: string) => Promise<"counted" | "moved" | "failed"> · onReceive: (thousandths: number, version: string) => Promise<"received" | "moved" | "failed"> · opened?: boolean · receiving?: boolean · typed?: string · said?: "moved" | "failed" | null · user?: PageProps["user"]',
     useWhen: [
       'A product’s page shows how much of it is in the warehouse and how much is set aside for orders, and who counted it last.',
     ],
@@ -2088,13 +2088,15 @@ export const ENTRIES: Entry[] = [
     name: 'PersonName',
     kind: 'Marks',
     description:
-      "A person's or a customer's name as an order or a delivery names them: bold, and a link to their page where `to` says it (whoever may open it); a name with no page to go to (a walk-in buyer, a person with no right to open it, a name the log kept with no id) is bold alone. `onClick` is for a window that closes as the link is followed.",
-    props: 'name: string · to?: string | undefined · onClick?: () => void',
+      "The name of a record that has a page (a person's, a customer's, a product's, an order's or a delivery note's number): bold, and a link to their page where `to` says it (whoever may open it); a name with no page to go to (a walk-in buyer, a person with no right to open it, a name the log kept with no id) is bold alone. `quiet` is for a table's cell or a small line: the weight of what surrounds it, and with no page the words alone, exactly as they were; its link is a press of `PRESS` where a finger presses, by padding that moves nothing. `onClick` is for a window that closes as the link is followed.",
+    props:
+      'name: string · to?: string | undefined · onClick?: (event: MouseEvent) => void · quiet?: boolean',
     useWhen: [
       'A person’s or a customer’s name stands in an order, a delivery or a history line, where it may open their page.',
+      'A name or a number of a record stands in a table’s cell or a small line: `quiet`.',
     ],
     dontUseWhen: [
-      'A name in a form or a table’s own cell: that is plain text.',
+      'A name inside a row that is itself the press, in a form, or on the record’s own page: that is plain text.',
       'A link inside a sentence of the page’s own: that is Mantine’s own link, under Links.',
     ],
     instead: 'Links',
@@ -2246,8 +2248,9 @@ export const ENTRIES: Entry[] = [
     name: 'RecordCode',
     kind: 'Marks',
     description:
-      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of `PRESS`, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour.",
-    props: 'code: string · to?: string · onClick?: MouseEventHandler<HTMLAnchorElement>',
+      "A record's code as people read it (an order's number, a customer's code) in the code face, the link to the record's page inside the app where there is one, else the code alone. On a tablet the link is a press of `PRESS`, its extra height padding that a margin of the same size takes back, so the words stay where they are; on a phone the code is no link, the row it sits in is the press, and the code stays in the brand's text colour; where no row is the press, `onPhone` keeps it a link there.",
+    props:
+      'code: string · to?: string · onClick?: MouseEventHandler<HTMLAnchorElement> · onPhone?: boolean',
     useWhen: [
       'A record’s code is shown in a line, and a person may open the record’s page from it.',
     ],
@@ -2262,6 +2265,17 @@ export const ENTRIES: Entry[] = [
       {
         name: 'On a phone',
         node: <RecordCode code="DH-261216-012" />,
+        phone: true as const,
+      },
+      {
+        name: 'A link on a phone',
+        node: (
+          <RecordCode
+            code="DH-261216-012"
+            to="/orders/O2027021301M9W6D68DB8P0CTFC188J9J76"
+            onPhone
+          />
+        ),
         phone: true as const,
       },
     ],
@@ -2611,7 +2625,7 @@ export const ENTRIES: Entry[] = [
     name: 'RecordLines',
     kind: 'Lists',
     description:
-      "A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. With `rows` the phone’s ruled list is drawn at every width, for goods in a narrow place (a quick view’s panel, 480 px) where a table of five columns would not fit. Given `prices` false the price and amount columns and each row's sum are not drawn, and given `totalShown` false the total is not (a person who does not see prices, but the sum a delivery collects); both default to drawing all, as before. With `unitUnder`, for a card narrower than the table, the unit stands under the name in place of its column and the table takes the card’s width, so that nothing at its end is cut. It takes its words as props.",
+      "A record’s goods read whole: from 768 a table under its headings, the three numbers at the right and the total’s label in the quantity column beside its amount, in bold; on a phone one ruled list edge to edge, each row the name over its grey `each` line with the `sum` at its end, the total last in bold, a long name wrapping, never cut. A line may carry a `note` (a line in the warning tone: under the price from 768, under the grey line on a phone) and an `act` (a plain quiet button: the table’s last column from 768, with no heading, under the amount at the row’s end on a phone, 44 px), for the goods of a record being edited. With `rows` the phone’s ruled list is drawn at every width, for goods in a narrow place (a quick view’s panel, 480 px) where a table of five columns would not fit. Given `prices` false the price and amount columns and each row's sum are not drawn, and given `totalShown` false the total is not (a person who does not see prices, but the sum a delivery collects); both default to drawing all, as before. With `unitUnder`, for a card narrower than the table, the unit stands under the name in place of its column and the table takes the card’s width, so that nothing at its end is cut. A line with `to` draws its name as a quiet link. It takes its words as props.",
     props:
       'headings: Headings · lines: RecordLine[] · total: Total · rows?: boolean · prices?: boolean · totalShown?: boolean · unitUnder?: boolean',
     useWhen: [
@@ -2858,7 +2872,7 @@ export const ENTRIES: Entry[] = [
     name: 'LineRows',
     kind: 'Lists',
     description:
-      'A list of rows each ruled above: a name in bold over its grey line, a figure at its end (a quantity, an amount). A long name wraps; a total is a last row with a name and a figure. It takes its words as props.',
+      'A list of rows each ruled above: a name in bold over its grey line, a figure at its end (a quantity, an amount). A long name wraps; a total is a last row with a name and a figure. A row’s name may be its record’s quiet link. It takes its words as props.',
     props: 'rows: LineRow[]',
     useWhen: [
       'The goods of a delivery or the lines of a note are read, one row each, at every width.',
@@ -2893,7 +2907,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A box that says where a record stands, in the tint of a status colour: its icon, its title in bold and a line under it; text and edge are that colour’s. A news that must be read is announced as an alert.',
     props:
-      'stepColour: FlowColour · icon: ReactNode · title: string · line?: string | undefined · alert?: boolean · state?: string',
+      'stepColour: FlowColour · icon: ReactNode · title: string · line?: ReactNode · alert?: boolean · state?: string',
     useWhen: ['A page says in a box where a record stands, in the colour of its status.'],
     dontUseWhen: [
       'The result of an act or a problem in a form: that is FormMessage’s.',

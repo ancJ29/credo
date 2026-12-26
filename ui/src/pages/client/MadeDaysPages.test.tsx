@@ -135,7 +135,7 @@ describe('a driver’s day while the days are read five at a time', () => {
     });
 
     expect(await screen.findByRole('heading', { name: words.reconcile.open })).toBeTruthy();
-    expect(await screen.findByText(new RegExp(`^${TUNG.name} · `))).toBeTruthy();
+    expect(await screen.findByRole('link', { name: TUNG.name })).toBeTruthy();
     expect((await screen.findByRole('status')).textContent).toMatch(growingLine());
     // no sum, no count, no cash box, no close, and no “none”
     expect(screen.queryByLabelText(words.reconcile.cash)).toBeNull();

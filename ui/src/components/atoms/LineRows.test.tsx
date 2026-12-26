@@ -22,3 +22,11 @@ describe('LineRows', () => {
     expect(screen.getByText('Total').parentElement?.children).toHaveLength(1);
   });
 });
+
+describe('LineRows with a link for a name', () => {
+  it('draws the node it is given in the name’s place', () => {
+    draw(<LineRows rows={[{ key: 'a', name: <a href="/products/a">Rice</a> }]} />);
+
+    expect(screen.getByRole('link', { name: 'Rice' }).parentElement!.tagName).toBe('P');
+  });
+});

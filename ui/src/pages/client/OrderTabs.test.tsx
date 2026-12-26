@@ -246,4 +246,27 @@ describe('the order page’s tabs', () => {
     const rows = await screen.findAllByRole('listitem');
     expect(within(rows[0]).getByText(draft.lines[0].name, { exact: false })).toBeTruthy();
   });
+
+  it.each(['phone', 'wide'] as const)(
+    'at %s: each good links to its product for whoever may open products, and is words to anybody else',
+    async (width) => {
+      atWidth(width);
+      const view = openApp(`/orders/${sent.id}?tab=lines`, { as: 'EMP-0001', language: 'vi' });
+      for (const line of sent.lines) {
+        const link = await screen.findByRole('link', { name: new RegExp(line.name) });
+        expect(link.getAttribute('href')).toBe(`/products/${line.productId}`);
+      }
+      view.unmount();
+      openApp(`/orders/${sent.id}?tab=lines`, {
+        as: 'EMP-0001',
+        language: 'vi',
+        override: (spied) =>
+          spied.me.mockResolvedValue({
+            user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+          }),
+      });
+      expect(await screen.findByText(sent.lines[0].name, { exact: false })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: new RegExp(sent.lines[0].name) })).toBeNull();
+    },
+  );
 });

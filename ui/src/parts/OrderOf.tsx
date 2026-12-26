@@ -21,10 +21,10 @@ import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
 import { orderCallHref, OrderStatusRow, useReopenAct } from './OrderSteps';
 import { useBackAct } from './StatusMoves';
-import { customerPathFor } from './personPaths';
+import { customerPathFor, deliveryPathFor } from './personPaths';
 import { putDoc, putOrder } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
-import { PersonName } from '../components/atoms/PersonName';
+import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { textIn } from '../listSheet';
 import { CustomerReturn } from './CustomerReturn';
@@ -367,10 +367,19 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             <CopyFailed failed={copy.checkFailed} />
             {done && (
               <FormMessage kind="success">
-                {t(`orders.done.${done.what}`, {
-                  number: doc.record.request?.number,
-                  step: words.of('order', done.record) ?? stateWord(done.record.state),
-                })}
+                <NamedIn
+                  quiet
+                  sentence={t(`orders.done.${done.what}`, {
+                    number: NAME_MARK,
+                    step: words.of('order', done.record) ?? stateWord(done.record.state),
+                  })}
+                  name={doc.record.request?.number ?? ''}
+                  to={
+                    (done.what === 'given' || done.what === 'sent') && doc.record.request
+                      ? deliveryPathFor(page.user, doc.record.request.id)
+                      : undefined
+                  }
+                />
               </FormMessage>
             )}
             {before && <FormMessage kind="warning">{t('parts.savedBefore')}</FormMessage>}

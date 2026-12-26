@@ -116,11 +116,20 @@ export function DeliveredBody({
     <Stack gap="sm">
       {delivery.markedBy ? (
         <Text>
-          {t('orders.markedDelivered', {
-            name: delivery.markedBy.name,
-            time: minuteOf(at, language),
-            day: dayOf(at, language),
-          })}
+          <NamedIn
+            quiet
+            sentence={t('orders.markedDelivered', {
+              name: NAME_MARK,
+              time: minuteOf(at, language),
+              day: dayOf(at, language),
+            })}
+            name={delivery.markedBy.name}
+            to={
+              delivery.markedBy.id === null
+                ? undefined
+                : staffPathFor(page.user, delivery.markedBy.id)
+            }
+          />
         </Text>
       ) : (
         <>

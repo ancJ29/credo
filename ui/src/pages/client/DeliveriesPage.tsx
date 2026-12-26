@@ -129,6 +129,7 @@ export function DeliveriesPage(page: PageProps) {
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
   const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
   const quick = useDeliveryQuick(rows, codes, {
+    user: page.user,
     word: wordOf,
     colour: colourOf,
     icon: iconOf,
@@ -265,6 +266,7 @@ export function DeliveriesPage(page: PageProps) {
         keptDayRows.map(({ day: one, rows: mine }) => (
           <SectionCard key={one} record title={shownDay(one, language)}>
             <DeliveryTable
+              user={page.user}
               requests={mine}
               word={wordOf}
               colour={colourOf}
@@ -292,6 +294,7 @@ export function DeliveriesPage(page: PageProps) {
           return (
             <NotesCard
               key={driver.id}
+              user={page.user}
               driver={driver}
               notes={mine}
               count={rows.filter((row) => row.driver.id === driver.id).length}

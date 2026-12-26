@@ -25,6 +25,7 @@ import { useMatches } from '../useMatches';
 import { type PageProps, refusal, useLoad } from '../page';
 import { FIELD, KIND, OWN } from './actWords';
 import { recordAddress } from './recordPages';
+import { mayOpen } from '../nav';
 
 /** The day a line falls on as its heading reads ("Today", "Yesterday", else the date in the language's own writing) and its time to the minute, drawn by the day's own words. */
 export function useStamp(today: string) {
@@ -104,13 +105,15 @@ type Row = {
   action: OwnAction;
   changed?: PersonLine['changed'];
   by?: string;
+  /** The id of the person `by` names, where the log names one. */
+  byId?: string | undefined;
   target?: string;
   ref?: Ref;
 };
 
-/** Where a row's links lead where a page is not the person page's own: the page of a record an act was
- * on (none to draw its code alone), and whether a person an act was on is a link. Absent, as the person page. */
-export type RowLinks = { ref?: (ref: Ref) => string | undefined; person?: boolean };
+/** Where a row's links lead for whoever reads: the page of a record an act was on (none to draw its code
+ * alone), and whether a person an act was on is a link. */
+export type RowLinks = { ref: (ref: Ref) => string | undefined; person: boolean };
 
 export function useRows(today: string) {
   const { t } = useTranslation();
@@ -123,7 +126,7 @@ export function useRows(today: string) {
   return (
     rows: Row[],
     nameOf: (id: string) => Pick<Employee, 'name' | 'code'> | null,
-    links: RowLinks = {},
+    links: RowLinks,
   ): ActLine[] =>
     rows
       .filter((row) => known[row.action] !== undefined)
@@ -133,9 +136,8 @@ export function useRows(today: string) {
         const { day, time } = stamp(row.at);
         // A deleted customer's or product's page is gone: its code is drawn as words, no link and no press.
         const gone = row.action === 'customer.delete' || row.action === 'product.delete';
-        const personTo = links.person === false ? undefined : `/staff/${row.target}`;
-        const refTo =
-          row.ref === undefined || gone ? undefined : (links.ref ?? recordAddress)(row.ref);
+        const personTo = links.person ? `/staff/${row.target}` : undefined;
+        const refTo = row.ref === undefined || gone ? undefined : links.ref(row.ref);
         const to = row.by !== undefined ? undefined : name !== null ? personTo : refTo;
         // A closed day is the driver's: named as a person is, its link the day. One the staff copy lacks keeps the code.
         const driver = row.ref?.kind === 'driverDay' ? nameOf(row.ref.id) : null;
@@ -149,7 +151,11 @@ export function useRows(today: string) {
           to,
           object:
             row.by !== undefined ? (
-              <Named word={t('history.byWho')} name={row.by} />
+              <Named
+                word={t('history.byWho')}
+                name={row.by}
+                to={links.person && row.byId !== undefined ? `/staff/${row.byId}` : undefined}
+              />
             ) : name !== null ? (
               <Named
                 word={t('history.for')}
@@ -248,7 +254,10 @@ export function HistoryView({
   const bounds = { to: boundOf(to), by: boundOf(by) };
   const bound = Math.max(bounds.to, bounds.by);
   const rows = new Map<string, Row>();
-  for (const line of to.lines) rows.set(line.id, line);
+  // Who did an act to this person is a link, but never to the page it is read on.
+  for (const line of to.lines) {
+    rows.set(line.id, line.byId === id ? { ...line, byId: undefined } : line);
+  }
   for (const line of by.lines) {
     const held = rows.get(line.id);
     if (held === undefined) rows.set(line.id, line);
@@ -289,7 +298,12 @@ export function HistoryView({
         {shown.length === 0 && !more ? (
           <Placeholder>{t('history.empty')}</Placeholder>
         ) : (
-          <ActList acts={rowsOf(shown, nameOf)} />
+          <ActList
+            acts={rowsOf(shown, nameOf, {
+              ref: (ref) => recordAddress(ref, (right) => mayOpen(page.user, right)),
+              person: mayOpen(page.user, 'staff'),
+            })}
+          />
         )}
         {(to.failed || by.failed) && <FormMessage kind="error">{t('history.failed')}</FormMessage>}
         {more && (

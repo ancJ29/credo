@@ -216,13 +216,34 @@ describe('the orders list', () => {
     ]);
   });
 
-  it('draws the customer’s name as plain text, never a link to the customer’s page', async () => {
-    openApp('/orders', { as: LAN });
+  /** The first order row's customer cell. */
+  const customerCellOfFirst = async () => {
     await heading(words.nav.orders);
     const first = (await screen.findAllByRole('row')).find(
       (row) => !row.hasAttribute('data-band') && row.querySelector('td'),
     )!;
-    const customer = first.querySelectorAll('td')[2];
+    return first.querySelectorAll('td')[2];
+  };
+
+  it('draws the customer’s name as the link to their page for whoever may open customers', async () => {
+    openApp('/orders', { as: LAN });
+    const customer = await customerCellOfFirst();
+
+    const link = within(customer).getByRole('link');
+    expect(link.getAttribute('href')).toMatch(/^\/customers\/./);
+    expect(link.textContent).toBe(customer.textContent);
+  });
+
+  it('draws the customer’s name as words to whoever may not open customers', async () => {
+    openApp('/orders', {
+      override: (spied) => {
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'orders.canView': true } },
+        });
+      },
+    });
+    const customer = await customerCellOfFirst();
+
     expect(customer.textContent).not.toBe('');
     expect(within(customer).queryByRole('link')).toBeNull();
   });
@@ -1114,7 +1135,8 @@ describe('confirming an order', () => {
     expect(
       screen.getAllByText(words.orders.state.confirmed).some((one) => one.closest('[data-status]')),
     ).toBe(true);
-    expect(screen.getByRole('link', { name: new RegExp(number) })).toBeTruthy();
+    // the success line names the note as a link too, the request row is the other one
+    expect(screen.getAllByRole('link', { name: new RegExp(number) })).toHaveLength(2);
     // the information tab's request line names the driver (a link to the person) and the day it is for
     const sent = document.body.textContent ?? '';
     expect(sent).toContain(words.orders.byDriver.replace('{{name}}', driver.name));
@@ -1566,7 +1588,8 @@ describe('cancelling and sending again', () => {
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.given.replace('{{number}}', number),
     );
-    expect(screen.getByRole('link', { name: new RegExp(number) })).toBeTruthy();
+    // the success line names the note as a link too, the request row is the other one
+    expect(screen.getAllByRole('link', { name: new RegExp(number) })).toHaveLength(2);
     // the old request keeps its own number
     expect(unsent.request).toBeNull();
     expect(

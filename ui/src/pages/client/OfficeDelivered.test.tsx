@@ -126,6 +126,23 @@ describe('a note the office marked delivered', () => {
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
   });
 
+  it('names who marked it as the link to their page where they have one', async () => {
+    atWidth('wide');
+    openApp(`/orders/${delivered.order.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id
+            ? { ...marked(request), markedBy: { id: delivered.driver.id, name: MARKED.name } }
+            : request,
+        ),
+    });
+
+    const link = await screen.findByRole('link', { name: MARKED.name });
+    expect(link.getAttribute('href')).toBe(`/staff/${delivered.driver.id}`);
+    expect(link.parentElement!.textContent).toBe(said);
+  });
+
   it('reads who marked it once on the note’s office page, which has no proof tab', async () => {
     atWidth('wide');
     openApp(`/deliveries/${delivered.id}`, {

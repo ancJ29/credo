@@ -131,10 +131,37 @@ describe('the orders’ quick view', () => {
     await user.click(await numberOf(sent));
 
     const sheet = await sheetOf(sent);
-    expect(sheet.getByText(new RegExp(`^${sent.request!.number} · `))).toBeTruthy();
-    expect(sheet.getByText(new RegExp(sent.request!.driver.name))).toBeTruthy();
+    const { request } = sent;
+    const note = sheet.getByRole('link', { name: request!.number });
+    expect(note.getAttribute('href')).toBe(`/deliveries/${request!.id}`);
+    expect(note.parentElement!.textContent).toContain(`${request!.number} · `);
+    expect(sheet.getByRole('link', { name: request!.driver.name }).getAttribute('href')).toBe(
+      `/staff/${request!.driver.id}`,
+    );
+    for (const line of sent.lines) {
+      expect(sheet.getByRole('link', { name: new RegExp(line.name) }).getAttribute('href')).toBe(
+        `/products/${line.productId}`,
+      );
+    }
     const phone = textOf(sent.customer.extra['phone']);
     if (phone) expect(sheet.getByText(phoneShown(phone))).toBeTruthy();
+  });
+
+  it('says the request, its driver and the goods as words to whoever may open none of their pages', async () => {
+    openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied) => {
+        listing(sent)(spied);
+        reading(spied);
+      },
+    });
+    await user.click(await numberOf(sent));
+
+    const sheet = await sheetOf(sent);
+    expect(sheet.getByText(new RegExp(`^${sent.request!.number} · `))).toBeTruthy();
+    expect(sheet.getByText(new RegExp(sent.request!.driver.name))).toBeTruthy();
+    expect(sheet.queryAllByRole('link')).toHaveLength(0);
   });
 
   it('says an order confirmed with no request as the page does', async () => {

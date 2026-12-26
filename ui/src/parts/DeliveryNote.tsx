@@ -32,7 +32,7 @@ import { dayOf, minuteOf, shownDay } from '../day';
 import { useCollectWords, useMoney, numberOf } from '../number';
 import { textIn } from '../listSheet';
 import { type PageProps, useLoad } from '../page';
-import { customerPathFor } from './personPaths';
+import { customerPathFor, productPathFor, staffPathFor } from './personPaths';
 import type { CodesNow } from '../codeNow';
 import { useStatusWords } from '../flow';
 import { isLate, isUrgent } from '../deliveryMarks';
@@ -76,7 +76,7 @@ export function NoteHead({
   /** The day line of the driver's own page, in their words ("Ngày giao: hôm nay"): the office's page says the day in its information. */
   dayWords?: string;
   /** When a delivered note was delivered, after the badge (`deliveredWords`). */
-  delivered?: string;
+  delivered?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -158,7 +158,7 @@ export function StatusBox({
   icon: FlowIcon | undefined;
   glyph?: ReactNode;
   title: string;
-  line?: string;
+  line?: ReactNode;
   /** `alert` where the box is news the reader must act on. */
   role?: 'alert';
 }) {
@@ -203,13 +203,26 @@ function cancelOf(history: OrderHistoryReply | null, id: string) {
 
 /** When a delivered note was delivered, and who marked it where the office did; none for any other note, or one that
  * holds no time. */
-export function deliveredWords(t: TFunction, request: DeliveryRequest, language: Language) {
+export function deliveredWords(
+  t: TFunction,
+  request: DeliveryRequest,
+  language: Language,
+  /** Who reads: who marked it is a link to their page for whoever may open staff. */
+  user: PageProps['user'],
+) {
   const at = request.deliveredAt;
   if (request.state !== 'delivered' || at === undefined) return undefined;
   const when = { time: minuteOf(at, language), day: dayOf(at, language) };
-  return request.markedBy
-    ? t('orders.markedDelivered', { name: request.markedBy.name, ...when })
-    : t('orders.deliveredAt', when);
+  const { markedBy } = request;
+  if (!markedBy) return t('orders.deliveredAt', when);
+  return (
+    <NamedIn
+      quiet
+      sentence={t('orders.markedDelivered', { name: NAME_MARK, ...when })}
+      name={markedBy.name}
+      to={markedBy.id === null ? undefined : staffPathFor(user, markedBy.id)}
+    />
+  );
 }
 
 /** The box of a cancelled note: its reason, and who cancelled it and when, read from its order's history where it can be
@@ -257,12 +270,17 @@ function CancelledBox({
       : act.byClose === true
         ? t('orders.cancelByClose', { day: dayOf(when, language) })
         : act.byDriver === true
-          ? t('orders.cancelByDriver', { name: act.by, time: minuteOf(when, language) })
-          : t('orders.cancelByOffice', {
-              name: act.by ?? t('history.owner'),
-              time: minuteOf(when, language),
-            });
+          ? t('orders.cancelByDriver', { name: NAME_MARK, time: minuteOf(when, language) })
+          : t('orders.cancelByOffice', { name: NAME_MARK, time: minuteOf(when, language) });
   const again = open ? t('orders.cancelAgain', { number: request.order.number }) : null;
+  // The name in the line is who cancelled it, the owner's in words: a link where the history names a person.
+  const name = act?.by ?? t('history.owner');
+  const said = [who, again].filter((part) => part !== null).join(' ');
+  // A line that names nobody (a day's close) has no place for a link.
+  const to =
+    act?.byId === undefined || !said.includes(NAME_MARK)
+      ? undefined
+      : staffPathFor(page.user, act.byId);
   return (
     <StatusBox
       state="cancelled"
@@ -273,7 +291,13 @@ function CancelledBox({
           ? t('orders.boxCancelledNone')
           : t('orders.boxCancelled', { reason: request.cancelReason })
       }
-      line={whole([who, again].filter((part) => part !== null).join(' '))}
+      line={
+        to === undefined ? (
+          whole(said.replace(NAME_MARK, () => name))
+        ) : (
+          <NamedIn quiet sentence={whole(said)} name={name} to={to} />
+        )
+      }
     />
   );
 }
@@ -340,7 +364,10 @@ export function NoteLines({
   codes,
   prices,
   totalShown,
+  user,
 }: {
+  /** Who reads: each good is a link to its product for whoever may open products; left out, words. */
+  user?: PageProps['user'];
   request: DeliveryRequest;
   codes: CodesNow;
   prices: boolean;
@@ -350,7 +377,13 @@ export function NoteLines({
   const money = useMoney();
   const rows: LineRow[] = request.lines.map((line) => ({
     key: line.productId,
-    name: `${codes('products', { id: line.productId, code: line.code })} · ${line.name}`,
+    name: (
+      <PersonName
+        quiet
+        name={`${codes('products', { id: line.productId, code: line.code })} · ${line.name}`}
+        to={user && productPathFor(user, line.productId)}
+      />
+    ),
     line:
       prices && line.price !== undefined
         ? t('orders.lineEach', {

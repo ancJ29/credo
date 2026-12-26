@@ -9,6 +9,9 @@ import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
 import { LinesTable, mapTarget, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
+import { PersonName } from '../components/atoms/PersonName';
+import type { PageProps } from '../page';
+import { customerPathFor, orderPathFor, productPathFor, staffPathFor } from './personPaths';
 
 /** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them, the map under the address (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
 export function DeliverySheet({
@@ -20,9 +23,12 @@ export function DeliverySheet({
   codes,
   prices = true,
   collects = true,
+  user,
   onClose,
   onOpen,
 }: {
+  /** Who reads: the customer, the driver, the order and the goods are links for whoever may open them; left out, words. */
+  user?: PageProps['user'] | undefined;
   request: DeliveryRequest;
   /** The company's own word for where the delivery stands, where it has one. */
   word?: string | undefined;
@@ -43,6 +49,9 @@ export function DeliverySheet({
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
   const map = mapTarget(mapUrlOf(request), address);
+  /** A field's value: the words, or with a page to go to their link, which closes the view. */
+  const linked = (name: string, to: string | undefined) =>
+    to === undefined ? name : <PersonName quiet name={name} to={to} onClick={onClose} />;
   return (
     <Sheet
       opened
@@ -55,14 +64,30 @@ export function DeliverySheet({
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
         </>
       }
-      line={`${customer.name} · ${shownDay(request.day, language)}`}
+      line={
+        <>
+          <PersonName
+            quiet
+            name={customer.name}
+            to={user && customerPathFor(user, customer)}
+            onClick={onClose}
+          />
+          {` · ${shownDay(request.day, language)}`}
+        </>
+      }
       acts={[]}
       sections={[
         {
           title: t('orders.sentTitle'),
           fields: [
-            { label: t('orders.driver'), value: request.driver.name },
-            { label: t('orders.fromOrder'), value: request.order.number },
+            {
+              label: t('orders.driver'),
+              value: linked(request.driver.name, user && staffPathFor(user, request.driver.id)),
+            },
+            {
+              label: t('orders.fromOrder'),
+              value: linked(request.order.number, user && orderPathFor(user, request.order.id)),
+            },
             { label: t('orders.driverNote'), value: request.driverNote },
             { label: t('orders.note'), value: own ? undefined : request.note },
             {
@@ -102,6 +127,7 @@ export function DeliverySheet({
               codes={codes}
               prices={prices}
               totalShown={collects}
+              productTo={user && ((id) => productPathFor(user, id))}
               rows
             />
           ),

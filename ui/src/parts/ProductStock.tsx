@@ -19,6 +19,7 @@ import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { Named, useStamp } from './PersonHistory';
+import { staffPathFor } from './personPaths';
 
 /** A figure in thousandths as the language writes it in units: 10000 is 10. */
 export const unitsOf = (thousandths: number, language: string) =>
@@ -52,7 +53,10 @@ export function ProductStock({
   receiving = false,
   typed = '',
   said = null,
+  user,
 }: {
+  /** Who reads: who made a change is a link to their page for whoever may open staff; left out, words. */
+  user?: PageProps['user'];
   reply: StockReply | 'failed' | null;
   unit: string;
   canCount: boolean;
@@ -168,7 +172,11 @@ export function ProductStock({
           ) : order ? (
             <Text {...TYPE.caption}>{t('lists.stock.byOrderHidden')}</Text>
           ) : null}
-          <Named word={t('history.byWho')} name={line.by.name} />
+          <Named
+            word={t('history.byWho')}
+            name={line.by.name}
+            to={user && line.by.id !== null ? staffPathFor(user, line.by.id) : undefined}
+          />
         </>
       ),
       at: time,
@@ -183,7 +191,7 @@ export function ProductStock({
     const rows = reply.holds.map((one, at) =>
       'number' in one ? (
         <Group key={String(one.id)} gap={0} wrap="nowrap">
-          <RecordCode code={one.number} to={`/orders/${String(one.id)}`} />
+          <RecordCode code={one.number} to={`/orders/${String(one.id)}`} onPhone />
           <Text {...TYPE.body}>{`: ${quantity(one.held)}`}</Text>
         </Group>
       ) : (
@@ -333,6 +341,7 @@ export function ProductStockOf({ page, id, unit }: { page: PageProps; id: string
   };
   return (
     <ProductStock
+      user={user}
       reply={reply}
       unit={unit}
       canCount={canCount}

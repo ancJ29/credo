@@ -56,3 +56,13 @@ describe('RecordCode', () => {
     expect(opened).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('RecordCode where no row is the press', () => {
+  it('is a link on a phone too, a press of 44 px where a finger presses', () => {
+    atWidth('phone');
+    draw(<RecordCode code="DH-00016" to="/orders/16" onPhone />);
+    const link = screen.getByRole('link', { name: 'DH-00016' });
+    expect(link.getAttribute('href')).toBe('/orders/16');
+    expect(link.style.minHeight).toBe('var(--credo-press)');
+  });
+});

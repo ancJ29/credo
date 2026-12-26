@@ -13,14 +13,16 @@ export function RecordCode({
   code,
   to,
   onClick,
+  onPhone,
 }: {
   code: string;
   to?: string;
   onClick?: MouseEventHandler<HTMLAnchorElement>;
+  onPhone?: boolean;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const finger = useMatches(null, PRESS_QUERY);
-  return to === undefined || phone ? (
+  return to === undefined || (phone && !onPhone) ? (
     <Text
       {...TYPE.bodyStrong}
       style={TOKENS.codeFace}

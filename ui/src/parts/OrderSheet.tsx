@@ -10,7 +10,9 @@ import { textIn } from '../listSheet';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { useMoney } from '../number';
-import { PersonName } from '../components/atoms/PersonName';
+import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
+import type { PageProps } from '../page';
+import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { hasParts, LinesTable, noRequestOf } from './OrderParts';
 import { PaymentTag } from './OrderPayments';
@@ -26,6 +28,7 @@ export function OrderSheet({
   icon,
   mayEdit,
   customerTo,
+  user,
   codes,
   prices = true,
   onClose,
@@ -39,6 +42,8 @@ export function OrderSheet({
   mayEdit: boolean;
   /** The customer's page, for whoever may open customers: the name in the line is its link. */
   customerTo?: string | undefined;
+  /** Who reads: the goods, the delivery note and its driver are links for whoever may open them; left out, words. */
+  user?: PageProps['user'] | undefined;
   /** The customer's and the goods' codes as they are today (`useCodesNow`). */
   codes: CodesNow;
   /** Draw prices, amounts and the total: off for a person who does not see prices. */
@@ -51,18 +56,37 @@ export function OrderSheet({
   const money = useMoney();
   const { customer, request } = order;
   const phone = textIn(customer.extra['phone']);
-  const said = request
-    ? [
+  const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
+  const driverTo = user && request ? staffPathFor(user, request.driver.id) : undefined;
+  const linked = noteTo !== undefined || driverTo !== undefined;
+  const said = request ? (
+    linked ? (
+      <>
+        <PersonName quiet name={request.number} to={noteTo} onClick={onClose} />
+        {' · '}
+        <NamedIn
+          quiet
+          sentence={t('orders.byDriver', { name: NAME_MARK })}
+          name={request.driver.name}
+          to={driverTo}
+        />
+        {` · ${t('orders.forDay', { day: shownDay(request.day, language) })}`}
+      </>
+    ) : (
+      [
         request.number,
         t('orders.byDriver', { name: request.driver.name }),
         t('orders.forDay', { day: shownDay(request.day, language) }),
       ].join(' · ')
-    : [
-        noRequestOf(t, order),
-        ...(order.deliverOn !== undefined && !hasParts(order) && order.state !== 'fulfilled'
-          ? [`${t('orders.deliverOn')}: ${shownDay(order.deliverOn, language)}`]
-          : []),
-      ].join(' · ');
+    )
+  ) : (
+    [
+      noRequestOf(t, order),
+      ...(order.deliverOn !== undefined && !hasParts(order) && order.state !== 'fulfilled'
+        ? [`${t('orders.deliverOn')}: ${shownDay(order.deliverOn, language)}`]
+        : []),
+    ].join(' · ')
+  );
   return (
     <Sheet
       opened
@@ -114,10 +138,11 @@ export function OrderSheet({
               rows
               codes={codes}
               prices={prices}
+              productTo={user && ((id) => productPathFor(user, id))}
             />
           ),
         },
-        { title: t('orders.sentTitle'), body: said },
+        { title: t('orders.sentTitle'), body: said, words: linked },
       ]}
       foot={{ main: { label: t('parts.openPage'), onClick: () => onAct('open') } }}
     />

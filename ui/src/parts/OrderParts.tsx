@@ -141,10 +141,17 @@ export function useLineRow(prices = true) {
   const money = useMoney();
   return (
     line: OrderLine,
-    more: { moved?: number; note?: string; act?: () => void; code?: string } = {},
+    more: {
+      moved?: number;
+      note?: string;
+      act?: () => void;
+      code?: string;
+      to?: string | undefined;
+    } = {},
   ): RecordLine => ({
     key: line.productId,
     name: `${more.code ?? line.code} · ${line.name}`,
+    to: more.to,
     unit: line.unit,
     // A line of a product with no price holds neither price nor amount: its cells are empty, never 0.
     price: line.price === undefined ? '' : priceOf(line.price, i18n.language),
@@ -183,6 +190,7 @@ export function LinesTable({
   notes,
   prices = true,
   totalShown = prices,
+  productTo,
 }: {
   lines: readonly OrderLine[];
   /** The order's or delivery's total: none where a line holds no price. */
@@ -199,6 +207,8 @@ export function LinesTable({
   prices?: boolean;
   /** Draw the total: it follows `prices`, and a delivery's sum to collect is drawn to more people; never where there is none. */
   totalShown?: boolean;
+  /** Each line's product page, where whoever reads may open products. */
+  productTo?: (productId: string) => string | undefined;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -211,6 +221,7 @@ export function LinesTable({
         lineRow(line, {
           code: codes?.('products', { id: line.productId, code: line.code }),
           note: notes?.get(line.productId),
+          to: productTo?.(line.productId),
         }),
       )}
       rows={rows}

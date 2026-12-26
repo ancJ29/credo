@@ -40,7 +40,8 @@ const closeButton = () => screen.findByRole('button', { name: words.reconcile.cl
 /** A driver's day is drawn: its title, and the driver and the day under it. */
 const driverDay = async (name: string, w: typeof words = words) => {
   await screen.findByRole('heading', { name: w.reconcile.open });
-  await screen.findByText(new RegExp(`^${name} · `));
+  // the line under the title, the name a link or words by the reader's right
+  await waitFor(() => expect(document.body.textContent).toContain(`${name} · `));
 };
 /** The gap box of the money card: what it says as it changes. */
 const gapBox = () => document.querySelector<HTMLElement>('[data-gap]')!;
@@ -547,6 +548,9 @@ describe('who may do what', () => {
     await driverDay('Võ Thanh Tùng', wordsVi);
     expect(await cardOf(deliveredHead(1, wordsVi))).toBeTruthy();
     expect(await cardOf(waitingHead(1, wordsVi))).toBeTruthy();
+    // with no right to open staff the driver is words
+    expect(screen.getByText(/^Võ Thanh Tùng · /)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Võ Thanh Tùng' })).toBeNull();
     expect(screen.queryByLabelText(wordsVi.reconcile.cash)).toBeNull();
     expect(screen.queryByRole('button', { name: wordsVi.reconcile.close })).toBeNull();
     document.body.innerHTML = '';
@@ -562,7 +566,15 @@ describe('who may do what', () => {
           },
         }),
     });
-    expect(await closedBox()).toBeTruthy();
+    // nor is whoever closed it a link
+    expect(within(await closedBox()).queryByRole('link')).toBeNull();
+  });
+
+  it('names who closed a day as the link to their page for whoever may open staff', async () => {
+    openApp(dayOf(NAM, YESTERDAY), { as: LAN });
+
+    const link = within(await closedBox()).getByRole('link');
+    expect(link.getAttribute('href')).toMatch(/^\/staff\/./);
   });
 
   it('A driver’s phone shows nothing new: the day’s page is not theirs to open, and the menu lists no such page', async () => {
@@ -655,11 +667,11 @@ describe('a driver’s day on a phone', () => {
     openApp(dayOf(TUNG), { as: LAN });
 
     expect(await heading(words.reconcile.open)).toBeTruthy();
-    expect(
-      screen.getByText(
-        `Võ Thanh Tùng · ${words.orders.forDay.replace('{{day}}', shownDay(DEMO_TODAY, 'en'))}`,
-      ),
-    ).toBeTruthy();
+    const driver = await screen.findByRole('link', { name: 'Võ Thanh Tùng' });
+    expect(driver.getAttribute('href')).toBe(`/staff/${TUNG.id}`);
+    expect(driver.parentElement!.parentElement!.textContent).toContain(
+      `Võ Thanh Tùng · ${words.orders.forDay.replace('{{day}}', shownDay(DEMO_TODAY, 'en'))}`,
+    );
     expect(screen.queryByRole('heading', { name: /Võ Thanh Tùng/ })).toBeNull();
   });
 

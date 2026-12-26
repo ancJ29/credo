@@ -31,7 +31,7 @@ const ICONS: Record<ActKind, typeof IconUser> = {
 export type ActLine = {
   id: string;
   kind: ActKind;
-  title: string;
+  title: ReactNode;
   object?: ReactNode;
   changed?: string;
   at: ReactNode;

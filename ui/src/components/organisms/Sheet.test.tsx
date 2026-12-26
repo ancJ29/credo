@@ -326,3 +326,19 @@ describe('Sheet’s title', () => {
     expect(within(title).getByText('DH-261219-001')).not.toBe(title);
   });
 });
+
+describe('a Sheet section of words with a link among them', () => {
+  it('is drawn in the text style, as plain words are', () => {
+    draw(
+      <Sheet
+        {...base}
+        sections={[
+          { title: 'Plain', body: 'said' },
+          { title: 'Linked', body: <a href="/x">linked</a>, words: true },
+        ]}
+      />,
+    );
+    expect(screen.getByText('said').tagName).toBe('P');
+    expect(screen.getByRole('link', { name: 'linked' }).parentElement!.tagName).toBe('P');
+  });
+});
