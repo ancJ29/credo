@@ -169,9 +169,11 @@ describe('An order’s own values changed on its page', () => {
   it('refuses who may not edit orders, and values too long', async () => {
     const d = await fieldsTenant();
     const draft = await d.w.made();
-    expect((await d.change(draft.record.id, draft.v, VALUES, d.w.viewer.call)).statusCode).toBe(403);
-    expect(
-      (await d.change(draft.record.id, draft.v, { memo: 'a'.repeat(9000) })).statusCode,
-    ).toBe(400);
+    expect((await d.change(draft.record.id, draft.v, VALUES, d.w.viewer.call)).statusCode).toBe(
+      403,
+    );
+    expect((await d.change(draft.record.id, draft.v, { memo: 'a'.repeat(9000) })).statusCode).toBe(
+      400,
+    );
   });
 });

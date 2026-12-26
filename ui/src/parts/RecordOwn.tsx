@@ -46,6 +46,8 @@ export function useOwnBoxes(fields: readonly CustomField[], extra: Record<string
     texts,
     changed,
     stored,
+    /** A box holds what cannot be stored, so `stored` does not show it: still typed, and not to be lost. */
+    invalid: bad.length > 0,
     refused: tried ? bad : [],
     tooLong: tried && !extraIsValid(stored),
     set: (key: string, value: string) => setTyped((held) => ({ ...held, [key]: value })),

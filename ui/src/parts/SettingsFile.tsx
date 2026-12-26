@@ -501,7 +501,12 @@ function Changes({
       change.part !== 'pictures',
   );
   // a file with no list leaves the company's alone, which is said only to a company that holds one
-  const absent = partsNotHeld(read.parts).filter((part) => part !== 'presses' || !!config.presses);
+  // a part a company has nothing of is not said to be left as it is
+  const absent = partsNotHeld(read.parts).filter(
+    (part) =>
+      (part !== 'presses' || !!config.presses) &&
+      (part !== 'orderFields' || config.orderFields.length > 0),
+  );
   const file: ClientConfiguration = {
     ...config,
     ...read.parts,

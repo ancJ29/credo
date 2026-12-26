@@ -160,7 +160,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { docIn, docsIn, recordsIn } from '../tests/lists';
 import { orderAt, orderDocsOn, weekOf } from '../tests/orders';
 import { drawApp } from '../tests/render';
-import { ApiError } from './api';
+import { type Api, ApiError } from './api';
 import { newId } from './ids';
 
 /** A delivery's id as a page makes it at the press, from its own date. */
@@ -369,6 +369,31 @@ describe('the fake Api', () => {
       'saveProductSetup',
       listSetupDocSchema,
       savedProducts.kind === 'saved' ? savedProducts.doc : null,
+    );
+    const orderFields = await api.getDocumentFields('orders');
+    parses('getDocumentFields', listSetupDocSchema, orderFields);
+    const savedFields = await api.saveDocumentFields(
+      'orders',
+      { customFields: [OWN_FIELD] },
+      orderFields.version,
+    );
+    parses(
+      'saveDocumentFields',
+      listSetupDocSchema,
+      savedFields.kind === 'saved' ? savedFields.doc : null,
+    );
+    const clientFields = await api.getClientDocumentFields(DEMO_CODE, 'orders');
+    parses('getClientDocumentFields', listSetupDocSchema, clientFields);
+    const clientSaved = await api.setClientDocumentFields(
+      DEMO_CODE,
+      'orders',
+      clientFields.setup,
+      clientFields.version,
+    );
+    parses(
+      'setClientDocumentFields',
+      listSetupDocSchema,
+      clientSaved.kind === 'saved' ? clientSaved.doc : null,
     );
     const orderSetup = await api.getDocumentSetup('orders');
     parses('getDocumentSetup', documentSetupDocSchema, orderSetup);
@@ -879,6 +904,11 @@ describe('the fake Api', () => {
         'saveCustomerSetup',
         'getProductSetup',
         'saveProductSetup',
+        'getDocumentFields',
+        'saveDocumentFields',
+        'getClientDocumentFields',
+        'setClientDocumentFields',
+        'saveOrderFields',
         'getDocumentSetup',
         'saveDocumentSetup',
         'getFlowSetup',
@@ -9335,6 +9365,110 @@ describe('a company’s lists of who presses, for the operator, in the fake', ()
     expect(await api.setClientPresses(DEMO_CODE, { presses: {}, version: null })).toEqual({
       kind: 'conflict',
       current: { presses: {}, version: null },
+    });
+  });
+});
+
+describe('the fake’s orders with fields of the company’s own', () => {
+  const field = (key: string, onNote?: true) => ({
+    key,
+    label: { vi: key, en: key },
+    kind: 'text' as const,
+    options: [],
+    inList: false,
+    ...(onNote ? { onNote } : {}),
+  });
+  const VALUES = { channel: 'Zalo', memo: 'nội bộ' };
+  const waiting = DEMO_DELIVERIES.find((one) => one.day === DEMO_TODAY && one.state === 'waiting')!;
+  const of = async (api: Api, day: string, id: string) => {
+    const read = await api.ordersCopy(day, '');
+    if (!read.changed) throw new Error('a copy');
+    return read.data.records.find(({ record }) => record.id === id)!;
+  };
+  const noteOf = async (api: Api) => {
+    const read = await api.deliveriesCopy(madeOn(waiting.id)!, '');
+    if (!read.changed) throw new Error('a copy');
+    return read.data.records.find(({ record }) => record.id === waiting.id)!;
+  };
+  const ready = async () => {
+    const device = { handle: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => device.handle, operatorAuthId: () => null },
+      cue: parseCue(null),
+    });
+    await api.saveDocumentFields(
+      'orders',
+      { customFields: [field('channel', true), field('memo')] },
+      '',
+    );
+    const order = await of(api, waiting.order.day, waiting.order.id);
+    return { api, device, order };
+  };
+
+  it('writes the ticked values on the waiting note, answers the same values as they stand, and refuses a stale or cancelled order', async () => {
+    const { api, order } = await ready();
+    const { id, day } = order.record;
+    const done = await api.saveOrderFields(id, { version: order.v, extra: VALUES });
+    expect(done).toMatchObject({ kind: 'done' });
+    expect((await noteOf(api)).record.order.extra).toEqual({ channel: 'Zalo' });
+    const set = await of(api, day, id);
+    expect(await api.saveOrderFields(id, { version: order.v, extra: VALUES })).toMatchObject({
+      kind: 'done',
+      doc: { v: set.v, request: null },
+    });
+    expect((await api.saveOrderFields(id, { version: order.v, extra: {} })).kind).toBe('conflict');
+    expect(
+      await api.saveOrderFields(id, { version: set.v, extra: { ...VALUES, memo: 'x' } }),
+    ).toMatchObject({ kind: 'done', doc: { request: null } });
+    const last = await of(api, day, id);
+    await api.saveOrderFields(id, { version: last.v, extra: {} });
+    expect((await noteOf(api)).record.order).not.toHaveProperty('extra');
+    await expect(api.saveOrderFields(id, { version: last.v, extra: 1 as never })).rejects.toThrow();
+
+    const bare = await of(api, day, id);
+    await api.cancelOrder(id, { version: bare.v });
+    const gone = await of(api, day, id);
+    expect((await api.saveOrderFields(id, { version: gone.v, extra: VALUES })).kind).toBe(
+      'conflict',
+    );
+  });
+
+  it('sends whoever has no right to orders none of the values, under a version of their own', async () => {
+    const { api, device, order } = await ready();
+    const { id, day } = order.record;
+    await api.saveOrderFields(id, { version: order.v, extra: VALUES });
+    const full = await api.ordersCopy(day, '');
+    device.handle = `fake.session.${waiting.driver.id}`;
+    const mine = await api.ordersCopy(day, '');
+    expect(JSON.stringify(mine)).not.toContain('nội bộ');
+    // a driver is sent the sum to collect alone, and no own field: each said by its letter
+    expect(mine.version).toBe(`${full.version}.c.f`);
+    expect((await api.ordersCopy(day, mine.version)).changed).toBe(false);
+    expect((await api.ordersCopy(day, full.version)).changed).toBe(true);
+    const moved = await api.checkCopies({ [dayCopy('orders', day)]: '' });
+    expect(JSON.stringify(moved.moved)).not.toContain('nội bộ');
+  });
+
+  it('gives a note the ticked values of the order as it is sent', async () => {
+    const { api } = await ready();
+    const made = await api.createOrder({
+      id: newFiledId('orders', DEMO_TODAY, newId()),
+      customerId: DEMO_CUSTOMERS[0].id,
+      lines: [{ productId: DEMO_PRODUCTS[0].id, quantity: 1 }],
+      extra: VALUES,
+    });
+    if (made.kind !== 'done') throw new Error('made');
+    const confirmed = await api.confirmOrder(made.doc.record.id, { version: made.doc.v });
+    if (confirmed.kind !== 'done') throw new Error('confirmed');
+    const given = await api.sendOrder(made.doc.record.id, {
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: confirmed.doc.v,
+      driverId: waiting.driver.id,
+      day: DEMO_TODAY,
+    });
+    expect(given).toMatchObject({
+      kind: 'done',
+      doc: { request: { record: { order: { extra: { channel: 'Zalo' } } } } },
     });
   });
 });

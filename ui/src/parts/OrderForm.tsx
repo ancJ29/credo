@@ -278,7 +278,7 @@ function FormFields({
     extra: own.stored,
   };
   const held = heldBy(boxes, madeDay);
-  const dirty = !held.all(doc) || copy !== undefined;
+  const dirty = !held.all(doc) || copy !== undefined || own.invalid;
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
@@ -292,7 +292,7 @@ function FormFields({
   }, [holding, onDirty]);
   // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
   // save just made): then the form follows it.
-  if (latest && doc && latest.v !== doc.v && (!dirty || held.all(latest))) {
+  if (latest && doc && latest.v !== doc.v && (!dirty || (held.all(latest) && !own.invalid))) {
     setDoc(latest);
     setCustomerId(choiceOf(latest.record.customer));
     setWalkInOn(walkInOf(latest.record.customer));

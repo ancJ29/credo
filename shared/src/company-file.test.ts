@@ -52,6 +52,16 @@ describe('a settings file read for a company yet to be made', () => {
       positions: [],
       customerFields: [],
       productFields: [],
+      orderFields: [
+        {
+          key: 'channel',
+          label: { vi: 'Kênh', en: 'Channel' },
+          kind: 'text' as const,
+          options: [],
+          inList: false,
+          onNote: true as const,
+        },
+      ],
       line: DEMO_OWN_LINE,
       presses: { 'order/cancelled': ['Kho'] },
     };
@@ -64,6 +74,7 @@ describe('a settings file read for a company yet to be made', () => {
         signInMethods: parts.signInMethods,
         customerFields: [],
         productFields: [],
+        orderFields: parts.orderFields,
         line: DEMO_OWN_LINE,
         presses: parts.presses,
       },

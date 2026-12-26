@@ -1150,7 +1150,9 @@ export const ENTRIES: Entry[] = [
     props:
       'own?: Own · bare?: boolean · sources?: readonly OwnSource[] · titled?: boolean · folded?: boolean · act?: { words: string; onPress: () => void } | undefined',
     useWhen: ['An order or a delivery note shows or takes the values of the company’s own fields.'],
-    dontUseWhen: ['A customer’s, a product’s or a person’s own fields: that is their record’s card.'],
+    dontUseWhen: [
+      'A customer’s, a product’s or a person’s own fields: that is their record’s card.',
+    ],
     instead: 'SectionCard',
     states: OwnFieldStates,
   },

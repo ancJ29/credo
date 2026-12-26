@@ -1052,12 +1052,7 @@ export function createFakeApi({
     listFields[list] = structuredClone(next.customFields);
     listFields.setupVersion[list] = newVersion();
     listFields.version = newVersion();
-    enter(
-      SETUP_ACTS[list],
-      null,
-      { customFields: before },
-      next,
-    );
+    enter(SETUP_ACTS[list], null, { customFields: before }, next);
     return {
       kind: 'saved',
       doc: { setup: structuredClone(next), version: listFields.setupVersion[list] },
@@ -2931,8 +2926,7 @@ export function createFakeApi({
     getCustomerSetup: () => call('getCustomerSetup', () => listSetupOf('customers', DEMO_CODE)),
 
     getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
-    getDocumentFields: (kind) =>
-      call('getDocumentFields', () => listSetupOf(kind, DEMO_CODE)),
+    getDocumentFields: (kind) => call('getDocumentFields', () => listSetupOf(kind, DEMO_CODE)),
     saveDocumentFields: (kind, next, readAt) =>
       call('saveDocumentFields', () => saveListSetup(kind, next, readAt), conflicted),
     getClientDocumentFields: (code, kind) =>

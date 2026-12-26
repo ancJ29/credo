@@ -19,8 +19,7 @@ const fieldsOf = (count: number): CustomField[] =>
     const [vi, en] = NAMES[at % NAMES.length];
     return {
       key: `field${at}`,
-      label:
-        at < NAMES.length ? { vi, en } : { vi: `${vi} ${at + 1}`, en: `${en} ${at + 1}` },
+      label: at < NAMES.length ? { vi, en } : { vi: `${vi} ${at + 1}`, en: `${en} ${at + 1}` },
       kind: 'text' as const,
       options: [],
       inList: false,

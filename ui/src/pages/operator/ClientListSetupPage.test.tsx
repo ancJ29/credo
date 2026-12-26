@@ -81,7 +81,7 @@ describe('a client’s customers’ own fields, set by the operator in its root�
     await user.click(save());
 
     await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
+      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownKeyTaken),
     );
     expect(api.setClientCustomerSetup).not.toHaveBeenCalled();
   });

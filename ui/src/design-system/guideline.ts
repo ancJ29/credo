@@ -6160,7 +6160,11 @@ export const GUIDELINE: {
           line: 'Each list of fields with the `extra` that holds its values.',
         },
         { prop: 'titled', is: 'meaning', line: 'The section’s name over values standing open.' },
-        { prop: 'folded', is: 'meaning', line: 'On a page that is folds already, one field folds too.' },
+        {
+          prop: 'folded',
+          is: 'meaning',
+          line: 'On a page that is folds already, one field folds too.',
+        },
         { prop: 'act', is: 'content', line: 'The press that changes the values, for who may.' },
       ],
       decides: [

@@ -89,8 +89,17 @@ describe('a list of typed words in a form', () => {
 });
 
 describe('the editor of own fields offers its kinds', () => {
-  const Editor = ({ kinds }: { kinds?: readonly CustomField['kind'][] }) => {
-    const [fields, setFields] = useState<OwnDraft[]>(ownDraftsOf([SIZE, COLOUR]));
+  const Editor = ({
+    kinds,
+    fixed = false,
+  }: {
+    kinds?: readonly CustomField['kind'][];
+    fixed?: boolean;
+  }) => {
+    // rows not saved yet, whose kind may still be picked
+    const [fields, setFields] = useState<OwnDraft[]>(() =>
+      ownDraftsOf([SIZE, COLOUR]).map((draft) => ({ ...draft, fixed })),
+    );
     return (
       <OwnFieldsEditor
         fields={fields}
@@ -110,6 +119,12 @@ describe('the editor of own fields offers its kinds', () => {
     expect(screen.getByRole('group', { name: `${words.setup.ownOptions}: size` })).toBeTruthy();
     await user.click(firstBox(words.setup.ownKind));
     expect(screen.getAllByRole('option')).toHaveLength(6);
+  });
+
+  it('a saved field keeps its kind, as it keeps its code', () => {
+    draw(<Editor fixed />);
+    expect(firstBox<HTMLInputElement>(words.setup.ownKind).disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Field code/).disabled).toBe(true);
   });
 
   it('four kinds where the staff is', async () => {

@@ -151,9 +151,7 @@ function ClientDocumentSetupForm({
           tick="onNote"
           readKey={[`client-${kind}-fields`, client.code]}
           read={() => api.getClientDocumentFields(client.code, kind)}
-          save={(setup, version) =>
-            api.setClientDocumentFields(client.code, kind, setup, version)
-          }
+          save={(setup, version) => api.setClientDocumentFields(client.code, kind, setup, version)}
           onSignedOut={onSignedOut}
         />
       )}

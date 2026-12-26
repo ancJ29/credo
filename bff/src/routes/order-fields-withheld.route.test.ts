@@ -93,7 +93,7 @@ describe('An order’s own values, for somebody with no right to orders', () => 
 
     const second = await d.given();
     const delivered = await deliverWithPhoto(
-      d.driver.call as Parameters<typeof deliverWithPhoto>[0],
+      d.driver.call,
       second.note.record.id,
       second.note.v,
     );

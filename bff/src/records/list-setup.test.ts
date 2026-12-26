@@ -50,6 +50,16 @@ describe('A list’s setup, as a part of the settings record', () => {
     });
   });
 
+  it('carries the orders’ fields only where there is one, so a company with none reads what it did', async () => {
+    const { storage: store } = memoryStorage();
+    const id = newId();
+    const storage = tenantStorage(store, id);
+    await putPart(store, id, 'order-fields', { customFields: [] });
+    expect(await readListFields(storage)).not.toHaveProperty('orders');
+    await putPart(store, id, 'order-fields', { customFields: [field('o')] });
+    expect(await readListFields(storage)).toMatchObject({ orders: [field('o')] });
+  });
+
   it('own-statuses#9: carries the company’s statuses and rules where it has saved some, none for a company that saved none, and refuses a part the check refuses', async () => {
     const { storage: store } = memoryStorage();
     const id = newId();

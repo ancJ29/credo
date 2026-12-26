@@ -1404,6 +1404,53 @@ describe('the API client', () => {
       ]);
     });
 
+    it('reads and writes the orders’ own fields by their routes, the company’s and the operator’s', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({}, 403),
+        json({}, 403),
+        json(doc),
+        json(doc),
+        json({}, 409),
+        json({}, 403),
+        json({}, 403),
+      );
+
+      expect(await api.getDocumentFields('orders')).toEqual(doc);
+      expect(await api.saveDocumentFields('orders', own, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.saveDocumentFields('orders', own, 's0')).toEqual({ kind: 'conflict' });
+      await expect(api.saveDocumentFields('orders', own, 's1')).rejects.toMatchObject({
+        status: 403,
+      });
+      await expect(api.getDocumentFields('orders')).rejects.toMatchObject({ status: 403 });
+      expect(await api.getClientDocumentFields('binh-an', 'orders')).toEqual(doc);
+      expect(await api.setClientDocumentFields('binh-an', 'orders', own, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      expect(await api.setClientDocumentFields('binh-an', 'orders', own, 's0')).toEqual({
+        kind: 'conflict',
+      });
+      await expect(
+        api.setClientDocumentFields('binh-an', 'orders', own, 's1'),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(api.getClientDocumentFields('binh-an', 'orders')).rejects.toMatchObject({
+        status: 403,
+      });
+      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/order-fields'],
+        ['PUT', '/api/order-fields'],
+      ]);
+      expect([calls[5]?.init.method, calls[5]?.path]).toEqual([
+        'GET',
+        '/api/operator/clients/binh-an/order-fields',
+      ]);
+    });
+
     it('reads and writes a client’s customers’ own fields as the operator, in the root’s place, a moved version being a conflict', async () => {
       const own = { customFields: [] };
       const doc = { setup: own, version: 's1' };
@@ -2533,6 +2580,19 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ ...save, version });
       // the delivery's id is the page's own, sent as it made it
       expect(JSON.parse(calls[2]?.init.body as string)).toEqual(send);
+    });
+
+    it('changes an order’s own values with a POST over the version read, to the fields route', async () => {
+      const { calls, api } = fake(json(saved));
+
+      expect(await api.saveOrderFields(order.id, { version, extra: { channel: 'Zalo' } })).toEqual({
+        kind: 'done',
+        doc: saved,
+      });
+      expect([calls[0]?.init.method, calls[0]?.path]).toEqual([
+        'POST',
+        `/api/orders/${order.id}/fields`,
+      ]);
     });
 
     it('marks an order urgent and takes the mark off with a POST over the version read, to the urgent route; a refusal is an error', async () => {

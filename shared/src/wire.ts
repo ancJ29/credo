@@ -374,7 +374,12 @@ const copyVersionSchema = tagSchema
     // A list made for a person who is not sent every price or the copy itself: its tag, the sight's letter
     // (`PRICE_MARKS`), the letter of a day's orders sent without their own fields (`ORDER_FIELDS_MARK`)
     // and the letter of a copy read as empty (`WITHHELD_MARK`), each after a dot.
-    z.string().regex(new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.f)?(?:\\.w)?$`), 'a version'),
+    z
+      .string()
+      .regex(
+        new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.f)?(?:\\.w)?$`),
+        'a version',
+      ),
   )
   .or(
     z

@@ -901,7 +901,7 @@ describe('Settings › Staff', () => {
     await user.type(fresh.getByRole('textbox', { name: /^English label/ }), 'Born');
     await user.click(save());
     await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
+      expect(screen.getByRole('alert').textContent).toContain(words.setup.ownKeyTaken),
     );
     expect(api.saveStaffSetup).not.toHaveBeenCalled();
 

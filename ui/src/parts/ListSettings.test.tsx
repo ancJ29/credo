@@ -175,7 +175,7 @@ describe('Settings › Customers', () => {
 
       await user.click(save());
       await waitFor(() =>
-        expect(screen.getByRole('alert').textContent).toContain(words.setup.ownInvalid),
+        expect(screen.getByRole('alert').textContent).toContain(words.setup.ownKeyTaken),
       );
       expect(api.saveCustomerSetup).not.toHaveBeenCalled();
 
