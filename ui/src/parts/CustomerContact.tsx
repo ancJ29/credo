@@ -272,8 +272,11 @@ export function useContactFix(
   const asked =
     waiting && customer !== undefined && mayFill(page.user) && lacks(customer).length > 0;
   const copy = useCopy('customers', page, { every: true, enabled: asked });
+  // With no delivery to ask about (the home once all are delivered), the list may still be held from another read.
   const doc =
-    copy.data?.records.find(({ record }) => record.id === customerIdOf(customer!)) ?? null;
+    customer === undefined
+      ? null
+      : (copy.data?.records.find(({ record }) => record.id === customerIdOf(customer)) ?? null);
   if (!asked || doc === null || isWalkIn(customer)) return { act: null, dialog: null };
   const missing = lacks(filledFrom(customer, doc.record));
   const label =
