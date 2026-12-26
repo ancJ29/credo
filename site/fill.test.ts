@@ -30,13 +30,16 @@ const ROWS = TABLE.slice(2).map(([label, word]) => ({
 /** The guide's code blocks, each its text as the page shows it. */
 const BLOCKS = Array.from(GUIDE.matchAll(/^```\w+\n([\s\S]*?)\n```$/gm), (m) => m[1]);
 
-/** A block as the theme draws it: a div a line, cut into spans as a highlighter cuts, then a br. */
+/**
+ * A block as the theme draws it: a div a line, cut into spans as a highlighter cuts, then a br. The classes are the
+ * theme's, which the module finds; the test reads by the data- marks.
+ */
 const block = (code: string) =>
-  `<div class="theme-code-block"><pre><code>${code
+  `<div class="theme-code-block" data-block><pre><code>${code
     .split('\n')
     .map(
       (line) =>
-        `<div class="token-line">${line
+        `<div class="token-line" data-line>${line
           .split(/(\d+|=|\s+)/)
           .filter((part) => part !== '')
           .map((part) => `<span>${escape(part)}</span>`)
@@ -67,7 +70,7 @@ function type(label: string, value: string): void {
   box(label).value = value;
   box(label).dispatchEvent(new Event('input', { bubbles: true }));
 }
-const blocks = () => Array.from(document.querySelectorAll('.theme-code-block'));
+const blocks = () => Array.from(document.querySelectorAll('[data-block]'));
 const shown = () => blocks().map(linesOf);
 const inlineCodes = () =>
   Array.from(document.querySelectorAll('article p code'), (e) => e.textContent);
@@ -161,10 +164,13 @@ describe('the boxes', () => {
     expect(shown()).toEqual(filled());
     expect(inlineCodes().join('\n')).toContain('credo-harbour-alarms');
     expect(inlineCodes().join('\n')).not.toContain('fjord');
-    expect(
-      document.querySelector('.theme-code-block')!.parentElement!.querySelector('.fill-value'),
-    ).not.toBeNull();
-    expect(document.querySelector('table .fill-value')).toBeNull();
+    // a marked value is a span the module adds inside a highlighter's own
+    const marks = Array.from(
+      document.querySelectorAll('[data-line] span > span'),
+      (e) => e.textContent,
+    );
+    expect(marks).toContain('harbour');
+    expect(document.querySelector('table code span')).toBeNull();
     expect(document.querySelector('table')!.textContent).toContain('fjord');
   });
 
@@ -264,7 +270,7 @@ describe('the boxes', () => {
   it('fills a line whose spans were drawn afresh', () => {
     start(document);
     type('Environment', 'harbour');
-    const line = document.querySelector('.token-line')!;
+    const line = document.querySelector('[data-line]')!;
     line.innerHTML = '<span>bash ops/check.sh </span><span>fj</span><span>ord</span><br>';
     apply(document);
     expect(line.textContent).toBe('bash ops/check.sh harbour');
