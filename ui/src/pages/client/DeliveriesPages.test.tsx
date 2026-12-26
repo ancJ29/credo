@@ -957,6 +957,41 @@ describe('a waiting delivery’s day changed on its own page', () => {
   });
 });
 
+describe('the memo for the driver on a delivery’s page', () => {
+  const waiting = today.find((one) => one.state === 'waiting')!;
+  const user = userEvent.setup({ delay: null });
+  const press = async (name: string) => user.click(await screen.findByRole('button', { name }));
+
+  it('is added by the worded act, saved through its window and said; then changed by its pencil, a newer note being offered at a conflict', async () => {
+    const drawn = openApp(at(waiting), { as: LAN });
+    await heading(requestTitle(waiting.number));
+    const version = await versionAt(drawn.api, waiting.day, waiting.id);
+
+    await press(words.orders.addDriverNote);
+    const box = () =>
+      within(screen.getByRole('dialog')).getByRole('textbox', { name: words.orders.driverNote });
+    await user.type(box(), 'Use the back gate');
+    await press(words.parts.save);
+
+    expect(drawn.api.setDriverNote).toHaveBeenCalledExactlyOnceWith(waiting.id, {
+      version,
+      driverNote: 'Use the back gate',
+    });
+    expect((await screen.findByRole('status')).textContent).toContain(words.orders.driverNoteSaved);
+    expect(await screen.findByText('Use the back gate')).toBeTruthy();
+    // somebody else changes it before the window's save
+    await press(words.orders.editDriverNote);
+    const now = await versionAt(drawn.api, waiting.day, waiting.id);
+    await drawn.api.setDriverNote(waiting.id, { version: now, driverNote: 'Theirs' });
+    await user.type(box(), ' first');
+    await press(words.parts.save);
+    await press(words.orders.showTheirs);
+
+    expect(await screen.findByText('Theirs')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('a delivery’s page and list of someone who is drawn no sum, and of a company with its own steps', () => {
   /** Someone who may see deliveries and nothing of money: no prices, no delivering, no closing a day. */
   const seesNoMoney = (spied: Spied) =>
@@ -1034,7 +1069,8 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     expect(screen.getByText(waiting.driver.name)).toBeTruthy();
     expect(screen.getByText(waiting.customer.extra['address'] as string)).toBeTruthy();
     expect(screen.queryByText(words.orders.collectTotal)).toBeNull();
-    expect(screen.queryByText(words.orders.noteForDriver)).toBeNull();
+    expect(screen.queryByText(words.orders.note)).toBeNull();
+    expect(screen.queryByText(words.orders.driverNote)).toBeNull();
   });
 
   /** The waiting note with these places for its customer, read by someone who may see deliveries and open no customer. */

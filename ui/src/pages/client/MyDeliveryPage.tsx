@@ -330,6 +330,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 />
               )}
             </FilledCustomer>
+            {request.driverNote !== undefined && (
+              <Stack gap={2}>
+                <Text {...TYPE.caption}>{t('orders.driverNote')}</Text>
+                <Text>{request.driverNote}</Text>
+              </Stack>
+            )}
             {request.total !== undefined && (
               <AmountBox
                 label={t('myDeliveries.collectLabel')}
@@ -349,7 +355,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 />
                 {request.note !== undefined && (
                   <Stack gap={2}>
-                    <Text {...TYPE.caption}>{t('myDeliveries.officeNote')}</Text>
+                    <Text {...TYPE.caption}>{t('orders.note')}</Text>
                     <Text>{request.note}</Text>
                   </Stack>
                 )}
