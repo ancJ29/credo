@@ -1,6 +1,7 @@
 import {
   type ClientStaffSetupReply,
   clientStaffSetupRoute,
+  limitsPresses,
   saveStaffSetupRequestSchema,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
@@ -9,6 +10,7 @@ import { guarded, operatorOn, operatorOnly } from '../guard';
 import { parse } from '../errors';
 import { clientOfCode } from '../records/clients';
 import type { TenantStorage } from '../records/records';
+import { readPresses } from '../records/presses';
 import { peopleInUnits } from '../records/staff-list';
 import { readSetup } from '../records/staff-records';
 import { saveSetup, servedSetup } from '../records/staff-setup';
@@ -19,7 +21,8 @@ import type { OperatorDeps } from './client-setting';
  * its code's numbering), read and saved by credo's operator in its root's place. In order, as the
  * switches' route: the operator's session (401), the code (400 if malformed, 404 if unknown, 409
  * while the client moves), then the setup as the company is served it, with credo's switches over
- * it, and the working people in each unit as counts, never a person. A read: no entry.
+ * it, the working people in each unit as counts, never a person, and whether any step's pressers are
+ * named. A read: no entry.
  *
  * The save, in the same order: the body (400), then the root's own steps (`saveSetup`): a moved
  * version a 409 holding the setup now, an own field's key, an id the client never had or a unit
@@ -34,7 +37,11 @@ export function registerClientStaffSetupRoutes(
   const replyOf = async (
     held: TenantStorage,
     served: ReturnType<typeof servedSetup>,
-  ): Promise<ClientStaffSetupReply> => ({ ...served, people: await peopleInUnits(held) });
+  ): Promise<ClientStaffSetupReply> => ({
+    ...served,
+    people: await peopleInUnits(held),
+    stepsSet: limitsPresses((await readPresses(held)).presses),
+  });
 
   app.get<{ Params: { code: string } }>(
     clientStaffSetupRoute(':code'),

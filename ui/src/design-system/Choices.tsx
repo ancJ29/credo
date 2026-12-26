@@ -26,7 +26,10 @@ function TickBoxes() {
       </Checkbox.Group>
       <Checkbox
         label={t('permissions.orders_canEdit')}
-        description={t('permissions.needs', { what: t('permissions.orders_canView') })}
+        description={t('permissions.needs', {
+          rights: t('permissions.act.edit'),
+          what: `“${t('permissions.act.view')}”`,
+        })}
         defaultChecked
       />
     </Stack>

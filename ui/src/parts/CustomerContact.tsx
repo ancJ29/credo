@@ -34,7 +34,6 @@ import { textIn } from '../listSheet';
 import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
-import { usePhone } from '../usePhone';
 
 type Place = 'phone' | 'address';
 const PLACES: readonly Place[] = ['phone', 'address'];
@@ -274,7 +273,6 @@ export function KeepPlace({ page, customer }: { page: PageProps; customer: Order
 function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
   const { api } = page;
   const { t } = useTranslation();
-  const phone = usePhone();
   const client = useQueryClient();
   const copy = useCopy('customers', page, { every: true });
   const { busy, outcome, run } = useSave<null>(page);
@@ -340,7 +338,6 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
         <>
           <ActionButton
             meaning="other"
-            wide={phone}
             disabled={full}
             onClick={() => {
               setSaved(false);

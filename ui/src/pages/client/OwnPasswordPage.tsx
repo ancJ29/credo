@@ -38,6 +38,12 @@ export function OwnPasswordPage(props: Props) {
   const [said, setSaid] = useState<keyof typeof OUTCOME_WORDS | 'wait' | null>(null);
   const [waitSeconds, setWaitSeconds] = useState(0);
   const outcome = save.outcome ? 'failed' : said;
+  /** The words of an outcome that is one box's fault, drawn under that box. */
+  const under = (...faults: (keyof typeof OUTCOME_WORDS)[]) => {
+    const fault = faults.find((one) => one === outcome);
+    return fault && t(OUTCOME_WORDS[fault]);
+  };
+  const boxed = ['empty', 'wrong', 'invalid', 'mismatch'].includes(outcome ?? '');
 
   async function change(event: SubmitEvent) {
     event.preventDefault();
@@ -63,7 +69,7 @@ export function OwnPasswordPage(props: Props) {
       <OwnHead title={t('ownPassword.title')} parent="profile" />
       <SettingsSection split wide line={t('ownPassword.text')}>
         <Stack gap="md" maw={WIDTHS.column}>
-          {outcome !== null && (
+          {outcome !== null && !boxed && (
             <FormMessage kind={outcome === 'changed' ? 'success' : 'error'}>
               {outcome === 'wait' ? waitWords(t, waitSeconds) : t(OUTCOME_WORDS[outcome])}
             </FormMessage>
@@ -73,20 +79,26 @@ export function OwnPasswordPage(props: Props) {
               <Stack gap="sm">
                 <PasswordBox
                   label={t('ownPassword.current')}
+                  required
                   autoComplete="current-password"
+                  error={under('empty', 'wrong')}
                   value={typed.current}
                   onChange={(event) => setTyped({ ...typed, current: event.currentTarget.value })}
                 />
                 <PasswordBox
                   label={t('ownPassword.new')}
+                  required
                   description={t('person.passwordHint')}
                   autoComplete="new-password"
+                  error={under('invalid')}
                   value={typed.next}
                   onChange={(event) => setTyped({ ...typed, next: event.currentTarget.value })}
                 />
                 <PasswordBox
                   label={t('ownPassword.again')}
+                  required
                   autoComplete="new-password"
+                  error={under('mismatch')}
                   value={typed.again}
                   onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
                 />

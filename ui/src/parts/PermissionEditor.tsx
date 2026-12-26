@@ -2,7 +2,7 @@ import { type PermissionId, type PermissionLayer } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
-import { NEEDS, PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
+import { NEEDS, rightsBoxes } from '../permissionLabels';
 import { differs as differsFrom, type Parent, pressed, pressedAll, shownOf } from '../rightsParent';
 
 type Props = {
@@ -40,11 +40,16 @@ export function PermissionEditor({
   const { t } = useTranslation();
   const above = parent;
   const given = (id: PermissionId) => shownOf(layer[id], above?.(id));
-  /** A line under a permission that is granted while the one it needs is refused. */
+  const boxes = rightsBoxes(t);
+  /** What a permission that is granted while the one it needs is refused misses, by the box's own word; from another box, with that box's name. */
   const needs = (id: PermissionId) => {
     const need = NEEDS[id];
     if (need === null || given(id) !== true || given(need) !== false) return undefined;
-    return t('permissions.needs', { what: t(PERMISSION_LABEL[need]) });
+    const from = boxes.find((box) => [...box.first, ...box.second].some((one) => one.id === need))!;
+    const { short } = [...from.first, ...from.second].find((one) => one.id === need)!;
+    return from.area === id.split('.')[0]
+      ? `“${short}”`
+      : t('permissions.needOf', { what: short, area: from.title });
   };
   const differs = t(
     againstBase
@@ -54,7 +59,7 @@ export function PermissionEditor({
         : 'permissions.differsDepartment',
   );
   // The key says only the marks the boxes can wear: the dot once a right has one, the dash on a position.
-  const marked = rightsBoxes(t).some((box) =>
+  const marked = boxes.some((box) =>
     [...box.first, ...box.second].some(({ id }) => differsFrom(layer[id], above?.(id))),
   );
   const depends =
@@ -64,7 +69,7 @@ export function PermissionEditor({
       {(kind !== 'department' || above) && (marked || depends !== undefined) && (
         <RightsKey depends={depends} differs={marked ? differs : undefined} />
       )}
-      {rightsBoxes(t).map((box) => (
+      {boxes.map((box) => (
         <RightsBox
           key={box.area}
           box={box}

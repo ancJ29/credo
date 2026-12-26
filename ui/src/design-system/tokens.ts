@@ -161,8 +161,7 @@ export const SIZES = {
   fileMark: 40,
   /** A day's box in the notes card's head, from 1280. */
   notesDay: 260,
-  /** The notes card's tablet row: its number, its total and its state columns. */
-  notesNumber: 200,
+  /** The notes card's tablet row: its total and its state columns. */
   notesTotal: 130,
   notesState: 150,
   /** The settings' preview column beside a group's form, from 45 rem, and the wider one from 60 rem. */
@@ -468,7 +467,6 @@ const PIXEL_VALUES: Record<string, string> = Object.fromEntries(
 /** The sizes a stylesheet reads by name, as `var(--credo-size-<name in dashes>)` (`notesDay` is `size-notes-day`). */
 const SIZE_VARS = [
   'notesDay',
-  'notesNumber',
   'notesTotal',
   'notesState',
   'previewColumn',

@@ -48,7 +48,7 @@ export function BackLink({
     style: tall
       ? alone
         ? { ...LOOK.style, minHeight: PRESS, minWidth: 0 }
-        : { ...LOOK.style, minHeight: PRESS, flexShrink: 0, maxWidth: '50%', minWidth: 0 }
+        : { ...LOOK.style, minHeight: PRESS, flexShrink: 0, maxWidth: '100%', minWidth: 0 }
       : press
         ? { ...LOOK.style, minHeight: PRESS }
         : LOOK.style,

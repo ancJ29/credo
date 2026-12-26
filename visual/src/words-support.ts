@@ -199,7 +199,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
   'driver-deliveries:driver-3-photo': (w) =>
     `main: ${w.myDeliveries.photoCount.replace('{{count}}', '1').replace('{{max}}', String(PROOF_MAX))}`,
   'driver-deliveries:driver-4-delivered': (w) =>
-    `main: ${w.myDeliveries.doneAt.replace(' {{time}}', '')}`,
+    `main: ${w.orders.deliveredAt.split(' {{time}}')[0]}`,
   // the failure is an alert with its title and its text
   'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentText}`,
   'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.orders.state.cancelled}`,

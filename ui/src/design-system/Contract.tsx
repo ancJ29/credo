@@ -47,7 +47,7 @@ import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
 import { RightsBox, RightsKey } from '../components/organisms/RightsBox';
-import { PERMISSION_LABEL, rightsBoxes } from '../permissionLabels';
+import { rightsBoxes } from '../permissionLabels';
 import { differs, type Parent, pressed, pressedAll, shownOf } from '../rightsParent';
 import { UnitWords } from '../components/atoms/UnitWords';
 import { ValueBadge } from '../components/atoms/ValueBadge';
@@ -797,7 +797,7 @@ function OpenableRowSample({ name }: { name: string }) {
         openLabel={t('setup.edit', { name: words.shop })}
       >
         {name === 'Open, refused' ? (
-          <FormMessage kind="warning">{t('setup.stillPeople', { count: 5 })}</FormMessage>
+          <FormMessage kind="warning">{t('setup.stillInDepartment', { count: 5 })}</FormMessage>
         ) : (
           <Text>{t('setup.name')}</Text>
         )}
@@ -1202,7 +1202,7 @@ function RightsBoxSample({ name }: { name: string }) {
         )}
         needs={(id) =>
           layer[id] === true && layer['customers.canView'] === false && id !== 'customers.canView'
-            ? t('permissions.needs', { what: t(PERMISSION_LABEL['customers.canView']) })
+            ? `“${t('permissions.act.view')}”`
             : undefined
         }
         reading={name === 'A box read only' || name === 'Folded on a phone'}

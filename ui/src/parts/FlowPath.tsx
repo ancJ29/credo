@@ -163,10 +163,10 @@ export function FlowPath({
           {kind === 'order' ? (
             lineUnder('order', key, false)
           ) : (
-            <>
+            <Stack gap="xs">
               {lineUnder('request', key, two)}
               {order !== undefined && lineUnder('order', order, two)}
-            </>
+            </Stack>
           )}
         </div>
       </li>

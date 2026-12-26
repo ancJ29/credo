@@ -219,7 +219,7 @@ export function QrScanPage({ brand, api, onSession, languages, onLanguage }: Pro
                   value={pasted}
                   onChange={(event) => setPasted(event.currentTarget.value)}
                 />
-                <ActionButton meaning="main" onClick={() => void enter(pasted)}>
+                <ActionButton meaning="main" wide onClick={() => void enter(pasted)}>
                   {t('auth.submit')}
                 </ActionButton>
               </Stack>

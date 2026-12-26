@@ -22,6 +22,7 @@ export const TERMS: Term[] = [
     variants: [/khách hàng/i, /Tên khi tạo/],
     kept: [
       { at: 'nav.customers', why: "a company's own customers, in the menu" },
+      { at: 'operator.deleteClientIntro', why: "a company's own customers, named by its delete" },
       { at: 'nav.short.customers', why: "a company's own customers, in the tab bar" },
       { at: 'settings.group.customers', why: "a company's own customers, a settings group" },
       {
@@ -128,6 +129,7 @@ export const TERMS: Term[] = [
         at: 'nav.myDeliveries',
         why: "the driver's menu name, in the partner's words file, changed when it is back",
       },
+      { at: 'myDeliveries.back', why: 'the way back, named by that menu as every way back is' },
     ],
   },
   { thing: 'a product', use: 'sản phẩm', variants: [/hàng hóa/i] },

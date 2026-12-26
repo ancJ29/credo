@@ -74,6 +74,7 @@ function ClientStaffSetupForm({
         back: { href: companyAddress(client.code), children: client.name },
       }}
       credoLine={false}
+      stepsSet={doc.stepsSet}
       lead={
         <SettingsSection title={t('setup.extraTitle')} split>
           <MenuGroup framed={false} last>

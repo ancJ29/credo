@@ -151,6 +151,7 @@ export function StaffListPage({ adding = false, ...page }: PageProps & { adding?
     phone: onPhone,
     narrowed,
     alsoCleared: cleared(filters, criteria),
+    filtered,
   });
 
   // Nobody yet: the list's heading and filters give way to the empty state, which carries the acts.

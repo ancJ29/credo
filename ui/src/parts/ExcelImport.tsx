@@ -93,8 +93,6 @@ type ImportProps<Row extends SheetRow> = {
   list: () => Promise<{ code: string; name?: string }[]>;
   /** The codes no row may be given: those the list held when the page opened. */
   taken: ReadonlySet<string>;
-  /** The preview stands in a card (the staff's); without it the preview is bare. */
-  framed?: boolean;
 };
 
 /**
@@ -114,7 +112,6 @@ export function ExcelImport<Row extends SheetRow>({
   send,
   list,
   taken,
-  framed,
 }: ImportProps<Row>) {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -246,7 +243,7 @@ export function ExcelImport<Row extends SheetRow>({
         <PageHeader title={rows ? t('import.previewTitle') : words.title} />
       </div>
       {failure && <FormMessage kind="error">{failure}</FormMessage>}
-      {!rows || framed ? <Panel>{step}</Panel> : step}
+      <Panel>{step}</Panel>
     </Stack>
   );
 }

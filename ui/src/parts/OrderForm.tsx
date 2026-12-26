@@ -67,7 +67,7 @@ import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
-import { QuantityBox } from './QuantityBox';
+import { QuantityBox, QuantitySays } from './QuantityBox';
 import { MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { type Pickable, RecordPicker } from './RecordPicker';
@@ -402,6 +402,12 @@ function FormFields({
       {addButton}
     </Group>
   );
+  const addArea = (
+    <Stack gap={4}>
+      {addRow}
+      {badQuantity && boxLeft && <QuantitySays />}
+    </Stack>
+  );
 
   const customerPart = (
     <>
@@ -464,7 +470,7 @@ function FormFields({
   );
   const linesPart = (
     <>
-      {addRow}
+      {addArea}
       {rows.length === 0 ? (
         inHand ? null : (
           <Text {...TYPE.caption}>{t('orders.noLines')}</Text>
@@ -559,46 +565,92 @@ function FormFields({
         icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
         line={linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)}
+        failed={badQuantity || badProduct}
       >
         {linesPart}
       </SectionCard>
-      {fields.length > 0 && <RecordOwn own={own} />}
-      <Fold
-        title={t('orders.note')}
-        titleProps={phone ? TYPE.rowTitle : undefined}
-        startOpen={note !== ''}
-        ruled={phone}
-      >
-        {noteBox}
-      </Fold>
+      {phone && existing ? (
+        // A draft's edit on a phone keeps its sections folded, a refused one opening.
+        <>
+          {fields.length > 0 && (
+            <SectionCard
+              fold="own"
+              title={t('own.title')}
+              line={fields.map((field) => field.label[language]).join(', ')}
+              failed={own.refused.length > 0 || own.tooLong}
+            >
+              <RecordOwn own={own} bare />
+            </SectionCard>
+          )}
+          <SectionCard fold="note" title={t('orders.note')} line={note}>
+            {noteBox}
+          </SectionCard>
+        </>
+      ) : phone ? (
+        <>
+          {fields.length > 0 && <RecordOwn own={own} />}
+          <Fold title={t('orders.note')} titleProps={TYPE.rowTitle} startOpen={note !== ''} ruled>
+            {noteBox}
+          </Fold>
+        </>
+      ) : (
+        // From 768 a section is its card, drawn open.
+        <>
+          {fields.length > 0 && (
+            <SectionCard record title={t('own.title')}>
+              <RecordOwn own={own} bare />
+            </SectionCard>
+          )}
+          <SectionCard record title={t('orders.note')}>
+            {noteBox}
+          </SectionCard>
+        </>
+      )}
     </>
   );
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
   const cannotSave = !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
-  const submit = (
+  // A new order's way out, what was typed dropped; a draft's form has the page's own.
+  const cancel = existing ? null : (
+    <ActionButton meaning="other" wide={phone} to="/orders">
+      {t('parts.cancel')}
+    </ActionButton>
+  );
+  const confirmPress = confirmNow && (
+    <ActionButton
+      meaning="main"
+      busy={saving}
+      wide={phone}
+      disabled={cannotSave}
+      onClick={() => save(true)}
+    >
+      {t('orders.saveOrder')}
+    </ActionButton>
+  );
+  const keepPress = (
+    <ActionButton
+      meaning={confirmNow ? 'other' : 'main'}
+      busy={saving}
+      wide={phone}
+      disabled={cannotSave}
+      onClick={() => save()}
+    >
+      {t('orders.saveDraft')}
+    </ActionButton>
+  );
+  // On a phone the main act first and "Hủy" last; from 768 "Hủy" first, the main act at the end.
+  const submit = phone ? (
     <>
-      {confirmNow && (
-        <ActionButton
-          meaning="main"
-          busy={saving}
-          wide={phone}
-          disabled={cannotSave}
-          onClick={() => save(true)}
-        >
-          {t('orders.saveOrder')}
-        </ActionButton>
-      )}
-      <ActionButton
-        meaning={confirmNow ? 'other' : 'main'}
-        busy={saving}
-        wide={phone}
-        disabled={cannotSave}
-        onClick={() => save()}
-      >
-        {t('orders.saveDraft')}
-      </ActionButton>
+      {confirmPress}
+      {keepPress}
+    </>
+  ) : (
+    <>
+      {cancel}
+      {keepPress}
+      {confirmPress}
     </>
   );
   // A new order on a phone is filled one stage at a time (`?step=N`, one history entry each); a draft's form and any width from 768 are one page.
@@ -687,6 +739,7 @@ function FormFields({
           {t('orders.stepBack')}
         </ActionButton>
       )}
+      {cancel}
     </Stack>
   );
   const main = (

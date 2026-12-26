@@ -15,6 +15,7 @@ import {
   notNamed,
   phoneShown,
   type SignInMethodsReply,
+  nameSchema,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,17 +69,16 @@ import {
   codeOrNotNamed,
   departmentOf,
   movedFields,
-  phoneOf,
   shortNameShown,
   unitName,
   unitOf,
 } from '../../staffNames';
 
-/** The dangerous acts in the zone's order, each with the line under its title. */
+/** The dangerous acts in the zone's order, each with the line under its title; the delete has none, its window says it. */
 const DANGER_LINE = {
   passkeys: 'person.passkeysLine',
   switch: 'person.lockLine',
-  delete: 'person.deleteLine',
+  delete: undefined,
 } as const;
 
 /** The words each key of a draft is named by in the bar: the person's own, then the personal items'. */
@@ -252,7 +252,7 @@ function PersonForm({
     setTried(true);
     if (
       !codeBox.valid ||
-      draft.name.trim() === '' ||
+      !nameSchema.safeParse(draft.name).success ||
       staffDraftRefused({ fields, customFields }, draft, sees, first, i18n.language)
     ) {
       return false;
@@ -311,7 +311,7 @@ function PersonForm({
     'delete',
   ).map(({ key, label, icon: Icon }) => ({
     title: t(label),
-    line: t(DANGER_LINE[key]),
+    line: DANGER_LINE[key] && t(DANGER_LINE[key]),
     icon: <Icon size={ICON_SIZES.field} />,
     onAct: () => setDialog(key),
   }));
@@ -371,9 +371,9 @@ function PersonForm({
   const pulling = usePullMark(actions.onRefresh, phone && !editing, t('common.copyRefresh'));
   const close = () => setDialog(null);
 
-  // On a phone the boxes sit in folds that may be closed, where the browser cannot show a required box's own bubble: the page says a refusal itself and opens the fold.
+  // The browser's own bubble never shows: the page says a refusal itself, at its box, and on a phone opens the fold.
   const profile = (
-    <form onSubmit={submit} noValidate={phone}>
+    <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PersonProfile
           employee={editing ? drawn.employee : employee}
@@ -479,17 +479,12 @@ function PersonForm({
       onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
-  // On a PC the line is the short name, the code and the number, then the unit's words; on a phone the card draws it (the code in the code face).
+  // On a PC the line is the short name and the code, then the unit's words (the number is the contact card's); on a phone the card draws it (the code in the code face).
   const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
   const code = codeOrNotNamed(employee, t('staffNames.notNamed'));
-  const before = [
-    isOwner ? t('staff.owner') : '',
-    short,
-    code,
-    phoneShown(phoneOf(employee)),
-  ].filter(Boolean);
-  const line = <UnitWords before={<HeadParts parts={before} />} {...unit} />;
+  const before = [isOwner ? t('staff.owner') : '', short, code].filter(Boolean);
+  const line = <UnitWords before={<HeadParts parts={before} code={code} />} {...unit} />;
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
   const card: RecordCard = {

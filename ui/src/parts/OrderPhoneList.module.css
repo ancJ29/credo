@@ -87,7 +87,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-width: 0;
+  min-width: min-content;
 }
 
 /* The name wraps whole; the grey line breaks between its parts, never inside one (rule 33). */
@@ -105,9 +105,15 @@
   max-width: 100%;
 }
 
+/* The order's number, the line's first part, is never broken: the badges beside it give way first. */
+.part:first-child {
+  white-space: nowrap;
+}
+
 .right {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   flex-direction: column;
   align-items: flex-end;
   gap: calc(var(--credo-px-6) * var(--credo-scale, 1));

@@ -95,7 +95,7 @@ const SHORT_WORD = {
   'deliveries.canDelete': 'permissions.short.cancel',
   'deliveries.canDeliver': 'permissions.deliveries_canDeliver',
   'prices.canView': 'permissions.act.view',
-  'payments.canEdit': 'permissions.act.edit',
+  'payments.canEdit': 'permissions.short.record',
 } as const satisfies Record<PermissionId, string>;
 
 /** The boxes' rights, read from the catalogue. */

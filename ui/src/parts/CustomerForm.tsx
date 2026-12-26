@@ -10,6 +10,7 @@ import {
   phoneIsValid,
   phoneKept,
   phoneShown,
+  nameSchema,
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { MapLink } from '../components/atoms/MapLink';
@@ -107,6 +108,8 @@ export function CustomerForm({
   /** The bag the save would send is past the most `extra` may hold. */
   const [tooLong, setTooLong] = useState(false);
   // A value refused after a try is said at its field until it fits.
+  // The rule lives in the shared schema, the BFF's authority too: empty or over its limit.
+  const nameValue = nameSchema.safeParse(name);
   const refusedOwn = tried ? refusedFields(i18n.language, fields, own, firstOwn) : [];
   const changed = (
     [
@@ -133,7 +136,7 @@ export function CustomerForm({
     setTried(true);
     setTooLong(false);
     if (
-      !name.trim() ||
+      !nameValue.success ||
       !codeBox.valid ||
       (phone !== '' && !phoneIsValid(phone)) ||
       !mapUrlTyped(mapUrl) ||
@@ -178,7 +181,7 @@ export function CustomerForm({
   const basic = (
     <SectionCard
       fold="basic"
-      failed={(tried && !name.trim()) || codeBox.error !== undefined}
+      failed={(tried && !nameValue.success) || codeBox.error !== undefined}
       icon={<IconInfoCircle size={ICON_SIZES.inline} />}
       title={t('lists.customers.basic')}
     >
@@ -188,7 +191,7 @@ export function CustomerForm({
             label={t('lists.columns.name')}
             required
             value={name}
-            error={tried && !name.trim() ? t('lists.customers.nameNeeded') : undefined}
+            error={tried && !nameValue.success ? t('lists.customers.nameNeeded') : undefined}
             onChange={(event) => setName(event.currentTarget.value)}
           />
         ) : (
@@ -256,14 +259,12 @@ export function CustomerForm({
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
               <TextInput
-                aria-label={t('places.address')}
-                placeholder={t('places.address')}
+                label={t('places.address')}
                 maxLength={ADDRESS_MAX}
                 value={place.address}
                 onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
               />
               <MapBox
-                label={t('places.link')}
                 value={place.mapUrl}
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
                 tried={tried}
@@ -343,7 +344,11 @@ export function CustomerForm({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        {tooLong && <FormMessage kind="error">{t('lists.tooLong')}</FormMessage>}
+        {tooLong && (
+          <FormMessage reveal kind="error">
+            {t('lists.tooLong')}
+          </FormMessage>
+        )}
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>

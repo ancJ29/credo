@@ -1,4 +1,5 @@
 import { type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
+import { useFirstRows } from '../useFirstRows';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,11 +13,14 @@ import {
   movedOf,
   useLineHeadings,
   useLineRow,
+  linesLine,
 } from './OrderParts';
+import { ReturnedLines } from './CustomerReturn';
 import { OrderHistory } from './OrderHistory';
 import { OrderPayments } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
+import { OrderCancelledBox } from './DeliveryNote';
 import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
 import { useListFields } from '../listFields';
@@ -29,7 +33,8 @@ import { RecordSections, SectionCard } from '../components/organisms/SectionCard
 import { DetailField } from '../components/molecules/DetailField';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { usePhone } from '../usePhone';
-import { WIDTHS } from '../design-system/tokens';
+import { WIDE_QUERY, WIDTHS } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
 import { seesPrices } from '../sees';
 import { type CodesNow, useCodesNow } from '../codeNow';
 import classes from './OrderView.module.css';
@@ -56,10 +61,13 @@ function GoodsRow({
   const { record: order } = doc;
   const moved = prices ? movedOf(doc, products) : new Map<string, number>();
   const notes = useDeliveredNotes(order);
+  const first = useFirstRows(order.lines.length);
   return (
     <RecordLines
+      underLine
+      more={first.more}
       headings={headings}
-      lines={order.lines.map((line) =>
+      lines={order.lines.slice(0, first.shown).map((line) =>
         lineRow(line, {
           moved: moved.get(line.productId),
           note: notes.get(line.productId),
@@ -135,6 +143,7 @@ export function OrderView({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = usePhone();
+  const wide = useMatches(null, WIDE_QUERY);
   const { record: order } = doc;
   const { request, outside } = order;
   const codes = useCodesNow(viewer, ['products']);
@@ -155,18 +164,19 @@ export function OrderView({
         ? shownDay(request.day, language)
         : t('orders.deliverOnNone');
   // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
+  const cancelled = order.state === 'cancelled';
   const dayAsked =
+    !cancelled &&
     outside === undefined &&
     (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
+  const returned = (order.returns ?? []).reduce((sum, { lines }) => sum + lines.length, 0);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
-  // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. A cancelled order keeps its block where it has a reason to say.
+  // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. Why an order was cancelled stands in its box under the head.
   const noteBlock =
-    (order.state !== 'draft' && order.state !== 'cancelled') ||
     request !== null ||
     outside !== undefined ||
     hasParts(order) ||
-    order.dropped !== undefined ||
-    order.cancelReason !== undefined;
+    (!cancelled && (order.state !== 'draft' || order.dropped !== undefined));
   // A delivered order says so in its request row, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
   const driver = (rest: string[]) =>
@@ -177,14 +187,13 @@ export function OrderView({
         to={staffPathFor(viewer.user, request.driver.id)}
       />
     );
+  // The delivery's day stands once: where the days row is drawn it is said there, not again in the delivery's row.
+  const dayHere =
+    request && !dayAsked ? t('orders.forDay', { day: shownDay(request.day, language) }) : undefined;
   const sentRow = request ? (
     mayOpenRequest ? (
       <Stack gap="xs">
-        <MenuRow
-          inset
-          to={`/deliveries/${request.id}`}
-          line={t('orders.forDay', { day: shownDay(request.day, language) })}
-        >
+        <MenuRow inset to={`/deliveries/${request.id}`} line={dayHere}>
           {request.number}
         </MenuRow>
         <Text>{driver([])}</Text>
@@ -193,7 +202,7 @@ export function OrderView({
       <Text>
         {request.number}
         {' · '}
-        {driver([t('orders.forDay', { day: shownDay(request.day, language) })])}
+        {driver(dayHere === undefined ? [] : [dayHere])}
       </Text>
     )
   ) : (
@@ -206,7 +215,7 @@ export function OrderView({
       <DeliveredParts
         parts={order.delivered!}
         mayOpen={mayOpenRequest}
-        rest={order.state === 'fulfilled' && request ? null : rest}
+        rest={cancelled || (order.state === 'fulfilled' && request) ? null : rest}
       />
     ) : delivered ? (
       whole
@@ -227,6 +236,7 @@ export function OrderView({
       notes={notes}
       prices={prices}
       productTo={productTo}
+      unitUnder={!wide}
     />
   );
   // The delivery's grey line, folded on a phone: who delivers and for which day.
@@ -235,14 +245,12 @@ export function OrderView({
       ? t('orders.outsideCounter')
       : outside.carrier
     : request
-      ? [
-          t('orders.byDriver', { name: request.driver.name }),
-          t('orders.forDay', { day: shownDay(request.day, language) }),
-        ].join(' · ')
-      : // a block that holds nothing yet says so while it is folded
-        none === t('orders.noRequest') && !parted
-        ? none
-        : undefined;
+      ? [t('orders.byDriver', { name: request.driver.name }), dayHere]
+          .filter((part) => part !== undefined)
+          .join(' · ')
+      : undefined;
+  // A block that would hold its one sentence alone is that sentence under its name, no fold.
+  const sentAlone = noteBlock && outside === undefined && request === null && !parted;
   const info = (
     <RecordSections editing={false}>
       <Stack gap={phone ? 0 : 'md'}>
@@ -260,7 +268,12 @@ export function OrderView({
             />
           </div>
         )}
-        {noteBlock && (
+        {sentAlone && (
+          <div className={classes.days}>
+            <DetailField label={t('orders.sentTitle')} value={none} />
+          </div>
+        )}
+        {noteBlock && !sentAlone && (
           <SectionCard
             fold
             plain
@@ -306,6 +319,16 @@ export function OrderView({
             )}
           </SectionCard>
         )}
+        {returned > 0 && (
+          <SectionCard
+            fold
+            plain
+            title={t('orders.customerReturn')}
+            line={linesLine(t, returned, null)}
+          >
+            <ReturnedLines page={viewer} order={order} />
+          </SectionCard>
+        )}
         <OrderPayments page={viewer} doc={doc} />
         <RecordOwn sources={[{ fields: ownFields, extra: order.extra }]} folded act={own} />
         {order.note !== undefined && (
@@ -316,7 +339,7 @@ export function OrderView({
       </Stack>
     </RecordSections>
   );
-  return (
+  const tabs = (
     <PageTabs
       value={['info', 'lines', 'history'].includes(tab) ? tab : 'info'}
       onChange={onTab}
@@ -326,5 +349,13 @@ export function OrderView({
         { value: 'history', label: t('history.title'), panel: history },
       ]}
     />
+  );
+  return cancelled ? (
+    <Stack gap="lg">
+      <OrderCancelledBox page={viewer} doc={doc} />
+      {tabs}
+    </Stack>
+  ) : (
+    tabs
   );
 }

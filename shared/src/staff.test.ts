@@ -405,9 +405,11 @@ describe('what credo’s operator reads of a client’s staff setup', () => {
 
   it('holds the setup with its version and the people in each unit as counts, never a person', () => {
     const people = { departments: { d1: 2 }, positions: { p1: 0 } };
-    expect(clientStaffSetupReplySchema.parse({ ...doc, people }).people).toEqual(people);
+    const read = { ...doc, stepsSet: false, people };
+    expect(clientStaffSetupReplySchema.parse(read).people).toEqual(people);
     for (const bad of [
       { ...doc },
+      { ...doc, people },
       { ...doc, people: { departments: { d1: -1 }, positions: {} } },
       { ...doc, people: { departments: { d1: 1.5 }, positions: {} } },
       { ...doc, people: { departments: {}, positions: {}, names: [] } },

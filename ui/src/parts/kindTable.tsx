@@ -12,7 +12,15 @@ import { ownColumnWidth, OWN_LEAST } from './ownFields';
 export const ownKindKey = (field: Pick<CustomField, 'key'>) => `own:${field.key}`;
 
 /** What a column needs once more than the default is shown (`sizedColumns`), in px: a text of any length may be cut but never under 140; a phone, a unit, a price and a yes or no stand whole on one line. */
-const FIT = { text: 140, phone: 115, unit: 115, price: 130, stocked: 140, figure: 150 } as const;
+const FIT = {
+  text: 140,
+  list: 180,
+  phone: 115,
+  unit: 115,
+  price: 130,
+  stocked: 140,
+  figure: 150,
+} as const;
 
 /** The columns each kind's table holds beside the name, in order: the fixed ones the kind has, each with its start width as the table has always drawn it (none: it takes what the table leaves), whether it is drawn while nobody chose, and what it needs. A kind added to `LISTS` without an entry is a type error. */
 const FIXED: Record<
@@ -146,8 +154,9 @@ export function kindTable({
       label: field.label[language],
       group: 'own',
       byDefault: field.inList,
-      // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80.
-      width: own,
+      // The company's own columns give way: the room the fixed ones leave at 1200, shared, never under 80. A list of
+      // choices or words starts wide enough to be read whole where the table has the room.
+      width: field.kind === 'choices' || field.kind === 'words' ? Math.max(own, FIT.list) : own,
       // Shown with more beside them: a day whole, a text never under 140, a number or a choice never under its start width.
       fit:
         field.kind === 'date'

@@ -9,6 +9,7 @@ import {
   type Product,
   LANGUAGES,
 } from '@credo/shared';
+import { useFirstRows } from '../useFirstRows';
 import type { TFunction } from 'i18next';
 import { Radio, Stack, TextInput } from '@mantine/core';
 import { IconCircleX } from '@tabler/icons-react';
@@ -117,7 +118,10 @@ export function LinesTable({
   prices = true,
   totalShown = prices,
   productTo,
+  unitUnder,
 }: {
+  /** The unit under the name and no least width, so long names wrap and the quantity is always in view. */
+  unitUnder?: boolean;
   lines: readonly OrderLine[];
   /** The order's or delivery's total: none where a line holds no price. */
   total: number | undefined;
@@ -140,10 +144,13 @@ export function LinesTable({
   const money = useMoney();
   const headings = useLineHeadings();
   const lineRow = useLineRow(prices);
+  const first = useFirstRows(lines.length);
   return (
     <RecordLines
+      unitUnder={unitUnder}
+      more={first.more}
       headings={headings}
-      lines={lines.map((line) =>
+      lines={lines.slice(0, first.shown).map((line) =>
         lineRow(line, {
           code: codes?.('products', { id: line.productId, code: line.code }),
           note: notes?.get(line.productId),
@@ -326,11 +333,8 @@ export function outsideTag(t: TFunction, order: Pick<Order, 'outside'>): string 
     : t('orders.outsideWith', { carrier: outside.carrier });
 }
 
-/** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
+/** What an order says where its delivery would be, when it has none: how it left outside, why its delivery was cancelled (and that it can be given again), or that none was made. */
 export function noRequestOf(t: TFunction, order: Order) {
-  if (order.state === 'cancelled' && order.cancelReason !== undefined) {
-    return t('orders.cancelledWhy', { reason: order.cancelReason });
-  }
   const outside = outsideLine(t, order);
   if (outside !== undefined) return outside;
   const { dropped } = order;
@@ -353,7 +357,9 @@ export function noRequestOf(t: TFunction, order: Order) {
 export function CancelAsk({
   asking,
   title,
+  subject,
   text,
+  more,
   confirm,
   busy,
   reasons,
@@ -364,7 +370,11 @@ export function CancelAsk({
 }: {
   asking: boolean;
   title: string;
+  /** The record the question is about: its number and whose it is. */
+  subject?: string;
   text: string;
+  /** A second line of what the act will do. */
+  more?: string | undefined;
   confirm: string;
   busy: boolean;
   reasons?: readonly string[];
@@ -389,11 +399,12 @@ export function CancelAsk({
       opened={asking && (!sent || busy)}
       onClose={onClose}
       title={title}
+      subject={subject}
       sheet
       confirm={{
         tone: calm ? 'warning' : 'danger',
         icon: <IconCircleX size={ICON_SIZES.mark} />,
-        lines: [text],
+        lines: more === undefined ? [text] : [text, more],
       }}
       acts={{
         main: {

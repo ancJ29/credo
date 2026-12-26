@@ -4,6 +4,7 @@ import {
   employeeCodeIsValid,
   SHORT_NAME_MAX,
   staffConfig,
+  nameSchema,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -91,6 +92,7 @@ export function AddPersonDialog({
   const department = chosen ?? '';
   // An empty code is the next number, which the BFF counts.
   const codeOk = form.code.trim() === '' || employeeCodeIsValid(form.code);
+  const nameOk = nameSchema.safeParse(form.name).success;
   // A value refused after a try is said at its field until it fits.
   const refused = tried ? refusedFields(i18n.language, customFields, own) : [];
   // The personal card is drawn for whoever may see it, while the company keeps any item.
@@ -121,6 +123,7 @@ export function AddPersonDialog({
   async function submit() {
     setTried(true);
     if (
+      !nameOk ||
       !codeOk ||
       staffDraftRefused(
         { fields, customFields },
@@ -315,6 +318,7 @@ export function AddPersonDialog({
           <TextInput
             label={t('addPerson.name')}
             required
+            error={tried && !nameOk ? t('person.nameNeeded') : undefined}
             value={form.name}
             onChange={(event) => change({ name: event.currentTarget.value })}
           />

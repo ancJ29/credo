@@ -39,11 +39,9 @@
 }
 
 .address {
-  overflow: hidden;
   color: var(--credo-day-muted);
   font-size: var(--credo-fs-0_875rem);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .meta {

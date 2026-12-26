@@ -110,7 +110,7 @@ export function DeliveredBody({
             />
           </Text>
           {/* what its driver photographed after the office marked it */}
-          <ProofPhotos page={page} id={delivery.id} />
+          <ProofPhotos page={page} id={delivery.id} grid />
         </>
       ) : (
         <>
@@ -125,11 +125,11 @@ export function DeliveredBody({
               to={staffPathFor(page.user, delivery.driver.id)}
             />
           </Text>
-          <ProofPhotos page={page} id={delivery.id} />
+          <ProofPhotos page={page} id={delivery.id} grid />
         </>
       )}
-      <MenuRow inset to={to} line={delivery.number}>
-        {t('orders.sentTitle')}
+      <MenuRow inset to={to}>
+        {delivery.number}
       </MenuRow>
     </Stack>
   );

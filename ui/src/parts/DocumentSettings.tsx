@@ -5,15 +5,14 @@ import {
   type SaveDocumentSetupRequest,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import { type ComponentProps, type SubmitEvent, useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormMessage } from '../components/molecules/FormMessage';
 import { NumberingFields, numberingTyped } from '../components/molecules/NumberingFields';
 import { PageHeader } from '../components/organisms/PageHeader';
-import { SaveBar } from '../components/organisms/SaveBar';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { CopyFailed } from './CopyAge';
+import { useSavePart } from './OneSaveBar';
 import classes from './settings.module.css';
 
 /** What a save of a code format came to, or that the numbering typed is not one the BFF would take. */
@@ -57,7 +56,7 @@ export function DocumentSettings({
   outcome: DocumentOutcome;
   /** The last save was refused for a prefix the other kind has. */
   taken: boolean;
-  onSave: (setup: SaveDocumentSetupRequest['setup']) => void;
+  onSave: (setup: SaveDocumentSetupRequest['setup']) => void | Promise<void>;
   /** The numbering is not one the BFF would take: nothing is sent. */
   onRefused: (outcome: 'invalidNumbering') => void;
   onReload: () => void;
@@ -71,64 +70,65 @@ export function DocumentSettings({
   /** The prefix the last save sent, which a refusal for being the other's belongs to. */
   const [sent, setSent] = useState<string | null>(null);
   const title = t(`documents.${kind}Title`);
-  const changed = typed.prefix === first.prefix && typed.digits === first.digits ? [] : [title];
+  const changed = typed.prefix !== first.prefix || typed.digits !== first.digits;
   /** The fold's grey line, the first code of today; none while what is typed makes no code. */
   const made = numberingTyped(typed);
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const numbering = numberingTyped(typed);
-    if (!numbering.success) return onRefused('invalidNumbering');
-    setSent(numbering.data.prefix);
-    onSave({ numbering: numbering.data });
-  };
+  const submit = useSavePart({
+    changed,
+    busy: saving,
+    save: () => {
+      const numbering = numberingTyped(typed);
+      if (!numbering.success) return onRefused('invalidNumbering');
+      setSent(numbering.data.prefix);
+      return onSave({ numbering: numbering.data });
+    },
+    undo: () => setTyped(first),
+  });
 
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PageHeader title={head.title} back={head.back} tag={head.tag} />
         <CopyFailed failed={stale} />
-        <SaveMessage
-          outcome={outcome === 'invalidNumbering' ? null : outcome}
-          words={{
-            saved: t('settings.savedMark'),
-            failed: t('setup.saveFailed'),
-            forbidden: t('setup.saveFailed'),
-            refused: t('setup.saveRefused'),
-            conflict: t('setup.conflict'),
-            reload: t('setup.conflictReload'),
-          }}
-          onReload={onReload}
-        />
-        {outcome === 'invalidNumbering' && (
-          <FormMessage kind="error">{t('setup.numberingInvalid')}</FormMessage>
-        )}
         <Stack gap="lg" className={classes.sections}>
           <SettingsSection
             title={title}
             split
             fold={{
               line: made.success ? dayCode(made.data, today, 1) : '',
-              opens: taken || outcome === 'invalidNumbering',
+              opens: taken || outcome !== null,
             }}
           >
-            <NumberingFields
-              value={typed}
-              onChange={setTyped}
-              error={
-                taken && sent === typed.prefix.trim().toUpperCase()
-                  ? t('documents.prefixTaken', { other: otherName })
-                  : undefined
-              }
-              example={(numbering) =>
-                t('documents.example', { code: dayCode(numbering, today, 1) })
-              }
-            />
+            <Stack gap="sm">
+              <SaveMessage
+                outcome={outcome === 'invalidNumbering' ? null : outcome}
+                words={{
+                  saved: t('settings.savedMark'),
+                  failed: t('setup.saveFailed'),
+                  forbidden: t('setup.saveFailed'),
+                  refused: t('setup.saveRefused'),
+                  conflict: t('setup.conflict'),
+                  reload: t('setup.conflictReload'),
+                }}
+                onReload={onReload}
+              />
+              <NumberingFields
+                refused={outcome === 'invalidNumbering'}
+                value={typed}
+                onChange={setTyped}
+                error={
+                  taken && sent === typed.prefix.trim().toUpperCase()
+                    ? t('documents.prefixTaken', { other: otherName })
+                    : undefined
+                }
+                example={(numbering) =>
+                  t('documents.example', { code: dayCode(numbering, today, 1) })
+                }
+              />
+            </Stack>
           </SettingsSection>
         </Stack>
-        {changed.length > 0 && (
-          <SaveBar fields={changed} problem={null} busy={saving} onUndo={() => setTyped(first)} />
-        )}
       </Stack>
     </form>
   );

@@ -396,7 +396,6 @@ export const GUIDELINE: {
       swatchTile: 'A picture’s mark drawn on the company’s colour. `SIZES.swatchTile`.',
       fileMark: 'The thumbnail of a picture in the settings file’s table. `SIZES.fileMark`.',
       notesDay: 'A day’s box in the notes card’s head, from 1280. `SIZES.notesDay`.',
-      notesNumber: 'The notes card’s tablet row: the number’s column. `SIZES.notesNumber`.',
       notesTotal: 'The notes card’s tablet row: the total’s column. `SIZES.notesTotal`.',
       notesState: 'The notes card’s tablet row: the state’s column. `SIZES.notesState`.',
       previewColumn:

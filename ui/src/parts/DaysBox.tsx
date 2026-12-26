@@ -71,7 +71,9 @@ export function DaysBox({
             classNames: {
               // A press is its height below a PC at every width; the wrapping row above the calendar is the phone's alone.
               presetButton: classes.preset,
-              ...(phone ? { datePickerRoot: classes.root, presetsList: classes.list } : {}),
+              ...(phone
+                ? { datePickerRoot: classes.root, presetsList: classes.list }
+                : { presetsList: classes.column }),
             },
           }
         : {})}

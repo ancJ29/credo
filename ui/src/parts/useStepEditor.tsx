@@ -267,6 +267,8 @@ export function useStepEditor({
     const who = listed('request/left');
     // the order's half is said only where its own step "left" goes with the switch
     const orderLeaves = config!.kinds['order'].statuses.some(({ key }) => key === 'left');
+    // the switch stands on two sheets ("given" and "left"): the step that goes is named
+    const leaving = wordOf('request', 'left')[i18n.language as Language];
     return (
       <StepSheet
         {...sheetProps}
@@ -277,10 +279,10 @@ export function useStepEditor({
         removal={at >= 0 ? removalOf(row.key) : undefined}
         unnamedLines={unnamedLines(row)}
         offLines={[
-          t(orderLeaves ? 'flow.sheet.leftOff' : 'flow.sheet.leftOffNote'),
+          t(orderLeaves ? 'flow.sheet.leftOff' : 'flow.sheet.leftOffNote', { name: leaving }),
           ...carrierLines('left'),
           ...(line.stock?.out === 'left' ? [t('flow.sheet.leftStock')] : []),
-          ...(who === undefined ? [] : [t('flow.sheet.listGoes', { who })]),
+          ...(who === undefined ? [] : [t('flow.sheet.leftListGoes', { name: leaving, who })]),
         ]}
         onSave={(change: StepChange) => {
           // saved as it opened: nothing to write

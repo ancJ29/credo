@@ -337,12 +337,9 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         <CancelAsk
           asking={asking}
           title={cancelAct ?? t('orders.cancelRequest')}
+          subject={`${one.number} · ${one.customer.name}`}
           text={t('orders.cancelRequestText')}
-          confirm={
-            cancelAct === undefined
-              ? t('orders.cancelNoteConfirm')
-              : t('orders.actOn', { act: cancelAct, number: one.number })
-          }
+          confirm={cancelAct ?? t('orders.cancelNoteConfirm')}
           keep={t('orders.keepNote')}
           busy={busy}
           reasons={deliveryReasons(t, page.failReasons)}
@@ -357,9 +354,12 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         <Stack gap="md">
           {head}
           {aside}
+        </Stack>
+        {/* The take-away is the page's last part at this width too, under the tabs. */}
+        <Stack gap="md">
+          <Box>{tabbed}</Box>
           {cancelRow}
         </Stack>
-        <Box>{tabbed}</Box>
       </Box>
     ) : (
       <Stack gap="md">

@@ -103,7 +103,7 @@ function RootPasswordForm({
     >
       <Stack gap="lg" maw={WIDTHS.column}>
         {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
               <TextInput
@@ -117,6 +117,7 @@ function RootPasswordForm({
               />
               <PasswordBox
                 label={t('person.passwordNew')}
+                required
                 description={t('person.passwordHint')}
                 autoComplete="new-password"
                 value={typed.first}
@@ -124,6 +125,7 @@ function RootPasswordForm({
               />
               <PasswordBox
                 label={t('person.passwordAgain')}
+                required
                 autoComplete="new-password"
                 value={typed.again}
                 onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}

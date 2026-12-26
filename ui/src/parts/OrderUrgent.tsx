@@ -8,7 +8,7 @@ import { StepSays } from './StepSays';
 
 /**
  * The press that marks an order urgent ("Gấp") or takes the mark off, for whoever may edit orders, on any order not
- * finished (a draft too). Not offered while a draft's form holds changes not saved (`typed`): its write would move
+ * finished (a draft too). Drawn disabled while a draft's form holds changes not saved (`typed`): its write would move
  * the version under the form. `act` is the press, for the "⋯" menu on a phone and the status row from 768; `says` is
  * what the last press left (a failure, a refusal, a newer order), drawn once under the head.
  */
@@ -23,9 +23,9 @@ export function useUrgent(
   const save = useSave<OrderDoc>(page);
   const on = doc?.record.urgent === true;
   const press =
-    doc && can(page.user, 'orders.canEdit') && !typed && orderOpen(doc.record)
+    doc && can(page.user, 'orders.canEdit') && orderOpen(doc.record)
       ? () => {
-          if (save.busy) return;
+          if (save.busy || typed) return;
           void save
             .run(() => page.api.markOrderUrgent(doc.record.id, { version: doc.v, urgent: !on }))
             .then((done) => done && onDone(done.doc));
@@ -36,6 +36,7 @@ export function useUrgent(
       word: t(on ? 'orders.urgentOff' : 'orders.urgentOn'),
       icon: on ? <IconFlameOff size={ICON_SIZES.button} /> : <IconFlame size={ICON_SIZES.button} />,
       onPress: press,
+      disabled: typed,
     },
     says: (
       <StepSays

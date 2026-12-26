@@ -1,5 +1,5 @@
 import { can, type OrderDoc, type SavedOrder, returnableOf } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -15,8 +15,38 @@ import { StepSays } from './StepSays';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor } from './personPaths';
 
+/** The goods the customer brought back, a line each: drawn in the order's information, in a closed fold of its own. */
+export function ReturnedLines({ page, order }: { page: PageProps; order: OrderDoc['record'] }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  return (
+    <Stack gap={2}>
+      {(order.returns ?? [])
+        .flatMap(({ lines }) => lines)
+        .map(({ productId, quantity, good }, at) => {
+          const line = order.lines.find((one) => one.productId === productId)!;
+          return (
+            <Text key={`${productId}:${at}`} {...TYPE.caption}>
+              <NamedIn
+                quiet
+                sentence={t('orders.returned', {
+                  quantity: numberOf(quantity, language),
+                  unit: line.unit,
+                  name: NAME_MARK,
+                  good: numberOf(good, language),
+                })}
+                name={line.name}
+                to={productPathFor(page.user, productId)}
+              />
+            </Text>
+          );
+        })}
+    </Stack>
+  );
+}
+
 /**
- * A fulfilled order's customer returns: the lines the customer brought back before, said once each, and for whoever may
+ * A fulfilled order's customer returns: for whoever may
  * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
  * how much came back and how much of it is still good; the good part goes back on the shelf of a product whose stock is
  * kept. No money moves. The order stays fulfilled. The return's id is made here and stays while what is typed does, so a
@@ -62,31 +92,8 @@ export function CustomerReturn({
         setDone(true);
         onDone(saved.doc);
       });
-  const returns = (order.returns ?? []).flatMap(({ lines }) => lines);
   return (
     <>
-      {returns.length > 0 && (
-        <Stack gap={2}>
-          {returns.map(({ productId, quantity, good }, at) => {
-            const line = order.lines.find((one) => one.productId === productId)!;
-            return (
-              <Text key={`${productId}:${at}`} {...TYPE.caption}>
-                <NamedIn
-                  quiet
-                  sentence={t('orders.returned', {
-                    quantity: numberOf(quantity, language),
-                    unit: line.unit,
-                    name: NAME_MARK,
-                    good: numberOf(good, language),
-                  })}
-                  name={line.name}
-                  to={productPathFor(page.user, productId)}
-                />
-              </Text>
-            );
-          })}
-        </Stack>
-      )}
       {done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>}
       {mayReturn && (
         <ActionButton
@@ -105,7 +112,10 @@ export function CustomerReturn({
           opened
           onClose={() => setOpen(false)}
           title={t('orders.customerReturn')}
-          subject={order.number}
+          subject={t('orders.sendSubject', {
+            number: order.number,
+            name: order.customer.name,
+          })}
           acts={{
             main: {
               label: t('orders.customerReturn'),
@@ -113,35 +123,43 @@ export function CustomerReturn({
               disabled: !boxes.ready,
               busy: save.busy,
             },
+            others: [{ label: t('parts.cancel'), onClick: () => setOpen(false) }],
           }}
         >
           <Stack gap="sm">
             {boxes.boxes.map((box) => (
-              <Stack key={box.productId} gap="xs">
-                <TextInput
-                  label={`${t('orders.returnQuantity')} · ${box.name}`}
-                  description={t('orders.returnLeft', {
+              <Stack key={box.productId} gap={4}>
+                <Text {...TYPE.bodyStrong}>{box.name}</Text>
+                <Text {...TYPE.caption}>
+                  {t('orders.returnLeft', {
                     quantity: plainNumberOf(box.left, language),
                     unit: box.unit,
                   })}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={box.quantity}
-                  rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
-                  rightSectionWidth={64}
-                  error={box.badQuantity ? t('orders.quantityBad') : undefined}
-                  onChange={(event) => type(box.productId, 'quantity', event.currentTarget.value)}
-                />
-                <TextInput
-                  label={`${t('orders.returnGood')} · ${box.name}`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={box.good}
-                  rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
-                  rightSectionWidth={64}
-                  error={box.badGood ? t('orders.quantityBad') : undefined}
-                  onChange={(event) => type(box.productId, 'good', event.currentTarget.value)}
-                />
+                </Text>
+                <Group gap="xs" grow wrap="nowrap" align="flex-start">
+                  <TextInput
+                    label={t('orders.returnQuantity')}
+                    aria-label={`${t('orders.returnQuantity')} · ${box.name}`}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={box.quantity}
+                    rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
+                    rightSectionWidth={64}
+                    error={box.badQuantity ? t('orders.quantityBad') : undefined}
+                    onChange={(event) => type(box.productId, 'quantity', event.currentTarget.value)}
+                  />
+                  <TextInput
+                    label={t('orders.returnGood')}
+                    aria-label={`${t('orders.returnGood')} · ${box.name}`}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={box.good}
+                    rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
+                    rightSectionWidth={64}
+                    error={box.badGood ? t('orders.quantityBad') : undefined}
+                    onChange={(event) => type(box.productId, 'good', event.currentTarget.value)}
+                  />
+                </Group>
               </Stack>
             ))}
             <StepSays

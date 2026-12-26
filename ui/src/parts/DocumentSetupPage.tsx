@@ -8,6 +8,7 @@ import { type PageProps, useLoad } from '../page';
 import { useSave } from '../useSave';
 import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
+import { OneSaveBar } from './OneSaveBar';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
 import { ReasonSettings } from './ReasonSettings';
 import { companyCalls } from './SavedSettings';
@@ -62,7 +63,7 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
             saving={write.busy}
             outcome={outcome}
             taken={taken}
-            onSave={(setup) => void save(setup, doc.version)}
+            onSave={(setup) => save(setup, doc.version)}
             onRefused={setSaid}
             onReload={() => {
               write.clear();
@@ -101,21 +102,25 @@ const ownFields = (kind: DocumentSetupKind, tick: 'onNote' | 'none', page: PageP
   />
 );
 
-/** The root's Settings > Orders. */
+/** The root's Settings > Orders: every section under the page's one save bar. */
 export const OrderSettings = (page: PageProps) => (
-  <Stack gap="lg" className={classes.sections}>
-    <DocumentSetupPage kind="orders" {...page} />
-    {ownFields('orders', 'onNote', page)}
-    {ownReasons('cancelReasons', page)}
-  </Stack>
+  <OneSaveBar>
+    <Stack gap="lg" className={classes.sections}>
+      <DocumentSetupPage kind="orders" {...page} />
+      {ownFields('orders', 'onNote', page)}
+      {ownReasons('cancelReasons', page)}
+    </Stack>
+  </OneSaveBar>
 );
 /** The root's Settings > Delivery requests. */
 export const DeliverySettings = (page: PageProps) => (
-  <Stack gap="lg" className={classes.sections}>
-    <DocumentSetupPage kind="deliveries" {...page} />
-    {ownFields('deliveries', 'none', page)}
-    {ownReasons('failReasons', page)}
-    {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
-    {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}
-  </Stack>
+  <OneSaveBar>
+    <Stack gap="lg" className={classes.sections}>
+      <DocumentSetupPage kind="deliveries" {...page} />
+      {ownFields('deliveries', 'none', page)}
+      {ownReasons('failReasons', page)}
+      {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
+      {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}
+    </Stack>
+  </OneSaveBar>
 );

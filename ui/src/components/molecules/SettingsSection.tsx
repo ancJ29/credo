@@ -7,7 +7,7 @@ import { Fold } from '../atoms/Fold';
 import classes from './SettingsSection.module.css';
 
 /** How a section folds on a phone: the grey line of what it holds, and whether it is opened. */
-type Folded = { line: string; opens?: boolean };
+type Folded = { line?: string | undefined; opens?: boolean };
 
 /** See its gallery entry. */
 export function SettingsSection({
@@ -44,6 +44,8 @@ export function SettingsSection({
       className={classes.section}
       data-split={split ? 'true' : undefined}
       data-wide={split && wide ? 'true' : undefined}
+      // With no head there is no column to leave for one: the body starts under the page's title.
+      data-headless={title === undefined && !line ? 'true' : undefined}
     >
       <div className={classes.sectionHead}>
         {title !== undefined && (

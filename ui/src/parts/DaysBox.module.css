@@ -13,9 +13,17 @@
   border: 0;
 }
 
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
 .preset {
   display: inline-flex;
   align-items: center;
   min-height: var(--credo-press);
+  padding-inline: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-md);
   border: var(--credo-px-1) solid var(--credo-border-strong);
 }

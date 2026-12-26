@@ -16,7 +16,6 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
 import type { RowAct, RowTake } from '../components/molecules/MoveRow';
-import { BottomBar } from '../components/organisms/BottomBar';
 import { Dialog } from '../components/organisms/Dialog';
 import { Loaded } from '../frame/Loaded';
 import {
@@ -28,11 +27,11 @@ import {
   usePressIcons,
 } from '../flow';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { flowIconNode, ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
+import { ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { type useOutside } from './OrderOutside';
-import { IconSend } from '@tabler/icons-react';
+import { IconArrowBackUp, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
@@ -183,13 +182,12 @@ export function useReopenAct(
 ): { word: string; icon: ReactNode } | undefined {
   const { t } = useTranslation();
   const actOf = usePressActs(page);
-  const iconOf = usePressIcons(page);
   const presses = usePresses(page);
   if (doc === null || !presses.may({ press: 'reopen' }) || !mayReopen(doc.record)) return undefined;
   return {
     word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
-    // The reopen brings an order to `draft`, a stage's own status: `statusIcon` always has an icon for it (`STAGE_LOOKS`).
-    icon: flowIconNode(iconOf('order', 'reopen')!, ICON_SIZES.button),
+    // A way back wears the arrow back, never the draft's pencil: the pencil is "Sửa đơn".
+    icon: <IconArrowBackUp size={ICON_SIZES.button} />,
   };
 }
 
@@ -204,9 +202,9 @@ export function OrderStatusRow({
   choice,
   unsaved,
   urgent,
+  says,
   outside,
   back,
-  plain = false,
   filled,
   part = 'row',
   asking,
@@ -218,14 +216,14 @@ export function OrderStatusRow({
   doc: OrderDoc;
   steps: Steps;
   choice: SendChoice;
-  /** The page draws another filled button (an open correction): the confirm and the give are plain beside it. */
-  plain?: boolean;
   /** The page draws no other main act: the company's next move is the row's filled button. */
   filled: boolean;
   /** The page holds changes not saved yet: a confirm would send the version read. */
   unsaved: boolean;
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
+  /** What a press of the page's that is not the row's own was left with (the urgent mark's): said where the row says its own. */
+  says?: ReactNode;
   /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
   outside?: ReturnType<typeof useOutside>;
   /** The step back of the "⋯" menu (`useBackAct`): the row waits while it runs and says what it was refused with. */
@@ -257,7 +255,7 @@ export function OrderStatusRow({
     undefined;
   // while it is another's turn, every press of the row is a second act: none is filled
   const turn = presses.turnOf(order);
-  const giveMain = turn === null && !plain && (confirming || (filled && !hasNext));
+  const giveMain = turn === null && (confirming || (filled && !hasNext));
   // an order never given is given as a first send reads: "Giao đơn này"
   const first = neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
@@ -308,7 +306,7 @@ export function OrderStatusRow({
       word: outside.done.word,
       colour: colourOf('order', 'fulfil'),
       icon: iconOf('order', 'fulfil'),
-      main: turn === null && !plain && filled && !hasNext,
+      main: turn === null && filled && !hasNext,
       onPress: outside.done.onPress,
     });
   }
@@ -331,24 +329,22 @@ export function OrderStatusRow({
         }
       : undefined;
   const closeAsk = () => onAsk(null);
+  // the record a window of this row asks about
+  const named = t('orders.sendSubject', { number: order.number, name: order.customer.name });
   // the confirm made at once says what it left under the row, else the reopen's outcome; the give's dialog says its own, and the cancel's outcome is said under the cancel
   const said = confirming ? steps.sending : steps.reopening;
   const cancelling = take !== undefined && (
     <CancelAsk
       asking={asking === 'cancel'}
       title={takeWord}
+      subject={named}
       text={
         takeRest
           ? t('orders.cancelRestText')
           : t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')
       }
-      confirm={
-        takeRest
-          ? t('orders.cancelRest')
-          : cancelAct === undefined
-            ? t('orders.cancelOrderConfirm', { number: order.number })
-            : t('orders.actOn', { act: cancelAct, number: order.number })
-      }
+      // the last press is the act alone
+      confirm={takeWord}
       busy={steps.cancelling.busy}
       reasons={takeRest ? undefined : orderReasons(t, page.cancelReasons)}
       onCancel={cancel(doc)}
@@ -358,7 +354,7 @@ export function OrderStatusRow({
   if (part === 'cancel') {
     if (take === undefined) return null;
     return (
-      <Stack gap={8} align={phone ? 'stretch' : 'flex-start'}>
+      <Stack gap={8} mt="md" align={phone ? 'stretch' : 'flex-start'}>
         <ActionButton
           meaning="other"
           wide={phone}
@@ -400,6 +396,7 @@ export function OrderStatusRow({
             />
             {outside?.says}
             {back?.says}
+            {says}
           </>
         }
         onDone={onDone}
@@ -438,9 +435,16 @@ export function OrderStatusRow({
           calm
           asking={asking === 'reopen'}
           title={reopenWord}
+          subject={named}
           text={t(order.request ? 'orders.reopenSentText' : 'orders.reopenText', {
             number: order.request?.number,
           })}
+          // the server drops the carrier and its code with the way back to draft
+          more={
+            order.outside?.how === 'carrier'
+              ? t('orders.reopenCarrierText', { carrier: order.outside.carrier })
+              : undefined
+          }
           confirm={reopenWord}
           keep={t('orders.keepAsIs')}
           busy={steps.reopening.busy}
@@ -506,15 +510,6 @@ function SendDialog({
       onClose={onClose}
       title={title}
       subject={subject}
-      bar={{
-        back: t('orders.sendBack'),
-        draw: (back, main) => (
-          <BottomBar>
-            {back}
-            {main}
-          </BottomBar>
-        ),
-      }}
       mainFirst={mainFirst === true}
       quiet={touch}
       hold={choice.adding !== null}
@@ -533,6 +528,7 @@ function SendDialog({
                 disabled: !ready,
                 busy,
               },
+              others: [{ label: t('parts.cancel'), onClick: onClose }],
             }
           : undefined
       }

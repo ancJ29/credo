@@ -87,7 +87,10 @@ export function OrderSheet({
   ) : (
     [
       noRequestOf(t, order),
-      ...(order.deliverOn !== undefined && !hasParts(order) && order.state !== 'fulfilled'
+      ...(order.deliverOn !== undefined &&
+      !hasParts(order) &&
+      order.state !== 'fulfilled' &&
+      order.state !== 'cancelled'
         ? [`${t('orders.deliverOn')}: ${shownDay(order.deliverOn, language)}`]
         : []),
     ].join(' · ')
@@ -125,6 +128,15 @@ export function OrderSheet({
           : []
       }
       sections={[
+        // why a cancelled order was cancelled comes first, as its page's box does
+        ...(order.state === 'cancelled' && order.cancelReason !== undefined
+          ? [
+              {
+                title: word ?? t('orders.state.cancelled'),
+                body: t('orders.boxCancelled', { reason: order.cancelReason }),
+              },
+            ]
+          : []),
         {
           title: t('orders.customer'),
           fields: [
@@ -153,7 +165,13 @@ export function OrderSheet({
             />
           ),
         },
-        { title: t('orders.sentTitle'), body: said, words: linked },
+        // a cancelled order that was never sent has no delivery to speak of
+        ...(order.state === 'cancelled' &&
+        request === null &&
+        order.outside === undefined &&
+        !hasParts(order)
+          ? []
+          : [{ title: t('orders.sentTitle'), body: said, words: linked }]),
       ]}
       foot={{ main: { label: t('parts.openPage'), onClick: () => onAct('open') } }}
     />

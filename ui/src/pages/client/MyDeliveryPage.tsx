@@ -31,14 +31,14 @@ import { Text } from '@mantine/core';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { dayOf, minuteOf, shortDay, timeOn, shownDay } from '../../day';
+import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
 import { ProofList } from '../../parts/ProofPhotos';
-import { CustomerCard, NoteHead, StatusBox } from '../../parts/DeliveryNote';
+import { CustomerCard, deliveredWords, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
 import { type PageProps, useLoad } from '../../page';
@@ -151,6 +151,23 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // The photos held are sent by the report while it waits, and by their own press after.
   const held = request !== undefined && request.state !== 'waiting' && photos.length > 0;
   const more = delivered && !closed && kept.status === 'ready' && keptCount < PROOF_MAX;
+  // why the last send of the photos or of the report did not go through, in its own words
+  const failedWhy =
+    outcome === null || closed
+      ? undefined
+      : detail === DAY_CLOSED
+        ? t('myDeliveries.dayClosed')
+        : detail === PHOTOS_FULL
+          ? t('myDeliveries.photoFull', { max: PROOF_MAX })
+          : // the network is named only where no answer came
+            t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain');
+  // Photos still here after a send that failed, or on a note that no longer waits, stay in view over the foot.
+  const unsent =
+    photos.length > 0 && (held || outcome !== null) ? (
+      <FormMessage kind="error" title={t('myDeliveries.notSent', { count: photos.length })}>
+        {closed ? t('myDeliveries.photoClosed') : (failedWhy ?? '')}
+      </FormMessage>
+    ) : null;
 
   /** The delivery could not be made: the photos held go first, then it is cancelled with the reason, its order freed for the office to give again. */
   async function fail(version: string, reason: string) {
@@ -185,6 +202,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     note.state === 'cancelled'
       ? t('orders.noteOfDay', { day: shownDay(note.day, language) })
       : undefined;
+  // A delivered note says when, and who marked it, in place of its planned day, as the office's page does.
+  const deliveredLine = request && deliveredWords(t, request, language, page.user);
+  const dayLine = (note: DeliveryRequest) =>
+    deliveredLine ? undefined : (dayOfCancelled(note) ?? dayWords(note.day));
   // The list as the driver left it, every way back to it.
   const list = myDeliveriesBack(page.lists);
   const back = (
@@ -239,7 +260,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           title={t('orders.requestTitle', { number: request.number })}
           back={{ href: list, children: t('myDeliveries.back') }}
           card={{
-            words: dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) }),
+            words: deliveredLine
+              ? t('orders.deliveredAt', {
+                  time: minuteOf(request.deliveredAt!, language),
+                  day: dayOf(request.deliveredAt!, language),
+                })
+              : (dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) })),
             parent: t('nav.myDeliveries'),
           }}
           head={
@@ -247,7 +273,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               <NoteHead
                 request={request}
                 today={today}
-                dayWords={dayOfCancelled(request) ?? dayWords(request.day)}
+                dayWords={dayLine(request)}
+                delivered={deliveredLine}
                 badge={
                   <StatusBadge
                     status={request.state}
@@ -275,26 +302,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 icon={words.iconOf('request', request)}
                 title={t('orders.cancelledWhy', { reason: request.cancelReason })}
                 role="alert"
-              />
-            )}
-            {request.state === 'delivered' && (
-              <StatusBox
-                state="delivered"
-                colour={words.colourOf('request', request)}
-                icon={words.iconOf('request', request)}
-                title={
-                  request.deliveredAt === undefined
-                    ? t('orders.state.delivered')
-                    : request.markedBy
-                      ? t('orders.markedDelivered', {
-                          name: request.markedBy.name,
-                          time: minuteOf(request.deliveredAt, language),
-                          day: dayOf(request.deliveredAt, language),
-                        })
-                      : t('myDeliveries.doneAt', {
-                          time: timeOn(request.deliveredAt, request.day, language),
-                        })
-                }
               />
             )}
             {request.state !== 'waiting' && kept.status !== 'loading' && (
@@ -340,11 +347,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   )}
                   thumb={(n) => t('myDeliveries.photoThumb', { n })}
                   remove={t('myDeliveries.removePhoto')}
-                  caption={
-                    held
-                      ? t('myDeliveries.notSent', { count: photos.length })
-                      : t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })
-                  }
+                  caption={t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })}
                 />
               )}
               {movedTo !== null && (
@@ -355,17 +358,11 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   })}
                 </FormMessage>
               )}
-              {closed && photos.length > 0 ? (
-                <FormMessage kind="error">{t('myDeliveries.photoClosed')}</FormMessage>
-              ) : (
-                outcome !== null &&
-                !closed &&
-                (detail === DAY_CLOSED ? (
-                  <FormMessage kind="error">{t('myDeliveries.dayClosed')}</FormMessage>
-                ) : detail === PHOTOS_FULL ? (
-                  <FormMessage kind="error">
-                    {t('myDeliveries.photoFull', { max: PROOF_MAX })}
-                  </FormMessage>
+              {/* with photos held, the foot says it */}
+              {photos.length === 0 &&
+                failedWhy !== undefined &&
+                (detail === DAY_CLOSED || detail === PHOTOS_FULL ? (
+                  <FormMessage kind="error">{failedWhy}</FormMessage>
                 ) : (
                   <StatusBox
                     state="cancelled"
@@ -373,12 +370,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     icon={undefined}
                     glyph={<IconAlertTriangle size={ICON_SIZES.button} aria-hidden />}
                     title={t('myDeliveries.unsent')}
-                    // the network is named only where no answer came
-                    line={t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain')}
+                    line={failedWhy}
                     role="alert"
                   />
-                ))
-              )}
+                ))}
             </>
             <FilledCustomer page={page} customer={request.customer}>
               {(customer) => (
@@ -483,13 +478,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               />
             )}
           </div>
-          <BottomBar column={WIDTHS.table}>
+          <BottomBar column={WIDTHS.table} note={unsent}>
             {held && !closed ? (
               <>
                 {back}
                 <BarPress
                   tone="main"
-                  icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
+                  icon={<IconRefresh size={ICON_SIZES.bar} aria-hidden />}
                   disabled={busy}
                   onClick={() => void attach()}
                 >

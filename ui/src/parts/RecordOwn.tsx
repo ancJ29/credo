@@ -1,5 +1,5 @@
 import { type CustomField, extraIsValid, type Language } from '@credo/shared';
-import { SimpleGrid, Stack, Text } from '@mantine/core';
+import { Box, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -7,6 +7,7 @@ import { Fold } from '../components/atoms/Fold';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
+import { SectionCard } from '../components/organisms/SectionCard';
 import { PHONE_QUERY, TYPE, WEIGHTS } from '../design-system/tokens';
 import { mergeExtra, ownStored, ownTextsOf, type OwnTexts, refusedFields } from '../ownTexts';
 import { ownValueShown } from '../ownValue';
@@ -157,7 +158,8 @@ function OwnRows({
       </ActionButton>
     </div>
   );
-  if (held.length === 0) return press || null;
+  // On a page that is folds the bare press keeps its room from the fold lines round it.
+  if (held.length === 0) return press && folded ? <Box py="sm">{press}</Box> : press || null;
   const rows = (
     <Stack gap="sm">
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
@@ -173,6 +175,13 @@ function OwnRows({
       {press}
     </Stack>
   );
+  // On a page that is folds, a few values held stand open from 768, as that page's other sections do.
+  if (folded && !phone && held.length <= OPEN_FIELDS)
+    return (
+      <SectionCard plain title={t('own.title')}>
+        {rows}
+      </SectionCard>
+    );
   if (!folded && all <= OPEN_FIELDS) {
     return titled ? (
       <Stack gap="xs">

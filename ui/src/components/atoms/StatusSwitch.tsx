@@ -17,7 +17,8 @@ export function StatusSwitch({
       checked={on}
       onChange={onPress}
       aria-label={t('staff.switchFor', { name })}
-      label={t(on ? 'staff.chipActive' : 'staff.chipInactive')}
+      // Working is the normal state and is not said; the locked one is.
+      label={on ? undefined : t('staff.chipInactive')}
       styles={{ label: { whiteSpace: 'nowrap' } }}
     />
   );

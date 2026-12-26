@@ -163,8 +163,7 @@ function OutsideDialog({
     <Dialog
       opened
       onClose={onClose}
-      title={t('orders.outsideTitle', { number: doc.record.number })}
-      whole={doc.record.number}
+      title={t('orders.outside')}
       subject={t('orders.sendSubject', {
         number: doc.record.number,
         name: doc.record.customer.name,
@@ -177,7 +176,7 @@ function OutsideDialog({
           disabled: !ready,
           busy,
         },
-        others: [{ label: t('orders.keepAsIs'), onClick: onClose }],
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
       }}
     >
       <Stack gap="sm">
@@ -234,6 +233,8 @@ export function useOutside(
   const finishing = useSave<OrderDoc>(presses.page);
   const mender = useSave<OrderDoc>(presses.page);
   const [asking, setAsking] = useState(false);
+  /** Whether the last finishing press was for a carrier's order: its failure is said of that, the driver's of the step. */
+  const [carried, setCarried] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [mending, setMending] = useState<Mending | null>(null);
   const actOf = usePressActs(page);
@@ -339,11 +340,13 @@ export function useOutside(
                 colour: colourOf('order', 'fulfil'),
                 busy: finishing.busy,
                 // the window closes on any answer: a refusal is said under the head
-                onClick: () =>
+                onClick: () => {
+                  setCarried(Boolean(awaiting));
                   void finishing.run(finish.run).then((done) => {
                     setConfirming(false);
                     if (done) onDone(done.doc);
-                  }),
+                  });
+                },
               },
               others: [{ label: t('parts.cancel'), onClick: () => setConfirming(false) }],
             }}
@@ -402,7 +405,7 @@ export function useOutside(
       <>
         <StepSays
           save={finishing}
-          failed={t('orders.outsideFailed')}
+          failed={t(carried ? 'orders.outsideFailed' : 'orders.stepFailed')}
           forbidden={forbidden}
           onTheirs={onTheirs}
         />

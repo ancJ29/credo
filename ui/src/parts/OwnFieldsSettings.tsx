@@ -1,9 +1,8 @@
 import { type ListSetupDoc, type SaveListSetupRequest, type TenantConfig } from '@credo/shared';
 import { Stack } from '@mantine/core';
-import { type SubmitEvent, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SaveListSetupResult } from '../api';
-import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
@@ -11,7 +10,8 @@ import { Loaded } from '../frame/Loaded';
 import { useLoad } from '../page';
 import { sameWhateverTheKeyOrder } from '../rightsParent';
 import { useSave } from '../useSave';
-import { OwnFieldsEditor, ownDraftsOf, ownFaultOf, ownFieldsFrom } from './OwnFieldsEditor';
+import { useSavePart } from './OneSaveBar';
+import { OwnFieldsEditor, ownDraftsOf, ownFieldsFrom, ownSaidByBoxes } from './OwnFieldsEditor';
 
 type FormProps = {
   /** An order's rows hold the tick "on the note"; a delivery note's hold none. */
@@ -19,11 +19,11 @@ type FormProps = {
   setup: ListSetupDoc['setup'];
   saving: boolean;
   outcome: RecordOutcome;
-  onSave: (setup: SaveListSetupRequest['setup']) => void;
+  onSave: (setup: SaveListSetupRequest['setup']) => Promise<void>;
   onReload: () => void;
 };
 
-/** The section's form: the rows, saved by its own press once something changed. */
+/** The section's form: the rows, saved by the page's bar once something changed. */
 function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as TenantConfig['defaultLanguage'];
@@ -39,12 +39,20 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
   const [refused, setRefused] = useState(false);
   const changed = !sameWhateverTheKeyOrder(own, first);
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const kept = ownFieldsFrom(own);
-    setRefused(!kept.success);
-    if (kept.success) onSave({ customFields: kept.data });
-  };
+  const submit = useSavePart({
+    changed,
+    busy: saving,
+    save: () => {
+      const kept = ownFieldsFrom(own);
+      setRefused(!kept.success);
+      return kept.success ? onSave({ customFields: kept.data }) : undefined;
+    },
+    undo: () => {
+      setOwn(first);
+      setOpen(null);
+      setRefused(false);
+    },
+  });
 
   return (
     <form onSubmit={submit} noValidate>
@@ -70,24 +78,20 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
             }}
             onReload={onReload}
           />
-          {refused && (
-            <FormMessage kind="error">{t(ownFaultOf(own) ?? 'setup.ownInvalid')}</FormMessage>
+          {refused && !ownSaidByBoxes(own) && (
+            <FormMessage reveal kind="error">
+              {t('setup.ownInvalid')}
+            </FormMessage>
           )}
           <OwnFieldsEditor
             fields={own}
+            refused={refused}
             tick={tick}
             onChange={setOwn}
             nextKey={nextKey}
             open={open}
             onOpen={setOpen}
           />
-          {changed && (
-            <div>
-              <ActionButton meaning="main" submit busy={saving}>
-                {t('parts.save')}
-              </ActionButton>
-            </div>
-          )}
         </Stack>
       </SettingsSection>
     </form>
@@ -135,7 +139,7 @@ export function OwnFieldsSettings({
           setup={doc.setup}
           saving={write.busy}
           outcome={outcome}
-          onSave={(setup) => void send(setup, doc.version)}
+          onSave={(setup) => send(setup, doc.version)}
           onReload={() => {
             write.clear();
             setSaved(false);

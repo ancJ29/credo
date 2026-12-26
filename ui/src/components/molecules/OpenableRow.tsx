@@ -56,7 +56,7 @@ export function OpenableRow({
         wrap="nowrap"
         gap={SPACING.sm}
         className={classes.head}
-        data-tick={tick ? 'true' : undefined}
+        data-tick={tick || mark ? 'true' : undefined}
         onClick={onToggle}
       >
         <Group gap={SPACING.sm} wrap="nowrap" className={classes.side} style={{ minWidth: 0 }}>

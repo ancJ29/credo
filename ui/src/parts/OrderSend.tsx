@@ -12,6 +12,7 @@ import {
   SEND_BEHIND_DAYS,
   sendableOn,
 } from '@credo/shared';
+import { QuantitySays } from './QuantityBox';
 import { Box, Group, Input, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconCalendar, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
@@ -279,7 +280,7 @@ function PlaceBoxes({
   const boxes = (
     <Stack gap="sm" w="100%">
       <TextInput
-        label={t('orders.placeText')}
+        aria-label={t('orders.placeText')}
         placeholder={t('orders.placeTyped')}
         autoComplete="off"
         maxLength={ADDRESS_MAX}
@@ -546,7 +547,7 @@ export function SendForm({
                   {line.unit}
                 </Text>
               </Group>
-              {line.bad && <FormMessage kind="error">{t('orders.quantityBad')}</FormMessage>}
+              {line.bad && <QuantitySays />}
             </Stack>
           ))}
         </Stack>

@@ -16,6 +16,7 @@ export function RowList({
   onAdd?: () => void;
   empty: string;
 }) {
+  const adds = addLabel !== undefined && onAdd !== undefined;
   return (
     <Stack gap={SPACING.sm}>
       {rows.length === 0 ? (
@@ -26,12 +27,13 @@ export function RowList({
           {rows.map((row, at) => (
             <div key={at}>
               {row}
-              <Divider />
+              {/* With no add under it the list ends its section: the next section's hairline is the line. */}
+              {(at < rows.length - 1 || adds) && <Divider />}
             </div>
           ))}
         </div>
       )}
-      {addLabel !== undefined && onAdd !== undefined && (
+      {adds && (
         <ActionButton meaning="quiet" icon={<IconPlus size={ICON_SIZES.button} />} onClick={onAdd}>
           {addLabel}
         </ActionButton>

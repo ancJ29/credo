@@ -1,4 +1,5 @@
-import { Text } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { Box, Stack, Text } from '@mantine/core';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
@@ -15,6 +16,8 @@ export function RecordLines({
   prices = true,
   totalShown = true,
   unitUnder = false,
+  underLine = false,
+  more,
 }: {
   headings: Headings;
   lines: RecordLine[];
@@ -23,11 +26,15 @@ export function RecordLines({
   prices?: boolean;
   totalShown?: boolean;
   unitUnder?: boolean;
+  /** The phone's list stands under a line already (a tab's), so it draws none of its own above its first row. */
+  underLine?: boolean;
+  /** The press that draws the next lines of a long record, under the rows and over the total. */
+  more?: ReactNode;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const acting = lines.some((line) => line.act);
   if (!phone && !rows) {
-    return (
+    const table = (
       <DataTable
         columns={[
           { heading: headings.product },
@@ -84,9 +91,21 @@ export function RecordLines({
         least={unitUnder ? 0 : undefined}
       />
     );
+    return more ? (
+      <Stack gap="xs" align="flex-start">
+        <Box w="100%">{table}</Box>
+        {more}
+      </Stack>
+    ) : (
+      table
+    );
   }
   return (
-    <ul className={classes.list} style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}>
+    <ul
+      className={classes.list}
+      data-under={underLine || undefined}
+      style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}
+    >
       {lines.map(({ key, name, to, each, sum, note, act }) => (
         <li key={key} className={classes.row}>
           <div className={classes.name}>
@@ -106,6 +125,7 @@ export function RecordLines({
           </div>
         </li>
       ))}
+      {more && <li className={classes.row}>{more}</li>}
       {totalShown && (
         <li className={classes.row}>
           <Text {...TYPE.bodyStrong}>{total.label}</Text>

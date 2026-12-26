@@ -1315,7 +1315,6 @@ function RecordPage({ state }: { state: RecordState }) {
   const dangerRows = [
     {
       title: t('person.delete'),
-      line: t('person.deleteLine'),
       icon: <IconTrash size={ICON_SIZES.field} />,
       onAct: NOTHING,
     },

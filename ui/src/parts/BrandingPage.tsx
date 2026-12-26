@@ -148,7 +148,8 @@ export function BrandingPage({
               title={t('settings.pictures')}
               split
               fold={{
-                line: t('settings.foldPictures', { count: held }),
+                // no line where there is no picture to count
+                line: held === 0 ? undefined : t('settings.foldPictures', { count: held }),
                 opens:
                   lettersRefused || PICTURE_KINDS.some((kind) => messageOf(kind) !== undefined),
               }}
@@ -220,6 +221,7 @@ export function BrandingPage({
                           opened={making}
                           onClose={closeMaker}
                           name={draft.name}
+                          letters={draft.markLetters}
                           brand={brand}
                           whiteHeader={draft.whiteHeader}
                           replaces={!noPicture}

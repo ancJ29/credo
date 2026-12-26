@@ -112,17 +112,31 @@ export function RecordList({
   // Each record's name has an id, and its acts are described by it: the same words ("Approve") in every row say whose row they are to a reader of the screen.
   const base = useId();
   const nameId = (key: string) => `${base}-${key.replace(/\W/g, '_')}`;
-  // A record with no act in the menu has no "⋯": the name alone opens it.
-  const menuFor = (item: RecordItem, standing: number) =>
-    menuOf(item, standing).length > 0 && (
+  // A record with no act in the menu has no "⋯": the name alone opens it. One act is its own button.
+  const menuFor = (item: RecordItem, standing: number) => {
+    const acts = menuOf(item, standing);
+    const [only] = acts;
+    if (!only) return false;
+    if (acts.length === 1 && only.icon)
+      return (
+        <IconAction
+          label={only.label}
+          icon={only.icon}
+          danger={only.danger}
+          onClick={only.onClick}
+          describedBy={nameId(item.key)}
+        />
+      );
+    return (
       <ActionMenu
         describedBy={nameId(item.key)}
         label={words.menu}
-        acts={menuOf(item, standing)}
+        acts={acts}
         opened={menuOpen === item.key}
         onChange={(opened) => setMenuOpen(opened ? item.key : null)}
       />
     );
+  };
   // The name starts at the left and stays whole; its tags follow it and wrap under it where there is no room.
   const name = ({ key, onOpen, to, title, tags }: RecordItem) => (
     <Group id={nameId(key)} gap={4} wrap="wrap" justify="flex-start" align="center">

@@ -36,6 +36,8 @@ export function BrandBand({
       size="md"
       lh="md"
       fw={WEIGHTS.title}
+      // A name that wraps stays centred, as everything on a door's card is.
+      ta="center"
       data-changed={changed?.name ? 'true' : undefined}
       style={changed?.name ? OUTLINE : undefined}
     >
@@ -58,6 +60,7 @@ export function BrandBand({
           {title}
           <Text
             {...TYPE.caption}
+            ta="center"
             data-changed={changed?.description ? 'true' : undefined}
             style={changed?.description ? OUTLINE : undefined}
           >

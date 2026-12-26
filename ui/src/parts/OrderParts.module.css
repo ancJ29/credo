@@ -5,6 +5,7 @@
 }
 
 .pin {
+  flex: none;
   margin-top: var(--credo-px-3);
 }
 

@@ -42,7 +42,7 @@ import { NumberingFields, numberingTyped } from '../components/molecules/Numberi
 import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
 import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
-import { OwnFieldsEditor, ownFaultOf } from './OwnFieldsEditor';
+import { OwnFieldsEditor, ownSaidByBoxes } from './OwnFieldsEditor';
 
 /** A unit being edited: `id` is absent until the BFF mints it, `key` tells the rows apart. */
 type Draft = {
@@ -210,12 +210,15 @@ function UnitList({
               name={draft.name || title}
               disabled={countOf === null || working > 0}
               plain={draft.id === undefined}
+              unsaved={draft.id === undefined}
               label={`${t('setup.remove')} ${draft.name}`}
               onDelete={() => onChange(drafts.filter((other) => other.key !== draft.key))}
             />
             {working > 0 && (
               <Text {...TYPE.caption} style={{ flex: 1, minWidth: WIDTHS.reason }}>
-                {t('setup.stillPeople', { count: working })}
+                {t(kind === 'departments' ? 'setup.stillInDepartment' : 'setup.stillInPosition', {
+                  count: working,
+                })}
               </Text>
             )}
           </Group>
@@ -232,7 +235,7 @@ function UnitList({
         onChange([...drafts, { key, name: '', permissions: {}, extra: {} }]);
         onOpen(`${kind}:${key}`);
       }}
-      empty={t('setup.none')}
+      empty={t(kind === 'departments' ? 'setup.emptyDepartments' : 'setup.emptyPositions')}
     />
   );
 }
@@ -376,18 +379,17 @@ export function StaffForm({
           }}
           onReload={onReload}
         />
-        {outcome === 'unitHeld' && <FormMessage kind="error">{t('setup.unitHeld')}</FormMessage>}
-        {(outcome === 'invalidFields' || outcome === 'invalidNumbering') && (
-          <FormMessage kind="error">
-            {t(
-              outcome === 'invalidFields'
-                ? (ownFaultOf(fields.own) ?? 'setup.ownInvalid')
-                : 'setup.numberingInvalid',
-            )}
+        {outcome === 'unitHeld' && (
+          <FormMessage reveal kind="error">
+            {t('setup.unitHeld')}
+          </FormMessage>
+        )}
+        {outcome === 'invalidFields' && !ownSaidByBoxes(fields.own) && (
+          <FormMessage reveal kind="error">
+            {t('setup.ownInvalid')}
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          {lead}
           {base !== undefined && (
             <SettingsSection title={t('setup.base')} split>
               <RowList
@@ -412,12 +414,9 @@ export function StaffForm({
               />
             </SettingsSection>
           )}
+          {lead}
           {credoLine && (
-            <SettingsSection
-              title={t('setup.extraTitle')}
-              split
-              fold={{ line: on.length > 0 ? on.join(' · ') : t('setup.switchesNone') }}
-            >
+            <SettingsSection title={t('setup.extraTitle')} split>
               <Text size="sm">
                 {on.length > 0
                   ? t('setup.switchesOn', { items: on.join(', ') })
@@ -429,12 +428,17 @@ export function StaffForm({
             title={t('setup.departments')}
             split
             fold={{
-              line: t(
-                departments.length === 1 ? 'setup.foldDepartmentsOne' : 'setup.foldDepartments',
-                {
-                  count: departments.length,
-                },
-              ),
+              line:
+                departments.length === 0
+                  ? t('setup.emptyDepartments')
+                  : t(
+                      departments.length === 1
+                        ? 'setup.foldDepartmentsOne'
+                        : 'setup.foldDepartments',
+                      {
+                        count: departments.length,
+                      },
+                    ),
               opens: namesHeldTwice(departments).length > 0,
             }}
           >
@@ -455,9 +459,12 @@ export function StaffForm({
             title={t('setup.positions')}
             split
             fold={{
-              line: t(positions.length === 1 ? 'setup.foldPositionsOne' : 'setup.foldPositions', {
-                count: positions.length,
-              }),
+              line:
+                positions.length === 0
+                  ? t('setup.emptyPositions')
+                  : t(positions.length === 1 ? 'setup.foldPositionsOne' : 'setup.foldPositions', {
+                      count: positions.length,
+                    }),
               opens: namesHeldTwice(positions).length > 0,
             }}
           >
@@ -478,14 +485,18 @@ export function StaffForm({
             id="own"
             split
             fold={{
-              line: t(fields.own.length === 1 ? 'setup.foldFieldsOne' : 'setup.foldFields', {
-                count: fields.own.length,
-              }),
+              line:
+                fields.own.length === 0
+                  ? t('setup.emptyFields')
+                  : t(fields.own.length === 1 ? 'setup.foldFieldsOne' : 'setup.foldFields', {
+                      count: fields.own.length,
+                    }),
               opens: outcome === 'invalidFields',
             }}
           >
             <OwnFieldsEditor
               fields={fields.own}
+              refused={outcome === 'invalidFields'}
               kinds={STAFF_FIELD_KINDS}
               onChange={(own) => setFields({ ...fields, own })}
               nextKey={nextKey}
@@ -499,11 +510,12 @@ export function StaffForm({
             fold={{
               line: typed.success
                 ? t('setup.numberingExample', { code: nextCode(typed.data, []) })
-                : t('setup.numberingInvalid'),
+                : '',
               opens: outcome === 'invalidNumbering',
             }}
           >
             <NumberingFields
+              refused={outcome === 'invalidNumbering'}
               value={fields}
               onChange={({ prefix, digits }) => setFields({ ...fields, prefix, digits })}
               example={(numbering) =>

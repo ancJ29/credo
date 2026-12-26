@@ -7,6 +7,7 @@ import {
   phoneShown,
   staffConfig,
   type StaffUnit,
+  nameSchema,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
@@ -103,7 +104,12 @@ export function PersonProfile({
       showError={tried}
     />
   );
-  const unit = (key: 'department' | 'position', label: string, units: readonly StaffUnit[]) =>
+  const unit = (
+    key: 'department' | 'position',
+    label: string,
+    units: readonly StaffUnit[],
+    none: string,
+  ) =>
     root ? (
       <Select
         label={label}
@@ -112,7 +118,7 @@ export function PersonProfile({
         description={latest(key)}
         onChange={(value) => onChange({ [key]: value as string })}
         data={[
-          { value: '', label: t('person.noneChosen') },
+          { value: '', label: none },
           ...units.map((one) => ({ value: one.id, label: one.name })),
         ]}
       />
@@ -140,7 +146,11 @@ export function PersonProfile({
         <TextInput
           label={t('person.name')}
           required
-          error={tried === true && draft.name.trim() === '' ? true : undefined}
+          error={
+            tried === true && !nameSchema.safeParse(draft.name).success
+              ? t('person.nameNeeded')
+              : undefined
+          }
           description={latest('name')}
           value={draft.name}
           onChange={(event) => onChange({ name: event.currentTarget.value })}
@@ -165,8 +175,9 @@ export function PersonProfile({
           onChange={(event) => codeBox.setCode(event.currentTarget.value)}
         />
         {setup.departments.length > 0 &&
-          unit('department', t('person.department'), setup.departments)}
-        {setup.positions.length > 0 && unit('position', t('person.position'), setup.positions)}
+          unit('department', t('person.department'), setup.departments, t('staff.noDepartment'))}
+        {setup.positions.length > 0 &&
+          unit('position', t('person.position'), setup.positions, t('staff.noPosition'))}
       </FieldPair>
     </SectionCard>
   );

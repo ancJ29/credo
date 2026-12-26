@@ -1,6 +1,6 @@
 import { type ComponentProps, Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deptColour, ROLES } from '../../design-system/tokens';
+import { deptColour, ROLES, TOKENS } from '../../design-system/tokens';
 import classes from './UnitWords.module.css';
 
 /** See its gallery entry. */
@@ -69,12 +69,12 @@ export function UnitWords({
 export type Unit = ComponentProps<typeof UnitWords>;
 
 /** A head's plain words (a short name, a code, a phone) with " · " between them, for `before`: each one whole, so a line breaks between them alone. */
-export function HeadParts({ parts }: { parts: readonly string[] }) {
+export function HeadParts({ parts, code }: { parts: readonly string[]; code?: string }) {
   return parts.map((part, at) => (
     <Fragment key={part}>
       {at > 0 && ' '}
       <span className={classes.head}>
-        {part}
+        {part === code ? <span style={TOKENS.codeFace}>{part}</span> : part}
         {at < parts.length - 1 && '\u00a0·'}
       </span>
     </Fragment>

@@ -330,7 +330,9 @@ export function ProductForm({
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         {tried && !extraValue.success && (
-          <FormMessage kind="error">{t('lists.tooLong')}</FormMessage>
+          <FormMessage reveal kind="error">
+            {t('lists.tooLong')}
+          </FormMessage>
         )}
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.

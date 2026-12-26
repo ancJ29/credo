@@ -3,13 +3,12 @@ import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { shortDay, shownDay } from '../../day';
+import { namedDay, shortDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
 import { NoteMark } from '../../components/atoms/NoteMark';
-import { Caption } from '../../components/atoms/Caption';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { DriverFilterBar } from '../../parts/DriverFilterBar';
 import { DriverGroup } from '../../parts/DriverGroup';
@@ -97,7 +96,6 @@ export function MyDeliveriesPage(page: PageProps) {
     void held.current?.deliveries().then(setUnsent);
   }, []);
   const [params, setParams] = useSearchParams();
-  const shown = (one: string) => shownDay(one, i18n.language as Language);
   const keys = driverTabKeys(words.flow);
   const rowsOf = (tab: string) => tabRows(words.flow, all, tab, day);
   const asked = params.get(TAB_KEY);
@@ -193,7 +191,7 @@ export function MyDeliveriesPage(page: PageProps) {
         }))
       : [...new Set(rows.map((one) => one.day))].map((one) => ({
           key: one,
-          title: shown(one),
+          title: namedDay(t, one, day, i18n.language as Language),
           rows: rows.filter((row) => row.day === one),
         }));
     return (
@@ -224,7 +222,7 @@ export function MyDeliveriesPage(page: PageProps) {
               }
             />
           ) : (
-            <Caption>{t('myDeliveries.tabEmpty')}</Caption>
+            <PageState state="empty" title={t('myDeliveries.tabEmpty')} />
           ))}
       </Stack>
     );
