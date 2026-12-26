@@ -802,34 +802,44 @@ describe('cancelling a request', () => {
 });
 
 describe('a waiting delivery’s day changed on its own page', () => {
-  const moveBox = () =>
-    screen.findByLabelText<HTMLInputElement>(starting(words.orders.moveDayLabel));
-  const moveButton = () => screen.findByRole('button', { name: words.orders.moveDaySubmit });
-  /** The press is drawn all the while and takes no press until another day, inside the days allowed, is chosen. */
-  const waitsForDay = async () => {
-    const press = await moveButton();
-    expect(press.hasAttribute('disabled') || press.getAttribute('aria-disabled') === 'true').toBe(
-      true,
-    );
+  const pencil = () => screen.findByRole('button', { name: words.orders.moveDay });
+  const dialog = () => screen.findByRole('dialog', { name: words.orders.moveDay });
+  /** The pencil pressed: the window it opens, and what the window holds. */
+  const openWindow = async () => {
+    await userEvent.click(await pencil());
+    return within(await dialog());
   };
+  const moveBox = async () =>
+    within(await dialog()).findByLabelText<HTMLInputElement>(starting(words.orders.moveDayLabel));
+  const press = async (name: string) => within(await dialog()).getByRole('button', { name });
+  const saveButton = () => press(words.parts.save);
+  const cancelButtonOf = () => press(words.parts.cancel);
+  /** "Save" is drawn all the while and takes no press until another day, inside the days allowed, is chosen. */
+  const waitsForDay = async () => {
+    expect((await saveButton()).hasAttribute('disabled')).toBe(true);
+  };
+  const shut = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const later = addDays(waiting.day, 2);
   const last = addDays(madeOn(waiting.id) as string, SEND_AHEAD_DAYS);
+  const movedWords = words.orders.dayMoved.replace('{{day}}', shownDay(later, 'en'));
+  const dayLine = (day: string) => words.orders.forDay.replace('{{day}}', shownDay(day, 'en'));
   const opened = async (options: Parameters<typeof openApp>[1] = { as: LAN }) => {
     const drawn = openApp(at(waiting), options);
     await heading(requestTitle(waiting.number));
     return drawn;
   };
 
-  it('is a card under the status row for whoever may send an order: the day’s box with the day it has, and a press that waits until another day is chosen', async () => {
+  it('is a pencil right after the day for whoever may send an order, and a window with the day’s box, "Cancel" and a "Save" that waits until another day is chosen', async () => {
     const drawn = await opened();
 
+    // no form stands open on the page that is read
+    expect(screen.queryByLabelText(starting(words.orders.moveDayLabel))).toBeNull();
+    expect(screen.getByText(dayLine(waiting.day)).parentElement!.contains(await pencil())).toBe(
+      true,
+    );
+    await openWindow();
     const box = await moveBox();
     expect(box.value).toBe(boxDay(waiting.day));
-    expect(screen.getByText(words.orders.moveDay)).toBeTruthy();
-    // the card is inside the information tab, under the money to collect
-    expect(
-      screen.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
-    ).toBe('true');
     // the press of the day it already has is not offered
     await waitsForDay();
     typeDay(box, waiting.day);
@@ -837,20 +847,20 @@ describe('a waiting delivery’s day changed on its own page', () => {
     const version = await versionAt(drawn.api, waiting.day, waiting.id);
 
     typeDay(box, later);
-    await userEvent.click(await moveButton());
+    await userEvent.click(await saveButton());
 
     expect(drawn.api.moveDelivery).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       version,
       day: later,
     });
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.orders.dayMoved.replace('{{day}}', shownDay(later, 'en')),
-    );
-    expect(
-      await screen.findAllByText(words.orders.forDay.replace('{{day}}', shownDay(later, 'en'))),
-    ).not.toHaveLength(0);
+    await shut();
+    expect((await screen.findByRole('status')).textContent).toContain(movedWords);
+    expect(await screen.findAllByText(dayLine(later))).not.toHaveLength(0);
+    await openWindow();
     expect((await moveBox()).value).toBe(boxDay(later));
     await waitsForDay();
+    await userEvent.click(await cancelButtonOf());
+    await shut();
     // the delivery's list of the day it left no longer holds it, the one it came to does
     expect((await requestsOn(drawn.api, waiting.day)).map(({ id }) => id)).not.toContain(
       waiting.id,
@@ -858,15 +868,12 @@ describe('a waiting delivery’s day changed on its own page', () => {
     expect((await requestsOn(drawn.api, later)).map(({ id }) => id)).toContain(waiting.id);
     // a next step on the note: what the move of the day said is not said of the note it left
     await userEvent.click(screen.getByRole('button', { name: 'Ship' }));
-    await waitFor(() =>
-      expect(
-        screen.queryByText(words.orders.dayMoved.replace('{{day}}', shownDay(later, 'en'))),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText(movedWords)).toBeNull());
   });
 
   it('takes no day outside the one a send allows: a typed day after the last says so with words and offers no press', async () => {
     const drawn = await opened();
+    await openWindow();
 
     typeDay(await moveBox(), addDays(last, 1));
 
@@ -882,63 +889,79 @@ describe('a waiting delivery’s day changed on its own page', () => {
     expect(drawn.api.moveDelivery).not.toHaveBeenCalled();
   });
 
-  it('is not offered for a delivery that no longer waits, nor to someone who may not send an order, and a phone has it as a card too', async () => {
+  it('drops the day chosen and what was said at "Cancel"', async () => {
+    const drawn = await opened({ as: LAN, cue: 'moveDelivery:503' });
+    await openWindow();
+    typeDay(await moveBox(), later);
+    await userEvent.click(await saveButton());
+    await within(await dialog()).findByRole('alert');
+
+    await userEvent.click(await cancelButtonOf());
+    await shut();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await openWindow();
+
+    expect((await moveBox()).value).toBe(boxDay(waiting.day));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(drawn.api.moveDelivery).toHaveBeenCalledOnce();
+  });
+
+  it('has no pencil on a delivery that no longer waits, nor for someone who may not send an order; a phone has it too', async () => {
+    const none = () => screen.queryByRole('button', { name: words.orders.moveDay });
     const done = today.find((one) => one.state === 'delivered')!;
     openApp(at(done), { as: LAN });
     await heading(requestTitle(done.number));
-    expect(screen.queryByText(words.orders.moveDay)).toBeNull();
+    expect(none()).toBeNull();
     document.body.innerHTML = '';
 
     openApp(at(cancelled), { as: LAN });
     await heading(requestTitle(cancelled.number));
-    expect(screen.queryByText(words.orders.moveDay)).toBeNull();
+    expect(none()).toBeNull();
     document.body.innerHTML = '';
 
     openApp(at(waiting), { as: 'EMP-0004' });
     await heading(requestTitle(waiting.number));
-    expect(screen.queryByText(words.orders.moveDay)).toBeNull();
+    expect(none()).toBeNull();
     document.body.innerHTML = '';
 
     atWidth('phone');
     await opened();
-    expect(await screen.findByText(words.orders.moveDay)).toBeTruthy();
+    await openWindow();
     typeDay(await moveBox(), later);
-    expect(await moveButton()).toBeTruthy();
+    expect((await saveButton()).hasAttribute('disabled')).toBe(false);
   });
 
-  it('says a refusal in words and keeps what was chosen: not allowed, failed, a day closed for the driver, and a newer record, which is offered', async () => {
+  it('says a refusal inside the window and keeps what was chosen: not allowed, failed, a day closed for the driver, and a newer record, which is offered', async () => {
+    const refusedSays = async (said: string) => {
+      await openWindow();
+      typeDay(await moveBox(), later);
+      await userEvent.click(await saveButton());
+      expect((await within(await dialog()).findByRole('alert')).textContent).toContain(said);
+      expect((await moveBox()).value).toBe(boxDay(later));
+    };
     for (const [cue, said] of [
       ['moveDelivery:403', words.orders.moveForbidden],
       ['moveDelivery:503', words.orders.moveFailed],
     ] as const) {
-      openApp(at(waiting), { as: LAN, cue });
-      await heading(requestTitle(waiting.number));
-      typeDay(await moveBox(), later);
-      await userEvent.click(await moveButton());
-      expect((await screen.findByRole('alert')).textContent).toContain(said);
-      expect((await moveBox()).value).toBe(boxDay(later));
+      await opened({ as: LAN, cue });
+      await refusedSays(said);
       document.body.innerHTML = '';
     }
 
     const closed = refusedWith(DAY_CLOSED);
-    openApp(at(waiting), {
+    await opened({
       as: LAN,
       override: (spied) =>
         spied.moveDelivery.mockImplementation((...ask) => closed.moveDelivery(...ask)),
     });
-    await heading(requestTitle(waiting.number));
-    typeDay(await moveBox(), later);
-    await userEvent.click(await moveButton());
-    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.moveClosed);
+    await refusedSays(words.orders.moveClosed);
     document.body.innerHTML = '';
 
-    openApp(at(waiting), { as: LAN, cue: 'moveDelivery:409' });
-    await heading(requestTitle(waiting.number));
-    typeDay(await moveBox(), later);
-    await userEvent.click(await moveButton());
-    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.conflict);
-    await userEvent.click(screen.getByRole('button', { name: words.orders.showTheirs }));
+    await opened({ as: LAN, cue: 'moveDelivery:409' });
+    await refusedSays(words.orders.conflict);
+    await userEvent.click(await press(words.orders.showTheirs));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect((await moveBox()).value).toBe(boxDay(later));
   });
 });
 
@@ -1001,6 +1024,38 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     expect(links[0].getAttribute('href')).toBe(MAP);
     await userEvent.click(links[0]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a note that holds no sum for them and no note for the driver draws no information tab and opens on its goods', async () => {
+    const bare = { ...waiting, note: undefined };
+    openApp(at(waiting), {
+      as: LAN,
+      override: (spied) => {
+        seesNoMoney(spied);
+        holdRequests(spied, [bare]);
+      },
+    });
+    await heading(requestTitle(waiting.number));
+
+    expect(screen.queryByRole('tab', { name: words.orders.tabInfo })).toBeNull();
+    expect(
+      screen.getByRole('tab', { name: words.orders.lines }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByText(waiting.lines[0].name, { exact: false })).toBeTruthy();
+    document.body.innerHTML = '';
+
+    openApp(at(waiting), {
+      as: LAN,
+      override: (spied) => {
+        seesNoMoney(spied);
+        holdRequests(spied, [{ ...bare, note: 'Gọi trước khi giao' }]);
+      },
+    });
+    await heading(requestTitle(waiting.number));
+    expect(
+      screen.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByText('Gọi trước khi giao')).toBeTruthy();
   });
 
   it('a walk-in buyer’s request says so in its sheet', async () => {

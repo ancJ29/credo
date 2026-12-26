@@ -1868,7 +1868,6 @@ export const en = {
     seenForbidden: 'You may not confirm this.',
     moveDay: 'Change delivery day',
     moveDayLabel: 'New delivery date',
-    moveDaySubmit: 'Change to this day',
     dayMoved: 'Delivery day changed to {{day}}.',
     moveFailed: 'The delivery day was not changed. Please try again.',
     moveForbidden: 'You may not change the delivery day.',

@@ -75,9 +75,8 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const [typed, setTyped] = useState(false);
   // "Sửa lại đơn" is open: its save is the page's one filled button, every other act draws plain.
   const [correcting, setCorrecting] = useState(false);
-  // A phone's "⋯" menu opens the correction (each press counts one) and the day's window.
+  // A phone's "⋯" menu opens the correction (each press counts one).
   const [askedCorrect, setAskedCorrect] = useState(0);
-  const [movingDay, setMovingDay] = useState(false);
   // The window a press asks first (the give's, the cancel's, the reopen's) is the page's, as the choice is: the rows are drawn again with each version and by the window's width.
   const [asking, setAsking] = useState<Asking>(null);
   const editing = record.editing || (phone && typed);
@@ -156,8 +155,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     setCorrecting,
     askedCorrect,
     setAskedCorrect,
-    movingDay,
-    setMovingDay,
     asking,
     setAsking,
     editing,

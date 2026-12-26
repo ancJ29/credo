@@ -1,6 +1,8 @@
 import {
   can,
   correctable,
+  dayCopy,
+  madeOn,
   orderDayOf,
   phoneShown,
   type EmployeeDoc,
@@ -10,7 +12,7 @@ import {
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
-import { IconCalendarEvent, IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
+import { IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
@@ -19,9 +21,8 @@ import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
 import { orderCallHref, OrderStatusRow, useReopenAct } from './OrderSteps';
 import { useBackAct } from './StatusMoves';
-import { Dialog } from '../components/organisms/Dialog';
 import { customerPathFor } from './personPaths';
-import { putOrder } from '../copies';
+import { putDoc, putOrder } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
@@ -29,7 +30,7 @@ import { textIn } from '../listSheet';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { OrderCorrected } from './CorrectedNotice';
-import { DeliveryDayMove } from './DeliveryDayMove';
+import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
 import { PaymentTag } from './OrderPayments';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
@@ -123,8 +124,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     setCorrecting,
     askedCorrect,
     setAskedCorrect,
-    movingDay,
-    setMovingDay,
     asking,
     setAsking,
     editing,
@@ -136,6 +135,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     outside,
     save,
   } = useOrderOf(page, id, day);
+  // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
+  const dayMove = useDayMove(page, copy.live ?? null, (current) =>
+    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
+  );
 
   const navigate = useNavigate();
   // Whoever may create orders may copy this one: the new order's form opens filled from it.
@@ -172,7 +175,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         },
       ]
     : [];
-  // The acts after the copy, at every width: the correction and the delivery's day.
+  // The acts after the copy, at every width: the move back and the correction.
   const orderActs = [
     ...copyAct,
     ...back.acts,
@@ -182,15 +185,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             label: t('orders.correct'),
             icon: <IconPencil size={ICON_SIZES.button} />,
             onClick: () => setAskedCorrect((was) => was + 1),
-          },
-        ]
-      : []),
-    ...(mayMoveDay
-      ? [
-          {
-            label: t('orders.moveDay'),
-            icon: <IconCalendarEvent size={ICON_SIZES.button} />,
-            onClick: () => setMovingDay(true),
           },
         ]
       : []),
@@ -216,7 +210,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }
     : undefined;
 
-  // The "⋯" menu: the copy, the correction, the day and the move back to draft at every width; a phone adds the edit of a draft first, and the call last.
+  // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft first, and the call last.
   const menuActs = phone
     ? [
         ...(edit && !edit.editing
@@ -396,6 +390,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               </FormMessage>
             )}
             {urgent.says}
+            {dayMove.says}
             {doc.record.state === 'confirmed' && doc.record.request && (
               <OpenToDeliver
                 page={page}
@@ -437,18 +432,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 pressed={askedCorrect}
               />
             )}
-            {/* quiet: the box's calendar opens at a press, never by the window's own focus */}
-            {mayMoveDay && movingDay && (
-              <Dialog
-                opened
-                sheet
-                quiet
-                onClose={() => setMovingDay(false)}
-                title={t('orders.moveDay')}
-              >
-                <DeliveryDayMove page={page} doc={copy.live!} />
-              </Dialog>
-            )}
+            {mayMoveDay && dayMove.window}
             {drafting && (!phone || editing) ? (
               <RecordSections editing nothing={t('person.nothingYet')}>
                 <Editor
@@ -467,6 +451,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 viewer={page}
                 tab={tab}
                 onTab={onTab}
+                onMoveDay={mayMoveDay ? dayMove.ask : undefined}
               />
             )}
             {cancelRow}

@@ -96,7 +96,7 @@ import { ListSettings } from '../parts/ListSettings';
 import { ProductForm } from '../parts/ProductForm';
 import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
-import { CustomerBlock, MovePanel } from '../parts/OrderParts';
+import { CustomerBlock } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
@@ -105,7 +105,6 @@ import { SettingsLanding } from '../parts/SettingsLanding';
 import { settingsAddress } from '../settingsGroups';
 import { RecordSections, SectionCard } from '../components/organisms/SectionCard';
 import {
-  addDays,
   drawIcon,
   MAX_LOGO_BYTES,
   phoneShown,
@@ -164,6 +163,11 @@ function OfficeRequestSample() {
         <QuickActs label={t('orders.requestActs')} acts={acts} />
         <SectionCard fold bare title={t('orders.driver')}>
           <DetailField label={t('orders.driver')} value={words.people[1].name} />
+          <DetailField
+            label={t('orders.deliverOn')}
+            value={shownDay(DAY, i18n.language as 'vi' | 'en')}
+            act={{ words: t('orders.moveDay'), onPress: NOTHING, pencil: true }}
+          />
           <MenuRow inset to="/48b74d079/gallery/pages" line="DH-261216-001">
             {t('orders.fromOrder')}
           </MenuRow>
@@ -191,17 +195,6 @@ function OfficeRequestSample() {
             total={{ label: t('orders.total'), amount: money(sample.total) }}
           />
         </SectionCard>
-        <MovePanel
-          title={t('orders.moveDay')}
-          label={t('orders.moveDayLabel')}
-          minDay={DAY}
-          maxDay={addDays(DAY, 60)}
-          current={DAY}
-          day={DAY}
-          busy={false}
-          onDay={NOTHING}
-          onMove={NOTHING}
-        />
         <DangerZone
           collapsible
           rows={[

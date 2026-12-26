@@ -1854,7 +1854,6 @@ export const vi: Dictionary = {
     seenForbidden: 'Bạn không được xác nhận việc này.',
     moveDay: 'Đổi ngày giao',
     moveDayLabel: 'Ngày giao mới',
-    moveDaySubmit: 'Đổi sang ngày này',
     dayMoved: 'Đã đổi ngày giao sang {{day}}.',
     moveFailed: 'Chưa đổi được ngày giao. Hãy thử lại.',
     moveForbidden: 'Bạn không được đổi ngày giao.',

@@ -315,8 +315,8 @@ From the top:
    "⋯". An act marked `tight` is a framed icon named by its tip at a tablet's width and takes its words from 1200 (a person's "Mã QR"
    and "Đặt mật khẩu", 2026-12-02). On a phone the pencil is the title row's last icon and the quick acts sit under the head, icon over words
    (`QuickActs`). **The call is not a quick act: it is the phone number's own icon, next to the number**, a phone only, on the number's line while its section is folded too; "Xem bản
-   đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Đổi ngày giao", "Chuyển về
-   nháp") is inside "⋯" at every width, the day as a small window; the status step that moves the record on is the main press on
+   đồ" sits under its address (2026-12-21). An act that asks for something (an order's "Sửa đơn", "Chuyển về
+   nháp") is inside "⋯" at every width; **the change of one value is not there: it is the value's own pencil** (section 4.5); the status step that moves the record on is the main press on
    top (2026-12-19/20). A person's or a customer's name on a record is bold and links to their page (the order's customer,
    2026-12-20). A row left with no quick act is not drawn. **On a phone, at most four quick acts (the columns of `QuickActs`); the rest are in "⋯".**
 4. **Tabs** (`PageTabs`), only if the record has more than its facts: its facts first and the default ("Hồ sơ", "Thông tin"), the
@@ -338,7 +338,8 @@ to edge, a thin line between rows. **Each section folds**, closed when the page 
 holds; **the grey line is drawn only while the row is folded**, so an open row says it once (2026-12-24).
 **While a record is edited its sections stay folded on a phone** (decided 2026-12-23), a press opening the one to change; a section
 whose box is refused opens and stays open. From 768 every section stands open. After a save the sections it changed stay open and the rest fold. A value's own
-act ("Đổi mã nhân viên", "Thêm email") sits at the end of its value's row, its words kept.
+change is a pencil right beside the value, at every width (section 4.5); the add of a value not there yet ("Thêm email"), and an
+act that is no edit, keeps its words, at the end of its value's row on a phone and under the value from 768.
 
 **Empty values.** **A field with no value is left out at every width, reading** (2026-12-20); editing shows every box.
 **A section with nothing at all draws its card with "Chưa có thông tin" on every record** (decided 2026-12-22; on a phone, the
@@ -370,6 +371,13 @@ ticks them all, a dot marks a level that differs from the one above it.
   than that is stages.
 - **Edit** happens on the record's own page, in the same sections, on the page's own form (`ui/src/useRecordEdit.ts`). "Hủy"
   stands where "Sửa" was. Editing keeps what was typed across a change of width (rule 8).
+- **A value changed by itself** (the day of a delivery note, on the note and on its order; a person's login email) **is read with a
+  pencil right beside it, drawn only for whoever may change it; the press opens a small window with the one box, "Hủy" and "Lưu"; a
+  form never stands open on a page that is being read; the act is not in "⋯" too** (the human, 2026-12-26). The pencil is named
+  by the act's words ("Đổi ngày giao"). "Lưu" waits until the box holds another value the server can take; a refusal is said inside
+  the window, which keeps what was chosen, and "Hủy" drops both. A save closes the window and the page says what changed. Parts:
+  `DetailField`'s `act` as a pencil (`ui/src/components/molecules/DetailField.tsx`), the day's window
+  (`ui/src/parts/DeliveryDayMove.tsx`).
 - **Nothing opens over a window's title** until a press: no calendar or list opens by itself as the window does.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
   under its box with an icon, in red, and replaces nothing. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its

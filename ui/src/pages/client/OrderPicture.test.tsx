@@ -4,7 +4,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openApp, type Spied } from '../../../tests/open';
-import { pressMenuAct } from '../../../tests/orderMenu';
 import { changeOrders } from '../../../tests/orders';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
@@ -124,13 +123,19 @@ describe('an order’s delivery block', () => {
 });
 
 describe('the window that moves the delivery’s day', () => {
+  /** The pencil beside the delivery's day: on a phone its section is a fold, opened first. */
+  const pressPencil = async (width: 'wide' | 'phone') => {
+    if (width === 'phone')
+      await user.click(await screen.findByRole('button', { name: words.orders.daysTitle }));
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
+  };
   it.each(['wide', 'phone'] as const)(
     'holds the one box, with no heading of its own, its calendar shut until a press (%s)',
     async (width) => {
       atWidth(width);
       open(sent.id);
       await heading(sent.number);
-      await pressMenuAct(user, words.orders.moveDay);
+      await pressPencil(width);
       const window_ = within(await screen.findByRole('dialog', { name: words.orders.moveDay }));
       const box = await window_.findByLabelText(new RegExp(`^${words.orders.moveDayLabel}`));
 
@@ -151,7 +156,7 @@ describe('the window that moves the delivery’s day', () => {
     atWidth('wide');
     const { api } = open(sent.id);
     await heading(sent.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await pressPencil('wide');
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
@@ -162,7 +167,7 @@ describe('the window that moves the delivery’s day', () => {
     typeDay(box, addDays(sent.request!.day, 2));
     // a key that is not Enter, and Enter anywhere but in the box (the press answers its own), ask nothing
     fireEvent.keyDown(box, { key: 'Tab' });
-    fireEvent.keyDown(screen.getByRole('button', { name: words.orders.moveDaySubmit }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: words.parts.save }), {
       key: 'Enter',
     });
     expect(api.moveDelivery).not.toHaveBeenCalled();

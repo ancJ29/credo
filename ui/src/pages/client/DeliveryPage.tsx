@@ -56,7 +56,7 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './DeliveryPage.module.css';
 
-/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks and the day, the driver and the order it came from, the customer's card with the round call, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). A waiting one changes its day inside the information tab and ends with the cancel, which asks for a reason. From 1200 the head, the card, the box and the cancel stand in a column of 360 and the tabs beside it. */
+/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks and the day, the driver and the order it came from, the customer's card with the round call, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). A waiting one changes its day by the pencil beside it, for whoever may, in a small window, and ends with the cancel, which asks for a reason. From 1200 the head, the card, the box and the cancel stand in a column of 360 and the tabs beside it. */
 export function DeliveryPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -126,6 +126,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     showTheirs,
   );
 
+  const mayMoveDay = request?.state === 'waiting' && can(page.user, 'orders.canEdit');
   const mayCancel =
     request?.state === 'waiting' && presses.may({ press: 'cancelNote' }) && doc !== null;
 
@@ -158,17 +159,20 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       ) : (
         <CustomerCard page={page} customer={one.customer} />
       );
-    const move = one.state === 'waiting' && can(page.user, 'orders.canEdit') ? dayMove.box : null;
+    const total = toCollectOf(one);
     const info: PageTab = {
       value: 'info',
       label: t('orders.tabInfo'),
-      panel: <NoteInfo total={toCollectOf(one)} collects={collects} note={one.note} move={move} />,
+      panel: <NoteInfo total={total} collects={collects} note={one.note} />,
     };
     const lines: PageTab = {
       value: 'lines',
       label: t('orders.lines'),
       panel: <NoteLines request={one} codes={codes} prices={prices} totalShown={collects} />,
     };
+    // The information tab is drawn only where it holds something: a sum to show or a note for the driver.
+    const read: [PageTab, ...PageTab[]] =
+      (collects && total !== undefined) || one.note !== undefined ? [info, lines] : [lines];
     // The proof of a note its driver delivered comes first; the tuple's type says there is always a first tab. A note the
     // office marked delivered has no photo, and its badge's line says who and when.
     const tabs: [PageTab, ...PageTab[]] =
@@ -179,10 +183,9 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               label: t('orders.proofTitle'),
               panel: <ProofPhotos page={page} id={one.id} />,
             },
-            info,
-            lines,
+            ...read,
           ]
-        : [info, lines];
+        : read;
     const value = tabs.some((tab) => tab.value === opened) ? opened! : tabs[0].value;
     const head = (
       <NoteHead
@@ -201,6 +204,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         delivered={deliveredWords(t, one, i18n.language as Language)}
         driver={links.driver}
         order={links.order}
+        onMoveDay={mayMoveDay ? dayMove.ask : undefined}
       />
     );
     const aside = (
@@ -305,6 +309,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {pulling}
           <CopyFailed failed={copy.checkFailed} />
           {layout(doc, request)}
+          {mayMoveDay && dayMove.window}
         </PageShell>
       )}
     </Loaded>

@@ -10,22 +10,12 @@ import {
   type Product,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Box, Radio, Stack, Text, TextInput } from '@mantine/core';
-import { DayBox } from './DayBox';
-import { ActionButton } from '../components/atoms/ActionButton';
+import { Radio, Stack, Text, TextInput } from '@mantine/core';
 import { MapLink } from '../components/atoms/MapLink';
 import { IconCircleX } from '@tabler/icons-react';
-import {
-  createContext,
-  type ReactNode,
-  type KeyboardEvent,
-  type SubmitEvent,
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, TYPE, WIDTHS } from '../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { Tag } from '../components/atoms/Tag';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -34,7 +24,6 @@ import { deliveredOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
 import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
 import { Dialog } from '../components/organisms/Dialog';
-import { SectionCard } from '../components/organisms/SectionCard';
 import { textIn } from '../listSheet';
 import { PersonName } from '../components/atoms/PersonName';
 import type { CodesNow } from '../codeNow';
@@ -450,88 +439,6 @@ export function CancelAsk({
     >
       {why.form}
     </Dialog>
-  );
-}
-
-/** The card that changes a waiting delivery's day: the day's box, taken from the day it has now, and one press, always
- * drawn, that waits until another day inside the days allowed is chosen. The day is the page's own (`day`), so a change
- * of width does not throw it away. Given `bare`, the box and its press alone, for a window whose title already says the act. */
-export function MovePanel({
-  title,
-  bare,
-  label,
-  minDay,
-  maxDay,
-  current,
-  day,
-  busy,
-  onDay,
-  onMove,
-}: {
-  title: string;
-  bare?: boolean;
-  /** The box's own label. */
-  label: string;
-  /** The first and the last day the box takes (`sendableDays`). */
-  minDay: string;
-  maxDay: string;
-  /** The day the delivery has now. */
-  current: string;
-  /** The day chosen: the current one until another is picked; '' for a box cleared. */
-  day: string;
-  busy: boolean;
-  onDay: (day: string) => void;
-  onMove: (day: string) => void;
-}) {
-  const { t } = useTranslation();
-  const offered = day !== '' && day !== current && day >= minDay && day <= maxDay;
-  const press = () => {
-    if (offered) onMove(day);
-  };
-  const move = (event: SubmitEvent) => {
-    event.preventDefault();
-    press();
-  };
-  const boxes = (
-    <Stack gap="sm" align="flex-start">
-      <DayBox
-        label={label}
-        w="100%"
-        maw={WIDTHS.field}
-        minDate={minDay}
-        maxDate={maxDay}
-        value={day || null}
-        onChange={(next) => onDay(next ?? '')}
-      />
-      <ActionButton
-        meaning="other"
-        submit={!bare}
-        onClick={bare ? press : undefined}
-        busy={busy}
-        disabled={!offered}
-      >
-        {t('orders.moveDaySubmit')}
-      </ActionButton>
-    </Stack>
-  );
-  // A window is a form already, and a form cannot hold a form: there the box's Enter is the press.
-  if (bare) {
-    return (
-      <Box
-        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-          if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
-          event.preventDefault();
-          press();
-        }}
-      >
-        {boxes}
-      </Box>
-    );
-  }
-  return (
-    <SectionCard record title={title}>
-      <form onSubmit={move}>{boxes}</form>
-    </SectionCard>
   );
 }
 

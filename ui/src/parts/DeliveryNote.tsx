@@ -11,7 +11,13 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
-import { IconCircleX, IconClock, IconPackageExport, IconPhone } from '@tabler/icons-react';
+import {
+  IconCircleX,
+  IconClock,
+  IconPackageExport,
+  IconPencil,
+  IconPhone,
+} from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -63,6 +69,7 @@ export function NoteHead({
   order,
   dayWords,
   delivered,
+  onMoveDay,
 }: {
   request: DeliveryRequest;
   today: string;
@@ -79,9 +86,16 @@ export function NoteHead({
   dayWords?: string;
   /** When a delivered note was delivered, after the day (`deliveredWords`). */
   delivered?: string;
+  /** The change of the day, a pencil right after it: given to whom may change it. */
+  onMoveDay?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
+  const day = (
+    <Text {...TYPE.caption}>
+      {dayWords ?? t('orders.forDay', { day: shownDay(request.day, language) })}
+    </Text>
+  );
   return (
     <Stack gap="xs">
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
@@ -103,9 +117,18 @@ export function NoteHead({
         {badge}
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
-        <Text {...TYPE.caption}>
-          {dayWords ?? t('orders.forDay', { day: shownDay(request.day, language) })}
-        </Text>
+        {onMoveDay === undefined ? (
+          day
+        ) : (
+          <Group gap="xs" wrap="nowrap">
+            {day}
+            <IconAction
+              label={t('orders.moveDay')}
+              icon={<IconPencil size={ICON_SIZES.field} />}
+              onClick={onMoveDay}
+            />
+          </Group>
+        )}
         {delivered !== undefined && <Text {...TYPE.caption}>{delivered}</Text>}
       </Group>
       {(driver !== undefined || order !== undefined) && (
@@ -327,18 +350,16 @@ function CancelledBox({
   );
 }
 
-/** The "Thông tin" tab: the money to collect and the note for the driver, and for a waiting note the day's change. */
+/** The "Thông tin" tab: the money to collect and the note for the driver. */
 export function NoteInfo({
   total,
   collects,
   note,
-  move,
 }: {
   /** What there is to collect (`toCollectOf`): none where a line holds no price, and then there is nothing to say. */
   total: number | undefined;
   collects: boolean;
   note: string | undefined;
-  move: ReactNode;
 }) {
   const { t } = useTranslation();
   const collectWords = useCollectWords();
@@ -358,7 +379,6 @@ export function NoteInfo({
           <Text>{note}</Text>
         </Stack>
       )}
-      {move}
     </Stack>
   );
 }

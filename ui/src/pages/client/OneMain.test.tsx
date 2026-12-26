@@ -1,6 +1,6 @@
 import { DEFAULT_LINE, addDays, type OrderDoc } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openApp, person, type Spied } from '../../../tests/open';
@@ -104,21 +104,22 @@ describe('one filled button a page: the order’s notices and day move', () => {
     expect(filled()).toEqual([words.orders.seen]);
   });
 
-  it('the day move is plain beside the order’s other main act', async () => {
+  it('the day’s pencil adds no filled button to the page; its window has its own "Lưu"', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
-    const box = await screen.findByLabelText<HTMLInputElement>(
+    const before = filled();
+    expect(before.length).toBeLessThanOrEqual(1);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
+    const window_ = await screen.findByRole('dialog', { name: words.orders.moveDay });
+    const box = await within(window_).findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
-    const before = filled();
     typeDay(box, addDays(mine.day, 2));
-    const move = await screen.findByRole('button', { name: words.orders.moveDaySubmit });
-    expect(move.getAttribute('data-meaning')).toBe('other');
-    expect(filled()).toEqual(before);
-    expect(before.length).toBeLessThanOrEqual(1);
-    await user.click(move);
-    await waitFor(() => expect(filled().length).toBeLessThanOrEqual(1));
+    const save = within(window_).getByRole('button', { name: words.parts.save });
+    expect(filled()).toEqual([...before, words.parts.save]);
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(filled().length).toBeLessThanOrEqual(1);
   });
 
   it('while "Sửa lại đơn" is open, its "Lưu" is the page’s one filled button and the next move is plain', async () => {

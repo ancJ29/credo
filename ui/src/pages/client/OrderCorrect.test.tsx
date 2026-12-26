@@ -8,6 +8,7 @@ import { choose, named } from '../../../tests/choose';
 import { openApp, type Spied } from '../../../tests/open';
 import { changeOrders, orderDocsOn } from '../../../tests/orders';
 import { menuAct, pressMenuAct } from '../../../tests/orderMenu';
+import { shownDay } from '../../day';
 import { typeDay } from '../../../tests/typeDay';
 import { atWidth } from '../../../tests/width';
 import { ApiError, type Api } from '../../api';
@@ -344,20 +345,32 @@ describe('order-correct: a confirmed order put right', () => {
 });
 
 describe('order-correct: the day moved from the order’s page', () => {
-  it('draws the delivery’s day card on the order and moves the day over the delivery’s version, the order reading the new day', async () => {
+  it('moves the day by the pencil beside it, in a window, over the delivery’s version, the order reading the new day', async () => {
     const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
     const later = addDays(mine.day, 2);
     typeDay(box, later);
-    await user.click(await screen.findByRole('button', { name: words.orders.moveDaySubmit }));
+    await user.click(await screen.findByRole('button', { name: words.parts.save }));
     await waitFor(() => expect(drawn.api.moveDelivery).toHaveBeenCalledOnce());
     const [at, body] = drawn.api.moveDelivery.mock.calls[0];
     expect([at, body.day, body.version.length > 0]).toEqual([mine.id, later, true]);
-    expect((await screen.findAllByRole('status')).length).toBeGreaterThan(0);
+    // the window closes and the page says it
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('status')).textContent).toContain(
+      words.orders.dayMoved.replace('{{day}}', shownDay(later, 'vi')),
+    );
+  });
+
+  it('has no pencil for someone who may not change an order', async () => {
+    openApp(`/orders/${order.id}`, { as: 'EMP-0004', language: 'vi' });
+    await heading(order.number);
+
+    expect(await screen.findByText(words.orders.deliverOn)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.orders.moveDay })).toBeNull();
   });
 
   it('says the driver’s day is closed where the BFF refuses the move for it', async () => {
@@ -368,12 +381,12 @@ describe('order-correct: the day moved from the order’s page', () => {
         spied.moveDelivery.mockRejectedValue(new ApiError(400, true, null, DAY_CLOSED)),
     });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
     typeDay(box, addDays(mine.day, 2));
-    await user.click(await screen.findByRole('button', { name: words.orders.moveDaySubmit }));
+    await user.click(await screen.findByRole('button', { name: words.parts.save }));
     expect((await screen.findAllByRole('alert')).map((one) => one.textContent)).toContain(
       words.orders.moveClosed,
     );
@@ -382,12 +395,12 @@ describe('order-correct: the day moved from the order’s page', () => {
   it('says it could not be moved, and offers their newer delivery', async () => {
     openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', cue: 'moveDelivery:409' });
     await heading(order.number);
-    await pressMenuAct(user, words.orders.moveDay);
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
     const box = await screen.findByLabelText<HTMLInputElement>(
       new RegExp(`^${words.orders.moveDayLabel}`),
     );
     typeDay(box, addDays(mine.day, 2));
-    await user.click(await screen.findByRole('button', { name: words.orders.moveDaySubmit }));
+    await user.click(await screen.findByRole('button', { name: words.parts.save }));
     await user.click(await screen.findByRole('button', { name: words.orders.showTheirs }));
   });
 });

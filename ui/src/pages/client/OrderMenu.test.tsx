@@ -37,7 +37,7 @@ describe('an order’s page: the “⋯” menu on a phone', () => {
     expect(await screen.findByRole('heading', { name: words.orders.newTitle })).toBeTruthy();
   });
 
-  it('opens the delivery’s day in a window that Escape closes, and calls the customer', async () => {
+  it('holds no change of the delivery’s day, which its pencil opens in a window that Escape closes, and calls the customer', async () => {
     atWidth('phone');
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
@@ -45,12 +45,13 @@ describe('an order’s page: the “⋯” menu on a phone', () => {
     await heading(sent.number);
 
     await user.click(await screen.findByRole('button', { name: words.person.moreActs }));
-    await user.click(
-      within(await screen.findByRole('dialog', { name: words.person.moreActs })).getByRole(
-        'button',
-        { name: words.orders.moveDay },
-      ),
-    );
+    const menu = await screen.findByRole('dialog', { name: words.person.moreActs });
+    expect(within(menu).queryByRole('button', { name: words.orders.moveDay })).toBeNull();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(await screen.findByRole('button', { name: words.orders.daysTitle }));
+    await user.click(await screen.findByRole('button', { name: words.orders.moveDay }));
     expect(await screen.findByRole('dialog', { name: words.orders.moveDay })).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

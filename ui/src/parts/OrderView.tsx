@@ -103,6 +103,7 @@ export function OrderView({
   tab,
   onTab,
   mayOpenRequest,
+  onMoveDay,
 }: {
   doc: OrderDoc;
   /** The request is a link only for whoever may open delivery requests; others read its number as words. */
@@ -114,6 +115,8 @@ export function OrderView({
   /** The open tab (`lines`, `info` or `history`) and what a press on another does. */
   tab: string;
   onTab: (tab: string) => void;
+  /** The change of the delivery's day, a pencil beside it: given to whom may change it, while a delivery is live. */
+  onMoveDay?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -251,7 +254,13 @@ export function OrderView({
         <SectionCard fold plain title={t('orders.daysTitle')} line={daysLine}>
           <Stack gap="xs">
             <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
-            {dayAsked && <DetailField label={t('orders.deliverOn')} value={planned} />}
+            {dayAsked && (
+              <DetailField
+                label={t('orders.deliverOn')}
+                value={planned}
+                act={onMoveDay && { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true }}
+              />
+            )}
           </Stack>
         </SectionCard>
         {noteBlock && (

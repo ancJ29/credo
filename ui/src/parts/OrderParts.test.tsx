@@ -1,6 +1,6 @@
 import { CANCEL_REASON_MAX } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
@@ -11,7 +11,6 @@ import {
   CustomerBlock,
   linesLine,
   LinesTable,
-  MovePanel,
   noRequestOf,
   outsideLine,
   outsideTag,
@@ -80,54 +79,6 @@ describe('the question of a cancel', () => {
 
     expect(onClose).toHaveBeenCalledOnce();
     expect(onCancel).not.toHaveBeenCalled();
-  });
-});
-
-describe('the move panel', () => {
-  const move = (day: string, onMove = vi.fn(), onDay = vi.fn()) =>
-    draw(
-      <MovePanel
-        title="Move"
-        label="Day"
-        minDay="2026-11-01"
-        maxDay="2026-11-30"
-        current="2026-11-10"
-        day={day}
-        busy={false}
-        onDay={onDay}
-        onMove={onMove}
-      />,
-    );
-
-  it('always draws its press, which waits for another day; a submit of the form on the day it has moves nothing', () => {
-    const onMove = vi.fn();
-    const press = () =>
-      screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit });
-    const same = move('2026-11-10', onMove);
-    expect(press().disabled).toBe(true);
-
-    fireEvent.submit(document.querySelector('form')!);
-    expect(onMove).not.toHaveBeenCalled();
-    same.unmount();
-
-    move('2026-11-12', onMove);
-    expect(press().disabled).toBe(false);
-    fireEvent.submit(document.querySelector('form')!);
-    expect(onMove).toHaveBeenCalledExactlyOnceWith('2026-11-12');
-  });
-
-  it('holds an empty box for a day cleared, and tells the page the day is none when the box is emptied', async () => {
-    const onDay = vi.fn();
-    const cleared = move('', vi.fn(), onDay);
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: words.moveDaySubmit }).disabled,
-    ).toBe(true);
-    cleared.unmount();
-
-    move('2026-11-12', vi.fn(), onDay);
-    await user.clear(screen.getByRole('textbox'));
-
-    expect(onDay).toHaveBeenCalledWith('');
   });
 });
 
