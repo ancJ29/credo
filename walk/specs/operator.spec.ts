@@ -202,11 +202,8 @@ async function walk(page: Page, language: Language, width: number) {
     sheet.getByLabel(words.operator.link, { exact: true }),
     sheet.getByLabel(words.operator.firstPassword, { exact: true }),
   ]);
-  // "Done" closes it, and the line that says the company is approved stays, with no picture of its own.
+  // "Done" closes it.
   await sheet.getByRole('button', { name: words.parts.done, exact: true }).click();
-  await expect(
-    page.getByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
-  ).toBeVisible();
 
   // 21. A company's page: one list in three blocks for Minh Phát, each row with what is set now. It is
   // shot before screen 14 saves, so its lines show the data set's ticks on the fake and on the stack.

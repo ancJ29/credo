@@ -4,8 +4,8 @@ import { useLocation } from 'react-router';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { PageState } from '../components/organisms/PageState';
 
-/** What is drawn in place of a screen that threw: a title, a sentence and a button that reads the
- * page again. */
+/** What is drawn in place of a screen that threw: a title and a button that reads the page
+ * again. */
 function Crashed() {
   const { t } = useTranslation();
   return (
@@ -17,9 +17,7 @@ function Crashed() {
           {t('crash.reload')}
         </ActionButton>
       }
-    >
-      {t('crash.text')}
-    </PageState>
+    />
   );
 }
 

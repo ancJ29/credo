@@ -26,7 +26,6 @@ describe('the error boundary', () => {
     );
 
     expect((await screen.findByRole('status')).textContent).toContain(words.crash.title);
-    expect(screen.getByText(words.crash.text)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: words.crash.reload }));
 
     expect(reload).toHaveBeenCalledOnce();

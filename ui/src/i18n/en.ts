@@ -337,11 +337,10 @@ export const en = {
     box: 'Server host',
     boxLine: '{{name}}: {{free}} GB free, {{companies}} companies',
     boxDown: '{{name}}: unresponsive',
-    failed: "Couldn't create client. Your inputs have been kept; please try again.",
+    failed: "Couldn't create client. Please try again.",
     taken: 'This code is already in use by another client. Please choose a different code.',
-    madeTitle: 'Client created successfully',
-    madeIntro:
-      'Share this sign-in link and initial admin password with the client. The password is only shown once.',
+    madeTitle: 'Client created',
+    madeIntro: 'Send these to the client. The password is only shown once.',
     link: 'Sign-in link',
     rootName: 'Admin username',
     firstPassword: 'Initial password',
@@ -365,33 +364,28 @@ export const en = {
     nameInvalid: 'Please enter the company name.',
     ownerNameInvalid: "Please enter the company admin's full name.",
     rootPassword: 'New admin password',
-    rootIntro:
-      'The admin account is signed out of every device at once. Send the password through a secure channel.',
+    rootIntro: 'The admin account is signed out of every device at once.',
     rootCodeLabel: 'Type client code to confirm',
     rootCodeHint: 'Client code: {{code}}',
     rootCodeWrong: 'Incorrect client code.',
     rootSet: 'Set password',
     rootFailed: "Password wasn't updated. The previous password remains active; please try again.",
     rootMadeTitle: 'New admin password generated',
-    rootMadeIntro:
-      'Share this password with the company admin through a secure channel. It is only shown once, and all active sessions have been signed out.',
+    rootMadeIntro: 'Send it to the company admin. It is only shown once.',
     rootMadePassword: 'New password',
     rootDoneTitle: 'Admin password updated',
-    rootDoneIntro:
-      'The updated password is no longer displayed. Share it securely with the client. All active sessions have been signed out.',
+    rootDoneIntro: 'Send the password you set to the client.',
     rootUnknown: 'Client not found in directory.',
     staffSwitches: 'Staff record fields',
     switchesFailed: 'Could not save. Try again.',
-    switchesConflict:
-      'These settings were saved by someone else first. Your changes are kept; you can show their version instead.',
+    switchesConflict: 'Someone else saved first. Your changes are not saved.',
     methodsButton: 'Sign-in methods',
     methodCode: 'Staff code and password',
     methodEmail: 'Email and password',
     methodQr: 'QR code',
     methodPasskey: 'Passkey',
-    methodsNoWayIn: 'Turn on at least one method, or nobody can sign in.',
-    methodsConflict:
-      'These settings were saved by someone else first. Your changes are kept; you can show their version instead.',
+    methodsNoWayIn: 'Turn on at least one sign-in method.',
+    methodsConflict: 'Someone else saved first. Your changes are not saved.',
     methodsFailed: 'Could not save. Try again.',
     ticksReload: 'Show their version',
     deleteClient: 'Delete',
@@ -402,37 +396,32 @@ export const en = {
     undoneTitle: 'This cannot be undone',
     deleteClientMake: 'Delete client',
     deleteClientLeft: 'Deleting… {{count}} records remaining. Please keep this page open.',
-    deleteClientFailed:
-      'Deletion paused before completion. Click Resume deletion to continue safely from where it stopped.',
+    deleteClientFailed: 'Deletion did not finish. Click Resume deletion.',
     deleteClientRefused:
       'The company was not deleted; its data is untouched. Reload the page and try again.',
     deleteClientUnfinished:
-      'Client not found in directory. If deletion was interrupted, residual records may remain. Click Resume to finish cleanup.',
+      'Client not found in directory. If a deletion was interrupted, click Resume deletion.',
     deleteClientResume: 'Resume deletion',
-    deleteClientFinished: 'Client and all data have been permanently removed.',
+    deleteClientFinished: 'Client deleted.',
     moveHere: 'Now on {{box}}.',
-    moveIntro:
-      'The client workspace will be temporarily unavailable during migration. All records will be preserved once migration completes.',
+    moveIntro: 'The client is unavailable during migration.',
     moveBox: 'Target server',
     moveNoBox: 'There is no other server to move to',
     moveMake: 'Start migration',
-    moveWait: 'Workspace paused for migration. Next phase in {{count}}s. Keep this page open.',
-    moveSwitched:
-      'Client is now active on {{works}}. Finalizing cleanup on {{clearing}} in {{count}}s.',
+    moveWait: 'Next phase in {{count}}s. Keep this page open.',
+    moveSwitched: 'Client is now active on {{works}}. Cleaning up {{clearing}} in {{count}}s.',
     moveStopped:
-      'Migration cancelled. Client restored on {{works}}; cleaning up {{clearing}} in {{count}}s.',
+      'Migration cancelled. Client is back on {{works}}. Cleaning up {{clearing}} in {{count}}s.',
     moveCopying: 'Copying data… Please keep this page open.',
     moveSweeping: 'Cleaning up {{clearing}}… {{count}} records remaining.',
-    moveFailed:
-      'Migration step failed. Client data remains intact on the source server. You can retry or abort migration to revert.',
+    moveFailed: 'Migration failed. Data on the source server is intact.',
     moveFailedAfter:
-      'Step failed after migration completed. Client is live on {{works}}. Click Continue to finish cleanup on {{clearing}}.',
+      'Client is live on {{works}}, but {{clearing}} is not cleaned up. Click Continue.',
     moveRefused:
       "Migration couldn't start. The client may already be migrating or the target server is unreachable.",
     moveGoOn: 'Continue',
     moveStop: 'Abort migration',
-    moveUnder:
-      'This client is being migrated to {{box}}. Continue the migration or abort to keep it on the current server.',
+    moveUnder: 'This client is being migrated to {{box}}.',
     back: 'Back to clients',
     companySettings: 'Company settings',
     companyTitle: '{{name}} · {{code}}',
@@ -449,13 +438,10 @@ export const en = {
     settingsFile: 'Settings file',
     shown: 'What the admin account may set',
     flow: 'Order steps',
-    shownConflict:
-      'These groups were saved by someone else first. Your changes are kept; you can show their version instead.',
-    shownFailed: "Couldn't save. Your selections have been kept; please try again.",
-    unavailableStorage:
-      'Web application is running, but the API cannot reach storage. Sign-in and edits are temporarily disabled.',
-    unavailableBff:
-      'Web application is running, but the API backend is unresponsive. Please try again shortly.',
+    shownConflict: 'Someone else saved first. Your changes are not saved.',
+    shownFailed: 'Could not save. Try again.',
+    unavailableStorage: 'The API cannot reach storage.',
+    unavailableBff: 'The API is not responding.',
     waitingTitle: 'Waiting for approval',
     activeTitle: 'Active',
     colActs: 'Actions',
@@ -471,10 +457,8 @@ export const en = {
     refuseAsk: 'The request is deleted; the code can be used again.',
     refuseConfirm: 'Reject',
     refuseCancel: 'Keep',
-    approved: '{{name}} has been approved and is live at its address.',
     approvedTitle: 'Approved {{name}}',
-    approvedIntro:
-      'Share the sign-in link, phone number and initial password with {{contactName}}. The password is only shown once.',
+    approvedIntro: 'Send these to {{contactName}}. The password is only shown once.',
     ownerPhone: 'Sign-in phone number',
     approveFailed: "Couldn't create the company. Please try again.",
   },
@@ -495,8 +479,7 @@ export const en = {
     taken: 'An operator with this name already exists. Please choose a different name.',
     failed: "Couldn't add operator. Please check the list and try again.",
     addedTitle: 'Operator invite created',
-    addedIntro:
-      'Share this one-time link with {{name}}. It expires after use and cannot be retrieved again.',
+    addedIntro: 'Send this link to {{name}}. It works once and is only shown now.',
     link: 'Invite link',
     another: 'Add another operator',
     back: 'Back to operators',
@@ -505,12 +488,11 @@ export const en = {
     delete: 'Remove',
     linkTitle: 'New invite link for {{name}}',
     linkIntroActive:
-      'For {{name}}, who lost their passkeys. Creating this link invalidates earlier links and resets existing passkeys upon enrollment.',
+      'Earlier links stop working at once. When {{name}} enrolls, the old passkeys are removed.',
     linkIntroInvited: 'Earlier invite links stop working at once.',
     linkMake: 'Generate link',
     linkMadeTitle: 'New invite link generated',
-    linkMadeIntro:
-      'Share this link with {{name}}. Old passkeys will be invalidated once this link is registered.',
+    linkMadeIntro: 'Send this link to {{name}}.',
     linkFailed: "Couldn't generate invite link. Please try again.",
     deleteTitle: 'Remove {{name}}',
     deleteIntro: 'Revokes all passkeys, invites and sessions. Operators this person added stay.',
@@ -574,22 +556,18 @@ export const en = {
     differs: 'Build mismatch',
     checkedAt: 'Last checked: {{time}}',
     oneBuild: 'All services are operating normally.',
-    twoBuilds:
-      'All services are responding, but build versions differ during an ongoing deployment.',
-    storageDown:
-      'The app is reachable, but BFF cannot connect to storage. Edits and sign-in are unavailable.',
-    bffDown:
-      'The app is online, but the BFF API is unreachable. Storage status cannot be retrieved.',
+    twoBuilds: 'An update is in progress.',
+    storageDown: 'Storage cannot be reached: no sign-in or edits.',
+    bffDown: 'The BFF is not responding.',
   },
   newVersion: {
-    offer: 'Credo has a new version. Reload to use it.',
+    offer: 'Credo has a new version.',
     refused:
-      'Not saved: this page is an old version. What you typed is still here: copy it if you need it, then reload.',
+      'Not saved: this page is an old version. Copy what you typed if you need it, then reload.',
     failed: 'Not saved: this page is an old version. Reload to save.',
   },
   crash: {
     title: 'Something went wrong',
-    text: 'This page could not be shown. Reload it to try again.',
     reload: 'Reload',
   },
   forbidden: {
@@ -2158,7 +2136,7 @@ export const en = {
   },
   unknownClient: {
     title: 'Client workspace not found',
-    text: "This domain isn't associated with any registered client. Please open the link sent by your company.",
+    text: 'Please open the link sent by your company.',
   },
   signUp: {
     title: 'Sign up your company',
@@ -2180,7 +2158,7 @@ export const en = {
   },
   unsupported: {
     title: 'Credo does not work on this device',
-    old: 'The browser on this device is too old to run Credo.',
+    old: 'The browser on this device is too old.',
     update:
       'Update Chrome or Safari to the latest version and open Credo again. An iPhone needs iOS {{ios}} or later (iPhone 8 and newer).',
     zalo: 'If you opened this from Zalo, open this link in Chrome.',

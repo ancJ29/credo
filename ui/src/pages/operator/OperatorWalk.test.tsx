@@ -77,9 +77,6 @@ describe.each(['en', 'vi'] as const)('the operator’s screens 5 to 7, in %s', (
       within(sheet).getByText(words.operator.approvedTitle.replace('{{name}}', 'Sơn Hà Vật Liệu')),
     ).toBeTruthy();
     await userEvent.click(within(sheet).getByRole('button', { name: words.parts.done }));
-    expect(
-      await screen.findByText(words.operator.approved.replace('{{name}}', 'Sơn Hà Vật Liệu')),
-    ).toBeTruthy();
     // the approved company is in the list now, its name a press
     expect(await screen.findByRole('button', { name: 'Sơn Hà Vật Liệu' })).toBeTruthy();
   });
