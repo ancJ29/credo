@@ -189,6 +189,21 @@ describe('an email on a person', () => {
     expect(screen.queryByRole('menuitem', { name: words.person.emailAdd })).toBeNull();
   });
 
+  it('C: The tab adds an email that is not there in words, and changes the one held by a pencil beside it', async () => {
+    const none = openApp(at('EMP-0002'));
+    await toSignIn();
+    expect((await tabEmail()).textContent).toBe(words.person.emailAdd);
+    none.unmount();
+
+    openApp(at('EMP-0002'), {
+      override: (spied, original) => changeCopy(spied, original, withEmail),
+    });
+    await toSignIn();
+    const pencil = await tabEmail();
+    expect(pencil.textContent).toBe('');
+    expect(pencil.parentElement!.textContent).toBe('hung@minh-phat.example');
+  });
+
   it('C: A person’s page says it signs in with the email only while the company has the email sign-in on', async () => {
     const off = openApp(at('EMP-0002'), {
       override: (spied, original) =>

@@ -30,7 +30,12 @@ export function PersonSignIn({
   const { employee } = doc;
   const { fields } = staffConfig(setup);
   const emailField = fields.email && (
-    <DetailField label={t('person.emailTitle')} value={employee.email ?? undefined} act={emailAct}>
+    <DetailField
+      label={t('person.emailTitle')}
+      value={employee.email ?? undefined}
+      // an email held is changed by the pencil beside it; one not there yet is added by the act's words
+      act={emailAct && { ...emailAct, pencil: !!employee.email }}
+    >
       {employee.email ? undefined : <Placeholder inline>{t('person.emailNone')}</Placeholder>}
     </DetailField>
   );
