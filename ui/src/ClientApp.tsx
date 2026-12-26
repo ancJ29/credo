@@ -186,7 +186,8 @@ function ClientRoutes({
         children: [page],
       };
     }
-    if (!route.pcOnly) return page;
+    // Who may not open the import is told so at every width, never that it wants a computer.
+    if (!route.pcOnly || !answers(user, route.guard)) return page;
     const kind = KINDS.find((one) => route.id === `import:${one}`) ?? null;
     return { element: <ImportPcOnly kind={kind} />, children: [page] };
   });
