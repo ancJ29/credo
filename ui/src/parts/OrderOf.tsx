@@ -29,7 +29,6 @@ import { Tag } from '../components/atoms/Tag';
 import { textIn } from '../listSheet';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
-import { OrderCorrected } from './CorrectedNotice';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
 import { PaymentTag } from './OrderPayments';
@@ -107,7 +106,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     presses,
     words,
     stateWord,
-    turns,
     held,
     phone,
     tablet,
@@ -242,9 +240,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
-  // who the order's next step names reads the mark away; anybody where it has no list
-  const mayRead = doc !== null && turns.reads(doc.record);
-  const seenMain = doc?.record.corrected !== undefined && mayRead && !otherMain && !backMain;
 
   // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
@@ -256,7 +251,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       choice={choice}
       unsaved={typed}
       plain={correcting}
-      filled={!otherMain && !backMain && !seenMain}
+      filled={!otherMain && !backMain}
       urgent={phone ? undefined : urgent.act}
       outside={outside}
       back={back}
@@ -403,15 +398,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               page={page}
               doc={doc}
               filled={backMain}
-              onDone={(saved) => putOrder(client, saved)}
-              onTheirs={onTheirs}
-            />
-            <OrderCorrected
-              key={`corrected:${doc.v}`}
-              page={page}
-              doc={doc}
-              mayRead={mayRead}
-              filled={seenMain}
               onDone={(saved) => putOrder(client, saved)}
               onTheirs={onTheirs}
             />

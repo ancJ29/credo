@@ -1,208 +1,208 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the orders of the cloth shop > that wait on each department, and whose mark it reads away 1`] = `
+exports[`the orders of the cloth shop > that wait on each department 1`] = `
 "owner
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Nhân viên
-  draft: -, reads
-  confirmed: waits, reads
-  confirmed, given: waits, reads
-  confirmed, with a carrier: waits, reads
-  prepared: waits, reads
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: waits, reads
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Giao hàng
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads"
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
 `;
 
-exports[`the orders of the flowers shop > that wait on each department, and whose mark it reads away 1`] = `
+exports[`the orders of the flowers shop > that wait on each department 1`] = `
 "owner
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Nhân viên
-  draft: -, reads
-  confirmed: waits, reads
-  confirmed, given: waits, reads
-  confirmed, with a carrier: waits, reads
-  prepared: waits, reads
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: waits, reads
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Giao hàng
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads"
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
 `;
 
-exports[`the orders of the hardware shop > that wait on each department, and whose mark it reads away 1`] = `
+exports[`the orders of the hardware shop > that wait on each department 1`] = `
 "owner
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Kinh doanh
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: waits, reads
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: waits, reads
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Kế toán
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Kho
-  draft: -, reads
-  confirmed: waits, reads
-  confirmed, given: waits, reads
-  confirmed, with a carrier: waits, reads
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Giao hàng
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads"
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
 `;
 
-exports[`the orders of the sportswear shop > that wait on each department, and whose mark it reads away 1`] = `
+exports[`the orders of the sportswear shop > that wait on each department 1`] = `
 "owner
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Chủ cửa hàng
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Nhân viên
-  draft: -, reads
-  confirmed: waits, reads
-  confirmed, given: waits, reads
-  confirmed, with a carrier: waits, reads
-  prepared: waits, reads
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: waits, reads
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads
+  draft: -
+  confirmed: waits
+  confirmed, given: waits
+  confirmed, with a carrier: waits
+  prepared: waits
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: waits
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -
 Giao hàng
-  draft: -, reads
-  confirmed: -, -
-  confirmed, given: -, -
-  confirmed, with a carrier: -, -
-  prepared: -, -
-  prepared, given: -, reads
-  prepared, with a carrier: -, reads
-  on-the-way: -, -
-  on-the-way, given: -, reads
-  on-the-way, with a carrier: -, reads
-  fulfilled: -, reads
-  cancelled: -, reads"
+  draft: -
+  confirmed: -
+  confirmed, given: -
+  confirmed, with a carrier: -
+  prepared: -
+  prepared, given: -
+  prepared, with a carrier: -
+  on-the-way: -
+  on-the-way, given: -
+  on-the-way, with a carrier: -
+  fulfilled: -
+  cancelled: -"
 `;
