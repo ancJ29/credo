@@ -175,16 +175,32 @@
   justify-content: flex-end;
 }
 
-/* A tablet's row: the customer's name over the number, across the two columns they share, then the total and the badge. */
+/* A row with no sum gives the name the whole width: nothing stands beside it. */
+.row:not(:has(.total)) {
+  grid-template-areas:
+    'customer customer'
+    'number state';
+}
+
+/* A tablet's row: the customer's name over the number, then the total and the badge beside both. The total's column
+   gives way first, and the badge is never narrower than its words. */
 @media (--tablet) {
-  .row {
+  .row,
+  .row:not(:has(.total)) {
     grid-template-columns:
-      minmax(0, 1fr) var(--credo-size-notes-number) var(--credo-size-notes-total)
-      var(--credo-size-notes-state);
+      minmax(0, 1fr) minmax(0, var(--credo-size-notes-total))
+      minmax(max-content, var(--credo-size-notes-state));
     grid-template-areas:
-      'customer customer total state'
-      'number number total state';
+      'customer total state'
+      'number total state';
     min-height: var(--credo-px-56);
+  }
+
+  .row:not(:has(.total)) {
+    grid-template-columns: minmax(0, 1fr) minmax(max-content, var(--credo-size-notes-state));
+    grid-template-areas:
+      'customer state'
+      'number state';
   }
 }
 
