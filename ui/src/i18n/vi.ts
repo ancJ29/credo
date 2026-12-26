@@ -16,7 +16,7 @@ export const vi: Dictionary = {
     copyRefresh: 'Cập nhật danh sách',
     nothingFound: 'Không tìm thấy kết quả',
     phoneOnly: 'Đường dẫn này chỉ dùng trên điện thoại.',
-    turnUpright: 'Xoay dọc điện thoại',
+    turnUpright: 'Vui lòng xoay dọc điện thoại để sử dụng app',
   },
   places: {
     view: 'Xem bản đồ',
