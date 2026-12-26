@@ -175,6 +175,7 @@ export function DeliveriesPage(page: PageProps) {
     phone,
     narrowed,
     alsoCleared: DELIVERY_CLEARED,
+    filtered,
   });
   // Every typed word among a note's number, its order's number, its customer's code (the kept one and today's), name, phone and address, its driver and its state's word.
   const typed = rows.filter((note) => {

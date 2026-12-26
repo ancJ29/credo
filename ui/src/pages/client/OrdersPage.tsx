@@ -146,6 +146,7 @@ export function OrdersPage(page: PageProps) {
     phone,
     narrowed,
     alsoCleared: ORDER_CLEARED,
+    filtered,
   });
   // The codes of today (`useCodesNow`): an order keeps the code it was written with, and is found by the customer's code
   // now as well; with no copy of the customers, or no right to see it, the kept code alone is read.
