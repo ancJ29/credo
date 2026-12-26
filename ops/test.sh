@@ -4077,8 +4077,12 @@ case $cmd in
   *"cat /etc/c-storage/bff.env"*)
     if [ -f "$S/box/bff.env" ]; then cat "$S/box/bff.env"; else printf 'SERVICE_CODE=bff\nSERVICE_ACCESS_KEY=%s\n' "$FAKE_SKEY"; fi ;;
   *"cat /etc/audit-backbone/keys.env"*) if [ -n "${FAKE_NO_AUDIT_KEY:-}" ]; then exit 1; fi; printf 'ACTIVITY_WRITE_KEY=%s\n' "$FAKE_UKEY" ;;
-  *"test -e /etc/c-storage/photo-store.env"*) if [ -n "${FAKE_PHOTO_SSH_FAIL:-}" ]; then exit 255; fi; [ -n "${FAKE_PHOTO_STORE:-}" ] ;;
+  *"test -e /etc/c-storage/photo-store.env"*) if [ -n "${FAKE_PHOTO_SSH_FAIL:-}" ]; then exit 255; fi; [ -n "${FAKE_PHOTO_STORE:-}" ] || [ -f "$S/box/photo-store.env" ] ;;
+  *"test -e /etc/c-storage/keys.env"*) [ -n "${FAKE_RELEASED:-}" ] ;;
+  *"test -d /etc/c-storage"*) : ;;
+  *"stat -c '%a %U' /etc/c-storage/photo-store.env"*) echo "600 root" ;;
   *"cat /etc/c-storage/photo-store.env"*)
+    if [ -f "$S/box/photo-store.env" ]; then cat "$S/box/photo-store.env"; exit 0; fi
     printf 'PHOTO_STORE_URL=%s\nPHOTO_STORE_KEY_ID=%s\n' "$FAKE_PURL" "$FAKE_PKID"
     if [ -z "${FAKE_PHOTO_PARTIAL:-}" ]; then printf 'PHOTO_STORE_KEY_SECRET=%s\n' "$FAKE_PSEC"; fi ;;
   *"test -e /etc/c-storage/bff.env"*) [ -f "$S/bff.made" ] ;;
@@ -5419,6 +5423,86 @@ check "  bff_settings_set refuses a call that never ran photo_store_read, as it 
 # M2: bash 3.2 writes a here-string to a temp file, so none may carry a key's value
 check "  ops/lib.sh holds no here-string that carries a key's value (a secret reaches a command on a pipe)" 0 \
   "$(grep -cE '<<<.*(kv|SECRET|STORAGE_BOXES_JSON|pass)' "$OPS_DIR/lib.sh" || true)"
+
+echo "== ops/photo-store.sh: the four values typed, the box's file, the two asks of the bucket, nothing typed anywhere but the box"
+PS_BIN=$E2E/photobin
+mkdir -p "$PS_BIN"
+# the stand-in curl: it keeps its arguments, and answers a signed read (FAKE_READ: status and R2's code) or a preflight
+# (FAKE_CORS=none: a bucket with no rule)
+cat >"$PS_BIN/curl" <<'STANDIN'
+#!/bin/bash
+S=${FAKE_STATE:?}
+echo "$*" >>"$S/curl.args"
+cat >>"$S/curl.stdin"
+out='' hdr='' origin='' prev=''
+for a in "$@"; do
+  case $prev in -o) out=$a ;; -D) hdr=$a ;; -H) case $a in "Origin: "*) origin=${a#Origin: } ;; esac ;; esac
+  prev=$a
+done
+case " $* " in
+  *" -X OPTIONS "*)
+    if [ "${FAKE_CORS:-}" = none ]; then printf 'HTTP/1.1 403 Forbidden\r\n' >"$hdr"; printf 403; exit 0; fi
+    printf 'HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: %s\r\nAccess-Control-Allow-Methods: PUT, GET\r\nAccess-Control-Allow-Headers: content-type\r\n' "$origin" >"$hdr"
+    printf 204 ;;
+  *)
+    set -- ${FAKE_READ:-404 NoSuchKey}
+    printf '<Error><Code>%s</Code></Error>' "$2" >"$out"
+    printf '%s' "$1" ;;
+esac
+STANDIN
+chmod +x "$PS_BIN/curl"
+PS_ADDR=https://account0test.r2.example.invalid
+PS_ID=typedkeyid0123456789abcdef
+PS_SECRET=typedkeysecret9876543210fedcba9876543210
+photo_run() { # <state name> <address> <bucket> <id> <secret> [VAR=value…]: the script whole in the clone, the four values on its input
+  e2e_fresh "$1"
+  printf '%s\n' "$2" "$3" "$4" "$5" >"$S/typed"
+  shift 5
+  RC=0
+  (
+    cd "$E2E/repo"
+    export PATH="$PS_BIN:$PATH" OPS_TEST_NO_TTY=1
+    for kv in "$@"; do export "${kv?}"; done
+    bash ops/photo-store.sh ridge
+  ) >"$S/out" 2>&1 <"$S/typed" || RC=$?
+}
+ps_calls() { echo "$(file_state "$S/aws.calls") $(file_state "$S/ssh.calls") $(file_state "$S/curl.args")"; }
+ps_typed() { cat "$OPS_LOG_DIR"/*.log "$S/out" "$S/ssh.calls" "$S/curl.args" 2>/dev/null | grep -cE "$PS_ADDR|$PS_ID|$PS_SECRET" || true; }
+photo_run ps-notty "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" OPS_TEST_NO_TTY=
+check "no terminal is refused before any call" "1 1 gone gone gone" "$RC $(grep -c '^error: no terminal on the input' "$S/out" || true) $(ps_calls)"
+photo_run ps-empty "$PS_ADDR" photos "$PS_ID" ''
+check "an empty value is refused before any call" "1 1 gone gone gone" "$RC $(grep -c '^error: a value is empty' "$S/out" || true) $(ps_calls)"
+photo_run ps-space "$PS_ADDR" photos "$PS_ID" "two words"
+check "a value with a space is refused before any call" "1 1 gone gone gone" "$RC $(grep -c '^error: a value has a space in it' "$S/out" || true) $(ps_calls)"
+photo_run ps-quote "$PS_ADDR" photos "$PS_ID" 'a"quote'
+check "  and one with a quote" "1 1 gone gone gone" "$RC $(grep -c '^error: a value has a quote or a backslash in it' "$S/out" || true) $(ps_calls)"
+for addr in http://account0test.r2.example.invalid "$PS_ADDR/photos"; do
+  photo_run ps-address "$addr" photos "$PS_ID" "$PS_SECRET"
+  check "a wrong address is refused before any call ($([ "$addr" = "$PS_ADDR/photos" ] && echo 'with the bucket on it' || echo 'not https'))" "1 1 gone gone gone" \
+    "$RC $(grep -c '^error: the address must start with https:// and end at the host' "$S/out" || true) $(ps_calls)"
+done
+photo_run ps-green "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1
+check "a first run, before any release: green, the file written and read back, the bucket's two answers" "0 1 1 1 1 == green == exit 0" \
+  "$RC $(grep -c '^photo-store.env: written, mode 600$' "$S/out" || true) $(grep -c '^ok   the box.s file reads back as typed$' "$S/out" || true) $(grep -c '^ok   the bucket takes the key$' "$S/out" || true) $(grep -c '^ok   the bucket lets a company.s page send a photo$' "$S/out" || true) $(grep -E '^== (green|exit)' "$OPS_LOG_DIR"/*.log | tr '\n' ' ' | sed 's/ $//')"
+check "  the folder is made first, and the file holds the address with the bucket, the id and the secret" "1 $PS_ADDR/photos $PS_ID $PS_SECRET" \
+  "$(grep -c 'sudo test -d /etc/c-storage || sudo install -d -m 0755 /etc/c-storage' "$S/ssh.calls" || true) $(sed -n 's/^PHOTO_STORE_URL=//p' "$S/box/photo-store.env") $(sed -n 's/^PHOTO_STORE_KEY_ID=//p' "$S/box/photo-store.env") $(sed -n 's/^PHOTO_STORE_KEY_SECRET=//p' "$S/box/photo-store.env")"
+check "  nothing typed is in the log, on the terminal or in any command's arguments" 0 "$(ps_typed)"
+check "  curl has the key on its standard input, and the preflight comes from a company's address for a PUT" "1 1" \
+  "$(grep -c "^user = \"$PS_ID:$PS_SECRET\"\$" "$S/curl.stdin" || true) $(grep -c 'Origin: https://probe.ridge.example.test .*Access-Control-Request-Method: PUT' "$S/curl.args" || true)"
+check "  an environment never released is told of no deploy" 0 "$(grep -c 'gh workflow run' "$S/out" || true)"
+photo_run ps-released "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 FAKE_RELEASED=1
+check "  a released one is told the deploy that takes the file" "0 1" \
+  "$RC $(grep -c '^ridge already runs: it takes these at its next deploy: gh workflow run deploy.yml --ref deploy/ridge$' "$S/out" || true)"
+photo_run ps-refused "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 'FAKE_READ=403 SignatureDoesNotMatch'
+check "a key the bucket refuses is red, naming it, and nothing typed is printed" "1 1 0" \
+  "$RC $(grep -c '^RED  the bucket refuses the key (HTTP 403 SignatureDoesNotMatch)' "$S/out" || true) $(ps_typed)"
+photo_run ps-nobucket "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" 'FAKE_READ=404 NoSuchBucket'
+check "  and so is a bucket that is not there, though it answers 404 too" "1 1" "$RC $(grep -c '^RED  there is no bucket of that name' "$S/out" || true)"
+photo_run ps-norule "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 FAKE_CORS=none
+check "a bucket with no rule for the app's pages is red, naming the rule" "1 1" "$RC $(grep -c "^RED  the bucket.s rule does not let a company.s page send a photo (HTTP 403)" "$S/out" || true)"
+photo_run ps-nodomain "$PS_ADDR" photos "$PS_ID" "$PS_SECRET"
+check "with no domain in the stack the rule is not asked, said so, and the run is green" "0 1 0" \
+  "$RC $(grep -c '^skipped: ridge.s stack names no domain' "$S/out" || true) $(grep -c -- '-X OPTIONS' "$S/curl.args" || true)"
 
 echo "== ops/release.sh ends the deploy job's later steps when superseded"
 e2e_fresh release-superseded

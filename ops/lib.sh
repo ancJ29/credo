@@ -167,7 +167,8 @@ on_exit() {
     local s leaked_key=0 leaked_what=''
     local i=1 label
     while IFS= read -r s; do
-      if [ -n "$s" ] && grep -qF -- "$s" "$LOG"; then
+      # the pattern reaches grep on a pipe from the builtin printf, never as its argument
+      if [ -n "$s" ] && printf '%s\n' "$s" | grep -qF -f /dev/stdin -- "$LOG"; then
         label=$(printf '%s\n' "$SECRET_LABELS" | sed -n "${i}p")
         if [ -n "$label" ]; then leaked_what=$label; else leaked_key=1; fi
       fi
@@ -1927,7 +1928,7 @@ audit_read() {
 }
 
 # photo_store_read: PHOTO_STORE_URL, PHOTO_STORE_KEY_ID and PHOTO_STORE_KEY_SECRET, the delivery photos' bucket and its key,
-# from the box's photo-store.env (one-off/ writes it, outside git). All three or none: with no file the function gets none
+# from the box's photo-store.env (ops/photo-store.sh writes it). All three or none: with no file the function gets none
 # and prints that photos are off; a file holding some but not all is refused by name. Each value is masked the moment it is
 # read and reaches the function's settings only through a 0600 file.
 PHOTO_STORE_URL=''
@@ -1944,7 +1945,7 @@ photo_store_read() {
   # failed, and a deploy that went on would send the function none of the three and wipe them.
   box sudo test -e /etc/c-storage/photo-store.env || rc=$?
   if [ "$rc" = 1 ]; then
-    echo "photo-store.env: absent, photos off: no driver can deliver until the file is written (the photo-store-env-write one-off)"
+    echo "photo-store.env: absent, photos off: no driver can deliver until the file is written (bash ops/photo-store.sh ${ENVNAME:-<env>})"
     return 0
   fi
   [ "$rc" = 0 ] || die "the box could not be asked whether photo-store.env is there (exit $rc): nothing was changed, so the function keeps its three settings"
@@ -1953,7 +1954,7 @@ photo_store_read() {
   PHOTO_STORE_KEY_ID=$(printf '%s\n' "$kv" | sed -n 's/^PHOTO_STORE_KEY_ID=//p')
   PHOTO_STORE_KEY_SECRET=$(printf '%s\n' "$kv" | sed -n 's/^PHOTO_STORE_KEY_SECRET=//p')
   [ -n "$PHOTO_STORE_URL" ] && [ -n "$PHOTO_STORE_KEY_ID" ] && [ -n "$PHOTO_STORE_KEY_SECRET" ] ||
-    die "the box's photo-store.env holds not all three of PHOTO_STORE_URL, PHOTO_STORE_KEY_ID and PHOTO_STORE_KEY_SECRET: the one-off writes all three"
+    die "the box's photo-store.env holds not all three of PHOTO_STORE_URL, PHOTO_STORE_KEY_ID and PHOTO_STORE_KEY_SECRET: ops/photo-store.sh writes all three"
   mask "$PHOTO_STORE_URL"
   mask "$PHOTO_STORE_KEY_ID"
   mask "$PHOTO_STORE_KEY_SECRET"
