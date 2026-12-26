@@ -695,11 +695,7 @@ export function SettingsFile({
           {namesPeople && <Text {...TYPE.caption}>{t('settings.file.peopleNotHeld')}</Text>}
         </Box>
       </SettingsSection>
-      <SettingsSection
-        split
-        title={t('settings.file.importTitle')}
-        fold={{ line: t('settings.file.field') }}
-      >
+      <SettingsSection split title={t('settings.file.importTitle')}>
         <Stack gap="md">
           <Box visibleFrom="lg" maw={WIDTHS.field} data-testid="settings-file-field">
             <FileInput

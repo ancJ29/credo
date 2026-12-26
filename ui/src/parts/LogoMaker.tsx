@@ -162,7 +162,7 @@ export function LogoMaker({
           </div>
           {replaces && <Caption>{t('settings.logoMaker.replaces')}</Caption>}
         </Stack>
-        <Stack gap="md">
+        <Stack gap="md" className={classes.sample}>
           <BrandPreview
             name={name}
             logo={svgUrl(set.logo)}

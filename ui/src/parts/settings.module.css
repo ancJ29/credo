@@ -225,7 +225,9 @@
   background: var(--credo-surface-sunken);
 }
 
-.panel :is(h1, h2) {
+/* A sample of the sign-in card is drawn small, in the page's preview and in the logo window alike. */
+.panel :is(h1, h2),
+.sample :is(h1, h2) {
   font-size: var(--mantine-font-size-sm);
 }
 
