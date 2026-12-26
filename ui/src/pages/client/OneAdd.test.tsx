@@ -168,7 +168,7 @@ describe('a person pressed twice', () => {
       }),
     );
 
-    await screen.findByText(words.person.archived);
+    await screen.findAllByText(words.staff.chipInactive);
     expect(within(message()).queryByRole('button', { name: words.person.openPassword })).toBeNull();
   });
 

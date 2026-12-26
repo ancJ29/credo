@@ -164,7 +164,7 @@ describe('a person’s page over the staff copy', () => {
         'aria-selected',
       ),
     ).toBe('true');
-    expect(screen.getByText(words.person.archived)).toBeTruthy();
+    expect(screen.getAllByText(words.staff.chipInactive).length).toBeGreaterThan(0);
   });
 
   it('A save puts the answered doc into the copy, with its version kept, and reads nothing more', async () => {

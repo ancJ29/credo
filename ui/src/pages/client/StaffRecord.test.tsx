@@ -772,7 +772,7 @@ describe('a code changed', () => {
     office.unmount();
 
     openApp(readAt('EMP-0008'));
-    await screen.findByText(words.person.archived);
+    await screen.findAllByText(words.staff.chipInactive);
     expect(screen.queryByLabelText(starting(words.person.code))).toBeNull();
   });
 });
@@ -1156,7 +1156,7 @@ describe('the person’s page keeps what the person did', () => {
 
   it('A person who left has no way to change the photo', async () => {
     openApp(at('EMP-0008'));
-    await screen.findByText(words.person.archived);
+    await screen.findAllByText(words.staff.chipInactive);
 
     expect(screen.queryByRole('button', { name: words.person.photoChange })).toBeNull();
   });

@@ -346,7 +346,7 @@ describe('a person’s page where the company or the person lacks something', ()
       }),
     );
 
-    await screen.findByText(words.person.archived);
+    await screen.findAllByText(words.staff.chipInactive);
     expect(screen.queryByRole('tab', { name: words.person.tab.permissions })).toBeNull();
     expect(
       screen.getByRole('tab', { name: words.person.tab.profile }).getAttribute('aria-selected'),

@@ -144,7 +144,7 @@ describe('Gallery', () => {
     expect(first.getByRole('button', { name: words.qrScan.scan })).toBeDefined();
     expect(first.getByRole('button', { name: words.qrScan.byHand })).toBeDefined();
     const camera = view('The camera');
-    expect(camera.getByText(words.qrScan.scanning)).toBeDefined();
+    expect(camera.getByText(words.qrScan.choose)).toBeDefined();
     expect(camera.queryByRole('button', { name: words.qrScan.scan })).toBeNull();
     expect(view('A picture').getByRole('button', { name: words.qrScan.choose })).toBeDefined();
     const paste = view('Paste the link');
