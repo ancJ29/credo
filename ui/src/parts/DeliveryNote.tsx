@@ -30,7 +30,7 @@ import { LineRows, type LineRow } from '../components/atoms/LineRows';
 import { TitleRow } from '../components/molecules/TitleRow';
 import { ToneBox } from '../components/atoms/ToneBox';
 import { flowIconNode, ICON_SIZES, TYPE } from '../design-system/tokens';
-import { dayOf, minuteOf, shownDay } from '../day';
+import { dayOf, minuteOf, shownDay, timeOn } from '../day';
 import { useCollectWords, useMoney, numberOf } from '../number';
 import { textIn } from '../listSheet';
 import { type PageProps, useLoad } from '../page';
@@ -276,10 +276,10 @@ function CancelledBox({
     act === undefined || when === undefined || Number.isNaN(when)
       ? null
       : act.byClose === true
-        ? t('orders.cancelByClose', { day: dayOf(when, language) })
+        ? t('orders.cancelByClose', { day: shownDay(request.day, language) })
         : act.byDriver === true
-          ? t('orders.cancelByDriver', { name: NAME_MARK, time: minuteOf(when, language) })
-          : t('orders.cancelByOffice', { name: NAME_MARK, time: minuteOf(when, language) });
+          ? t('orders.cancelByDriver', { name: NAME_MARK, time: timeOn(when, request.day, language) })
+          : t('orders.cancelByOffice', { name: NAME_MARK, time: timeOn(when, request.day, language) });
   const again = open ? t('orders.cancelAgain', { number: request.order.number }) : null;
   // The name in the line is who cancelled it, the owner's in words: a link where the history names a person.
   const name = act?.by ?? t('history.owner');
@@ -289,6 +289,8 @@ function CancelledBox({
     act?.byId === undefined || !said.includes(NAME_MARK)
       ? undefined
       : staffPathFor(page.user, act.byId);
+  // With no reason and nobody to name, the badge above has said all there is.
+  if (request.cancelReason === undefined && said === '') return null;
   return (
     <StatusBox
       state="cancelled"

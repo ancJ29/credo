@@ -96,6 +96,14 @@ export function useDrivers(page: PageProps) {
   return { status: copy.status, reload: copy.reload, drivers };
 }
 
+/** Whether the office may name this person a driver, a locked one judged as if not: then notes may be waiting on them,
+ * which a lock or a delete leaves under their name. Read from the staff's copy; how many wait is in no cheap read. */
+export function useMayDeliver(page: PageProps, id: string) {
+  const { data } = useStaff(page);
+  const found = data?.people.find(({ employee }) => employee.id === id)?.employee;
+  return !!found && driversOf(data!.setup, [{ ...found, archived: false }]).length > 0;
+}
+
 /** Whether the signed-in person has a record in the staff's list: a root made before any person has none. */
 export const hasRecord = (user: UserView) => user.person !== undefined;
 

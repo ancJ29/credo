@@ -1,5 +1,5 @@
 import type { DeliveryRequest, FlowColour, FlowIcon, Language } from '@credo/shared';
-import { isWalkIn, phoneShown, toCollectOf } from '@credo/shared';
+import { isWalkIn, phoneShown } from '@credo/shared';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Sheet } from '../components/organisms/Sheet';
@@ -12,6 +12,7 @@ import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { customerPathFor, orderPathFor, productPathFor, staffPathFor } from './personPaths';
+import { toCollectShown } from '../number';
 
 /** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them, the map under the address (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
 export function DeliverySheet({
@@ -121,7 +122,7 @@ export function DeliverySheet({
           body: (
             <LinesTable
               lines={request.lines}
-              total={toCollectOf(request)}
+              total={toCollectShown(request)}
               totalLabel={t('orders.collectTotal')}
               zero={t('myDeliveries.noCollect')}
               codes={codes}

@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
+import { useMayDeliver } from '../sees';
 import { personLine, spokenName } from '../staffNames';
 import { useSave } from '../useSave';
 
@@ -32,6 +33,7 @@ export function DeleteStaffDialog({
 }) {
   const { t } = useTranslation();
   const name = spokenName(person);
+  const waiting = useMayDeliver(page, person.id) ? [t('person.stillWaiting', { name })] : [];
   const [typed, setTyped] = useState('');
   const { busy, outcome, run } = useSave<EmployeeDoc>(page);
   const matches = normaliseEmployeeCode(typed) === normaliseEmployeeCode(person.code);
@@ -73,12 +75,14 @@ export function DeleteStaffDialog({
           ? [
               t('person.deleteGone', { name }),
               t('person.deleteKept', { name }),
+              ...waiting,
               t('person.deleteUndoneLocked'),
             ]
           : [
               t('person.deleteGone', { name }),
               t('person.switchOffSignOut', { name }),
               t('person.deleteKept', { name }),
+              ...waiting,
               t('person.deleteUndone'),
             ],
       }}

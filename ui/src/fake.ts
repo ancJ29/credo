@@ -1702,7 +1702,12 @@ export function createFakeApi({
       'order.cancel',
       id,
       null,
-      { number: record.number, day, ...(reason === undefined ? {} : { cancelReason: reason }) },
+      {
+        number: record.number,
+        day,
+        state: next.state,
+        ...(reason === undefined ? {} : { cancelReason: reason }),
+      },
       flowed({ moved, passed }),
     );
     return {

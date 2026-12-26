@@ -1,4 +1,4 @@
-import { numberMarks, QUANTITY_MAX, readNumberText } from '@credo/shared';
+import { numberMarks, QUANTITY_MAX, readNumberText, toCollectOf, type DeliveryRequest } from '@credo/shared';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -54,6 +54,10 @@ export function useCollectWords() {
     [money, t],
   );
 }
+
+/** What a note shows as money to collect: none on a cancelled note, which collects nothing (`toCollectOf` is the sums' own). */
+export const toCollectShown = (note: Pick<DeliveryRequest, 'state' | 'total' | 'collect'>) =>
+  note.state === 'cancelled' ? undefined : toCollectOf(note);
 
 /** The thousands mark and the decimal mark the language writes a number with: the one rule of `@credo/shared`'s `numberMarks`. */
 export const marksOf = numberMarks;
