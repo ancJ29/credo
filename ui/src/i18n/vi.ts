@@ -1836,7 +1836,7 @@ export const vi: Dictionary = {
     dayAfter: 'Ngày sau',
     notesOf: '{{n}} phiếu',
     notesOfDone: '{{n}} phiếu · {{done}} đã giao',
-    forDay: 'Giao ngày {{day}}',
+    forDay: 'Ngày giao: {{day}}',
     byDriver: 'Tài xế: {{name}}',
     fromOrder: 'Tạo từ đơn hàng',
     collect: 'Tiền cần thu: {{total}}',
