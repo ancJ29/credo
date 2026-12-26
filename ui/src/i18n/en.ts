@@ -393,7 +393,7 @@ export const en = {
     ticksReload: 'Show their version',
     deleteClient: 'Delete',
     deleteClientIntro:
-      'Deletes {{name}} with its staff, orders, deliveries, pictures and settings.',
+      'Deletes {{name}} with its staff, customers, products, orders, deliveries, pictures and settings.',
     deleteClientCodeLabel: 'Type client code to confirm deletion',
     deleteClientCodeHint: 'Client code: {{code}}',
     undoneTitle: 'This cannot be undone',

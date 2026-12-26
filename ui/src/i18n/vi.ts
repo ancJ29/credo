@@ -391,7 +391,8 @@ export const vi: Dictionary = {
     methodsFailed: 'Không lưu được. Thử lại.',
     ticksReload: 'Xem bản của họ',
     deleteClient: 'Xóa',
-    deleteClientIntro: 'Xóa {{name}} cùng nhân viên, đơn hàng, giao hàng, hình ảnh và cài đặt.',
+    deleteClientIntro:
+      'Xóa {{name}} cùng nhân viên, khách hàng, sản phẩm, đơn hàng, giao hàng, hình ảnh và cài đặt.',
     deleteClientCodeLabel: 'Nhập mã công ty để xác nhận xóa',
     deleteClientCodeHint: 'Mã công ty: {{code}}',
     undoneTitle: 'Không thể hoàn tác',
