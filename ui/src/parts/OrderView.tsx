@@ -246,10 +246,9 @@ export function OrderView({
           t('orders.byDriver', { name: request.driver.name }),
           t('orders.forDay', { day: shownDay(request.day, language) }),
         ].join(' · ')
-      : // a block that holds nothing yet says so while it is folded
-        none === t('orders.noRequest') && !parted
-        ? none
-        : undefined;
+      : undefined;
+  // A block that would hold its one sentence alone is that sentence under its name, no fold.
+  const sentAlone = noteBlock && outside === undefined && request === null && !parted;
   const info = (
     <RecordSections editing={false}>
       <Stack gap={phone ? 0 : 'md'}>
@@ -267,7 +266,12 @@ export function OrderView({
             />
           </div>
         )}
-        {noteBlock && (
+        {sentAlone && (
+          <div className={classes.days}>
+            <DetailField label={t('orders.sentTitle')} value={none} />
+          </div>
+        )}
+        {noteBlock && !sentAlone && (
           <SectionCard
             fold
             plain

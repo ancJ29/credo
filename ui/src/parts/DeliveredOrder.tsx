@@ -128,8 +128,8 @@ export function DeliveredBody({
           <ProofPhotos page={page} id={delivery.id} />
         </>
       )}
-      <MenuRow inset to={to} line={delivery.number}>
-        {t('orders.sentTitle')}
+      <MenuRow inset to={to}>
+        {delivery.number}
       </MenuRow>
     </Stack>
   );
