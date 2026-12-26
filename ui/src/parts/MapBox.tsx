@@ -11,15 +11,12 @@ export function MapBox({
   value,
   onChange,
   tried,
-  label,
   shown,
 }: {
   value: string;
   onChange: (value: string) => void;
   /** A save was tried: a link that is not Google Maps' says so. */
   tried: boolean;
-  /** The box's accessible name where its field has no label of its own. */
-  label?: string;
   /** The box is always drawn, with this visible label and placeholder, and never behind that button. None: as before. */
   shown?: { label: string; placeholder: string };
 }) {
@@ -42,11 +39,7 @@ export function MapBox({
   return (
     <TextInput
       ref={box}
-      {...(shown !== undefined
-        ? { label: shown.label, placeholder: shown.placeholder }
-        : label === undefined
-          ? { label: t('places.link') }
-          : { 'aria-label': label })}
+      {...(shown ?? { label: t('places.link') })}
       inputMode="url"
       autoComplete="off"
       leftSection={<IconMapPin size={ICON_SIZES.field} />}

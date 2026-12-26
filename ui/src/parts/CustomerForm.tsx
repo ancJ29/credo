@@ -259,14 +259,12 @@ export function CustomerForm({
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
               <TextInput
-                aria-label={t('places.address')}
-                placeholder={t('places.address')}
+                label={t('places.address')}
                 maxLength={ADDRESS_MAX}
                 value={place.address}
                 onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
               />
               <MapBox
-                label={t('places.link')}
                 value={place.mapUrl}
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
                 tried={tried}
