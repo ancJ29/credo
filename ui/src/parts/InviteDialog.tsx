@@ -98,6 +98,8 @@ export function InviteDialog({
       opened
       onClose={onClose}
       sheet
+      // after an add the foot holds three presses or four: the wide window keeps them on one row
+      wide={added !== undefined}
       // The password is shown once: a press beside the window or Escape would lose it.
       hold={held}
       title={added ? t('invite.addedTitle', { name }) : t('invite.title', { name })}
@@ -111,7 +113,12 @@ export function InviteDialog({
       }
       acts={{
         main: failed ? retryAct : shares ? sendAct : copyAct,
-        others: [...(shares && !failed ? [copyAct] : []), ...next],
+        // a link not made leaves by a worded press too, where nothing else does
+        others: [
+          ...(shares && !failed ? [copyAct] : []),
+          ...(failed && !added ? [{ label: t('parts.cancel'), onClick: onClose }] : []),
+          ...next,
+        ],
       }}
     >
       <Stack>
