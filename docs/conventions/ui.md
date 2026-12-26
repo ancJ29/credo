@@ -311,7 +311,7 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 - **Every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in the
   Vietnamese order.** "Tất cả …" is a value in the text colour, never grey placeholder (`CountSelect`). A date range is pressed in
   the calendar, never typed.
-- **A set filter is always visible:** the count, the tint or its value in the row. Clearing takes one press. "Bỏ lọc" clears the
+- **A set filter is always visible:** the count, the tint or its value in the row, one set in a computer's column menu too. Clearing takes one press. "Bỏ lọc" clears the
   search and the filters, never the status or the sort.
 
 ![The filter sheet on a phone](../../walk/specs/piece-2.spec.ts-snapshots/staff-45-chip-sheet-vi-390-full-linux.png)
@@ -508,7 +508,7 @@ ticks them all, a dot marks a level that differs from the one above it.
   A page keeps what a person typed while a save bar is up; one save bar, the same as a record's.
 - **On a phone a settings page folds its sections** (decided 2026-12-23; `SettingsSection`'s `fold`): closed as the page opens, each
   with a grey line that names only what its section holds, drawn only where there is a value to say. A row's own form (a department's or a position's rights, a custom field) opens as a full-screen
-  step with "Xong" fixed at its foot, above what scrolls (`OpenableRow`), which closes it and saves nothing by itself. From 768 both stay in place.
+  step with "Xong" fixed at its foot, above what scrolls (`OpenableRow`), which closes it and saves nothing by itself. From 768 both stay in place. A custom field's name has its own line on a phone, its kind and its tick under it.
 - **A live preview** sits beside its form at 1280 and folds into a drawer ("Xem trước", its words kept, never a bare eye icon) on
   a phone. On a tablet a preview that is not the form's own folds as on a phone or sits beside the form; the first box starts near the title.
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
