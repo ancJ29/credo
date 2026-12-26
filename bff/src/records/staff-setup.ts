@@ -4,6 +4,7 @@ import {
   type SaveStaffSetupRequest,
   type StoredStaffSetup,
   type StaffUnit,
+  UNIT_HELD,
 } from '@credo/shared';
 import { conflict, HttpError } from '../errors';
 import { newId } from '../ids';
@@ -38,7 +39,7 @@ async function mustNotStrandPeople(
       ((person.department !== null && departments.has(person.department.id)) ||
         (person.position !== null && positions.has(person.position.id))),
   );
-  if (held) throw new HttpError(400, 'Bad request', { details: 'setup: a unit still has people' });
+  if (held) throw new HttpError(400, 'Bad request', { details: UNIT_HELD });
 }
 
 /**

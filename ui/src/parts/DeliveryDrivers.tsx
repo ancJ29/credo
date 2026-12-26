@@ -138,7 +138,10 @@ export function DriversForm({ setup, people, saving, outcome, onSave, onReload }
             }}
             onReload={onReload}
           />
-          {base?.[RIGHT] === true && <Text size="sm">{t('drivers.everybody')}</Text>}
+          {/* A department's untick is stored as a refusal, so the line holds only while all are ticked. */}
+          {base?.[RIGHT] === true && setup.departments.every(({ id }) => ticks[id]) && (
+            <Text size="sm">{t('drivers.everybody')}</Text>
+          )}
           {setup.departments.length === 0 ? (
             <Text {...TYPE.caption}>{t('setup.none')}</Text>
           ) : (

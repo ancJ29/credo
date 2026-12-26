@@ -1329,7 +1329,7 @@ export function createApi({
     ): Promise<SaveStaffSetupResult> {
       const response = await send('PUT', ROUTES.staffSetup, { setup, version });
       if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'saved', doc: await read(response, staffSetupDocSchema) };
     },
 
@@ -1444,7 +1444,7 @@ export function createApi({
         'operator',
       );
       if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
     },
 

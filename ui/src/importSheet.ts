@@ -87,7 +87,8 @@ export { textOf };
 
 /** What a reader made of a file: its rows, or why the file is refused as a whole. */
 export type ReadResult<Row> =
-  | { kind: 'read'; rows: Row[] }
+  /** `unread`: the headings no column answers to, as the file spells them; none where all were read. */
+  | { kind: 'read'; rows: Row[]; unread?: string[] }
   | { kind: 'failed'; reason: 'no-code' | 'no-name' | 'no-rows' | 'too-many' };
 
 /**
@@ -112,12 +113,14 @@ export function underHeadings(
   const body = filled.slice(1);
   const where = new Map<string, number>();
   const languages = Object.keys(DICTIONARIES) as Language[];
+  const unread: string[] = [];
   for (const [index, cell] of headings.entries()) {
     const typed = plain(textOf(cell));
     const column = columns.find(
       (one) => !where.has(one.key) && languages.some((each) => plain(one.heading(each)) === typed),
     );
     if (column) where.set(column.key, index);
+    else if (typed !== '') unread.push(textOf(cell));
   }
   const missing = needed.find((key) => !where.has(key));
   if (missing) return { kind: 'failed', reason: `no-${missing}` };
@@ -126,6 +129,7 @@ export function underHeadings(
   return {
     kind: 'read',
     rows: body.map(({ row, line }) => ({ line, raw: (key) => row[where.get(key) ?? -1] })),
+    ...(unread.length > 0 ? { unread } : {}),
   };
 }
 
@@ -321,7 +325,7 @@ export function readStaff(
       request,
     };
   });
-  return { kind: 'read', rows };
+  return { ...sheet, rows };
 }
 
 /** A phone cell as text; one that holds a number gives back the 0 the sheet dropped from a 9-digit number it read as a number. */

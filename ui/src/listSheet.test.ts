@@ -196,6 +196,19 @@ describe('the template', () => {
 });
 
 describe('reading a file', () => {
+  it('names the headings no column answers to', () => {
+    expect(
+      readList(
+        'customers',
+        [
+          ['Mã', 'Tên', 'Sđt cũ'],
+          ['K-1', 'Lan', '1'],
+        ],
+        new Set(),
+      ),
+    ).toMatchObject({ kind: 'read', unread: ['Sđt cũ'] });
+  });
+
   it('A customer needs a code and a name; a product a code, a name, a unit and a price; a row missing one is refused, naming it', () => {
     expect(problems(customers(['KH-1', '', '0900000001'], ['', 'Có tên'], ['KH-3', 'Đủ']))).toEqual(
       [['name'], ['code-missing'], []],

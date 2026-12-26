@@ -4,6 +4,7 @@ import {
   holdsOfProduct,
   movesOfProduct,
   productRoutes,
+  receivedBy,
   receiveRequestSchema,
   serverDay,
   type Stock,
@@ -44,7 +45,9 @@ const seesOrders = (who: Who) => can(who, 'orders.canView');
  * count leaves it (the count pressed again after its answer was lost: answered as it stands, nothing
  * written, nothing entered). The figures and the change that says why are one write. Goods received
  * raise what stands in the warehouse by the quantity, over the version read: a record moved since is a 409
- * with the figures now (the page keeps what was typed), and nothing is taken for done twice.
+ * with the figures now (the page keeps what was typed). The act's id is the page's: a press again after a
+ * lost answer, whatever the version, finds its change among those of the last days and is answered as it
+ * stands, so the goods are never taken in twice; the same id for another product or quantity is a 409.
  */
 export function registerStockRoutes(
   app: FastifyInstance,
@@ -148,6 +151,17 @@ export function registerStockRoutes(
       const at = now();
       const day = serverDay(dateNow());
 
+      // Looked for before the write: a press that lands meanwhile moves the version, which refuses this one.
+      const before =
+        body.id === undefined ? undefined : receivedBy(await recentMoves(storage, day), body.id);
+      if (before) {
+        const found = await standing(storage, id);
+        if (!before.items.some((one) => one.product === id && one.hand === body.received))
+          throw conflict(figuresOf(true, id, found));
+        request.audit = []; // nothing was written
+        return replyOf(request, id, true, found);
+      }
+
       const [stock] = await changeAll(
         request,
         stockParts(
@@ -162,6 +176,7 @@ export function registerStockRoutes(
             if (was.version !== body.version) throw conflict(was);
             return { changes: [{ product: id, hand: body.received, held: 0 }], answer: was };
           },
+          body.id,
         ),
       );
       const [doc] = stock.put;
