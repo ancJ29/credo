@@ -1465,9 +1465,9 @@ describe('the API client', () => {
         doc,
       });
       const id = newFiledId('deliveries', '2026-10-28', newId());
-      await expect(
-        api.saveDeliveryFields(id, { version: 's1', extra: {} }),
-      ).rejects.toMatchObject({ status: 403 });
+      await expect(api.saveDeliveryFields(id, { version: 's1', extra: {} })).rejects.toMatchObject({
+        status: 403,
+      });
       expect(calls.map((call) => [call.init.method, call.path])).toEqual([
         ['GET', '/api/delivery-fields'],
         ['PUT', '/api/delivery-fields'],

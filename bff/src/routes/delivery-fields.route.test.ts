@@ -85,10 +85,12 @@ describe('A delivery note’s own values', () => {
   it('are changed on a delivered note, not on a cancelled one, and by nobody without the right', async () => {
     const d = await tenant();
     const one = await d.given();
-    expect((await d.change(one.note.record.id, one.note.v, {}, d.driver.call)).statusCode).toBe(403);
-    expect(
-      (await deliverWithPhoto(d.driver.call, one.note.record.id, one.note.v)).statusCode,
-    ).toBe(200);
+    expect((await d.change(one.note.record.id, one.note.v, {}, d.driver.call)).statusCode).toBe(
+      403,
+    );
+    expect((await deliverWithPhoto(d.driver.call, one.note.record.id, one.note.v)).statusCode).toBe(
+      200,
+    );
     const delivered = await d.w.requestDoc(one.note.record.id);
     expect((await d.change(delivered.record.id, delivered.v, { crates: 2 })).statusCode).toBe(200);
 

@@ -66,21 +66,44 @@ export type Docs = {
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
 export const readDocs = async (api: Api, code: string): Promise<Docs> => {
-  const [settings, shown, methods, switches, staff, customers, products, orders, deliveries, flow, presses] =
-    await Promise.all([
-      api.getClientSettings(code),
-      api.getSettingsShown(code),
-      api.getClientSignInMethods(code),
-      api.getStaffSwitches(code),
-      api.getClientStaffSetup(code),
-      SETUP_CALLS.customers.getFor(api, code),
-      SETUP_CALLS.products.getFor(api, code),
-      SETUP_CALLS.orders.getFor(api, code),
-      SETUP_CALLS.deliveries.getFor(api, code),
-      api.getFlow(code),
-      api.getClientPresses(code),
-    ]);
-  return { settings, shown, methods, switches, staff, customers, products, orders, deliveries, flow, presses };
+  const [
+    settings,
+    shown,
+    methods,
+    switches,
+    staff,
+    customers,
+    products,
+    orders,
+    deliveries,
+    flow,
+    presses,
+  ] = await Promise.all([
+    api.getClientSettings(code),
+    api.getSettingsShown(code),
+    api.getClientSignInMethods(code),
+    api.getStaffSwitches(code),
+    api.getClientStaffSetup(code),
+    SETUP_CALLS.customers.getFor(api, code),
+    SETUP_CALLS.products.getFor(api, code),
+    SETUP_CALLS.orders.getFor(api, code),
+    SETUP_CALLS.deliveries.getFor(api, code),
+    api.getFlow(code),
+    api.getClientPresses(code),
+  ]);
+  return {
+    settings,
+    shown,
+    methods,
+    switches,
+    staff,
+    customers,
+    products,
+    orders,
+    deliveries,
+    flow,
+    presses,
+  };
 };
 
 /** The client's parts as the file writes them. */

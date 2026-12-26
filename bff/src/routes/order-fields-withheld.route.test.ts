@@ -92,11 +92,7 @@ describe('An order’s own values, for somebody with no right to orders', () => 
     expect(status.body).not.toContain(SECRET);
 
     const second = await d.given();
-    const delivered = await deliverWithPhoto(
-      d.driver.call,
-      second.note.record.id,
-      second.note.v,
-    );
+    const delivered = await deliverWithPhoto(d.driver.call, second.note.record.id, second.note.v);
     expect(delivered.statusCode).toBe(200);
     expect(JSON.stringify((delivered as unknown as { json: () => unknown }).json())).not.toContain(
       SECRET,

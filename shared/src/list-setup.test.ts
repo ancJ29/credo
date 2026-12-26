@@ -8,7 +8,15 @@ import {
   saveListSetupRequestSchema,
   SETUP_LISTS,
 } from './list-setup';
-import { copiesRequestSchema, LIST_COPIES, ROUTES } from './wire';
+import {
+  clientDeliveryFieldsRoute,
+  clientOrderFieldsRoute,
+  copiesRequestSchema,
+  deliveryRoutes,
+  LIST_COPIES,
+  orderRoutes,
+  ROUTES,
+} from './wire';
 
 const TAG = '01JABCDEFGHJKMNPQRSTVWXYZ0';
 const group = {
@@ -61,6 +69,10 @@ describe('The setup of a list’s own fields', () => {
     expect(ROUTES.productSetup).toBe('/api/product-setup');
     expect(ROUTES.orderFields).toBe('/api/order-fields');
     expect(ROUTES.deliveryFields).toBe('/api/delivery-fields');
+    expect(clientOrderFieldsRoute('a')).toBe('/api/operator/clients/a/order-fields');
+    expect(clientDeliveryFieldsRoute('a')).toBe('/api/operator/clients/a/delivery-fields');
+    expect(orderRoutes.fields('o')).toBe('/api/orders/o/fields');
+    expect(deliveryRoutes.fields('d')).toBe('/api/deliveries/d/fields');
     expect([...SETUP_LISTS]).toEqual(['customers', 'products', 'orders', 'deliveries']);
   });
 });

@@ -950,8 +950,11 @@ export const saveOrderFieldsRequestSchema = z.strictObject({
 export type SaveOrderFieldsRequest = z.infer<typeof saveOrderFieldsRequestSchema>;
 
 /** A delivery note's own values changed on its page, over the version read: its `extra` whole. */
-export const saveDeliveryFieldsRequestSchema = saveOrderFieldsRequestSchema;
-export type SaveDeliveryFieldsRequest = SaveOrderFieldsRequest;
+export const saveDeliveryFieldsRequestSchema = z.strictObject({
+  version: tagSchema,
+  extra: extraInputSchema,
+});
+export type SaveDeliveryFieldsRequest = z.infer<typeof saveDeliveryFieldsRequestSchema>;
 
 const namesOneBuyer = (body: { customerId?: string; walkIn?: unknown }) =>
   (body.customerId === undefined) !== (body.walkIn === undefined);
