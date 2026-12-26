@@ -17,6 +17,8 @@ import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../pag
 import { ClientPage } from '../../parts/ClientPage';
 import { DriversForm } from '../../parts/DeliveryDrivers';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
+import { FailReasons } from '../../parts/FailReasons';
+import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
 import { useSave } from '../../useSave';
 import { useRootTag } from './useRootTag';
@@ -140,10 +142,16 @@ function ClientDocumentSetupForm({
       onReload={() => void reload()}
     />
   );
-  // The drivers' departments are saved with the staff setup, a record of its own: a form of its own under the codes'.
+  // The reasons are saved with the company's settings and the drivers' departments with the staff setup, records of their own: a form each under the codes'.
   return kind === 'deliveries' ? (
     <Stack gap="lg" className={classes.sections}>
       {form}
+      <FailReasons
+        readKey={['client-fail-reasons', client.code]}
+        read={() => api.getClientSettings(client.code)}
+        save={clientCalls(api, client.code).save}
+        onSignedOut={onSignedOut}
+      />
       <ClientDrivers api={api} code={client.code} onSignedOut={onSignedOut} />
     </Stack>
   ) : (

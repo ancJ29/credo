@@ -27,6 +27,8 @@ export type TenantConfig = {
   stock?: boolean;
   /** Whether the company's office reconciles and closes its drivers' days (`true`) or not (`false`); absent until the company chose. Read through `reconcileOn`. */
   reconcile?: boolean;
+  /** The reasons the company offers where a delivery could not be made, in its own words; absent until it saved a list. Read through `failReasonsOf`. */
+  failReasons?: string[];
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
@@ -44,6 +46,19 @@ export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !==
 /** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none, so a company made before the choice works as it did
  * (a company made from now on is written off, `STARTING_SETTINGS`). The one reader of `reconcile`. */
 export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.reconcile !== false;
+
+/** The most reasons a company lists, and the longest one, once trimmed. */
+export const MAX_FAIL_REASONS = 10;
+export const MAX_FAIL_REASON = 80;
+
+/** A reason as it is compared with another: two that differ in case alone are the same. */
+export const reasonKey = (reason: string) => reason.trim().normalize('NFC').toLowerCase();
+
+/** The reasons offered where a delivery could not be made: the company's list, an empty one too, and the standard ones while it saved none. The one reader of `failReasons`. */
+export const failReasonsOf = (
+  saved: readonly string[] | undefined,
+  standard: readonly string[],
+): readonly string[] => saved ?? standard;
 
 export const isHexColour = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
@@ -142,6 +157,14 @@ const configShape = {
   prices: z.boolean().optional(),
   stock: z.boolean().optional(),
   reconcile: z.boolean().optional(),
+  failReasons: z
+    .array(z.string().trim().min(1).max(MAX_FAIL_REASON))
+    .max(MAX_FAIL_REASONS)
+    .refine(
+      (reasons) => new Set(reasons.map(reasonKey)).size === reasons.length,
+      'each reason once',
+    )
+    .optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -241,6 +264,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   prices: 'prices',
   stock: 'stock',
   reconcile: 'reconcile',
+  failReasons: 'deliveries',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

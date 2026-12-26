@@ -7,6 +7,8 @@ import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { useSave } from '../useSave';
 import { DeliveryDrivers } from './DeliveryDrivers';
+import { FailReasons } from './FailReasons';
+import { companyCalls } from './SavedSettings';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
 import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
@@ -58,7 +60,7 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
             saving={write.busy}
             outcome={outcome}
             taken={taken}
-            folds={kind === 'deliveries' && page.staffSetupShown !== false}
+            folds={kind === 'deliveries'}
             onSave={(setup) => void save(setup, doc.version)}
             onRefused={setSaid}
             onReload={() => {
@@ -79,6 +81,14 @@ export const OrderSettings = (page: PageProps) => <DocumentSetupPage kind="order
 export const DeliverySettings = (page: PageProps) => (
   <Stack gap="lg" className={classes.sections}>
     <DocumentSetupPage kind="deliveries" {...page} />
+    <FailReasons
+      readKey={['config-doc']}
+      read={() => page.api.getConfig()}
+      save={companyCalls(page.api).save}
+      onSaved={page.readSettings}
+      onSignedOut={page.onSignedOut}
+      onForbidden={page.onForbidden}
+    />
     {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
     {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}
   </Stack>

@@ -104,7 +104,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const failing = useSave<DeliveryDoc>(page);
   /** Whether "Không giao được" is open with its reasons, and the one chosen or typed. */
   const [failOpen, setFailOpen] = useState(false);
-  const why = useReason(deliveryReasons(t), true);
+  const why = useReason(deliveryReasons(t, page.failReasons), true);
   const { doc } = copy;
   const request = doc?.record;
   // The reasons are open only while the delivery still waits: sent, or cancelled by the office meanwhile, the goods show again.

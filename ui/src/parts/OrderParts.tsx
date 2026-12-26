@@ -1,6 +1,7 @@
 import {
   CANCEL_REASON_MAX,
   type DeliveryRequest,
+  failReasonsOf,
   isWalkIn,
   mapUrlIsValid,
   type Order,
@@ -258,7 +259,8 @@ export function useReason(reasons: readonly string[] | undefined, unasked = fals
   };
 }
 
-const OTHER = 'other';
+/** The value of "another reason": its leading space keeps it apart from any reason a company saves, which is trimmed. */
+const OTHER = ' other';
 
 /** The choice of a cancel's reason: one radio each, the last "another reason", whose box opens under it. */
 function ReasonChoice({
@@ -315,11 +317,13 @@ export const orderReasons = (t: TFunction) => [
   t('orders.reasonOutOfStock'),
 ];
 
-/** The reasons a delivery's cancel offers. */
-export const deliveryReasons = (t: TFunction) => [
-  t('orders.reasonAway'),
-  t('orders.reasonRefused'),
-  t('orders.reasonAddress'),
+/** The reasons a delivery's cancel offers: the company's own where it saved a list, else these three. */
+export const deliveryReasons = (t: TFunction, saved?: readonly string[]) => [
+  ...failReasonsOf(saved, [
+    t('orders.reasonAway'),
+    t('orders.reasonRefused'),
+    t('orders.reasonAddress'),
+  ]),
 ];
 
 /** Whether a confirmed order was never given to a driver and a day: it was confirmed on a day (`confirmedOn`, which an order confirmed before that was added lacks), has no delivery and none was cancelled (`dropped`). */

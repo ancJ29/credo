@@ -290,7 +290,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           }
           keep={t('orders.keepNote')}
           busy={busy}
-          reasons={deliveryReasons(t)}
+          reasons={deliveryReasons(t, page.failReasons)}
           onCancel={(reason) => void cancel(note.v, reason)}
           onClose={() => setAsking(false)}
         />
