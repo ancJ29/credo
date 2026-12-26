@@ -348,5 +348,5 @@ export function readList(
     if (problems.length === 0) given.add(code);
     return { line, cells, problems, stocked, request: problems.length > 0 ? null : asked };
   });
-  return { kind: 'read', rows };
+  return { ...sheet, rows };
 }

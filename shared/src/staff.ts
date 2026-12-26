@@ -393,6 +393,9 @@ const staffUnitInputSchema = staffUnitSchema.extend({
   permissions: permissionLayerSchema,
   extra: extraInputSchema,
 });
+/** What a 400 marks in its `details` where a save removes a department or a position that someone working holds. */
+export const UNIT_HELD = 'setup: a unit still has people';
+
 /** The places in a list whose name an earlier unit already holds (names compared trimmed and exact,
  * as the settings file matches units): the one rule the save's schema and the form both read. */
 export function namesHeldTwice(units: readonly { name: string }[]): number[] {

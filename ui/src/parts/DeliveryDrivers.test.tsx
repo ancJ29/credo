@@ -191,13 +191,15 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
           });
         },
       });
-      await screen.findByText(words.drivers.everybody);
       expect((await box('Giao hàng')).checked).toBe(true);
       expect((await box('Văn phòng')).checked).toBe(true);
       expect((await box('Kho')).checked).toBe(false);
+      // one department is refused, so not everybody may be named
+      expect(screen.queryByText(words.drivers.everybody)).toBeNull();
 
       // a tick equal to what the common rights give is stored as none, a refusal as a refusal
       await user.click(await box('Kho'));
+      expect(screen.getByText(words.drivers.everybody)).toBeTruthy();
       await user.click(save());
       await screen.findByText(words.settings.savedMark);
       const sent = api.saveStaffSetup.mock.calls[0]?.[0];
