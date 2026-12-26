@@ -342,7 +342,7 @@ async function walk(page: Page, language: Language, width: number) {
   await takePhoto();
   if (client) await officeCancels(page, client);
   await press(words.myDeliveries.send);
-  await expect(page.getByRole('alert')).toContainText(words.myDeliveries.cancelledTitle);
+  await expect(page.getByRole('alert')).toContainText(words.orders.state.cancelled);
   await at('driver-6-cancelled');
 }
 

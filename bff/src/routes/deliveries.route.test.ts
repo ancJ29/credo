@@ -786,7 +786,9 @@ describe('the office cancelled it first', () => {
     expect(deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).record.state).toBe(
       'cancelled',
     );
-    expect((await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(id))) === null).toBe(true);
+    // the photo stays with the cancelled note: the driver was at the door
+    const kept = await d.w.office.call.get(deliveryRoutes.photo(id));
+    expect(deliveryPhotoReplySchema.parse(kept.json()).photos).toHaveLength(1);
     expect((await d.w.requestDoc(id)).record.state).toBe('cancelled');
   });
 });
@@ -929,29 +931,43 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     expect((await d.ask(d.tung, id)).statusCode).toBe(200);
   });
 
-  it('a request already delivered or cancelled gets no address, a 409 carrying it as it is now, and a request that is not there a 404', async () => {
+  it('a request already delivered gets no address, a 409 carrying it as it is now, and a request that is not there a 404', async () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
-    const cancelled = await d.sentTo();
-    await d.w.office.call.send('POST', orderRoutes.cancel(cancelled.order.record.id), {
-      version: cancelled.order.v,
-    });
 
-    for (const [id, state] of [
-      [done.request.record.id, 'delivered'],
-      [cancelled.request.record.id, 'cancelled'],
-    ] as const) {
-      const reply = await d.ask(d.tung, id);
-      expect(reply.statusCode).toBe(409);
-      expect(deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).record.state).toBe(
-        state,
-      );
-    }
+    const reply = await d.ask(d.tung, done.request.record.id);
+
+    expect(reply.statusCode).toBe(409);
+    expect(deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).record.state).toBe(
+      'delivered',
+    );
     expect((await d.ask(d.tung, newFiledId('deliveries', DAY, newId()))).statusCode).toBe(404);
-    expect(
-      (await d.w.t.client.getRecord(d.w.t.keys.deliveryPhoto(cancelled.request.record.id))) ===
-        null,
-    ).toBe(true);
+  });
+
+  it('a cancelled request takes its own driver’s photos after the cancel, read by the office and that driver, and changes nothing else', async () => {
+    const d = await deliveryTenant();
+    const { request } = await d.sentTo();
+    const { id } = request.record;
+    const failed = await d.tung.call.send('POST', deliveryRoutes.fail(id), {
+      version: request.v,
+      reason: 'Khách vắng',
+    });
+    expect(failed.statusCode).toBe(200);
+    const before = await d.w.requestDoc(id);
+    const read = async (reader: { call: typeof d.tung.call }) =>
+      deliveryPhotoReplySchema.parse((await reader.call.get(deliveryRoutes.photo(id))).json());
+    // none sent yet: an empty answer, no failure
+    expect(await read(d.tung)).toEqual({ photos: [] });
+
+    // another driver and the office send none
+    expect((await d.ask(d.nam, id)).statusCode).toBe(403);
+    expect((await d.ask(d.w.office, id)).statusCode).toBe(403);
+    expect((await d.ask(d.tung, id)).statusCode).toBe(200);
+    expect((await d.ask(d.tung, id)).statusCode).toBe(200);
+
+    for (const reader of [d.w.office, d.tung]) expect((await read(reader)).photos).toHaveLength(2);
+    expect((await d.nam.call.get(deliveryRoutes.photo(id))).statusCode).toBe(403);
+    expect(await d.w.requestDoc(id)).toEqual(before);
   });
 
   it('Cases 9, 10 and 11: the address is for one object named by the back end, signs the type and the exact length, lives five minutes and is the same on a second ask; a picture that is not a JPEG, a length of none or over 200 KB, or a body with more is a 400', async () => {

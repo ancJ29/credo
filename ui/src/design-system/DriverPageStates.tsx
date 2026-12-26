@@ -94,8 +94,7 @@ function DriverDelivery({ step }: { step: Step }) {
               state="cancelled"
               colour={undefined}
               icon={undefined}
-              title={t('myDeliveries.cancelledTitle')}
-              line={t('orders.cancelledWhy', { reason: request.cancelReason })}
+              title={t('orders.cancelledWhy', { reason: request.cancelReason })}
               role="alert"
             />
           )}

@@ -202,7 +202,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
     `main: ${w.myDeliveries.doneAt.replace(' {{time}}', '')}`,
   // the failure is an alert with its title and its text
   'driver-deliveries:driver-5-send-failed': (w) => `alert: ${w.myDeliveries.unsentText}`,
-  'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.myDeliveries.cancelledTitle}`,
+  'driver-deliveries:driver-6-cancelled': (w) => `alert: ${w.orders.state.cancelled}`,
   // the driver's home, where a sign-in lands
   'driver-deliveries:driver-7-home': (w) => `heading: ${w.nav.home}`,
   'office-reconcile:reconcile-1-requests': (w) =>

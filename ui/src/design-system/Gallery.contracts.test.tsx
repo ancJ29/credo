@@ -558,7 +558,7 @@ describe('Gallery', () => {
     expect(at(2).getByText(new RegExp(myDeliveries.doneAt.split('{{')[0]))).toBeDefined();
     expect(named(3, myDeliveries.resend)).not.toBeNull();
     expect(at(3).getByRole('alert').textContent).toContain(myDeliveries.unsent);
-    expect(at(4).getByRole('alert').textContent).toContain(myDeliveries.cancelledTitle);
+    expect(at(4).getByRole('alert').textContent).toContain(DICTIONARIES.en.orders.reasonAway);
     // "Không giao được" opens its reasons, and the bar's press waits for one.
     fireEvent.click(at(0).getByRole('button', { name: myDeliveries.fail }));
     const send = at(0).getByRole<HTMLButtonElement>('button', { name: myDeliveries.failMain });

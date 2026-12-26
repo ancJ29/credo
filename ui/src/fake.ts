@@ -4046,7 +4046,7 @@ export function createFakeApi({
         if (!photoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
         const found = requestAt(id).record;
         if (found.driver.id !== driver.id) throw new ApiError(403);
-        if (found.state !== 'waiting') return metIn(dayAt(madeOn(id)!), id);
+        if (found.state === 'delivered') return metIn(dayAt(madeOn(id)!), id);
         const photo = request.id ?? newId();
         // a photo's id held by another delivery's photo is a conflict, and a delivery asks for so many addresses
         if (
@@ -4082,7 +4082,17 @@ export function createFakeApi({
     getDeliveryPhoto: (id) =>
       call('getDeliveryPhoto', () => {
         const found = readable(id);
-        if (found.state !== 'delivered') throw notFound();
+        if (found.state === 'waiting') throw notFound();
+        const taken = (at: number, source: PhotoSource) => ({ by: found.driver.name, at, source });
+        // A cancelled one shows every photo its driver sent, before the cancel or after.
+        if (found.state === 'cancelled') {
+          return {
+            photos: (asked.get(id) ?? []).map((one) => ({
+              url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
+              taken: taken(one.at, one.source),
+            })),
+          };
+        }
         // The office took no picture of a note it marked delivered.
         if (found.markedBy && !proofs.has(found.id)) throw notFound();
         // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
@@ -4091,11 +4101,7 @@ export function createFakeApi({
         return {
           photos: kept.map(({ picture, at, source }, number) => ({
             url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
-            taken: {
-              by: found.driver.name,
-              at: at ?? found.deliveredAt!,
-              source: source ?? 'camera',
-            },
+            taken: taken(at ?? found.deliveredAt!, source ?? 'camera'),
           })),
         };
       }),

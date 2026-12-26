@@ -1,5 +1,6 @@
 import {
   dayCopy,
+  type DeliveryDoc,
   type DeliveryRequest,
   type Language,
   madeOn,
@@ -31,17 +32,20 @@ type Held = {
   placeWords: string | null;
 };
 
-/** The photos of one waiting delivery as the driver takes them, the camera that takes them, and the send that delivers with them. */
+/** The photos of one delivery as the driver takes them, the camera that takes them, and what sends them: Delivered, a report that it could not be made, or, once it is cancelled, each photo by itself as it is kept. */
 export function useDeliveryPhotos({
   page,
   id,
   request,
   run,
+  onAttached,
 }: {
   page: PageProps;
   id: string;
   request: DeliveryRequest | undefined;
   run: ReturnType<typeof useSave<never>>['run'];
+  /** A cancelled delivery's photos went: what it holds is read again. */
+  onAttached: () => void;
 }) {
   const { api } = page;
   const { t, i18n } = useTranslation();
@@ -102,6 +106,8 @@ export function useDeliveryPhotos({
         : [...were, added],
     );
     setChosen(added.id);
+    // nothing else is left to report on a cancelled one: the photo goes at once
+    if (request?.state === 'cancelled') void attach([...photos, added]);
   }
 
   /** A file chosen, kept at once: the phone's camera app has asked already. */
@@ -181,6 +187,42 @@ export function useDeliveryPhotos({
           },
         };
 
+  /** Each photo sent to an address asked for it; the newer record where the delivery takes none any more. A stop between leaves
+   * the delivery as it was, and the same send again overwrites each photo. */
+  async function upload(held: readonly Held[]) {
+    for (const one of held) {
+      const { place, placeWords } = one;
+      const asked = await api.askPhotoAddress(id, {
+        ...photoAddressRequestOf(one.picture),
+        id: one.id,
+        takenAt: one.takenAt,
+        source: one.source,
+        // a shot's place, or why it has none; a file's has neither
+        ...(place === null
+          ? {}
+          : 'place' in place
+            ? { place: place.place, ...(placeWords === null ? {} : { placeWords }) }
+            : { placeMissing: place.missing }),
+      });
+      if (asked.kind === 'conflict') return asked.current;
+      await api.putPhoto(asked.url, one.picture);
+    }
+    return null;
+  }
+
+  /** The newer record a call met, put on the page. */
+  const showTheirs = (current: DeliveryDoc) =>
+    putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
+
+  /** The photos sent to a delivery already cancelled; those of a send that failed stay held, to be sent again. */
+  async function attach(held: readonly Held[] = photos) {
+    const sent = await run(async () => ({ kind: 'sent' as const, moved: await upload(held) }));
+    if (sent === null) return;
+    if (sent.moved) showTheirs(sent.moved);
+    setPhotos((were) => were.filter(({ id: one }) => !held.some((gone) => gone.id === one)));
+    onAttached();
+  }
+
   async function send(version: string) {
     setProblem(null);
     // A newer record is not this save's conflict: the page shows it, whichever call met it. One no longer waiting
@@ -189,30 +231,14 @@ export function useDeliveryPhotos({
     const sent = await run(async () => {
       // The photo first: an address is asked for, the picture goes to it, then the request is marked
       // delivered. A stop between leaves the request waiting, and Send again asks afresh.
-      for (const one of photos) {
-        const { place, placeWords } = one;
-        const asked = await api.askPhotoAddress(id, {
-          ...photoAddressRequestOf(one.picture),
-          id: one.id,
-          takenAt: one.takenAt,
-          source: one.source,
-          // a shot's place, or why it has none; a file's has neither
-          ...(place === null
-            ? {}
-            : 'place' in place
-              ? { place: place.place, ...(placeWords === null ? {} : { placeWords }) }
-              : { placeMissing: place.missing }),
-        });
-        if (asked.kind === 'conflict') return { kind: 'moved' as const, current: asked.current };
-        await api.putPhoto(asked.url, one.picture);
-      }
+      const theirs = await upload(photos);
+      if (theirs) return { kind: 'moved' as const, current: theirs };
       const result = await api.deliver(id, { version, photos: photos.map(({ id: one }) => one) });
       return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
     });
     if (sent === null) return;
     if (sent.kind === 'done') putDelivery(client, sent.doc);
-    else
-      putDoc(client, dayCopy('deliveries', madeOn(sent.current.record.id) as string), sent.current);
+    else showTheirs(sent.current);
     // Sent, or refused because the request is no longer waiting: the photos are not needed now.
     if (sent.kind === 'moved' && sent.current.record.state === 'waiting') return;
     setPhotos([]);
@@ -238,6 +264,9 @@ export function useDeliveryPhotos({
     takePicture,
     useFile,
     send,
+    upload: () => upload(photos),
+    clear: () => setPhotos([]),
+    attach: () => attach(),
     remove,
   };
 }

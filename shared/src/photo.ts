@@ -163,9 +163,9 @@ export const deliveryPhotoItemSchema = z.strictObject({
 });
 export type DeliveryPhotoItem = z.infer<typeof deliveryPhotoItemSchema>;
 
-/** A delivery's photos, in the order it keeps them. */
+/** A delivery's photos, in the order it keeps them; none for a cancelled one nobody photographed. */
 export const deliveryPhotoReplySchema = z.strictObject({
-  photos: z.array(deliveryPhotoItemSchema).min(1).max(PROOF_ASKS_MAX),
+  photos: z.array(deliveryPhotoItemSchema).max(PROOF_ASKS_MAX),
 });
 export type DeliveryPhotoReply = z.infer<typeof deliveryPhotoReplySchema>;
 

@@ -1,5 +1,6 @@
 import {
   addDays,
+  deliveryActsOf,
   HISTORY_DAYS,
   type Language,
   madeOn,
@@ -189,9 +190,18 @@ function useLines(page: PageProps) {
     });
 }
 
-/** The order's history, read when this is first drawn: the lines newest first, or the failure with a
+type HistoryProps = {
+  page: PageProps;
+  /** The order's id. */
+  id: string;
+  version: string;
+  /** One delivery of the order, whose part alone is shown. */
+  delivery?: string;
+};
+
+/** The order's history, or with `delivery` that delivery's part of it, read when this is first drawn: the lines newest first, or the failure with a
  * press to read again, or the words for a log that holds nothing: none yet, or, for an order older than the log keeps, that it kept none. */
-function Body({ page, id, version }: { page: PageProps; id: string; version: string }) {
+function Body({ page, id, version, delivery }: HistoryProps) {
   const { t } = useTranslation();
   const linesOf = useLines(page);
   const loaded = useLoad(['order-history', id, version], () => page.api.orderHistory(id), page);
@@ -214,22 +224,16 @@ function Body({ page, id, version }: { page: PageProps; id: string; version: str
   }
   // An order younger than the log keeps has simply none; only an older one's may have run out.
   const young = (madeOn(id) as string) > addDays(page.today(), -HISTORY_DAYS);
-  return loaded.data.lines.length === 0 ? (
+  const lines =
+    delivery === undefined ? loaded.data.lines : deliveryActsOf(loaded.data.lines, delivery);
+  return lines.length === 0 ? (
     <Placeholder>{t(young ? 'orders.historyNone' : 'history.order.none')}</Placeholder>
   ) : (
-    <ActList acts={linesOf(loaded.data.lines)} />
+    <ActList acts={linesOf(lines)} />
   );
 }
 
-/** Who acted on an order, the history tab: read when the tab opens (only the open tab is drawn). */
-export function OrderHistory({
-  page,
-  id,
-  version,
-}: {
-  page: PageProps;
-  id: string;
-  version: string;
-}) {
-  return <Body page={page} id={id} version={version} />;
+/** Who acted on an order, or on one of its deliveries: the history tab of either's page, read when the tab opens (only the open tab is drawn). */
+export function OrderHistory(props: HistoryProps) {
+  return <Body {...props} />;
 }

@@ -50,7 +50,7 @@ export const orderActSchema = z.strictObject({
   by: z.string().nullable(),
   /** The id of the person `by` names; none where `by` is null or no person did it, or a back end that does not say. */
   byId: z.string().optional(),
-  /** On a delivery's line, which delivery it is: an order holds the lines of every one it had. A back end that does not say names none. */
+  /** On a delivery's line, and on the line that gave the order to its driver, which delivery it is: an order holds the lines of every one it had. A back end that does not say names none. */
   delivery: z.string().optional(),
   /** On a delivery's line, that its own driver did it. */
   byDriver: z.literal(true).optional(),
@@ -217,16 +217,17 @@ const doneBy = (entry: ReadEntry, memo: z.infer<typeof memoSchema>) => {
   };
 };
 
+/** The acts that give an order to a driver, each with a delivery of its own. */
+const GIVES: readonly OrderAction[] = ['order.confirm', 'order.send'];
+
 /** The one line an entry of the order or of one of its deliveries gives, or null for none: a refused
  * attempt, the asking for a photo's address, an act no line names, a memo in no known shape. */
 export function orderActOf(entry: ReadEntry): OrderAct | null {
   const action = orderActionSchema.safeParse(entry.action);
   const memo = stoodOf(entry);
   if (!action.success || memo === null) return null;
-  const driver =
-    action.data === 'order.confirm' || action.data === 'order.send'
-      ? givenOf(memo)?.driver
-      : undefined;
+  const given = GIVES.includes(action.data) ? givenOf(memo) : null;
+  const driver = given?.driver;
   const day = action.data === 'delivery.day' ? movedTo(memo) : undefined;
   if (action.data === 'delivery.day' && day === undefined) return null;
   const status =
@@ -251,6 +252,7 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     at: entry.createdAt,
     ...doneBy(entry, memo),
     ...(action.data.startsWith('delivery.') ? deliveryOf(entry, memo) : {}),
+    ...(given === null ? {} : { delivery: given.id }),
     ...(payment === undefined ? {} : { method: payment.method }),
     ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
     ...(outside === undefined ? {} : { outside }),
@@ -274,6 +276,12 @@ export function ruleActsOf(entry: ReadEntry): OrderAct[] {
   const memo = stoodOf(entry);
   const ruled = ruledSchema.safeParse(memo);
   if (!action.success || memo === null || !ruled.success) return [];
+  // the delivery a line about one is of: the entry's own, or the one the press gave
+  const delivery = action.data.startsWith('delivery.')
+    ? entry.targetId
+    : GIVES.includes(action.data)
+      ? givenOf(memo)?.id
+      : undefined;
   return ruled.data.moved.flatMap(({ kind, to, rule }) =>
     (kind === 'order' || kind === 'request') && rule !== null
       ? [
@@ -283,6 +291,7 @@ export function ruleActsOf(entry: ReadEntry): OrderAct[] {
             at: entry.createdAt,
             ...doneBy(entry, memo),
             ruled: { status: to, rule, kind },
+            ...(kind === 'request' && delivery ? { delivery } : {}),
           },
         ]
       : [],
@@ -315,4 +324,31 @@ export function orderActsOf(entries: ReadEntry[]): OrderAct[] {
     if (line !== null) lines.push(line);
   }
   return lines.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/** The order's own acts that change the delivery live at the time, and those of them that end it. */
+const ENDS: readonly OrderAction[] = ['order.cancel', 'order.reopen', 'order.delivered'];
+const TOUCHES: readonly OrderAction[] = [...ENDS, 'order.correct'];
+
+/** One delivery's part of its order's history (`orderActsOf`, newest first, and so is this): the press that gave it, its own
+ * lines, and what was done to the order while it was the live one and changed it too. The lines of the order alone, and of any other delivery it had, are left out. */
+export function deliveryActsOf(lines: readonly OrderAct[], id: string): OrderAct[] {
+  let live = false;
+  return lines
+    .toReversed()
+    .filter((line) => {
+      if (line.ruled) {
+        if (line.ruled.kind === 'order') return false;
+        return line.delivery === undefined ? live : line.delivery === id;
+      }
+      if (GIVES.includes(line.action)) {
+        if (line.delivery !== undefined) live = line.delivery === id;
+        return line.delivery === id;
+      }
+      if (line.delivery !== undefined) return line.delivery === id;
+      const touched = live && TOUCHES.includes(line.action);
+      if (ENDS.includes(line.action)) live = false;
+      return touched;
+    })
+    .reverse();
 }

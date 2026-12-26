@@ -55,9 +55,10 @@ describe('a driver says a delivery could not be made', () => {
         true,
       ]);
       // the page says it was cancelled, with the reason, in the driver's own banner
-      expect(await screen.findByText(words.myDeliveries.cancelledTitle)).toBeTruthy();
       expect(
-        screen.getByText(words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway)),
+        await screen.findByText(
+          words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway),
+        ),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
       // the goods to bring back stay on the page
@@ -119,7 +120,6 @@ describe('a driver says a delivery could not be made', () => {
     expect(
       await screen.findByText(words.orders.cancelledWhy.replace('{{reason}}', 'Hết hàng')),
     ).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.cancelledTitle)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.fail })).toBeNull();
   });
 });

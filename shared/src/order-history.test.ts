@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROOT_ACTOR, type ReadEntry } from './activity';
 import {
+  deliveryActsOf,
   deliveryIdsOf,
   orderHistoryReplySchema,
   orderActOf,
@@ -203,6 +204,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
         by: 'Tuấn',
         byId: 'p1',
         ruled: { status: 'cancelled', rule: 'x', kind: 'request' },
+        delivery: press.targetId,
       },
     ]);
     expect(orderActsOf([press]).map((line) => line.ruled?.rule ?? line.action)).toEqual([
@@ -400,5 +402,77 @@ describe('The entries of the order and its deliveries are one list, newest first
     const line = orderActOf(entry())!;
     expect(orderHistoryReplySchema.parse({ lines: [line] }).lines).toHaveLength(1);
     expect(() => orderHistoryReplySchema.parse({ lines: [{ ...line, total: 5 }] })).toThrow();
+  });
+});
+
+describe('One delivery’s part of its order’s history', () => {
+  const at = (minute: number, over: Partial<ReadEntry>) =>
+    entry({ ...over, createdAt: `2026-12-13T09:${String(minute).padStart(2, '0')}:00.000Z` });
+  const gives = (minute: number, action: 'order.confirm' | 'order.send', id: string) =>
+    at(minute, { action, memo: given(action, 'Bình', id).memo });
+  const of = (minute: number, action: string, id: string, more: object = {}) =>
+    at(minute, {
+      action,
+      targetId: id,
+      memo: {
+        by: 'Bình',
+        after: { state: 'waiting', status: 'left', day: '2026-12-14', driver: { id: 'x' } },
+        outcome: 'saved',
+        ...more,
+      },
+    });
+  const said = (entries: ReadEntry[], id: string) =>
+    deliveryActsOf(orderActsOf(entries), id).map((line) =>
+      line.ruled ? `${line.action}>${line.ruled.kind}` : line.action,
+    );
+
+  it('holds the press that gave it and its own lines, newest first, none of the order alone or of another delivery', () => {
+    const moved = [
+      { kind: 'order', to: 'left', rule: 'on-its-way' },
+      { kind: 'request', to: 'left', rule: 'with-it' },
+    ];
+    const entries = [
+      at(0, {}),
+      gives(1, 'order.confirm', 'd1'),
+      of(2, 'delivery.status', 'd1', { moved }),
+      of(3, 'delivery.cancel', 'd1'),
+      at(4, { action: 'order.urgent' }),
+      gives(5, 'order.send', 'd2'),
+      of(6, 'delivery.day', 'd2'),
+      of(7, 'delivery.deliver', 'd2'),
+    ];
+
+    expect(said(entries, 'd1')).toEqual([
+      'delivery.cancel',
+      'delivery.status>request',
+      'delivery.status',
+      'order.confirm',
+    ]);
+    expect(said(entries, 'd2')).toEqual(['delivery.deliver', 'delivery.day', 'order.send']);
+    expect(said(entries, 'none')).toEqual([]);
+  });
+
+  it('holds what was done to the order while it was the live one, and nothing after that ended it', () => {
+    const correct = (minute: number) => at(minute, { action: 'order.correct' });
+    const cancel = (minute: number) => at(minute, { action: 'order.cancel' });
+    const entries = [correct(0), gives(1, 'order.send', 'd1'), correct(2), cancel(3), cancel(4)];
+
+    expect(said(entries, 'd1')).toEqual(['order.cancel', 'order.correct', 'order.send']);
+  });
+
+  it('puts a rule’s line that names no delivery on the live one', () => {
+    const ruled = at(2, {
+      action: 'order.status',
+      memo: {
+        by: 'Tuấn',
+        after: { state: 'confirmed', status: 'packed' },
+        outcome: 'saved',
+        moved: [{ kind: 'request', to: 'ready', rule: 'r' }],
+      },
+    });
+    const entries = [gives(1, 'order.send', 'd1'), ruled, gives(3, 'order.send', 'd2')];
+
+    expect(said(entries, 'd1')).toEqual(['order.status>request', 'order.send']);
+    expect(said(entries, 'd2')).toEqual(['order.send']);
   });
 });

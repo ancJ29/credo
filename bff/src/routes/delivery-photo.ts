@@ -20,8 +20,8 @@ function takenWithin(takenAt: number | undefined, receivedAt: number) {
     : receivedAt;
 }
 
-/** The routes of a delivery's photo: the driver asks where to send it, the office and the driver
- * ask where to read it. The back end signs after its own checks and never touches the picture. */
+/** The routes of a delivery's photo: the driver asks where to send it, while the delivery waits or once it is
+ * cancelled (what they met at the door, often sent after they reported it), the office and the driver ask where to read it. The back end signs after its own checks and never touches the picture. */
 export function registerDeliveryPhotoRoutes(
   app: FastifyInstance,
   {
@@ -53,7 +53,7 @@ export function registerDeliveryPhotoRoutes(
       const found = await mustFindRequest(request);
       const { id, driver, state } = found.record;
       if (driver.id !== driverId) throw forbidden();
-      if (state !== 'waiting') throw conflict(found);
+      if (state === 'delivered') throw conflict(found);
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
       const receivedAt = now();
       // Who took it is the session's person, as their record says now, never anything the phone sent.
@@ -90,8 +90,8 @@ export function registerDeliveryPhotoRoutes(
       const office = can(who, 'deliveries.canView');
       const { record: found } = await mustFindRequest(request);
       if (!office && found.driver.id !== who.employeeId) throw forbidden();
-      const photos =
-        found.state === 'delivered' ? await readPhotos(request.storage, found.id) : null;
+      const photos = found.state === 'waiting' ? null : await readPhotos(request.storage, found.id);
+      if (!photos && found.state === 'cancelled') return { photos: [] };
       if (!photos) throw new HttpError(404, 'Not found');
       if (!photoStore) throw new HttpError(503, 'Service unavailable');
       return {

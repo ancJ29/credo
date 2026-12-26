@@ -857,7 +857,7 @@ describe('Delivered, when it goes wrong', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.cancelledTitle);
+    expect((await screen.findByRole('alert')).textContent).toBe(words.orders.state.cancelled);
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
     expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
@@ -1031,7 +1031,7 @@ describe('Delivered, when it goes wrong', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.myDeliveries.cancelledTitle);
+    expect((await screen.findByRole('alert')).textContent).toBe(words.orders.state.cancelled);
     expect(drawn.api.putPhoto).not.toHaveBeenCalled();
     expect(drawn.api.deliver).not.toHaveBeenCalled();
   });

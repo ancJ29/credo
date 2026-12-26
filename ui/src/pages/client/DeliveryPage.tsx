@@ -36,9 +36,10 @@ import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
 import { CancelAsk, deliveryReasons } from '../../parts/OrderParts';
-import { ProofPhotos } from '../../parts/ProofPhotos';
+import { OrderHistory } from '../../parts/OrderHistory';
+import { ProofList, ProofPhotos } from '../../parts/ProofPhotos';
 import { StepSays } from '../../parts/StepSays';
-import type { PageProps } from '../../page';
+import { type PageProps, useLoad } from '../../page';
 import { useSave } from '../../useSave';
 import { ICON_SIZES, WIDE_QUERY } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -92,6 +93,11 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const [opened, setOpened] = useState<string | null>(null);
   const { doc } = copy;
   const request = doc?.record;
+  // what its driver photographed of a cancelled note, often after they reported it
+  const photographed = useLoad(['delivery-photo', id], () => api.getDeliveryPhoto(id), page, {
+    fresh: true,
+    enabled: request?.state === 'cancelled',
+  });
   const dayMove = useDayMove(page, doc, showTheirs);
   const driverNote = useDriverNote(page, doc, showTheirs);
   const codes = useCodesNow(page, ['products']);
@@ -201,7 +207,29 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         />
       ),
     };
-    const read: [PageTab, ...PageTab[]] = [info, lines];
+    const photos: PageTab[] =
+      one.state === 'cancelled' && photographed.data && photographed.data.photos.length > 0
+        ? [
+            {
+              value: 'photos',
+              label: t('orders.proofTitle'),
+              panel: <ProofList photos={photographed.data.photos} />,
+            },
+          ]
+        : [];
+    // The note's history is its part of its order's, so whoever may open orders reads it.
+    const history: PageTab[] = mayOpenOrder
+      ? [
+          {
+            value: 'history',
+            label: t('history.title'),
+            panel: (
+              <OrderHistory page={page} id={one.order.id} version={note.v} delivery={one.id} />
+            ),
+          },
+        ]
+      : [];
+    const read: [PageTab, ...PageTab[]] = [info, lines, ...photos, ...history];
     // The proof of a note its driver delivered comes first; the tuple's type says there is always a first tab. A note the
     // office marked delivered has no photo, and its badge's line says who and when.
     const tabs: [PageTab, ...PageTab[]] =

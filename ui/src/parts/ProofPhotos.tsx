@@ -9,7 +9,7 @@ import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { usePhone } from '../usePhone';
 
-/** One of a delivered request's photos, drawn whole with its caption (who took it, when and how). A picture that never arrived says so in its own place. */
+/** One of a request's photos, drawn whole with its caption (who took it, when and how). A picture that never arrived says so in its own place. */
 function ProofOne({
   photo,
   phone,
@@ -48,23 +48,28 @@ function ProofOne({
   );
 }
 
-/** A delivered request's photos, drawn from the addresses its own route gives, stacked in the order kept, with no frame of their own: the section that holds them draws it (from 768 each at most 420 wide). */
-export function ProofPhotos({ page, id }: { page: PageProps; id: string }) {
+/** A request's photos already read, stacked in the order kept, with no frame of their own: the section that holds them draws it (from 768 each at most 420 wide). */
+export function ProofList({ photos }: { photos: readonly DeliveryPhotoItem[] }) {
   const { i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = usePhone();
+  return (
+    <Stack gap="md">
+      {photos.map((photo, at) => (
+        <ProofOne key={`${at}-${photo.url}`} photo={photo} phone={phone} language={language} />
+      ))}
+    </Stack>
+  );
+}
+
+/** A delivered request's photos, drawn from the addresses its own route gives (`ProofList`). */
+export function ProofPhotos({ page, id }: { page: PageProps; id: string }) {
   const loaded = useLoad(['delivery-photo', id], () => page.api.getDeliveryPhoto(id), page, {
     fresh: true,
   });
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data && (
-        <Stack gap="md">
-          {loaded.data.photos.map((photo, at) => (
-            <ProofOne key={`${at}-${photo.url}`} photo={photo} phone={phone} language={language} />
-          ))}
-        </Stack>
-      )}
+      {loaded.data && <ProofList photos={loaded.data.photos} />}
     </Loaded>
   );
 }
