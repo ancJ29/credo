@@ -56,7 +56,7 @@ export const pictures = () =>
  * (none for the sign-in), and `signIn`, which answers that id. A refusal throws, with the call. */
 export function companyCalls(app: ReturnType<typeof buildApp>, code: string) {
   const call = async <T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT',
     url: string,
     authId: string | null,
     payload?: object,
