@@ -206,10 +206,9 @@ describe('walk/run.sh on stand-ins for the stack, the fake and the browser', () 
       const { code, out } = run(l, ['piece-2', 'admin-lists'], {
         ...held(2),
         SHIM_MOVED_IN: 'fake',
-        // by construction, not by the clock: piece-2's comparison starts only once admin-lists' has ended
+        // by construction, not by the clock: piece-2's comparison starts only once admin-lists' lines are in the output
         SHIM_COMPARE_AFTER: 'fake to full-1: piece-2',
         SHIM_COMPARE_FIRST: 'fake to full-1: admin-lists',
-        SHIM_COMPARE_MARK: join(temp, `compare-first-${Date.now()}`),
       });
 
       expect(code).toBe(1);
