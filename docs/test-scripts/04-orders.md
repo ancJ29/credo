@@ -29,7 +29,7 @@
 | 6 | Add `Phí giao hàng theo chuyến` with the quantity `1` | A second line of 150.000 đ and the total 1.100.000 | Both | [ ] | Note: |
 | 7 | Press "Lưu nháp" (Save draft) | "Đã lưu đơn hàng." (Order saved). The order has a number `DH-` and today's day, the state "Nháp" (Draft), and the prices of the lines as they are now. Write the number down: this is order A | Both | [ ] | Note: |
 | 8 | In the draft, change the quantity of "Xi măng PCB40" to `12` and press "Lưu nháp" | The line reads 12 bao, 1.140.000 đ, and the total 1.290.000 đ | Both | [ ] | Note: |
-| 9 | In "Ghi chú cho kho và tài xế" (Note for the warehouse and the driver) type `Gọi trước khi giao` and save | The note is kept and shows "Ghi chú: Gọi trước khi giao" | Both | [ ] | Note: |
+| 9 | In "Ghi chú đơn hàng" (Order note) type `Gọi trước khi giao` and save | The note is kept and shows "Ghi chú: Gọi trước khi giao" | Both | [ ] | Note: |
 
 ## Add a customer and a product inside an order
 

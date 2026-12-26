@@ -2773,6 +2773,23 @@ describe('the API client', () => {
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version, day: request.day }));
     });
 
+    it('changes a waiting request’s memo for its driver over the version read, a 409 being a conflict', async () => {
+      const { calls, api } = fake(
+        json(cancelled),
+        json({ error: 'moved', current: requestDoc }, 409),
+      );
+      const ask = { version, driverNote: 'Đi cổng sau' };
+
+      expect(await api.setDriverNote(request.id, ask)).toEqual({ kind: 'done', doc: cancelled });
+      expect(await api.setDriverNote(request.id, ask)).toEqual({
+        kind: 'conflict',
+        current: requestDoc,
+      });
+      expect(calls[0]).toMatchObject({ path: `/api/deliveries/${request.id}/driver-note` });
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0]?.init.body).toBe(JSON.stringify(ask));
+    });
+
     it('closes a driver’s day with the requests the page showed and the cash (a 409 being a day that moved, any other refusal an error), and reads nothing that is not a closed day', async () => {
       const closed = { ...DEMO_RECONCILIATIONS[0], schemaVersion: newestOf(CLOSED_DAY_KIND) };
       const ask = { delivered: [request.id], waiting: [], handedIn: closed.handedIn };

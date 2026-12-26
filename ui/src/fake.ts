@@ -115,6 +115,10 @@ import {
   withReturn,
   thousandthsOf,
   type MoveDeliveryRequest,
+  type DriverNoteRequest,
+  driverNotedAs,
+  driverNoteRequestSchema,
+  withoutDriverNote,
   type MoveStatusRequest,
   statusOf,
   type ClientListItem,
@@ -1789,6 +1793,7 @@ export function createFakeApi({
       ...(found.total === undefined ? {} : { total: totalOf(given)! }),
       madeAt: stamp(),
       ...(found.note === undefined ? {} : { note: found.note }),
+      ...(request.driverNote === undefined ? {} : { driverNote: request.driverNote }),
       extra: {},
     };
     const made = withToCollect(whole, (whole.total ?? 0) - free);
@@ -2270,7 +2275,13 @@ export function createFakeApi({
       actorId: by ? personActorId(by.id) : 'root',
       action,
       targetId,
-      memo: { by: by?.name ?? ROOT.name, before, after, outcome: 'saved', ...flows },
+      memo: {
+        by: by?.name ?? ROOT.name,
+        before: withoutDriverNote(before),
+        after: withoutDriverNote(after),
+        outcome: 'saved',
+        ...flows,
+      },
       // Counted minutes on the data set's day, so a scene reads the same each time it is drawn.
       createdAt: new Date(
         Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
@@ -4654,6 +4665,30 @@ export function createFakeApi({
             { number: record.number, day: record.day },
             { number: record.number, day: request.day, driver: record.driver },
           );
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    setDriverNote: (id, request: DriverNoteRequest) =>
+      call<DeliveryResult>(
+        'setDriverNote',
+        () => {
+          const asked = driverNoteRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state !== 'waiting') return metIn(list, id);
+          const next = driverNotedAs(record, asked.data.driverNote);
+          // one that says it already is answered as it stands, whatever the version
+          if (next === record) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const saved = putIn(list, next);
+          const entered = { number: record.number, day: record.day, driver: record.driver };
+          enter('delivery.driverNote', id, entered, entered);
           return { kind: 'done', doc: { ...saved, order: null } };
         },
         () => metIn(dayAt(madeOn(id)!), id),

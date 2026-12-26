@@ -227,4 +227,16 @@ describe('the give window’s address', () => {
       (drawn.api.sendOrder.mock.calls[0]?.[1] as { place?: unknown } | undefined)?.place,
     ).toEqual({ address: SECOND });
   });
+  it('sends the memo typed for the driver with the give, trimmed', async () => {
+    const { drawn, dialog } = await opened(knowing(OWN, []));
+
+    await user.type(
+      await dialog.findByRole('textbox', { name: words.orders.driverNote }),
+      ' Đi cổng sau ',
+    );
+    await user.click(give());
+
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.sendOrder.mock.calls[0]?.[1].driverNote).toBe('Đi cổng sau');
+  });
 });
