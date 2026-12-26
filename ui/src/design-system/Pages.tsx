@@ -202,7 +202,6 @@ function OfficeRequestSample() {
                         act={{ words: t('orders.editDriverNote'), pencil: true, onPress: NOTHING }}
                       />
                     }
-                    note={request.note}
                     total={toCollectOf(request)}
                     collects
                   />

@@ -58,7 +58,7 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './DeliveryPage.module.css';
 
-/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). The information tab holds the day, the driver, the customer's card with the address and the map for every reader, the memo for the driver, the order's note and the money to collect. A waiting note changes its day by the pencil beside it, for whoever may, in a small window, and ends with the cancel, which asks for a reason. From 1200 the head, the box and the cancel stand in a column of 360 and the tabs beside it. */
+/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). The information tab holds the day, the driver, the customer's card with the address and the map for every reader, the memo for the driver and the money to collect. A waiting note changes its day by the pencil beside it, for whoever may, in a small window, and ends with the cancel, which asks for a reason. From 1200 the head, the box and the cancel stand in a column of 360 and the tabs beside it. */
 export function DeliveryPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -183,7 +183,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             </Stack>
           }
           driverNote={driverNote.field}
-          note={one.note}
           total={total}
           collects={collects}
         />

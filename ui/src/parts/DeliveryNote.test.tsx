@@ -36,14 +36,13 @@ describe('a delivery note’s head', () => {
 
 describe('the notes in a delivery note’s information', () => {
   it('are the page’s memo and then the order’s note under its own name, the order’s only where there is one', () => {
-    const info = (note: string | undefined) =>
+    const info = (_note: string | undefined) =>
       draw(
         <NoteInfo
           day={waiting.day}
           driver={{ name: waiting.driver.name }}
           customer={<span>card</span>}
           driverNote={<span>memo</span>}
-          note={note}
           total={undefined}
           collects
         />,
@@ -68,7 +67,6 @@ describe('the day in a delivery note’s information', () => {
         onMoveDay={onMoveDay}
         driver={{ name: waiting.driver.name }}
         customer={<span>card</span>}
-        note={undefined}
         total={undefined}
         collects
       />,

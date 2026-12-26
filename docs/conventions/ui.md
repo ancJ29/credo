@@ -340,9 +340,9 @@ From the top:
 second tab. The head holds the number, "⋯", the badge with its marks, the delivered time and "Từ đơn"; never the day or the
 driver. "Thông tin" holds, in this order, the day (its pencil for whoever may move it) beside the driver (the name bold, a link
 for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the memo for the
-driver, the order's note and the money to collect. **The memo is the delivery's own, never the order's note:** it has its pencil,
+driver and the money to collect. **The memo is the delivery's own, never the order's note:** it has its pencil,
 or with none the worded add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where
-there is none; the order's note stands under it as "Ghi chú đơn hàng", only where there is one. The office's quick view says both;
+there is none; the order's note is read on the order, one press away by "Từ đơn", never on this page (2026-12-26). The office's quick view says both;
 the driver's page and the driver's quick view say the memo alone, the page right under the customer's card (section 4.10). "Thông tin" is always drawn; a note its driver delivered opens on its proof. **The destination is for everybody
 who reads a note:** the card says the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a
 phone alone) and "Bản đồ" (every width), the map being the customer's saved link, else a search for the address. The quick view
