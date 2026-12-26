@@ -789,7 +789,7 @@ export const WALKS: Walk[] = [
         scene: { path: '/home', steps: [{ see: 'nav.home' }] },
         sentence: {
           en: 'The owner’s home: what waits on her as counts that open the orders (urgent, late, not yet given a day, drafts, not paid), each driver’s day today and the days not closed, and “Create order”',
-          vi: 'Trang chủ của chủ doanh nghiệp: việc đang chờ chị dưới dạng số lượng mở ra danh sách đơn (gấp, trễ, chưa hẹn ngày, nháp, chưa thu tiền), ngày giao hôm nay của từng tài xế, các ngày chưa chốt sổ và “Tạo đơn hàng”',
+          vi: 'Trang chủ của chủ doanh nghiệp: việc đang chờ chị dưới dạng số lượng mở ra danh sách đơn (gấp, quá hạn, chưa lên lịch, nháp, chưa thu tiền), ngày giao hôm nay của từng tài xế, các ngày chưa chốt sổ và “Tạo đơn hàng”',
         },
         question:
           'Does the owner’s home show first what needs her this morning, and nothing a shop with a few staff would not use?',
