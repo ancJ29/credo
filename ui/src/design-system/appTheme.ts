@@ -9,6 +9,7 @@ import {
   Button,
   Checkbox,
   CloseButton,
+  Combobox,
   createTheme,
   Divider,
   Input,
@@ -152,6 +153,10 @@ export const themeOf = (colour: string, nothingFound = '') => {
       Input: Input.extend({ classNames: { input: classes.pressInput } }),
       // A number box is typed below 1200: its arrows, two presses of 20 px, are not drawn there (rule 26).
       NumberInput: NumberInput.extend({ classNames: { controls: classes.numberControls } }),
+      // Every list under a box (Select, MultiSelect, Autocomplete, TagsInput) opens from the box's start edge, at the
+      // box's width: placed centred, it is measured before it has its width and stays off the box, past a phone's screen.
+      // It still flips above where there is no room below, and a box's own `comboboxProps` are kept.
+      Combobox: Combobox.extend({ defaultProps: { position: 'bottom-start', width: 'target' } }),
       // A drop-down box is Mantine's Select (one value) or MultiSelect (a list), never the browser's own: the chosen option
       // carries a check on its right, an option is 44 px or more below 1200 (rule 26), a chosen option is never pressed off
       // (an empty value is an option of its own, or `clearable`), and a search with no match says so.
