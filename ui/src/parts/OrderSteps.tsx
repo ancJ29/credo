@@ -203,6 +203,7 @@ export function OrderStatusRow({
   choice,
   unsaved,
   urgent,
+  says,
   outside,
   back,
   filled,
@@ -222,6 +223,8 @@ export function OrderStatusRow({
   unsaved: boolean;
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
+  /** What a press of the page's that is not the row's own was left with (the urgent mark's): said where the row says its own. */
+  says?: ReactNode;
   /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
   outside?: ReturnType<typeof useOutside>;
   /** The step back of the "⋯" menu (`useBackAct`): the row waits while it runs and says what it was refused with. */
@@ -394,6 +397,7 @@ export function OrderStatusRow({
             />
             {outside?.says}
             {back?.says}
+            {says}
           </>
         }
         onDone={onDone}

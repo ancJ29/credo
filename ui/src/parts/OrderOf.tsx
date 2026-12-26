@@ -253,6 +253,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       urgent={phone ? undefined : urgent.act}
       outside={outside}
       back={back}
+      says={urgent.says}
       asking={asking}
       onAsk={setAsking}
       onDone={stored}
@@ -392,7 +393,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 {t(presses.on ? 'orders.pressForbidden' : steps.refusal)}
               </FormMessage>
             )}
-            {urgent.says}
             {dayMove.says}
             {ownWindow.says}
             {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
