@@ -2,7 +2,7 @@
 # ops/remake.sh <env>
 # Brings an environment that keeps invented data alone (ops/lib.sh's INVENTED_ENVS) back from main after
 # ops/destroy.sh <env>: the stack, the release, the app and the check, each the script that already exists, in the
-# order of the 11-11 remake; then it turns on the workflows that reach it and reads them back active. Any other
+# order of the 11-11 remake; then it turns on each workflow that reaches it and is off, and reads them all back active. Any other
 # environment is refused before any call. It is then empty: no operator and no demo copy. The closing gives the next
 # command, ops/operator.sh <env>, which stays its own command (its link works once and is shown on a terminal).
 # Each child writes its own log and prints to the terminal; this log holds this script's lines only:
@@ -78,12 +78,22 @@ run_step check.sh "$ENVNAME"
 
 N=$((N + 1))
 echo "-- step $N/$N_STEPS: the workflows that reach $ENVNAME go on"
+wf_states() { gh workflow list --all --repo "$REPO" --limit 100 --json path,state; }
+wf_state() { # <file name>: its state in STATES
+  jq -r --arg p ".github/workflows/$1" '.[] | select(.path == $p) | .state' <<<"$STATES"
+}
+# read first: destroy.sh leaves a workflow on while another environment is deployed, and only an off one is enabled
+STATES=$(wf_states)
 for base in $WF_FILES; do
-  gh workflow enable "$base" --repo "$REPO" || red "$base: gh could not enable it"
+  if [ "$(wf_state "$base")" = active ]; then
+    echo "$base is already on"
+  else
+    gh workflow enable "$base" --repo "$REPO" || red "$base: gh could not enable it"
+  fi
 done
-STATES=$(gh workflow list --all --repo "$REPO" --limit 100 --json path,state)
+STATES=$(wf_states)
 for base in $WF_FILES; do
-  st=$(jq -r --arg p ".github/workflows/$base" '.[] | select(.path == $p) | .state' <<<"$STATES")
+  st=$(wf_state "$base")
   if [ "$st" = active ]; then ok "$base reads back active"; else red "$base reads back '${st:-not listed}', not active"; fi
 done
 if [ -n "$REDS" ]; then

@@ -92,6 +92,16 @@ const filled = () =>
     ROWS.reduce((text, { label, word }) => text.split(word).join(GOOD[label]), code),
   );
 
+const EXAMPLES = ROWS.filter((r) => !r.word.startsWith('YOUR-')).map((r) => r.label);
+/** The page's blocks with each named example box's word in capitals, worked out apart from the module. */
+const without = (...labels: string[]) =>
+  BLOCKS.map((code) =>
+    ROWS.filter((r) => labels.includes(r.label) && EXAMPLES.includes(r.label)).reduce(
+      (text, { label, word }) => text.split(word).join(`YOUR-${label.toUpperCase()}`),
+      code,
+    ),
+  );
+
 let written: string[] = [];
 let writeText: (text: string) => Promise<void>;
 
@@ -182,13 +192,30 @@ describe('the boxes', () => {
     expect(shown().join('\n')).toContain('bash ops/check.sh harbour');
   });
 
-  it('takes a value back out, and says an emptied example keeps its word', () => {
+  it('puts capitals the scripts refuse, never the example, for an emptied example box', () => {
     start(document);
     type('Environment', 'harbour');
     type('Environment', '');
-    expect(shown()).toEqual(BLOCKS);
-    expect(message('Environment')).toBe('Empty, so the commands say fjord.');
+    type('Region', '');
+    expect(shown()).toEqual(without('Environment', 'Region'));
+    expect(shown().join('\n')).toContain('bash ops/check.sh YOUR-ENVIRONMENT');
+    expect(shown().join('\n')).toContain('CREDO_REGION=YOUR-REGION');
+    expect(shown().join('\n')).not.toContain('fjord');
+    expect(message('Environment')).toBe('Empty, so the commands say YOUR-ENVIRONMENT.');
+    expect(message('Region')).toBe('Empty, so the commands say YOUR-REGION.');
     expect(box('Environment').getAttribute('aria-invalid')).toBe('false');
+    type('Environment', 'fjord');
+    type('Region', 'ap-southeast-7');
+    expect(shown()).toEqual(BLOCKS);
+    expect(message('Environment')).toBe('');
+  });
+
+  it('keeps a blank box’s own word when it is emptied again', () => {
+    start(document);
+    type('Domain', 'harbour.example.com');
+    type('Domain', '');
+    expect(shown()).toEqual(BLOCKS);
+    expect(message('Domain')).toBe('');
   });
 
   it.each([
@@ -201,8 +228,12 @@ describe('the boxes', () => {
   ])('fills nothing from a bad %s, and says why', (label, value) => {
     start(document);
     type(label, value);
-    expect(shown()).toEqual(BLOCKS);
-    expect(message(label)).toBe(`Not used: type ${SHAPES[label].wrong}.`);
+    const example = EXAMPLES.includes(label);
+    expect(shown()).toEqual(example ? without(label) : BLOCKS);
+    expect(message(label)).toBe(
+      `Not used: type ${SHAPES[label].wrong}.` +
+        (example ? ` The commands say YOUR-${label.toUpperCase()}.` : ''),
+    );
     expect(box(label).getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -211,7 +242,9 @@ describe('the boxes', () => {
     ROWS.forEach(({ label }) => {
       ["'; rm -rf ~; '", 'a b', '$(id)', '`id`', 'a;b', 'a"b', 'a&&b'].forEach((value) => {
         type(label, value);
-        expect(shown()).toEqual(BLOCKS);
+        // the boxes before this one hold their last bad value
+        const soFar = ROWS.slice(0, ROWS.findIndex((r) => r.label === label) + 1);
+        expect(shown()).toEqual(without(...soFar.map((r) => r.label)));
         expect(SHAPES[label].pattern.test(value)).toBe(false);
       });
     });

@@ -1,6 +1,8 @@
 // The boxes that fill a page's commands. A table whose first heading reads "Your value" is the marker:
 // each line gets a box, and the word in its second cell is replaced by what is typed in every code
-// block and inline code of the page outside that table. A value that breaks its shape fills nothing.
+// block and inline code of the page outside that table. A value that breaks its shape fills nothing: a
+// word that is a real example (fjord) then reads YOUR-<LABEL>, which the scripts refuse, so an emptied
+// or mistyped box never leaves a command aimed at the example.
 //
 // The copy button is taken over on such a page: Docusaurus copies a block's text from its own memory,
 // not from the page, so a filled command would be copied unfilled, naming the example's environment.
@@ -133,18 +135,26 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return made;
 }
 
-/** What is wrong with a box's value, in one sentence; nothing for a good one or an empty blank. */
-function wrongWith(shape: Shape, word: string, value: string): string {
-  if (value === '') {
-    return word.startsWith(BLANK) ? '' : `Empty, so the commands say ${word}.`;
-  }
-  return shape.pattern.test(value) ? '' : `Not used: type ${shape.wrong}.`;
+/** What the commands say for a box with no usable value: a blank word as it is, an example in capitals. */
+function blankFor(label: string, word: string): string {
+  return word.startsWith(BLANK) ? word : `${BLANK}${label.toUpperCase().replace(/ /g, '-')}`;
+}
+
+/** What is wrong with a box's value, and what the commands say then; nothing for a good one or an empty blank. */
+function wrongWith(label: string, word: string, value: string): string {
+  const shape = SHAPES[label];
+  if (shape.pattern.test(value)) return '';
+  const blank = blankFor(label, word);
+  if (value === '') return blank === word ? '' : `Empty, so the commands say ${blank}.`;
+  const said = `Not used: type ${shape.wrong}.`;
+  return blank === word ? said : `${said} The commands say ${blank}.`;
 }
 
 function judge(input: HTMLInputElement, message: Element): void {
-  const shape = SHAPES[input.dataset.fillLabel!];
+  const label = input.dataset.fillLabel!;
+  const shape = SHAPES[label];
   const value = input.value.trim();
-  const said = wrongWith(shape, input.dataset.fillWord!, value);
+  const said = wrongWith(label, input.dataset.fillWord!, value);
   input.setAttribute('aria-invalid', String(value !== '' && !shape.pattern.test(value)));
   if (message.textContent !== said) message.textContent = said;
 }
@@ -197,15 +207,15 @@ function addBoxes(doc: Document, table: HTMLTableElement): void {
   });
 }
 
-/** Each word of the table and what replaces it: only a value of its shape that differs from the word. */
+/** Each word of the table that is replaced, by a value of its shape or else by its blank. */
 function replacements(table: HTMLTableElement): Map<string, string> {
   const words = new Map<string, string>();
   table.querySelectorAll<HTMLInputElement>('input[data-fill-word]').forEach((input) => {
     const word = input.dataset.fillWord!;
+    const label = input.dataset.fillLabel!;
     const value = input.value.trim();
-    if (SHAPES[input.dataset.fillLabel!].pattern.test(value) && value !== word) {
-      words.set(word, value);
-    }
+    const said = SHAPES[label].pattern.test(value) ? value : blankFor(label, word);
+    if (said !== word) words.set(word, said);
   });
   return words;
 }
