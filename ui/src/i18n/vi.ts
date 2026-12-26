@@ -1031,7 +1031,6 @@ export const vi: Dictionary = {
     switchOnSignIn: '{{name}} đăng nhập lại được ngay.',
     switchOnConfirm: 'Mở khóa tài khoản',
     delete: 'Xóa nhân viên',
-    deleteLine: 'Xóa hẳn',
     deleteTitle: 'Xóa nhân viên?',
     deleteGone: '{{name}} không còn trong danh sách nhân viên và tài xế.',
     deleteKept: 'Đơn hàng cũ vẫn giữ tên {{name}}.',

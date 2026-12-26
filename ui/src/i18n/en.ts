@@ -1036,7 +1036,6 @@ export const en = {
       '{{name}} will be able to sign in again immediately with their previous code and password.',
     switchOnConfirm: 'Unlock account',
     delete: 'Delete staff member',
-    deleteLine: 'Deleted for good',
     deleteTitle: 'Delete this person?',
     deleteGone: '{{name}} no longer appears in the staff and driver lists.',
     deleteKept: "Past orders keep {{name}}'s name.",

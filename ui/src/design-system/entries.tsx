@@ -634,7 +634,6 @@ function DangerZoneSample({
   ];
   const remove = {
     title: t('person.delete'),
-    line: t('person.deleteLine'),
     icon: <IconTrash size={ICON_SIZES.field} />,
     onAct: NOTHING,
   };

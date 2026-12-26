@@ -74,11 +74,11 @@ import {
   unitOf,
 } from '../../staffNames';
 
-/** The dangerous acts in the zone's order, each with the line under its title. */
+/** The dangerous acts in the zone's order, each with the line under its title; the delete has none, its window says it. */
 const DANGER_LINE = {
   passkeys: 'person.passkeysLine',
   switch: 'person.lockLine',
-  delete: 'person.deleteLine',
+  delete: undefined,
 } as const;
 
 /** The words each key of a draft is named by in the bar: the person's own, then the personal items'. */
@@ -311,7 +311,7 @@ function PersonForm({
     'delete',
   ).map(({ key, label, icon: Icon }) => ({
     title: t(label),
-    line: t(DANGER_LINE[key]),
+    line: DANGER_LINE[key] && t(DANGER_LINE[key]),
     icon: <Icon size={ICON_SIZES.field} />,
     onAct: () => setDialog(key),
   }));
