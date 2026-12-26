@@ -2075,9 +2075,8 @@ export const vi: Dictionary = {
     useFile: 'Dùng máy ảnh của điện thoại',
     photo: 'Ảnh vừa chụp',
     making: 'Đang xử lý ảnh',
-    taken: 'Xem lại ảnh trước khi dùng',
     retake: 'Chụp lại',
-    use: 'Dùng ảnh này',
+    use: 'Dùng ảnh',
   },
   contact: {
     keep: 'Lưu địa chỉ cho khách hàng',

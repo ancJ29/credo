@@ -2092,7 +2092,6 @@ export const en = {
     useFile: 'Use the phone’s own camera',
     photo: 'The photo just taken',
     making: 'Preparing the photo',
-    taken: 'Check the photo before using it',
     retake: 'Retake',
     use: 'Use this photo',
   },

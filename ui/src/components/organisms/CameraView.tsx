@@ -1,4 +1,4 @@
-import { Text } from '@mantine/core';
+import { Text, VisuallyHidden } from '@mantine/core';
 import { IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -125,15 +125,22 @@ export function CameraView({
       </div>
       {picture !== null && <img className={classes.shot} src={picture} alt={t('camera.photo')} />}
       <div className={classes.foot}>
-        <Text className={classes.line} size="sm" role="status">
-          {t(`camera.${taken === undefined ? state : picture === null ? 'making' : 'taken'}`)}
-        </Text>
+        {/* Words only where the screen does not say it itself: the live picture and the taken one are seen, so they are named to a screen reader alone. */}
+        {taken === undefined && state !== 'live' ? (
+          <Text className={classes.line} size="sm" role="status">
+            {t(`camera.${state}`)}
+          </Text>
+        ) : (
+          <VisuallyHidden role="status">
+            {t(`camera.${taken === undefined ? 'live' : picture === null ? 'making' : 'photo'}`)}
+          </VisuallyHidden>
+        )}
         {taken !== undefined ? (
           <div ref={presses} className={classes.presses}>
             <ActionButton meaning="plain" onClick={retake}>
               {t('camera.retake')}
             </ActionButton>
-            <ActionButton meaning="main" disabled={picture === null} onClick={taken.onUse}>
+            <ActionButton meaning="main" busy={picture === null} onClick={taken.onUse}>
               {t('camera.use')}
             </ActionButton>
           </div>
