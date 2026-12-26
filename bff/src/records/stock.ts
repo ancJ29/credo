@@ -40,11 +40,13 @@ export const stockMovesOf = (day: string): WholeList<StockMove> => ({
  * change that says why, filed under the stamp's day. `changesOf` is asked at each try of the list as read; it
  * refuses by throwing, and gives the changes and what the stock part answers. With no change, neither list is
  * written. `cause` is asked after the parts before these two have run, so it may name what one of them left.
+ * `act`, the caller's own id for the press, ends the change's id in place of one made here.
  */
 export function stockParts<A>(
   { by, at, day }: StockStamp,
   cause: () => StockMove['cause'],
   changesOf: (list: Whole<Stock>) => { changes: StockChange[]; answer: A },
+  act?: string,
 ) {
   /** What the stock part left, for the part that writes the change. */
   let items: StockItem[] = [];
@@ -63,7 +65,7 @@ export function stockParts<A>(
         items.length > 0
           ? [
               {
-                id: newFiledId('stockMoves', day, newId()),
+                id: newFiledId('stockMoves', day, act ?? newId()),
                 cause: cause(),
                 by,
                 at,

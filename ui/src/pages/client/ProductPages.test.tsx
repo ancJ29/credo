@@ -17,6 +17,7 @@ import { inOrder } from '../../order';
 import { ProductForm } from '../../parts/ProductForm';
 
 const words = DICTIONARIES.vi;
+const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const user = userEvent.setup({ delay: null });
 const WIDTHS: Width[] = ['phone', 'rows', 'wide'];
 const [first, second] = DEMO_PRODUCTS;
@@ -824,6 +825,7 @@ describe('a product’s stock, counted on a phone', () => {
     await waitFor(() => expect(figures()).toEqual([`10 ${unit}`, `0 ${unit}`]));
     expect(stockRows()[0]).toContain('Nhập hàng 10, trong kho còn 10');
     expect(drawn.api.receiveStock).toHaveBeenCalledWith(second.id, {
+      id: expect.stringMatching(ULID) as string,
       received: 10_000,
       version: '',
     });
@@ -897,7 +899,7 @@ describe('a product’s stock, counted on a phone', () => {
     const drawn = openApp(`/products/${second.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: second.name });
     await screen.findAllByTestId('stock-figure');
-    drawn.api.receiveStock.mockRejectedValueOnce(new ApiError(500));
+    drawn.api.receiveStock.mockRejectedValueOnce(new ApiError(413));
     await user.click(screen.getByRole('button', { name: stock.receive }));
     await user.type(
       screen.getByRole('textbox', { name: stock.receiveBox.replace('{{unit}}', unit) }),
@@ -906,6 +908,38 @@ describe('a product’s stock, counted on a phone', () => {
     await user.click(screen.getByRole('button', { name: stock.receiveSave }));
 
     expect(await screen.findByText(stock.receiveFailed)).toBeTruthy();
+  });
+
+  it('goods-in: a receipt whose answer is lost says it may not be saved, reads the figures again, and pressed again takes nothing in twice', async () => {
+    atWidth('wide');
+    let calls = 0;
+    openApp(`/products/${second.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        spied.receiveStock.mockImplementation(async (id, request) => {
+          const answer = await original.receiveStock(id, request);
+          if ((calls += 1) === 1) throw new ApiError(null);
+          return answer;
+        }),
+    });
+    await screen.findByRole('heading', { level: 2, name: second.name });
+    await screen.findAllByTestId('stock-figure');
+    await user.click(screen.getByRole('button', { name: stock.receive }));
+    const box = () =>
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: stock.receiveBox.replace('{{unit}}', unit),
+      });
+    await user.type(box(), '3');
+    await user.click(screen.getByRole('button', { name: stock.receiveSave }));
+
+    expect(await screen.findByText(stock.receiveUnsure)).toBeTruthy();
+    await waitFor(() => expect(figures()).toEqual([`3 ${unit}`, `0 ${unit}`]));
+    expect(box().value).toBe('3');
+
+    await user.click(screen.getByRole('button', { name: stock.receiveSave }));
+    await waitFor(() => expect(screen.queryByText(stock.receiveUnsure)).toBeNull());
+    expect(figures()).toEqual([`3 ${unit}`, `0 ${unit}`]);
+    expect(stockRows()).toHaveLength(1);
   });
 
   it('own-stock#11: a conflict whose re-read fails still draws the figures the conflict carried', async () => {

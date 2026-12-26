@@ -238,6 +238,7 @@ import {
   servedSetupOf,
   STARTING_SETTINGS,
   STARTING_SHOWN,
+  receivedBy,
   stockKept,
   stockOn,
   RECONCILE_OFF,
@@ -3720,13 +3721,18 @@ export function createFakeApi({
           if (!product) throw notFound();
           if (!stockKept(stockOn(config), product.record)) throw new ApiError(400);
           const was = stockFiguresOf(id, true);
-          if (was.version !== request.version) return { kind: 'moved' as const, current: was };
+          // pressed again after its answer was lost: the goods are in already
+          const before = request.id === undefined ? undefined : receivedBy(stockMoves, request.id);
+          if (before?.items.some((one) => one.product === id && one.hand === request.received))
+            return { kind: 'received' as const, reply: stockReplyOf(id, true) };
+          if (before || was.version !== request.version)
+            return { kind: 'moved' as const, current: was };
           const after = stockAfter(stock.records(), [
             { product: id, hand: request.received, held: 0 },
           ]);
           stock.put(after.stock);
           stockMoves.push({
-            id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+            id: newFiledId('stockMoves', DEMO_TODAY, request.id ?? newId()),
             cause: { kind: 'received' },
             by: stockBy(),
             at: stockMinute(),

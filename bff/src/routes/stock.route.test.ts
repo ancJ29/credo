@@ -44,8 +44,13 @@ async function stockTenant(wrap?: (client: CStorageClient) => CStorageClient) {
   };
   const count = (id: string, counted: number, version: string, call = w.office.call) =>
     call.send('POST', productRoutes.count(id), { counted, version });
-  const receive = (id: string, received: number, version: string, call = w.office.call) =>
-    call.send('POST', productRoutes.received(id), { received, version });
+  const receive = (
+    id: string,
+    received: number,
+    version: string,
+    call = w.office.call,
+    act?: string,
+  ) => call.send('POST', productRoutes.received(id), { id: act, received, version });
   const counted = async (id: string, number: number, version: string) => {
     const got = await count(id, number, version);
     expect(got.statusCode).toBe(200);
@@ -457,6 +462,34 @@ describe('Goods received on a product', () => {
         after: { code: 'VT-1', hand: 12_500, held: 3_000 },
       },
     });
+  });
+
+  it('goods-in: a receipt pressed again with its own id, over the figures read again, is answered as it stands: taken in once, one line, one entry; the id for another quantity is a 409', async () => {
+    const s = await stockTenant();
+    const { cement } = s.w.ids;
+    const act = '01ARYZ6S41TSV4RRFFQ69G5FAV';
+    const first = await s.receive(cement, 2_000, '', s.w.office.call, act);
+    expect(first.statusCode).toBe(200);
+    const done = stockReplySchema.parse(first.json());
+
+    for (const version of ['', done.version]) {
+      const again = await s.receive(cement, 2_000, version, s.w.office.call, act);
+      expect(again.statusCode).toBe(200);
+      expect(stockReplySchema.parse(again.json())).toEqual(done);
+    }
+    const other = await s.receive(cement, 3_000, done.version, s.w.office.call, act);
+    expect(other.statusCode).toBe(409);
+    expect(await s.storedMoves()).toHaveLength(1);
+    expect(s.receipts()).toHaveLength(1);
+
+    const next = await s.receive(
+      cement,
+      2_000,
+      done.version,
+      s.w.office.call,
+      '01ARYZ6S41TSV4RRFFQ69G5FAW',
+    );
+    expect(stockReplySchema.parse(next.json()).hand).toBe(4_000);
   });
 
   it('goods-in: a receipt over a figure that moved is a 409 that carries the new figure, and writes nothing', async () => {

@@ -7882,6 +7882,17 @@ describe('the fake Api’s stock figures', () => {
     expect(await api.getStock(product.id)).toMatchObject({ hand: 12_500 });
   });
 
+  it('goods-in: a receipt pressed again with its own id is taken in once, and the id for another quantity answers the figures now', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const act = '01ARYZ6S41TSV4RRFFQ69G5FAV';
+    await api.receiveStock(product.id, { id: act, received: 2_000, version: '' });
+    const again = await api.receiveStock(product.id, { id: act, received: 2_000, version: '' });
+    expect(again).toMatchObject({ kind: 'received', reply: { hand: 2_000 } });
+    const other = await api.receiveStock(product.id, { id: act, received: 3_000, version: '' });
+    expect(other).toMatchObject({ kind: 'moved', current: { hand: 2_000 } });
+    expect((await api.getStock(product.id)).moves).toHaveLength(1);
+  });
+
   it('goods-in: refuses one who may not edit products (403), a product that is gone (404) and one whose stock is not kept (400); a cue 409 answers the figures now', async () => {
     const root = fake('', { client: 'fake.session' });
     const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
