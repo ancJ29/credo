@@ -52,6 +52,14 @@ async function operator() {
   return { ...t, make, made };
 }
 
+const ORDER_FIELD = {
+  key: 'channel',
+  label: { vi: 'Kênh', en: 'Channel' },
+  kind: 'text' as const,
+  options: [],
+  inList: false,
+  onNote: true as const,
+};
 const kho = { name: 'Kho', permissions: { 'orders.canEdit': false, 'orders.canView': true } };
 const group = settingsFileOf(
   {
@@ -65,6 +73,8 @@ const group = settingsFileOf(
     customFields: [],
     customerFields: [],
     productFields: [],
+    orderFields: [ORDER_FIELD],
+    deliveryFields: [{ ...ORDER_FIELD, key: 'crates', onNote: undefined }],
     line: DEMO_OWN_LINE,
     presses: { 'order/cancelled': ['Kho'] },
   },
@@ -110,6 +120,8 @@ describe('A company made from a group’s settings file', () => {
     });
     expect(parts['customer-setup']).toEqual({ customFields: [] });
     expect(parts['product-setup']).toEqual({ customFields: [] });
+    expect(parts['order-fields']).toEqual({ customFields: [ORDER_FIELD] });
+    expect(parts['delivery-fields']).toMatchObject({ customFields: [{ key: 'crates' }] });
   });
 
   it('a file of nothing but its head, like no file, leaves a company as one is made today', async () => {

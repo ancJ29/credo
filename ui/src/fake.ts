@@ -110,6 +110,15 @@ import {
   outsideSentAt,
   orderOpen,
   requestOrderOf,
+  noteFieldsOf,
+  orderFieldsSentTo,
+  orderFieldsVersion,
+  ORDER_FIELDS_MARK,
+  withoutOrderFields,
+  saveOrderFieldsRequestSchema,
+  saveDeliveryFieldsRequestSchema,
+  type SaveDeliveryFieldsRequest,
+  type SaveOrderFieldsRequest,
   asShown,
   type ReturnRequest,
   returnRequestSchema,
@@ -834,6 +843,8 @@ export function createFakeApi({
   const otherListSetups = {
     customers: new Map<string, ListSetupDoc>(),
     products: new Map<string, ListSetupDoc>(),
+    orders: new Map<string, ListSetupDoc>(),
+    deliveries: new Map<string, ListSetupDoc>(),
   };
   const listSetupOf = (list: SetupList, code: string): ListSetupDoc =>
     code === DEMO_CODE
@@ -950,7 +961,12 @@ export function createFakeApi({
   const listFields = {
     customers: empty ? ([] as CustomField[]) : structuredClone(DEMO_CUSTOMER_FIELDS),
     products: empty ? ([] as CustomField[]) : structuredClone(DEMO_PRODUCT_FIELDS),
+    // the demo company sets no field of its orders
+    orders: [] as CustomField[],
+    deliveries: [] as CustomField[],
     setupVersion: {
+      orders: '',
+      deliveries: '',
       customers: empty ? '' : newVersion(),
       products: empty ? '' : newVersion(),
     },
@@ -964,6 +980,12 @@ export function createFakeApi({
             data: {
               customers: structuredClone(listFields.customers),
               products: structuredClone(listFields.products),
+              ...(listFields.orders.length === 0
+                ? {}
+                : { orders: structuredClone(listFields.orders) }),
+              ...(listFields.deliveries.length === 0
+                ? {}
+                : { deliveries: structuredClone(listFields.deliveries) }),
               // a company that set nothing is sent none, and the page reads the default
               ...(flowSaved() ? { line: structuredClone(heldLine(DEMO_CODE).line) } : {}),
               ...listsSent(),
@@ -1025,6 +1047,12 @@ export function createFakeApi({
     return { kind: 'saved', doc: structuredClone(documentSetups[kind]) };
   };
   const conflicted = (): SaveListSetupResult => ({ kind: 'conflict' });
+  const SETUP_ACTS = {
+    customers: 'customer.setup',
+    products: 'product.setup',
+    orders: 'order.fieldSetup',
+    deliveries: 'delivery.fieldSetup',
+  } as const satisfies Record<SetupList, string>;
   /** The root's save of a list's own fields: refused while credo shows the company no such group. */
   const saveListSetup = (
     list: SetupList,
@@ -1037,12 +1065,7 @@ export function createFakeApi({
     listFields[list] = structuredClone(next.customFields);
     listFields.setupVersion[list] = newVersion();
     listFields.version = newVersion();
-    enter(
-      list === 'customers' ? 'customer.setup' : 'product.setup',
-      null,
-      { customFields: before },
-      next,
-    );
+    enter(SETUP_ACTS[list], null, { customFields: before }, next);
     return {
       kind: 'saved',
       doc: { setup: structuredClone(next), version: listFields.setupVersion[list] },
@@ -1186,8 +1209,17 @@ export function createFakeApi({
     const handle = device.authId();
     return handle ? personalSentTo(signedInUser(handle)) : true;
   };
+  /** Whether the signed-in person is sent the values of an order's own fields. */
+  const orderFieldsNow = () => {
+    const handle = device.authId();
+    return handle ? orderFieldsSentTo(signedInUser(handle)) : true;
+  };
   /** An answer as the BFF sends it to the person signed in. */
-  const asSentNow = <T>(value: T) => withoutPersonal(withheldFrom(value, sightOf()), personalNow());
+  const asSentNow = <T>(value: T) =>
+    withoutOrderFields(
+      withoutPersonal(withheldFrom(value, sightOf()), personalNow()),
+      orderFieldsNow(),
+    );
 
   /** Runs `answer`, unless the cue names `call` and has not fired: then its status instead, as
    * the real call's own answer for it, or as the error every other call raises. What it answers
@@ -1225,6 +1257,18 @@ export function createFakeApi({
     const sight = sightOf();
     const reply = ask(heldTagFor(held, sight) ?? NO_TAG);
     return { ...reply, version: markedVersion(reply.version, sight) };
+  };
+
+  /** A day's orders' copy, told by a version that says too whether their own fields are sent. */
+  const ordersSentFor = <Reply extends { version: string }>(
+    held: string,
+    ask: (tag: string) => Reply,
+  ): Reply => {
+    const sent = orderFieldsNow();
+    const mark = `.${ORDER_FIELDS_MARK}`;
+    const mine = sent ? held : held.endsWith(mark) ? held.slice(0, -mark.length) : NO_TAG;
+    const reply = sentFor(mine, ask);
+    return { ...reply, version: orderFieldsVersion(reply.version, sent) };
   };
 
   /** The box each company made since the page loaded was put on; the data set's are on the home box. */
@@ -1288,6 +1332,8 @@ export function createFakeApi({
     for (const [list, fields] of [
       ['customers', file.customerFields],
       ['products', file.productFields],
+      ['orders', file.orderFields],
+      ['deliveries', file.deliveryFields],
     ] as const) {
       if (fields) {
         otherListSetups[list].set(code, {
@@ -1809,7 +1855,7 @@ export function createFakeApi({
       day: request.day,
       state: 'waiting',
       driver,
-      order: requestOrderOf(found),
+      order: requestOrderOf(found, noteFieldsOf(found.extra, listFields.orders)),
       customer: structuredClone(withPlace(found.customer, request.place)),
       lines: structuredClone(given),
       // An order holds a total only where every line is priced, and so does each part of it.
@@ -1817,7 +1863,7 @@ export function createFakeApi({
       madeAt: stamp(),
       ...(found.note === undefined ? {} : { note: found.note }),
       ...(request.driverNote === undefined ? {} : { driverNote: request.driverNote }),
-      extra: {},
+      extra: structuredClone(request.extra ?? {}),
     };
     const made = withToCollect(whole, (whole.total ?? 0) - free);
     // the status the order stands at as it is given, which a part delivered brings it back to
@@ -2913,6 +2959,17 @@ export function createFakeApi({
     getCustomerSetup: () => call('getCustomerSetup', () => listSetupOf('customers', DEMO_CODE)),
 
     getProductSetup: () => call('getProductSetup', () => listSetupOf('products', DEMO_CODE)),
+    getDocumentFields: (kind) => call('getDocumentFields', () => listSetupOf(kind, DEMO_CODE)),
+    saveDocumentFields: (kind, next, readAt) =>
+      call('saveDocumentFields', () => saveListSetup(kind, next, readAt), conflicted),
+    getClientDocumentFields: (code, kind) =>
+      call('getClientDocumentFields', () => clientListSetup(kind, code)),
+    setClientDocumentFields: (code, kind, next, readAt) =>
+      call(
+        'setClientDocumentFields',
+        () => setClientListSetup(kind, code, next, readAt),
+        conflicted,
+      ),
     getDocumentSetup: (kind) =>
       call('getDocumentSetup', () => structuredClone(documentSetups[kind])),
     getClientDocumentSetup: (code, kind) =>
@@ -3309,9 +3366,13 @@ export function createFakeApi({
         for (const name of Object.keys(held) as CopyName[]) {
           const read = now(name) as { version: string; data: object };
           // The lists that hold money are told by a version that names the person's sight.
-          const marked = PRICED_COPIES.has(copyPartsOf(name).kind)
+          const priceMarked = PRICED_COPIES.has(copyPartsOf(name).kind)
             ? markedVersion(read.version, sight)
             : read.version;
+          const marked =
+            copyPartsOf(name).kind === 'orders'
+              ? orderFieldsVersion(priceMarked, orderFieldsNow())
+              : priceMarked;
           // A copy kept from the person is read as empty, under a version that says so.
           const kept = !copySentTo(name, signedInUser(handle));
           const version = kept ? withheldVersion(marked) : marked;
@@ -3563,7 +3624,7 @@ export function createFakeApi({
     ordersCopy: (day, held) =>
       call('ordersCopy', () => {
         if (!daySchema.safeParse(day).success) throw notFound();
-        return sentFor(held, (tag) => ordersAt(day).copy(tag));
+        return ordersSentFor(held, (tag) => ordersAt(day).copy(tag));
       }),
 
     deliveriesCopy: (day, held) =>
@@ -4388,6 +4449,58 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    saveOrderFields: (id, request: SaveOrderFieldsRequest) =>
+      call<OrderResult>(
+        'saveOrderFields',
+        () => {
+          if (!saveOrderFieldsRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          if (found.record.state === 'cancelled') return metIn(list, id);
+          // the values it holds already: answered as it stands, whatever the version
+          if (sameValue(found.record.extra, request.extra)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const link = found.record.request;
+          const live = link ? requestAt(link.id).record : undefined;
+          const waiting = live?.state === 'waiting' ? live : undefined;
+          const next: Order = { ...found.record, extra: structuredClone(request.extra) };
+          const noted = noteFieldsOf(next.extra, listFields.orders);
+          const rewritten = waiting !== undefined && !sameValue(waiting.order.extra, noted);
+          const { extra: _was, ...kept } = waiting?.order ?? ({} as DeliveryRequest['order']);
+          const { docs } = flowing(
+            [
+              { kind: 'order', id, touch: next },
+              ...(rewritten
+                ? [
+                    {
+                      kind: 'request' as const,
+                      id: waiting.id,
+                      touch: {
+                        ...waiting,
+                        order: noted === undefined ? kept : { ...kept, extra: noted },
+                      },
+                    },
+                  ]
+                : []),
+            ],
+            [day],
+            link ? [madeOn(link.id)!] : [],
+          );
+          enter('order.fields', id, found.record, next);
+          return {
+            kind: 'done',
+            doc: {
+              ...docs.get(id)!,
+              request: (rewritten && docs.get(waiting.id)) || null,
+            } as never,
+          };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     markOrderUrgent: (id, request: UrgentOrderRequest) =>
       call<OrderResult>(
         'markOrderUrgent',
@@ -4761,6 +4874,28 @@ export function createFakeApi({
             { number: record.number, day: record.day },
             { number: record.number, day: request.day, driver: record.driver },
           );
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    saveDeliveryFields: (id, request: SaveDeliveryFieldsRequest) =>
+      call<DeliveryResult>(
+        'saveDeliveryFields',
+        () => {
+          if (!saveDeliveryFieldsRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state === 'cancelled') return metIn(list, id);
+          // the values it holds already: answered as it stands, whatever the version
+          if (sameValue(record.extra, request.extra)) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const saved = putIn(list, { ...record, extra: structuredClone(request.extra) });
+          const entered = { number: record.number, day: record.day, driver: record.driver };
+          enter('delivery.fields', id, entered, entered);
           return { kind: 'done', doc: { ...saved, order: null } };
         },
         () => metIn(dayAt(madeOn(id)!), id),

@@ -54,6 +54,7 @@ import {
   useDeliveryQuick,
   useDeliveryRow,
 } from '../../parts/DayDeliveries';
+import { useNoteFields } from '../../parts/NoteOwn';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -127,8 +128,10 @@ export function DeliveriesPage(page: PageProps) {
   const wordOf = (request: DeliveryRequest) => words.of('request', request);
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
   const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
+  const noteFields = useNoteFields(page);
   const quick = useDeliveryQuick(rows, codes, {
     user: page.user,
+    fields: noteFields,
     word: wordOf,
     colour: colourOf,
     icon: iconOf,

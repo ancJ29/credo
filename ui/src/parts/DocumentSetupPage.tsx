@@ -6,7 +6,9 @@ import { PageHeader } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { useSave } from '../useSave';
+import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
+import { OwnFieldsSettings } from './OwnFieldsSettings';
 import { ReasonSettings } from './ReasonSettings';
 import { companyCalls } from './SavedSettings';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
@@ -87,10 +89,23 @@ const ownReasons = (kind: 'failReasons' | 'cancelReasons', page: PageProps) => (
   />
 );
 
+/** The own fields of a kind of transaction, saved over their own version. */
+const ownFields = (kind: DocumentSetupKind, tick: 'onNote' | 'none', page: PageProps) => (
+  <OwnFieldsSettings
+    tick={tick}
+    readKey={[`${kind}-fields-doc`]}
+    read={() => SETUP_CALLS[kind].get(page.api)}
+    save={(setup, version) => SETUP_CALLS[kind].save(page.api, setup, version)}
+    onSignedOut={page.onSignedOut}
+    onForbidden={page.onForbidden}
+  />
+);
+
 /** The root's Settings > Orders. */
 export const OrderSettings = (page: PageProps) => (
   <Stack gap="lg" className={classes.sections}>
     <DocumentSetupPage kind="orders" {...page} />
+    {ownFields('orders', 'onNote', page)}
     {ownReasons('cancelReasons', page)}
   </Stack>
 );
@@ -98,6 +113,7 @@ export const OrderSettings = (page: PageProps) => (
 export const DeliverySettings = (page: PageProps) => (
   <Stack gap="lg" className={classes.sections}>
     <DocumentSetupPage kind="deliveries" {...page} />
+    {ownFields('deliveries', 'none', page)}
     {ownReasons('failReasons', page)}
     {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
     {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}

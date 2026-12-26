@@ -11,6 +11,9 @@ import { LinesTable, mapTarget, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
+import { ownSection } from './ownFields';
+import { type NoteFields, noteSources } from './NoteOwn';
+import { ownHeld } from './RecordOwn';
 import { customerPathFor, orderPathFor, productPathFor, staffPathFor } from './personPaths';
 import { toCollectShown } from '../number';
 
@@ -24,6 +27,7 @@ export function DeliverySheet({
   codes,
   prices = true,
   collects = true,
+  fields,
   user,
   onClose,
   onOpen,
@@ -41,6 +45,8 @@ export function DeliverySheet({
   /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
   prices?: boolean;
   collects?: boolean;
+  /** The own fields a note reads (`useNoteFields`). */
+  fields: NoteFields;
   onClose: () => void;
   onOpen: () => void;
 }) {
@@ -117,6 +123,14 @@ export function DeliverySheet({
             },
           ],
         },
+        ...noteSources(fields, request).flatMap((source) =>
+          ownSection(
+            t('own.title'),
+            ownHeld(source.fields, source.extra, language).map(({ field }) => field),
+            source.extra,
+            language,
+          ),
+        ),
         {
           title: t('orders.lines'),
           body: (

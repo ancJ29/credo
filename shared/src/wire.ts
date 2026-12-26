@@ -50,6 +50,10 @@ export const ROUTES = {
   staffSetup: '/api/staff-setup',
   customerSetup: '/api/customer-setup',
   productSetup: '/api/product-setup',
+  /** The root's own fields of orders (the operator's is `clientOrderFieldsRoute`). */
+  orderFields: '/api/order-fields',
+  /** The root's own fields of delivery notes (the operator's is `clientDeliveryFieldsRoute`). */
+  deliveryFields: '/api/delivery-fields',
   /** The root's code format of orders and of delivery requests. */
   orderSetup: '/api/order-setup',
   deliverySetup: '/api/delivery-setup',
@@ -110,6 +114,8 @@ export const orderRoutes = {
   seen: (id: string) => `${ROUTES.orders}/${id}/seen`,
   /** The order marked urgent, or not. */
   urgent: (id: string) => `${ROUTES.orders}/${id}/urgent`,
+  /** The values of the company's own fields changed on an order not cancelled. */
+  fields: (id: string) => `${ROUTES.orders}/${id}/fields`,
   /** The order left with no company delivery: at the counter or with an outside carrier. */
   outside: (id: string) => `${ROUTES.orders}/${id}/outside`,
   /** The carrier's name and tracking code of an order sent and not delivered, put right. */
@@ -148,6 +154,8 @@ export const deliveryRoutes = {
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
   /** The memo for the driver of a waiting delivery, changed or taken off. */
   driverNote: (id: string) => `${ROUTES.deliveries}/${id}/driver-note`,
+  /** The values of the company's own fields changed on a delivery note not cancelled. */
+  fields: (id: string) => `${ROUTES.deliveries}/${id}/fields`,
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,
@@ -376,8 +384,14 @@ export const STAFF_COPY_TAGS = 5;
 const copyVersionSchema = tagSchema
   .or(
     // A list made for a person who is not sent every price or the copy itself: its tag, the sight's letter
-    // (`PRICE_MARKS`) and the letter of a copy read as empty (`WITHHELD_MARK`), each after a dot.
-    z.string().regex(new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.w)?$`), 'a version'),
+    // (`PRICE_MARKS`), the letter of a day's orders sent without their own fields (`ORDER_FIELDS_MARK`)
+    // and the letter of a copy read as empty (`WITHHELD_MARK`), each after a dot.
+    z
+      .string()
+      .regex(
+        new RegExp(`^${ULID.source.slice(1, -1)}(?:\\.[cn])?(?:\\.f)?(?:\\.w)?$`),
+        'a version',
+      ),
   )
   .or(
     z
@@ -647,6 +661,14 @@ export const clientCustomerSetupRoute = (code: string) =>
 /** The route of a client's products' own fields, as `clientCustomerSetupRoute`'s. */
 export const clientProductSetupRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/product-setup`;
+
+/** The route of a client's orders' own fields, as `clientCustomerSetupRoute`'s. */
+export const clientOrderFieldsRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/order-fields`;
+
+/** The route of a client's delivery notes' own fields, as `clientCustomerSetupRoute`'s. */
+export const clientDeliveryFieldsRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/delivery-fields`;
 
 /** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({

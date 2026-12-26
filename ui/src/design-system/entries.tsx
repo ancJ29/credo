@@ -122,6 +122,7 @@ import { ProductStockStates } from './ProductStockStates';
 import { TicksPageStates } from './TicksPageStates';
 import { PagerStates } from './PagerStates';
 import { LinesStates } from './LinesStates';
+import { OwnFieldStates } from './OwnFieldStates';
 import {
   FilterDrawerStates,
   SearchRowStates,
@@ -1139,6 +1140,21 @@ export const ENTRIES: Entry[] = [
     dontUseWhen: ['A product’s two figures: that is ProductStock’s.'],
     instead: 'ProductStock',
     states: StockChoicesStates,
+  },
+  {
+    group: 'Pages',
+    name: 'RecordOwn',
+    kind: 'Forms',
+    description:
+      'A record’s own fields, as a company set them: a form’s boxes (given `own`, two a row from 768) or the values read (given `sources`, only those held). Up to three stand open; four or more stand in one fold, “Thông tin tùy chỉnh”, its grey line the number held, closed as the page opens and opened by a refused box. No field draws nothing.',
+    props:
+      'own?: Own · bare?: boolean · sources?: readonly OwnSource[] · titled?: boolean · folded?: boolean · act?: { words: string; onPress: () => void } | undefined',
+    useWhen: ['An order or a delivery note shows or takes the values of the company’s own fields.'],
+    dontUseWhen: [
+      'A customer’s, a product’s or a person’s own fields: that is their record’s card.',
+    ],
+    instead: 'SectionCard',
+    states: OwnFieldStates,
   },
   {
     group: 'Pages',

@@ -55,6 +55,7 @@ import { PageShell } from '../../parts/PageShell';
 import { AmountBox } from '../../components/atoms/AmountBox';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { HeldPhotos } from '../../components/atoms/HeldPhotos';
+import { NoteOwn } from '../../parts/NoteOwn';
 import { LineRows } from '../../components/atoms/LineRows';
 import { CameraView } from '../../components/organisms/CameraView';
 import { BottomBar } from '../../components/organisms/BottomBar';
@@ -394,6 +395,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 <Text>{request.driverNote}</Text>
               </Stack>
             )}
+            <NoteOwn page={page} request={request} />
             {request.total !== undefined && request.state !== 'cancelled' && (
               <AmountBox
                 label={t('myDeliveries.collectLabel')}

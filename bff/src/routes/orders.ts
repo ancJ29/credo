@@ -20,6 +20,7 @@ import {
   type Order,
   orderRoutes,
   requestOrderOf,
+  noteFieldsOf,
   GONE_CUSTOMER,
   goneProduct,
   priceLines,
@@ -61,6 +62,7 @@ import { type Asked, mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
+import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
@@ -412,6 +414,11 @@ export function registerOrderRoutes(
     const givenStatus = givenAt(flow);
     // How the request's code is made, read once with the flow: a save of it during this press applies to the next.
     const numbering = (await readDocumentSetup(storage, 'deliveries')).setup.numbering;
+    // The values the note carries of the order's own fields; the fields are read only where the order holds a value.
+    const noted =
+      Object.keys(order.extra).length === 0
+        ? undefined
+        : noteFieldsOf(order.extra, (await readListSetup(storage, 'orders')).setup.customFields);
     // The part this delivery carries: the whole rest, or the lines asked, each within its line's rest.
     const given = partOf(order, body.lines);
     if (!given || (order.delivered?.length ?? 0) >= PARTS_MAX) {
@@ -455,7 +462,7 @@ export function registerOrderRoutes(
           day: body.day,
           state: 'waiting',
           driver,
-          order: requestOrderOf(order),
+          order: requestOrderOf(order, noted),
           customer: withPlace(order.customer, body.place),
           lines: given,
           // An order holds a total only where every line is priced, and so does each part of it.
@@ -463,7 +470,7 @@ export function registerOrderRoutes(
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
           ...(body.driverNote === undefined ? {} : { driverNote: body.driverNote }),
-          extra: {},
+          extra: body.extra ?? {},
         };
         const made = withToCollect(whole, (whole.total ?? 0) - free);
         const link = {

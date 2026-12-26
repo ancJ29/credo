@@ -1,0 +1,23 @@
+info:
+  name: The own fields of delivery notes
+  type: http
+  seq: 13
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/delivery-fields"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("version", (res.body.version) || "");
+        bru.setVar("deliveryFields", JSON.stringify(res.body.setup || null));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The company's own fields of its delivery notes, for the root alone. Keeps the setup as `deliveryFields` and its version as `version`, for the save after it.

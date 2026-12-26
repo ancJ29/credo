@@ -1,0 +1,26 @@
+info:
+  name: Save the own fields of delivery notes
+  type: http
+  seq: 14
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/delivery-fields"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      { "setup": {{deliveryFields}}, "version": "{{version}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Send "The own fields of delivery notes" first: it keeps the setup and its version, and this request sends them back. Without it the body is not valid.
+  The fields sent replace the stored ones whole. A version that has moved is a 409 holding the setup as it is now. The root alone, while credo shows the company its Delivery notes group.

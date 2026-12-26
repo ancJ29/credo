@@ -1,0 +1,31 @@
+info:
+  name: Change an order's own fields
+  type: http
+  seq: 25
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/fields"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "extra": {} }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The values of the company's own fields on an order not cancelled, whole, over the version read, by whoever may edit orders. The values it holds already are no write.
+  A waiting delivery note of the order takes the values of the ticked fields again in the same write; a delivered or cancelled one keeps what it holds.
+  A cancelled order, or a version that moved, is a 409 holding the order as it is now.

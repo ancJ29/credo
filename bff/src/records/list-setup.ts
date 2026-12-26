@@ -18,6 +18,8 @@ const NO_LIST_SETUP_VERSION = '';
 const PART = {
   customers: 'customer-setup',
   products: 'product-setup',
+  orders: 'order-fields',
+  deliveries: 'delivery-fields',
 } as const satisfies Record<SetupList, PartName>;
 
 type Settings = NonNullable<Awaited<ReturnType<typeof readSettings>>>;
@@ -48,9 +50,13 @@ export async function readListFields(
   const settings = await readSettings(storage);
   const { line, version } = lineOf(settings);
   const presses = settings?.part('presses')?.record;
+  const orders = docOf(settings, 'orders').setup.customFields;
+  const deliveries = docOf(settings, 'deliveries').setup.customFields;
   return {
     customers: docOf(settings, 'customers').setup.customFields,
     products: docOf(settings, 'products').setup.customFields,
+    ...(orders.length === 0 ? {} : { orders }),
+    ...(deliveries.length === 0 ? {} : { deliveries }),
     ...(version === null ? {} : { line }),
     ...(limitsPresses(presses) ? { presses: pressesSentTo(presses, reader) } : {}),
   };

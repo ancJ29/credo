@@ -7,12 +7,14 @@ import {
   CANCEL_REASON_MAX,
   copyRoute,
   type CStorageClient,
+  type CustomField,
   DEFAULT_LINE,
   deliveryRoutes,
   driversOf,
   flowOfLine,
   type Line,
   LINES_MAX,
+  type ListSetupDoc,
   NAME_MAX,
   newFiledId,
   NOTE_MAX,
@@ -56,6 +58,28 @@ const WORDS = {
   product: 'Sản phẩm tên dài loại dùng hằng ngày, nhiều màu nhiều cỡ, đóng gói theo lốc mười cái, ',
 };
 
+/** The shop's own fields of its orders (two of them read on the note) and of its delivery notes, their names
+ * long as a company's may be. */
+const ownField = (key: string, vi: string, en: string, onNote?: true): CustomField => ({
+  key,
+  label: { vi, en },
+  kind: 'text',
+  options: [],
+  inList: false,
+  ...(onNote ? { onNote } : {}),
+});
+const ORDER_FIELDS = [
+  ownField('orderChannel', 'Kênh đặt hàng', 'Order channel', true),
+  ownField(
+    'receiverPhone',
+    'Số điện thoại người nhận tại chành xe',
+    'Receiver’s phone at the carrier',
+    true,
+  ),
+  ownField('otherAddress', 'Địa chỉ giao khác', 'Another delivery address'),
+];
+const NOTE_FIELDS = [ownField('crates', 'Số thùng', 'Crates')];
+
 /**
  * Writes the records at the app's limits into a company just filled, through the app's own routes, by its root and, for a
  * delivery, by the first of its people who drives: the longest customer name and address, an order of as many lines as a
@@ -88,6 +112,13 @@ export async function makeLimits({
   try {
     const { call, signIn } = companyCalls(app, code);
     const root = await signIn(ROOT_NAME, password);
+    for (const [route, fields] of [
+      [ROUTES.orderFields, ORDER_FIELDS],
+      [ROUTES.deliveryFields, NOTE_FIELDS],
+    ] as const) {
+      const { version } = await call<ListSetupDoc>('GET', route, root);
+      await call('PUT', route, root, { setup: { customFields: fields }, version });
+    }
     const copy = async <T>(name: 'staff' | 'customers' | 'products' | 'list-fields') =>
       (await call<{ data: T }>('GET', copyRoute(name), root)).data;
 
@@ -151,7 +182,11 @@ export async function makeLimits({
         id: newFiledId('orders', today, newId()),
         customerId: customer.id,
         lines: lines.map((productId) => ({ productId, quantity: 1 })),
-        extra: {},
+        extra: {
+          orderChannel: 'Zalo',
+          receiverPhone: '0912 345 678',
+          otherAddress: filledTo(WORDS.address, ADDRESS_MAX),
+        },
         note: filledTo(WORDS.note, NOTE_MAX),
       });
       const id = saved.record.id;
@@ -166,6 +201,7 @@ export async function makeLimits({
           driverId: driver.id,
           day: today,
           driverNote: filledTo(WORDS.note, NOTE_MAX),
+          extra: { crates: '12' },
         });
       }
       return {

@@ -5,6 +5,7 @@ import {
   type DayCopy,
   type HeldCopies,
   markedVersion,
+  orderFieldsVersion,
   personalVersion,
   type PriceSight,
   recordKeys,
@@ -39,6 +40,8 @@ type Versioned = {
   priced?: true;
   /** Whether the list holds people's personal items, so that its version tells who is sent them from who is not. */
   personal?: true;
+  /** Whether the list holds orders, so that its version tells who is sent their own fields from who is not. */
+  ordered?: true;
 };
 /** A list kept whole is one record, and its version the record's tag. */
 const whole = <R extends { id: string }>(list: WholeList<R>, priced?: true): Versioned => ({
@@ -81,7 +84,7 @@ const WHOLE = {
   'list-fields': LIST_FIELDS,
 };
 const DAYS: Record<DayCopy, (day: string) => Versioned> = {
-  orders: (day) => whole(ordersOf(day), true),
+  orders: (day) => ({ ...whole(ordersOf(day), true), ordered: true }),
   deliveries: (day) => whole(deliveriesOf(day), true),
   'closed-days': (day) => whole(closedDaysOf(day), true),
 };
@@ -116,15 +119,20 @@ export function toldVersion(
     sight,
     sent,
     personalSent = true,
+    ordered = false,
+    fieldsSent = true,
   }: {
     priced?: boolean;
     personal?: boolean;
     sight: PriceSight;
     sent: boolean;
     personalSent?: boolean;
+    ordered?: boolean;
+    fieldsSent?: boolean;
   },
 ) {
-  const money = priced ? markedVersion(version, sight) : version;
+  const priceMarked = priced ? markedVersion(version, sight) : version;
+  const money = ordered ? orderFieldsVersion(priceMarked, fieldsSent) : priceMarked;
   const marked = personal ? personalVersion(money, personalSent) : money;
   return { version: sent ? marked : withheldVersion(marked), withheld: !sent };
 }
@@ -168,6 +176,7 @@ export async function movedOf(
   sentTo: SentTo = EVERYBODY,
   personalSent = true,
   reader: Reader = null,
+  fieldsSent = true,
 ): Promise<Pick<CopiesReply, 'moved' | 'left'> & { faults: Map<CopyName, unknown> }> {
   const asked = (Object.keys(held) as CopyName[]).map((name) => {
     const versioned = versionedOf(name);
@@ -197,6 +206,8 @@ export async function movedOf(
       sight,
       sent: sentTo(name),
       personalSent,
+      ordered: versioned.ordered,
+      fieldsSent,
     });
     return held[name] === told.version
       ? []

@@ -55,6 +55,8 @@ export const customFieldSchema = z
     kind: z.enum(FIELD_KINDS),
     options: z.array(optionSchema).max(50).default([]),
     inList: z.boolean().default(false),
+    /** An order's field alone: its value is read on the order's delivery notes too ("Trên phiếu"). Left out is not. */
+    onNote: z.literal(true).optional(),
   })
   .refine(
     (field) =>
@@ -68,6 +70,18 @@ export type CustomField = z.output<typeof customFieldSchema>;
 
 /** The most own fields a company keeps: the save's own bound, read by the schema below and by the settings file. */
 export const MAX_CUSTOM_FIELDS = 30;
+
+/** What a delivery note keeps of its order's own values: those of the fields ticked "on the note" that the
+ * order's `extra` holds; none where there is none, so that a note of an order with no such value holds no key. */
+export function noteFieldsOf(
+  extra: Record<string, unknown>,
+  fields: readonly CustomField[],
+): Record<string, unknown> | undefined {
+  const noted = fields.flatMap((field) =>
+    field.onNote === true && Object.hasOwn(extra, field.key) ? [[field.key, extra[field.key]]] : [],
+  );
+  return noted.length === 0 ? undefined : (Object.fromEntries(noted) as Record<string, unknown>);
+}
 
 /** Up to `MAX_CUSTOM_FIELDS` fields, each key once. */
 export const customFieldsSchema = z

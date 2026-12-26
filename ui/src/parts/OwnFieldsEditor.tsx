@@ -1,4 +1,10 @@
-import { type CustomField, customFieldsSchema, type FieldKind, FIELD_KINDS } from '@credo/shared';
+import {
+  type CustomField,
+  customFieldsSchema,
+  type FieldKind,
+  fieldKeyIsReserved,
+  FIELD_KINDS,
+} from '@credo/shared';
 import { Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -20,6 +26,8 @@ export type OwnDraft = {
   en: string;
   kind: CustomField['kind'];
   inList: boolean;
+  /** An order's field read on its delivery notes too. */
+  onNote: boolean;
   options: OptionDraft[];
   /** The values of saved options removed in this edit: not given again to a new option, since a record may hold one. */
   gone: string[];
@@ -36,6 +44,7 @@ export function ownDraftsOf(customFields: readonly CustomField[]): OwnDraft[] {
     en: field.label.en,
     kind: field.kind,
     inList: field.inList,
+    onNote: field.onNote === true,
     gone: [],
     options: field.options.map((option) => ({
       key: key++,
@@ -48,6 +57,28 @@ export function ownDraftsOf(customFields: readonly CustomField[]): OwnDraft[] {
 
 /** Whether two names are one, by case and the spaces round them. */
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Whether a new option's name is another's of the same field: two that a person could not tell apart. */
+const optionTwice = (field: OwnDraft, option: OptionDraft) =>
+  hasOptions(field.kind) &&
+  option.vi.trim() !== '' &&
+  field.options.some(
+    (other) =>
+      other !== option &&
+      (option.value.trim() === '' || other.value.trim() === '') &&
+      sameName(other.vi, option.vi),
+  );
+
+/** Whether a new field's code is one the app keeps for itself. */
+const keyTaken = (field: OwnDraft) => !field.fixed && fieldKeyIsReserved(field.id.trim());
+
+/** The fault of the drafts that one box says in words of its own, or none. */
+export function ownFaultOf(own: readonly OwnDraft[]) {
+  if (own.some(keyTaken)) return 'setup.ownKeyTaken' as const;
+  return own.some((field) => field.options.some((option) => optionTwice(field, option)))
+    ? ('setup.ownOptionTwice' as const)
+    : undefined;
+}
 
 /** What a list of drafts saves as, as the BFF would take it, or a refusal. A saved option keeps its value; a new one is given one from its Vietnamese name, different from the field's others and from those removed in this edit. Two options of one field with the same Vietnamese name, a new one among them, are refused as a wrong name is. */
 export function ownFieldsFrom(own: readonly OwnDraft[]) {
@@ -81,6 +112,7 @@ export function ownFieldsFrom(own: readonly OwnDraft[]) {
             })
           : [],
         inList: field.inList,
+        ...(field.onNote ? { onNote: true as const } : {}),
       };
     }),
   );
@@ -120,6 +152,7 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
         label={t('setup.ownKey')}
         required
         disabled={field.fixed}
+        error={keyTaken(field) ? t('setup.ownKeyTaken') : undefined}
         value={field.id}
         onChange={(event) => changeField({ id: event.currentTarget.value })}
       />
@@ -138,6 +171,8 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
       <Select
         label={t('setup.ownKind')}
         value={field.kind}
+        // records hold the options' codes, so a saved field keeps its kind, as it keeps its code
+        disabled={field.fixed}
         onChange={(value) => changeField({ kind: value as OwnDraft['kind'] })}
         data={kinds.map((kind) => ({ value: kind, label: t(KIND_WORDS[kind]) }))}
       />
@@ -169,6 +204,7 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
                   <TextInput
                     label={t('setup.ownOptionVi')}
                     value={option.vi}
+                    error={optionTwice(field, option) ? t('setup.ownOptionTwice') : undefined}
                     onChange={(event) => changeOption({ vi: event.currentTarget.value })}
                   />
                   <TextInput
@@ -208,8 +244,14 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
   );
 }
 
-/** The rows of a company's own fields, as Settings draws them for a list and for the staff: each its name,
- * its kind and a tick "Show in list" on the row, its inputs and a remove when it is open, and an add at
+/** The tick each row may hold, by what it sets: its words and the name a screen reader says. */
+const TICKS = {
+  inList: { words: 'setup.ownInList', label: 'setup.ownInList' },
+  onNote: { words: 'setup.ownOnNote', label: 'setup.ownOnNoteLabel' },
+} as const;
+
+/** The rows of a company's own fields, as Settings draws them for a list, a kind of transaction and the staff: each its name,
+ * its kind and a tick on the row (`tick`: "Show in list", an order's "on the note", or none), its inputs and a remove when it is open, and an add at
  * the foot. Nothing is saved here: the drafts are the page's, and `nextKey` numbers a new row and each
  * of its options. */
 export function OwnFieldsEditor({
@@ -219,10 +261,12 @@ export function OwnFieldsEditor({
   open,
   onOpen,
   kinds = FIELD_KINDS,
+  tick = 'inList',
 }: {
   fields: readonly OwnDraft[];
   /** The kinds a field may be: a list's six by default, the staff's four where it says so. */
   kinds?: readonly FieldKind[];
+  tick?: keyof typeof TICKS | 'none';
   onChange: (next: OwnDraft[]) => void;
   nextKey: () => number;
   /** The row that is open, as `own:<key>`, or none. */
@@ -242,12 +286,16 @@ export function OwnFieldsEditor({
             key={field.key}
             name={name}
             mark={t(kindWord(field.kind))}
-            tick={{
-              label: `${t('setup.ownInList')}: ${name}`,
-              words: t('setup.ownInList'),
-              checked: field.inList,
-              onChange: (inList) => change(field.key, { inList }),
-            }}
+            tick={
+              tick === 'none'
+                ? undefined
+                : {
+                    label: `${t(TICKS[tick].label)}: ${name}`,
+                    words: t(TICKS[tick].words),
+                    checked: field[tick],
+                    onChange: (checked) => change(field.key, { [tick]: checked }),
+                  }
+            }
             open={open === row}
             onToggle={() => onOpen(open === row ? null : row)}
             openLabel={t('setup.edit', { name })}
@@ -282,6 +330,7 @@ export function OwnFieldsEditor({
             en: '',
             kind: 'text',
             inList: false,
+            onNote: false,
             options: [],
             gone: [],
           },

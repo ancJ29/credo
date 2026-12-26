@@ -5,6 +5,7 @@ import {
   normalisePhone,
   orderDayOf,
   QUANTITY_MAX,
+  sameValue,
   customerIdOf,
   type OrderCustomer,
   type OrderDoc,
@@ -87,6 +88,8 @@ export type FormBoxes = {
   note: string;
   orderedOn: string;
   deliverOn: string;
+  /** The order's `extra` as the boxes of its own fields would store it (`useOwnBoxes`); left out, the order's stays. */
+  extra?: Record<string, unknown>;
 };
 
 /** The form's boxes against an order: whether each part holds what the order holds (a null order holds nothing). */
@@ -109,9 +112,16 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
   const ordered = (order: OrderDoc | null) =>
     boxes.orderedOn === (order ? orderDayOf(order.record) : madeDay);
   const deliver = (order: OrderDoc | null) => boxes.deliverOn === (order?.record.deliverOn ?? '');
+  const own = (order: OrderDoc | null) =>
+    boxes.extra === undefined || sameValue(boxes.extra, order?.record.extra ?? {});
   const all = (order: OrderDoc | null) =>
-    customer(order) && lines(order) && note(order) && ordered(order) && deliver(order);
-  return { customer, lines, note, ordered, deliver, all };
+    customer(order) &&
+    lines(order) &&
+    note(order) &&
+    ordered(order) &&
+    deliver(order) &&
+    own(order);
+  return { customer, lines, note, ordered, deliver, own, all };
 }
 
 /** The order's lines as drawn: a line already saved at the price it was saved at, a line added now at
@@ -173,7 +183,7 @@ export function saveOf(
           }
         : { customerId: boxes.customerId }),
       lines: sent,
-      extra: doc?.record.extra ?? {},
+      extra: boxes.extra ?? doc?.record.extra ?? {},
       ...(context.copyFrom ? { copiedFrom: context.copyFrom } : {}),
       ...(context.urgent ? { urgent: true as const } : {}),
       ...(held.note(null) && held.note(doc) ? {} : { note: note.trim() }),
@@ -185,6 +195,7 @@ export function saveOf(
     },
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
+      ...(held.own(doc) ? [] : ['own']),
       ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !context.repriced
         ? []
         : ['lines']),

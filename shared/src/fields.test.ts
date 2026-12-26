@@ -19,6 +19,7 @@ import {
   WORD_LENGTH_MAX,
   WORDS_MAX,
   wordsOf,
+  noteFieldsOf,
 } from './fields';
 
 const label = { vi: 'Nhãn', en: 'Label' };
@@ -252,5 +253,23 @@ describe('numbering', () => {
     ]) {
       expect(numberingSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
+  });
+});
+
+describe('what a delivery note keeps of its order’s own values', () => {
+  const field = (key: string, onNote?: true): CustomField => ({
+    key,
+    label: { vi: key, en: key },
+    kind: 'text',
+    options: [],
+    inList: false,
+    ...(onNote ? { onNote } : {}),
+  });
+  const fields = [field('channel', true), field('memo'), field('toString', true)];
+
+  it('is the ticked fields the order holds, and none where there is none', () => {
+    expect(noteFieldsOf({ channel: 'Zalo', memo: 'x' }, fields)).toEqual({ channel: 'Zalo' });
+    expect(noteFieldsOf({ memo: 'x' }, fields)).toBeUndefined();
+    expect(noteFieldsOf({ channel: 'Zalo' }, [])).toBeUndefined();
   });
 });

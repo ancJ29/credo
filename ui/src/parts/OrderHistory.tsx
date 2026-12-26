@@ -32,6 +32,7 @@ const WORD = {
   'order.status': 'history.by.orderStatus',
   'order.received-back': 'history.order.receivedBack',
   'order.correct': 'history.by.orderCorrect',
+  'order.fields': 'history.by.orderFields',
   'order.urgent': 'history.by.orderUrgent',
   'order.return': 'history.by.orderReturn',
   'order.payment': 'history.by.orderPayment',
@@ -44,6 +45,7 @@ const WORD = {
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',
   'delivery.driverNote': 'history.by.deliveryDriverNote',
+  'delivery.fields': 'history.by.deliveryFields',
   'delivery.status': 'history.by.deliveryStatus',
 } as const satisfies Record<OrderAction, string>;
 
