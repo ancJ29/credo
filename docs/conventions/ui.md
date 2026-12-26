@@ -336,8 +336,8 @@ driver. "Thông tin" holds, in this order, the day (its pencil for whoever may m
 for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the memo for the
 driver, the order's note and the money to collect. **The memo is the delivery's own, never the order's note:** it has its pencil,
 or with none the worded add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where
-there is none; the order's note stands under it as "Ghi chú đơn hàng", only where there is one. The quick view says both, and the
-driver's page says the memo right under the customer's card and the order's note after the goods. "Thông tin" is always drawn; a note its driver delivered opens on its proof. **The destination is for everybody
+there is none; the order's note stands under it as "Ghi chú đơn hàng", only where there is one. The office's quick view says both;
+the driver's page and the driver's quick view say the memo alone, the page right under the customer's card (section 4.10). "Thông tin" is always drawn; a note its driver delivered opens on its proof. **The destination is for everybody
 who reads a note:** the card says the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a
 phone alone) and "Bản đồ" (every width), the map being the customer's saved link, else a search for the address. The quick view
 says the address with the way to the map under it. The driver's own page is section 4.10's: it keeps its day on top and both
@@ -511,6 +511,10 @@ time, by week, and draws the last answer while it reads again. How it works insi
 [one delivery at 768](../../walk/specs/driver.spec.ts-snapshots/driver-2-request-vi-768-driver-full-linux.png),
 [390](../../walk/specs/driver.spec.ts-snapshots/driver-2-request-vi-390-driver-full-linux.png);
 [the day's delivery notes at 1280](../../walk/specs/reconcile.spec.ts-snapshots/reconcile-1-requests-vi-1280-reconcile-full-linux.png).
+
+**A driver's screen holds only what the delivery in hand needs:** who, where, what to say to them, how much, what goods, and
+never the order's note (the human, 2026-12-26: "Driver should only see what really mater to them, no irrelevant information
+here (they drive the motobike on the road, not in the office, things must quick and exact)").
 
 A role whose work is on the move (a driver) has its own home and its own bar, built from the same parts. A day's work is cards by
 day, a late group in red (these cards are the one exception to "a list is never bordered cards", section 4.1); the driver's

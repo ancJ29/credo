@@ -355,12 +355,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     figure: `${numberOf(line.quantity, language)} ${line.unit}`,
                   }))}
                 />
-                {request.note !== undefined && (
-                  <Stack gap={2}>
-                    <Text {...TYPE.caption}>{t('orders.note')}</Text>
-                    <Text>{request.note}</Text>
-                  </Stack>
-                )}
                 {startAtFoot ? (
                   <>
                     <Group>
