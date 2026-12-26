@@ -6,13 +6,24 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
 import { mapTarget, mapUrlOf } from './OrderParts';
+import { usePhone } from '../usePhone';
 import classes from './CallAndMap.module.css';
 
-/** How a driver reaches a customer: "Gọi" to their phone and "Bản đồ" to their address, side by side, one alone where the
- * customer holds one; where they hold neither, one line says so, with "Thêm" beside it for whoever may add them (`onAdd`
- * opens the page's window). The one home of the two presses, on the delivery's page and on the driver's home. */
-export function CallAndMap({ customer, onAdd }: { customer: OrderCustomer; onAdd?: () => void }) {
+/** How a customer is reached: "Gọi khách" to their phone and "Bản đồ" to their saved map link, else to their address, side
+ * by side, one alone where there is one; where they hold neither, one line says so, with "Thêm" beside it for whoever may
+ * add them (`onAdd` opens the page's window). Given `callOnPhoneAlone` the call is drawn on a phone only, since a computer
+ * does not ring. The one home of the two presses, on a delivery's pages and on the driver's home. */
+export function CallAndMap({
+  customer,
+  onAdd,
+  callOnPhoneAlone,
+}: {
+  customer: OrderCustomer;
+  onAdd?: () => void;
+  callOnPhoneAlone?: boolean;
+}) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const number = textIn(customer.extra['phone']);
   const target = mapTarget(mapUrlOf({ customer }), textIn(customer.extra['address']));
   if (number === '' && target === '')
@@ -26,11 +37,11 @@ export function CallAndMap({ customer, onAdd }: { customer: OrderCustomer; onAdd
         )}
       </div>
     );
+  const calls = number !== '' && (phone || !callOnPhoneAlone);
+  if (!calls && target === '') return null;
   return (
-    <div
-      className={number !== '' && target !== '' ? classes.pair : `${classes.pair} ${classes.one}`}
-    >
-      {number !== '' && (
+    <div className={calls && target !== '' ? classes.pair : `${classes.pair} ${classes.one}`}>
+      {calls && (
         <ActionButton
           meaning="other"
           wide

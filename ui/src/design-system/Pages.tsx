@@ -12,6 +12,7 @@ import {
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
   IconBuildingStore,
+  IconCopy,
   IconFingerprint,
   IconKey,
   IconLockOpen,
@@ -38,6 +39,7 @@ import {
   type ProductDoc,
   type StaffSetup,
   staffConfig,
+  toCollectOf,
   STARTING_SHOWN,
   ALL_SHOWN,
 } from '@credo/shared';
@@ -74,9 +76,9 @@ import { PageState } from '../components/organisms/PageState';
 import { Panel } from '../components/organisms/Panel';
 import { shownDay } from '../day';
 import { cellsOf, type ListKind, type Shown, textIn } from '../listSheet';
-import { priceOf, useMoney } from '../number';
+import { useMoney } from '../number';
 import { RecordLines } from '../components/organisms/RecordLines';
-import { useEditingLines, useSampleLines } from './LinesStates';
+import { useEditingLines } from './LinesStates';
 import { KindRecords } from '../parts/KindRecords';
 import { kindTable } from '../parts/kindTable';
 import { drawnColumns } from '../listColumns';
@@ -89,14 +91,22 @@ import { FieldPair } from '../parts/DetailCards';
 
 import { PageShell } from '../parts/PageShell';
 import { OrderSample } from './OrderPhoneSample';
-import { DAY, NUMBER, totalOf } from './noteSample';
+import { DAY, noteOf } from './noteSample';
+import { CallAndMap } from '../parts/CallAndMap';
+import {
+  CancelPress,
+  CustomerCard,
+  NoteHead,
+  NoteInfo,
+  NoteLines,
+  noteOrder,
+} from '../parts/DeliveryNote';
 import { Settings } from '../parts/Settings';
 import { CustomerForm } from '../parts/CustomerForm';
 import { ListSettings } from '../parts/ListSettings';
 import { ProductForm } from '../parts/ProductForm';
 import { QuantityBox } from '../parts/QuantityBox';
 import { RecordPicker } from '../parts/RecordPicker';
-import { CustomerBlock } from '../parts/OrderParts';
 import { OwnHead } from '../parts/OwnHead';
 import { MenuGroup } from '../components/atoms/MenuGroup';
 import { PricesAsk } from '../parts/PricesAsk';
@@ -129,83 +139,78 @@ import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES, TYPE } from './tokens';
 
-/** The office's delivery request on a phone, from the screen's own parts: the way back over the card (the day its line, no code), the call under it, the driver as a field and the order it came from as one press (an open register row with no head), then the customer and the goods each a fold with its grey line, the cancel the register's red row. The width is the frame's own. */
+/** The signed-in person the sample's customer card asks what may be opened. */
+const OFFICE_PAGE = {
+  user: { name: 'sample', root: false, permissions: {} },
+} as unknown as PageProps;
+
+/** The office's delivery note on a phone, from the screen's own parts (`DeliveryPage`): the number with its "⋯", the badge and the order it came from, then the tabs, the information first (the day with its pencil and the driver, the customer's card with the call and the map, the note and the money to collect), and the cancel last. The width is the frame's own. */
 function OfficeRequestSample() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const language = useLanguage();
-  const words = SAMPLES[language];
-  const money = useMoney();
-  const sample = useSampleLines();
-  const collect = t('orders.collect', {
-    total: t('orders.money', { amount: priceOf(totalOf(language), language) }),
+  const [tab, setTab] = useState('info');
+  const request = noteOf(language, {
+    note: { vi: 'Gọi trước khi giao', en: 'Call before delivery' }[language],
   });
-  const acts: QuickAct[] = [
-    {
-      key: 'call',
-      label: t('staff.call'),
-      icon: <IconPhone size={ICON_SIZES.button} />,
-      href: `tel:${words.phone.replace(/\s/g, '')}`,
-      only: 'phone',
-    },
-  ];
   return (
     <Stack p="md">
       <PageShell
-        title={t('orders.requestTitle', { number: NUMBER })}
+        title={t('orders.requestTitle', { number: request.number })}
         back={{ href: '#', children: t('reconcile.back') }}
-        card={{
-          words: t('orders.forDay', { day: shownDay(DAY, i18n.language as 'vi' | 'en') }),
-          parent: t('nav.short.deliveries'),
-        }}
-        recordStatus="waiting"
+        card={{ parent: t('nav.short.deliveries') }}
+        head={<></>}
         status="ready"
       >
-        <QuickActs label={t('orders.requestActs')} acts={acts} />
-        <SectionCard fold bare title={t('orders.driver')}>
-          <DetailField label={t('orders.driver')} value={words.people[1].name} />
-          <DetailField
-            label={t('orders.deliverOn')}
-            value={shownDay(DAY, i18n.language as 'vi' | 'en')}
-            act={{ words: t('orders.moveDay'), onPress: NOTHING, pencil: true }}
+        <Stack gap="md">
+          <NoteHead
+            request={request}
+            today={DAY}
+            badge={<StatusBadge status={request.state} />}
+            menu={[
+              {
+                label: t('orders.menuCopy'),
+                icon: <IconCopy size={ICON_SIZES.field} />,
+                onClick: NOTHING,
+              },
+            ]}
+            order={noteOrder(t, request, true)}
           />
-          <MenuRow inset to="/48b74d079/gallery/pages" line="DH-261216-001">
-            {t('orders.fromOrder')}
-          </MenuRow>
-        </SectionCard>
-        <SectionCard fold title={t('orders.customer')} line={words.people[0].name}>
-          <CustomerBlock
-            customer={{
-              id: 'sample',
-              code: 'KH-0001',
-              name: words.people[0].name,
-              extra: { phone: words.phone, address: words.shopAddress },
-            }}
+          <PageTabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              {
+                value: 'info',
+                label: t('orders.tabInfo'),
+                panel: (
+                  <NoteInfo
+                    day={request.day}
+                    onMoveDay={NOTHING}
+                    driver={{ name: request.driver.name, to: '/48b74d079/gallery/pages' }}
+                    customer={
+                      <CustomerCard
+                        page={OFFICE_PAGE}
+                        customer={request.customer}
+                        acts={<CallAndMap customer={request.customer} callOnPhoneAlone />}
+                      />
+                    }
+                    note={request.note}
+                    total={toCollectOf(request)}
+                    collects
+                  />
+                ),
+              },
+              {
+                value: 'lines',
+                label: t('orders.lines'),
+                panel: (
+                  <NoteLines request={request} codes={(_, one) => one.code} prices totalShown />
+                ),
+              },
+            ]}
           />
-        </SectionCard>
-        <SectionCard fold title={t('orders.lines')} line={collect}>
-          <RecordLines
-            headings={{
-              product: t('orders.product'),
-              unit: t('orders.unit'),
-              price: t('orders.price'),
-              quantity: t('orders.quantity'),
-              amount: t('orders.amount'),
-            }}
-            lines={sample.lines}
-            total={{ label: t('orders.total'), amount: money(sample.total) }}
-          />
-        </SectionCard>
-        <DangerZone
-          collapsible
-          rows={[
-            {
-              title: t('orders.cancelRequest'),
-              line: t('orders.cancelRequestText'),
-              icon: <IconTrash size={ICON_SIZES.field} />,
-              onAct: NOTHING,
-            },
-          ]}
-        />
+          <CancelPress words={t('orders.cancelRequest')} colour={undefined} onPress={NOTHING} />
+        </Stack>
       </PageShell>
     </Stack>
   );

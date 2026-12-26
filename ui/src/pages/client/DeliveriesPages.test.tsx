@@ -250,19 +250,12 @@ describe('a delivery request opened', () => {
       `/orders/${waiting.order.id}`,
     );
     expect(screen.getByText(waiting.customer.name)).toBeTruthy();
-    // the customer's card: the phone and the address on one line
-    expect(
-      screen.getByText(
-        `${phoneShown(waiting.customer.extra['phone'] as string)} · ${waiting.customer.extra['address'] as string}`,
-      ),
-    ).toBeTruthy();
-    // the driver's name is its own part of the line, as the order's number is of its line
-    const byDriver = words.orders.lineDriver.replace('{{name}}', waiting.driver.name);
-    expect(
-      screen.getByText(
-        (_content, element) => element?.tagName === 'P' && element.textContent === byDriver,
-      ),
-    ).toBeTruthy();
+    // the customer's card: the address and the phone each on its own line
+    expect(screen.getByText(waiting.customer.extra['address'] as string)).toBeTruthy();
+    expect(screen.getByText(phoneShown(waiting.customer.extra['phone'] as string))).toBeTruthy();
+    // the driver is a field of the information, under its name
+    expect(screen.getByText(words.orders.driver)).toBeTruthy();
+    expect(screen.getByText(waiting.driver.name)).toBeTruthy();
     // the money to collect, in the first tab
     expect(screen.getByText(words.orders.collectTotal)).toBeTruthy();
     expect(screen.getByText(money(toCollectOf(waiting)!))).toBeTruthy();
@@ -348,7 +341,7 @@ describe('a delivery request opened on a phone', () => {
   const title = (request: { number: string }) =>
     words.orders.requestTitle.replace('{{number}}', request.number);
 
-  it('is a card and a register: its title whole, the badge with the day, the driver and the order open, the customer with the round call, the tabs of its information and its goods, and the cancel the last row', async () => {
+  it('is a card and a register: its title whole, the badge and the order open, the tabs of its information and its goods, and the cancel the last row', async () => {
     atWidth('phone');
     const drawn = openApp(at(waiting), { as: LAN });
 
@@ -357,20 +350,19 @@ describe('a delivery request opened on a phone', () => {
     expect(screen.queryByRole('link', { name: words.reconcile.back })).toBeNull();
     expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
-    expect(
-      screen.getByText(words.orders.forDay.replace('{{day}}', shownDay(waiting.day, 'en'))),
-    ).toBeTruthy();
     // the "⋯" menu, a sheet on a phone, holds the driver's call and the copy of the number
     await userEvent.click(screen.getByRole('button', { name: words.orders.requestActs }));
     const sheet = within(await screen.findByRole('dialog'));
     expect(await sheet.findByRole('button', { name: words.orders.menuCall })).toBeTruthy();
     expect(sheet.getByRole('button', { name: words.orders.menuCopy })).toBeTruthy();
     await userEvent.keyboard('{Escape}');
-    // The driver and the order are links; the customer's card has its round call.
+    // the day and the driver stand in the information tab, and the card holds the call and the map
+    expect(screen.getByText(shownDay(waiting.day, 'en'))).toBeTruthy();
     expect(screen.getByText(waiting.driver.name)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
-      /^tel:/,
-    );
+    expect(
+      screen.getByRole('link', { name: words.myDeliveries.call }).getAttribute('href'),
+    ).toMatch(/^tel:/);
+    expect(screen.getByRole('link', { name: words.myDeliveries.mapButton })).toBeTruthy();
     // Nothing is folded: the information tab is open, the goods are the next tab.
     expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
     expect(
@@ -822,7 +814,7 @@ describe('a waiting delivery’s day changed on its own page', () => {
   const later = addDays(waiting.day, 2);
   const last = addDays(madeOn(waiting.id) as string, SEND_AHEAD_DAYS);
   const movedWords = words.orders.dayMoved.replace('{{day}}', shownDay(later, 'en'));
-  const dayLine = (day: string) => words.orders.forDay.replace('{{day}}', shownDay(day, 'en'));
+  const dayLine = (day: string) => shownDay(day, 'en');
   const opened = async (options: Parameters<typeof openApp>[1] = { as: LAN }) => {
     const drawn = openApp(at(waiting), options);
     await heading(requestTitle(waiting.number));
@@ -1026,36 +1018,111 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('a note that holds no sum for them and no note for the driver draws no information tab and opens on its goods', async () => {
-    const bare = { ...waiting, note: undefined };
+  it('a note that holds no sum for them and no note for the driver still opens on its information: the day, the driver and the destination', async () => {
     openApp(at(waiting), {
       as: LAN,
       override: (spied) => {
         seesNoMoney(spied);
-        holdRequests(spied, [bare]);
+        holdRequests(spied, [{ ...waiting, note: undefined }]);
       },
     });
     await heading(requestTitle(waiting.number));
 
-    expect(screen.queryByRole('tab', { name: words.orders.tabInfo })).toBeNull();
-    expect(
-      screen.getByRole('tab', { name: words.orders.lines }).getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(screen.getByText(waiting.lines[0].name, { exact: false })).toBeTruthy();
-    document.body.innerHTML = '';
-
-    openApp(at(waiting), {
-      as: LAN,
-      override: (spied) => {
-        seesNoMoney(spied);
-        holdRequests(spied, [{ ...bare, note: 'Gọi trước khi giao' }]);
-      },
-    });
-    await heading(requestTitle(waiting.number));
     expect(
       screen.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
     ).toBe('true');
-    expect(screen.getByText('Gọi trước khi giao')).toBeTruthy();
+    expect(screen.getByText(waiting.driver.name)).toBeTruthy();
+    expect(screen.getByText(waiting.customer.extra['address'] as string)).toBeTruthy();
+    expect(screen.queryByText(words.orders.collectTotal)).toBeNull();
+    expect(screen.queryByText(words.orders.noteForDriver)).toBeNull();
+  });
+
+  /** The waiting note with these places for its customer, read by someone who may see deliveries and open no customer. */
+  const destination = async (extra: Record<string, unknown>, width: 'phone' | 'rows' | 'wide') => {
+    atWidth(width);
+    const drawn = openApp(at(waiting), {
+      as: LAN,
+      override: (spied) => {
+        seesNoMoney(spied);
+        holdRequests(spied, [{ ...waiting, customer: { ...waiting.customer, extra } }]);
+      },
+    });
+    await heading(requestTitle(waiting.number));
+    return drawn;
+  };
+  const map = () => screen.queryByRole('link', { name: words.myDeliveries.mapButton });
+  const call = () => screen.queryByRole('link', { name: words.myDeliveries.call });
+  const ADDRESS = 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương';
+
+  it('says the address on its own line with the map to the saved link, else to a search for the address, to a reader who may open no customer', async () => {
+    const saved = await destination({ address: ADDRESS, mapUrl: MAP, phone: '0908500029' }, 'wide');
+    expect(screen.getByText(ADDRESS)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: waiting.customer.name })).toBeNull();
+    expect(map()!.getAttribute('href')).toBe(MAP);
+    saved.unmount();
+
+    await destination({ address: ADDRESS }, 'wide');
+    expect(map()!.getAttribute('href')).toBe(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`,
+    );
+  });
+
+  it('has no map where there is no address', async () => {
+    await destination({ phone: '0908500029' }, 'phone');
+    expect(call()).toBeTruthy();
+    expect(map()).toBeNull();
+  });
+
+  it.each(['rows', 'wide'] as const)(
+    'offers “Gọi khách” on a phone and not at the width %s',
+    async (width) => {
+      const places = { address: ADDRESS, phone: '0908500029' };
+      const phone = await destination(places, 'phone');
+      expect(call()!.getAttribute('href')).toBe('tel:0908500029');
+      phone.unmount();
+
+      await destination(places, width);
+      expect(call()).toBeNull();
+      expect(map()).toBeTruthy();
+      expect(screen.getByText(phoneShown('0908500029'))).toBeTruthy();
+    },
+  );
+
+  it('draws no press on a computer for a customer who holds a phone alone', async () => {
+    await destination({ phone: '0908500029' }, 'wide');
+    expect(screen.getByText(phoneShown('0908500029'))).toBeTruthy();
+    expect(call()).toBeNull();
+    expect(map()).toBeNull();
+    expect(screen.queryByText(words.contact.none)).toBeNull();
+  });
+
+  it('keeps both presses on the driver’s own page at every width', async () => {
+    const mine = today.find((one) => one.state === 'waiting' && one.driver.code === 'EMP-0005')!;
+    openApp(`/my-deliveries/${mine.id}`, { as: 'EMP-0005' });
+    expect(await screen.findByRole('link', { name: words.myDeliveries.call })).toBeTruthy();
+    expect(map()).toBeTruthy();
+  });
+
+  it('draws no address in the quick view of a customer who holds none', async () => {
+    atWidth('wide');
+    openApp('/deliveries', {
+      as: LAN,
+      override: (spied) =>
+        holdRequests(spied, [{ ...waiting, customer: { ...waiting.customer, extra: {} } }]),
+    });
+    await userEvent.click(await screen.findByRole('link', { name: waiting.number }));
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.queryByText(words.lists.columns.address)).toBeNull();
+    expect(sheet.queryByRole('link', { name: words.places.view })).toBeNull();
+  });
+
+  it('says the address in the quick view with the map under it', async () => {
+    atWidth('wide');
+    openApp('/deliveries', { as: LAN, override: withMap });
+    await userEvent.click(await screen.findByRole('link', { name: waiting.number }));
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText(waiting.customer.extra['address'] as string)).toBeTruthy();
+    expect(sheet.getByRole('link', { name: words.places.view }).getAttribute('href')).toBe(MAP);
   });
 
   it('a walk-in buyer’s request says so in its sheet', async () => {

@@ -23,7 +23,7 @@ export type SheetAct = { label: string; icon: ReactNode; onClick?: () => void; h
 // A section of the sheet: its title, and its fields, each a label over its value with a mark where it has one, or in place of them a body (an address, a note, goods): plain words are drawn in the text style, any other body (blocks such as a list of goods, which a paragraph cannot hold) as it is given. A field with no value is not drawn, nor a section left with nothing.
 export type SheetSection = {
   title: string;
-  fields?: { label: string; value?: string; mark?: Mark; badge?: boolean }[];
+  fields?: { label: string; value?: ReactNode; mark?: Mark; badge?: boolean }[];
   body?: ReactNode;
 };
 

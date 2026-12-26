@@ -3,7 +3,7 @@ import { SAMPLES } from './samples';
 
 /** The day, the delivery note and the photo the phone's and the day's samples hold: no real person's. */
 export const DAY = '2026-11-23';
-export const NUMBER = 'GH-261216-001';
+const NUMBER = 'GH-261216-001';
 /** A small picture, drawn inline so the entry fetches nothing. */
 export const PHOTO =
   'data:image/svg+xml;utf8,' +

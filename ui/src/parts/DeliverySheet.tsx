@@ -7,9 +7,10 @@ import { dayOf, minuteOf, shownDay } from '../day';
 import { textIn } from '../listSheet';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
-import { LinesTable } from './OrderParts';
+import { LinesTable, mapTarget, mapUrlOf } from './OrderParts';
+import { MapLink } from '../components/atoms/MapLink';
 
-/** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
+/** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them, the map under the address (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
 export function DeliverySheet({
   request,
   word,
@@ -40,6 +41,8 @@ export function DeliverySheet({
   const language = i18n.language as Language;
   const { customer, deliveredAt } = request;
   const phone = textIn(customer.extra['phone']);
+  const address = textIn(customer.extra['address']);
+  const map = mapTarget(mapUrlOf(request), address);
   return (
     <Sheet
       opened
@@ -75,7 +78,16 @@ export function DeliverySheet({
           fields: [
             { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
-            { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
+            {
+              label: t('lists.columns.address'),
+              value:
+                map === '' ? undefined : (
+                  <>
+                    {address}
+                    <MapLink url={map} />
+                  </>
+                ),
+            },
           ],
         },
         {
