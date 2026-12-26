@@ -191,6 +191,12 @@ describe('the settings file', () => {
     ).toBe(true);
   });
 
+  it('leaves the company’s own reasons for a delivery not made where a file names none', () => {
+    const held = { ...config, failReasons: ['Sai hàng'] };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    expect(settingsAfterFile({ ...config, failReasons: [] }, held).failReasons).toEqual([]);
+  });
+
   it('a copy holds the settings alone, whatever else the record given to it holds', () => {
     const held = { ...config, version: 'v7', id: 'tenant.x.config', at: 12345, logo: null };
 

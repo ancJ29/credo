@@ -1,5 +1,8 @@
 import {
   MAX_DESCRIPTION,
+  MAX_FAIL_REASON,
+  MAX_FAIL_REASONS,
+  sameValue as sameInOrder,
   MAX_FORMATTED_NAME,
   SETTINGS_FILE_MAX_BYTES,
   settingsFileName,
@@ -62,12 +65,20 @@ const RULES = {
   prices: { word: 'settings.file.switch' },
   stock: { word: 'settings.file.switch' },
   reconcile: { word: 'settings.file.switch' },
+  failReasons: {
+    word: 'settings.file.failReasons',
+    max: MAX_FAIL_REASONS,
+    length: MAX_FAIL_REASON,
+  },
   languages: { word: 'settings.file.languages' },
   defaultLanguage: { word: 'settings.file.language' },
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
   description: { word: 'settings.file.tooLong', max: MAX_DESCRIPTION },
   markLetters: { word: 'settings.file.markLetters' },
-} as const satisfies Record<keyof TenantConfig, { word: `settings.file.${string}`; max?: number }>;
+} as const satisfies Record<
+  keyof TenantConfig,
+  { word: `settings.file.${string}`; max?: number; length?: number }
+>;
 type RuleWord = (typeof RULES)[keyof typeof RULES]['word'] | 'settings.file.text';
 
 /** The word of each part's own name, the first column of the changes and the parts' names in a line. */
@@ -128,13 +139,18 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
   staffSwitches: Object.fromEntries(SWITCH_WORDS.map(([key, word]) => [key, word])),
 };
 
-/** The group of the company's Settings a setting is on: the languages' two, else Branding. */
+/** The group of the company's Settings a setting is on: the languages' two, the delivery notes' reasons, else Branding. */
 const settingsGroupWord = (
   setting: string,
-): 'settings.group.languages.name' | 'settings.group.branding.name' =>
+):
+  | 'settings.group.languages.name'
+  | 'settings.group.deliveries.name'
+  | 'settings.group.branding.name' =>
   setting === 'languages' || setting === 'defaultLanguage'
     ? 'settings.group.languages.name'
-    : 'settings.group.branding.name';
+    : setting === 'failReasons'
+      ? 'settings.group.deliveries.name'
+      : 'settings.group.branding.name';
 
 /** A part's name: the settings are the two groups they are on. */
 export const partName = (t: TFunction, part: FilePart): string => {
@@ -251,10 +267,10 @@ export function problemLine(
       }
       const setting = itemName(t, problem.part, problem.setting);
       if (problem.part !== 'settings') return t('settings.file.switch', { setting });
-      const rule: { word: RuleWord; max?: number } = problem.notText
+      const rule: { word: RuleWord; max?: number; length?: number } = problem.notText
         ? { word: 'settings.file.text' }
         : RULES[problem.setting as keyof TenantConfig];
-      return t(rule.word, { setting, max: rule.max });
+      return t(rule.word, { setting, max: rule.max, length: rule.length });
     }
   }
 }
@@ -345,6 +361,8 @@ function valueWords(
       : settings.colour;
   }
   if (item === 'languages') return settings.languages.map((one) => LANGUAGE_NAMES[one]).join(', ');
+  if (item === 'failReasons' && settings.failReasons?.length)
+    return settings.failReasons.join(', ');
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
   if (typeof value === 'boolean') return t(value ? 'lists.yes' : 'lists.no');
   // The rest are texts; none (a setting the company never chose) and an empty one draw the blank.
@@ -410,10 +428,16 @@ export function changedItems(
           ? Object.keys(NUMBERING_WORDS)
           : Object.keys(ITEM_WORDS[part]);
     // an item the file does not name (a group added since it was written) is left as the company has it
-    return items
-      .filter((item) => item in held)
-      .filter((item) => !sameValue(now[item], (held as Record<string, unknown>)[item]))
-      .map((item) => ({ part, item }));
+    return (
+      items
+        .filter((item) => item in held)
+        // the reasons are offered in the list's order, so another order is a change
+        .filter((item) => {
+          const same = item === 'failReasons' ? sameInOrder : sameValue;
+          return !same(now[item], (held as Record<string, unknown>)[item]);
+        })
+        .map((item) => ({ part, item }))
+    );
   });
 }
 

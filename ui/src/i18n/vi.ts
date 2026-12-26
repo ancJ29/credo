@@ -233,6 +233,8 @@ export const vi: Dictionary = {
       pressDepartment: 'Ai được bấm: không có phòng ban “{{name}}” (bước {{step}}).',
       peopleNotHeld:
         'Tên người không đi theo tệp. Bước chỉ giao cho từng người thì chỉ chủ cửa hàng bấm được.',
+      failReasons:
+        '{{setting}}: phải là danh sách tối đa {{max}} lý do khác nhau, mỗi lý do 1 đến {{length}} ký tự.',
       methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
       flow: 'Quy trình đơn hàng: {{why}} (tại {{at}}).',
       flowSummary: '{{steps}} bước riêng của cửa hàng',
@@ -720,6 +722,14 @@ export const vi: Dictionary = {
     names: 'Hiện có thể chỉ định: {{names}}',
     nobody: 'Chưa có ai để chỉ định làm tài xế.',
     save: 'Lưu tài xế',
+  },
+  failReasons: {
+    title: 'Lý do không giao được',
+    box: 'Lý do {{n}}',
+    add: 'Thêm lý do',
+    remove: 'Bỏ lý do {{n}}',
+    twice: 'Trùng với một lý do ở trên.',
+    save: 'Lưu lý do',
   },
   documents: {
     ordersTitle: 'Mã đơn hàng',
