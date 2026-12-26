@@ -1,5 +1,5 @@
 import { operatorNameSchema } from '@credo/shared';
-import { Box, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Stack, TextInput } from '@mantine/core';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,7 @@ import { type OperatorPageProps } from '../../page';
 import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE, WIDTHS } from '../../design-system/tokens';
+import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -112,7 +112,6 @@ export function AddOperatorPage({
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
               />
-              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
               <ActionRow>
                 <ActionButton meaning="other" to="/operator/operators">
                   {t('parts.cancel')}

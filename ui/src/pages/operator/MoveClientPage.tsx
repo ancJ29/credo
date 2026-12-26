@@ -15,7 +15,7 @@ import { type Passkeys } from '../../passkeys';
 import { BoxChoice } from '../../parts/BoxChoice';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE, WIDTHS } from '../../design-system/tokens';
+import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -199,7 +199,6 @@ function MoveForm({
                     value={picked}
                     onChange={setPicked}
                   />
-                  <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
                   <ActionRow>
                     <ActionButton meaning="other" to={companyAddress(code)}>
                       {t('parts.cancel')}

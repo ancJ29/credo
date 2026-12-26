@@ -33,7 +33,6 @@ describe('deleting a colleague, asked over the list', () => {
         .getAllByRole('listitem')
         .map((line) => line.textContent),
     ).toEqual([words.team.undoneTitle, words.team.deleteIntro]);
-    expect(within(dialog).getByText(words.passkey.willAsk)).toBeTruthy();
     expect(api.deleteOperator).not.toHaveBeenCalled();
     await press(dialog);
 

@@ -61,7 +61,7 @@ describe('SwitchOffDialog', () => {
       within(dialog)
         .getAllByRole('listitem')
         .map((line) => line.textContent),
-    ).toEqual([words.switchOffSignOut.replace('{{name}}', 'Nam'), words.switchOffKept]);
+    ).toEqual([words.switchOffSignOut.replace('{{name}}', 'Nam')]);
     expect(
       screen.getByRole('button', { name: words.switchOffConfirm }).getAttribute('style') ?? '',
     ).toContain(`--mantine-color-${TONES.danger}-`);

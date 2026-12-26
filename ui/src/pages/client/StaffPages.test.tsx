@@ -984,7 +984,6 @@ describe('a person added', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByRole('heading', { name: new RegExp(words.addPerson.title) })).toBeTruthy();
     expect(await rowOf('Nguyễn Thị Lan')).toBeTruthy();
-    expect(dialog.getByText(words.addPerson.passwordNote)).toBeTruthy();
     // the fold is closed, and says no more than its title
     const fold = dialog.getByRole('button', { name: new RegExp(words.addPerson.more) });
     expect(fold.getAttribute('aria-expanded')).toBe('false');
@@ -1140,7 +1139,6 @@ describe('a person added', () => {
     const form = within(screen.getByRole('dialog'));
     expect(form.queryByLabelText(words.addPerson.department)).toBeNull();
     expect(form.queryByLabelText(words.addPerson.position)).toBeNull();
-    expect(form.queryByText(words.addPerson.passwordNote)).toBeNull();
 
     await press();
 
@@ -1655,7 +1653,7 @@ describe('a person’s page', () => {
     await fromZone(words.person.switchOff);
     await user.click(inDialog().getByRole('button', { name: words.person.switchOffConfirm }));
 
-    expect(await screen.findByText(words.person.archived)).toBeTruthy();
+    expect(await screen.findByText(words.staff.chipInactive)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.archiveEmployee).toHaveBeenCalledOnce();
     // the status says so, the acts of a working person are gone and "bring back" is offered
@@ -1717,7 +1715,6 @@ describe('a person’s page', () => {
     expect(api.restoreEmployee).toHaveBeenCalledOnce();
     expect(screen.queryByText(words.staff.chipInactive)).toBeNull();
     expect(screen.queryByText(words.staff.chipActive)).toBeNull();
-    expect(screen.queryByText(words.person.archived)).toBeNull();
     expect(screen.getByRole('button', { name: words.person.edit })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.person.switchOn })).toBeNull();
     expect((await personOf(api, person('EMP-0008').id)).employee).toMatchObject({

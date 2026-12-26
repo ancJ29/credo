@@ -72,13 +72,13 @@ export function DeleteStaffDialog({
         lines: person.archived
           ? [
               t('person.deleteGone', { name }),
-              t('person.deleteKept', { name, code: person.code }),
+              t('person.deleteKept', { name }),
               t('person.deleteUndoneLocked'),
             ]
           : [
               t('person.deleteGone', { name }),
               t('person.switchOffSignOut', { name }),
-              t('person.deleteKept', { name, code: person.code }),
+              t('person.deleteKept', { name }),
               t('person.deleteUndone'),
             ],
       }}

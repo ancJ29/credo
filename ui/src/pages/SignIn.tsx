@@ -124,7 +124,6 @@ export function SignIn({
                 size="md"
                 label={t('auth.username')}
                 description={ownerHint ? t('auth.ownerHint') : undefined}
-                placeholder={t('auth.usernamePlaceholder')}
                 leftSection={<IconUser size={18} />}
                 autoComplete="username"
                 autoCapitalize="none"
@@ -136,7 +135,6 @@ export function SignIn({
               <PasswordBox
                 door
                 label={t('auth.password')}
-                placeholder={t('auth.passwordPlaceholder')}
                 leftSection={<IconLock size={18} />}
                 autoComplete="current-password"
                 required

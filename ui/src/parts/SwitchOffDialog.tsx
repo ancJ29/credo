@@ -73,7 +73,7 @@ export function SwitchOffDialog({
           : {
               tone: 'danger',
               icon: <IconLock size={ICON_SIZES.mark} />,
-              lines: [t('person.switchOffSignOut', { name }), t('person.switchOffKept')],
+              lines: [t('person.switchOffSignOut', { name })],
             }
       }
     />

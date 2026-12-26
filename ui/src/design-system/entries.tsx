@@ -322,16 +322,8 @@ function SignInState() {
     <DoorCard name={words.shop} logo={SAMPLE_LOGO}>
       <Stack gap="md">
         <DoorHeading title={t('auth.title')} />
-        <TextInput
-          label={t('auth.username')}
-          placeholder={t('auth.usernamePlaceholder')}
-          leftSection={<IconUser size={18} />}
-        />
-        <PasswordBox
-          label={t('auth.password')}
-          placeholder={t('auth.passwordPlaceholder')}
-          leftSection={<IconLock size={18} />}
-        />
+        <TextInput label={t('auth.username')} leftSection={<IconUser size={18} />} />
+        <PasswordBox label={t('auth.password')} leftSection={<IconLock size={18} />} />
         <Checkbox defaultChecked label={t('auth.remember')} />
         <DoorButton>{t('auth.submit')}</DoorButton>
         <Divider label={t('auth.or')} />
@@ -368,11 +360,7 @@ function DoorPageSample({
         >
           <Stack gap="md">
             <DoorHeading title={t('auth.title')} />
-            <TextInput
-              label={t('auth.username')}
-              placeholder={t('auth.usernamePlaceholder')}
-              leftSection={<IconUser size={18} />}
-            />
+            <TextInput label={t('auth.username')} leftSection={<IconUser size={18} />} />
             <DoorButton>{t('auth.submit')}</DoorButton>
           </Stack>
         </DoorCard>

@@ -246,12 +246,10 @@ describe('SignIn', () => {
     ).toBe(true);
   });
 
-  it('is the old card: a title over the two fields with their placeholders, the one tick and no extras', () => {
+  it('is the old card: a title over the two fields, the one tick and no extras', () => {
     draw(<SignIn brand={brand} status="idle" onSubmit={vi.fn()} />);
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(words.auth.title);
-    expect(screen.getByPlaceholderText(words.auth.usernamePlaceholder)).toBeTruthy();
-    expect(screen.getByPlaceholderText(words.auth.passwordPlaceholder)).toBeTruthy();
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });

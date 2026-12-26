@@ -69,7 +69,6 @@ import {
   movedFields,
   phoneOf,
   shortNameShown,
-  spokenName,
   unitName,
   unitOf,
 } from '../../staffNames';
@@ -516,11 +515,6 @@ function PersonForm({
     >
       {pulling}
       {actsRow}
-      {employee.archived && !phone && (
-        <FormMessage kind="info" standing>
-          {t('person.archived')}
-        </FormMessage>
-      )}
       <SaveMessage
         outcome={taken ? null : outcome}
         words={{
@@ -549,11 +543,7 @@ function PersonForm({
           {t('person.savedBefore')}
         </FormMessage>
       )}
-      {keysRemoved && (
-        <FormMessage kind="saved">
-          {t('person.passkeysRemoved', { name: spokenName(employee) })}
-        </FormMessage>
-      )}
+      {keysRemoved && <FormMessage kind="saved">{t('person.passkeysRemoved')}</FormMessage>}
       <RecordSections
         editing={editing}
         foldEditing={phone}

@@ -40,7 +40,6 @@ describe('PasswordDialog', () => {
     expect(screen.getByRole<HTMLInputElement>('radio', { name: words.passwordAuto }).checked).toBe(
       true,
     );
-    expect(screen.getByText(words.passwordAutoText.replace('{{name}}', 'Lan'))).toBeDefined();
     expect(screen.getByText(words.passwordSignedOut.replace('{{name}}', 'Lan'))).toBeDefined();
     expect(screen.queryByLabelText(words.passwordNew)).toBeNull();
 

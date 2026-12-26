@@ -62,7 +62,6 @@ export function QrLanding({
         ) : (
           <>
             <PageState state="loading" />
-            <Caption>{t('qrSignIn.busyText')}</Caption>
           </>
         )}
       </Stack>
