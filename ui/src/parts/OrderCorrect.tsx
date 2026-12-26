@@ -173,23 +173,26 @@ export function OrderCorrect({
         {rows.map((row, at) => (
           <Group key={row.productId} align="flex-end" wrap="wrap">
             <Text className={classes.name}>{named(row.productId)}</Text>
-            <QuantityBox
-              text={row.text}
-              onText={(text) =>
-                setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
-              }
-              onEnter={() => undefined}
-              onLeave={() => undefined}
-              bad={typed[at].kind !== 'quantity'}
-            />
-            <ActionButton
-              meaning="quiet"
-              label={t('orders.removeLine', { name: named(row.productId) })}
-              disabled={rows.length === 1}
-              onClick={() => setRows(rows.filter((_, was) => was !== at))}
-            >
-              {t('orders.remove')}
-            </ActionButton>
+            {/* The box and its line's "Xóa" wrap together, so a phone has them on one row under the name. */}
+            <Group align="flex-end" wrap="nowrap">
+              <QuantityBox
+                text={row.text}
+                onText={(text) =>
+                  setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
+                }
+                onEnter={() => undefined}
+                onLeave={() => undefined}
+                bad={typed[at].kind !== 'quantity'}
+              />
+              <ActionButton
+                meaning="quiet"
+                label={t('orders.removeLine', { name: named(row.productId) })}
+                disabled={rows.length === 1}
+                onClick={() => setRows(rows.filter((_, was) => was !== at))}
+              >
+                {t('orders.remove')}
+              </ActionButton>
+            </Group>
           </Group>
         ))}
         <Group align="flex-end" wrap="wrap">
@@ -216,7 +219,7 @@ export function OrderCorrect({
           </ActionButton>
         </Group>
         <Textarea
-          aria-label={t('orders.note')}
+          label={t('orders.note')}
           rows={3}
           maxLength={NOTE_MAX}
           value={note}

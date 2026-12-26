@@ -232,10 +232,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // A confirmed order's give is not one: the row's next step is filled, the give only at a step with none.
   const otherMain =
     doc !== null &&
-    (correcting ||
-      (doc.record.state === 'confirmed' &&
-        doc.record.request !== null &&
-        opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
+    ((doc.record.state === 'confirmed' &&
+      doc.record.request !== null &&
+      opensToDeliver(page.user, { ...doc.record.request, state: 'waiting' })) ||
       (doc.record.state === 'draft' && presses.may({ press: 'confirm' }, doc.record)));
 
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
@@ -250,7 +249,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       steps={steps}
       choice={choice}
       unsaved={typed}
-      plain={correcting}
       filled={!otherMain && !backMain}
       urgent={phone ? undefined : urgent.act}
       outside={outside}
@@ -272,7 +270,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       steps={steps}
       choice={choice}
       unsaved={typed}
-      plain={correcting}
       filled={false}
       asking={asking}
       onAsk={setAsking}
@@ -307,7 +304,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     : []),
                 ].join(' · ')}
                 menu={
-                  menuActs.length > 0 ? (
+                  menuActs.length > 0 && !correcting ? (
                     <ActionMenu label={t('person.moreActs')} acts={menuActs} />
                   ) : undefined
                 }
@@ -334,7 +331,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     <PaymentTag order={doc.record} />
                   </>
                 }
-                buttons={statusRow}
+                buttons={correcting ? undefined : statusRow}
               />
             }
             card={{
@@ -386,27 +383,31 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             {urgent.says}
             {dayMove.says}
             {ownWindow.says}
-            {doc.record.state === 'confirmed' && doc.record.request && (
-              <OpenToDeliver
-                page={page}
-                plain={correcting}
-                request={{ ...doc.record.request, state: 'waiting' }}
-              />
+            {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
+            {!correcting && (
+              <>
+                {doc.record.state === 'confirmed' && doc.record.request && (
+                  <OpenToDeliver
+                    page={page}
+                    request={{ ...doc.record.request, state: 'waiting' }}
+                  />
+                )}
+                <GoodsBack
+                  key={`back:${doc.v}`}
+                  page={page}
+                  doc={doc}
+                  filled={backMain}
+                  onDone={(saved) => putOrder(client, saved)}
+                  onTheirs={onTheirs}
+                />
+                <CustomerReturn
+                  page={page}
+                  doc={doc}
+                  onDone={(saved) => putOrder(client, saved)}
+                  onTheirs={onTheirs}
+                />
+              </>
             )}
-            <GoodsBack
-              key={`back:${doc.v}`}
-              page={page}
-              doc={doc}
-              filled={backMain}
-              onDone={(saved) => putOrder(client, saved)}
-              onTheirs={onTheirs}
-            />
-            <CustomerReturn
-              page={page}
-              doc={doc}
-              onDone={(saved) => putOrder(client, saved)}
-              onTheirs={onTheirs}
-            />
             {mayCorrect && (
               <OrderCorrect
                 key={`correct:${doc.v}`}
@@ -430,7 +431,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   onSave={save}
                 />
               </RecordSections>
-            ) : (
+            ) : correcting ? null : (
               <OrderView
                 doc={doc}
                 mayOpenRequest={can(page.user, 'deliveries.canView')}
@@ -443,7 +444,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 onMend={outside.mend}
               />
             )}
-            {cancelRow}
+            {!correcting && cancelRow}
             <AddingPerson page={page} choice={choice} />
           </PageShell>
         </Box>

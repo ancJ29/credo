@@ -206,7 +206,6 @@ export function OrderStatusRow({
   urgent,
   outside,
   back,
-  plain = false,
   filled,
   part = 'row',
   asking,
@@ -218,8 +217,6 @@ export function OrderStatusRow({
   doc: OrderDoc;
   steps: Steps;
   choice: SendChoice;
-  /** The page draws another filled button (an open correction): the confirm and the give are plain beside it. */
-  plain?: boolean;
   /** The page draws no other main act: the company's next move is the row's filled button. */
   filled: boolean;
   /** The page holds changes not saved yet: a confirm would send the version read. */
@@ -257,7 +254,7 @@ export function OrderStatusRow({
     undefined;
   // while it is another's turn, every press of the row is a second act: none is filled
   const turn = presses.turnOf(order);
-  const giveMain = turn === null && !plain && (confirming || (filled && !hasNext));
+  const giveMain = turn === null && (confirming || (filled && !hasNext));
   // an order never given is given as a first send reads: "Giao đơn này"
   const first = neverGiven(order);
   const cancelAct = actOf('order', 'cancel');
@@ -308,7 +305,7 @@ export function OrderStatusRow({
       word: outside.done.word,
       colour: colourOf('order', 'fulfil'),
       icon: iconOf('order', 'fulfil'),
-      main: turn === null && !plain && filled && !hasNext,
+      main: turn === null && filled && !hasNext,
       onPress: outside.done.onPress,
     });
   }
