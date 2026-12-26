@@ -4,6 +4,10 @@
 each width, which part draws each thing, in what order to build, and when the screen is ready. Built from it, a screen looks and
 behaves like the rest of credo the first time, designed at 390 first and then laid out at 768 and 1280, and has no code for a kind of business or a client.
 
+**It is also the one page a screen is judged by** (2026-12-26). A reader of pictures, a week's review and a fix cite a section of
+this page, never a rule kept somewhere else; a decision of the human's on a screen is written here the same day, in the section a
+reader of that subject meets. Start with section 1 and its six questions (1.1), then the section of the kind of screen in hand.
+
 Where the page and a screen differ, the page is right unless the page is older than the human's word that moved the screen (a
 decision's date is named where it matters). The places where the code still departs from this page are a list for the next
 campaign's plan, never part of this page: they went stale as fixes landed, the first time round.
@@ -24,7 +28,7 @@ made exact.
 1. **Phone first, content first.** The people credo serves work mainly on a phone (the human, 2026-12-22: "the user mainly use
    mobile"): every page is designed at 390 first, and 768 and 1280 are laid out from it (a page made only for a computer, the import, is the one exception). The person came for a record, not for
    our frame. On a phone the first record starts within a thumb's reach
-   of the app bar (about 210 px under it, decided 2026-12-12, `ui-fix` rule 1); a record's own page has no app bar and no bottom bar at all (a dock floats at its foot, section 4.4).
+   of the app bar (about 210 px under it, decided 2026-12-12); a record's own page has no app bar and no bottom bar at all (a dock floats at its foot, section 4.4).
 2. **One look, three layouts.** A phone, a tablet and a computer share the words, the colours and the parts. Each is laid out for
    what people do there; none is a shrunk copy of another. **A content decision made on the phone holds at every width unless the
    human says it is the phone's alone** (2026-12-20). What the phone drops as unneeded is dropped at every width; a wider
@@ -38,7 +42,7 @@ made exact.
    **Only what is necessary shows first** (section 3.1): something is in the first view only if the person acts on it there or
    needs it to choose that act; everything else is in a fold, a tab or a sheet, or is not drawn (a normal state, a repeat of the
    head, a notice that no step is left, a field with no value on a record's page while it is read). The empty states, "Chưa có
-   thông tin" on a section with nothing, and a list row's placeholder ("Chưa có phòng ban", rule 21 of `ui-fix`) stay.
+   thông tin" on a section with nothing, and a list row's placeholder ("Chưa có phòng ban") stay.
 5. **One main act a page.** One filled button, or one brand-coloured icon on a phone. Red is the last press of something that
    takes away. A company's step wears the colour the company picked for it, on its badge and on the button that reaches it, and
    the press that opens a take-away may wear such a colour too; with none picked it looks as before. A take-away's question, its
@@ -60,6 +64,45 @@ made exact.
     count. It is read in review. A record being edited and a settings page fold too (sections 4.4 and 4.6) (the human, 2026-12-22: "the user mainly use mobile / see what really necessary / don't use long content, but
     collapsible components, tabs, etc").
 
+### 1.1 Six questions before a screen is called done
+
+On one day (2026-12-26) the human found a dozen faults on screens that had been built, reviewed and pictured. They had six causes,
+and a rule on this page already forbade most of them: the rules were not asked of the screen. So each is a question, asked of every
+new screen and every change to one, and answered in writing in the piece's plan before the screen is called done. A reader of
+pictures asks the same six of every picture.
+
+1. **Does it hold a company's own longest data, at 390?** The demo's short words hide the fault. A screen is drawn and judged
+   with what a company can put in it: a customer's whole name and an address of four parts, every step of the company's own line
+   under the names it gave them, a reason at its longest (`MAX_REASON` in `shared/src/config.ts`), a note of three lines, the most
+   photos, the widest amount, the text size "Rất lớn". A row that must stay one line is counted before it is built: the page's
+   inside at 390 is 358 px. _The case:_ the driver's list fitted credo's three steps in one row of tabs; a shop with four steps of
+   its own got two rows ("for my delivery list, the tabs became 2 lines").
+2. **Does every sentence say only what the code knows?** A sentence that says who did something, why, or what happens next is
+   written beside the stored field or the history line it reads. Where the code cannot tell two cases apart, the screen shows the
+   status and the stored reason and says no sentence; and it never tells a person what to do where the status says it. _The
+   case:_ "Văn phòng đã hủy phiếu này. Đừng giao hàng." stood on a note its own driver had just reported as not delivered ("is not
+   what happened, right?"), and the two sentences written in its place were refused too ("plz just show / - status / - reason").
+   The office's cancelled note is the model: who and when are read from the order's history, and it says the order can be given
+   again only while no later line of that history settles it (`NoteStatusBox` in `ui/src/parts/DeliveryNote.tsx`).
+3. **Does each fact stand once on the page, and each thing look the same on every page?** A fact has one place on a page, the
+   head or the first tab, never a short copy in one over a longer one in the other. One thing (a customer with their address and
+   phone, a status, a reason, a day) is drawn by one part wherever it shows. _The case:_ an order named its customer in the head
+   with the address cut, and again in a fold that held their code and the map, while the delivery note drew the same customer
+   whole on one card ("the information of Khách hàng on the order detail is ugly too").
+4. **Were the sister screens opened?** A change to a record's page is a change to every screen that shows that record: its
+   list's row, its quick view, the other role's page (the office's and the driver's), the record that holds it (a note's order),
+   the home's row, the setting that feeds it. The plan names each one and says what changes there, or that it is right as it is.
+   _The case:_ the delivery note's card was made whole in the morning; the order's, the same customer, was left for the human to
+   find in the afternoon.
+5. **What can a person still do after the act?** For every press that ends a step, the plan says what somebody who forgot
+   something, or pressed by mistake, does next. Nothing a person may have forgotten becomes impossible because the status moved.
+   _The case:_ a driver who reported "Không giao được" before taking the photo could no longer take one ("the driver may forgot to
+   take photo before update status, and after updated, no way for them to re-capture").
+6. **Is every list of choices the company's?** A list a person picks from, which a company would word its own way (reasons,
+   kinds, carriers), is a company's setting that starts as credo's list (section 7), read through one function by every screen
+   that offers it, and it ends with "Lý do khác" and a box. No screen types such a list. _The case:_ the three reasons of a
+   delivery that could not be made ("reasons should load from settings, not hard code / plz allow others reason, free text").
+
 A new feature is built from this page, not by copying another screen; the staff list and a person's page were the first model,
 and the customers' and orders' screens have since been built the same way. Where this page and a screen differ, ask; the answer
 becomes a part and a line here before a screen draws it.
@@ -76,8 +119,11 @@ becomes a part and a line here before a screen draws it.
 | How a page behaves inside (reads, copies, versions, a save marked old) | [`docs/memo/ui.md`](../memo/ui.md), and [`docs/memo/ui-code.md`](../memo/ui-code.md) for the road a call takes | the memo's citations |
 | The places a screen touches when one is added (routes, nav, words, the fake, the walk) | [code](code.md), rule C16 | its tests |
 
-The human's decided words on the UI are kept in the orchestrator's `ui-fix` skill and its feedback log, on the `orchestrator`
-branch; this page carries every one that a screen is built from, dated where it matters. The legacy app is named below only where
+**One home each, and every other place points here.** The rules a screen is built from and judged by are this page. How a part is
+used is its gallery entry and its row of `GUIDELINE`. What a sentence must meet is the words' criteria page on the `orchestrator`
+branch, which section 6 sums up. The human's words on the UI are logged there too, quoted and dated: the log says where a rule
+came from and is never what a screen is built from, so a word of the human's that makes a rule is written into this page the same
+day. A skill, a plan or a brief names a section of this page and repeats none of it. The legacy app is named below only where
 credo differs and the human has not decided; **credo's way stands there** (section 9).
 
 ## 3. Three widths
@@ -124,11 +170,8 @@ A phone held sideways is asked to be turned upright, on every page, by one line 
 
 ### 3.1 The phone first: first view, folds, tabs, sheets
 
-The phone decides what a page holds (rule 2); this is how it is chosen. It is built on decided words, none changed here: the
-first record within a thumb's reach (rule 1); "thẻ và sổ" with folds closed when the page opens (2026-12-05: "on mobile, plz add
-collapsible button and close them by default"); only the fields that hold a value; the dock (2026-12-18); stages for a long add
-(2026-12-19: "so, we can deplay less content, which make user less frustrate"); tabs on the order (2026-12-19); an order's edit and its changes inside "⋯"
-"so we can save more space for content" (2026-12-19; a person's or a customer's pencil stays the title row's last icon); sheets for a short choice (section 4.9).
+The phone decides what a page holds (rule 2); this is how it is chosen. The decisions it rests on are said where each belongs:
+the folds and the dock in 4.4, the stages of a long add in 4.5, the sheets in 4.9.
 
 **How "necessary" is decided** is rule 4's test. The first view of a record is named by role, the same for every kind:
 
@@ -144,7 +187,18 @@ whose right hides prices sees no money lines, section 7).
 
 **A tab or a fold.** A tab is a kind of content people look for separately (history, sign-in, rights, goods, delivery, payment);
 a fold is a section of one kind of content (more fields, notes, photos). A fold's grey line gives the one or two values that tell
-the section apart, in the section's order. A sheet's own length is one screen, and it scrolls inside.
+the section apart, in the section's order; one that runs past a line ends in "…", and the open fold says it whole (a long note).
+A sheet's own length is one screen, and it scrolls inside.
+
+- **A fold gives more than the page already says.** A section that would hold only what the head shows, or less than its own
+  grey line, is no fold: its value stands as a plain field with its label, or is left out (2026-12-26: an order's fold "Khách
+  hàng" held the code and the map of the customer its head had named, and its fold "Ngày" the days its own line said; both are
+  gone, the days standing side by side).
+- **Tabs stand in one row at 390, never two** (the human, 2026-12-23, of three tabs on two lines, and 2026-12-26: "the tabs
+  became 2 lines"; the wrapping kept on 2026-12-19 is replaced). Tabs credo names keep short names, so that four fit with room
+  at "Rất lớn" ("Ảnh", not "Bằng chứng giao hàng"). Tabs a company names (its own steps, on the driver's list) are a tally: one
+  row of equal columns, each count large over its name, a long name breaking inside its own column (`PageTabs` with `tally`,
+  `ui/src/components/organisms/PageTabs.tsx`), since no row of words holds names nobody at credo chose (question 1 of 1.1).
 
 | Kind of screen | First view, no scroll | Behind a fold | Tabs | Sheets | Parts |
 | --- | --- | --- | --- | --- | --- |
@@ -191,7 +245,7 @@ From the top, at every width:
    acts. A phone has only the brand-coloured "+" (`AddAct`), never a filled button. A wider screen has the add button with its
    words ("Thêm khách hàng"), a computer adds "Nhập từ Excel" where the list imports. A refresh icon is the age (the lone icon is kept, 2026-12-17): **the words of
    the age show only once the copy is a minute old at every width** (2026-12-17); a phone refreshes by a pull from the top
-   (`PullMark`) and has no refresh icon. A bar-tab list's title is the list's title style; a record's name is one level down.
+   (`PullMark`) and has no refresh icon; the pull is off while a record is edited, and a drag that starts inside a window never pulls. A bar-tab list's title is the list's title style; a record's name is one level down.
 2. **The search and the filters** (4.2).
 3. **The records.** A phone: plain white rows to the screen's edges (`GroupedList` of `ListRow`), a hairline between rows, a group
    under a small grey capital heading ("KHO · 2"); a list is never bordered cards (the one exception: the driver's list by day, section 4.10). A tablet: one frame holding the rows, a hairline between them, except
@@ -253,11 +307,13 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   is a departure (staff wraps its last controls; the departures list, next campaign).
 - **A phone:** the search box on the row under the title (sticky, always shown where the list can be searched), beside it one
   "Lọc" button (`FilterDrawer`) with the number of what is set, in the brand's tint (never red, unlike "Thêm"); a list with nothing to filter
-  has the search alone. A list with no record at all has no search row.
+  has the search alone. A list with no record at all has no search row. The list narrows as a person types, once a syllable is
+  whole (a Vietnamese letter takes several keystrokes); words already in the address show in the box, which is not focused.
 - **The drawer** is a bottom sheet, "Lọc nhân viên": a section a filter, its chips wrapping, "Tất cả" first, the two-sided status
   last. It works on a draft: nothing narrows until "Xem N nhân viên"; closing drops the draft. When the draft keeps nobody the act
   reads "Không có nhân viên" and is disabled. "Bỏ lọc" sits in its foot. Where records lack the filtered value, "Chưa có …" is a
-  choice that groups last. A chosen chip rings its department's dot in white.
+  choice that groups last, and it is always offered while it is set, so a row set to it never vanishes. The status opens on its
+  active side. A chosen chip rings its department's dot in white.
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
 - **Every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in the
@@ -480,7 +536,7 @@ button. A company's removal is a page of its own, a red notice and a typed code.
 | Loading | what the device already has, at once; a spinner only when it has nothing | `ui/src/components/organisms/PageState.tsx` |
 | Failed to load | one line and "Thử lại"; a list already on screen stays | `PageState`, `FormMessage` |
 | Nothing yet | centred: a round mark, a bold title ("Chưa có nhân viên nào"), one grey line, one full-width add button; the title row and its "+" stay | `PageState` |
-| Nothing matches | centred: "Không tìm thấy “…”", the act that fits what narrowed: "Bỏ tìm kiếm" for a search alone, "Bỏ lọc" for filters (never the status) | `PageState` |
+| Nothing matches | centred: "Không tìm thấy “…”", the act that fits what narrowed: "Bỏ tìm kiếm" for a search alone, "Bỏ lọc" for filters (never the status); a record found only on the other status side is offered ("Xem nhân viên đã khóa"); an empty status side with nothing narrowing is the title alone | `PageState` |
 | Not allowed | an act the person has no right to is not drawn; a page the person may not open is `PageState` `forbidden`, "Không có quyền truy cập"; a person with no right at all sees "Chưa có trang khả dụng" | `PageState` |
 | Saving | the pressed button waits; it cannot be pressed twice | `ActionButton` |
 | An old copy | the list stays, the icon is the age (the words from a minute old); "Không thể kiểm tra; đang hiển thị bản đã lưu." in red when a check fails | `ui/src/parts/CopyAge.tsx` |
