@@ -1982,9 +1982,11 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"): a solid pill with an icon, never a status\'s pale badge: late amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late` and `orders.urgent`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
-    props: "kind: 'late' | 'urgent' · words?: string",
-    useWhen: ['A delivery note is late or urgent: beside its number or its status.'],
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"), or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: "kind: 'late' | 'urgent' | 'unsent' · words?: string",
+    useWhen: [
+      'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
+    ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
       'A word that marks a person or a setting: that is Tag’s.',
@@ -2004,6 +2006,14 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="urgent" />
+          </Group>
+        ),
+      },
+      {
+        name: 'A photo not sent',
+        node: (
+          <Group>
+            <NoteMark kind="unsent" />
           </Group>
         ),
       },
