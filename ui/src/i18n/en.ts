@@ -1968,7 +1968,6 @@ export const en = {
       up: 'Up',
       down: 'Down',
       remove: 'Remove step',
-      keep: 'Keep it',
       holds:
         'It cannot be removed: goods are held from this step. Change that at Settings › Stock first.',
       holdsHere:

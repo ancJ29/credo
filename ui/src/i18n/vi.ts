@@ -1955,7 +1955,6 @@ export const vi: Dictionary = {
       up: 'Lên',
       down: 'Xuống',
       remove: 'Xóa bước',
-      keep: 'Giữ lại',
       holds: 'Không xóa được: hàng được giữ từ bước này. Đổi ở Cài đặt › Tồn kho trước.',
       holdsHere:
         'Không xóa được: hàng được giữ từ bước này. Đổi ở phần dưới các bước trên trang này trước.',

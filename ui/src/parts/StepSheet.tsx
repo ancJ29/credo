@@ -105,6 +105,29 @@ export function StepSheet({
     onSave(change);
   };
 
+  // The removal's question takes the window alone: what it brings, "Xóa bước", and "Hủy" back to the boxes.
+  if (removing && removal && !('refused' in removal))
+    return (
+      <Dialog
+        opened
+        onClose={onClose}
+        title={t('flow.sheet.remove')}
+        subject={called}
+        problem={problem}
+        acts={{
+          danger: true,
+          main: { label: t('flow.sheet.remove'), onClick: removal.onRemove, busy },
+          others: [{ label: t('parts.cancel'), onClick: () => setRemoving(false) }],
+        }}
+      >
+        <Stack gap="sm">
+          {removal.lines.map((line) => (
+            <Text key={line}>{line}</Text>
+          ))}
+        </Stack>
+      </Dialog>
+    );
+
   return (
     <Dialog
       opened
@@ -114,6 +137,7 @@ export function StepSheet({
       problem={problem}
       acts={{
         main: { label: t('parts.save'), onClick: save, busy, disabled: blank(name) },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
       }}
     >
       <Stack gap="md">
@@ -121,6 +145,7 @@ export function StepSheet({
           <TextInput
             key={`name-${language}`}
             label={labelOf('flow.sheet.name', language)}
+            withAsterisk
             maxLength={FLOW_LIMITS.name}
             value={name[language]}
             onChange={({ currentTarget }) => setName(typed(name, language, currentTarget.value))}
@@ -209,20 +234,6 @@ export function StepSheet({
         {removal &&
           ('refused' in removal ? (
             <Text {...TYPE.caption}>{removal.refused}</Text>
-          ) : removing ? (
-            <Stack gap="xs" align="flex-start">
-              {removal.lines.map((line) => (
-                <Text key={line}>{line}</Text>
-              ))}
-              <Group gap="sm">
-                <ActionButton meaning="danger" busy={busy} onClick={removal.onRemove}>
-                  {t('flow.sheet.remove')}
-                </ActionButton>
-                <ActionButton meaning="quiet" onClick={() => setRemoving(false)}>
-                  {t('flow.sheet.keep')}
-                </ActionButton>
-              </Group>
-            </Stack>
           ) : (
             <Group>
               <ActionButton
