@@ -120,7 +120,7 @@ describe('a browser too old for the app', () => {
     expect(lines).toEqual([
       ['vi', 'Credo'],
       ['vi', 'Thiết bị này chưa dùng được Credo'],
-      ['vi', 'Trình duyệt trên máy này đã cũ, nên Credo không chạy được.'],
+      ['vi', 'Trình duyệt trên máy này đã cũ.'],
       [
         'vi',
         `Hãy cập nhật Chrome hoặc Safari lên bản mới nhất rồi mở lại. iPhone cần iOS ${ios} trở lên (iPhone 8 trở về sau).`,

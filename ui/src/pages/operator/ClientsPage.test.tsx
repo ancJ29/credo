@@ -541,9 +541,6 @@ describe('the waiting companies above the list', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // Closed, the password is gone from the page.
     expect(screen.queryByDisplayValue(MADE)).toBeNull();
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.operator.approved.replace('{{name}}', waiting.name),
-    );
     expect(api.approveSignUp).toHaveBeenCalledExactlyOnceWith('son-ha');
     expect(screen.queryByRole('button', { name: words.operator.approve })).toBeNull();
     expect(api.listClients).toHaveBeenCalledTimes(2);

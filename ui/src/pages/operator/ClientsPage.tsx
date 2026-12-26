@@ -67,7 +67,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     null,
   );
   const [said, setSaid] = useState<
-    | { kind: 'approved' | 'copied'; name: string }
+    | { kind: 'copied'; name: string }
     | { kind: 'taken' | 'failed' | 'unavailable' | 'clipboard' }
     | null
   >(null);
@@ -82,7 +82,6 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     if (result === null) return setSaid({ kind: 'failed' });
     if (result.kind === 'taken') return setSaid({ kind: 'taken' });
     signUps.put(latest.current.filter((other) => other.code !== one.code));
-    setSaid({ kind: 'approved', name: one.name });
     setMade({ company: one, password: result.password });
     loaded.reload();
   }
@@ -212,9 +211,6 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
             </ActionButton>
           }
         />
-      )}
-      {said?.kind === 'approved' && (
-        <FormMessage kind="success">{t('operator.approved', { name: said.name })}</FormMessage>
       )}
       {said?.kind === 'copied' && (
         <FormMessage kind="success">{t('operator.linkCopied', { name: said.name })}</FormMessage>

@@ -336,11 +336,10 @@ export const vi: Dictionary = {
     box: 'Máy chủ lưu trữ',
     boxLine: '{{name}}: còn trống {{free}} GB, {{companies}} công ty',
     boxDown: '{{name}}: không phản hồi',
-    failed: 'Không thể tạo công ty. Dữ liệu đã nhập được giữ nguyên; vui lòng thử lại.',
+    failed: 'Không thể tạo công ty. Vui lòng thử lại.',
     taken: 'Mã này đã được công ty khác sử dụng. Vui lòng chọn mã khác.',
-    madeTitle: 'Đã tạo công ty thành công',
-    madeIntro:
-      'Gửi đường dẫn đăng nhập và mật khẩu khởi tạo của tài khoản quản trị cho công ty. Mật khẩu chỉ hiện một lần.',
+    madeTitle: 'Đã tạo công ty',
+    madeIntro: 'Gửi cho công ty. Mật khẩu chỉ hiện một lần.',
     link: 'Đường dẫn đăng nhập',
     rootName: 'Tên đăng nhập tài khoản quản trị',
     firstPassword: 'Mật khẩu khởi tạo',
@@ -364,33 +363,28 @@ export const vi: Dictionary = {
     nameInvalid: 'Vui lòng nhập tên công ty.',
     ownerNameInvalid: 'Vui lòng nhập họ và tên quản trị công ty.',
     rootPassword: 'Mật khẩu mới cho tài khoản quản trị',
-    rootIntro:
-      'Tài khoản quản trị bị đăng xuất khỏi mọi thiết bị ngay. Gửi mật khẩu qua kênh an toàn.',
+    rootIntro: 'Tài khoản quản trị bị đăng xuất khỏi mọi thiết bị ngay.',
     rootCodeLabel: 'Nhập mã công ty để xác nhận',
     rootCodeHint: 'Mã công ty: {{code}}',
     rootCodeWrong: 'Mã công ty không chính xác.',
     rootSet: 'Đặt mật khẩu',
     rootFailed: 'Chưa cập nhật được mật khẩu. Mật khẩu cũ vẫn còn hiệu lực; vui lòng thử lại.',
     rootMadeTitle: 'Đã tạo mật khẩu mới cho tài khoản quản trị',
-    rootMadeIntro:
-      'Gửi mật khẩu này cho quản trị công ty qua kênh bảo mật. Mật khẩu chỉ hiển thị một lần và mọi phiên đăng nhập hiện tại đã bị đăng xuất.',
+    rootMadeIntro: 'Gửi cho quản trị công ty. Mật khẩu chỉ hiện một lần.',
     rootMadePassword: 'Mật khẩu mới',
     rootDoneTitle: 'Đã cập nhật mật khẩu tài khoản quản trị',
-    rootDoneIntro:
-      'Mật khẩu mới không còn hiển thị. Hãy gửi qua kênh bảo mật cho công ty. Mọi phiên đang hoạt động đã bị đăng xuất.',
+    rootDoneIntro: 'Gửi mật khẩu vừa đặt cho công ty.',
     rootUnknown: 'Không tìm thấy công ty trong danh sách.',
     staffSwitches: 'Trường hồ sơ nhân viên',
     switchesFailed: 'Không lưu được. Thử lại.',
-    switchesConflict:
-      'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
+    switchesConflict: 'Người khác đã lưu trước. Thay đổi của bạn chưa được lưu.',
     methodsButton: 'Phương thức đăng nhập',
     methodCode: 'Mã nhân viên và mật khẩu',
     methodEmail: 'Email và mật khẩu',
     methodQr: 'Mã QR',
     methodPasskey: 'Khóa truy cập',
-    methodsNoWayIn: 'Bật ít nhất một phương thức, nếu không không ai đăng nhập được.',
-    methodsConflict:
-      'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
+    methodsNoWayIn: 'Bật ít nhất một phương thức đăng nhập.',
+    methodsConflict: 'Người khác đã lưu trước. Thay đổi của bạn chưa được lưu.',
     methodsFailed: 'Không lưu được. Thử lại.',
     ticksReload: 'Xem bản của họ',
     deleteClient: 'Xóa',
@@ -400,38 +394,32 @@ export const vi: Dictionary = {
     undoneTitle: 'Không thể hoàn tác',
     deleteClientMake: 'Xóa công ty',
     deleteClientLeft: 'Đang xóa… còn {{count}} bản ghi. Vui lòng giữ trang này mở.',
-    deleteClientFailed:
-      'Quá trình xóa bị tạm dừng trước khi hoàn tất. Bấm Tiếp tục xóa để xóa an toàn từ điểm đã dừng.',
+    deleteClientFailed: 'Xóa chưa xong. Bấm Tiếp tục xóa.',
     deleteClientRefused:
       'Chưa xóa được công ty, dữ liệu vẫn còn nguyên. Tải lại trang rồi thử lại.',
     deleteClientUnfinished:
-      'Không tìm thấy công ty trong danh sách. Nếu quá trình xóa bị gián đoạn, dữ liệu thừa có thể vẫn còn. Bấm Tiếp tục xóa để hoàn tất dọn dẹp.',
+      'Không tìm thấy công ty trong danh sách. Nếu lần xóa trước bị ngắt, bấm Tiếp tục xóa.',
     deleteClientResume: 'Tiếp tục xóa',
-    deleteClientFinished: 'Đã xóa vĩnh viễn công ty và toàn bộ dữ liệu.',
+    deleteClientFinished: 'Đã xóa công ty.',
     moveHere: 'Đang ở máy chủ {{box}}.',
-    moveIntro:
-      'Không gian làm việc của công ty sẽ tạm ngưng trong lúc chuyển đổi. Toàn bộ dữ liệu được giữ nguyên sau khi hoàn tất.',
+    moveIntro: 'Công ty tạm ngưng trong lúc chuyển đổi.',
     moveBox: 'Máy chủ đích',
     moveNoBox: 'Không có máy chủ nào khác để chuyển sang',
     moveMake: 'Bắt đầu chuyển đổi',
-    moveWait:
-      'Tạm ngưng hệ thống để chuyển đổi. Bước tiếp theo sau {{count}} giây. Vui lòng giữ trang này mở.',
-    moveSwitched:
-      'Công ty đã hoạt động trên {{works}}. Đang hoàn tất dọn dẹp trên {{clearing}} sau {{count}} giây.',
+    moveWait: 'Bước tiếp theo sau {{count}} giây. Vui lòng giữ trang này mở.',
+    moveSwitched: 'Công ty đã hoạt động trên {{works}}. Dọn dẹp {{clearing}} sau {{count}} giây.',
     moveStopped:
-      'Đã hủy chuyển đổi. Công ty được khôi phục trên {{works}}; bắt đầu dọn dẹp {{clearing}} sau {{count}} giây.',
+      'Đã hủy chuyển đổi. Công ty trở lại {{works}}. Dọn dẹp {{clearing}} sau {{count}} giây.',
     moveCopying: 'Đang sao chép dữ liệu… Vui lòng giữ trang này mở.',
     moveSweeping: 'Đang dọn dẹp {{clearing}}… còn {{count}} bản ghi.',
-    moveFailed:
-      'Một bước chuyển đổi gặp lỗi. Dữ liệu trên máy chủ nguồn vẫn nguyên vẹn. Bạn có thể thử lại hoặc hủy để khôi phục.',
+    moveFailed: 'Chuyển đổi gặp lỗi. Dữ liệu trên máy chủ nguồn vẫn nguyên vẹn.',
     moveFailedAfter:
-      'Lỗi xảy ra sau khi chuyển đổi hoàn tất. Công ty đang hoạt động trên {{works}}. Bấm Tiếp tục để hoàn tất dọn dẹp trên {{clearing}}.',
+      'Công ty đã hoạt động trên {{works}}, nhưng chưa dọn xong {{clearing}}. Bấm Tiếp tục.',
     moveRefused:
       'Không thể bắt đầu chuyển đổi. Công ty có thể đang được chuyển hoặc máy chủ đích không phản hồi.',
     moveGoOn: 'Tiếp tục',
     moveStop: 'Hủy chuyển đổi',
-    moveUnder:
-      'Công ty đang được chuyển sang {{box}}. Tiếp tục quá trình chuyển hoặc hủy để giữ nguyên trên máy chủ hiện tại.',
+    moveUnder: 'Công ty đang được chuyển sang {{box}}.',
     back: 'Quay lại danh sách công ty',
     companySettings: 'Cài đặt công ty',
     companyTitle: '{{name}} · {{code}}',
@@ -448,13 +436,10 @@ export const vi: Dictionary = {
     settingsFile: 'Tệp cài đặt',
     shown: 'Tài khoản quản trị được phép cài đặt',
     flow: 'Quy trình đơn hàng',
-    shownConflict:
-      'Người khác đã lưu trước. Thay đổi của bạn vẫn được giữ; bạn có thể xem bản của họ.',
-    shownFailed: 'Không thể lưu. Các tùy chọn đã được giữ lại; vui lòng thử lại.',
-    unavailableStorage:
-      'Ứng dụng web đang chạy nhưng API không thể kết nối kho dữ liệu. Tạm thời không thể đăng nhập hoặc chỉnh sửa.',
-    unavailableBff:
-      'Ứng dụng web đang chạy nhưng API không phản hồi. Vui lòng thử lại sau giây lát.',
+    shownConflict: 'Người khác đã lưu trước. Thay đổi của bạn chưa được lưu.',
+    shownFailed: 'Không lưu được. Thử lại.',
+    unavailableStorage: 'API không kết nối được kho dữ liệu.',
+    unavailableBff: 'API không phản hồi.',
     waitingTitle: 'Đang chờ duyệt',
     activeTitle: 'Đang hoạt động',
     colActs: 'Thao tác',
@@ -470,10 +455,8 @@ export const vi: Dictionary = {
     refuseAsk: 'Yêu cầu bị xóa, mã dùng lại được.',
     refuseConfirm: 'Từ chối',
     refuseCancel: 'Giữ lại',
-    approved: '{{name}} đã được duyệt và mở tại địa chỉ của mình.',
     approvedTitle: 'Đã duyệt {{name}}',
-    approvedIntro:
-      'Gửi đường dẫn, số điện thoại và mật khẩu khởi tạo cho {{contactName}}. Mật khẩu chỉ hiện một lần.',
+    approvedIntro: 'Gửi cho {{contactName}}. Mật khẩu chỉ hiện một lần.',
     ownerPhone: 'Số điện thoại đăng nhập',
     approveFailed: 'Không thể tạo công ty. Vui lòng thử lại.',
   },
@@ -494,8 +477,7 @@ export const vi: Dictionary = {
     taken: 'Đã có quản trị viên mang tên này. Vui lòng chọn tên khác.',
     failed: 'Không thể thêm quản trị viên. Vui lòng kiểm tra danh sách và thử lại.',
     addedTitle: 'Đã tạo lời mời quản trị viên',
-    addedIntro:
-      'Gửi đường dẫn dùng một lần này cho {{name}}. Đường dẫn hết hiệu lực sau khi dùng và không thể xem lại.',
+    addedIntro: 'Gửi đường dẫn này cho {{name}}. Đường dẫn chỉ dùng một lần và chỉ hiện lúc này.',
     link: 'Đường dẫn mời',
     another: 'Thêm quản trị viên khác',
     back: 'Quay lại danh sách quản trị viên',
@@ -504,12 +486,11 @@ export const vi: Dictionary = {
     delete: 'Xóa',
     linkTitle: 'Đường dẫn mời mới cho {{name}}',
     linkIntroActive:
-      'Dành cho {{name}} bị mất khóa truy cập. Tạo đường dẫn này sẽ vô hiệu hóa các đường dẫn cũ và đặt lại khóa truy cập khi đăng ký.',
+      'Đường dẫn cũ hết hiệu lực ngay. Khi {{name}} đăng ký, khóa truy cập cũ bị hủy.',
     linkIntroInvited: 'Các đường dẫn mời trước đó sẽ hết hiệu lực ngay.',
     linkMake: 'Tạo đường dẫn',
     linkMadeTitle: 'Đã tạo đường dẫn mời mới',
-    linkMadeIntro:
-      'Gửi đường dẫn này cho {{name}}. Các khóa truy cập cũ sẽ bị hủy khi đường dẫn này được đăng ký.',
+    linkMadeIntro: 'Gửi đường dẫn này cho {{name}}.',
     linkFailed: 'Không thể tạo đường dẫn mời. Vui lòng thử lại.',
     deleteTitle: 'Xóa quản trị viên {{name}}',
     deleteIntro:
@@ -575,21 +556,18 @@ export const vi: Dictionary = {
     differs: 'Lệch phiên bản',
     checkedAt: 'Kiểm tra lần cuối: {{time}}',
     oneBuild: 'Mọi dịch vụ hoạt động bình thường.',
-    twoBuilds: 'Tất cả dịch vụ đang phản hồi nhưng phiên bản khác nhau do đang cập nhật hệ thống.',
-    storageDown:
-      'Ứng dụng phản hồi nhưng máy chủ trung gian không thể kết nối kho dữ liệu. Không thể đăng nhập hoặc chỉnh sửa dữ liệu.',
-    bffDown:
-      'Ứng dụng trực tuyến nhưng máy chủ trung gian không phản hồi. Không thể kiểm tra trạng thái kho dữ liệu.',
+    twoBuilds: 'Hệ thống đang cập nhật.',
+    storageDown: 'Không kết nối được kho dữ liệu: không đăng nhập hay chỉnh sửa được.',
+    bffDown: 'Máy chủ trung gian không phản hồi.',
   },
   newVersion: {
-    offer: 'Credo có bản mới. Tải lại trang để dùng.',
+    offer: 'Credo có bản mới.',
     refused:
-      'Chưa lưu được vì trang này là bản cũ. Những gì bạn vừa gõ vẫn còn ở đây: chép lại nếu cần, rồi tải lại trang.',
+      'Chưa lưu được vì trang này là bản cũ. Chép lại những gì vừa gõ nếu cần, rồi tải lại trang.',
     failed: 'Chưa lưu được vì trang này là bản cũ. Hãy tải lại trang rồi lưu.',
   },
   crash: {
     title: 'Đã xảy ra lỗi',
-    text: 'Không thể hiển thị trang này. Hãy tải lại trang để thử lại.',
     reload: 'Tải lại',
   },
   forbidden: {
@@ -2157,7 +2135,7 @@ export const vi: Dictionary = {
   },
   unknownClient: {
     title: 'Không tìm thấy không gian làm việc',
-    text: 'Địa chỉ truy cập này không thuộc công ty nào trong hệ thống. Vui lòng mở đường dẫn do công ty cung cấp.',
+    text: 'Vui lòng mở đường dẫn do công ty cung cấp.',
   },
   signUp: {
     title: 'Đăng ký công ty của bạn',
@@ -2178,7 +2156,7 @@ export const vi: Dictionary = {
   },
   unsupported: {
     title: 'Thiết bị này chưa dùng được Credo',
-    old: 'Trình duyệt trên máy này đã cũ, nên Credo không chạy được.',
+    old: 'Trình duyệt trên máy này đã cũ.',
     update:
       'Hãy cập nhật Chrome hoặc Safari lên bản mới nhất rồi mở lại. iPhone cần iOS {{ios}} trở lên (iPhone 8 trở về sau).',
     zalo: 'Nếu bạn mở từ Zalo, hãy mở đường dẫn này bằng Chrome.',
