@@ -523,7 +523,7 @@ export const vi: Dictionary = {
     makeButton: 'Tạo khóa truy cập',
     dead: 'Đường dẫn mời này không hợp lệ, đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu lời mời mới.',
     menu: 'Khóa truy cập',
-    title: 'Khóa truy cập đã đăng ký',
+    title: 'Khóa truy cập',
     colAdded: 'Ngày thêm',
     colKey: 'Khóa truy cập',
     keyOf: 'Khóa chưa đặt tên',

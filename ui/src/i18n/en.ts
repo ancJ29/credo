@@ -522,7 +522,7 @@ export const en = {
     makeButton: 'Create passkey',
     dead: 'This invite link is invalid, expired, or has already been used. Please request a new invite.',
     menu: 'Passkeys',
-    title: 'Registered passkeys',
+    title: 'Passkeys',
     colAdded: 'Added on',
     colKey: 'Passkey',
     keyOf: 'Unnamed passkey',
