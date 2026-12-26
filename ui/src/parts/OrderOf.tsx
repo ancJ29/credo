@@ -304,8 +304,20 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     : []),
                 ].join(' · ')}
                 menu={
-                  menuActs.length > 0 && !correcting ? (
+                  menuActs.length > 1 && !correcting ? (
                     <ActionMenu label={t('person.moreActs')} acts={menuActs} />
+                  ) : undefined
+                }
+                lone={
+                  menuActs.length === 1 && !correcting ? (
+                    <ActionButton
+                      meaning="other"
+                      wide={phone}
+                      icon={menuActs[0]!.icon}
+                      onClick={menuActs[0]!.onClick}
+                    >
+                      {menuActs[0]!.label}
+                    </ActionButton>
                   ) : undefined
                 }
                 back={{

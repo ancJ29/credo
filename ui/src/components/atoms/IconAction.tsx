@@ -1,7 +1,7 @@
 import { ActionIcon } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router';
-import { PRESS, PRESS_QUERY } from '../../design-system/tokens';
+import { PRESS, PRESS_QUERY, TONES } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { useSizedIcon } from '../../iconSizes';
 import { Tooltip } from './Tooltip';
@@ -16,6 +16,7 @@ export function IconAction({
   framed,
   main,
   accent,
+  danger,
   describedBy,
   expanded,
   disabled,
@@ -29,6 +30,8 @@ export function IconAction({
   framed?: boolean;
   main?: boolean;
   accent?: boolean;
+  /** An act that takes away: drawn red. */
+  danger?: boolean;
   describedBy?: string;
   expanded?: boolean;
   disabled?: boolean;
@@ -47,7 +50,7 @@ export function IconAction({
     'aria-expanded': expanded,
     disabled,
     loading: busy,
-    c: accent && !main ? 'var(--credo-brand-text)' : undefined,
+    c: danger ? TONES.danger : accent && !main ? 'var(--credo-brand-text)' : undefined,
   } as const;
   return (
     <Tooltip label={label} withinPortal={false}>
