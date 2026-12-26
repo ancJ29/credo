@@ -6,6 +6,7 @@ import { PageHeader } from '../components/organisms/PageHeader';
 import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { useSave } from '../useSave';
+import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
 import { ReasonSettings } from './ReasonSettings';
@@ -93,8 +94,8 @@ const ownFields = (kind: DocumentSetupKind, tick: 'onNote' | 'none', page: PageP
   <OwnFieldsSettings
     tick={tick}
     readKey={[`${kind}-fields-doc`]}
-    read={() => page.api.getDocumentFields(kind)}
-    save={(setup, version) => page.api.saveDocumentFields(kind, setup, version)}
+    read={() => SETUP_CALLS[kind].get(page.api)}
+    save={(setup, version) => SETUP_CALLS[kind].save(page.api, setup, version)}
     onSignedOut={page.onSignedOut}
     onForbidden={page.onForbidden}
   />

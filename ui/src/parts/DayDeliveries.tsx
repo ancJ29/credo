@@ -59,7 +59,7 @@ export function useDeliveryQuick(
     /** Who reads: the view's names are links for whoever may open them. */
     user?: PageProps['user'];
     /** The own fields a note reads (`useNoteFields`). */
-    fields?: NoteFields;
+    fields: NoteFields;
     own?: boolean;
     /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
     prices?: boolean;
@@ -67,7 +67,7 @@ export function useDeliveryQuick(
     word?: (request: DeliveryRequest) => string | undefined;
     colour?: (request: DeliveryRequest) => FlowColour | undefined;
     icon?: (request: DeliveryRequest) => FlowIcon | undefined;
-  } = {},
+  },
 ): { open: (id: string) => void; sheet: ReactNode } {
   const navigate = useNavigate();
   const { shown, open, close } = useQuick(requests, ({ id }) => id);

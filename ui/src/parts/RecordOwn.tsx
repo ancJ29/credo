@@ -97,7 +97,7 @@ function OwnBoxes({ own, bare = false }: { own: Own; bare?: boolean }) {
       </Stack>
     );
   }
-  const count = fields.filter((field) => (texts[field.key] ?? '') !== '').length;
+  const count = fields.filter((field) => texts[field.key] !== '').length;
   return (
     <Fold
       title={t('own.title')}
@@ -215,7 +215,7 @@ export function RecordOwn({
   return own ? (
     <OwnBoxes own={own} bare={bare} />
   ) : (
-    <OwnRows sources={sources ?? []} titled={titled} folded={folded} act={act} />
+    <OwnRows sources={sources!} titled={titled} folded={folded} act={act} />
   );
 }
 
@@ -290,9 +290,7 @@ export function useOwnWindow<Saved extends { v: string }, Theirs>(
           acts={{
             main: {
               label: t('parts.save'),
-              onClick: () => {
-                if (own.changed) void save(record.v);
-              },
+              onClick: () => void save(record.v),
               busy: saving.busy,
               disabled: !own.changed,
             },

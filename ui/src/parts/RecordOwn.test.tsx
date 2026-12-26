@@ -3,7 +3,7 @@ import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { byRoot, openApp, person, type Spied } from '../../tests/open';
+import { byRoot, editing, openApp, person, type Spied } from '../../tests/open';
 import { SLOW } from '../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../tests/width';
 import type { Api } from '../api';
@@ -108,6 +108,16 @@ describe('an order’s own values on its page', () => {
     },
   );
 
+  it('closes the window at Escape, saving nothing', SLOW, async () => {
+    const { api } = open(`/orders/${sent.id}`, having(THREE));
+    await user.click(await screen.findByRole('button', { name: words.own.add }));
+    const window = within(await screen.findByRole('dialog', { name: words.own.title }));
+    await user.click(window.getByRole('textbox', { name: TAKER.label.vi }));
+    expect(api.saveOrderFields).toHaveBeenCalledTimes(0);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('keeps the window and says so when the save fails', SLOW, async () => {
     const { api } = open(`/orders/${sent.id}`, having(THREE));
     await user.click(await screen.findByRole('button', { name: words.own.add }));
@@ -144,6 +154,23 @@ describe('the boxes of a draft’s own values', () => {
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     expect(await screen.findByText(words.fields.invalidNumber)).toBeTruthy();
     expect(api.saveOrder).not.toHaveBeenCalled();
+  });
+
+  it('stand in one fold on a phone too', SLOW, async () => {
+    atWidth('phone');
+    open(
+      `/orders/${sent.id}`,
+      having(FOUR, { id: sent.id, day: sent.day, extra: { taker: 'Lan' } }),
+    );
+    await user.click(await folded());
+    expect(await screen.findByText('Lan')).toBeTruthy();
+  });
+
+  it('stand in one fold in a phone’s draft as it is edited', SLOW, async () => {
+    atWidth('phone');
+    openApp(editing(`/orders/${draft.id}`), { language: 'vi', override: having(FOUR) });
+    await user.click(await folded());
+    expect(await boxOf(TAKER.label.vi)).toBeTruthy();
   });
 
   it('says values too long together, and sends nothing', SLOW, async () => {

@@ -45,8 +45,8 @@ export function DeliverySheet({
   /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
   prices?: boolean;
   collects?: boolean;
-  /** The own fields a note reads (`useNoteFields`): none draws none. */
-  fields?: NoteFields | undefined;
+  /** The own fields a note reads (`useNoteFields`). */
+  fields: NoteFields;
   onClose: () => void;
   onOpen: () => void;
 }) {
@@ -123,7 +123,7 @@ export function DeliverySheet({
             },
           ],
         },
-        ...(fields ? noteSources(fields, request) : []).flatMap((source) =>
+        ...noteSources(fields, request).flatMap((source) =>
           ownSection(
             t('own.title'),
             ownHeld(source.fields, source.extra, language).map(({ field }) => field),

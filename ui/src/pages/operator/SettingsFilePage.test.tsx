@@ -625,6 +625,36 @@ describe('a client’s settings as a file, for the operator', () => {
       ]);
     });
 
+    it('the own fields of orders and of delivery notes are compared and saved, each over its own version', async () => {
+      const of = (key: string, onNote?: true) => ({
+        key,
+        label: { vi: key, en: key },
+        kind: 'text' as const,
+        options: [],
+        inList: false,
+        ...(onNote ? { onNote } : {}),
+      });
+      const { api } = open();
+      await choose(
+        textFile(
+          settingsFileOf(
+            { orderFields: [of('channel', true)], deliveryFields: [of('packs')] },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain(words.setup.ownOnNote);
+      await userEvent.click(save());
+
+      await waitFor(() => expect(api.setClientDocumentFields).toHaveBeenCalledTimes(2));
+      expect(api.setClientDocumentFields.mock.calls.map((call) => call[1])).toEqual([
+        'orders',
+        'deliveries',
+      ]);
+    });
+
     it('departments listed in another order are no change', async () => {
       const units = DEMO_STAFF_SETUP.departments.slice(0, 2);
       open({

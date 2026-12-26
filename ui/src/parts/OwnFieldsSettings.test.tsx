@@ -42,6 +42,22 @@ describe('the own fields of orders in Settings', () => {
     expect(api.saveDocumentFields).toHaveBeenCalledOnce();
   });
 
+  it('says what is wanted of a field with no name, and sends nothing', SLOW, async () => {
+    const { api } = openApp('/settings/orders');
+    await user.click(await add());
+    await user.click(save());
+    expect(await screen.findByText(words.setup.ownInvalid)).toBeTruthy();
+    expect(api.saveDocumentFields).not.toHaveBeenCalled();
+  });
+
+  it('is saved by the operator for delivery notes too', SLOW, async () => {
+    const { api } = openApp(`/operator/clients/${DEMO_CODE}/delivery-setup`, { operator: true });
+    await typed('packs');
+    await user.click(save());
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    expect(api.setClientDocumentFields).toHaveBeenCalledOnce();
+  });
+
   it('refuses a code the app keeps at its box, and sends nothing', SLOW, async () => {
     const { api } = openApp('/settings/orders');
     await typed('note');
@@ -61,6 +77,8 @@ describe('the own fields of orders in Settings', () => {
       await user.type(screen.getAllByLabelText(words.setup.ownOptionVi)[at], 'Zalo');
     }
     expect(screen.getAllByText(words.setup.ownOptionTwice)).toHaveLength(2);
+    await user.click(save());
+    expect(await screen.findAllByText(words.setup.ownOptionTwice)).toHaveLength(3);
   });
 
   it('says a save over a newer one and reads it again', SLOW, async () => {

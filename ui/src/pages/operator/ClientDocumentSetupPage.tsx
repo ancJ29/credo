@@ -21,6 +21,7 @@ import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
 import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
+import { SETUP_CALLS } from '../../setupCalls';
 import { useSave } from '../../useSave';
 import { useRootTag } from './useRootTag';
 
@@ -149,8 +150,8 @@ function ClientDocumentSetupForm({
       <OwnFieldsSettings
         tick={kind === 'orders' ? 'onNote' : 'none'}
         readKey={[`client-${kind}-fields`, client.code]}
-        read={() => api.getClientDocumentFields(client.code, kind)}
-        save={(setup, version) => api.setClientDocumentFields(client.code, kind, setup, version)}
+        read={() => SETUP_CALLS[kind].getFor(api, client.code)}
+        save={(setup, version) => SETUP_CALLS[kind].saveFor(api, client.code, setup, version)}
         onSignedOut={onSignedOut}
       />
       <ReasonSettings

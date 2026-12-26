@@ -9526,6 +9526,27 @@ describe('the fake’s orders with fields of the company’s own', () => {
     );
   });
 
+  it('changes a draft’s values, which has no note, and answers a cued conflict with the record', async () => {
+    const { api } = await ready();
+    const read = await api.ordersCopy(DEMO_TODAY, '');
+    if (!read.changed) throw new Error('a copy');
+    const draft = read.data.records.find(({ record }) => record.state === 'draft')!;
+    expect(
+      await api.saveOrderFields(draft.record.id, { version: draft.v, extra: VALUES }),
+    ).toMatchObject({ kind: 'done', doc: { record: { extra: VALUES }, request: null } });
+    for (const call of ['saveOrderFields', 'saveDeliveryFields'] as const) {
+      const cued = createFakeApi({
+        device: { authId: () => 'fake.session', operatorAuthId: () => null },
+        cue: { call, status: 409 },
+      });
+      const answer =
+        call === 'saveOrderFields'
+          ? await cued.saveOrderFields(waiting.order.id, { version: draft.v, extra: {} })
+          : await cued.saveDeliveryFields(waiting.id, { version: draft.v, extra: {} });
+      expect(answer.kind).toBe('conflict');
+    }
+  });
+
   it('sends whoever has no right to orders none of the values, under a version of their own', async () => {
     const { api, device, order } = await ready();
     const { id, day } = order.record;

@@ -1982,6 +1982,7 @@ describe('Gallery', () => {
       'PageShell',
       'PictureField',
       'ProductStock',
+      'RecordOwn',
       'StepPeople',
       'StepSheet',
       'StockChoices',
