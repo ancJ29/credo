@@ -210,6 +210,7 @@ function UnitList({
               name={draft.name || title}
               disabled={countOf === null || working > 0}
               plain={draft.id === undefined}
+              unsaved={draft.id === undefined}
               label={`${t('setup.remove')} ${draft.name}`}
               onDelete={() => onChange(drafts.filter((other) => other.key !== draft.key))}
             />

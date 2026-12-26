@@ -218,6 +218,7 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
                   label={`${t('setup.ownOptionRemove')} ${option.vi || option.value}`}
                   word={t('setup.ownOptionRemove')}
                   plain
+                  unsaved={option.value === ''}
                   onDelete={() =>
                     changeField({
                       options: field.options.filter((other) => other.key !== option.key),
@@ -310,6 +311,7 @@ export function OwnFieldsEditor({
               <DeleteButton
                 name={name}
                 plain={!field.fixed}
+                unsaved={!field.fixed}
                 label={`${t('setup.remove')} ${field.id || t('setup.newField')}`}
                 onDelete={() => onChange(fields.filter((other) => other.key !== field.key))}
               />
