@@ -719,7 +719,7 @@ export const vi: Dictionary = {
     numberingTitle: 'Tự động đánh mã nhân viên',
     numberingPrefix: 'Tiền tố',
     numberingDigits: 'Số chữ số',
-    numberingExample: 'Mã đầu tiên: {{code}}',
+    numberingExample: 'Mã có dạng: {{code}}',
     digitsBad: 'Số chữ số từ 1 đến 8.',
     prefixBad: 'Tối đa 10 chữ, số, gạch nối.',
     codeShort: 'Mã dài ít nhất 2 ký tự.',

@@ -718,7 +718,7 @@ export const en = {
     numberingTitle: 'Staff code auto-numbering',
     numberingPrefix: 'Prefix',
     numberingDigits: 'Number of digits',
-    numberingExample: 'First code: {{code}}',
+    numberingExample: 'Codes look like: {{code}}',
     digitsBad: 'Number of digits is 1 to 8.',
     prefixBad: 'Up to 10 letters, digits, hyphens.',
     codeShort: 'A code is at least 2 characters.',
