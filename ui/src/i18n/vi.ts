@@ -2011,7 +2011,8 @@ export const vi: Dictionary = {
     unsent: 'Chưa gửi được',
     unsentText: 'Kiểm tra mạng rồi bấm Gửi lại.',
     toList: 'Về danh sách',
-    cancelledTitle: 'Văn phòng đã hủy phiếu này. Đừng giao hàng.',
+    cancelledTitle: 'Phiếu này đã bị hủy. Đừng giao hàng.',
+    failedTitle: 'Bạn đã báo không giao được.',
   },
   camera: {
     title: 'Máy ảnh',

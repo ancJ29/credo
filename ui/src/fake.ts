@@ -4180,7 +4180,7 @@ export function createFakeApi({
             'delivery.cancel',
             id,
             request.version,
-            (found) => cancelled(found, request.reason),
+            (found) => ({ ...cancelled(found, request.reason), failed: true }),
             'cancel',
           );
         },

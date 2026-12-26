@@ -576,7 +576,10 @@ describe('a cancel says why, and whoever reads the order later knows', () => {
       reason: 'Hết hàng',
     });
 
-    expect((await w.requestDoc(first.record.id)).record.cancelReason).toBe('Khách vắng');
+    const byOffice = (await w.requestDoc(first.record.id)).record;
+    expect(byOffice.cancelReason).toBe('Khách vắng');
+    // the mark is its driver's report alone
+    expect(byOffice.failed).toBeUndefined();
     expect(dropped.record.dropped).toEqual({ number: first.record.number, reason: 'Khách vắng' });
     expect(again.record.dropped).toBeUndefined();
     expect(cancelled.statusCode).toBe(200);

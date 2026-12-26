@@ -602,6 +602,8 @@ export const deliveryRequestSchema = z
     deliveredAt: z.number().optional(),
     /** Why it was cancelled: its own cancel's, or its order's. */
     cancelReason: cancelReasonSchema.optional(),
+    /** Its own driver could not make it: written by the driver's report alone, none on a delivery cancelled in any other way. */
+    failed: z.literal(true).optional(),
     /** The order's note as it was when the order was given. */
     note: noteSchema.optional(),
     /** The office's memo for this delivery's driver, its own: a correction of the order never touches it. */

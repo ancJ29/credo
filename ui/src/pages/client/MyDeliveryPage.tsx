@@ -10,7 +10,7 @@ import {
   type SavedDelivery,
   toCollectOf,
 } from '@credo/shared';
-import { Group, Radio, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconArrowLeft,
@@ -34,7 +34,7 @@ import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
-import { deliveryReasons } from '../../parts/OrderParts';
+import { deliveryReasons, useReason } from '../../parts/OrderParts';
 import { ProofPhotos } from '../../parts/ProofPhotos';
 import { CustomerCard, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
@@ -51,7 +51,6 @@ import type { MenuAct } from '../../components/atoms/ActionMenu';
 import { CopyFailed } from '../../parts/CopyAge';
 import { PageShell } from '../../parts/PageShell';
 import { AmountBox } from '../../components/atoms/AmountBox';
-import { ChoiceCard } from '../../components/molecules/ChoiceCard';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { HeldPhotos } from '../../components/atoms/HeldPhotos';
 import { LineRows } from '../../components/atoms/LineRows';
@@ -70,7 +69,7 @@ import { useDeliveryPhotos } from './useDeliveryPhotos';
  * old picture; where it is refused or missing, the phone's own camera app by the file input, marked a file's) and from
  * 768 the file input. The photo is made small and shown before it is sent, to send or to take again; a send that
  * fails keeps it. The place is read once while the camera is open and goes with a shot of it, never with a file's.
- * The office having cancelled the request first, the driver reads so and nothing is delivered.
+ * A request cancelled first reads so and nothing is delivered; one the driver reported as not delivered says that.
  * On a phone nothing folds: the card, then the customer, the goods and the money open, the presses full width.
  */
 export function MyDeliveryPage(page: PageProps) {
@@ -103,9 +102,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const { busy, detail, outcome, run } = useSave<never>(page);
   // "Không giao được": its own save, so the photo's message is not shared with it
   const failing = useSave<DeliveryDoc>(page);
-  /** Whether "Không giao được" is open with its reasons, and the one chosen. */
+  /** Whether "Không giao được" is open with its reasons, and the one chosen or typed. */
   const [failOpen, setFailOpen] = useState(false);
-  const [reason, setReason] = useState('');
+  const why = useReason(deliveryReasons(t), true);
   const { doc } = copy;
   const request = doc?.record;
   // The reasons are open only while the delivery still waits: sent, or cancelled by the office meanwhile, the goods show again.
@@ -135,13 +134,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   } = useDeliveryPhotos({ page, id, request, run });
 
   /** The delivery could not be made: cancelled with the reason, its order freed for the office to give again. */
-  async function fail(version: string, reason?: string) {
-    const result = await failing.run(() => api.failDelivery(id, { version, reason: reason! }));
+  async function fail(version: string, reason: string) {
+    const result = await failing.run(() => api.failDelivery(id, { version, reason }));
     if (result) putDelivery(client, result.doc);
   }
 
   const today = page.today();
-  const reasons = deliveryReasons(t);
   const dayWords = (day: string) => {
     const date = shortDay(day);
     return day === today
@@ -240,7 +238,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 state="cancelled"
                 colour={words.colourOf('request', request)}
                 icon={words.iconOf('request', request)}
-                title={t('myDeliveries.cancelledTitle')}
+                title={t(
+                  request.failed ? 'myDeliveries.failedTitle' : 'myDeliveries.cancelledTitle',
+                )}
                 line={
                   request.cancelReason === undefined
                     ? ''
@@ -392,21 +392,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 >
                   {t('myDeliveries.fail')}
                 </OpenPress>
-                {reasonsOpen && (
-                  <Radio.Group
-                    aria-label={t('orders.cancelWhy')}
-                    value={reason}
-                    onChange={setReason}
-                  >
-                    <Stack gap="xs">
-                      {reasons.map((one) => (
-                        <ChoiceCard key={one} value={one} on={one === reason}>
-                          {one}
-                        </ChoiceCard>
-                      ))}
-                    </Stack>
-                  </Radio.Group>
-                )}
+                {reasonsOpen && why.form}
                 <SaveMessage
                   outcome={failing.outcome?.kind ?? null}
                   words={{
@@ -449,8 +435,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 <BarPress
                   tone="danger"
                   icon={<IconCircleX size={ICON_SIZES.bar} aria-hidden />}
-                  disabled={reason === '' || failing.busy}
-                  onClick={() => void fail(doc!.v, reason)}
+                  disabled={!why.ready || failing.busy}
+                  onClick={() => void fail(doc!.v, why.reason!)}
                 >
                   {t('myDeliveries.failMain')}
                 </BarPress>

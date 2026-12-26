@@ -667,8 +667,9 @@ describe('Goods coming back under a company’s table', () => {
     expect((await s.w.requestDoc(id)).record.state).toBe('waiting');
     const done = await fail(version);
     expect(done.statusCode).toBe(200);
+    // the delivery says it was its driver who could not make it
     expect(await s.w.requestDoc(id)).toMatchObject({
-      record: { state: 'cancelled', cancelReason: 'Khách vắng' },
+      record: { state: 'cancelled', cancelReason: 'Khách vắng', failed: true },
     });
     expect(await s.w.storedOrder(orderId)).toMatchObject({
       state: 'confirmed',

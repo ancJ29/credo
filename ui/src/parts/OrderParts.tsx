@@ -235,8 +235,8 @@ export function LinesTable({
   );
 }
 
-/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). */
-function useReason(reasons: readonly string[] | undefined) {
+/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it. */
+export function useReason(reasons: readonly string[] | undefined, unasked = false) {
   const [chosen, setChosen] = useState('');
   const [typed, setTyped] = useState('');
   const reason = chosen === '' ? '' : chosen === OTHER ? typed.trim() : chosen;
@@ -245,6 +245,7 @@ function useReason(reasons: readonly string[] | undefined) {
       reasons={reasons}
       chosen={chosen}
       typed={typed}
+      unasked={unasked}
       onChosen={setChosen}
       onTyped={setTyped}
     />
@@ -264,20 +265,26 @@ function ReasonChoice({
   reasons,
   chosen,
   typed,
+  unasked,
   onChosen,
   onTyped,
 }: {
   reasons: readonly string[];
   chosen: string;
   typed: string;
+  unasked: boolean;
   onChosen: (value: string) => void;
   onTyped: (words: string) => void;
 }) {
   const { t } = useTranslation();
   return (
     <Stack gap="xs">
-      <Radio.Group label={t('orders.cancelWhy')} value={chosen} onChange={onChosen}>
-        <Stack gap="xs" mt="xs">
+      <Radio.Group
+        {...(unasked ? { 'aria-label': t('orders.cancelWhy') } : { label: t('orders.cancelWhy') })}
+        value={chosen}
+        onChange={onChosen}
+      >
+        <Stack gap="xs" mt={unasked ? undefined : 'xs'}>
           {reasons.map((reason) => (
             <ChoiceCard key={reason} value={reason} on={chosen === reason}>
               {reason}

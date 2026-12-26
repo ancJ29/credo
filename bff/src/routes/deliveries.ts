@@ -261,9 +261,10 @@ export function registerDeliveryRoutes(
       (lookup) => {
         const list = lookup(listOf('deliveries', id));
         if (own !== undefined && mustFind(list, id).record.driver.id !== own) throw forbidden();
-        const step = settled(list, id, body.version, (found) =>
-          cancelledRequest(found, body.reason),
-        );
+        const step = settled(list, id, body.version, (found) => ({
+          ...cancelledRequest(found, body.reason),
+          ...(own === undefined ? {} : { failed: true as const }),
+        }));
         return step.put ? [{ kind: 'request', id, button: 'cancel', next: step.put[0] }] : [];
       },
       stampOf(whoOf(request), now(), dateNow()),
