@@ -23,7 +23,11 @@ function CompanyCards({ client, doc }: ClientFormProps<Records>) {
   const { t } = useTranslation();
   return (
     <PageShell
-      title={t('operator.companyTitle', { name: client.name, code: client.code })}
+      // a word joiner after each hyphen: the code is never broken across two lines
+      title={t('operator.companyTitle', {
+        name: client.name,
+        code: client.code.replaceAll('-', '-\u2060'),
+      })}
       back={{ href: '/operator/clients', children: t('nav.clients') }}
       status="ready"
     >
