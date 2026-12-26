@@ -1,13 +1,10 @@
 import type { FlowColour, FlowIcon } from '@credo/shared';
 import { Title } from '@mantine/core';
-import { IconChevronRight } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { BackLink } from '../components/atoms/BackLink';
-import { PersonName } from '../components/atoms/PersonName';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { TitleRow, Unbroken } from '../components/molecules/TitleRow';
 import { WIDE_QUERY } from '../design-system/tokens';
-import { useIconSizes } from '../iconSizes';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import classes from './OrderHead.module.css';
@@ -26,10 +23,10 @@ const lettersOf = (words: string) =>
     .join('');
 
 /**
- * An order's head, at every width: its number (large, bold, tabular) with the "⋯" menu beside it, under it the status's badge and the day and total, the
- * customer's card (the initials, the name bold in the link colour and a link where the reader may open the customer, the phone and place, a chevron), then the buttons.
+ * An order's head, at every width: its number (large, bold, tabular) with the "⋯" menu beside it, under it the status's badge and the day and total, then the
+ * buttons. The customer is the information tab's, on the card a delivery note has (`OrderCustomer`).
  * On a phone and a tablet that is one column (a tablet keeps the phone's order, its width held by the page); on a computer the number, the badge and the line are on the left and the
- * buttons on the right, on one line, the card under them. There is no step bar and no way back drawn in it on a phone (the dock's); a tablet and a computer
+ * buttons on the right, on one line. There is no step bar and no way back drawn in it on a phone (the dock's); a tablet and a computer
  * keep their link back above it, and a phone editing a draft keeps its title row (the way back and "Cancel"), since the dock is not drawn then.
  */
 export function OrderHead({
@@ -41,7 +38,6 @@ export function OrderHead({
   statusIcon,
   facts,
   menu,
-  customer,
   back,
   stopEdit,
   tags,
@@ -58,7 +54,6 @@ export function OrderHead({
   facts: string;
   /** The "⋯" menu. */
   menu: ReactNode;
-  customer: { name: string; to?: string | undefined; reach: string };
   back: { href: string; children: string; parent: string };
   /** A phone editing a draft: the "Cancel" that ends it, in the title row. */
   stopEdit?: ReactNode;
@@ -66,7 +61,6 @@ export function OrderHead({
   buttons: ReactNode;
 }) {
   const phone = usePhone();
-  const icons = useIconSizes();
   const wide = useMatches(null, WIDE_QUERY);
   const left = (
     <div className={classes.left}>
@@ -86,22 +80,6 @@ export function OrderHead({
         {tags}
         <span>{facts}</span>
       </div>
-    </div>
-  );
-  const card = (
-    <div className={classes.card}>
-      <span className={classes.initials} aria-hidden>
-        {initialsOf(customer.name)}
-      </span>
-      <div className={classes.who}>
-        <span className={classes.name}>
-          <PersonName name={customer.name} to={customer.to} />
-        </span>
-        {customer.reach !== '' && <span className={classes.reach}>{customer.reach}</span>}
-      </div>
-      {customer.to !== undefined && (
-        <IconChevronRight className={classes.chevron} size={icons.button} aria-hidden />
-      )}
     </div>
   );
   const way =
@@ -125,12 +103,10 @@ export function OrderHead({
               {menu}
             </div>
           </div>
-          {card}
         </>
       ) : (
         <>
           {left}
-          {card}
           <div className={classes.buttons}>{buttons}</div>
         </>
       )}

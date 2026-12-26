@@ -1,4 +1,4 @@
-import { isWalkIn, type Order } from '@credo/shared';
+import { type Order } from '@credo/shared';
 import { DEMO_ORDERS } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -66,20 +66,10 @@ describe('the customer an order’s page draws', () => {
       shrink,
     };
   };
-  if (isWalkIn(cancelled.customer)) throw new Error('a walk-in buyer');
-  const { code } = cancelled.customer;
   const name = new RegExp(cancelled.customer.name);
 
-  it('draws every line of the customer plain, or as labelled rows with the code under the name', async () => {
-    const whole = draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries />, 'vi');
+  it('draws the order’s customer on their card, by name', async () => {
+    draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries />, 'vi');
     expect(await screen.findByText(name)).toBeTruthy();
-    expect(screen.queryByText(vi.orders.customer)).toBeNull();
-    whole.unmount();
-
-    draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries labelled />, 'vi');
-    // the label stands over the name, and the code stays with it
-    expect(await screen.findByText(vi.orders.customer)).toBeTruthy();
-    expect(screen.getByText(name)).toBeTruthy();
-    expect(screen.getByText(new RegExp(code))).toBeTruthy();
   });
 });

@@ -6,6 +6,7 @@ import {
   type FlowIcon,
   type Language,
   type OrderAction,
+  isWalkIn,
   type OrderCustomer,
   type OrderHistoryReply,
   phoneShown,
@@ -22,6 +23,7 @@ import { BackLink } from '../components/atoms/BackLink';
 import { IconAction } from '../components/atoms/IconAction';
 import { DetailField } from '../components/molecules/DetailField';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { Tag } from '../components/atoms/Tag';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { CustomerBox } from '../components/atoms/CustomerBox';
 import { LineRows, type LineRow } from '../components/atoms/LineRows';
@@ -129,12 +131,18 @@ export function CustomerCard({
   customer: OrderCustomer;
   acts: ReactNode;
 }) {
+  const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
   return (
     <CustomerBox
       letters={initialsOf(customer.name)}
-      name={<PersonName name={customer.name} to={customerPathFor(page.user, customer)} />}
+      name={
+        <Group gap="xs">
+          <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />
+          {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
+        </Group>
+      }
       lines={[address, phone === '' ? '' : phoneShown(phone)].filter((part) => part !== '')}
       acts={acts}
     />

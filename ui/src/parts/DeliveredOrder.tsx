@@ -1,4 +1,4 @@
-import { type DeliveredPart, type Language, type Order } from '@credo/shared';
+import { type DeliveredPart, isWalkIn, type Language, type Order } from '@credo/shared';
 import { numberOf } from '../number';
 import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
@@ -7,89 +7,66 @@ import { MenuRow } from '../components/atoms/MenuRow';
 import { dayOf, minuteOf, shownDay } from '../day';
 import type { PageProps } from '../page';
 import { textIn } from '../listSheet';
-import { customerCodeNow, useCodesNow } from '../codeNow';
 import { useDelivery } from '../sees';
-import { ContactBlock } from './CustomerContact';
+import { CallAndMap } from './CallAndMap';
+import { FilledCustomer } from './CustomerContact';
 import { deliveryPath } from './DayDeliveries';
-import { CustomerBlock } from './OrderParts';
+import { CustomerCard } from './DeliveryNote';
 import { ProofPhotos } from './ProofPhotos';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
-import { customerPathFor, staffPathFor } from './personPaths';
+import { staffPathFor } from './personPaths';
 
 /**
- * The customer of an order as its page draws them. A confirmed order's copy has its empty phone and address
- * filled on the screen from the customer's list (for whoever may see and change customers); a delivered one
- * draws the delivery's copy, which the press "Mark as delivered" fixed, for whoever may see deliveries; any
- * other the copy the order kept.
+ * The customer of an order as its page draws them, on the card a delivery note has: the name, the whole address and the phone,
+ * then the call (a phone alone) and the map. A confirmed order's copy has its empty phone and address filled on the screen from
+ * the customer's list (for whoever may see and change customers); a delivered one draws the delivery's copy, which the press
+ * "Mark as delivered" fixed, for whoever may see deliveries; any other the copy the order kept.
  */
 export function OrderCustomer({
   page,
   order,
   seesDeliveries,
-  labelled = false,
-  headed = false,
 }: {
   page: PageProps;
   order: Order;
   seesDeliveries: boolean;
-  /** The customer, the phone and the address as labelled rows (the order's information tab). Left out, the plain block. */
-  labelled?: boolean;
-  /** With `labelled`: the page's head draws the order's customer (name, phone and address), so the rows hold only what it lacks. */
-  headed?: boolean;
 }) {
-  const said = headed
-    ? {
-        phone: textIn(order.customer.extra['phone']),
-        address: textIn(order.customer.extra['address']),
-      }
-    : undefined;
+  const card = (customer: Order['customer']) => (
+    <OrderCustomerCard page={page} customer={customer} />
+  );
   if (order.state === 'confirmed') {
-    return <ContactBlock page={page} customer={order.customer} labelled={labelled} headed={said} />;
+    return (
+      <FilledCustomer page={page} customer={order.customer}>
+        {card}
+      </FilledCustomer>
+    );
   }
   if (order.state === 'fulfilled' && order.request && seesDeliveries) {
-    return <DeliveredCustomer page={page} order={order} labelled={labelled} headed={said} />;
+    return <DeliveredCustomer page={page} order={order} />;
   }
-  return <KeptCustomer page={page} customer={order.customer} labelled={labelled} headed={said} />;
+  return card(order.customer);
 }
 
-/** A customer as the document kept them, their code as it is today. */
-function KeptCustomer({
-  page,
-  customer,
-  labelled,
-  headed,
-}: {
-  page: PageProps;
-  customer: Order['customer'];
-  labelled: boolean;
-  headed: { phone: string; address: string } | undefined;
-}) {
-  const codes = useCodesNow(page, ['customers']);
+function OrderCustomerCard({ page, customer }: { page: PageProps; customer: Order['customer'] }) {
+  // a buyer at the counter who left neither is said in one line, with nothing missing
+  const reached = [customer.extra['phone'], customer.extra['address']].some(
+    (one) => textIn(one) !== '',
+  );
   return (
-    <CustomerBlock
+    <CustomerCard
+      page={page}
       customer={customer}
-      code={customerCodeNow(codes, customer)}
-      to={customerPathFor(page.user, customer)}
-      labelled={labelled}
-      headed={headed}
+      acts={
+        isWalkIn(customer) && !reached ? null : <CallAndMap customer={customer} callOnPhoneAlone />
+      }
     />
   );
 }
 
-function DeliveredCustomer({
-  page,
-  order,
-  labelled,
-  headed,
-}: {
-  page: PageProps;
-  order: Order;
-  labelled: boolean;
-  headed: { phone: string; address: string } | undefined;
-}) {
+function DeliveredCustomer({ page, order }: { page: PageProps; order: Order }) {
   const { doc } = useDelivery(page, order.request!);
   const { customer } = doc?.record.state === 'delivered' ? doc.record : order;
-  return <KeptCustomer page={page} customer={customer} labelled={labelled} headed={headed} />;
+  return <OrderCustomerCard page={page} customer={customer} />;
 }
 
 /**

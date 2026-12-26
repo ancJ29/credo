@@ -4,7 +4,6 @@ import {
   dayCopy,
   madeOn,
   orderDayOf,
-  phoneShown,
   type EmployeeDoc,
   type Language,
   orderOpen,
@@ -12,21 +11,20 @@ import {
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
 import { Box, Text } from '@mantine/core';
-import { IconCopy, IconPencil, IconPhone } from '@tabler/icons-react';
+import { IconCopy, IconPencil } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { type SendChoice } from './OrderSend';
 import { AddPersonDialog } from './AddPersonDialog';
 import { Editor } from './OrderForm';
-import { orderCallHref, OrderStatusRow, useReopenAct } from './OrderSteps';
+import { OrderStatusRow, useReopenAct } from './OrderSteps';
 import { useBackAct } from './StatusMoves';
-import { customerPathFor, deliveryPathFor } from './personPaths';
+import { deliveryPathFor } from './personPaths';
 import { putDoc, putOrder } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
-import { textIn } from '../listSheet';
 import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
@@ -151,7 +149,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     : [];
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
   const mayMoveDay = editor && !!copy.live;
-  const call = doc ? orderCallHref(doc) : undefined;
   const reopen = useReopenAct(page, doc);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
   // the step before is a menu act too, pressed at once
@@ -188,16 +185,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       : []),
     ...reopenActs,
   ];
-  // The call is a phone's act alone.
-  const callActs = call
-    ? [
-        {
-          label: t('staff.call'),
-          icon: <IconPhone size={ICON_SIZES.button} />,
-          onClick: () => window.location.assign(call),
-        },
-      ]
-    : [];
   const edit: EditAct | undefined = drafting
     ? {
         editing,
@@ -208,7 +195,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       }
     : undefined;
 
-  // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft first, and the call last.
+  // The "⋯" menu: the copy, the correction and the move back to draft at every width; a phone adds the edit of a draft first.
   const menuActs = phone
     ? [
         ...(edit && !edit.editing
@@ -224,7 +211,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
           ? [{ label: urgent.act.word, icon: urgent.act.icon, onClick: urgent.act.onPress }]
           : []),
         ...orderActs,
-        ...callActs,
       ]
     : orderActs;
 
@@ -311,16 +297,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     <ActionMenu label={t('person.moreActs')} acts={menuActs} />
                   ) : undefined
                 }
-                customer={{
-                  name: doc.record.customer.name,
-                  to: customerPathFor(page.user, doc.record.customer),
-                  reach: [
-                    phoneShown(textIn(doc.record.customer.extra['phone'])),
-                    textIn(doc.record.customer.extra['address']),
-                  ]
-                    .filter((one) => one !== '')
-                    .join(' · '),
-                }}
                 back={{
                   href: '/orders',
                   children: t('orders.back'),

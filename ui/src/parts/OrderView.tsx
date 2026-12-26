@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { shownDay } from '../day';
 import { useMoney } from '../number';
 import {
-  CustomerFrame,
   LinesTable,
   hasParts,
   noRequestOf,
@@ -28,6 +27,7 @@ import { RecordSections, SectionCard } from '../components/organisms/SectionCard
 import { DetailField } from '../components/molecules/DetailField';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { usePhone } from '../usePhone';
+import { WIDTHS } from '../design-system/tokens';
 import { seesPrices } from '../sees';
 import { type CodesNow, useCodesNow } from '../codeNow';
 import classes from './OrderView.module.css';
@@ -101,7 +101,7 @@ function DraftGoodsRow({
   );
 }
 
-/** An order read, under the page's head and buttons, in tabs (the person page's part): the information first and open (the day, the customer's details, the delivery request, the note), then the products, then the history. The selected tab is the page's. */
+/** An order read, under the page's head and buttons, in tabs (the person page's part): the information first and open (the customer's card, the days, the delivery request, the payments, the note), then the products, then the history. The selected tab is the page's. */
 export function OrderView({
   doc,
   page,
@@ -150,22 +150,6 @@ export function OrderView({
     outside === undefined &&
     (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
-  // On a phone the customer's block is a closed fold, drawn only where the block holds something.
-  const customer = (
-    <CustomerFrame.Provider
-      value={
-        phone
-          ? (block, line) => (
-              <SectionCard fold plain title={t('orders.customer')} line={line}>
-                {block}
-              </SectionCard>
-            )
-          : null
-      }
-    >
-      <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} labelled headed />
-    </CustomerFrame.Provider>
-  );
   // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. A cancelled order keeps its block where it has a reason to say.
   const noteBlock =
     (order.state !== 'draft' && order.state !== 'cancelled') ||
@@ -236,11 +220,7 @@ export function OrderView({
       productTo={productTo}
     />
   );
-  // The folds' grey lines (on a phone): the days, and who delivers and for which day.
-  const daysLine = [
-    shownDay(orderDayOf(order), language),
-    ...(dayAsked ? [`${t('orders.deliverOn')}: ${planned}`] : []),
-  ].join(' · ');
+  // The delivery's grey line, folded on a phone: who delivers and for which day.
   const sentLine = outside
     ? outside.how === 'counter'
       ? t('orders.outsideCounter')
@@ -257,20 +237,20 @@ export function OrderView({
   const info = (
     <RecordSections editing={false}>
       <Stack gap={phone ? 0 : 'md'}>
-        {/* The block may draw nothing: its room then goes with it (the rule in the stylesheet). */}
-        <Box className={classes.customer}>{customer}</Box>
-        <SectionCard fold plain title={t('orders.daysTitle')} line={daysLine}>
-          <Stack gap="xs">
+        <Box maw={phone ? undefined : WIDTHS.column} mb={phone ? 'md' : undefined}>
+          <OrderCustomer page={viewer} order={order} seesDeliveries={mayOpenRequest} />
+        </Box>
+        {/* The day it was placed is the head's; it is said again only beside the day it is to be delivered. */}
+        {dayAsked && (
+          <div className={classes.days}>
             <DetailField label={t('orders.day')} value={shownDay(orderDayOf(order), language)} />
-            {dayAsked && (
-              <DetailField
-                label={t('orders.deliverOn')}
-                value={planned}
-                act={onMoveDay && { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true }}
-              />
-            )}
-          </Stack>
-        </SectionCard>
+            <DetailField
+              label={t('orders.deliverOn')}
+              value={planned}
+              act={onMoveDay && { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true }}
+            />
+          </div>
+        )}
         {noteBlock && (
           <SectionCard
             fold

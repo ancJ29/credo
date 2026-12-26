@@ -2,31 +2,24 @@ import {
   CANCEL_REASON_MAX,
   type DeliveryRequest,
   reasonsOf,
-  isWalkIn,
   mapUrlIsValid,
   type Order,
   type OrderDoc,
   type OrderLine,
-  phoneShown,
   type Product,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
-import { Radio, Stack, Text, TextInput } from '@mantine/core';
-import { MapLink } from '../components/atoms/MapLink';
+import { Radio, Stack, TextInput } from '@mantine/core';
 import { IconCircleX } from '@tabler/icons-react';
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ICON_SIZES, TYPE } from '../design-system/tokens';
-import { Tag } from '../components/atoms/Tag';
+import { ICON_SIZES } from '../design-system/tokens';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
-import { PhoneText } from '../components/molecules/PhoneText';
-import { DetailField } from '../components/molecules/DetailField';
 import { deliveredOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
 import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
 import { Dialog } from '../components/organisms/Dialog';
 import { textIn } from '../listSheet';
-import { PersonName } from '../components/atoms/PersonName';
 import type { CodesNow } from '../codeNow';
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
@@ -45,75 +38,6 @@ export const mapTarget = (url: string, address: string) =>
     : address.trim() === ''
       ? ''
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
-
-/** A frame round the labelled block where it holds anything, given the customer's phone and address as one line:
- * a phone's information tab folds the block in it. The block then carries no label of its own, the frame's title being
- * it. */
-export const CustomerFrame = createContext<((block: ReactNode, line: string) => ReactNode) | null>(
-  null,
-);
-
-/** A customer as an order kept them: name and code, phone and address when there are any. The name is as written; `code` is the customer's code today where the page has it, else the one kept. */
-export function CustomerBlock({
-  customer,
-  code = isWalkIn(customer) ? '' : customer.code,
-  to,
-  labelled = false,
-  headed,
-}: {
-  customer: DeliveryRequest['customer'];
-  code?: string;
-  /** The customer's page, where whoever reads may open it: the name is its link. */
-  to?: string | undefined;
-  /** Each of the customer, the phone and the address a labelled row (`DetailField`), all drawn, as an order's information lists them. */
-  labelled?: boolean;
-  /** With `labelled`: what the page's head already says of this customer (their name, phone and address as the head draws them). Given, the name and any phone or address the head says again are left out, and the row of the customer holds only what the head lacks (their code, or the walk-in mark). Where the block would then say the code alone, nothing is drawn. */
-  headed?: { phone: string; address: string };
-}) {
-  const { t } = useTranslation();
-  const frame = useContext(CustomerFrame);
-  const phone = textIn(customer.extra['phone']);
-  const address = textIn(customer.extra['address']);
-  const mapUrl = address === '' ? '' : mapUrlOf({ customer });
-  if (labelled) {
-    const walkIn = isWalkIn(customer);
-    const phoneRow = phone !== '' && phone !== headed?.phone;
-    const addressRow = address !== '' && address !== headed?.address;
-    // The head names the customer and opens them: a block of their code alone says nothing more.
-    if (headed !== undefined && !walkIn && !phoneRow && !addressRow && mapUrl === '') return null;
-    const who = (
-      <Stack gap={2}>
-        {headed === undefined && <PersonName name={customer.name} to={to} />}
-        {walkIn ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
-      </Stack>
-    );
-    const block = (
-      <Stack gap="xs">
-        {(headed === undefined || walkIn || code !== '') &&
-          (frame === null ? <DetailField label={t('orders.customer')}>{who}</DetailField> : who)}
-        {phoneRow && (
-          <DetailField label={t('lists.columns.phone')}>
-            <PhoneText phone={phone} />
-          </DetailField>
-        )}
-        {addressRow && <DetailField label={t('lists.columns.address')} value={address} />}
-        {mapUrl !== '' && <MapLink url={mapUrl} />}
-      </Stack>
-    );
-    if (frame === null) return block;
-    const line = [phone === '' ? '' : phoneShown(phone), address].filter((one) => one !== '');
-    return frame(block, line.join(' · '));
-  }
-  return (
-    <Stack gap={2}>
-      <PersonName name={customer.name} to={to} />
-      {isWalkIn(customer) ? <Tag>{t('orders.walkIn')}</Tag> : <Text {...TYPE.caption}>{code}</Text>}
-      {phone !== '' && <PhoneText phone={phone} />}
-      {address !== '' && <Text size="sm">{t('orders.address', { address })}</Text>}
-      {mapUrl !== '' && <MapLink url={mapUrl} />}
-    </Stack>
-  );
-}
 
 /** The five headings of a record's goods, in the language drawn. */
 export function useLineHeadings() {

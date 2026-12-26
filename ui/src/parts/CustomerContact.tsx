@@ -35,9 +35,6 @@ import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { usePhone } from '../usePhone';
-import { customerCodeNow, useCodesNow } from '../codeNow';
-import { CustomerBlock } from './OrderParts';
-import { customerPathFor } from './personPaths';
 
 type Place = 'phone' | 'address';
 const PLACES: readonly Place[] = ['phone', 'address'];
@@ -191,67 +188,6 @@ function CustomerContact({
         )}
       </Stack>
     </Dialog>
-  );
-}
-
-/**
- * The customer of a delivery or an order as it is read: the copy it kept (its code as it is today), its empty phone and address
- * filled on the screen from the customer's record as the list holds it now (a place the copy holds is never changed).
- * For one without the right to see and change customers it is the copy alone, the code too where they may not even see the list, and no call is made for it.
- */
-export function ContactBlock({
-  page,
-  customer,
-  labelled,
-  headed,
-}: {
-  page: PageProps;
-  customer: OrderCustomer;
-  /** The block as labelled rows (see `CustomerBlock`'s `labelled`). */
-  labelled?: boolean;
-  /** What the page's head already says (see `CustomerBlock`'s `headed`). */
-  headed?: { phone: string; address: string } | undefined;
-}) {
-  const code = customerCodeNow(useCodesNow(page, ['customers']), customer);
-  if (!mayFill(page.user)) {
-    return (
-      <CustomerBlock
-        customer={customer}
-        code={code}
-        to={customerPathFor(page.user, customer)}
-        labelled={labelled}
-        headed={headed}
-      />
-    );
-  }
-  return (
-    <FilledBlock page={page} customer={customer} code={code} labelled={labelled} headed={headed} />
-  );
-}
-
-function FilledBlock({
-  page,
-  customer,
-  code,
-  labelled,
-  headed,
-}: {
-  page: PageProps;
-  customer: OrderCustomer;
-  code: string;
-  labelled?: boolean | undefined;
-  headed?: { phone: string; address: string } | undefined;
-}) {
-  const copy = useCopy('customers', page, { every: true });
-  const doc = copy.data?.records.find(({ record }) => record.id === customerIdOf(customer)) ?? null;
-  return (
-    <CustomerBlock
-      customer={filledFrom(customer, doc?.record)}
-      code={code}
-      to={customerPathFor(page.user, customer)}
-      labelled={labelled}
-      headed={headed}
-    />
   );
 }
 
