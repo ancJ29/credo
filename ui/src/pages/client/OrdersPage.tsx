@@ -330,7 +330,9 @@ export function OrdersPage(page: PageProps) {
       ) : (
         <PageHeader
           title={t('nav.orders')}
+          // With no order at all the empty state carries the add: one filled button a page.
           actions={
+            !nobody &&
             can(page.user, 'orders.canCreate') && (
               <ActionButton meaning="main" to="/orders/new">
                 {t('orders.new')}

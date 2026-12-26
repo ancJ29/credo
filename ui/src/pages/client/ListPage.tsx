@@ -256,7 +256,8 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
                 {t('lists.import')}
               </ActionButton>
             )}
-            {mayAdd && (
+            {/* With no record at all the empty state carries the add: one filled button a page. */}
+            {mayAdd && !nobody && (
               <ActionButton meaning="main" to={addAt}>
                 {t(`lists.${kind}.newButton`)}
               </ActionButton>

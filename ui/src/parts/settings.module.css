@@ -45,7 +45,7 @@
   .preview {
     position: sticky;
     /* under the app's fixed header, not behind it */
-    top: calc(var(--app-shell-header-height, 56px) + var(--mantine-spacing-md));
+    top: calc(var(--app-shell-header-height, var(--credo-px-56)) + var(--mantine-spacing-md));
   }
 }
 
