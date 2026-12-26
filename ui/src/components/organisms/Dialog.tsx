@@ -189,11 +189,16 @@ export function Dialog({
             foot[foot.length - 1],
           )
         ) : phone ? (
-          <Stack gap="xs" className={asSheet ? undefined : classes.foot}>
+          <Stack
+            gap="xs"
+            className={asSheet ? `${classes.pinned} ${classes.sheetFoot}` : classes.foot}
+          >
             {foot.reverse()}
           </Stack>
         ) : (
-          <ActionRow>{foot}</ActionRow>
+          <div className={classes.pinned}>
+            <ActionRow>{foot}</ActionRow>
+          </div>
         )}
       </Stack>
     </form>
