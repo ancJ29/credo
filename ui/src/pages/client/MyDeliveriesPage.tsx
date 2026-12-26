@@ -80,6 +80,7 @@ export function MyDeliveriesPage(page: PageProps) {
   const words = useStatusWords(page);
   const stateWord = useStateWord();
   const quick = useDeliveryQuick(all, codes, {
+    user: page.user,
     own: true,
     prices: seesPrices(page.user),
     word: (request) => words.of('request', request),

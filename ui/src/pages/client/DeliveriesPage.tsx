@@ -129,6 +129,7 @@ export function DeliveriesPage(page: PageProps) {
   const colourOf = (request: DeliveryRequest) => words.colourOf('request', request);
   const iconOf = (request: DeliveryRequest) => words.iconOf('request', request);
   const quick = useDeliveryQuick(rows, codes, {
+    user: page.user,
     word: wordOf,
     colour: colourOf,
     icon: iconOf,

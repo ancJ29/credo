@@ -53,7 +53,10 @@ export function useDeliveryQuick(
     icon,
     prices = true,
     collects = true,
+    user,
   }: {
+    /** Who reads: the view's names are links for whoever may open them. */
+    user?: PageProps['user'];
     own?: boolean;
     /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
     prices?: boolean;
@@ -67,6 +70,7 @@ export function useDeliveryQuick(
   const { shown, open, close } = useQuick(requests, ({ id }) => id);
   const sheet = shown && (
     <DeliverySheet
+      user={user}
       own={own}
       codes={codes}
       prices={prices}

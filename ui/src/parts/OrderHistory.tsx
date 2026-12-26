@@ -16,6 +16,9 @@ import { shownDay } from '../day';
 import { type PageProps, useLoad } from '../page';
 import { isState, useStateWord, useStatusWords } from '../flow';
 import { Named, useStamp } from './PersonHistory';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { staffPathFor } from './personPaths';
+import { usePhone } from '../usePhone';
 
 /** What each act reads as where it names no driver: the words the person's history already has. */
 const WORD = {
@@ -64,6 +67,20 @@ function useLines(page: PageProps) {
   const stamp = useStamp(page.today());
   const words = useStatusWords(page);
   const stateWord = useStateWord();
+  /** The page of a person a line names by their id, for whoever may open staff; none for a line that kept no id. */
+  const personTo = (id: string | undefined) =>
+    id === undefined ? undefined : staffPathFor(page.user, id);
+  // On a phone the driver given stays words, as `Named` draws who did it.
+  const phone = usePhone();
+  /** A line that names the driver given: their name a link where the reader may open them. */
+  const given = (act: OrderAct, key: 'history.order.given' | 'history.order.givenAgain') => (
+    <NamedIn
+      quiet
+      sentence={t(key, { name: NAME_MARK })}
+      name={act.to!}
+      to={phone ? undefined : personTo(act.toId)}
+    />
+  );
   /** A status's word: the company's, else the state's own. A status that is neither is a step the company has
    * since taken off, whose name the log does not hold: it is said in words, never by its key. */
   const said = (kind: 'order' | 'request', key: string) =>
@@ -103,14 +120,14 @@ function useLines(page: PageProps) {
                 word: said(act.action === 'order.status' ? 'order' : 'request', act.status),
               })
             : act.to !== undefined && act.action === 'order.confirm'
-              ? t('history.order.given', { name: act.to })
+              ? given(act, 'history.order.given')
               : act.to !== undefined && act.action === 'order.send'
                 ? // the lines come newest first: "again" only where an older one gave the order to somebody
-                  t(
+                  given(
+                    act,
                     acts.slice(at + 1).some((older) => older.to !== undefined)
                       ? 'history.order.givenAgain'
                       : 'history.order.given',
-                    { name: act.to },
                   )
                 : act.action === 'order.confirm' && act.to === undefined
                   ? // confirmed with nobody given: the step it reached, in the company's word
@@ -146,10 +163,27 @@ function useLines(page: PageProps) {
           id: act.id,
           kind: KIND(act.action),
           // a cancel's line ends with the reason given
-          title: paid ?? (act.reason === undefined ? title : `${title}: ${act.reason}`),
+          title:
+            paid ??
+            (act.reason === undefined ? (
+              title
+            ) : typeof title === 'string' ? (
+              `${title}: ${act.reason}`
+            ) : (
+              <>
+                {title}
+                {`: ${act.reason}`}
+              </>
+            )),
           at: time,
           day,
-          object: <Named word={t('history.byWho')} name={act.by ?? t('history.owner')} />,
+          object: (
+            <Named
+              word={t('history.byWho')}
+              name={act.by ?? t('history.owner')}
+              to={personTo(act.byId)}
+            />
+          ),
         },
       ];
     });

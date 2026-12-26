@@ -2907,7 +2907,7 @@ export const ENTRIES: Entry[] = [
     description:
       'A box that says where a record stands, in the tint of a status colour: its icon, its title in bold and a line under it; text and edge are that colour’s. A news that must be read is announced as an alert.',
     props:
-      'stepColour: FlowColour · icon: ReactNode · title: string · line?: string | undefined · alert?: boolean · state?: string',
+      'stepColour: FlowColour · icon: ReactNode · title: string · line?: ReactNode · alert?: boolean · state?: string',
     useWhen: ['A page says in a box where a record stands, in the colour of its status.'],
     dontUseWhen: [
       'The result of an act or a problem in a form: that is FormMessage’s.',

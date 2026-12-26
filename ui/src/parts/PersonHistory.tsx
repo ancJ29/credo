@@ -105,6 +105,8 @@ type Row = {
   action: OwnAction;
   changed?: PersonLine['changed'];
   by?: string;
+  /** The id of the person `by` names, where the log names one. */
+  byId?: string | undefined;
   target?: string;
   ref?: Ref;
 };
@@ -149,7 +151,11 @@ export function useRows(today: string) {
           to,
           object:
             row.by !== undefined ? (
-              <Named word={t('history.byWho')} name={row.by} />
+              <Named
+                word={t('history.byWho')}
+                name={row.by}
+                to={links.person && row.byId !== undefined ? `/staff/${row.byId}` : undefined}
+              />
             ) : name !== null ? (
               <Named
                 word={t('history.for')}
@@ -248,7 +254,10 @@ export function HistoryView({
   const bounds = { to: boundOf(to), by: boundOf(by) };
   const bound = Math.max(bounds.to, bounds.by);
   const rows = new Map<string, Row>();
-  for (const line of to.lines) rows.set(line.id, line);
+  // Who did an act to this person is a link, but never to the page it is read on.
+  for (const line of to.lines) {
+    rows.set(line.id, line.byId === id ? { ...line, byId: undefined } : line);
+  }
   for (const line of by.lines) {
     const held = rows.get(line.id);
     if (held === undefined) rows.set(line.id, line);
