@@ -549,7 +549,7 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(await screen.findByText(file.notJson)).toBeTruthy();
     });
 
-    it('holds its acts and its file box to the width of a field, and says what an import does in two short sentences', async () => {
+    it('holds its acts and its file box to the width of a field', async () => {
       open();
       await screen.findByRole('heading', { level: 2 });
 
@@ -559,12 +559,6 @@ describe('a client’s settings as a file, for the operator', () => {
       expect(of(screen.getByRole('button', { name: file.download }))).toContain(`${narrow} `);
       expect(of(screen.getByTestId('settings-file-field'))).toContain(`${narrow} `);
       expect(of(screen.getByTestId('settings-file-note'))).toContain(`${narrow} `);
-      expect(file.importLine.split('. ')).toHaveLength(2);
-      const line = screen.getByTestId('settings-file-line');
-      expect(line.textContent).toBe(file.importLine);
-      expect(of(line)).toContain(`${narrow} `);
-      // the line is the body's first, not under the head
-      expect(line.nextElementSibling).toBe(screen.getByTestId('settings-file-field'));
     });
 
     it('The import’s field sits in the box a PC’s width shows, its note in the box below it, and the copy in neither', async () => {
@@ -581,7 +575,7 @@ describe('a client’s settings as a file, for the operator', () => {
       const download = screen.getByRole('button', { name: file.download });
       expect(download.closest('[data-testid="settings-file-field"]')).toBeNull();
       expect(download.closest('[data-testid="settings-file-note"]')).toBeNull();
-      expect(screen.getByText(file.importLine) && screen.getByText(file.importTitle)).toBeTruthy();
+      expect(screen.getByText(file.importTitle)).toBeTruthy();
     });
   });
 

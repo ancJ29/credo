@@ -358,7 +358,6 @@ export function FirstSetupForm({
   );
   const status = (
     <>
-      {locked && <FormMessage kind="info">{t('firstSetup.creating')}</FormMessage>}
       {outcome === 'failed' && (
         <FormMessage kind="error" title={t('firstSetup.failed')}>
           {t('firstSetup.failedBody')}

@@ -320,7 +320,6 @@ export function useStepEditor({
           t('flow.reset.words'),
           ...(line.steps.length > 0 ? [t('flow.reset.steps')] : []),
           ...(line.stock ? [t('flow.reset.stock')] : []),
-          t('flow.reset.lists'),
         ]}
         busy={write.busy}
         problem={problem}
