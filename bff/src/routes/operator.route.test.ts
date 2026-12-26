@@ -544,6 +544,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /confirm (POST)',
         '│       ├── /correct (PUT)',
         '│       ├── /cancel (POST)',
+        '│       ├── /carrier (POST)',
         '│       ├── /send (POST)',
         '│       ├── /seen (POST)',
         '│       ├── /status (POST)',
