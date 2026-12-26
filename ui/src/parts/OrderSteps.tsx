@@ -438,6 +438,12 @@ export function OrderStatusRow({
           text={t(order.request ? 'orders.reopenSentText' : 'orders.reopenText', {
             number: order.request?.number,
           })}
+          // the server drops the carrier and its code with the way back to draft
+          more={
+            order.outside?.how === 'carrier'
+              ? t('orders.reopenCarrierText', { carrier: order.outside.carrier })
+              : undefined
+          }
           confirm={reopenWord}
           keep={t('orders.keepAsIs')}
           busy={steps.reopening.busy}

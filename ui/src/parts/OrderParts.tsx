@@ -351,6 +351,7 @@ export function CancelAsk({
   asking,
   title,
   text,
+  more,
   confirm,
   busy,
   reasons,
@@ -362,6 +363,8 @@ export function CancelAsk({
   asking: boolean;
   title: string;
   text: string;
+  /** A second line of what the act will do. */
+  more?: string | undefined;
   confirm: string;
   busy: boolean;
   reasons?: readonly string[];
@@ -390,7 +393,7 @@ export function CancelAsk({
       confirm={{
         tone: calm ? 'warning' : 'danger',
         icon: <IconCircleX size={ICON_SIZES.mark} />,
-        lines: [text],
+        lines: more === undefined ? [text] : [text, more],
       }}
       acts={{
         main: {

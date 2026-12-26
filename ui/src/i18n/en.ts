@@ -1805,6 +1805,7 @@ export const en = {
     cancelOrderConfirm: 'Yes, cancel order {{number}}',
     keep: 'Keep order',
     reopenText: 'The order goes back to draft, to change and give again.',
+    reopenCarrierText: 'The record of sending with {{carrier}} is removed.',
     tabInfo: 'Information',
     reopenSentText: 'The waiting delivery {{number}} is cancelled.',
     keepAsIs: 'Keep it as it is',
