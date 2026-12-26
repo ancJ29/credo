@@ -6,13 +6,23 @@ import {
   fieldKeyIsValid,
   FIELD_KINDS,
 } from '@credo/shared';
-import { Box, Input, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
-import { useEffect, useRef } from 'react';
+import {
+  Box,
+  Divider,
+  Group,
+  Input,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+} from '@mantine/core';
+import { Fragment, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { OpenableRow } from '../components/molecules/OpenableRow';
 import { RowList } from '../components/organisms/RowList';
-import { ROLES, SPACING, WEIGHTS } from '../design-system/tokens';
+import { WEIGHTS } from '../design-system/tokens';
 import { DeleteButton } from './DeleteButton';
 import { optionValueFor } from '../optionValue';
 
@@ -223,7 +233,7 @@ function OwnFieldInputs({
             {t('setup.ownOptions')}
           </Text>
           {refused && faults.options && <Input.Error>{t('setup.ownOptionNone')}</Input.Error>}
-          {field.options.map((option) => {
+          {field.options.map((option, at) => {
             const changeOption = (next: Partial<OptionDraft>) =>
               changeField({
                 options: field.options.map((other) =>
@@ -231,47 +241,45 @@ function OwnFieldInputs({
                 ),
               });
             return (
-              <Stack
-                key={option.key}
-                gap="xs"
-                p={SPACING.sm}
-                role="group"
-                aria-label={`${t('setup.ownOption')}: ${option.vi || option.value}`}
-                style={{
-                  border: `1px solid ${ROLES.border}`,
-                  borderRadius: 'var(--mantine-radius-md)',
-                }}
-              >
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-                  <TextInput
-                    label={t('setup.ownOptionVi')}
-                    value={option.vi}
-                    error={
-                      optionTwice(field, option) ? t('setup.ownOptionTwice') : nameless(option.vi)
+              <Fragment key={option.key}>
+                {at > 0 && <Divider />}
+                <Group
+                  gap="xs"
+                  wrap="nowrap"
+                  role="group"
+                  aria-label={`${t('setup.ownOption')}: ${option.vi || option.value}`}
+                >
+                  <SimpleGrid cols={2} spacing="xs" style={{ flex: 1, minWidth: 0 }}>
+                    <TextInput
+                      label={t('setup.ownOptionVi')}
+                      value={option.vi}
+                      error={
+                        optionTwice(field, option) ? t('setup.ownOptionTwice') : nameless(option.vi)
+                      }
+                      onChange={(event) => changeOption({ vi: event.currentTarget.value })}
+                    />
+                    <TextInput
+                      label={t('setup.ownOptionEn')}
+                      value={option.en}
+                      error={nameless(option.en)}
+                      onChange={(event) => changeOption({ en: event.currentTarget.value })}
+                    />
+                  </SimpleGrid>
+                  <DeleteButton
+                    name={option.vi || option.value || t('setup.ownOption')}
+                    label={`${t('setup.ownOptionRemove')} ${option.vi || option.value}`}
+                    word={t('setup.ownOptionRemove')}
+                    icon
+                    unsaved={option.value === ''}
+                    onDelete={() =>
+                      changeField({
+                        options: field.options.filter((other) => other.key !== option.key),
+                        gone: option.value === '' ? field.gone : [...field.gone, option.value],
+                      })
                     }
-                    onChange={(event) => changeOption({ vi: event.currentTarget.value })}
                   />
-                  <TextInput
-                    label={t('setup.ownOptionEn')}
-                    value={option.en}
-                    error={nameless(option.en)}
-                    onChange={(event) => changeOption({ en: event.currentTarget.value })}
-                  />
-                </SimpleGrid>
-                <DeleteButton
-                  name={option.vi || option.value || t('setup.ownOption')}
-                  label={`${t('setup.ownOptionRemove')} ${option.vi || option.value}`}
-                  word={t('setup.ownOptionRemove')}
-                  plain
-                  unsaved={option.value === ''}
-                  onDelete={() =>
-                    changeField({
-                      options: field.options.filter((other) => other.key !== option.key),
-                      gone: option.value === '' ? field.gone : [...field.gone, option.value],
-                    })
-                  }
-                />
-              </Stack>
+                </Group>
+              </Fragment>
             );
           })}
           <ActionButton

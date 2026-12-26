@@ -2,6 +2,7 @@ import { IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { IconAction } from '../components/atoms/IconAction';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES } from '../design-system/tokens';
 import { usePhone } from '../usePhone';
@@ -14,8 +15,11 @@ export function DeleteButton({
   disabled,
   plain,
   unsaved,
+  icon,
   onDelete,
 }: {
+  /** Drawn as the bin alone, at the end of the row it deletes. */
+  icon?: boolean;
   /** What it deletes, for the sheet's title and its lines. */
   name: string;
   /** The button's spoken name. */
@@ -33,16 +37,26 @@ export function DeleteButton({
   const phone = usePhone();
   const words = word ?? t('setup.remove');
   const [asking, setAsking] = useState(false);
+  const press = phone && !unsaved ? () => setAsking(true) : onDelete;
   return (
     <>
-      <ActionButton
-        meaning={plain ? 'other' : 'quietDanger'}
-        label={label}
-        disabled={disabled}
-        onClick={phone && !unsaved ? () => setAsking(true) : onDelete}
-      >
-        {words}
-      </ActionButton>
+      {icon ? (
+        <IconAction
+          label={label}
+          icon={<IconTrash size={ICON_SIZES.button} aria-hidden />}
+          disabled={disabled}
+          onClick={press}
+        />
+      ) : (
+        <ActionButton
+          meaning={plain ? 'other' : 'quietDanger'}
+          label={label}
+          disabled={disabled}
+          onClick={press}
+        >
+          {words}
+        </ActionButton>
+      )}
       {asking && (
         <Dialog
           opened
