@@ -1,7 +1,7 @@
 import {
   MAX_DESCRIPTION,
-  MAX_FAIL_REASON,
-  MAX_FAIL_REASONS,
+  MAX_REASON,
+  MAX_REASONS,
   sameValue as sameInOrder,
   MAX_FORMATTED_NAME,
   SETTINGS_FILE_MAX_BYTES,
@@ -65,11 +65,8 @@ const RULES = {
   prices: { word: 'settings.file.switch' },
   stock: { word: 'settings.file.switch' },
   reconcile: { word: 'settings.file.switch' },
-  failReasons: {
-    word: 'settings.file.failReasons',
-    max: MAX_FAIL_REASONS,
-    length: MAX_FAIL_REASON,
-  },
+  failReasons: { word: 'settings.file.reasons', max: MAX_REASONS, length: MAX_REASON },
+  cancelReasons: { word: 'settings.file.reasons', max: MAX_REASONS, length: MAX_REASON },
   languages: { word: 'settings.file.languages' },
   defaultLanguage: { word: 'settings.file.language' },
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
@@ -139,18 +136,25 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
   staffSwitches: Object.fromEntries(SWITCH_WORDS.map(([key, word]) => [key, word])),
 };
 
-/** The group of the company's Settings a setting is on: the languages' two, the delivery notes' reasons, else Branding. */
+/** Whether a setting is one of the company's lists of reasons. */
+const isReasons = (item: string): item is 'failReasons' | 'cancelReasons' =>
+  item === 'failReasons' || item === 'cancelReasons';
+
+/** The group of the company's Settings a setting is on: the languages' two, the orders' and the delivery notes' reasons, else Branding. */
 const settingsGroupWord = (
   setting: string,
 ):
   | 'settings.group.languages.name'
   | 'settings.group.deliveries.name'
+  | 'settings.group.orders.name'
   | 'settings.group.branding.name' =>
   setting === 'languages' || setting === 'defaultLanguage'
     ? 'settings.group.languages.name'
     : setting === 'failReasons'
       ? 'settings.group.deliveries.name'
-      : 'settings.group.branding.name';
+      : setting === 'cancelReasons'
+        ? 'settings.group.orders.name'
+        : 'settings.group.branding.name';
 
 /** A part's name: the settings are the two groups they are on. */
 export const partName = (t: TFunction, part: FilePart): string => {
@@ -361,8 +365,7 @@ function valueWords(
       : settings.colour;
   }
   if (item === 'languages') return settings.languages.map((one) => LANGUAGE_NAMES[one]).join(', ');
-  if (item === 'failReasons' && settings.failReasons?.length)
-    return settings.failReasons.join(', ');
+  if (isReasons(item) && settings[item]?.length) return settings[item].join(', ');
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
   if (typeof value === 'boolean') return t(value ? 'lists.yes' : 'lists.no');
   // The rest are texts; none (a setting the company never chose) and an empty one draw the blank.
@@ -433,7 +436,7 @@ export function changedItems(
         .filter((item) => item in held)
         // the reasons are offered in the list's order, so another order is a change
         .filter((item) => {
-          const same = item === 'failReasons' ? sameInOrder : sameValue;
+          const same = isReasons(item) ? sameInOrder : sameValue;
           return !same(now[item], (held as Record<string, unknown>)[item]);
         })
         .map((item) => ({ part, item }))

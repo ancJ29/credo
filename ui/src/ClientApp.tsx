@@ -447,6 +447,7 @@ function ClientAppBody({
     stockKept: stockOn(config),
     reconciles: reconcileOn(config),
     failReasons: config.failReasons,
+    cancelReasons: config.cancelReasons,
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }

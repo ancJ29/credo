@@ -40,7 +40,6 @@ export function DocumentSettings({
   saving,
   outcome,
   taken,
-  folds,
   onSave,
   onRefused,
   onReload,
@@ -58,8 +57,6 @@ export function DocumentSettings({
   outcome: DocumentOutcome;
   /** The last save was refused for a prefix the other kind has. */
   taken: boolean;
-  /** The page holds another section beside this one, so a phone folds it. */
-  folds?: boolean;
   onSave: (setup: SaveDocumentSetupRequest['setup']) => void;
   /** The numbering is not one the BFF would take: nothing is sent. */
   onRefused: (outcome: 'invalidNumbering') => void;
@@ -110,14 +107,10 @@ export function DocumentSettings({
           <SettingsSection
             title={title}
             split
-            fold={
-              folds
-                ? {
-                    line: made.success ? dayCode(made.data, today, 1) : '',
-                    opens: taken || outcome === 'invalidNumbering',
-                  }
-                : undefined
-            }
+            fold={{
+              line: made.success ? dayCode(made.data, today, 1) : '',
+              opens: taken || outcome === 'invalidNumbering',
+            }}
           >
             <NumberingFields
               value={typed}

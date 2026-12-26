@@ -1,7 +1,7 @@
 import {
   type ConfigDoc,
-  MAX_FAIL_REASON,
-  MAX_FAIL_REASONS,
+  MAX_REASON,
+  MAX_REASONS,
   reasonKey,
   type TenantConfig,
 } from '@credo/shared';
@@ -17,26 +17,31 @@ import { ICON_SIZES } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { useLoad } from '../page';
 import { useSave } from '../useSave';
-import { deliveryReasons } from './OrderParts';
+import { deliveryReasons, orderReasons } from './OrderParts';
 import type { SettingsCalls } from './SavedSettings';
 
 /** The reasons as typed, those of an empty box left out. */
 const listOf = (rows: readonly { text: string }[]) =>
   rows.map(({ text }) => text.trim()).filter((text) => text !== '');
 
+/** Which list a section holds, by its setting: of a delivery that could not be made, or of an order's cancel. */
+type Kind = 'failReasons' | 'cancelReasons';
+const OFFERED = { failReasons: deliveryReasons, cancelReasons: orderReasons } as const;
+
 type FormProps = {
+  kind: Kind;
   /** The company's list, none where it saved none: the form then opens on the standard reasons. */
-  saved: TenantConfig['failReasons'];
+  saved: TenantConfig[Kind];
   saving: boolean;
   outcome: RecordOutcome;
   onSave: (reasons: string[]) => void;
   onReload: () => void;
 };
 
-/** The reasons a delivery could not be made, a box each: the root's own section, and the console's over a client's. */
-function FailReasonsForm({ saved, saving, outcome, onSave, onReload }: FormProps) {
+/** A list of reasons, a box each: the root's own section, and the console's over a client's. */
+function ReasonsForm({ kind, saved, saving, outcome, onSave, onReload }: FormProps) {
   const { t } = useTranslation();
-  const [first] = useState(() => deliveryReasons(t, saved).map((text, key) => ({ key, text })));
+  const [first] = useState(() => OFFERED[kind](t, saved).map((text, key) => ({ key, text })));
   const [rows, setRows] = useState(first);
   const list = listOf(rows);
   const changed = JSON.stringify(list) !== JSON.stringify(listOf(first));
@@ -59,7 +64,7 @@ function FailReasonsForm({ saved, saving, outcome, onSave, onReload }: FormProps
   return (
     <form onSubmit={submit} noValidate>
       <SettingsSection
-        title={t('failReasons.title')}
+        title={t(`reasons.${kind}`)}
         split
         // A save draws the form anew (its version): what it came to is inside, so the fold opens on it.
         fold={{ line: list.join(', ') || t('orders.reasonOther'), opens: outcome !== null }}
@@ -81,23 +86,23 @@ function FailReasonsForm({ saved, saving, outcome, onSave, onReload }: FormProps
             <Group key={row.key} gap="xs" wrap="nowrap" align="flex-start">
               <TextInput
                 flex={1}
-                aria-label={t('failReasons.box', { n: at + 1 })}
+                aria-label={t('reasons.box', { n: at + 1 })}
                 value={row.text}
-                maxLength={MAX_FAIL_REASON}
-                error={again.has(row.key) ? t('failReasons.twice') : undefined}
+                maxLength={MAX_REASON}
+                error={again.has(row.key) ? t('reasons.twice') : undefined}
                 onChange={(event) => {
                   const text = event.currentTarget.value;
                   setRows(rows.map((one) => (one.key === row.key ? { ...one, text } : one)));
                 }}
               />
               <IconAction
-                label={t('failReasons.remove', { n: at + 1 })}
+                label={t('reasons.remove', { n: at + 1 })}
                 icon={<IconTrash size={ICON_SIZES.button} aria-hidden />}
                 onClick={() => setRows(rows.filter((one) => one.key !== row.key))}
               />
             </Group>
           ))}
-          {rows.length < MAX_FAIL_REASONS && (
+          {rows.length < MAX_REASONS && (
             <div>
               <ActionButton
                 meaning="other"
@@ -108,14 +113,14 @@ function FailReasonsForm({ saved, saving, outcome, onSave, onReload }: FormProps
                   ])
                 }
               >
-                {t('failReasons.add')}
+                {t('reasons.add')}
               </ActionButton>
             </div>
           )}
           {changed && (
             <div>
               <ActionButton meaning="main" submit busy={saving}>
-                {t('failReasons.save')}
+                {t('reasons.save')}
               </ActionButton>
             </div>
           )}
@@ -125,8 +130,9 @@ function FailReasonsForm({ saved, saving, outcome, onSave, onReload }: FormProps
   );
 }
 
-/** The company's reasons a delivery could not be made, a section of Settings > Delivery notes saved over the settings' version: the root's own, and the console's over a client's. */
-export function FailReasons({
+/** One of the company's lists of reasons, a section of Settings > Orders or > Delivery notes saved over the settings' version: the root's own, and the console's over a client's. */
+export function ReasonSettings({
+  kind,
   readKey,
   read,
   save,
@@ -134,6 +140,7 @@ export function FailReasons({
   onSignedOut,
   onForbidden,
 }: {
+  kind: Kind;
   readKey: readonly string[];
   read: () => Promise<ConfigDoc>;
   save: SettingsCalls['save'];
@@ -150,10 +157,10 @@ export function FailReasons({
   const doc = loaded.data;
   const outcome: RecordOutcome = write.outcome?.kind ?? (saved ? 'saved' : null);
 
-  async function send(failReasons: string[]) {
+  async function send(reasons: string[]) {
     if (!doc) return;
     setSaved(false);
-    const result = await write.run(() => save({ ...doc.config, failReasons }, doc.version));
+    const result = await write.run(() => save({ ...doc.config, [kind]: reasons }, doc.version));
     if (result) {
       loaded.put(result.doc);
       setSaved(true);
@@ -164,9 +171,10 @@ export function FailReasons({
   return (
     <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
       {doc && (
-        <FailReasonsForm
+        <ReasonsForm
           key={doc.version}
-          saved={doc.config.failReasons}
+          kind={kind}
+          saved={doc.config[kind]}
           saving={write.busy}
           outcome={outcome}
           onSave={(reasons) => void send(reasons)}

@@ -1,7 +1,7 @@
 import {
   CANCEL_REASON_MAX,
   type DeliveryRequest,
-  failReasonsOf,
+  reasonsOf,
   isWalkIn,
   mapUrlIsValid,
   type Order,
@@ -310,16 +310,18 @@ function ReasonChoice({
   );
 }
 
-/** The reasons an order's cancel offers, in the words of whoever presses. */
-export const orderReasons = (t: TFunction) => [
-  t('orders.reasonChangedMind'),
-  t('orders.reasonRefused'),
-  t('orders.reasonOutOfStock'),
+/** The reasons an order's cancel offers: the company's own where it saved a list, else these three. */
+export const orderReasons = (t: TFunction, saved?: readonly string[]) => [
+  ...reasonsOf(saved, [
+    t('orders.reasonChangedMind'),
+    t('orders.reasonRefused'),
+    t('orders.reasonOutOfStock'),
+  ]),
 ];
 
 /** The reasons a delivery's cancel offers: the company's own where it saved a list, else these three. */
 export const deliveryReasons = (t: TFunction, saved?: readonly string[]) => [
-  ...failReasonsOf(saved, [
+  ...reasonsOf(saved, [
     t('orders.reasonAway'),
     t('orders.reasonRefused'),
     t('orders.reasonAddress'),

@@ -53,7 +53,8 @@ export const FIELD_WORDS = {
   prices: 'settings.prices.switch',
   stock: 'settings.stock.switch',
   reconcile: 'settings.reconcile.switch',
-  failReasons: 'failReasons.title',
+  failReasons: 'reasons.failReasons',
+  cancelReasons: 'reasons.cancelReasons',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */

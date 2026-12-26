@@ -7,7 +7,7 @@ import { Loaded } from '../frame/Loaded';
 import { type PageProps, useLoad } from '../page';
 import { useSave } from '../useSave';
 import { DeliveryDrivers } from './DeliveryDrivers';
-import { FailReasons } from './FailReasons';
+import { ReasonSettings } from './ReasonSettings';
 import { companyCalls } from './SavedSettings';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
 import { useSectionBack } from './sectionBack';
@@ -60,7 +60,6 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
             saving={write.busy}
             outcome={outcome}
             taken={taken}
-            folds={kind === 'deliveries'}
             onSave={(setup) => void save(setup, doc.version)}
             onRefused={setSaid}
             onReload={() => {
@@ -75,20 +74,31 @@ function DocumentSetupPage({ kind, ...page }: PageProps & { kind: DocumentSetupK
   );
 }
 
+/** The company's list of reasons of the kind, saved with its settings. */
+const ownReasons = (kind: 'failReasons' | 'cancelReasons', page: PageProps) => (
+  <ReasonSettings
+    kind={kind}
+    readKey={['config-doc']}
+    read={() => page.api.getConfig()}
+    save={companyCalls(page.api).save}
+    onSaved={page.readSettings}
+    onSignedOut={page.onSignedOut}
+    onForbidden={page.onForbidden}
+  />
+);
+
 /** The root's Settings > Orders. */
-export const OrderSettings = (page: PageProps) => <DocumentSetupPage kind="orders" {...page} />;
+export const OrderSettings = (page: PageProps) => (
+  <Stack gap="lg" className={classes.sections}>
+    <DocumentSetupPage kind="orders" {...page} />
+    {ownReasons('cancelReasons', page)}
+  </Stack>
+);
 /** The root's Settings > Delivery requests. */
 export const DeliverySettings = (page: PageProps) => (
   <Stack gap="lg" className={classes.sections}>
     <DocumentSetupPage kind="deliveries" {...page} />
-    <FailReasons
-      readKey={['config-doc']}
-      read={() => page.api.getConfig()}
-      save={companyCalls(page.api).save}
-      onSaved={page.readSettings}
-      onSignedOut={page.onSignedOut}
-      onForbidden={page.onForbidden}
-    />
+    {ownReasons('failReasons', page)}
     {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
     {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}
   </Stack>

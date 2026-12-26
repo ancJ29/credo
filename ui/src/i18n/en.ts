@@ -233,7 +233,7 @@ export const en = {
       pressDepartment: 'Who may press: there is no department “{{name}}” (step {{step}}).',
       peopleNotHeld:
         "The file holds no person's name. A step given to people alone is then the owner's alone.",
-      failReasons:
+      reasons:
         '{{setting}}: must be a list of at most {{max}} different reasons, each 1 to {{length}} characters.',
       methodsNone: 'Sign-in methods: at least one method must be on.',
       flow: 'Order steps: {{why}} (at {{at}}).',
@@ -724,8 +724,9 @@ export const en = {
     nobody: 'Nobody can be named a driver yet.',
     save: 'Save drivers',
   },
-  failReasons: {
-    title: 'Why a delivery could not be made',
+  reasons: {
+    failReasons: 'Why a delivery could not be made',
+    cancelReasons: 'Why an order is cancelled',
     box: 'Reason {{n}}',
     add: 'Add a reason',
     remove: 'Remove reason {{n}}',

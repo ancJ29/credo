@@ -535,21 +535,24 @@ describe('A change to a group the company is not shown is refused, whoever sends
     expect(configDocSchema.parse(read.json()).shown?.reconcile).toBe(true);
   });
 
-  it('refuses a changed list of the reasons for a delivery not made while the delivery notes’ section is hidden, and saves it where the section is shown', async () => {
-    const t = await hidden({ deliveries: false });
+  it.each([
+    ['failReasons', 'deliveries'],
+    ['cancelReasons', 'orders'],
+  ] as const)(
+    'refuses a changed list of %s while the section of the %s is hidden, and saves it where it is shown',
+    async (field, section) => {
+      const t = await hidden({ [section]: false });
 
-    const refused = await t.save({ ...company, failReasons: ['Sai hàng'] }, t.first.version);
+      const refused = await t.save({ ...company, [field]: ['Sai hàng'] }, t.first.version);
 
-    expect(refused.statusCode).toBe(403);
-    expect((await partOf(t.client, t.id, 'config'))?.record).not.toHaveProperty('failReasons');
-    const opened = await hidden({ deliveries: true });
-    const saved = await opened.save(
-      { ...company, failReasons: ['Sai hàng'] },
-      opened.first.version,
-    );
-    expect(saved.statusCode).toBe(200);
-    expect(configDocSchema.parse(saved.json()).config.failReasons).toEqual(['Sai hàng']);
-  });
+      expect(refused.statusCode).toBe(403);
+      expect((await partOf(t.client, t.id, 'config'))?.record).not.toHaveProperty(field);
+      const opened = await hidden({ [section]: true });
+      const saved = await opened.save({ ...company, [field]: ['Sai hàng'] }, opened.first.version);
+      expect(saved.statusCode).toBe(200);
+      expect(configDocSchema.parse(saved.json()).config[field]).toEqual(['Sai hàng']);
+    },
+  );
 
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {
     const t = await hidden({ languages: false });

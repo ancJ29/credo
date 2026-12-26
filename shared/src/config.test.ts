@@ -25,9 +25,9 @@ import {
   stockOn,
   startingConfig,
   CREDO_COLOUR,
-  failReasonsOf,
-  MAX_FAIL_REASON,
-  MAX_FAIL_REASONS,
+  reasonsOf,
+  MAX_REASON,
+  MAX_REASONS,
 } from './config';
 import { storedOf } from './stored';
 
@@ -247,7 +247,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
     expect(GROUP_FIELDS.staff).toEqual([]);
     expect(GROUP_FIELDS.customers).toEqual([]);
-    expect(GROUP_FIELDS.orders).toEqual([]);
+    expect(GROUP_FIELDS.orders).toEqual(['cancelReasons']);
     expect(GROUP_FIELDS.deliveries).toEqual(['failReasons']);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
@@ -273,6 +273,7 @@ describe('A save that changes a group the company is not shown', () => {
       'stock',
       'reconcile',
       'failReasons',
+      'cancelReasons',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(
@@ -405,31 +406,31 @@ describe('startingConfig', () => {
   });
 });
 
-describe('the reasons for a delivery not made', () => {
-  const taken = (failReasons: string[]) =>
-    tenantConfigSchema.safeParse({ ...startingConfig('Acme'), failReasons });
+describe.each(['failReasons', 'cancelReasons'] as const)('the company’s own list, %s', (field) => {
+  const taken = (reasons: string[]) =>
+    tenantConfigSchema.safeParse({ ...startingConfig('Acme'), [field]: reasons });
 
   it('takes a list, each reason trimmed, at the most and the longest, and an empty one', () => {
-    expect(taken([' Sai hàng ', 'Kẹt xe']).data?.failReasons).toEqual(['Sai hàng', 'Kẹt xe']);
-    const most = Array.from({ length: MAX_FAIL_REASONS }, (_, at) => `Lý do ${at}`);
+    expect(taken([' Sai hàng ', 'Kẹt xe']).data?.[field]).toEqual(['Sai hàng', 'Kẹt xe']);
+    const most = Array.from({ length: MAX_REASONS }, (_, at) => `Lý do ${at}`);
     expect(taken(most).success).toBe(true);
-    expect(taken(['a'.repeat(MAX_FAIL_REASON)]).success).toBe(true);
+    expect(taken(['a'.repeat(MAX_REASON)]).success).toBe(true);
     expect(taken([]).success).toBe(true);
   });
 
   it('refuses two alike whatever the case, too many, one too long and an empty one', () => {
     expect(taken(['Kẹt xe', ' KẸT XE']).success).toBe(false);
-    expect(
-      taken(Array.from({ length: MAX_FAIL_REASONS + 1 }, (_, at) => `Lý do ${at}`)).success,
-    ).toBe(false);
-    expect(taken(['a'.repeat(MAX_FAIL_REASON + 1)]).success).toBe(false);
+    expect(taken(Array.from({ length: MAX_REASONS + 1 }, (_, at) => `Lý do ${at}`)).success).toBe(
+      false,
+    );
+    expect(taken(['a'.repeat(MAX_REASON + 1)]).success).toBe(false);
     expect(taken(['  ']).success).toBe(false);
   });
 
   it('reads the standard ones while none is saved, and the company’s own list once saved, an empty one too', () => {
-    expect(startingConfig('Acme')).not.toHaveProperty('failReasons');
-    expect(failReasonsOf(undefined, ['Khách vắng'])).toEqual(['Khách vắng']);
-    expect(failReasonsOf(['Sai hàng'], ['Khách vắng'])).toEqual(['Sai hàng']);
-    expect(failReasonsOf([], ['Khách vắng'])).toEqual([]);
+    expect(startingConfig('Acme')).not.toHaveProperty(field);
+    expect(reasonsOf(undefined, ['Khách vắng'])).toEqual(['Khách vắng']);
+    expect(reasonsOf(['Sai hàng'], ['Khách vắng'])).toEqual(['Sai hàng']);
+    expect(reasonsOf([], ['Khách vắng'])).toEqual([]);
   });
 });

@@ -29,6 +29,8 @@ export type PageProps = {
   reconciles?: boolean;
   /** The company's saved reasons for a delivery not made (`failReasons` of the settings): none where it saved no list, or the page is shown without the app (the standard ones are offered). */
   failReasons?: readonly string[] | undefined;
+  /** The company's saved reasons for an order's cancel, as `failReasons`. */
+  cancelReasons?: readonly string[] | undefined;
   /** Reads the settings again, where a refusal says they moved under the open app; none where the page is shown without the app. */
   readSettings?: () => Promise<void>;
   /** Saves the company's answer to whether it manages selling prices, true when it was kept; present only while no choice is made and the person may change the settings, none otherwise (nothing is asked). */

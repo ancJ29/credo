@@ -342,7 +342,7 @@ export function OrderStatusRow({
             : t('orders.actOn', { act: cancelAct, number: order.number })
       }
       busy={steps.cancelling.busy}
-      reasons={takeRest ? undefined : orderReasons(t)}
+      reasons={takeRest ? undefined : orderReasons(t, page.cancelReasons)}
       onCancel={cancel(doc)}
       onClose={closeAsk}
     />
