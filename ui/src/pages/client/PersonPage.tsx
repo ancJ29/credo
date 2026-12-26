@@ -326,8 +326,13 @@ function PersonForm({
     onClick: () => setDialog(key),
     tight: key !== 'switch',
   }));
-  // Beyond the head's buttons: the email's change, and at a tablet, whose head is narrower, the invitation. A lone one is its own button, two are the "⋯" menu. A phone has no menu: its acts are the row's, and the email's change is in the sign-in tab.
-  const beyond = phone ? [] : acts(...(tablet ? (['invite'] as const) : []), 'email');
+  // Beyond the head's buttons: the add of an email where none is held, and at a tablet, whose head is narrower, the invitation. A lone one is its own button, two are the "⋯" menu. A phone has no menu: its acts are the row's, and the email's add is in the sign-in tab. An email held is changed by its pencil in that tab alone, at every width.
+  const beyond = phone
+    ? []
+    : acts(
+        ...(tablet ? (['invite'] as const) : []),
+        ...(employee.email ? [] : (['email'] as const)),
+      );
   const more =
     beyond.length > 1
       ? beyond.map(({ key, label, icon: Icon }) => ({

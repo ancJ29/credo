@@ -4,7 +4,7 @@ import { DEMO_MADE_TAG, DEMO_QR_SECRET } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { hideByWidthNow } from '../../tests/width';
+import { atWidth, hideByWidthNow } from '../../tests/width';
 import { changeCopy, openApp, openFromList, person, type Spied } from '../../tests/open';
 import { ApiError, type Api } from '../api';
 
@@ -178,8 +178,8 @@ describe('an email on a person', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // the head's button and the tab's own
-    expect(screen.getAllByRole('button', { name: words.person.emailChange })).toHaveLength(2);
+    // the tab's pencil alone: the head holds no change of an email held
+    expect(screen.getAllByRole('button', { name: words.person.emailChange })).toHaveLength(1);
     page.unmount();
 
     openApp('/staff', { override: held });
@@ -203,6 +203,34 @@ describe('an email on a person', () => {
     expect(pencil.textContent).toBe('');
     expect(pencil.parentElement!.textContent).toBe('hung@minh-phat.example');
   });
+
+  it.each(['wide', 'rows'] as const)(
+    'C: The head adds an email where none is held and holds no change of one held (%s)',
+    async (width) => {
+      atWidth(width);
+      const none = openApp(at('EMP-0002'));
+      await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
+      if (width === 'rows') {
+        // the invitation and the add are two: the menu holds them
+        await userEvent.click(screen.getByRole('button', { name: words.person.moreActs }));
+        expect(screen.getByRole('menuitem', { name: words.person.emailAdd })).toBeTruthy();
+      } else {
+        expect(screen.getByRole('button', { name: words.person.emailAdd })).toBeTruthy();
+      }
+      none.unmount();
+
+      openApp(at('EMP-0002'), {
+        override: (spied, original) => changeCopy(spied, original, withEmail),
+      });
+      await screen.findByRole('heading', { level: 2, name: 'Trần Văn Hùng' });
+      // the profile tab is open, so whatever is found is the head's
+      expect(screen.queryByRole('button', { name: words.person.emailChange })).toBeNull();
+      expect(screen.queryByRole('button', { name: words.person.moreActs })).toBeNull();
+      expect(screen.queryByRole('button', { name: words.person.emailAdd })).toBeNull();
+      // a tablet's lone invitation is a button of its own; a PC's head draws it too
+      expect(screen.getByRole('button', { name: words.invite.act })).toBeTruthy();
+    },
+  );
 
   it('C: A person’s page says it signs in with the email only while the company has the email sign-in on', async () => {
     const off = openApp(at('EMP-0002'), {

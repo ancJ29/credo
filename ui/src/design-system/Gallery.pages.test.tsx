@@ -917,12 +917,13 @@ describe('Gallery', () => {
       expect(read.queryAllByRole('textbox')).toHaveLength(0);
     });
 
-    it('closes the act menu on an act, which does nothing', async () => {
+    it('draws no act menu in the head: the email held is changed by its pencil in the sign-in tab', () => {
       openRecordPage();
       const read = barIn('Read first');
-      await user.click(read.getByRole('button', { name: en.person.moreActs }));
-      await user.click(read.getByRole('menuitem', { name: en.person.emailChange }));
-      expect(read.queryByRole('menuitem')).toBeNull();
+      expect(read.queryByRole('button', { name: en.person.moreActs })).toBeNull();
+      expect(read.queryByRole('button', { name: en.person.emailChange })).toBeNull();
+      fireEvent.click(read.getByRole('tab', { name: en.person.tab.signIn }));
+      expect(read.getByRole('button', { name: en.person.emailChange })).toBeDefined();
     });
 
     it('on a phone draws each tab from its part: the email’s act at its row’s end, a permission’s source, a day’s heading', async () => {

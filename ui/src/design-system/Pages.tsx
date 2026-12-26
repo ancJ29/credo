@@ -1463,16 +1463,7 @@ function RecordPage({ state }: { state: RecordState }) {
     <Stack p="md" maw={960}>
       <PageShell
         title={words.person}
-        actions={
-          <RecordActs
-            acts={quick}
-            edit={edit}
-            menu={{
-              label: t('person.moreActs'),
-              acts: [{ label: t('person.emailChange'), onClick: NOTHING }],
-            }}
-          />
-        }
+        actions={<RecordActs acts={quick} edit={edit} />}
         back={{ href: '#', children: t('staff.back') }}
         card={card}
         recordStatus={locked ? 'inactive' : undefined}
