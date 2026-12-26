@@ -155,9 +155,9 @@ export function staffRow(
         on={!person.archived}
         onPress={() => onAct(person.id, 'switch')}
       />
-    ) : (
-      <StatusBadge status={person.archived ? 'inactive' : 'active'} />
-    ),
+    ) : person.archived ? (
+      <StatusBadge status="inactive" />
+    ) : undefined,
     quick: acts('button', 'qr', 'password'),
     call: callHref(phoneOf(person)),
     row: {
