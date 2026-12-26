@@ -18,7 +18,7 @@ const CAMERAS: Record<Doing, Camera> = {
 };
 
 /** The camera view in its state, kept inside a phone-sized box so that it does not cover the gallery. */
-function CameraSample({ doing }: { doing: Doing }) {
+function CameraSample({ doing, taken }: { doing: Doing; taken?: boolean }) {
   return (
     <Box pos="relative" w="100%" h={560}>
       <CameraView
@@ -27,21 +27,25 @@ function CameraSample({ doing }: { doing: Doing }) {
         onShot={NOTHING}
         onClose={NOTHING}
         onFile={NOTHING}
+        taken={taken ? { picture: PICTURE, onUse: NOTHING, onRetake: NOTHING } : undefined}
       />
     </Box>
   );
 }
 
-/** The camera view's four states, each at a phone's width. */
-export const CameraViewStates = (
-  [
-    ['Opening', 'opening'],
-    ['Live', 'live'],
-    ['Refused', 'refused'],
-    ['No camera', 'none'],
-  ] as const
-).map(([name, doing]) => ({
-  name,
-  node: <CameraSample doing={doing} />,
-  phone: true as const,
-}));
+/** The camera view's five states, each at a phone's width. */
+export const CameraViewStates = [
+  ...(
+    [
+      ['Opening', 'opening'],
+      ['Live', 'live'],
+      ['Refused', 'refused'],
+      ['No camera', 'none'],
+    ] as const
+  ).map(([name, doing]) => ({
+    name,
+    node: <CameraSample doing={doing} />,
+    phone: true as const,
+  })),
+  { name: 'Taken', node: <CameraSample doing="live" taken />, phone: true as const },
+];

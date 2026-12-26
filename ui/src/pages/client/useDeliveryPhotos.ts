@@ -59,43 +59,93 @@ export function useDeliveryPhotos({
   const camera = useRef<HTMLInputElement>(null);
   /** Whether the app's own camera is open. */
   const [cameraOpen, setCameraOpen] = useState(false);
+  /** The camera's picture held up before it is kept: null within while it is being made. */
+  const [shot, setShot] = useState<{ held: Held | null } | null>(null);
+  /** Moved on by each shutter, retake and close: a picture made for an earlier one is dropped. */
+  const round = useRef(0);
   /** The read of the place begun as the camera opened. */
   const reading = useRef<Promise<PlaceReading> | null>(null);
   /** The lookup of the place's words, begun the moment its fix came. */
   const looking = useRef<Promise<string | null> | null>(null);
-  /** A picture to keep, made small: a file chosen, or the camera's frame (its place read as the shutter is pressed). */
-  async function choose(picture: Picture | undefined, source: PhotoSource = 'file') {
+  /** A picture made small with its stamp: a file chosen, or the camera's frame (its place read as the shutter is pressed). */
+  async function make(picture: Picture, source: PhotoSource): Promise<Held> {
+    // The frame is drawn at once, before the place is waited for, so the camera may stop.
+    const at = page.now?.() ?? Date.now();
+    // The place at the shutter, then its words a little longer; the stamp on the picture is written from both.
+    const found = (async () => {
+      const place = source === 'camera' ? await placeBy(reading.current) : null;
+      const words = place !== null && 'place' in place ? await wordsBy(looking.current) : null;
+      return { place, words };
+    })();
+    const stamp = found.then(({ place, words }) =>
+      stampLines({
+        say: (key, values) => t(key, values),
+        number: request!.number,
+        driver: request!.driver,
+        at,
+        source,
+        place,
+        words,
+      }),
+    );
+    const shrinking = page.shrink(picture, stamp);
+    const { place, words } = await found;
+    const small = await shrinking;
+    return { id: newId(), picture: small, takenAt: at, source, place, placeWords: words };
+  }
+
+  /** A picture among those to send, once, up to the limit. */
+  function keep(added: Held) {
+    setPhotos((were) =>
+      were.length >= PROOF_MAX || were.some(({ id: one }) => one === added.id)
+        ? were
+        : [...were, added],
+    );
+    setChosen(added.id);
+  }
+
+  /** A file chosen, kept at once: the phone's camera app has asked already. */
+  async function choose(picture: Picture | undefined) {
     if (!picture) return;
     setProblem(null);
     try {
-      // The frame is drawn at once, before the place is waited for, so the camera may stop.
-      const at = page.now?.() ?? Date.now();
-      // The place at the shutter, then its words a little longer; the stamp on the picture is written from both.
-      const found = (async () => {
-        const place = source === 'camera' ? await placeBy(reading.current) : null;
-        const words = place !== null && 'place' in place ? await wordsBy(looking.current) : null;
-        return { place, words };
-      })();
-      const stamp = found.then(({ place, words }) =>
-        stampLines({
-          say: (key, values) => t(key, values),
-          number: request!.number,
-          driver: request!.driver,
-          at,
-          source,
-          place,
-          words,
-        }),
-      );
-      const shrinking = page.shrink(picture, stamp);
-      const { place, words } = await found;
-      const small = await shrinking;
-      const added = { id: newId(), picture: small, takenAt: at, source, place, placeWords: words };
-      setPhotos((were) => (were.length >= PROOF_MAX ? were : [...were, added]));
-      setChosen(added.id);
+      keep(await make(picture, 'file'));
     } catch {
       setProblem('unusable');
     }
+  }
+
+  /** The shutter: the frame is made into a picture and held up, kept only at `use`. */
+  async function shoot(frame: Picture) {
+    const mine = ++round.current;
+    setProblem(null);
+    setShot({ held: null });
+    try {
+      const held = await make(frame, 'camera');
+      if (round.current === mine) setShot({ held });
+    } catch {
+      if (round.current !== mine) return;
+      closeCamera();
+      setProblem('unusable');
+    }
+  }
+
+  /** The picture held up is let go, with any still being made. */
+  function drop() {
+    round.current++;
+    setShot(null);
+  }
+
+  function closeCamera() {
+    drop();
+    setCameraOpen(false);
+  }
+
+  /** The place asked for as a camera opens. */
+  function beginPlace() {
+    reading.current = beganRead(page.place);
+    // the lookup of the place's words begins the moment the fix comes, so the words are usually there at the shutter
+    looking.current = beganLookup(reading.current, page.placeWords, language);
   }
 
   /** Delivered, or Take another: on a phone (by its device, held either way) the app's own camera opens and the place is asked for; else the file input. */
@@ -104,17 +154,32 @@ export function useDeliveryPhotos({
       camera.current?.click();
       return;
     }
-    reading.current = beganRead(page.place);
-    // the lookup of the place's words begins the moment the fix comes, so the words are usually there at the shutter
-    looking.current = beganLookup(reading.current, page.placeWords, language);
+    beginPlace();
     setCameraOpen(true);
   }
 
   /** The phone's own camera app, by the file input, where the app's own camera is refused or missing. */
   function useFile() {
-    setCameraOpen(false);
+    closeCamera();
     camera.current?.click();
   }
+
+  /** What the camera view shows after the shutter. */
+  const taken =
+    shot === null
+      ? undefined
+      : {
+          picture: shot.held?.picture ?? null,
+          onUse: () => {
+            if (shot.held === null) return;
+            keep(shot.held);
+            closeCamera();
+          },
+          onRetake: () => {
+            drop();
+            beginPlace();
+          },
+        };
 
   async function send(version: string) {
     setProblem(null);
@@ -166,8 +231,10 @@ export function useDeliveryPhotos({
     problem,
     camera,
     cameraOpen,
-    setCameraOpen,
+    closeCamera,
     choose,
+    shoot,
+    taken,
     takePicture,
     useFile,
     send,

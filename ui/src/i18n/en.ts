@@ -2090,6 +2090,11 @@ export const en = {
     refused: 'Please allow the camera to be used',
     none: 'No camera found',
     useFile: 'Use the phone’s own camera',
+    photo: 'The photo just taken',
+    making: 'Preparing the photo',
+    taken: 'Check the photo before using it',
+    retake: 'Retake',
+    use: 'Use this photo',
   },
   contact: {
     keep: 'Save the address for the customer',

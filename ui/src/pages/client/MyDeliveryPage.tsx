@@ -124,8 +124,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     problem,
     camera,
     cameraOpen,
-    setCameraOpen,
+    closeCamera,
     choose,
+    shoot,
+    taken,
     takePicture,
     useFile,
     send,
@@ -438,11 +440,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {cameraOpen && (
               <CameraView
                 camera={page.camera}
-                onShot={(frame) => {
-                  setCameraOpen(false);
-                  void choose(frame, 'camera');
-                }}
-                onClose={() => setCameraOpen(false)}
+                onShot={(frame) => void shoot(frame)}
+                taken={taken}
+                onClose={closeCamera}
                 onFile={useFile}
               />
             )}

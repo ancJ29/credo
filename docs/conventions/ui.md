@@ -501,7 +501,8 @@ time, by week, and draws the last answer while it reads again. How it works insi
 - **An icon alone** only where everyone reads it (add, edit, back, close, search, more, copy the link, clear); any other act keeps
   its words ("Xem trước" keeps them on a phone). The same act is icon-only at every width or none. Refresh stays a lone icon from 768.
 - **A secondary act lives in "⋯"** (a sheet on a phone).
-- **A camera** is a full screen: the live picture whole, one line, one round button (`CameraView`).
+- **A camera** is a full screen: the live picture whole, one line, one round button; the picture taken is then shown whole, to
+  be used or taken again, before the page holds it (`CameraView`).
 
 ### 4.10 A role's screen on the move (the driver)
 

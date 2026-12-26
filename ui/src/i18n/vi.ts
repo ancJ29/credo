@@ -2073,6 +2073,11 @@ export const vi: Dictionary = {
     refused: 'Hãy cho phép dùng máy ảnh',
     none: 'Không tìm thấy máy ảnh',
     useFile: 'Dùng máy ảnh của điện thoại',
+    photo: 'Ảnh vừa chụp',
+    making: 'Đang xử lý ảnh',
+    taken: 'Xem lại ảnh trước khi dùng',
+    retake: 'Chụp lại',
+    use: 'Dùng ảnh này',
   },
   contact: {
     keep: 'Lưu địa chỉ cho khách hàng',

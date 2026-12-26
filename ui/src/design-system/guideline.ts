@@ -2627,6 +2627,11 @@ export const GUIDELINE: {
           line: 'What the press does where the camera is refused or missing: the page leads on to the phone’s own camera app.',
         },
         {
+          prop: 'taken',
+          is: 'meaning',
+          line: 'The picture the shutter took, null while it is being made, with what “Dùng ảnh này” and “Chụp lại” do; none shows the camera.',
+        },
+        {
           prop: 'contained',
           is: 'meaning',
           line: 'Keeps the view inside the box it stands in, as the gallery’s states do; none covers the whole screen.',
@@ -2634,10 +2639,10 @@ export const GUIDELINE: {
       ],
       decides: [],
       fixes: [
-        'Its look: the whole screen on a dark ground, the live picture whole (never cropped), “Đóng” at the top and the one line and the shutter at the foot.',
-        'Its presses: the shutter is round and 72 px, “Đóng” and the press to the phone’s camera app are 44 px or more.',
+        'Its look: the whole screen on a dark ground, the live picture whole (never cropped), “Đóng” at the top and the one line and the shutter at the foot; a taken picture whole between them, covered by nothing.',
+        'Its presses: the shutter is round and 72 px, “Đóng” and the press to the phone’s camera app are 44 px or more; after the shot “Chụp lại” and “Dùng ảnh này”, side by side or one over the other, take the shutter’s place.',
         'Its words: the line says opening, live, refused or none; refused and none take the shutter away and offer the phone’s own camera app.',
-        'Its stream: stopped on the shot, on Close and when the view is left.',
+        'Its stream: stopped on the shot, on Close and when the view is left; a retake opens a new one.',
       ],
       states: [
         {
@@ -2652,6 +2657,10 @@ export const GUIDELINE: {
         {
           name: 'No camera',
           line: 'The device has none to use: the line says so and the same press leads on.',
+        },
+        {
+          name: 'Taken',
+          line: 'The picture as it will be sent, to be used or taken again; “Dùng ảnh này” has the focus.',
         },
       ],
       serves: 'A screen picks parts, never a style',
