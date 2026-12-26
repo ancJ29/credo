@@ -100,8 +100,10 @@ export function useDrivers(page: PageProps) {
  * which a lock or a delete leaves under their name. Read from the staff's copy; how many wait is in no cheap read. */
 export function useMayDeliver(page: PageProps, id: string) {
   const { data } = useStaff(page);
-  const found = data?.people.find(({ employee }) => employee.id === id)?.employee;
-  return !!found && driversOf(data!.setup, [{ ...found, archived: false }]).length > 0;
+  if (!data) return false;
+  const found = data.people.filter(({ employee }) => employee.id === id);
+  const judged = found.map(({ employee }) => ({ ...employee, archived: false }));
+  return driversOf(data.setup, judged).length > 0;
 }
 
 /** Whether the signed-in person has a record in the staff's list: a root made before any person has none. */

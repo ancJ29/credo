@@ -72,9 +72,7 @@ export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
       {!made.stopped && <MadeDays {...made.line} />}
       {made.whole && (
         <>
-          <Text {...TYPE.caption}>
-            {t(mine.stopped ? 'home.noneWaiting' : 'home.noNotes')}
-          </Text>
+          <Text {...TYPE.caption}>{t(mine.stopped ? 'home.noneWaiting' : 'home.noNotes')}</Text>
           <ActionButton meaning="other" wide to="/my-deliveries">
             {t('nav.myDeliveries')}
           </ActionButton>

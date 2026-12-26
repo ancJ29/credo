@@ -272,9 +272,7 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     ...(action.data === 'delivery.cancel' && reportedFailed(memo.after)
       ? { failed: true as const }
       : {}),
-    ...(action.data === 'order.cancel' && cancelledRest(memo.after)
-      ? { rest: true as const }
-      : {}),
+    ...(action.data === 'order.cancel' && cancelledRest(memo.after) ? { rest: true as const } : {}),
     ...(driver === undefined ? {} : { to: driver.name }),
     ...(driver?.id === undefined ? {} : { toId: driver.id }),
     ...(day === undefined ? {} : { day }),

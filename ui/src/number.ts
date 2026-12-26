@@ -1,4 +1,10 @@
-import { numberMarks, QUANTITY_MAX, readNumberText, toCollectOf, type DeliveryRequest } from '@credo/shared';
+import {
+  numberMarks,
+  QUANTITY_MAX,
+  readNumberText,
+  toCollectOf,
+  type DeliveryRequest,
+} from '@credo/shared';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 

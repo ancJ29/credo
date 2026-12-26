@@ -278,8 +278,14 @@ function CancelledBox({
       : act.byClose === true
         ? t('orders.cancelByClose', { day: shownDay(request.day, language) })
         : act.byDriver === true
-          ? t('orders.cancelByDriver', { name: NAME_MARK, time: timeOn(when, request.day, language) })
-          : t('orders.cancelByOffice', { name: NAME_MARK, time: timeOn(when, request.day, language) });
+          ? t('orders.cancelByDriver', {
+              name: NAME_MARK,
+              time: timeOn(when, request.day, language),
+            })
+          : t('orders.cancelByOffice', {
+              name: NAME_MARK,
+              time: timeOn(when, request.day, language),
+            });
   const again = open ? t('orders.cancelAgain', { number: request.order.number }) : null;
   // The name in the line is who cancelled it, the owner's in words: a link where the history names a person.
   const name = act?.by ?? t('history.owner');

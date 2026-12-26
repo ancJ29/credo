@@ -166,10 +166,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           : t('myDeliveries.forOtherDay', { date });
   };
   // A cancelled note's day is no day still to come: it says whose day the note was.
-  const noteDay = (note: DeliveryRequest) =>
+  const dayOfCancelled = (note: DeliveryRequest) =>
     note.state === 'cancelled'
       ? t('orders.noteOfDay', { day: shownDay(note.day, language) })
-      : t('orders.forDay', { day: dayWords(note.day) });
+      : undefined;
   // The list as the driver left it, every way back to it.
   const list = myDeliveriesBack(page.lists);
   const back = (
@@ -224,7 +224,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           title={t('orders.requestTitle', { number: request.number })}
           back={{ href: list, children: t('myDeliveries.back') }}
           card={{
-            words: noteDay(request),
+            words: dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) }),
             parent: t('nav.myDeliveries'),
           }}
           head={
@@ -232,7 +232,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               <NoteHead
                 request={request}
                 today={today}
-                dayWords={noteDay(request)}
+                dayWords={dayOfCancelled(request) ?? dayWords(request.day)}
                 badge={
                   <StatusBadge
                     status={request.state}
