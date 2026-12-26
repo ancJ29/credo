@@ -1507,7 +1507,7 @@ export const en = {
       saveForbidden: "Save failed: you don't have permission to edit customers.",
       conflict: "Customer was updated in another session. Your changes weren't saved.",
       conflictReload: 'Refresh latest details',
-      nameNeeded: "Please enter the customer's name.",
+      nameNeeded: 'Customer name is required (up to 200 characters).',
       newButton: 'Add customer',
       newTitle: 'New customer',
       create: 'Create customer',

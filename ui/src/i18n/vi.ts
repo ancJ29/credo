@@ -1497,7 +1497,7 @@ export const vi: Dictionary = {
       saveForbidden: 'Không thể lưu: bạn không có quyền chỉnh sửa khách hàng.',
       conflict: 'Khách hàng đã được cập nhật từ phiên khác. Thay đổi của bạn chưa được lưu.',
       conflictReload: 'Tải thông tin mới nhất',
-      nameNeeded: 'Vui lòng nhập tên khách hàng.',
+      nameNeeded: 'Vui lòng nhập tên khách hàng (tối đa 200 ký tự).',
       newButton: 'Thêm khách hàng',
       newTitle: 'Tạo khách hàng mới',
       create: 'Tạo khách hàng',
