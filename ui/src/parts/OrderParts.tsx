@@ -354,6 +354,7 @@ export function noRequestOf(t: TFunction, order: Order) {
 export function CancelAsk({
   asking,
   title,
+  subject,
   text,
   more,
   confirm,
@@ -366,6 +367,8 @@ export function CancelAsk({
 }: {
   asking: boolean;
   title: string;
+  /** The record the question is about: its number and whose it is. */
+  subject?: string;
   text: string;
   /** A second line of what the act will do. */
   more?: string | undefined;
@@ -393,6 +396,7 @@ export function CancelAsk({
       opened={asking && (!sent || busy)}
       onClose={onClose}
       title={title}
+      subject={subject}
       sheet
       confirm={{
         tone: calm ? 'warning' : 'danger',

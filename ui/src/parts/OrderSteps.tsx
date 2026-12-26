@@ -328,24 +328,22 @@ export function OrderStatusRow({
         }
       : undefined;
   const closeAsk = () => onAsk(null);
+  // the record a window of this row asks about
+  const named = t('orders.sendSubject', { number: order.number, name: order.customer.name });
   // the confirm made at once says what it left under the row, else the reopen's outcome; the give's dialog says its own, and the cancel's outcome is said under the cancel
   const said = confirming ? steps.sending : steps.reopening;
   const cancelling = take !== undefined && (
     <CancelAsk
       asking={asking === 'cancel'}
       title={takeWord}
+      subject={named}
       text={
         takeRest
           ? t('orders.cancelRestText')
           : t(order.request ? 'orders.cancelOrderSentText' : 'orders.cancelOrderText')
       }
-      confirm={
-        takeRest
-          ? t('orders.cancelRest')
-          : cancelAct === undefined
-            ? t('orders.cancelOrderConfirm', { number: order.number })
-            : t('orders.actOn', { act: cancelAct, number: order.number })
-      }
+      // the last press is the act alone
+      confirm={takeWord}
       busy={steps.cancelling.busy}
       reasons={takeRest ? undefined : orderReasons(t, page.cancelReasons)}
       onCancel={cancel(doc)}
@@ -435,6 +433,7 @@ export function OrderStatusRow({
           calm
           asking={asking === 'reopen'}
           title={reopenWord}
+          subject={named}
           text={t(order.request ? 'orders.reopenSentText' : 'orders.reopenText', {
             number: order.request?.number,
           })}
