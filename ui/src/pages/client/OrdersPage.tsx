@@ -179,26 +179,23 @@ export function OrdersPage(page: PageProps) {
       .length;
   // The urgent ones (marked by a person, not finished) come first, each once, whatever their day; the rest keep their order (newest first).
   const urgentFound = found.filter(orderIsUrgent);
-  const restFound = found.filter((order) => !orderIsUrgent(order));
+  // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list, and not again under their days.
+  const yours =
+    turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
+  const restFound = found.filter((order) => !orderIsUrgent(order) && !yours.includes(order));
   // From a tablet's width a page of `size` orders; on a phone the first rows, more at each press of "more".
-  const { page: at, rows: pageRows } = pageOfRows(
-    [...urgentFound, ...restFound],
-    criteria.page,
-    criteria.size,
-  );
+  const listed = [...urgentFound, ...restFound];
+  const { page: at, rows: pageRows } = pageOfRows(listed, criteria.page, criteria.size);
   // No order in the weeks loaded: the empty line alone, with no search and no pager.
   const nobody = loaded.data !== null && loaded.settled && rows.length === 0;
   // The week before is offered once the list's last row is on screen.
-  const lastShown = phone ? rowsShown >= found.length : at * criteria.size >= found.length;
+  const lastShown = phone ? rowsShown >= listed.length : at * criteria.size >= listed.length;
   const add = can(page.user, 'orders.canCreate')
     ? { label: t('orders.new'), to: '/orders/new' }
     : undefined;
-  const pager = found.length > 0 && narrowing.pager(found.length, at);
+  const pager = listed.length > 0 && narrowing.pager(listed.length, at);
   const from = addDays(today, 1 - weeksRead * ORDER_LIST_DAYS);
 
-  // The orders of the weeks shown that are the viewer's department's turn, drawn first while nothing narrows the list.
-  const yours =
-    turns.mine && !narrowed ? rows.filter((order) => mine(order) && !orderIsUrgent(order)) : [];
   // How many of them are drawn: the first few, then all at the press of "more".
   const [allYours, setAllYours] = useState(false);
   const yoursShown = allYours ? yours : yours.slice(0, YOURS_FIRST);
@@ -271,7 +268,7 @@ export function OrdersPage(page: PageProps) {
           <OrderPhoneList groups={dayGroups()} />
           {phone && pager}
         </Stack>
-      ) : (
+      ) : pageRows.length === 0 ? null : (
         <DataTable
           label={t('nav.orders')}
           columns={[
