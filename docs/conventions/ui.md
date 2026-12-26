@@ -222,8 +222,8 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
 - **What a column shows is each person's choice** ("Cột"), the company's setting being where each person starts (2026-12-15); a
   computer's column can be resized, the width kept on the device only (2026-11-30). A column that holds a number has its heading,
   cells and total at the right.
-- **Urgent first** where a list is by day: urgent orders on top, on a light red ground, with "Gấp" red and "Trễ" amber
-  (2026-12-19). A flag stays on its row inside its own group ("Trễ" under the "Trễ" heading). A flag of this kind is a `NoteMark` (a solid pill, a flag and never a status), the single exception to "no solid
+- **Urgent first** where a list is by day: urgent orders on top, on a light red ground, with "Gấp" red and "Quá hạn" amber
+  (2026-12-19). A flag stays on its row inside its own group ("Quá hạn" under the "Quá hạn" heading). A flag of this kind is a `NoteMark` (a solid pill, a flag and never a status), the single exception to "no solid
   badge" (section 5).
 
 **Sorting** is one arrow icon on a column's heading that cycles none, A→Z, Z→A; there is no sort menu (2026-12-03). With no sort
@@ -521,7 +521,7 @@ answered: whether they join the sets or go.
 | --- | --- |
 | Brand | the main act (unless its step has a colour of its own), the open tab, a link, the focused box, a set filter's tint, the lone "+" |
 | Danger | the words that open a dangerous act (unless its step has a colour of its own), the last red press, an error, the danger zone, "Gấp" |
-| Success, warning | a state's badge, a save that worked, a notice before something changes; "Trễ" is warning |
+| Success, warning | a state's badge, a save that worked, a notice before something changes; "Quá hạn" is warning |
 | A department | a person's circle (one letter, white on it) and the department's name, the same colour everywhere; one of the palette's slots stored on the department, the server's; none: a white circle in a dashed ring |
 | A company's step | one of a fixed set of colours by name (`FLOW_COLOURS` in [`shared/src/flow-config.ts`](../../shared/src/flow-config.ts)), for its badge and for the button that reaches it; a step with none keeps its stage's colour |
 | Grey | secondary words, empty values, lines, anything locked or off (a locked person: a pale circle with a padlock) |

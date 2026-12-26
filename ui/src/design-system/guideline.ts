@@ -2700,7 +2700,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Trễ”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
         },
         {
           prop: 'words',
@@ -2723,7 +2723,7 @@ export const GUIDELINE: {
         'Its words are never cut: one line at every width.',
       ],
       states: [
-        { name: 'Late', line: 'A waiting note past its day: “Trễ” on amber.' },
+        { name: 'Late', line: 'A waiting note past its day: “Quá hạn” on amber.' },
         { name: 'Urgent', line: 'A note marked urgent: “Gấp” on the danger’s solid.' },
         {
           name: 'A count in place of the word',

@@ -240,7 +240,7 @@ export function daysAround(today: string): DaySpec[] {
     one.sentFor = today;
     delete one.deliveredAt;
   }
-  // two earlier deliveries that were not made on their day: waiting still, "Trễ"
+  // two earlier deliveries that were not made on their day: waiting still, "Quá hạn"
   for (const back of [2, 3]) {
     const one = past.find(
       (spec) =>

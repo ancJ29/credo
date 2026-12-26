@@ -1611,7 +1611,7 @@ export const vi: Dictionary = {
     outsideWith: 'Giao ngoài · {{carrier}}',
     returnLeft: 'Còn có thể trả: {{quantity}} {{unit}}',
     returned: 'Khách đã trả {{quantity}} {{unit}} {{name}}, còn dùng được {{good}}',
-    late: 'Trễ',
+    late: 'Quá hạn',
     urgent: 'Gấp',
     filterTitle: 'Lọc đơn hàng',
     filterShow: 'Xem {{count}} đơn',

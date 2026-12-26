@@ -4,7 +4,7 @@ import { NoteMark } from '../components/atoms/NoteMark';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { Tag } from '../components/atoms/Tag';
 
-/** A status chip and, after it, "Trễ" (late, amber) and "Gấp" (urgent, red) as `NoteMark`'s solid pills where they hold, and "Giữ N ngày" for an order's goods held with no delivery (`held`, the days); with none of them it is the chip alone, drawn as it always was. */
+/** A status chip and, after it, "Quá hạn" (late, amber) and "Gấp" (urgent, red) as `NoteMark`'s solid pills where they hold, and "Giữ N ngày" for an order's goods held with no delivery (`held`, the days); with none of them it is the chip alone, drawn as it always was. */
 export function StatusMarked({
   late,
   urgent,

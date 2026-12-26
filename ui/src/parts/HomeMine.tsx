@@ -95,7 +95,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
     ...rest.map((one) => ({
       key: one.id,
       name: one.customer.name,
-      // Every late one is marked, not only the card's: the number, then "Trễ".
+      // Every late one is marked, not only the card's: the number, then "Quá hạn".
       line: isLate(one, day) ? (
         <span className={classes.marks}>
           <span>{one.number}</span>

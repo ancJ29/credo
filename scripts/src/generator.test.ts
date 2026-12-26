@@ -810,7 +810,7 @@ describe('the demo generator', () => {
         for (const one of around.filter((one) => one.day === TODAY)) {
           expect(one.madeAt).toBeLessThanOrEqual(now);
         }
-        // a driver's day before today is closed unless one of its requests still waits (a late delivery, "Trễ"): a day
+        // a driver's day before today is closed unless one of its requests still waits (a late delivery, "Quá hạn"): a day
         // is closed where some driver has no waiting request, and none of today's or later
         const driverDays = new Map<string, boolean>();
         for (const one of placed.filter((spec) => spec.sentFor! < TODAY)) {

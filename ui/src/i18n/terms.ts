@@ -160,6 +160,7 @@ export const TERMS: Term[] = [
     ],
   },
   { thing: 'a position', use: 'vị trí', variants: [/chức vụ/i] },
+  { thing: 'a delivery past its day', use: 'quá hạn', variants: [/trễ/i] },
   { thing: 'the console', use: 'bảng điều khiển', variants: [/\bconsole\b/i] },
   { thing: 'a build', use: 'phiên bản', variants: [/\bbuild\b/i] },
   { thing: 'the command line', use: 'dòng lệnh', variants: [/\bCLI\b/] },

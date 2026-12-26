@@ -141,6 +141,8 @@
 
 .number {
   display: flex;
+  /* the marks and the code take a second line before they reach the badge */
+  flex-wrap: wrap;
   grid-area: number;
   align-items: center;
   gap: var(--credo-px-6);

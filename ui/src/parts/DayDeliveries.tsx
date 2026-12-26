@@ -153,7 +153,7 @@ export function DeliveryTable({
   colour?: (request: DeliveryRequest) => FlowColour | undefined;
   /** The company's own icon for where a delivery stands, where it has one. */
   icon?: (request: DeliveryRequest) => FlowIcon | undefined;
-  /** Today's day: the state is drawn with "Trễ" and "Gấp" where they hold. */
+  /** Today's day: the state is drawn with "Quá hạn" and "Gấp" where they hold. */
   today: string;
   onQuick: (id: string) => void;
   /** The marks are drawn as `NoteMark`'s solid pills after the badge; left out, the tags as before. */
