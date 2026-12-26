@@ -557,6 +557,7 @@ describe('the lists and the routes', () => {
     expect(deliveryRoutes.day('b')).toBe('/api/deliveries/b/day');
     expect(deliveryRoutes.photo('b')).toBe('/api/deliveries/b/photo');
     expect(deliveryRoutes.photoAddress('b')).toBe('/api/deliveries/b/photo-address');
+    expect(deliveryRoutes.photoSent('b')).toBe('/api/deliveries/b/photo-sent');
     expect(deliveryRoutes.fail('b')).toBe('/api/deliveries/b/fail');
     expect(orderRoutes.receivedBack('a')).toBe('/api/orders/a/received-back');
     expect(orderRoutes.return('a')).toBe('/api/orders/a/return');

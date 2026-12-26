@@ -257,6 +257,7 @@ import {
   waitAfter,
   type StaffUnit,
   DAY_CLOSED,
+  PHOTOS_FULL,
   isWrongDate,
   madeOn,
   madeDaysFor,
@@ -1105,7 +1106,7 @@ export function createFakeApi({
   const closedFor = (day: string, driverId: string) => closedAt(day).at(driverId)?.record;
   /** Each delivered request's photos in the order kept, by the request's id; the data set's, then any sent
    * since. A picture of `null` never arrived; `at` and `source` are the phone's where the photo was asked for. */
-  type Proof = { picture: string | null; at?: number; source?: PhotoSource };
+  type Proof = { id?: string; picture: string | null; at?: number; source?: PhotoSource };
   const proofs = new Map<string, Proof[]>(
     Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, list]) => [
       id,
@@ -1121,8 +1122,19 @@ export function createFakeApi({
   );
   /** The photos each request has had an address asked for, in the order asked, by the request's id: the photo's
    * id, the phone's time for it and how it was made. The pictures sent to those addresses are by the photo's id. */
-  const asked = new Map<string, { id: string; at: number; source: PhotoSource }[]>();
+  const asked = new Map<
+    string,
+    { id: string; at: number; source: PhotoSource; pending?: boolean }[]
+  >();
   const sent = new Map<string, string>();
+  /** Refuses a photo past the most a request that no longer waits may hold, counting those that arrived. */
+  const mustFitPhoto = ({ id, state }: DeliveryRequest, photo: string) => {
+    if (state === 'waiting') return;
+    const held: { id?: string; pending?: boolean }[] =
+      (state === 'delivered' ? proofs.get(id) : asked.get(id)) ?? [];
+    if (held.filter((one) => !one.pending && one.id !== photo).length >= PROOF_MAX)
+      throw new ApiError(400, true, null, PHOTOS_FULL);
+  };
   /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
    * the count of the kind. */
   const drawn = <Held extends { id: string; number: string }>(
@@ -4024,6 +4036,7 @@ export function createFakeApi({
             proofs.set(
               id,
               (kept as NonNullable<(typeof kept)[number]>[]).map(({ id: photo, at, source }) => ({
+                id: photo,
                 picture: sent.get(photo) ?? null,
                 at,
                 source,
@@ -4046,7 +4059,8 @@ export function createFakeApi({
         if (!photoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
         const found = requestAt(id).record;
         if (found.driver.id !== driver.id) throw new ApiError(403);
-        if (found.state === 'delivered') return metIn(dayAt(madeOn(id)!), id);
+        if (found.state === 'delivered' && closedFor(found.day, driver.id))
+          throw new ApiError(400, true, null, DAY_CLOSED);
         const photo = request.id ?? newId();
         // a photo's id held by another delivery's photo is a conflict, and a delivery asks for so many addresses
         if (
@@ -4056,11 +4070,14 @@ export function createFakeApi({
         const list = asked.get(id) ?? [];
         const at = list.findIndex((one) => one.id === photo);
         if (at < 0 && list.length >= PROOF_ASKS_MAX) throw new ApiError(400);
+        mustFitPhoto(found, photo);
         // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
         const entry = {
           id: photo,
           at: request.takenAt ?? stamp(),
           source: request.source ?? 'file',
+          // a photo that arrived stays shown while it is sent again
+          pending: request.confirm === true && (at < 0 || list[at].pending === true),
         };
         asked.set(id, at < 0 ? [...list, entry] : list.map((one, i) => (i === at ? entry : one)));
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
@@ -4079,22 +4096,54 @@ export function createFakeApi({
         sent.set(photoId, photo);
       }),
 
+    photoSent: (id, request) =>
+      call('photoSent', () => {
+        const driver = mayDeliver();
+        const found = requestAt(id).record;
+        if (found.driver.id !== driver.id) throw new ApiError(403);
+        const list = asked.get(id) ?? [];
+        const entry = list.find((one) => one.id === request.id);
+        if (!entry) throw new ApiError(400);
+        if (!entry.pending) return;
+        mustFitPhoto(found, entry.id);
+        asked.set(
+          id,
+          list.map((one) => (one === entry ? { ...one, pending: false } : one)),
+        );
+        if (found.state !== 'delivered') return;
+        proofs.set(id, [
+          ...(proofs.get(id) ?? []).filter((one) => one.id !== entry.id),
+          {
+            id: entry.id,
+            picture: sent.get(entry.id) ?? null,
+            at: entry.at,
+            source: entry.source,
+          },
+        ]);
+      }),
+
     getDeliveryPhoto: (id) =>
       call('getDeliveryPhoto', () => {
         const found = readable(id);
         if (found.state === 'waiting') throw notFound();
+        const mine = !isRoot() && device.authId() === STAFF_HANDLE + found.driver.id;
+        const closed =
+          found.state === 'delivered' && mine && closedFor(found.day, found.driver.id) !== undefined;
         const taken = (at: number, source: PhotoSource) => ({ by: found.driver.name, at, source });
         // A cancelled one shows every photo its driver sent, before the cancel or after.
         if (found.state === 'cancelled') {
           return {
-            photos: (asked.get(id) ?? []).map((one) => ({
-              url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
-              taken: taken(one.at, one.source),
-            })),
+            photos: (asked.get(id) ?? [])
+              .filter((one) => !one.pending)
+              .map((one) => ({
+                url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
+                taken: taken(one.at, one.source),
+              })),
           };
         }
         // The office took no picture of a note it marked delivered.
-        if (found.markedBy && !proofs.has(found.id)) throw notFound();
+        if (found.markedBy && !proofs.has(found.id))
+          return { photos: [], ...(closed ? { closed: true as const } : {}) };
         // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
         const kept = proofs.get(found.id) ?? [{ picture: null }];
@@ -4103,6 +4152,7 @@ export function createFakeApi({
             url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
             taken: taken(at ?? found.deliveredAt!, source ?? 'camera'),
           })),
+          ...(closed ? { closed: true as const } : {}),
         };
       }),
 

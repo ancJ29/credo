@@ -2,6 +2,11 @@ import {
   addDays,
   type ActivityEntry,
   CStorageError,
+  closeRequestFor,
+  DAY_CLOSED,
+  driverDay,
+  PHOTOS_FULL,
+  reconciliationRoutes,
   type CopiesReply,
   COPIES_ROUTE,
   copyRoute,
@@ -931,17 +936,108 @@ describe('Cases 6 to 11 and 13: the photo’s address', () => {
     expect((await d.ask(d.tung, id)).statusCode).toBe(200);
   });
 
-  it('a request already delivered gets no address, a 409 carrying it as it is now, and a request that is not there a 404', async () => {
+  /** An ask that says the picture's arrival follows, and that arrival. */
+  const sends = (
+    d: Awaited<ReturnType<typeof deliveryTenant>>,
+    id: string,
+    driver = d.tung,
+    photo = newId(),
+  ) => ({
+    photo,
+    ask: () => d.ask(driver, id, { ...PHOTO_ASK, id: photo, confirm: true }),
+    arrive: () => driver.call.send('POST', deliveryRoutes.photoSent(id), { id: photo }),
+  });
+  const photosOf = async (
+    d: Awaited<ReturnType<typeof deliveryTenant>>,
+    id: string,
+    reader: { call: typeof d.tung.call } = d.tung,
+  ) => deliveryPhotoReplySchema.parse((await reader.call.get(deliveryRoutes.photo(id))).json());
+
+  it('a delivered request takes its own driver’s photos, each shown once it is said to have arrived, until the day is closed for them', async () => {
     const d = await deliveryTenant();
     const done = await d.delivered();
+    const { id } = done.request.record;
+    const late = sends(d, id);
 
-    const reply = await d.ask(d.tung, done.request.record.id);
-
-    expect(reply.statusCode).toBe(409);
-    expect(deliveryDocSchema.parse(reply.json<{ current: unknown }>().current).record.state).toBe(
-      'delivered',
-    );
+    expect((await late.ask()).statusCode).toBe(200);
+    // asked for and not arrived: nothing broken is drawn
+    expect((await photosOf(d, id)).photos).toHaveLength(1);
+    // nobody but its driver says it arrived, and only of a photo that was asked for
+    for (const who of [d.nam, d.w.office]) {
+      const refused = await who.call.send('POST', deliveryRoutes.photoSent(id), { id: late.photo });
+      expect(refused.statusCode).toBe(403);
+    }
+    expect((await sends(d, id).arrive()).statusCode).toBe(400);
+    expect((await late.arrive()).statusCode).toBe(200);
+    expect((await late.arrive()).statusCode).toBe(200);
+    // sent again, it stays shown
+    expect((await late.ask()).statusCode).toBe(200);
+    for (const reader of [d.tung, d.w.office]) {
+      expect((await photosOf(d, id, reader)).photos).toHaveLength(2);
+    }
+    expect((await photosOf(d, id)).closed).toBeUndefined();
     expect((await d.ask(d.tung, newFiledId('deliveries', DAY, newId()))).statusCode).toBe(404);
+
+    const day = driverDay(
+      (await d.w.dueOn(DAY)).map(({ record }) => record),
+      d.tung.employee.id,
+    );
+    const close = await d.w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, d.tung.employee.id),
+      closeRequestFor(day, day.collects ? 0 : undefined),
+    );
+    expect(close.statusCode).toBe(200);
+
+    const refused = await sends(d, id).ask();
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json<{ details: string }>().details).toBe(DAY_CLOSED);
+    expect(await photosOf(d, id)).toMatchObject({ closed: true });
+    // said to the driver alone
+    expect((await photosOf(d, id, d.w.office)).closed).toBeUndefined();
+  });
+
+  it('a request that no longer waits holds five photos counting those already there: a sixth is refused at its ask or at its arrival, and one of the five is sent again', async () => {
+    const d = await deliveryTenant();
+    const done = await d.delivered();
+    const { id } = done.request.record;
+    const more = [1, 2, 3].map(() => sends(d, id));
+    for (const one of more) {
+      await one.ask();
+      await one.arrive();
+    }
+    // two asked while there was room for one
+    const fifth = sends(d, id);
+    const sixth = sends(d, id);
+    expect((await fifth.ask()).statusCode).toBe(200);
+    expect((await sixth.ask()).statusCode).toBe(200);
+    expect((await fifth.arrive()).statusCode).toBe(200);
+    for (const reply of [await sixth.arrive(), await sends(d, id).ask()]) {
+      expect(reply.statusCode).toBe(400);
+      expect(reply.json<{ details: string }>().details).toBe(PHOTOS_FULL);
+    }
+    expect((await fifth.ask()).statusCode).toBe(200);
+    expect((await photosOf(d, id)).photos).toHaveLength(5);
+  });
+
+  it('a photo sent with the report is shown whether or not its arrival was said first', async () => {
+    const d = await deliveryTenant();
+    const { request } = await d.sentTo();
+    const { id } = request.record;
+    const [said, unsaid] = [sends(d, id), sends(d, id)];
+    // nothing was asked yet
+    expect((await said.arrive()).statusCode).toBe(400);
+    await said.ask();
+    await said.arrive();
+    await unsaid.ask();
+
+    const reply = await d.tung.call.send('POST', deliveryRoutes.deliver(id), {
+      version: request.v,
+      photos: [said.photo, unsaid.photo],
+    });
+
+    expect(reply.statusCode).toBe(200);
+    expect((await photosOf(d, id)).photos).toHaveLength(2);
   });
 
   it('a cancelled request takes its own driver’s photos after the cancel, read by the office and that driver, and changes nothing else', async () => {

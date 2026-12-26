@@ -7,6 +7,7 @@ import {
   photoLinkOf,
   storedDeliveryPhotoLinkSchema,
   PHOTO_RECORD_KIND,
+  PHOTOS_FULL,
   type PhotoPlace,
   type PhotoSource,
   type PlaceMissing,
@@ -61,11 +62,61 @@ export async function keepPhotos(
           ? entries.slice(-PROOF_MAX)
           : ids.map((one) => entries.find(({ photo }) => photo === one));
       if (kept.includes(undefined)) return { answer: false };
-      const wanted = kept as DeliveryPhotoRecord[];
+      // a photo the report names was sent: it waits for no word of its arrival
+      const wanted = (kept as DeliveryPhotoRecord[]).map((one) =>
+        one.pending ? arrived(one) : one,
+      );
       const same =
         wanted.length === entries.length && wanted.every((one, at) => one === entries[at]);
       if (!rewriteLink || same) return { answer: true };
       return { next: { photos: wanted }, answer: true };
+    },
+    'the photo link moved on each of its tries',
+  );
+}
+
+/** An entry as it stands once its picture is known to have arrived. */
+const arrived = ({ name, photo }: DeliveryPhotoRecord): DeliveryPhotoRecord => ({ name, photo });
+
+/** Refuses a photo past `most` (none: no limit), counting the other photos that arrived. */
+function mustFit(
+  entries: readonly DeliveryPhotoRecord[],
+  photoId: string,
+  most: number | undefined,
+) {
+  const others = entries.filter((one) => !one.pending && one.photo !== photoId);
+  if (most !== undefined && others.length >= most) {
+    throw new HttpError(400, 'Bad request', { details: PHOTOS_FULL });
+  }
+}
+
+/** Marks an asked photo's picture as arrived, so that the delivery shows it; said again, nothing is written.
+ * A photo nobody asked for is a 400, one past `most` too. */
+export async function confirmPhoto(
+  storage: TenantStorage,
+  id: string,
+  photoId: string,
+  most: number | undefined,
+) {
+  const key = recordKeys.tenant(storage.tenantId).deliveryPhoto(id);
+  await rewrite(
+    storage,
+    key,
+    async () => {
+      const { link, entries } = await entriesOf(storage, id);
+      return { tag: link?.tag ?? null, entries };
+    },
+    ({ entries }): Change<null> => {
+      const found = entries.find((one) => one.photo === photoId);
+      if (!found) {
+        throw new HttpError(400, 'Bad request', { details: 'photo: no address was asked for' });
+      }
+      if (!found.pending) return { answer: null };
+      mustFit(entries, photoId, most);
+      return {
+        next: { photos: entries.map((one) => (one === found ? arrived(one) : one)) },
+        answer: null,
+      };
     },
     'the photo link moved on each of its tries',
   );
@@ -79,7 +130,8 @@ export async function readPhotos(storage: TenantStorage, id: string) {
   const { entries } = await entriesOf(storage, id);
   if (entries.length === 0) return null;
   const read = [];
-  for (const { name, photo } of entries) {
+  // An address asked for whose picture was never said to have arrived would be drawn as a broken picture.
+  for (const { name, photo } of entries.filter((one) => !one.pending)) {
     const stored = photo ? await storage.getRecord(keys.photo(photo)) : null;
     const record = stored ? parsed(storedPhotoRecordSchema, 'a photo', stored) : null;
     // The place is in the record and in no answer; a record with no source is a file's.
@@ -114,6 +166,10 @@ export type PhotoFiling = {
   /** The place in words, as the page's lookup gave them; only beside a place. */
   placeWords: string | undefined;
   placeMissing: PlaceMissing | undefined;
+  /** The page says afterwards that the picture arrived: the photo is shown only then. */
+  confirm?: boolean;
+  /** The most photos the delivery may hold, counting those that arrived; none while it waits. */
+  most?: number | undefined;
 };
 
 /**
@@ -125,8 +181,21 @@ export type PhotoFiling = {
  */
 export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
   const keys = recordKeys.tenant(storage.tenantId);
-  const { requestId, photoId, env, code, day, type, bytes, by, takenAt, receivedAt, ...how } =
-    filing;
+  const {
+    requestId,
+    photoId,
+    env,
+    code,
+    day,
+    type,
+    bytes,
+    by,
+    takenAt,
+    receivedAt,
+    confirm,
+    most,
+    ...how
+  } = filing;
   const id = photoId ?? newId();
   const key = photoObjectKey({ env, code, kind: 'delivery', day, id, type });
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -139,6 +208,7 @@ export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
     if (at < 0 && entries.length >= PROOF_ASKS_MAX) {
       throw new HttpError(400, 'Bad request', { details: 'photo: too many' });
     }
+    mustFit(entries, id, most);
     const record: PhotoRecord = {
       id,
       kind: 'delivery',
@@ -154,7 +224,13 @@ export async function writePhoto(storage: TenantStorage, filing: PhotoFiling) {
       ...(how.place && how.placeWords ? { placeWords: how.placeWords } : {}),
       ...(how.placeMissing ? { placeMissing: how.placeMissing } : {}),
     };
-    const entry = { name: key, photo: id };
+    // a photo that arrived stays shown while it is sent again
+    const pending = confirm === true && (at < 0 || entries[at].pending === true);
+    const entry: DeliveryPhotoRecord = {
+      name: key,
+      photo: id,
+      ...(pending ? { pending: true as const } : {}),
+    };
     const photos = at < 0 ? [...entries, entry] : entries.map((one, i) => (i === at ? entry : one));
     const put = await storage.putRecords([
       { key: keys.photo(id), data: stamped(PHOTO_RECORD_KIND, record), ifTag: held?.tag ?? null },

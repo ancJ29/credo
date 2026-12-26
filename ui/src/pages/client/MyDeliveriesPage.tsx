@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toCollectOf } from '@credo/shared';
 import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
@@ -88,6 +88,12 @@ export function MyDeliveriesPage(page: PageProps) {
     icon: (request) => words.iconOf('request', request),
   });
   const phone = usePhone();
+  // The deliveries with a photo still on this device, read once as the list opens.
+  const [unsent, setUnsent] = useState<readonly string[]>([]);
+  const held = useRef(page.held);
+  useEffect(() => {
+    void held.current?.deliveries().then(setUnsent);
+  }, []);
   const [params, setParams] = useSearchParams();
   const shown = (one: string) => shownDay(one, i18n.language as Language);
   const keys = driverTabKeys(words.flow);
@@ -130,6 +136,7 @@ export function MyDeliveriesPage(page: PageProps) {
         </span>
         {address !== '' && <span className={classes.address}>{address}</span>}
         <span className={classes.meta}>
+          {unsent.includes(request.id) && <NoteMark kind="unsent" />}
           {request.state === 'waiting' && (
             <>
               {late && <NoteMark kind="late" />}

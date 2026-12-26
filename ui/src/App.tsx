@@ -45,6 +45,8 @@ type Props = {
   placeWords?: PlaceWords;
   /** Where the staff copy is kept between visits; in memory only when none is given. */
   copyStore?: KeyValue;
+  /** Where a driver's photos not sent yet are kept; in the page alone when none is given. */
+  heldStore?: KeyValue;
   /** Whether the site serves another page than this one open (`siteServesAnother`), given by the page that is the app's own. */
   pageIsOld?: () => Promise<boolean>;
   /** The addresses of the walks page and the docs site, which the console links to; an address not given, or not `https://`, draws no link. */

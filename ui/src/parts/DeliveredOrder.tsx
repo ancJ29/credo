@@ -92,6 +92,7 @@ export function DeliveredBody({
   return (
     <Stack gap="sm">
       {delivery.markedBy ? (
+        <>
         <Text>
           <NamedIn
             quiet
@@ -108,6 +109,9 @@ export function DeliveredBody({
             }
           />
         </Text>
+        {/* what its driver photographed after the office marked it */}
+        <ProofPhotos page={page} id={delivery.id} />
+        </>
       ) : (
         <>
           <Text>

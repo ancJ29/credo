@@ -6,6 +6,7 @@ import {
   filedKindOf,
   type Language,
   madeOn,
+  PHOTOS_FULL,
   PROOF_MAX,
   type SavedDelivery,
   toCollectOf,
@@ -35,7 +36,7 @@ import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
-import { ProofList, ProofPhotos } from '../../parts/ProofPhotos';
+import { ProofList } from '../../parts/ProofPhotos';
 import { CustomerCard, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
@@ -69,7 +70,7 @@ import { useDeliveryPhotos } from './useDeliveryPhotos';
  * old picture; where it is refused or missing, the phone's own camera app by the file input, marked a file's) and from
  * 768 the file input. The photo is made small and shown before it is sent, to send or to take again; a send that
  * fails keeps it. The place is read once while the camera is open and goes with a shot of it, never with a file's.
- * A cancelled request says why; its driver may still take photos of it, each sent as it is kept.
+ * A cancelled request says why; its driver may still take photos of it, and of a delivered one until its day is closed, each sent as it is kept. A photo is kept on the device until it is sent or removed.
  * On a phone nothing folds: the card, then the customer, the goods and the money open, the presses full width.
  */
 export function MyDeliveryPage(page: PageProps) {
@@ -116,10 +117,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // “Báo đã giao”: the act the company named for the delivered step, else credo's words
   const deliverAct = usePressActs(page)('request', 'deliver') ?? t('myDeliveries.send');
   const deliverColour = usePressColours(page)('request', 'deliver');
-  // a cancelled delivery's photos, sent with the driver's report or after it
+  // the photos of one that no longer waits, sent with the driver's report or after it
   const kept = useLoad(['delivery-photo', id], () => api.getDeliveryPhoto(id), page, {
     fresh: true,
-    enabled: request?.state === 'cancelled',
+    enabled: request !== undefined && request.state !== 'waiting',
   });
   const keptCount = kept.data?.photos.length ?? 0;
   const {
@@ -139,15 +140,28 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     upload,
     clear,
     attach,
+    unanswered,
     remove,
   } = useDeliveryPhotos({ page, id, request, run, onAttached: () => void kept.check() });
+  const delivered = request?.state === 'delivered';
+  // The server's answer says a day closed for this driver, on the read or on a send refused for it.
+  const closed = delivered && (kept.data?.closed === true || detail === DAY_CLOSED);
+  // The photos held are sent by the report while it waits, and by their own press after.
+  const held = request !== undefined && request.state !== 'waiting' && photos.length > 0;
+  const more = delivered && !closed && kept.status === 'ready' && keptCount < PROOF_MAX;
 
   /** The delivery could not be made: the photos held go first, then it is cancelled with the reason, its order freed for the office to give again. */
   async function fail(version: string, reason: string) {
-    const result = await failing.run(async () => {
-      const current = await upload();
-      return current ? { kind: 'conflict', current } : api.failDelivery(id, { version, reason });
-    });
+    const result = await failing.run(
+      async () => {
+        const current = await upload();
+        return current ? { kind: 'conflict', current } : api.failDelivery(id, { version, reason });
+      },
+      // No longer waiting: the photos reached it, so none is left to send.
+      (current) => {
+        if (current && current.record.state !== 'waiting') clear();
+      },
+    );
     if (!result) return;
     putDelivery(client, result.doc);
     clear();
@@ -279,23 +293,29 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 }
               />
             )}
-            {request.state === 'delivered' && request.markedBy === undefined && (
-              <ProofPhotos page={page} id={request.id} />
-            )}
-            {request.state === 'cancelled' && kept.status !== 'loading' && (
+            {request.state !== 'waiting' && kept.status !== 'loading' && (
               <Loaded status={kept.status} onRetry={kept.reload}>
-                {keptCount > 0 && <ProofList photos={kept.data!.photos} />}
+                {keptCount > 0 && (
+                  <ProofList
+                    photos={kept.data!.photos}
+                    onRetry={() => void kept.check()}
+                    cancelled={request.state === 'cancelled'}
+                  />
+                )}
               </Loaded>
             )}
-            {request.state !== 'delivered' && (
-              <>
+            <>
                 {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}
                 <input
                   ref={camera}
                   type="file"
                   accept="image/*"
                   capture="environment"
-                  aria-label={t('myDeliveries.photoField')}
+                  aria-label={t(
+                    request.state === 'cancelled'
+                      ? 'myDeliveries.photoFieldAny'
+                      : 'myDeliveries.photoField',
+                  )}
                   tabIndex={-1}
                   className={classes.file}
                   onChange={(event) => void choose(event.currentTarget.files?.[0])}
@@ -309,13 +329,18 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     shown={photo}
                     onShow={setChosen}
                     onRemove={remove}
-                    alt={t('myDeliveries.photoAlt')}
+                    alt={t(
+                      request.state === 'cancelled'
+                        ? 'myDeliveries.photoAltAny'
+                        : 'myDeliveries.photoAlt',
+                    )}
                     thumb={(n) => t('myDeliveries.photoThumb', { n })}
                     remove={t('myDeliveries.removePhoto')}
-                    caption={t('myDeliveries.photoCount', {
-                      count: keptCount + photos.length,
-                      max: PROOF_MAX,
-                    })}
+                    caption={
+                      held
+                        ? t('myDeliveries.notSent', { count: photos.length })
+                        : t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })
+                    }
                   />
                 )}
                 {movedTo !== null && (
@@ -326,9 +351,17 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     })}
                   </FormMessage>
                 )}
-                {outcome !== null &&
+                {closed && photos.length > 0 ? (
+                  <FormMessage kind="error">{t('myDeliveries.photoClosed')}</FormMessage>
+                ) : (
+                  outcome !== null &&
+                  !closed &&
                   (detail === DAY_CLOSED ? (
                     <FormMessage kind="error">{t('myDeliveries.dayClosed')}</FormMessage>
+                  ) : detail === PHOTOS_FULL ? (
+                    <FormMessage kind="error">
+                      {t('myDeliveries.photoFull', { max: PROOF_MAX })}
+                    </FormMessage>
                   ) : (
                     <StatusBox
                       state="cancelled"
@@ -336,12 +369,13 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                       icon={undefined}
                       glyph={<IconAlertTriangle size={ICON_SIZES.button} aria-hidden />}
                       title={t('myDeliveries.unsent')}
-                      line={t('myDeliveries.unsentText')}
+                      // the network is named only where no answer came
+                      line={t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain')}
                       role="alert"
                     />
-                  ))}
-              </>
-            )}
+                  ))
+                )}
+            </>
             <FilledCustomer page={page} customer={request.customer}>
               {(customer) => (
                 <CustomerCard
@@ -436,6 +470,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {cameraOpen && (
               <CameraView
                 camera={page.camera}
+                cancelled={request.state === 'cancelled'}
                 onShot={(frame) => void shoot(frame)}
                 taken={taken}
                 onClose={closeCamera}
@@ -444,7 +479,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             )}
           </div>
           <BottomBar column={WIDTHS.table}>
-            {request.state === 'cancelled' && photos.length > 0 ? (
+            {held && !closed ? (
               <>
                 {back}
                 <BarPress
@@ -453,7 +488,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   disabled={busy}
                   onClick={() => void attach()}
                 >
-                  {t(outcome === null ? 'myDeliveries.sendPhoto' : 'myDeliveries.resend')}
+                  {t('myDeliveries.resend')}
                 </BarPress>
               </>
             ) : request.state === 'cancelled' && keptCount < PROOF_MAX ? (
@@ -463,6 +498,19 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   tone="main"
                   icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
                   onClick={takePicture}
+                >
+                  {t(keptCount === 0 ? 'myDeliveries.takePhoto' : 'myDeliveries.addPhoto')}
+                </BarPress>
+              </>
+            ) : more ? (
+              // Nothing is left to do: a quiet press for what was forgotten.
+              <>
+                {back}
+                <BarPress
+                  tone="plain"
+                  icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
+                  onClick={takePicture}
+                  auto
                 >
                   {t(keptCount === 0 ? 'myDeliveries.takePhoto' : 'myDeliveries.addPhoto')}
                 </BarPress>

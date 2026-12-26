@@ -29,6 +29,7 @@ export function CameraView({
   onFile,
   taken,
   contained,
+  cancelled,
 }: {
   camera: Camera | undefined;
   onShot: (frame: HTMLVideoElement) => void;
@@ -36,6 +37,7 @@ export function CameraView({
   onFile: () => void;
   taken?: Taken | undefined;
   contained?: boolean;
+  cancelled?: boolean | undefined;
 }) {
   const { t } = useTranslation();
   const sized = useSizedIcon();
@@ -93,6 +95,9 @@ export function CameraView({
     setLoaded(false);
     taken!.onRetake();
   };
+  /** The line of what the camera is doing; a cancelled delivery's goods were not delivered. */
+  const said = (of: CameraState | 'making' | 'photo') =>
+    t(of === 'live' && cancelled ? 'camera.liveAny' : `camera.${of}`);
   const leave = () => {
     feed?.stop();
     onClose();
@@ -128,11 +133,11 @@ export function CameraView({
         {/* Words only where the screen does not say it itself: the live picture and the taken one are seen, so they are named to a screen reader alone. */}
         {taken === undefined && state !== 'live' ? (
           <Text className={classes.line} size="sm" role="status">
-            {t(`camera.${state}`)}
+            {said(state)}
           </Text>
         ) : (
           <VisuallyHidden role="status">
-            {t(`camera.${taken === undefined ? 'live' : picture === null ? 'making' : 'photo'}`)}
+            {said(taken === undefined ? 'live' : picture === null ? 'making' : 'photo')}
           </VisuallyHidden>
         )}
         {taken !== undefined ? (
