@@ -2016,6 +2016,8 @@ export const vi: Dictionary = {
       departments: 'Phòng ban',
       people: 'Từng người',
       always: 'chủ cửa hàng · luôn bấm được',
+      owner: 'Chủ cửa hàng',
+      pressesAlways: 'luôn bấm được',
       members: '{{count}} người',
       dropped: 'Bỏ cả {{count}} người đã chọn.',
       add: 'Thêm người',
