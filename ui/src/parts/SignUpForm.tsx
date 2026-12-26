@@ -63,7 +63,7 @@ export function SignUpForm({
     onValue(field, event.currentTarget.value);
   const onName = problem === 'nameInvalid' || problem === 'nameNoLetter' || problem === 'taken';
   return (
-    <form onSubmit={(event) => onSubmit(event)}>
+    <form onSubmit={(event) => onSubmit(event)} noValidate>
       <Stack gap="md">
         <DoorHeading title={t('signUp.title')} subtitle={t('signUp.intro')} />
         {(problem === 'full' || problem === 'refused' || problem === 'unavailable') && (

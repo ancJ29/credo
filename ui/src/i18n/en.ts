@@ -32,6 +32,8 @@ export const en = {
     call: 'Call {{phone}}',
   },
   auth: {
+    usernameNeeded: 'Please enter the username.',
+    passwordNeeded: 'Please enter the password.',
     title: 'Sign in to your account',
     ownerHint: 'Admin: use the phone number you signed up with.',
     username: 'Username',
@@ -974,6 +976,7 @@ export const en = {
     savedBefore: 'Already saved by an earlier press, so this press saved nothing more.',
   },
   person: {
+    nameNeeded: 'Please enter the full name (up to 200 characters).',
     savedBefore:
       'Already saved by an earlier press. The password can’t be shown again: please set a new one.',
     ownerPermissions: 'The admin always has every permission.',

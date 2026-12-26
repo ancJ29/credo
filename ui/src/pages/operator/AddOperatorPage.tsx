@@ -101,7 +101,7 @@ export function AddOperatorPage({
             {t(PROBLEM[problem])}
           </FormMessage>
         )}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
               <TextInput

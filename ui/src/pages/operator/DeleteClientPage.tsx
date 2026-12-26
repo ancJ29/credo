@@ -91,7 +91,7 @@ function DeleteForm({
         {left !== null && (
           <FormMessage kind="info">{t('operator.deleteClientLeft', { count: left })}</FormMessage>
         )}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
               <TextInput

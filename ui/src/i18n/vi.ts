@@ -33,6 +33,8 @@ export const vi: Dictionary = {
     call: 'Gọi {{phone}}',
   },
   auth: {
+    usernameNeeded: 'Vui lòng nhập tên đăng nhập.',
+    passwordNeeded: 'Vui lòng nhập mật khẩu.',
     title: 'Đăng nhập vào tài khoản của bạn',
     ownerHint: 'Quản trị: dùng số điện thoại đã đăng ký.',
     username: 'Tên đăng nhập',
@@ -973,6 +975,7 @@ export const vi: Dictionary = {
     savedBefore: 'Đã lưu từ lần bấm trước, lần bấm này không lưu thêm.',
   },
   person: {
+    nameNeeded: 'Vui lòng nhập họ và tên (tối đa 200 ký tự).',
     savedBefore: 'Đã lưu từ lần bấm trước. Không xem lại được mật khẩu: hãy đặt mật khẩu mới.',
     ownerPermissions: 'Quản trị luôn có mọi quyền.',
     basic: 'Thông tin cơ bản',

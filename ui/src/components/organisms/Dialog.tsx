@@ -161,7 +161,8 @@ export function Dialog({
     if (problem !== undefined) problemRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [problem]);
   const form = (
-    <form ref={formRef} onSubmit={submit}>
+    // the browser's own bubble, in the phone's language, never shows: a window says its refusal in the app's words
+    <form ref={formRef} onSubmit={submit} noValidate>
       <Stack
         justify="space-between"
         mih={phone && !sheet ? 'calc(100dvh - 96px * var(--credo-scale, 1))' : undefined}

@@ -113,7 +113,7 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
       <Stack gap="lg" maw={WIDTHS.column}>
         {status === 'failed' && <FormMessage kind="error">{t('operator.failed')}</FormMessage>}
         {status === 'taken' && <FormMessage kind="warning">{t('operator.taken')}</FormMessage>}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
               <TextInput

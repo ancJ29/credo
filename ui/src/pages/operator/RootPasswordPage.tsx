@@ -103,7 +103,7 @@ function RootPasswordForm({
     >
       <Stack gap="lg" maw={WIDTHS.column}>
         {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
               <TextInput

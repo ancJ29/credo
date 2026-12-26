@@ -97,9 +97,13 @@ export function SignIn({
   const [username, setUsername] = useState(initial?.username ?? '');
   const [password, setPassword] = useState(initial?.password ?? '');
   const [remember, setRemember] = useState(true);
+  /** A press was tried: an empty box says so under itself. */
+  const [tried, setTried] = useState(false);
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
+    setTried(true);
+    if (passwordOn && (username.trim() === '' || password === '')) return;
     onSubmit(username, password, remember);
   };
 
@@ -116,7 +120,7 @@ export function SignIn({
       {status === 'passkeyRefused' && (
         <FormMessage kind="error">{t('auth.passkeyRefused')}</FormMessage>
       )}
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         <Stack gap="lg">
           {passwordOn && (
             <>
@@ -129,6 +133,7 @@ export function SignIn({
                 autoCapitalize="none"
                 required
                 withAsterisk={false}
+                error={tried && username.trim() === '' ? t('auth.usernameNeeded') : undefined}
                 value={username}
                 onChange={(event) => setUsername(event.currentTarget.value)}
               />
@@ -139,6 +144,7 @@ export function SignIn({
                 autoComplete="current-password"
                 required
                 withAsterisk={false}
+                error={tried && password === '' ? t('auth.passwordNeeded') : undefined}
                 value={password}
                 onChange={(event) => setPassword(event.currentTarget.value)}
               />

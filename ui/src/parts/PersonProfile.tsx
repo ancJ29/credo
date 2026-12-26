@@ -7,6 +7,7 @@ import {
   phoneShown,
   staffConfig,
   type StaffUnit,
+  nameSchema,
 } from '@credo/shared';
 import { Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconId, IconNote, IconPhone, IconUser } from '@tabler/icons-react';
@@ -140,7 +141,11 @@ export function PersonProfile({
         <TextInput
           label={t('person.name')}
           required
-          error={tried === true && draft.name.trim() === '' ? true : undefined}
+          error={
+            tried === true && !nameSchema.safeParse(draft.name).success
+              ? t('person.nameNeeded')
+              : undefined
+          }
           description={latest('name')}
           value={draft.name}
           onChange={(event) => onChange({ name: event.currentTarget.value })}

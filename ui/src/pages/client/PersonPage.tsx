@@ -15,6 +15,7 @@ import {
   notNamed,
   phoneShown,
   type SignInMethodsReply,
+  nameSchema,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -252,7 +253,7 @@ function PersonForm({
     setTried(true);
     if (
       !codeBox.valid ||
-      draft.name.trim() === '' ||
+      !nameSchema.safeParse(draft.name).success ||
       staffDraftRefused({ fields, customFields }, draft, sees, first, i18n.language)
     ) {
       return false;
@@ -371,9 +372,9 @@ function PersonForm({
   const pulling = usePullMark(actions.onRefresh, phone && !editing, t('common.copyRefresh'));
   const close = () => setDialog(null);
 
-  // On a phone the boxes sit in folds that may be closed, where the browser cannot show a required box's own bubble: the page says a refusal itself and opens the fold.
+  // The browser's own bubble never shows: the page says a refusal itself, at its box, and on a phone opens the fold.
   const profile = (
-    <form onSubmit={submit} noValidate={phone}>
+    <form onSubmit={submit} noValidate>
       <Stack gap="lg">
         <PersonProfile
           employee={editing ? drawn.employee : employee}
