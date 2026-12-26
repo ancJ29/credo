@@ -120,6 +120,14 @@ export function SectionCard({
       </Stack>
     );
   }
+  if (folded && bare) {
+    // The tab already names what the card holds: the name stays as the region's own, not drawn.
+    return (
+      <Paper component="section" withBorder p={TOKENS.cardPadding} aria-label={title}>
+        <Stack gap="md">{children}</Stack>
+      </Paper>
+    );
+  }
   return (
     <Paper component="section" withBorder p={TOKENS.cardPadding}>
       <Stack gap="md">
