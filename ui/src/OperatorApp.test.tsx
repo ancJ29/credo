@@ -124,6 +124,8 @@ function setup(
     setClientProductSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     getClientDocumentSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     setClientDocumentSetup: vi.fn(() => Promise.reject(new ApiError(null))),
+    getClientDocumentFields: vi.fn(() => Promise.reject(new ApiError(null))),
+    setClientDocumentFields: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,
     listClients: vi.fn(() => Promise.resolve(CLIENTS)),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),

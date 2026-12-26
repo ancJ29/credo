@@ -92,6 +92,7 @@ const whole: ClientConfiguration = {
   numbering: { prefix: 'NV-', digits: 3 },
   customerFields: [plate],
   productFields: [{ ...plate, key: 'brand' }],
+  orderFields: [{ ...plate, key: 'channel', inList: false, onNote: true }],
   line: DEMO_OWN_LINE,
   pictures: {
     logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
@@ -467,6 +468,7 @@ describe('the client’s whole file, version 5', () => {
       'numbering',
       'customerFields',
       'productFields',
+      'orderFields',
       'line',
       'pictures',
     ]);
@@ -1403,5 +1405,15 @@ describe('who presses each step, in the file', () => {
     expect(pressesProblems({ 'order/confirmed': [] }, { ...of, stored })).toEqual([
       { kind: 'invalid', part: 'presses' },
     ]);
+  });
+});
+
+describe('the settings file and the orders’ own fields', () => {
+  it('writes no part for a company with no field, so its file is the one it always wrote', () => {
+    const { orderFields: _none, ...without } = whole;
+    expect(settingsFileOf({ ...whole, orderFields: [] }, 'minh-phat')).toBe(
+      settingsFileOf(without, 'minh-phat'),
+    );
+    expect(settingsFileOf(whole, 'minh-phat')).toContain('"onNote": true');
   });
 });

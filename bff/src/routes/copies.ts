@@ -3,6 +3,8 @@ import {
   type CopiesReply,
   copiesRequestSchema,
   type CopyName,
+  copyPartsOf,
+  orderFieldsSentTo,
   copyQuerySchema,
   copyRoute,
   copySentTo,
@@ -61,6 +63,9 @@ export function registerListCopy<R extends { id: string }>(
       priced,
       sight: priceSightOf(who),
       sent: copySentTo(name, who),
+      // the day's name as it is registered, `orders/:day`, names its kind as any day's does
+      ordered: copyPartsOf(name).kind === 'orders',
+      fieldsSent: orderFieldsSentTo(who),
     });
     if (withheld) return { version, data: () => Promise.resolve(WITHHELD_DATA) };
     return { version, data: async () => await readWhole(request.storage, list, tag) };
@@ -100,6 +105,7 @@ export function registerCopies(app: FastifyInstance, { build }: { build: string 
         (name) => copySentTo(name, who),
         personalSentTo(who),
         who,
+        orderFieldsSentTo(who),
       );
       for (const [copy, error] of faults) {
         request.log.error({ err: error, copy }, 'a copy could not be read');

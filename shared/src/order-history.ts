@@ -24,6 +24,7 @@ export const ORDER_ACTIONS = [
   'order.reopen',
   'order.status',
   'order.correct',
+  'order.fields',
   'order.urgent',
   'order.return',
   'order.payment',

@@ -30,6 +30,7 @@ import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
 import { useDriverNote } from '../../parts/DeliveryDriverNote';
+import { NoteOwn } from '../../parts/NoteOwn';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
@@ -189,6 +190,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             </Stack>
           }
           driverNote={driverNote.field}
+          own={<NoteOwn page={page} request={one} titled />}
           total={total}
           collects={collects}
         />

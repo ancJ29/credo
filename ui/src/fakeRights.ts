@@ -27,6 +27,8 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   saveProductSetup: { routes: ['PUT /product-setup'], right: 'root' },
   getDocumentSetup: { routes: ['GET /order-setup', 'GET /delivery-setup'], right: 'root' },
   saveDocumentSetup: { routes: ['PUT /order-setup', 'PUT /delivery-setup'], right: 'root' },
+  getDocumentFields: { routes: ['GET /order-fields'], right: 'root' },
+  saveDocumentFields: { routes: ['PUT /order-fields'], right: 'root' },
   getFlowSetup: { routes: ['GET /flow-setup'], right: 'root' },
   saveFlowSetup: { routes: ['PUT /flow-setup'], right: 'root' },
   getPresses: { routes: ['GET /flow-setup/presses'], right: 'root' },
@@ -81,6 +83,7 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
     sees: 'orders.canView',
   },
   markOrderUrgent: { routes: ['POST /orders/:id/urgent'], right: 'orders.canEdit' },
+  saveOrderFields: { routes: ['POST /orders/:id/fields'], right: 'orders.canEdit' },
   sendOrderOutside: {
     routes: ['POST /orders/:id/outside'],
     right: 'orders.canEdit',

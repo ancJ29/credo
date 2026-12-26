@@ -405,15 +405,18 @@ export const plannableOn = (madeDay: string, orderDay: string, day: string) =>
 /** The date an order was placed: its own, else the day it was typed in. The one way a screen reads "Ngày đặt". */
 export const orderDayOf = (order: Pick<Order, 'day' | 'orderedOn'>) => order.orderedOn ?? order.day;
 
-/** What a delivery keeps of its order: its id, its day, its own date and its urgent flag where held, and its number. */
+/** What a delivery keeps of its order: its id, its day, its own date and its urgent flag where held, its number
+ * and, where `noted` holds any (`noteFieldsOf`), the values of its own fields the note carries. */
 export const requestOrderOf = (
   order: Pick<Order, 'id' | 'day' | 'orderedOn' | 'urgent' | 'number'>,
+  noted?: Record<string, unknown>,
 ): DeliveryRequest['order'] => ({
   id: order.id,
   day: order.day,
   ...(order.orderedOn === undefined ? {} : { orderedOn: order.orderedOn }),
   ...(order.urgent === undefined ? {} : { urgent: order.urgent }),
   number: order.number,
+  ...(noted === undefined ? {} : { extra: noted }),
 });
 
 /** An order with the dates a save sent set: `orderedOn` stored only where it is not the day typed in. Left out, the
@@ -591,6 +594,9 @@ export const deliveryRequestSchema = z
       /** The order's urgent flag as it was when the delivery was made, or last set while it waited. */
       urgent: z.literal(true).optional(),
       number: documentNumberSchema,
+      /** The values of the order's own fields ticked "on the note" (`noteFieldsOf`), copied as the delivery was
+       * made and written again while it waits; none where there is none. */
+      extra: extraInputSchema.optional(),
     }),
     customer: orderCustomerSchema,
     lines: z.array(orderLineSchema).min(1).max(LINES_MAX),
@@ -932,6 +938,14 @@ export type SeenRequest = z.infer<typeof seenRequestSchema>;
 /** An order marked urgent, or not, over the version read. */
 export const urgentOrderRequestSchema = z.strictObject({ version: tagSchema, urgent: z.boolean() });
 export type UrgentOrderRequest = z.infer<typeof urgentOrderRequestSchema>;
+
+/** The values of an order's own fields changed on its page, over the version read: the order's `extra` whole,
+ * as a save sends it. */
+export const saveOrderFieldsRequestSchema = z.strictObject({
+  version: tagSchema,
+  extra: extraInputSchema,
+});
+export type SaveOrderFieldsRequest = z.infer<typeof saveOrderFieldsRequestSchema>;
 
 const namesOneBuyer = (body: { customerId?: string; walkIn?: unknown }) =>
   (body.customerId === undefined) !== (body.walkIn === undefined);

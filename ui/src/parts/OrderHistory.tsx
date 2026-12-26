@@ -31,6 +31,7 @@ const WORD = {
   'order.reopen': 'history.by.orderReopen',
   'order.status': 'history.by.orderStatus',
   'order.correct': 'history.by.orderCorrect',
+  'order.fields': 'history.by.orderFields',
   'order.urgent': 'history.by.orderUrgent',
   'order.return': 'history.by.orderReturn',
   'order.payment': 'history.by.orderPayment',

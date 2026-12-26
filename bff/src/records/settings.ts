@@ -42,6 +42,10 @@ const PARTS = {
     schema: storedOf(listSetupSchema),
     fault: 'the product setup does not parse',
   },
+  'order-fields': {
+    schema: storedOf(listSetupSchema),
+    fault: 'the order fields do not parse',
+  },
   'order-setup': {
     schema: storedOf(documentSetupSchema),
     fault: 'the order setup does not parse',

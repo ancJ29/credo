@@ -29,6 +29,7 @@ import { useMoney } from '../../number';
 import { useStateWord, useStatusWords } from '../../flow';
 import type { PageProps } from '../../page';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
+import { useListFields } from '../../listFields';
 import { seesPrices, useStaff } from '../../sees';
 import { keptWeeks, useOrders, weeksReaching } from '../../orders';
 import { useCopy } from '../../copies';
@@ -149,6 +150,7 @@ export function OrdersPage(page: PageProps) {
   // The codes of today (`useCodesNow`): an order keeps the code it was written with, and is found by the customer's code
   // now as well; with no copy of the customers, or no right to see it, the kept code alone is read.
   const codes = useCodesNow(page, ['customers', 'products']);
+  const ownFields = useListFields('orders', page).fields;
   // Every typed word among an order's number, its customer's code (the kept one and today's), name and phone, its driver and its state's word, over the weeks shown (a phone also by its digits).
   const typed = rows.filter((order) => {
     const phoneText = phoneShown(textIn(order.customer.extra['phone']));
@@ -387,6 +389,7 @@ export function OrdersPage(page: PageProps) {
           user={page.user}
           codes={codes}
           prices={prices}
+          fields={ownFields}
           order={quick.shown}
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}

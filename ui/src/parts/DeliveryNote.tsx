@@ -317,6 +317,7 @@ export function NoteInfo({
   driver,
   customer,
   driverNote,
+  own,
   total,
   collects,
 }: {
@@ -329,6 +330,8 @@ export function NoteInfo({
   customer: ReactNode;
   /** The delivery's memo for its driver, as the page draws it (`useDriverNote`'s `field`). */
   driverNote?: ReactNode;
+  /** The note's own values, as the page draws them (`NoteOwn`). */
+  own?: ReactNode;
   /** What there is to collect (`toCollectOf`): none where a line holds no price, and then there is nothing to say. */
   total: number | undefined;
   collects: boolean;
@@ -350,6 +353,7 @@ export function NoteInfo({
       </div>
       {customer}
       {driverNote}
+      {own}
       {collects && total !== undefined && (
         <Group justify="space-between" wrap="nowrap" align="baseline">
           <Text {...TYPE.caption}>{t('orders.collectTotal')}</Text>

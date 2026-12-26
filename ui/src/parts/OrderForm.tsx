@@ -2,6 +2,7 @@ import {
   ADDRESS_MAX,
   can,
   type Customer,
+  type CustomField,
   type Language,
   type OrderDoc,
   phoneIsValid,
@@ -62,6 +63,8 @@ import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
 import { useConfirmsAlone } from './OrderSteps';
+import { useListFields } from '../listFields';
+import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
@@ -93,6 +96,7 @@ function FormFields({
   existing,
   customers,
   products,
+  fields,
   saving,
   onSave,
   copy,
@@ -104,6 +108,8 @@ function FormFields({
   existing: Existing | null;
   customers: Customer[];
   products: Product[];
+  /** The company's own fields of orders. */
+  fields: readonly CustomField[];
   saving: boolean;
   /** What the boxes hold (over the version they were drawn from, for a draft) and the rows the save changes. */
   onSave: (
@@ -260,7 +266,17 @@ function FormFields({
     products.find((one) => one.id === lastLine?.productId)?.unit ??
     products.at(-1)?.unit ??
     t('lists.products.firstUnit');
-  const boxes: FormBoxes = { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn };
+  const own = useOwnBoxes(fields, doc?.record.extra ?? {});
+  const boxes: FormBoxes = {
+    customerId,
+    walkInOn,
+    buyer,
+    lines,
+    note,
+    orderedOn,
+    deliverOn,
+    extra: own.stored,
+  };
   const held = heldBy(boxes, madeDay);
   const dirty = !held.all(doc) || copy !== undefined;
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
@@ -285,6 +301,7 @@ function FormFields({
     setNote(noteOf(latest));
     setOrderedOn(orderDayOf(latest.record));
     setDeliverOn(latest.record.deliverOn ?? '');
+    own.reset();
   }
   const buyerReady =
     buyer.name.trim() !== '' &&
@@ -315,6 +332,8 @@ function FormFields({
 
   /** The save takes the row in hand first, by the rule of "Thêm vào đơn", so that a save that fails keeps it as a line. */
   const save = (confirmNow?: true) => {
+    // a refused box, or values too long together, holds the save and is said at the boxes
+    if (own.take() === null) return;
     const sent = inHand ? joined(lines, productId, quantity) : lines;
     if (inHand) addLine();
     const { request, changed } = saveOf(boxes, sent, {
@@ -543,6 +562,7 @@ function FormFields({
       >
         {linesPart}
       </SectionCard>
+      {fields.length > 0 && <RecordOwn own={own} />}
       <Fold
         title={t('orders.note')}
         titleProps={phone ? TYPE.rowTitle : undefined}
@@ -611,6 +631,7 @@ function FormFields({
     linesPart,
     <>
       {noteBox}
+      <RecordOwn own={own} />
       <Stack gap="xs">
         <DetailField
           label={t('orders.customer')}
@@ -752,10 +773,12 @@ export function Editor(props: {
     () => products.data?.records.map(({ record }) => record),
     [products.data],
   );
+  // drawn once the fields have answered, read or failed: a box drawn late would lose what stands above it
+  const own = useListFields('orders', props.page);
   const status =
     customers.status === 'failed' || products.status === 'failed'
       ? 'failed'
-      : customerRecords && productRecords
+      : customerRecords && productRecords && own.answered
         ? 'ready'
         : 'loading';
   return (
@@ -767,7 +790,12 @@ export function Editor(props: {
       }}
     >
       {customerRecords && productRecords && (
-        <FormFields {...props} customers={customerRecords} products={productRecords} />
+        <FormFields
+          {...props}
+          customers={customerRecords}
+          products={productRecords}
+          fields={own.fields}
+        />
       )}
     </Loaded>
   );

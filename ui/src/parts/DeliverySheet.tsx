@@ -11,6 +11,9 @@ import { LinesTable, mapTarget, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
+import { ownSection } from './ownFields';
+import { type NoteFields, noteSources } from './NoteOwn';
+import { ownHeld } from './RecordOwn';
 import { customerPathFor, orderPathFor, productPathFor, staffPathFor } from './personPaths';
 
 /** A delivery's quick view over a list of deliveries, drawn from the request the list already holds, with no call of its own: its number, its state's badge, the customer and the day, no act, the driver, the order it was made from and for a delivered one the time, the customer's code as it is today, phone and address as the delivery itself kept them, the map under the address (a phone the page fills from the customer's record is the page's), the goods as rows with the money to collect last, and at its foot the full page. For the driver's own list (`own`) a waiting delivery's foot is "Open to deliver", which leads to the page where the photo and the press are. Its photo and its way to the order stay on the page. */
@@ -23,6 +26,7 @@ export function DeliverySheet({
   codes,
   prices = true,
   collects = true,
+  fields,
   user,
   onClose,
   onOpen,
@@ -40,6 +44,8 @@ export function DeliverySheet({
   /** Draw the goods' prices and amounts, and the sum to collect: off for a person who is not drawn them. */
   prices?: boolean;
   collects?: boolean;
+  /** The own fields a note reads (`useNoteFields`): none draws none. */
+  fields?: NoteFields | undefined;
   onClose: () => void;
   onOpen: () => void;
 }) {
@@ -116,6 +122,14 @@ export function DeliverySheet({
             },
           ],
         },
+        ...(fields ? noteSources(fields, request) : []).flatMap((source) =>
+          ownSection(
+            t('own.title'),
+            ownHeld(source.fields, source.extra, language).map(({ field }) => field),
+            source.extra,
+            language,
+          ),
+        ),
         {
           title: t('orders.lines'),
           body: (

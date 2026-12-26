@@ -18,6 +18,8 @@ import {
   storedClientSchema,
   type StoredUser,
   withheldFrom,
+  orderFieldsSentTo,
+  withoutOrderFields,
   withoutPersonal,
 } from '@credo/shared';
 import Fastify, { type FastifyRequest, type RouteOptions } from 'fastify';
@@ -56,6 +58,7 @@ import { registerManifestRoute } from './routes/manifest';
 import { registerOperatorAuth } from './routes/operator-auth';
 import { registerOperatorTeamRoutes } from './routes/operator-team';
 import { registerOrderHistory } from './routes/order-history';
+import { registerRecordFieldRoutes } from './routes/record-fields';
 import { registerOrderOutsideRoutes } from './routes/order-outside';
 import { registerOrderRoutes } from './routes/orders';
 import { registerOrderPaymentRoutes } from './routes/order-payments';
@@ -443,11 +446,15 @@ export function buildApp({
   // What every answer to a person holds of money and of a colleague is the person's own to be sent: a record
   // that carries a price, an amount or a total loses them on the way out for who holds no right to them, and a
   // person's record its personal items for who may not see them, whatever route answers (a copy, a write's
-  // answer, a conflict's current record). A person who holds both rights is sent the answer itself.
+  // answer, a conflict's current record). A person who holds both rights is sent the answer itself. An
+  // order's own fields go the same way for who holds no right to orders.
   app.addHook('preSerialization', async (request, _reply, payload) => {
     const { who } = request;
     return who
-      ? withoutPersonal(withheldFrom(payload, priceSightOf(who)), personalSentTo(who))
+      ? withoutOrderFields(
+          withoutPersonal(withheldFrom(payload, priceSightOf(who)), personalSentTo(who)),
+          orderFieldsSentTo(who),
+        )
       : payload;
   });
 
@@ -497,6 +504,7 @@ export function buildApp({
   registerOrderRoutes(app, { now, dateNow: today });
   registerOrderStatusRoutes(app, { now, dateNow: today });
   registerOrderOutsideRoutes(app, { now, dateNow: today });
+  registerRecordFieldRoutes(app);
   registerOrderReturnRoutes(app, { now, dateNow: today });
   registerOrderPaymentRoutes(app, { now, dateNow: today });
   registerOrderHistory(app, { activity });

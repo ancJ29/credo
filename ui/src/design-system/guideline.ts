@@ -6146,6 +6146,43 @@ export const GUIDELINE: {
       used: true,
     },
     {
+      part: 'RecordOwn',
+      takes: [
+        {
+          prop: 'own',
+          is: 'content',
+          line: 'What the form’s boxes hold, their refusals among it (`useOwnBoxes`).',
+        },
+        { prop: 'bare', is: 'meaning', line: 'Inside a window, whose title names the boxes.' },
+        {
+          prop: 'sources',
+          is: 'content',
+          line: 'Each list of fields with the `extra` that holds its values.',
+        },
+        { prop: 'titled', is: 'meaning', line: 'The section’s name over values standing open.' },
+        { prop: 'folded', is: 'meaning', line: 'On a page that is folds already, one field folds too.' },
+        { prop: 'act', is: 'content', line: 'The press that changes the values, for who may.' },
+      ],
+      decides: [
+        { what: 'The fold’s title on a phone.', from: [{ table: 'TYPE', key: 'rowTitle' }] },
+      ],
+      fixes: [
+        'Up to three fields stand open; more stand in one fold.',
+        'A field with no value is left out of what is read.',
+      ],
+      states: [
+        { name: 'No field', line: 'Nothing is drawn.' },
+        { name: 'Three boxes', line: 'Open, under the section’s name, long names wrapping.' },
+        { name: 'Thirty boxes in a fold', line: 'One fold as long as a row, closed.' },
+        { name: 'Three values read', line: 'Name over value, two a row from 768.' },
+        { name: 'Thirty values in a fold', line: 'One fold, its grey line the number held.' },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: { check: 'ui/src/parts/RecordOwn.test.tsx' },
+      followed: 'yes',
+      used: true,
+    },
+    {
       part: 'StockChoices',
       takes: [
         {

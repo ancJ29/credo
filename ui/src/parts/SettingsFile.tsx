@@ -96,6 +96,7 @@ const PART_WORDS = {
 const LIST_PART_WORDS = {
   customerFields: ['settings.group.customers.name', 'lists.ownTitle'],
   productFields: ['settings.group.products.name', 'lists.ownTitle'],
+  orderFields: ['settings.group.orders.name', 'lists.ownTitle'],
 } as const satisfies Record<ListFieldPart, readonly [string, string]>;
 
 /** The word of each picture's own name. */
@@ -309,6 +310,7 @@ function fieldWords(t: TFunction, field: CustomField): string {
       ? [t('settings.file.options', { count: field.options.length })]
       : []),
     ...(field.inList ? [t('settings.file.inList')] : []),
+    ...(field.onNote ? [t('setup.ownOnNote')] : []),
   ].join(' · ');
 }
 

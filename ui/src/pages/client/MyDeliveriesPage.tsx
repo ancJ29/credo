@@ -39,6 +39,7 @@ import { plainPress } from '../../quick';
 import { seesPrices, useCarried } from '../../sees';
 import { usePhone } from '../../usePhone';
 import classes from './MyDeliveriesPage.module.css';
+import { useNoteFields } from '../../parts/NoteOwn';
 
 const TAB_KEY = 'tab';
 
@@ -79,8 +80,10 @@ export function MyDeliveriesPage(page: PageProps) {
   const codes = useCodesNow(page, ['customers', 'products']);
   const words = useStatusWords(page);
   const stateWord = useStateWord();
+  const noteFields = useNoteFields(page);
   const quick = useDeliveryQuick(all, codes, {
     user: page.user,
+    fields: noteFields,
     own: true,
     prices: seesPrices(page.user),
     word: (request) => words.of('request', request),

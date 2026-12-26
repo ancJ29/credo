@@ -26,6 +26,7 @@ export type CompanyFile = {
   staff: SaveStaffSetupRequest['setup'];
   customerFields?: CustomField[];
   productFields?: CustomField[];
+  orderFields?: CustomField[];
   /** Absent where the file holds credo's default, which the company then stays on. */
   line?: Line;
   presses?: FilePresses;
@@ -60,6 +61,7 @@ export function readCompanyFile(text: string): CompanyFileRead {
   if (problems.length > 0) return { kind: 'refused', problems };
   const { shown, signInMethods, staffSwitches, customerFields, productFields, line, presses } =
     parts;
+  const { orderFields } = parts;
   return {
     kind: 'read',
     company: {
@@ -70,6 +72,7 @@ export function readCompanyFile(text: string): CompanyFileRead {
       ...(staffSwitches ? { staffSwitches } : {}),
       ...(customerFields ? { customerFields } : {}),
       ...(productFields ? { productFields } : {}),
+      ...(orderFields ? { orderFields } : {}),
       ...(line && !sameValue(line, DEFAULT_LINE) ? { line } : {}),
       ...(presses ? { presses } : {}),
     },

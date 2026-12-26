@@ -17,6 +17,7 @@ import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../pag
 import { ClientPage } from '../../parts/ClientPage';
 import { DriversForm } from '../../parts/DeliveryDrivers';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
+import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
 import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
@@ -145,6 +146,17 @@ function ClientDocumentSetupForm({
   return (
     <Stack gap="lg" className={classes.sections}>
       {form}
+      {kind === 'orders' && (
+        <OwnFieldsSettings
+          tick="onNote"
+          readKey={[`client-${kind}-fields`, client.code]}
+          read={() => api.getClientDocumentFields(client.code, kind)}
+          save={(setup, version) =>
+            api.setClientDocumentFields(client.code, kind, setup, version)
+          }
+          onSignedOut={onSignedOut}
+        />
+      )}
       <ReasonSettings
         kind={kind === 'deliveries' ? 'failReasons' : 'cancelReasons'}
         readKey={['client-reasons', client.code]}

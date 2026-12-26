@@ -209,6 +209,7 @@ async function writeClient(
       ...(firstSetup ? { 'first-setup': { made: { state: 'open' as const }, quiet: [] } } : {}),
       ...(file?.customerFields ? { 'customer-setup': { customFields: file.customerFields } } : {}),
       ...(file?.productFields ? { 'product-setup': { customFields: file.productFields } } : {}),
+      ...(file?.orderFields ? { 'order-fields': { customFields: file.orderFields } } : {}),
       ...(file?.line ? { line: file.line } : {}),
       ...(staff && file?.presses
         ? { presses: withKeptPeople(mergePresses(file.presses, {}, staff.departments), {}) }

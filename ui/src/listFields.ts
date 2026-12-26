@@ -1,6 +1,5 @@
-import type { CustomField } from '@credo/shared';
+import type { CustomField, SetupList } from '@credo/shared';
 import { useCopy } from './copies';
-import type { ListKind } from './listSheet';
 import type { PageProps } from './page';
 
 const NONE: readonly CustomField[] = [];
@@ -14,7 +13,7 @@ const NONE: readonly CustomField[] = [];
  * that draws columns waits for nothing: they come when they come. A read held back for want of a
  * network counts as answered too: a record the device holds opens offline, and the fields come with the line.
  */
-export function useListFields(list: ListKind, page: PageProps) {
+export function useListFields(list: SetupList, page: PageProps) {
   const copy = useCopy('list-fields', page);
   return {
     fields: copy.data?.[list] ?? NONE,

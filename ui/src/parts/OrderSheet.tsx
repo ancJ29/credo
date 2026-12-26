@@ -1,4 +1,4 @@
-import type { FlowColour, FlowIcon, Language, Order } from '@credo/shared';
+import type { CustomField, FlowColour, FlowIcon, Language, Order } from '@credo/shared';
 import { isWalkIn, orderDayOf, orderOpen, phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,8 @@ import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
 import { hasParts, LinesTable, noRequestOf } from './OrderParts';
 import { PaymentTag } from './OrderPayments';
+import { ownSection } from './ownFields';
+import { ownHeld } from './RecordOwn';
 
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
@@ -31,6 +33,7 @@ export function OrderSheet({
   user,
   codes,
   prices = true,
+  fields = [],
   onClose,
   onAct,
 }: {
@@ -48,6 +51,8 @@ export function OrderSheet({
   codes: CodesNow;
   /** Draw prices, amounts and the total: off for a person who does not see prices. */
   prices?: boolean;
+  /** The company's own fields of orders: those that hold a value are drawn. */
+  fields?: readonly CustomField[];
   onClose: () => void;
   onAct: (act: OrderAct) => void;
 }) {
@@ -129,6 +134,12 @@ export function OrderSheet({
             { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
           ],
         },
+        ...ownSection(
+          t('own.title'),
+          ownHeld(fields, order.extra, language).map(({ field }) => field),
+          order.extra,
+          language,
+        ),
         {
           title: t('orders.lines'),
           body: (

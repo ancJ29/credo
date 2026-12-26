@@ -1,4 +1,4 @@
-import { type CustomField, listSetupDocSchema, ROUTES, type SetupList } from '@credo/shared';
+import { type CustomField, listSetupDocSchema, ROUTES } from '@credo/shared';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 const ROUTE = { customers: ROUTES.customerSetup, products: ROUTES.productSetup } as const;
@@ -12,7 +12,7 @@ const ROUTE = { customers: ROUTES.customerSetup, products: ROUTES.productSetup }
  */
 export async function seedFields(
   { call, read, auth, out, check }: SeedCtx,
-  list: SetupList,
+  list: keyof typeof ROUTE,
   wanted: readonly CustomField[],
 ): Promise<string[]> {
   const doc = read(

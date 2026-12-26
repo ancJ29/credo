@@ -203,6 +203,9 @@ import {
   clientDeliverySetupRoute,
   clientOrderSetupRoute,
   clientProductSetupRoute,
+  clientOrderFieldsRoute,
+  type SaveOrderFieldsRequest,
+  type SetupList,
   clientStaffSetupRoute,
   clientStaffSwitchesRoute,
   type ClientStaffSetupReply,
@@ -365,6 +368,16 @@ export type SaveListSetupResult = { kind: 'saved'; doc: ListSetupDoc } | { kind:
 /** The code format of orders or of delivery requests saved, or the version moved. */
 export type SaveDocumentSetupResult =
   { kind: 'saved'; doc: DocumentSetupDoc } | { kind: 'conflict' };
+
+/** The kinds of transaction that have own fields. */
+export type FieldsKind = Extract<SetupList, DocumentSetupKind>;
+/** The root's route of a kind's own fields, and the operator's over a client's. */
+const DOCUMENT_FIELDS_ROUTE = {
+  orders: ROUTES.orderFields,
+} as const satisfies Record<FieldsKind, string>;
+const CLIENT_DOCUMENT_FIELDS_ROUTE = {
+  orders: clientOrderFieldsRoute,
+} as const satisfies Record<FieldsKind, (code: string) => string>;
 
 /** The root's route of a kind's code format. */
 const DOCUMENT_SETUP_ROUTE = {
@@ -1385,6 +1398,54 @@ export function createApi({
       return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
     },
 
+    /** A kind's own fields, as the company saved them: the root's alone. */
+    async getDocumentFields(kind: FieldsKind): Promise<ListSetupDoc> {
+      const response = await send('GET', DOCUMENT_FIELDS_ROUTE[kind]);
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    async saveDocumentFields(
+      kind: FieldsKind,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send('PUT', DOCUMENT_FIELDS_ROUTE[kind], { setup, version });
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
+    /** A client's own fields of a kind, read by the operator. */
+    async getClientDocumentFields(code: string, kind: FieldsKind): Promise<ListSetupDoc> {
+      const response = await send(
+        'GET',
+        CLIENT_DOCUMENT_FIELDS_ROUTE[kind](code),
+        undefined,
+        'operator',
+      );
+      if (!response.ok) throw new ApiError(response.status);
+      return await read(response, listSetupDocSchema);
+    },
+
+    /** The operator's save of them over the version read, as a list's is. */
+    async setClientDocumentFields(
+      code: string,
+      kind: FieldsKind,
+      setup: SaveListSetupRequest['setup'],
+      version: string,
+    ): Promise<SaveListSetupResult> {
+      const response = await send(
+        'PUT',
+        CLIENT_DOCUMENT_FIELDS_ROUTE[kind](code),
+        { setup, version },
+        'operator',
+      );
+      if (response.status === 409) return { kind: 'conflict' };
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', doc: await read(response, listSetupDocSchema) };
+    },
+
     /** The company's own statuses, which may follow which, and its rules, whole (the default where it saved none), with their version (`null`: never saved), which the root alone reads. A config the check refuses that is already held is given as held, with its reason, so that a save can mend it. */
     async getFlowSetup(): Promise<ClientFlowReply> {
       const response = await send('GET', ROUTES.flowSetup);
@@ -1755,6 +1816,11 @@ export function createApi({
     /** An order's corrected mark read and cleared. */
     async seenOrder(id: string, request: SeenRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.seen(id), request);
+    },
+
+    /** The values of an order's own fields changed, over the version read. */
+    async saveOrderFields(id: string, request: SaveOrderFieldsRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.fields(id), request);
     },
 
     /** An order marked urgent, or taken off, over the version read. */

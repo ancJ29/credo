@@ -7,6 +7,7 @@ import {
   type EmployeeDoc,
   type Language,
   orderOpen,
+  type SavedOrder,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +37,8 @@ import { SaveMessage, type RecordOutcome } from '../components/organisms/SaveMes
 import { type EditAct } from '../components/molecules/RecordActs';
 import { ActionMenu } from '../components/atoms/ActionMenu';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { useListFields } from '../listFields';
+import { useOwnWindow } from './RecordOwn';
 import { OrderHead } from './OrderHead';
 import { shownDay } from '../day';
 import { seesPrices } from '../sees';
@@ -135,6 +138,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   const dayMove = useDayMove(page, copy.live ?? null, (current) =>
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current),
   );
+
+  // The order's own values are changed in a window of the page's, on any order not cancelled; a draft's are boxes of its form.
+  const ownFields = useListFields('orders', page).fields;
+  const ownWindow = useOwnWindow(page, {
+    fields: ownFields,
+    record: doc && { v: doc.v, extra: doc.record.extra },
+    may: editor && doc !== null && !['draft', 'cancelled'].includes(doc.record.state),
+    write: (extra, version) => page.api.saveOrderFields(id, { version, extra }),
+    onSaved: (saved: SavedOrder) => putOrder(client, saved),
+    onTheirs,
+  });
 
   const navigate = useNavigate();
   // Whoever may create orders may copy this one: the new order's form opens filled from it.
@@ -371,6 +385,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             )}
             {urgent.says}
             {dayMove.says}
+            {ownWindow.says}
             {doc.record.state === 'confirmed' && doc.record.request && (
               <OpenToDeliver
                 page={page}
@@ -404,6 +419,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               />
             )}
             {mayMoveDay && dayMove.window}
+            {ownWindow.window}
             {drafting && (!phone || editing) ? (
               <RecordSections editing nothing={t('person.nothingYet')}>
                 <Editor
@@ -423,6 +439,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 tab={tab}
                 onTab={onTab}
                 onMoveDay={mayMoveDay ? dayMove.ask : undefined}
+                own={ownWindow.act}
               />
             )}
             {cancelRow}

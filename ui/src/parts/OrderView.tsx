@@ -19,6 +19,8 @@ import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
 import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
+import { useListFields } from '../listFields';
+import { RecordOwn } from './RecordOwn';
 import { RecordLines } from '../components/organisms/RecordLines';
 import type { PageProps } from '../page';
 import { PageTabs } from '../components/organisms/PageTabs';
@@ -110,6 +112,7 @@ export function OrderView({
   onTab,
   mayOpenRequest,
   onMoveDay,
+  own,
 }: {
   doc: OrderDoc;
   /** The request is a link only for whoever may open delivery requests; others read its number as words. */
@@ -123,6 +126,8 @@ export function OrderView({
   onTab: (tab: string) => void;
   /** The change of the delivery's day, a pencil beside it: given to whom may change it, while a delivery is live. */
   onMoveDay?: () => void;
+  /** The press that changes the order's own values (`useOwnWindow`'s `act`): given to whom may. */
+  own?: { words: string; onPress: () => void } | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -130,6 +135,7 @@ export function OrderView({
   const { record: order } = doc;
   const { request, outside } = order;
   const codes = useCodesNow(viewer, ['products']);
+  const ownFields = useListFields('orders', viewer).fields;
   const prices = seesPrices(viewer.user);
   const productTo = (id: string) => productPathFor(viewer.user, id);
   const notes = useDeliveredNotes(order);
@@ -277,6 +283,7 @@ export function OrderView({
           </SectionCard>
         )}
         <OrderPayments page={viewer} doc={doc} />
+        <RecordOwn sources={[{ fields: ownFields, extra: order.extra }]} folded act={own} />
         {order.note !== undefined && (
           <SectionCard fold plain title={t('orders.note')} line={order.note}>
             <Text>{order.note}</Text>
