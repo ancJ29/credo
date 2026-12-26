@@ -182,7 +182,9 @@ describe('the driver’s foot on a waiting note', () => {
     await waitFor(() => expect(send().hasAttribute('disabled')).toBe(false));
     await user.click(send());
     await waitFor(() => expect(api.deliver).toHaveBeenCalledOnce());
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
   });
 
   it('drops what a failed start said once the delivery is reported', async () => {
@@ -197,7 +199,7 @@ describe('the driver’s foot on a waiting note', () => {
 
     await user.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
 
-    await screen.findByText(words.myDeliveries.done);
+    await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0]));
     expect(screen.queryByText(words.orders.statusMoveFailed)).toBeNull();
   });
 

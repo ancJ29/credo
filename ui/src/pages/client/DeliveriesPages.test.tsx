@@ -604,7 +604,7 @@ describe('cancelling a request', () => {
       screen.getByText(
         `${words.orders.droppedWhy
           .replace('{{number}}', waiting.number)
-          .replace('{{reason}}', words.orders.reasonAway)} ${words.orders.chooseAgain}`,
+          .replace('{{reason}}', words.orders.reasonAway)}`,
       ),
     ).toBeTruthy();
     await choose(

@@ -603,7 +603,7 @@ describe('a request opened on the phone, as a card', () => {
     openApp(at(delivered), { as: TUNG });
 
     expect(await numbered(delivered.number)).toBeTruthy();
-    expect(screen.getByText(words.myDeliveries.done)).toBeTruthy();
+    expect(screen.getByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0]))).toBeTruthy();
     expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.proofTitle })).toBeNull();
     expect(screen.getByRole('link', { name: words.myDeliveries.toList }).getAttribute('href')).toBe(
@@ -616,9 +616,9 @@ describe('a request opened on the phone, as a card', () => {
   it('says when a delivered note was delivered in its box, and only that it is where the time was not kept', async () => {
     atWidth('phone');
     openApp(at(delivered), { as: TUNG });
-    const box = (await screen.findByText(words.myDeliveries.done)).closest<HTMLElement>(
-      '[data-part="status-box"]',
-    )!;
+    const box = (
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0]))
+    ).closest<HTMLElement>('[data-part="status-box"]')!;
     expect(box.getAttribute('data-state')).toBe('delivered');
     expect(within(box).getByText(/^Delivered at \d/)).toBeTruthy();
     document.body.innerHTML = '';
@@ -627,9 +627,9 @@ describe('a request opened on the phone, as a card', () => {
       as: TUNG,
       override: (spied) => holdRequests(spied, [{ ...delivered, deliveredAt: undefined }]),
     });
-    const bare = (await screen.findByText(words.myDeliveries.done)).closest<HTMLElement>(
-      '[data-part="status-box"]',
-    )!;
+    const bare = (
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0]))
+    ).closest<HTMLElement>('[data-part="status-box"]')!;
     expect(within(bare).getByText(words.orders.state.delivered)).toBeTruthy();
   });
 
@@ -761,7 +761,9 @@ describe('Delivered', () => {
 
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledTimes(4);
     expect(drawn.api.putPhoto).toHaveBeenCalledTimes(4);
     const ids = vi.mocked(drawn.api.askPhotoAddress).mock.calls.map(([, ask]) => ask.id);
@@ -805,7 +807,9 @@ describe('Delivered', () => {
       version,
       photos: [expect.any(String) as string],
     });
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
     expect(screen.getByText(words.orders.state.delivered)).toBeTruthy();
     // the photo is read back from the request's own route, and nothing is left to press
     const proof = await screen.findByRole('img', {
@@ -881,7 +885,9 @@ describe('Delivered, when it goes wrong', () => {
       version,
       photos: [expect.any(String) as string],
     });
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
   });
 
   it('A request whose delivery day was closed meanwhile is refused with the words that send the driver to the office, and the photo stays on the phone', async () => {
@@ -916,7 +922,9 @@ describe('Delivered, when it goes wrong', () => {
 
       await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.resend }));
 
-      expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+      expect(
+        await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+      ).toBeTruthy();
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledTimes(2);
       expect(drawn.api.putPhoto).toHaveBeenCalledTimes(2);
       expect(drawn.api.deliver).toHaveBeenCalledExactlyOnceWith(waiting.id, {
@@ -1045,7 +1053,9 @@ describe('Delivered, when it goes wrong', () => {
     await openFromTheList();
     await take();
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
 
     drawn.api.deliveriesCopy.mockImplementation(() => new Promise(() => {}));
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.toList }));

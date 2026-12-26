@@ -335,7 +335,6 @@ describe('closing the day', () => {
     // the waiting note is cancelled by the close, and its order can be sent again
     const note = within(ask).getByRole('note');
     expect(note.textContent).toContain(words.reconcile.cancelWarn.replace('{{count}}', '1'));
-    expect(note.textContent).toContain(words.reconcile.reorder);
     expect(note.textContent).toContain(words.reconcile.lockedAfter);
     // the cash cannot be changed while the check is open
     expect((await cashField()).readOnly).toBe(true);

@@ -104,7 +104,9 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       place: FIX.place,
       placeWords: WORDS,
     });
-    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(vi_.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
     // the answer names how it was made and never where
     const read = await drawn.api.getDeliveryPhoto(waiting.id);
     expect(read.photos[0].taken?.source).toBe('camera');
@@ -172,7 +174,9 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       source: 'camera',
       placeMissing: 'denied',
     });
-    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(vi_.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
   });
 
   it('goes without a place where the page has no way to one, and gives up a fix that has not come three seconds after the shutter', async () => {
@@ -220,7 +224,9 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(ask.source).toBe('file');
     expect(ask).not.toHaveProperty('place');
     expect(ask).not.toHaveProperty('placeMissing');
-    expect(await screen.findByText(vi_.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(vi_.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
     // the office reads that it was sent from a file
     expect(
       await screen.findByText(new RegExp(`^${waiting.driver.name} gửi từ tệp lúc `)),
@@ -399,7 +405,7 @@ describe('the stamp written on a delivery’s photo', () => {
 
     expect(await stamps[0]).toMatchObject({ place: '10.77690, 106.70090 (±19 m)', credit: null });
     await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
-    await screen.findByText(vi_.myDeliveries.done);
+    await screen.findByText(new RegExp(vi_.myDeliveries.doneAt.split('{{')[0]));
     const ask = vi.mocked(drawn.api.askPhotoAddress).mock.calls[0][1];
     expect(ask.place).toEqual(FIX.place);
     expect(ask).not.toHaveProperty('placeWords');

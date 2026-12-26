@@ -160,7 +160,9 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
     const sheet = await sheetOf(delivered);
     expect(sheet.queryByRole('button', { name: words.myDeliveries.open })).toBeNull();
     await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
   });
 
   it('opens an earlier day’s waiting one on its own day’s page', async () => {
