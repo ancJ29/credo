@@ -3,7 +3,6 @@ import {
   type CustomerDoc,
   type CustomField,
   normalisePhone,
-  phoneShown,
   type ProductDoc,
   type SaveProductRequest,
 } from '@credo/shared';
@@ -31,8 +30,8 @@ export type Spec<D, V> = {
   remove: (api: Api, id: string, read: D) => Promise<DeleteRecordResult<D>>;
   /** The name of whoever holds a code in the list's copy, other than this record: null where none does. */
   holderOf: (data: CopyData[ListKind], id: string, code: string) => string | null;
-  /** The name and the code the page is headed by, and the line under the title from 768 (a customer's code and phone, a product's code). */
-  head: (doc: D) => { name: string; code: string; line: string };
+  /** The name the page is headed by and the code, the line under the title. */
+  head: (doc: D) => { name: string; code: string };
   /** The sections (by the form's fold ids) a save changed, drawn open after it on a phone. */
   changed: (read: D, values: V) => string[];
   /** The words for a 400, when it is one of this kind's outcomes (a product the server refuses). */
@@ -95,7 +94,6 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   head: ({ record: customer }) => ({
     name: customer.name,
     code: customer.code,
-    line: [customer.code, phoneShown(textIn(customer.extra['phone']))].filter(Boolean).join(' · '),
   }),
   changed: (read, { extra }) => {
     const moved = (key: string) => !sameValue(read.record.extra[key], extra[key]);
@@ -138,7 +136,7 @@ export const PRODUCT: Spec<ProductDoc, ProductValues> = {
     (data as CopyData['products']).records.find(
       ({ record }) => record.id !== id && record.code === code,
     )?.record.name ?? null,
-  head: ({ record }) => ({ name: record.name, code: record.code, line: record.code }),
+  head: ({ record }) => ({ name: record.name, code: record.code }),
   changed: (read, values) => [
     ...(read.record.unit !== values.unit || read.record.price !== values.price
       ? ['unitPrice']

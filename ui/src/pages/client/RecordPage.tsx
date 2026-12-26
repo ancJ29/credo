@@ -1,5 +1,5 @@
 import { can, CODE_TAKEN } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 import { PageState } from '../../components/organisms/PageState';
 import { type ReactNode, useState } from 'react';
@@ -10,7 +10,7 @@ import type { RecordSaved } from '../../api';
 import type { RecordCard } from '../../components/organisms/PageHeader';
 import { type EditAct, RecordActs } from '../../components/molecules/RecordActs';
 import { RecordSections } from '../../components/organisms/SectionCard';
-import { ICON_SIZES } from '../../design-system/tokens';
+import { ICON_SIZES, TOKENS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { dropDoc, useCopy, useSought } from '../../copies';
@@ -157,7 +157,11 @@ function Record<D extends { v: string }, V>({
     <Loaded status={status} onRetry={copy.reload}>
       <PageShell
         title={head.name}
-        subtitle={head.line}
+        subtitle={
+          <Text span inherit style={TOKENS.codeFace}>
+            {head.code}
+          </Text>
+        }
         actions={edit ? <RecordActs acts={[]} edit={edit} /> : undefined}
         back={back}
         card={card}

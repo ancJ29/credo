@@ -69,7 +69,6 @@ import {
   codeOrNotNamed,
   departmentOf,
   movedFields,
-  phoneOf,
   shortNameShown,
   unitName,
   unitOf,
@@ -480,17 +479,12 @@ function PersonForm({
       onChange={editable && photo && (!phone || editing) ? () => setDialog('photo') : undefined}
     />
   ) : undefined;
-  // On a PC the line is the short name, the code and the number, then the unit's words; on a phone the card draws it (the code in the code face).
+  // On a PC the line is the short name and the code, then the unit's words (the number is the contact card's); on a phone the card draws it (the code in the code face).
   const unit = unitOf(employee, setup, employee.archived);
   const short = fields.shortName ? shortNameShown(employee) : '';
   const code = codeOrNotNamed(employee, t('staffNames.notNamed'));
-  const before = [
-    isOwner ? t('staff.owner') : '',
-    short,
-    code,
-    phoneShown(phoneOf(employee)),
-  ].filter(Boolean);
-  const line = <UnitWords before={<HeadParts parts={before} />} {...unit} />;
+  const before = [isOwner ? t('staff.owner') : '', short, code].filter(Boolean);
+  const line = <UnitWords before={<HeadParts parts={before} code={code} />} {...unit} />;
   const backTo = `/staff${typeof listed === 'string' ? listed : ''}`;
   // On a phone the head is the card: the title row (the way back, the edit's pencil, or its cancel while editing) over the person's picture, name and line; the chip is drawn only for a locked person, the list's switch saying who is.
   const card: RecordCard = {
