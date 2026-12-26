@@ -75,6 +75,7 @@ export const staffCalls = {
   getDeliveryPhoto: down,
   askPhotoAddress: down,
   putPhoto: down,
+  photoSent: down,
   listClients: down,
 };
 

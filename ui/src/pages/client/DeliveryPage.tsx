@@ -93,10 +93,12 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const [opened, setOpened] = useState<string | null>(null);
   const { doc } = copy;
   const request = doc?.record;
-  // what its driver photographed of a cancelled note, often after they reported it
+  // what its driver photographed of a cancelled note, often after they reported it, or of one the office marked
   const photographed = useLoad(['delivery-photo', id], () => api.getDeliveryPhoto(id), page, {
     fresh: true,
-    enabled: request?.state === 'cancelled',
+    enabled:
+      request?.state === 'cancelled' ||
+      (request?.state === 'delivered' && request.markedBy !== undefined),
   });
   const dayMove = useDayMove(page, doc, showTheirs);
   const driverNote = useDriverNote(page, doc, showTheirs);
@@ -208,12 +210,20 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       ),
     };
     const photos: PageTab[] =
-      one.state === 'cancelled' && photographed.data && photographed.data.photos.length > 0
+      (one.state === 'cancelled' || one.markedBy !== undefined) &&
+      photographed.data &&
+      photographed.data.photos.length > 0
         ? [
             {
               value: 'photos',
               label: t('orders.proofTitle'),
-              panel: <ProofList photos={photographed.data.photos} />,
+              panel: (
+                <ProofList
+                  photos={photographed.data.photos}
+                  onRetry={() => void photographed.check()}
+                  cancelled={one.state === 'cancelled'}
+                />
+              ),
             },
           ]
         : [];

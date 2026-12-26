@@ -598,7 +598,7 @@ describe('a request opened on the phone, as a card', () => {
     }
   });
 
-  it('a delivered one opens its proof with no fold, and the way back to the list', async () => {
+  it('a delivered one of an open day opens its proof with no fold, and a quiet press for a photo forgotten beside the way back', async () => {
     atWidth('phone');
     openApp(at(delivered), { as: TUNG });
 
@@ -606,11 +606,8 @@ describe('a request opened on the phone, as a card', () => {
     expect(screen.getByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0]))).toBeTruthy();
     expect(await screen.findByRole('img', { name: words.orders.proofAlt })).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.proofTitle })).toBeNull();
-    expect(screen.getByRole('link', { name: words.myDeliveries.toList }).getAttribute('href')).toBe(
-      '/my-deliveries',
-    );
-    // a finished note has that one way back: no arrow beside it
-    expect(screen.queryByRole('link', { name: words.myDeliveries.back })).toBeNull();
+    expect(screen.getByRole('button', { name: words.myDeliveries.addPhoto })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: words.myDeliveries.deliver })).toBeNull();
   });
 
   it('says when a delivered note was delivered in its box, and only that it is where the time was not kept', async () => {
@@ -796,6 +793,8 @@ describe('Delivered', () => {
       takenAt: shot,
       // a file chosen from 768, never a camera's shot: no place goes with it
       source: 'file',
+      // the page says afterwards that the picture arrived
+      confirm: true,
     });
     expect(drawn.api.putPhoto).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(
@@ -827,7 +826,8 @@ describe('Delivered', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.myDeliveries.send })).toBeNull();
-    expect(screen.queryByLabelText(words.myDeliveries.photoField)).toBeNull();
+    // nothing is left to do: only the quiet press for a photo forgotten
+    expect(await screen.findByRole('button', { name: words.myDeliveries.addPhoto })).toBeTruthy();
     // the list now holds it among the delivered
     await userEvent.click(screen.getByRole('link', { name: words.myDeliveries.toList }));
     const cards = await cardsOn();
@@ -872,7 +872,7 @@ describe('Delivered, when it goes wrong', () => {
     await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      `${words.myDeliveries.unsent}${words.myDeliveries.unsentText}`,
+      `${words.myDeliveries.unsent}${words.myDeliveries.unsentAgain}`,
     );
     expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
@@ -913,8 +913,10 @@ describe('Delivered, when it goes wrong', () => {
 
       await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
 
+      // the network is named only where no answer came
       expect((await screen.findByRole('alert')).textContent, cue).toBe(
-        `${words.myDeliveries.unsent}${words.myDeliveries.unsentText}`,
+        words.myDeliveries.unsent +
+          words.myDeliveries[cue.endsWith('silent') ? 'unsentText' : 'unsentAgain'],
       );
       expect(screen.getByRole('img', { name: words.myDeliveries.photoAlt })).toBeTruthy();
       expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();

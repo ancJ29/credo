@@ -2636,6 +2636,11 @@ export const GUIDELINE: {
           is: 'meaning',
           line: 'Keeps the view inside the box it stands in, as the gallery’s states do; none covers the whole screen.',
         },
+        {
+          prop: 'cancelled',
+          is: 'meaning',
+          line: 'The delivery was cancelled: the live picture asks for the goods, not for delivered goods.',
+        },
       ],
       decides: [],
       fixes: [
@@ -2709,7 +2714,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock) or `urgent` (“Gấp”, the danger’s solid with white words, a bolt). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) or `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device). Its words are the dictionary’s.',
         },
         {
           prop: 'words',

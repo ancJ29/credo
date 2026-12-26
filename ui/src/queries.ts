@@ -102,6 +102,7 @@ const STALE_AFTER = {
   countStock: [['product-stock'], ['stock']],
   receiveStock: [['product-stock'], ['stock']],
   putPhoto: [['delivery-photo']],
+  photoSent: [['delivery-photo']],
   ownPasskeyAdd: [['own-passkeys']],
   ownPasskeyRemove: [['own-passkeys']],
   makeClient: CLIENTS,

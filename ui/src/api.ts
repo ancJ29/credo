@@ -124,6 +124,7 @@ import {
   deliveryPhotoReplySchema,
   photoAddressReplySchema,
   type PhotoAddressRequest,
+  type PhotoSentRequest,
   photoAddressRequestOf,
   type PhotoReply,
   photoReplySchema,
@@ -1823,12 +1824,18 @@ export function createApi({
       return await deliveryWrite(deliveryRoutes.deliver(id), request);
     },
 
-    /** Where the photo of a waiting request may be sent; a 409 carries the request as it is now. */
+    /** Where a request's photo may be sent; a 409 carries the request as it is now. */
     async askPhotoAddress(id: string, request: PhotoAddressRequest): Promise<PhotoAddressResult> {
       const response = await send('POST', deliveryRoutes.photoAddress(id), request);
       if (response.status === 409) return await movedOf(response, deliveryDocSchema);
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'address', url: (await read(response, photoAddressReplySchema)).url };
+    },
+
+    /** The picture of an asked photo arrived: the delivery shows it from now. */
+    async photoSent(id: string, request: PhotoSentRequest): Promise<void> {
+      const response = await send('POST', deliveryRoutes.photoSent(id), request);
+      if (!response.ok) throw await marked(response);
     },
 
     /** The picture itself to its address, in one try of `PHOTO_SEND_MS`. It goes to the photo store

@@ -8,10 +8,12 @@ import {
   type PhotoSource,
   PROOF_MAX,
 } from '@credo/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../../api';
 import { putDelivery, putDoc } from '../../copies';
+import type { Held } from '../../heldPhotos';
 import type { PageProps } from '../../page';
 import type { useSave } from '../../useSave';
 import { beganLookup, beganRead, placeBy, wordsBy } from '../../photo';
@@ -21,18 +23,7 @@ import { CAMERA_QUERY } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { newId } from '../../ids';
 
-/** A photo the driver holds before reporting the delivery: made small, with the phone's clock when it reached the page, how it was made and the place read for it where it was the camera's. */
-type Held = {
-  id: string;
-  picture: string;
-  takenAt: number;
-  source: PhotoSource;
-  place: PlaceReading | null;
-  /** The place in words, where a lookup of the fix gave them in time. */
-  placeWords: string | null;
-};
-
-/** The photos of one delivery as the driver takes them, the camera that takes them, and what sends them: Delivered, a report that it could not be made, or, once it is cancelled, each photo by itself as it is kept. */
+/** The photos of one delivery as the driver takes them, the camera that takes them, and what sends them: Delivered, a report that it could not be made, or, once it no longer waits, each photo by itself as it is kept. Each is kept on the device until it is sent or removed. */
 export function useDeliveryPhotos({
   page,
   id,
@@ -44,7 +35,7 @@ export function useDeliveryPhotos({
   id: string;
   request: DeliveryRequest | undefined;
   run: ReturnType<typeof useSave<never>>['run'];
-  /** A cancelled delivery's photos went: what it holds is read again. */
+  /** Photos went to a delivery that no longer waits: what it holds is read again. */
   onAttached: () => void;
 }) {
   const { api } = page;
@@ -56,6 +47,28 @@ export function useDeliveryPhotos({
   /** The photos as they will be sent, in the order taken: each made small and kept until they are sent. Each
    * has its own id, so a send cut half way and pressed again overwrites each photo, never a second copy. */
   const [photos, setPhotos] = useState<Held[]>([]);
+  /** The same list for a call under way, which must not read the one of the draw it began in. */
+  const now = useRef<Held[]>([]);
+  const hold = (next: Held[]) => {
+    now.current = next;
+    setPhotos(next);
+  };
+  /** The device's own keep of them, as the page was first given it. */
+  const device = useRef(page.held);
+  // What the device still holds of this delivery comes back with the page: after Back, a reload, a closed tab.
+  useEffect(() => {
+    let gone = false;
+    void device.current?.read(id).then((stored) => {
+      if (gone || stored.length === 0) return;
+      const added = now.current.filter((one) => !stored.some((old) => old.id === one.id));
+      hold([...stored, ...added]);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [id]);
+  /** Whether the last send got no answer at all: only then is the network said to check. */
+  const [unanswered, setUnanswered] = useState(false);
   /** The photo drawn whole, by its id; none named, the newest. */
   const [chosen, setChosen] = useState<string | null>(null);
   const photo = photos.find(({ id: one }) => one === chosen) ?? photos.at(-1) ?? null;
@@ -100,14 +113,19 @@ export function useDeliveryPhotos({
 
   /** A picture among those to send, once, up to the limit. */
   function keep(added: Held) {
-    setPhotos((were) =>
-      were.length >= PROOF_MAX || were.some(({ id: one }) => one === added.id)
-        ? were
-        : [...were, added],
-    );
+    const held = now.current;
+    if (held.length >= PROOF_MAX || held.some(({ id: one }) => one === added.id)) return;
+    hold([...held, added]);
+    void device.current?.add(id, added);
     setChosen(added.id);
-    // nothing else is left to report on a cancelled one: the photo goes at once
-    if (request?.state === 'cancelled') void attach([...photos, added]);
+    // nothing else is left to report on one that no longer waits: the photo goes at once
+    if (request !== undefined && request.state !== 'waiting') void attach(now.current);
+  }
+
+  /** Photos let go, from the page and from the device. */
+  function drop(ids: readonly string[]) {
+    hold(now.current.filter((one) => !ids.includes(one.id)));
+    void device.current?.remove(id, ids);
   }
 
   /** A file chosen, kept at once: the phone's camera app has asked already. */
@@ -137,13 +155,13 @@ export function useDeliveryPhotos({
   }
 
   /** The picture held up is let go, with any still being made. */
-  function drop() {
+  function letGo() {
     round.current++;
     setShot(null);
   }
 
   function closeCamera() {
-    drop();
+    letGo();
     setCameraOpen(false);
   }
 
@@ -182,18 +200,20 @@ export function useDeliveryPhotos({
             closeCamera();
           },
           onRetake: () => {
-            drop();
+            letGo();
             beginPlace();
           },
         };
 
-  /** Each photo sent to an address asked for it; the newer record where the delivery takes none any more. A stop between leaves
+  /** Each photo sent to an address asked for it, then said to have arrived (`arrived` is told each); the newer record where the delivery takes none any more. A stop between leaves
    * the delivery as it was, and the same send again overwrites each photo. */
-  async function upload(held: readonly Held[]) {
+  async function upload(held: readonly Held[], arrived?: (photo: string) => void) {
+    setUnanswered(false);
     for (const one of held) {
       const { place, placeWords } = one;
       const asked = await api.askPhotoAddress(id, {
         ...photoAddressRequestOf(one.picture),
+        confirm: true,
         id: one.id,
         takenAt: one.takenAt,
         source: one.source,
@@ -206,47 +226,71 @@ export function useDeliveryPhotos({
       });
       if (asked.kind === 'conflict') return asked.current;
       await api.putPhoto(asked.url, one.picture);
+      await api.photoSent(id, { id: one.id });
+      arrived?.(one.id);
     }
     return null;
   }
+
+  /** A send as `run` takes it, keeping whether it got no answer. */
+  const sending =
+    <Result>(call: () => Promise<Result>) =>
+    async () => {
+      try {
+        return await call();
+      } catch (error) {
+        setUnanswered(error instanceof ApiError && error.status === null);
+        throw error;
+      }
+    };
 
   /** The newer record a call met, put on the page. */
   const showTheirs = (current: DeliveryDoc) =>
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
 
-  /** The photos sent to a delivery already cancelled; those of a send that failed stay held, to be sent again. */
-  async function attach(held: readonly Held[] = photos) {
-    const sent = await run(async () => ({ kind: 'sent' as const, moved: await upload(held) }));
-    if (sent === null) return;
-    if (sent.moved) showTheirs(sent.moved);
-    setPhotos((were) => were.filter(({ id: one }) => !held.some((gone) => gone.id === one)));
+  /** The photos sent to a delivery that no longer waits, each let go as it arrives; the rest of a send that failed stay held, to be sent again. */
+  async function attach(held: readonly Held[] = now.current) {
+    const sent = await run(
+      sending(async () => ({
+        kind: 'sent' as const,
+        moved: await upload(held, (photo) => drop([photo])),
+      })),
+    );
+    if (sent?.moved) showTheirs(sent.moved);
+    // some may have arrived before a failure, and a refusal may say the day is closed now
     onAttached();
   }
 
   async function send(version: string) {
     setProblem(null);
+    const list = now.current;
+    const ids = list.map(({ id: one }) => one);
     // A newer record is not this save's conflict: the page shows it, whichever call met it. One no longer waiting
-    // drops the photo; one that waits on another day (the office moved it) keeps it, to be sent again over that day,
-    // the day said over the press (`movedTo`).
-    const sent = await run(async () => {
-      // The photo first: an address is asked for, the picture goes to it, then the request is marked
-      // delivered. A stop between leaves the request waiting, and Send again asks afresh.
-      const theirs = await upload(photos);
-      if (theirs) return { kind: 'moved' as const, current: theirs };
-      const result = await api.deliver(id, { version, photos: photos.map(({ id: one }) => one) });
-      return result.kind === 'done' ? result : { kind: 'moved' as const, current: result.current };
-    });
+    // has the photos that reached it; one that waits on another day (the office moved it) keeps them, to be sent again
+    // over that day, the day said over the press (`movedTo`).
+    const sent = await run(
+      sending(async () => {
+        // The photo first: an address is asked for, the picture goes to it, then the request is marked
+        // delivered. A stop between leaves the request waiting, and Send again asks afresh.
+        const theirs = await upload(list);
+        if (theirs) return { kind: 'moved' as const, current: theirs, arrived: false };
+        const result = await api.deliver(id, { version, photos: ids });
+        return result.kind === 'done'
+          ? result
+          : { kind: 'moved' as const, current: result.current, arrived: true };
+      }),
+    );
     if (sent === null) return;
     if (sent.kind === 'done') putDelivery(client, sent.doc);
     else showTheirs(sent.current);
-    // Sent, or refused because the request is no longer waiting: the photos are not needed now.
-    if (sent.kind === 'moved' && sent.current.record.state === 'waiting') return;
-    setPhotos([]);
+    // Kept while it still waits, and where a photo never went.
+    if (sent.kind === 'moved' && (!sent.arrived || sent.current.record.state === 'waiting')) return;
+    drop(ids);
   }
 
-  /** A photo let go before the delivery is reported: the one drawn whole falls back to the newest. */
+  /** A photo let go by the driver: the one drawn whole falls back to the newest. */
   function remove(photoId: string) {
-    setPhotos((were) => were.filter(({ id: one }) => one !== photoId));
+    drop([photoId]);
     setChosen(null);
   }
 
@@ -264,9 +308,10 @@ export function useDeliveryPhotos({
     takePicture,
     useFile,
     send,
-    upload: () => upload(photos),
-    clear: () => setPhotos([]),
+    upload: () => sending(() => upload(now.current))(),
+    clear: () => drop(now.current.map(({ id: one }) => one)),
     attach: () => attach(),
+    unanswered,
     remove,
   };
 }

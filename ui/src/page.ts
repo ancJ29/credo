@@ -3,6 +3,7 @@ import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/reac
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
 import type { ColumnWidths, ShownColumns } from './device';
+import type { HeldPhotoStore } from './heldPhotos';
 import type { ListKeep } from './listKeep';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 
@@ -49,6 +50,8 @@ export type PageProps = {
   place?: PlaceReader;
   /** The way to the words of a place (the phone's lookup, once its fix has come); none where the page is shown without one (a photo then shows the coordinates). */
   placeWords?: PlaceWords;
+  /** This person's delivery photos not sent yet, kept on the device; none where the page is shown without a store (the photos then last as long as the page). */
+  held?: HeldPhotoStore;
   /** What the lists remember of their narrowing for this person; none where the page is shown without a device. */
   lists?: ListKeep;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */

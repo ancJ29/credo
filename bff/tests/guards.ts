@@ -125,6 +125,7 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/deliveries/:id/day': 'orders.canEdit',
   'POST /api/deliveries/:id/driver-note': 'orders.canEdit',
   'POST /api/deliveries/:id/photo-address': 'deliveries.canDeliver',
+  'POST /api/deliveries/:id/photo-sent': 'deliveries.canDeliver',
   'GET /api/deliveries/:id/photo': ['deliveries.canView', 'deliveries.canDeliver'],
   'POST /api/reconciliations/:day/:driverId/close': 'deliveries.canEdit',
   'POST /api/request': 'open',

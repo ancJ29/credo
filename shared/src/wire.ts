@@ -151,6 +151,8 @@ export const deliveryRoutes = {
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,
+  /** Saying that an asked photo's picture arrived. */
+  photoSent: (id: string) => `${ROUTES.deliveries}/${id}/photo-sent`,
 };
 
 /** A driver's day closed, under `ROUTES.reconciliations`: a closed day is read in its day's copy. */
@@ -322,6 +324,10 @@ export const CODE_TAKEN = 'code-taken';
 /** The detail of the 400 a send, a move or a delivered answers where the driver's day is closed for the
  * delivery's day: the app says so in words (`failedWords`). */
 export const DAY_CLOSED = 'day-closed';
+
+/** The detail of the 400 a photo's ask or arrival answers where a delivery that no longer waits holds as
+ * many photos as it may (`PROOF_MAX`). */
+export const PHOTOS_FULL = 'photos-full';
 
 /** The detail of the 413 an add or an import answers when its list holds as much as a list may, told
  * apart by it from a body too large for the call. */
