@@ -11,16 +11,29 @@ const { top, side, bottom } = BOTTOM_BAR.padding;
 const LEAST_HEIGHT = top + BOTTOM_BAR.back + bottom + 1;
 
 /** See its gallery entry. */
-export function BottomBar({ children, column }: { children: ReactNode; column?: number }) {
+export function BottomBar({
+  children,
+  column,
+  note,
+}: {
+  children: ReactNode;
+  column?: number;
+  /** What must stay in view over the presses, a strip of the bar's own; none draws the presses alone. */
+  note?: ReactNode;
+}) {
   const wide = useMatches(null, WIDE_QUERY);
   const held = column !== undefined && wide;
   useBottomBar(true);
   useOwnFoot(true);
   const { ref, height } = useElementSize();
+  const { ref: noteRef, height: noteHeight } = useElementSize();
   return (
     <>
       {/* In the page's flow, as tall as the fixed bar, so the last block can scroll clear of it. */}
-      <div aria-hidden style={{ height: Math.max(height, LEAST_HEIGHT) }} />
+      <div
+        aria-hidden
+        style={{ height: Math.max(height, LEAST_HEIGHT) + (note ? noteHeight : 0) }}
+      />
       <div
         ref={ref}
         className={held ? `${classes.bar} ${classes.held}` : classes.bar}
@@ -36,6 +49,11 @@ export function BottomBar({ children, column }: { children: ReactNode; column?: 
           } as CSSProperties
         }
       >
+        {note ? (
+          <div key="note" ref={noteRef} className={classes.note}>
+            {note}
+          </div>
+        ) : null}
         {Children.toArray(children)}
       </div>
     </>
