@@ -204,6 +204,8 @@ import {
   clientOrderSetupRoute,
   clientProductSetupRoute,
   clientOrderFieldsRoute,
+  clientDeliveryFieldsRoute,
+  type SaveDeliveryFieldsRequest,
   type SaveOrderFieldsRequest,
   type SetupList,
   clientStaffSetupRoute,
@@ -374,9 +376,11 @@ export type FieldsKind = Extract<SetupList, DocumentSetupKind>;
 /** The root's route of a kind's own fields, and the operator's over a client's. */
 const DOCUMENT_FIELDS_ROUTE = {
   orders: ROUTES.orderFields,
+  deliveries: ROUTES.deliveryFields,
 } as const satisfies Record<FieldsKind, string>;
 const CLIENT_DOCUMENT_FIELDS_ROUTE = {
   orders: clientOrderFieldsRoute,
+  deliveries: clientDeliveryFieldsRoute,
 } as const satisfies Record<FieldsKind, (code: string) => string>;
 
 /** The root's route of a kind's code format. */
@@ -1875,6 +1879,14 @@ export function createApi({
     /** A waiting delivery's memo for its driver changed or, with `''`, taken off, over the version read; a 409 carries it as it is now. */
     async setDriverNote(id: string, request: DriverNoteRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.driverNote(id), request);
+    },
+
+    /** A delivery note's own values changed, over the version read; a 409 carries it as it is now. */
+    async saveDeliveryFields(
+      id: string,
+      request: SaveDeliveryFieldsRequest,
+    ): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.fields(id), request);
     },
 
     /** A request marked delivered once its photo was sent, by its own driver; a 409 carries it as

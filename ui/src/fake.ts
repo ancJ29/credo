@@ -114,6 +114,8 @@ import {
   ORDER_FIELDS_MARK,
   withoutOrderFields,
   saveOrderFieldsRequestSchema,
+  saveDeliveryFieldsRequestSchema,
+  type SaveDeliveryFieldsRequest,
   type SaveOrderFieldsRequest,
   asShown,
   type ReturnRequest,
@@ -838,6 +840,7 @@ export function createFakeApi({
     customers: new Map<string, ListSetupDoc>(),
     products: new Map<string, ListSetupDoc>(),
     orders: new Map<string, ListSetupDoc>(),
+    deliveries: new Map<string, ListSetupDoc>(),
   };
   const listSetupOf = (list: SetupList, code: string): ListSetupDoc =>
     code === DEMO_CODE
@@ -956,8 +959,10 @@ export function createFakeApi({
     products: empty ? ([] as CustomField[]) : structuredClone(DEMO_PRODUCT_FIELDS),
     // the demo company sets no field of its orders
     orders: [] as CustomField[],
+    deliveries: [] as CustomField[],
     setupVersion: {
       orders: '',
+      deliveries: '',
       customers: empty ? '' : newVersion(),
       products: empty ? '' : newVersion(),
     },
@@ -974,6 +979,9 @@ export function createFakeApi({
               ...(listFields.orders.length === 0
                 ? {}
                 : { orders: structuredClone(listFields.orders) }),
+              ...(listFields.deliveries.length === 0
+                ? {}
+                : { deliveries: structuredClone(listFields.deliveries) }),
               // a company that set nothing is sent none, and the page reads the default
               ...(flowSaved() ? { line: structuredClone(heldLine(DEMO_CODE).line) } : {}),
               ...listsSent(),
@@ -1039,6 +1047,7 @@ export function createFakeApi({
     customers: 'customer.setup',
     products: 'product.setup',
     orders: 'order.fieldSetup',
+    deliveries: 'delivery.fieldSetup',
   } as const satisfies Record<SetupList, string>;
   /** The root's save of a list's own fields: refused while credo shows the company no such group. */
   const saveListSetup = (
@@ -1306,6 +1315,7 @@ export function createFakeApi({
       ['customers', file.customerFields],
       ['products', file.productFields],
       ['orders', file.orderFields],
+      ['deliveries', file.deliveryFields],
     ] as const) {
       if (fields) {
         otherListSetups[list].set(code, {
@@ -1830,7 +1840,7 @@ export function createFakeApi({
       madeAt: stamp(),
       ...(found.note === undefined ? {} : { note: found.note }),
       ...(request.driverNote === undefined ? {} : { driverNote: request.driverNote }),
-      extra: {},
+      extra: structuredClone(request.extra ?? {}),
     };
     const made = withToCollect(whole, (whole.total ?? 0) - free);
     // the status the order stands at as it is given, which a part delivered brings it back to
@@ -4774,6 +4784,28 @@ export function createFakeApi({
             { number: record.number, day: record.day },
             { number: record.number, day: request.day, driver: record.driver },
           );
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    saveDeliveryFields: (id, request: SaveDeliveryFieldsRequest) =>
+      call<DeliveryResult>(
+        'saveDeliveryFields',
+        () => {
+          if (!saveDeliveryFieldsRequestSchema.safeParse(request).success) throw new ApiError(400);
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state === 'cancelled') return metIn(list, id);
+          // the values it holds already: answered as it stands, whatever the version
+          if (sameValue(record.extra, request.extra)) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          if (found.v !== request.version) return metIn(list, id);
+          const saved = putIn(list, { ...record, extra: structuredClone(request.extra) });
+          const entered = { number: record.number, day: record.day, driver: record.driver };
+          enter('delivery.fields', id, entered, entered);
           return { kind: 'done', doc: { ...saved, order: null } };
         },
         () => metIn(dayAt(madeOn(id)!), id),

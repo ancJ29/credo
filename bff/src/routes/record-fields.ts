@@ -1,8 +1,10 @@
 import {
   type DeliveryRequest,
+  deliveryRoutes,
   noteFieldsOf,
   orderRoutes,
   sameValue,
+  saveDeliveryFieldsRequestSchema,
   saveOrderFieldsRequestSchema,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
@@ -11,7 +13,7 @@ import { conflict, parse } from '../errors';
 import { entryOf, guarded, right } from '../guard';
 import { findFiled, listOf } from '../records/filed';
 import { readListSetup } from '../records/list-setup';
-import { changeAll, movedOf, mustFind, part, saveOver, type Step } from '../records/whole';
+import { change, changeAll, movedOf, mustFind, part, saveOver, type Step } from '../records/whole';
 import { filedIdOf } from './request';
 
 /** The values of a company's own fields changed on a record's page. */
@@ -72,6 +74,26 @@ export function registerRecordFieldRoutes(app: FastifyInstance) {
         : await changeAll(request, [orderPart] as const);
       const [saved, moved] = done as [(typeof done)[0], (typeof done)[1] | undefined];
       return { ...entered(request, entry, saved), request: moved ? movedOf(moved) : null };
+    },
+  );
+
+  /** A delivery note's own values changed by the office over the version read (`orders.canEdit`), on a note
+   * waiting or delivered. The values it holds already are no write; a cancelled note is a 409 as it is now.
+   * A closed day keeps what it was closed with. */
+  app.post(
+    deliveryRoutes.fields(':id'),
+    guarded(right('orders.canEdit'), { audit: 'delivery.fields', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(saveDeliveryFieldsRequestSchema, request.body);
+      const id = filedIdOf(request, 'deliveries');
+      const saved = await change(request, listOf('deliveries', id), (list) => {
+        const found = mustFind(list, id);
+        if (found.record.state === 'cancelled') throw conflict(found);
+        if (sameValue(found.record.extra, body.extra)) return { answer: found };
+        return saveOver(list, id, body.version, (was) => ({ ...was, extra: body.extra }));
+      });
+      return { ...entered(request, entry, saved), order: null };
     },
   );
 }

@@ -8,6 +8,7 @@ import { SLOW } from '../../tests/wait';
 import { atWidth, hideByWidthNow } from '../../tests/width';
 import type { Api } from '../api';
 import { DICTIONARIES } from '../i18n';
+import { choose, named } from '../../tests/choose';
 
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
@@ -36,11 +37,20 @@ const FOUR = [...THREE, HOUR];
 
 /** The company has these fields of its orders, and the order `valued`, where one is named, these values. */
 const having =
-  (fields: CustomField[], valued?: { id: string; day: string; extra: Record<string, unknown> }) =>
+  (
+    fields: CustomField[],
+    valued?: { id: string; day: string; extra: Record<string, unknown> },
+    noteFields: CustomField[] = [],
+  ) =>
   (_spied: Spied, original: Api, device: Parameters<typeof byRoot>[0]) => {
     void byRoot(device, async () => {
       await original.saveDocumentFields('orders', { customFields: fields }, '');
     });
+    if (noteFields.length > 0) {
+      void byRoot(device, async () => {
+        await original.saveDocumentFields('deliveries', { customFields: noteFields }, '');
+      });
+    }
     if (!valued) return;
     // each press is made as the root, at the moment it is made
     void byRoot(device, () => original.ordersCopy(valued.day, '')).then((read) => {
@@ -189,5 +199,55 @@ describe('a delivery note’s pages', () => {
     expect(await sheet.findByText('Zalo')).toBeTruthy();
     expect(sheet.getByText(CRATES.label.vi)).toBeTruthy();
     expect(sheet.queryByText(TAKER.label.vi)).toBeNull();
+  });
+});
+
+describe('a delivery note’s own values', () => {
+  const PACKS = field('packs', 'Số kiện', { kind: 'number' });
+
+  it('end the give window, and go with the give', SLOW, async () => {
+    const { api } = openApp(`/orders/${draft.id}`, {
+      language: 'vi',
+      confirmed: true,
+      override: having([], undefined, [PACKS]),
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.confirm }));
+    const window = within(
+      await screen.findByRole('dialog', { name: new RegExp(`^${words.orders.confirm}`) }),
+    );
+    await choose(
+      user,
+      await window.findByRole('combobox', { name: words.orders.driver }),
+      named('Đặng Hoài Nam'),
+    );
+    const press = window.getByRole('button', { name: words.orders.confirmSubmit });
+    await user.type(window.getByRole('textbox', { name: PACKS.label.vi }), 'x');
+    await user.click(press);
+    expect(await window.findByText(words.fields.invalidNumber)).toBeTruthy();
+    expect(api.sendOrder).not.toHaveBeenCalled();
+    await user.clear(window.getByRole('textbox', { name: PACKS.label.vi }));
+    await user.type(window.getByRole('textbox', { name: PACKS.label.vi }), '3');
+    await user.click(press);
+    await waitFor(() =>
+      expect(api.sendOrder).toHaveBeenLastCalledWith(
+        draft.id,
+        expect.objectContaining({ extra: { packs: 3 } }),
+      ),
+    );
+  });
+
+  it('are changed on the note’s page by the office, and read by the driver', SLOW, async () => {
+    const { api } = openApp(`/deliveries/${waiting.id}`, {
+      language: 'vi',
+      override: having([], undefined, [PACKS]),
+    });
+    await user.click(await screen.findByRole('button', { name: words.own.add }));
+    const window = within(await screen.findByRole('dialog', { name: words.own.title }));
+    await user.type(window.getByRole('textbox', { name: PACKS.label.vi }), '7');
+    await user.click(window.getByRole('button', { name: words.parts.save }));
+    expect(await screen.findByText(words.own.saved)).toBeTruthy();
+    expect(api.saveDeliveryFields).toHaveBeenCalledOnce();
+    expect(screen.getByText('7')).toBeTruthy();
+    expect(screen.getByRole('button', { name: words.own.edit })).toBeTruthy();
   });
 });

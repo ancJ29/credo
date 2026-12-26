@@ -93,6 +93,7 @@ const whole: ClientConfiguration = {
   customerFields: [plate],
   productFields: [{ ...plate, key: 'brand' }],
   orderFields: [{ ...plate, key: 'channel', inList: false, onNote: true }],
+  deliveryFields: [{ ...plate, key: 'crates', inList: false }],
   line: DEMO_OWN_LINE,
   pictures: {
     logo: '/api/pictures/minh-phat/logo?v=01KJ7Z8Q3X5M2N4P6R8T0VW001',
@@ -469,6 +470,7 @@ describe('the client’s whole file, version 5', () => {
       'customerFields',
       'productFields',
       'orderFields',
+      'deliveryFields',
       'line',
       'pictures',
     ]);

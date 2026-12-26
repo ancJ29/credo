@@ -60,7 +60,8 @@ describe('The setup of a list’s own fields', () => {
     expect(ROUTES.customerSetup).toBe('/api/customer-setup');
     expect(ROUTES.productSetup).toBe('/api/product-setup');
     expect(ROUTES.orderFields).toBe('/api/order-fields');
-    expect([...SETUP_LISTS]).toEqual(['customers', 'products', 'orders']);
+    expect(ROUTES.deliveryFields).toBe('/api/delivery-fields');
+    expect([...SETUP_LISTS]).toEqual(['customers', 'products', 'orders', 'deliveries']);
   });
 });
 

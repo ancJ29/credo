@@ -70,7 +70,14 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
   const made = useRef<{ id: string; over: string } | null>(null);
   const send =
     (doc: OrderDoc) =>
-    (driverId: string, day: string, lines?: SendLines, place?: SendPlace, driverNote?: string) => {
+    (
+      driverId: string,
+      day: string,
+      lines?: SendLines,
+      place?: SendPlace,
+      driverNote?: string,
+      extra?: Record<string, unknown>,
+    ) => {
       // "again" only where the order had a note before this press (a live one is not sent over): a dropped one or a
       // delivered part. Read on the order as it stands now, never on the answer.
       const again = doc.record.dropped !== undefined || hasParts(doc.record);
@@ -88,6 +95,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
             ...(lines === undefined ? {} : { lines }),
             ...(place === undefined ? {} : { place }),
             ...(driverNote === undefined ? {} : { driverNote }),
+            ...(extra === undefined ? {} : { extra }),
           };
           const result = await page.api
             .sendOrder(doc.record.id, request)
@@ -479,6 +487,7 @@ function SendDialog({
     lines?: SendLines,
     place?: SendPlace,
     driverNote?: string,
+    extra?: Record<string, unknown>,
   ) => void;
   onTheirs: (current: OrderDoc) => void;
   onClose: () => void;
@@ -514,7 +523,13 @@ function SendDialog({
           ? {
               main: {
                 label: submit,
-                onClick: () => ready && onSend(driverId, day, give?.lines, place, memo),
+                onClick: () => {
+                  // a refused box of the note's own values holds the give and is said at the box
+                  const extra = ready ? boxes.own.take() : null;
+                  if (extra === null) return;
+                  const held = Object.keys(extra).length > 0 ? extra : undefined;
+                  onSend(driverId, day, give?.lines, place, memo, held);
+                },
                 disabled: !ready,
                 busy,
               },

@@ -947,6 +947,10 @@ export const saveOrderFieldsRequestSchema = z.strictObject({
 });
 export type SaveOrderFieldsRequest = z.infer<typeof saveOrderFieldsRequestSchema>;
 
+/** A delivery note's own values changed on its page, over the version read: its `extra` whole. */
+export const saveDeliveryFieldsRequestSchema = saveOrderFieldsRequestSchema;
+export type SaveDeliveryFieldsRequest = SaveOrderFieldsRequest;
+
 const namesOneBuyer = (body: { customerId?: string; walkIn?: unknown }) =>
   (body.customerId === undefined) !== (body.walkIn === undefined);
 
@@ -1025,6 +1029,8 @@ export const sendOrderRequestSchema = z.strictObject({
     .optional(),
   /** The memo for this delivery's driver; left out, it has none. */
   driverNote: noteSchema.optional(),
+  /** The values of the delivery note's own fields; left out, it has none. */
+  extra: extraInputSchema.optional(),
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 

@@ -33,6 +33,15 @@ describe('the own fields of orders in Settings', () => {
     ]);
   });
 
+  it('has no tick on a delivery note’s rows', SLOW, async () => {
+    const { api } = openApp('/settings/deliveries');
+    await typed('packs');
+    expect(screen.queryByRole('checkbox', { name: /Kênh/ })).toBeNull();
+    await user.click(save());
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    expect(api.saveDocumentFields).toHaveBeenCalledOnce();
+  });
+
   it('refuses a code the app keeps at its box, and sends nothing', SLOW, async () => {
     const { api } = openApp('/settings/orders');
     await typed('note');

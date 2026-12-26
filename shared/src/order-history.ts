@@ -36,6 +36,7 @@ export const ORDER_ACTIONS = [
   'delivery.cancel',
   'delivery.day',
   'delivery.driverNote',
+  'delivery.fields',
   'delivery.status',
 ] as const;
 const orderActionSchema = z.enum(ORDER_ACTIONS);

@@ -325,6 +325,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
 A panel from the list's right edge over the list, so that a person looks at one record after another and keeps their place
 (decided 2026-12-13: "for all list page, drawer first, then go to detail after that"). The panel is `ui/src/components/organisms/Sheet.tsx`.
 
+- **Own fields.** An order's and a note's quick view hold the company's own values that are set, under "Thông tin tùy
+  chỉnh" (4.4).
 - **Where.** A computer, and from 768 in staff, customers, products and delivery notes. **A phone has none: the row opens the
   page. The orders list opens the page below the computer's width, tablet included** (the human, 2026-12-20, `pc-orders-list`). The tablet's quick view stays as built (decided 2026-12-22).
 - **Which part.** `ui/src/parts/QuickView.tsx` is the staff's; customers and products draw `KindSheet`, orders `OrderSheet`, delivery
@@ -413,6 +415,16 @@ then the step's presses; never the customer. "Thông tin" opens with the custome
 the delivery day with its pencil, only while a delivery day is asked; then the delivery note, the payments and the order's note,
 each a fold. The customer's code is read on the customer's page, and the call is the card's press, not an act of "⋯".
 
+**A company's own fields of an order and of a delivery note** (`RecordOwn` in `ui/src/parts/RecordOwn.tsx`; the human,
+2026-12-26: "allow user to add more custom field to sales orders and delivery notes"). Read, only the fields that hold a
+value are drawn, name over value, two a row from 768; on an order's page they are a fold "Thông tin tùy chỉnh" among its
+folds, after the payments; on a note's page they stand in "Thông tin" after the memo for the driver. **Up to three fields
+stand open; four or more stand in one fold**, its grey line the number held, closed as the page opens and opened by a
+refused box, so that thirty leave a page as long as one row. They are changed by a worded act, "Sửa thông tin tùy
+chỉnh" ("Thêm thông tin tùy chỉnh" where none is held), which opens one window with a box a field: an order's on any
+order not cancelled (a draft's are boxes of its own form), a note's by the office while the note is not cancelled. The
+note carries the order's fields ticked "Trên phiếu" and its own; the driver reads both and fills none.
+
 **Which column.** `DetailColumns` puts the facts of the record in the main (seven twelfths) and what is beside them in the side
 column (five); below the medium break it is one column, the main first. A section's head is never set as small grey capitals
 directly above its labels (2026-12-07), and a page's title is the name of the row that opens it (2026-12-02).
@@ -446,6 +458,8 @@ ticks them all, a dot marks a level that differs from the one above it.
 
 ### 4.5 Add, edit, save
 
+- **The give's window ends with the boxes of the note's own fields,** where the company has any (4.4 says how many
+  stand open); a new order's last stage and a draft's form hold the order's.
 - **Add** opens over the list: a dialog from 768, a full screen on a phone (`AddRecordDialog` in
   `ui/src/parts/AddRecordDialog.tsx`). It asks first for the few things needed; the rest folds under "Thông tin thêm". Only a
   required field carries a mark (\*). A dialog's kind icon starts its title row (2026-12-03). **A long add is a page in stages on a
@@ -594,6 +608,8 @@ foot. Money is shown only to a person whose right allows it.
   exception to "a list is never bordered cards", section 4.1). **A control with nothing to narrow is not drawn:** "Lọc" only
   where the tab holds a note or a filter is set, "Chỉ gấp" only where a note is urgent or it is on (2026-12-26). A phone's filter
   is a sheet of radios. The home marks every late delivery, the rows under the big card too.
+- **The company's own values** of the note stand under the memo for the driver, name over value with no section's name,
+  only those held (4.4).
 - **A delivery** (`ui/src/pages/client/MyDeliveryPage.tsx`): the customer's card (its letters are the first letter of each of the
   last two words of the name before its first comma; of the whole name where nothing stands before it), the memo for the driver,
   the amount to collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
@@ -697,6 +713,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | The order's and the delivery's steps as one line (`shared/src/line.ts`, `shared/src/flow-setting.ts`) | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowView.tsx` |
 | The staff setup (departments, positions, which personal items, its own fields) | the staff list's columns, a person's page, the quick view, the add dialog, the import | `ui/src/sees.ts`, `ui/src/parts/staffTable.tsx` |
 | A company's own fields on customers and products (`shared/src/extra.ts`) | list columns, the record's section, forms, the import | `ui/src/listFields.ts`, `ui/src/listColumns.ts` |
+| A company's own fields of orders and of delivery notes | the order's form, page and quick view; the note's pages and quick views, the driver's too; the give's window | `ui/src/parts/RecordOwn.tsx`, `ui/src/parts/NoteOwn.tsx` |
 | Codes' format (prefix and digits per kind of record) | how a code reads, in the settings and on every screen | `ui/src/parts/DocumentSetupPage.tsx` |
 | Rights (department, position, person, in three layers) | which acts a screen offers; the guard is the server's, never the screen's | `ui/src/sees.ts` |
 

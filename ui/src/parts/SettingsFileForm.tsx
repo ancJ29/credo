@@ -59,13 +59,14 @@ export type Docs = {
   customers: ListSetupDoc;
   products: ListSetupDoc;
   orders: ListSetupDoc;
+  deliveries: ListSetupDoc;
   flow: ClientFlowReply;
   presses: ClientPressesDoc;
 };
 
 /** Every part of the client as the operator's routes serve it now, each with its version. */
 export const readDocs = async (api: Api, code: string): Promise<Docs> => {
-  const [settings, shown, methods, switches, staff, customers, products, orders, flow, presses] =
+  const [settings, shown, methods, switches, staff, customers, products, orders, deliveries, flow, presses] =
     await Promise.all([
       api.getClientSettings(code),
       api.getSettingsShown(code),
@@ -75,10 +76,11 @@ export const readDocs = async (api: Api, code: string): Promise<Docs> => {
       SETUP_CALLS.customers.getFor(api, code),
       SETUP_CALLS.products.getFor(api, code),
       SETUP_CALLS.orders.getFor(api, code),
+      SETUP_CALLS.deliveries.getFor(api, code),
       api.getFlow(code),
       api.getClientPresses(code),
     ]);
-  return { settings, shown, methods, switches, staff, customers, products, orders, flow, presses };
+  return { settings, shown, methods, switches, staff, customers, products, orders, deliveries, flow, presses };
 };
 
 /** The client's parts as the file writes them. */
@@ -92,6 +94,7 @@ const configurationOf = (docs: Docs, code: string): ClientConfiguration => ({
   customerFields: docs.customers.setup.customFields,
   productFields: docs.products.setup.customFields,
   orderFields: docs.orders.setup.customFields,
+  deliveryFields: docs.deliveries.setup.customFields,
   line: docs.flow.line,
   presses: filePressesOf(
     docs.presses.presses,
@@ -139,6 +142,7 @@ const SAVE_ORDER: readonly (readonly FilePart[])[] = [
   ['customerFields'],
   ['productFields'],
   ['orderFields'],
+  ['deliveryFields'],
   ['line'],
   ['presses'],
   ['staffSwitches'],
@@ -323,7 +327,7 @@ export function SettingsFileForm({
     ...(merged && merged.fieldCount > MAX_CUSTOM_FIELDS
       ? [{ kind: 'fieldsMost' as const, count: merged.fieldCount, most: MAX_CUSTOM_FIELDS }]
       : []),
-    ...(['customerFields', 'productFields', 'orderFields'] as const).flatMap((part) => {
+    ...(Object.keys(LIST_FIELD_PARTS) as ListFieldPart[]).flatMap((part) => {
       const list = LIST_FIELD_PARTS[part];
       const count = file?.[part]
         ? mergeFields(docs[list].setup.customFields, file[part]).length

@@ -99,6 +99,8 @@ export type ClientConfiguration = {
   productFields: CustomField[];
   /** An order's own fields; a file of a company with none holds no part. */
   orderFields: CustomField[];
+  /** A delivery note's own fields, as the orders'. */
+  deliveryFields: CustomField[];
   /** The company's line of order and delivery steps, whole: credo's default for a company that set none. */
   line: Line;
   /** Who presses each limited step; absent for a company that limits none. */
@@ -124,6 +126,7 @@ export const FILE_PARTS = [
   'customerFields',
   'productFields',
   'orderFields',
+  'deliveryFields',
   'line',
   'presses',
   'pictures',
@@ -134,6 +137,7 @@ export const LIST_FIELD_PARTS = {
   customerFields: 'customers',
   productFields: 'products',
   orderFields: 'orders',
+  deliveryFields: 'deliveries',
 } as const satisfies Partial<Record<FilePart, SetupList>>;
 /** The name of one such part. */
 export type ListFieldPart = keyof typeof LIST_FIELD_PARTS;
@@ -232,7 +236,9 @@ export function settingsFileOf(parts: Partial<ClientConfiguration>, company: str
     if (held) file[part] = customFieldsSchema.parse(held);
   }
   // no field, no part: a company with none writes the file it always wrote
-  if (parts.orderFields?.length) file.orderFields = customFieldsSchema.parse(parts.orderFields);
+  for (const part of ['orderFields', 'deliveryFields'] as const) {
+    if (parts[part]?.length) file[part] = customFieldsSchema.parse(parts[part]);
+  }
   if (parts.line) file.line = parts.line;
   // no list, no part: a company that limits no step writes the file it always wrote
   if (parts.presses && Object.keys(parts.presses).length > 0) file.presses = parts.presses;

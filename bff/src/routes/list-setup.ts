@@ -1,6 +1,7 @@
 import {
   type ActionId,
   clientCustomerSetupRoute,
+  clientDeliveryFieldsRoute,
   clientOrderFieldsRoute,
   clientProductSetupRoute,
   ROUTES,
@@ -35,6 +36,12 @@ const LISTS = {
     clientRoute: clientOrderFieldsRoute,
     own: 'order.fieldSetup',
     operator: 'client.orderFieldSetup',
+  },
+  deliveries: {
+    route: ROUTES.deliveryFields,
+    clientRoute: clientDeliveryFieldsRoute,
+    own: 'delivery.fieldSetup',
+    operator: 'client.deliveryFieldSetup',
   },
 } as const satisfies Record<
   SetupList,

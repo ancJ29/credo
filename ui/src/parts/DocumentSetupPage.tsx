@@ -89,7 +89,7 @@ const ownReasons = (kind: 'failReasons' | 'cancelReasons', page: PageProps) => (
 );
 
 /** The own fields of a kind of transaction, saved over their own version. */
-const ownFields = (kind: 'orders', tick: 'onNote' | 'none', page: PageProps) => (
+const ownFields = (kind: DocumentSetupKind, tick: 'onNote' | 'none', page: PageProps) => (
   <OwnFieldsSettings
     tick={tick}
     readKey={[`${kind}-fields-doc`]}
@@ -112,6 +112,7 @@ export const OrderSettings = (page: PageProps) => (
 export const DeliverySettings = (page: PageProps) => (
   <Stack gap="lg" className={classes.sections}>
     <DocumentSetupPage kind="deliveries" {...page} />
+    {ownFields('deliveries', 'none', page)}
     {ownReasons('failReasons', page)}
     {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
     {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}

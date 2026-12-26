@@ -11,7 +11,7 @@ import { copyReplyOf, tagSchema } from './wire';
 
 /** The lists and the kinds of transaction that have a setup of their own fields: each is also a group of the
  * root's Settings. */
-export const SETUP_LISTS = ['customers', 'products', 'orders'] as const;
+export const SETUP_LISTS = ['customers', 'products', 'orders', 'deliveries'] as const;
 export type SetupList = (typeof SETUP_LISTS)[number];
 
 /** One list's setup: the own fields of its records. */
@@ -41,6 +41,8 @@ export const listFieldsDataSchema = z.strictObject({
   products: customFieldsSchema,
   /** An order's own fields; sent only where there is one, so a company with none reads what it always did. */
   orders: customFieldsSchema.optional(),
+  /** A delivery note's own fields, sent as the orders' are. */
+  deliveries: customFieldsSchema.optional(),
   /** The company's own line of steps, where it has saved one: a page reads none as the default. */
   line: lineSchema.optional(),
   /** Who presses each step, where the company limits any; of those left out of a department, the reader alone. */

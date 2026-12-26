@@ -22,6 +22,7 @@ import {
   newFiledId,
   countedPresses,
 } from '@credo/shared';
+import { newId } from './ids';
 import {
   DEMO_DELIVERIES,
   DEMO_ORDERS,
@@ -1448,6 +1449,31 @@ describe('the API client', () => {
       expect([calls[5]?.init.method, calls[5]?.path]).toEqual([
         'GET',
         '/api/operator/clients/binh-an/order-fields',
+      ]);
+    });
+
+    it('reads and writes the delivery notes’ own fields by routes of their own, and a note’s values', async () => {
+      const own = { customFields: [] };
+      const doc = { setup: own, version: 's1' };
+      const { calls, api } = fake(json(doc), json(doc), json(doc), json(doc), json({}, 403));
+
+      expect(await api.getDocumentFields('deliveries')).toEqual(doc);
+      expect(await api.saveDocumentFields('deliveries', own, 's1')).toEqual({ kind: 'saved', doc });
+      expect(await api.getClientDocumentFields('binh-an', 'deliveries')).toEqual(doc);
+      expect(await api.setClientDocumentFields('binh-an', 'deliveries', own, 's1')).toEqual({
+        kind: 'saved',
+        doc,
+      });
+      const id = newFiledId('deliveries', '2026-10-28', newId());
+      await expect(
+        api.saveDeliveryFields(id, { version: 's1', extra: {} }),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['GET', '/api/delivery-fields'],
+        ['PUT', '/api/delivery-fields'],
+        ['GET', '/api/operator/clients/binh-an/delivery-fields'],
+        ['PUT', '/api/operator/clients/binh-an/delivery-fields'],
+        ['POST', `/api/deliveries/${id}/fields`],
       ]);
     });
 

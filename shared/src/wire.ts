@@ -52,6 +52,8 @@ export const ROUTES = {
   productSetup: '/api/product-setup',
   /** The root's own fields of orders (the operator's is `clientOrderFieldsRoute`). */
   orderFields: '/api/order-fields',
+  /** The root's own fields of delivery notes (the operator's is `clientDeliveryFieldsRoute`). */
+  deliveryFields: '/api/delivery-fields',
   /** The root's code format of orders and of delivery requests. */
   orderSetup: '/api/order-setup',
   deliverySetup: '/api/delivery-setup',
@@ -150,6 +152,8 @@ export const deliveryRoutes = {
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
   /** The memo for the driver of a waiting delivery, changed or taken off. */
   driverNote: (id: string) => `${ROUTES.deliveries}/${id}/driver-note`,
+  /** The values of the company's own fields changed on a delivery note not cancelled. */
+  fields: (id: string) => `${ROUTES.deliveries}/${id}/fields`,
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,
@@ -653,6 +657,10 @@ export const clientProductSetupRoute = (code: string) =>
 /** The route of a client's orders' own fields, as `clientCustomerSetupRoute`'s. */
 export const clientOrderFieldsRoute = (code: string) =>
   `${ROUTES.operatorClients}/${code}/order-fields`;
+
+/** The route of a client's delivery notes' own fields, as `clientCustomerSetupRoute`'s. */
+export const clientDeliveryFieldsRoute = (code: string) =>
+  `${ROUTES.operatorClients}/${code}/delivery-fields`;
 
 /** A company's staff switches and the tag they were read at. */
 export const staffSwitchesReplySchema = z.strictObject({

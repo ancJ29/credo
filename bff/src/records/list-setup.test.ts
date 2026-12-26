@@ -58,6 +58,9 @@ describe('A list’s setup, as a part of the settings record', () => {
     expect(await readListFields(storage)).not.toHaveProperty('orders');
     await putPart(store, id, 'order-fields', { customFields: [field('o')] });
     expect(await readListFields(storage)).toMatchObject({ orders: [field('o')] });
+    expect(await readListFields(storage)).not.toHaveProperty('deliveries');
+    await putPart(store, id, 'delivery-fields', { customFields: [field('d')] });
+    expect(await readListFields(storage)).toMatchObject({ deliveries: [field('d')] });
   });
 
   it('own-statuses#9: carries the company’s statuses and rules where it has saved some, none for a company that saved none, and refuses a part the check refuses', async () => {

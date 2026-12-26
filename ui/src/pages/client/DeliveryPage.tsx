@@ -3,6 +3,7 @@ import {
   dayCopy,
   type DeliveryDoc,
   type DeliveryRequest,
+  type SavedDelivery,
   filedKindOf,
   type Language,
   madeOn,
@@ -31,6 +32,8 @@ import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
 import { useDriverNote } from '../../parts/DeliveryDriverNote';
 import { NoteOwn } from '../../parts/NoteOwn';
+import { useListFields } from '../../listFields';
+import { useOwnWindow } from '../../parts/RecordOwn';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
@@ -101,6 +104,16 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   });
   const dayMove = useDayMove(page, doc, showTheirs);
   const driverNote = useDriverNote(page, doc, showTheirs);
+  // The note's own values are changed by the office, in a window of the page's, while the note is not cancelled.
+  const ownFields = useListFields('deliveries', page).fields;
+  const ownWindow = useOwnWindow(page, {
+    fields: ownFields,
+    record: request && doc ? { v: doc.v, extra: request.extra } : null,
+    may: request !== undefined && request.state !== 'cancelled' && can(page.user, 'orders.canEdit'),
+    write: (extra, version) => api.saveDeliveryFields(id, { version, extra }),
+    onSaved: (saved: SavedDelivery) => putDelivery(client, saved),
+    onTheirs: showTheirs,
+  });
   const codes = useCodesNow(page, ['products']);
   const words = useStatusWords(page);
   const cancelAct = usePressActs(page)('request', 'cancel');
@@ -125,6 +138,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     clear();
     dayMove.clear();
     driverNote.clear();
+    ownWindow.clear();
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   }
 
@@ -190,7 +204,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             </Stack>
           }
           driverNote={driverNote.field}
-          own={<NoteOwn page={page} request={one} titled />}
+          own={<NoteOwn page={page} request={one} titled act={ownWindow.act} />}
           total={total}
           collects={collects}
         />
@@ -300,6 +314,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         />
         {dayMove.says}
         {driverNote.says}
+        {ownWindow.says}
       </>
     );
     const cancelRow = mayCancel && (
@@ -367,6 +382,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {layout(doc, request)}
           {mayMoveDay && dayMove.window}
           {driverNote.window}
+          {ownWindow.window}
         </PageShell>
       )}
     </Loaded>

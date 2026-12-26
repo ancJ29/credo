@@ -158,6 +158,7 @@ const CLOSED: Record<PartName, string[]> = {
   'product-setup': [],
   // read by the root's page, the list-fields copy, and a give or a change of an order that holds a value
   'order-fields': [],
+  'delivery-fields': [],
   // read by the root's two code pages and the add and the confirm of an order alone: no call here
   'order-setup': [],
   'delivery-setup': [],
@@ -181,6 +182,7 @@ const ABSENT: Record<PartName, Record<string, number>> = {
   'customer-setup': {},
   'product-setup': {},
   'order-fields': {},
+  'delivery-fields': {},
   'order-setup': {},
   'delivery-setup': {},
   'first-setup': {},

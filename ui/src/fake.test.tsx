@@ -909,6 +909,7 @@ describe('the fake Api', () => {
         'getClientDocumentFields',
         'setClientDocumentFields',
         'saveOrderFields',
+        'saveDeliveryFields',
         'getDocumentSetup',
         'saveDocumentSetup',
         'getFlowSetup',
@@ -9449,6 +9450,32 @@ describe('the fake’s orders with fields of the company’s own', () => {
     expect(JSON.stringify(moved.moved)).not.toContain('nội bộ');
   });
 
+  it('gives a note its own values, and changes them while it is not cancelled', async () => {
+    const { api } = await ready();
+    await api.saveDocumentFields('deliveries', { customFields: [field('crates')] }, '');
+    const note = await noteOf(api);
+    const done = await api.saveDeliveryFields(waiting.id, {
+      version: note.v,
+      extra: { crates: '4' },
+    });
+    expect(done).toMatchObject({ kind: 'done', doc: { record: { extra: { crates: '4' } } } });
+    expect(
+      await api.saveDeliveryFields(waiting.id, { version: note.v, extra: { crates: '4' } }),
+    ).toMatchObject({ kind: 'done' });
+    expect((await api.saveDeliveryFields(waiting.id, { version: note.v, extra: {} })).kind).toBe(
+      'conflict',
+    );
+    await expect(
+      api.saveDeliveryFields(waiting.id, { version: note.v, extra: 1 as never }),
+    ).rejects.toThrow();
+    const changed = await noteOf(api);
+    await api.cancelDelivery(waiting.id, { version: changed.v, reason: 'x' });
+    const gone = await noteOf(api);
+    expect((await api.saveDeliveryFields(waiting.id, { version: gone.v, extra: {} })).kind).toBe(
+      'conflict',
+    );
+  });
+
   it('gives a note the ticked values of the order as it is sent', async () => {
     const { api } = await ready();
     const made = await api.createOrder({
@@ -9465,10 +9492,13 @@ describe('the fake’s orders with fields of the company’s own', () => {
       version: confirmed.doc.v,
       driverId: waiting.driver.id,
       day: DEMO_TODAY,
+      extra: { crates: '4' },
     });
     expect(given).toMatchObject({
       kind: 'done',
-      doc: { request: { record: { order: { extra: { channel: 'Zalo' } } } } },
+      doc: {
+        request: { record: { order: { extra: { channel: 'Zalo' } }, extra: { crates: '4' } } },
+      },
     });
   });
 });

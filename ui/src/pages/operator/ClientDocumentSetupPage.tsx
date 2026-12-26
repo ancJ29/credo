@@ -146,15 +146,15 @@ function ClientDocumentSetupForm({
   return (
     <Stack gap="lg" className={classes.sections}>
       {form}
-      {kind === 'orders' && (
-        <OwnFieldsSettings
-          tick="onNote"
-          readKey={[`client-${kind}-fields`, client.code]}
-          read={() => api.getClientDocumentFields(client.code, kind)}
-          save={(setup, version) => api.setClientDocumentFields(client.code, kind, setup, version)}
-          onSignedOut={onSignedOut}
-        />
-      )}
+      <OwnFieldsSettings
+        tick={kind === 'orders' ? 'onNote' : 'none'}
+        readKey={[`client-${kind}-fields`, client.code]}
+        read={() => api.getClientDocumentFields(client.code, kind)}
+        save={(setup, version) =>
+          api.setClientDocumentFields(client.code, kind, setup, version)
+        }
+        onSignedOut={onSignedOut}
+      />
       <ReasonSettings
         kind={kind === 'deliveries' ? 'failReasons' : 'cancelReasons'}
         readKey={['client-reasons', client.code]}

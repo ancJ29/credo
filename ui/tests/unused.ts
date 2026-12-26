@@ -15,6 +15,7 @@ export const staffCalls = {
   getDocumentFields: down,
   saveDocumentFields: down,
   saveOrderFields: down,
+  saveDeliveryFields: down,
   personHistory: down,
   personHistoryBy: down,
   ownActs: down,

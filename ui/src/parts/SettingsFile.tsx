@@ -97,6 +97,7 @@ const LIST_PART_WORDS = {
   customerFields: ['settings.group.customers.name', 'lists.ownTitle'],
   productFields: ['settings.group.products.name', 'lists.ownTitle'],
   orderFields: ['settings.group.orders.name', 'lists.ownTitle'],
+  deliveryFields: ['settings.group.deliveries.name', 'lists.ownTitle'],
 } as const satisfies Record<ListFieldPart, readonly [string, string]>;
 
 /** The word of each picture's own name. */
@@ -505,7 +506,8 @@ function Changes({
   const absent = partsNotHeld(read.parts).filter(
     (part) =>
       (part !== 'presses' || !!config.presses) &&
-      (part !== 'orderFields' || config.orderFields.length > 0),
+      (part !== 'orderFields' || config.orderFields.length > 0) &&
+      (part !== 'deliveryFields' || config.deliveryFields.length > 0),
   );
   const file: ClientConfiguration = {
     ...config,

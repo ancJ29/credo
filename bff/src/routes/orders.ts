@@ -470,7 +470,7 @@ export function registerOrderRoutes(
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
           ...(body.driverNote === undefined ? {} : { driverNote: body.driverNote }),
-          extra: {},
+          extra: body.extra ?? {},
         };
         const made = withToCollect(whole, (whole.total ?? 0) - free);
         const link = {

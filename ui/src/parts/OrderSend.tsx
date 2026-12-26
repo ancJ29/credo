@@ -32,6 +32,8 @@ import { DayBox } from './DayBox';
 import { MapBox, mapUrlTyped } from './MapBox';
 import classes from './OrderParts.module.css';
 import { RecordPicker } from './RecordPicker';
+import { useListFields } from '../listFields';
+import { RecordOwn, useOwnBoxes } from './RecordOwn';
 
 /** The part of an order a give carries, by product and quantity; none is the whole rest. */
 export type SendLines = { productId: string; quantity: number }[];
@@ -59,6 +61,8 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
   const [placeMap, setPlaceMap] = useState('');
   /** The memo for the delivery's driver, as typed. */
   const [driverNote, setDriverNote] = useState('');
+  /** The boxes of the delivery note's own values. */
+  const own = useOwnBoxes(useListFields('deliveries', page).fields, {});
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed only fills the list. */
   const openWindow = useRef<number | null>(null);
   const windows = useRef(0);
@@ -89,6 +93,7 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
     onPlaceMap: setPlaceMap,
     driverNote,
     onDriverNote: setDriverNote,
+    own,
     adding,
     /** Opens the window that adds a person, over the order, its name box starting with `typed`. */
     openAdding: (typed: string) => {
@@ -120,6 +125,7 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
       setPlaceText('');
       setPlaceMap('');
       setDriverNote('');
+      own.reset();
     },
   };
 }
@@ -223,6 +229,7 @@ export function useSendBoxes(
     place,
     driverNote: choice.driverNote,
     onDriverNote: choice.onDriverNote,
+    own: choice.own,
     /** The memo as the send says it: trimmed, none where nothing is written. */
     memo: choice.driverNote.trim() || undefined,
     driverId,
@@ -377,6 +384,7 @@ export function SendForm({
   onQuantity,
   driverNote = '',
   onDriverNote,
+  own,
   onDriver,
   onDay,
 }: {
@@ -411,6 +419,8 @@ export function SendForm({
   /** The memo for the delivery's driver as typed: its box ends the form. None: no box, as before. */
   driverNote?: string;
   onDriverNote?: (text: string) => void;
+  /** The boxes of the note's own values (`useOwnBoxes`): they end the form, where the company has a field. */
+  own?: ReturnType<typeof useOwnBoxes> | undefined;
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
@@ -550,6 +560,11 @@ export function SendForm({
           value={driverNote}
           onChange={(event) => onDriverNote(event.currentTarget.value)}
         />
+      )}
+      {own && own.fields.length > 0 && (
+        <Box w="100%">
+          <RecordOwn own={own} />
+        </Box>
       )}
       {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>
