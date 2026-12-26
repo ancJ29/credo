@@ -117,7 +117,10 @@ export function LinesTable({
   prices = true,
   totalShown = prices,
   productTo,
+  unitUnder,
 }: {
+  /** The unit under the name and no least width, so long names wrap and the quantity is always in view. */
+  unitUnder?: boolean;
   lines: readonly OrderLine[];
   /** The order's or delivery's total: none where a line holds no price. */
   total: number | undefined;
@@ -142,6 +145,7 @@ export function LinesTable({
   const lineRow = useLineRow(prices);
   return (
     <RecordLines
+      unitUnder={unitUnder}
       headings={headings}
       lines={lines.map((line) =>
         lineRow(line, {

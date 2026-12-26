@@ -30,7 +30,8 @@ import { RecordSections, SectionCard } from '../components/organisms/SectionCard
 import { DetailField } from '../components/molecules/DetailField';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { usePhone } from '../usePhone';
-import { WIDTHS } from '../design-system/tokens';
+import { WIDE_QUERY, WIDTHS } from '../design-system/tokens';
+import { useMatches } from '../useMatches';
 import { seesPrices } from '../sees';
 import { type CodesNow, useCodesNow } from '../codeNow';
 import classes from './OrderView.module.css';
@@ -136,6 +137,7 @@ export function OrderView({
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
   const phone = usePhone();
+  const wide = useMatches(null, WIDE_QUERY);
   const { record: order } = doc;
   const { request, outside } = order;
   const codes = useCodesNow(viewer, ['products']);
@@ -228,6 +230,7 @@ export function OrderView({
       notes={notes}
       prices={prices}
       productTo={productTo}
+      unitUnder={!wide}
     />
   );
   // The delivery's grey line, folded on a phone: who delivers and for which day.
