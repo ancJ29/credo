@@ -9,6 +9,7 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
+import { PageState } from '../../components/organisms/PageState';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -21,7 +22,6 @@ import { NotesDay, openDayBox } from '../../parts/NotesDay';
 import { Loaded } from '../../frame/Loaded';
 import { useCollectWords, toCollectShown } from '../../number';
 import type { PageProps } from '../../page';
-import { Caption } from '../../components/atoms/Caption';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { SectionCard } from '../../components/organisms/SectionCard';
 import { PageHeader } from '../../components/organisms/PageHeader';
@@ -237,17 +237,17 @@ export function DeliveriesPage(page: PageProps) {
   const notes =
     rows.length === 0 ? (
       // Until every day is read the day may hold requests made earlier: no "there is none" before.
-      made.whole &&
-      (inRange ? (
-        <Caption>{t('orders.noRequestsDays')}</Caption>
-      ) : (
-        <Stack gap="sm" align="flex-start">
-          <Text>{t('orders.noNotes')}</Text>
-          <ActionButton meaning="other" onClick={phone ? openFilter : openDayBox}>
-            {t('orders.pickOtherDay')}
-          </ActionButton>
-        </Stack>
-      ))
+      made.whole && (
+        <PageState
+          state="empty"
+          title={t(inRange ? 'orders.noRequestsDays' : 'orders.noNotes')}
+          add={
+            <ActionButton meaning="other" onClick={phone ? openFilter : openDayBox}>
+              {t('orders.pickOtherDay')}
+            </ActionButton>
+          }
+        />
+      )
     ) : kept.length === 0 ? (
       narrowing.noMatch
     ) : inRange ? (

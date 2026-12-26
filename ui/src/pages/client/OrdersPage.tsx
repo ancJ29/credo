@@ -296,7 +296,7 @@ export function OrdersPage(page: PageProps) {
       {phone ? (
         // The title row, then the search row with the list in a stack of no gap: the row's room (8 px above, 10 below) is its own, as on the staff list, and its sticky run is the whole list. With no order the title row keeps the page's own gap to the empty line.
         <Stack gap={nobody ? 'lg' : 'xs'}>
-          <ListTitleRow title={t('nav.orders')} add={nobody ? undefined : add} />
+          <ListTitleRow title={t('nav.orders')} add={add} />
           {failed}
           <Stack gap={0}>
             {!nobody && (
@@ -334,7 +334,6 @@ export function OrdersPage(page: PageProps) {
         <PageHeader
           title={t('nav.orders')}
           actions={
-            !nobody &&
             can(page.user, 'orders.canCreate') && (
               <ActionButton meaning="main" to="/orders/new">
                 {t('orders.new')}

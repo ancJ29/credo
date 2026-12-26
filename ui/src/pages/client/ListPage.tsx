@@ -22,7 +22,8 @@ import { PricesAsk } from '../../parts/PricesAsk';
 import { KindRecords } from '../../parts/KindRecords';
 import { kindTable } from '../../parts/kindTable';
 import { unitsOf } from '../../parts/ProductStock';
-import { TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE } from '../../design-system/tokens';
+import { IconAddressBook, IconPackage, IconPlus } from '@tabler/icons-react';
 import { KindSheet } from '../../parts/KindSheet';
 import { useColumnChoice } from '../../parts/useColumnChoice';
 import { useQuick } from '../../quick';
@@ -177,11 +178,29 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
   const widthKeep = page.columnWidths?.(kind);
   // The add's address carries the list's narrowing, so closing the window returns to the list as it was.
   const addAt = `/${kind}/new${search}`;
+  const Mark = kind === 'customers' ? IconAddressBook : IconPackage;
   // A pull checks the copy: its mark stays until the check ends.
   const pullMark = usePullMark(() => loaded.check(), onPhone, t('common.copyRefresh'));
+  const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;
   const body =
     all.length === 0 ? (
-      <PageState state="empty">{t(`lists.${kind}.empty`)}</PageState>
+      <PageState
+        state="empty"
+        title={t(`lists.${kind}.empty`)}
+        mark={<Mark size={ICON_SIZES.mark} />}
+        add={
+          add && (
+            <ActionButton
+              meaning="main"
+              to={add.to}
+              wide={onPhone}
+              icon={onPhone ? <IconPlus size={ICON_SIZES.button} /> : undefined}
+            >
+              {add.label}
+            </ActionButton>
+          )
+        }
+      />
     ) : found.length === 0 ? (
       narrowing.noMatch
     ) : (
@@ -198,7 +217,6 @@ function KindPage({ kind, adding, ...page }: PageProps & { kind: ListKind; addin
         prices={prices}
       />
     );
-  const add = mayAdd ? { label: t(`lists.${kind}.newButton`), to: addAt } : undefined;
   // The sort a computer's heading holds is a chip where there is no heading (a tablet): without it a list stays sorted with nothing saying so.
   const sortText = criteria.sort
     ? t(criteria.sort === 'down' ? 'column.sortedDown' : 'column.sortedUp', {

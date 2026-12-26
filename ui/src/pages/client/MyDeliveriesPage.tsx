@@ -9,7 +9,6 @@ import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
 import { NoteMark } from '../../components/atoms/NoteMark';
-import { Caption } from '../../components/atoms/Caption';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { DriverFilterBar } from '../../parts/DriverFilterBar';
 import { DriverGroup } from '../../parts/DriverGroup';
@@ -224,7 +223,7 @@ export function MyDeliveriesPage(page: PageProps) {
               }
             />
           ) : (
-            <Caption>{t('myDeliveries.tabEmpty')}</Caption>
+            <PageState state="empty" title={t('myDeliveries.tabEmpty')} />
           ))}
       </Stack>
     );
