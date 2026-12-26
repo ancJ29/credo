@@ -339,7 +339,7 @@ export function OwnFieldsEditor({
         ]);
         onOpen(`own:${key}`);
       }}
-      empty={t('setup.none')}
+      empty={t('setup.emptyFields')}
     />
   );
 }

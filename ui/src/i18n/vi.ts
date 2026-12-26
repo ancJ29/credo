@@ -682,8 +682,11 @@ export const vi: Dictionary = {
     edit: 'Sửa {{name}}',
     nameTakenDepartment: 'Tên này đã dùng cho một phòng ban khác.',
     nameTakenPosition: 'Tên này đã dùng cho một vị trí khác.',
-    stillPeople:
-      'Còn {{count}} nhân viên thuộc mục này: hãy chuyển họ sang mục khác trước khi xóa.',
+    stillInDepartment: 'Còn {{count}} nhân viên: chuyển họ sang phòng ban khác rồi mới xóa được.',
+    stillInPosition: 'Còn {{count}} nhân viên: chuyển họ sang vị trí khác rồi mới xóa được.',
+    emptyDepartments: 'Chưa có phòng ban',
+    emptyPositions: 'Chưa có vị trí',
+    emptyFields: 'Chưa có trường tùy chỉnh',
     extraTitle: 'Thông tin bổ sung',
     switchesOn: 'Credo đã bật: {{items}}. Muốn đổi, liên hệ Credo.',
     switchesNone: 'Credo chưa bật mục bổ sung nào cho công ty của bạn.',

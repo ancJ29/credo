@@ -797,7 +797,7 @@ function OpenableRowSample({ name }: { name: string }) {
         openLabel={t('setup.edit', { name: words.shop })}
       >
         {name === 'Open, refused' ? (
-          <FormMessage kind="warning">{t('setup.stillPeople', { count: 5 })}</FormMessage>
+          <FormMessage kind="warning">{t('setup.stillInDepartment', { count: 5 })}</FormMessage>
         ) : (
           <Text>{t('setup.name')}</Text>
         )}
