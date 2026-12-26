@@ -12,7 +12,9 @@ import {
   movedOf,
   useLineHeadings,
   useLineRow,
+  linesLine,
 } from './OrderParts';
+import { ReturnedLines } from './CustomerReturn';
 import { OrderHistory } from './OrderHistory';
 import { OrderPayments } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
@@ -163,6 +165,7 @@ export function OrderView({
     !cancelled &&
     outside === undefined &&
     (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
+  const returned = (order.returns ?? []).reduce((sum, { lines }) => sum + lines.length, 0);
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
   // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. Why an order was cancelled stands in its box under the head.
   const noteBlock =
@@ -308,6 +311,16 @@ export function OrderView({
             ) : (
               sentOf(sentRow, <DeliveredBody page={viewer} order={order} fallback={sentRow} />)
             )}
+          </SectionCard>
+        )}
+        {returned > 0 && (
+          <SectionCard
+            fold
+            plain
+            title={t('orders.customerReturn')}
+            line={linesLine(t, returned, null)}
+          >
+            <ReturnedLines page={viewer} order={order} />
           </SectionCard>
         )}
         <OrderPayments page={viewer} doc={doc} />

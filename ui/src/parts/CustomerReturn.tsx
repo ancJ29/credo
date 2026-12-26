@@ -15,8 +15,38 @@ import { StepSays } from './StepSays';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor } from './personPaths';
 
+/** The goods the customer brought back, a line each: drawn in the order's information, in a closed fold of its own. */
+export function ReturnedLines({ page, order }: { page: PageProps; order: OrderDoc['record'] }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  return (
+    <Stack gap={2}>
+      {(order.returns ?? [])
+        .flatMap(({ lines }) => lines)
+        .map(({ productId, quantity, good }, at) => {
+          const line = order.lines.find((one) => one.productId === productId)!;
+          return (
+            <Text key={`${productId}:${at}`} {...TYPE.caption}>
+              <NamedIn
+                quiet
+                sentence={t('orders.returned', {
+                  quantity: numberOf(quantity, language),
+                  unit: line.unit,
+                  name: NAME_MARK,
+                  good: numberOf(good, language),
+                })}
+                name={line.name}
+                to={productPathFor(page.user, productId)}
+              />
+            </Text>
+          );
+        })}
+    </Stack>
+  );
+}
+
 /**
- * A fulfilled order's customer returns: the lines the customer brought back before, said once each, and for whoever may
+ * A fulfilled order's customer returns: for whoever may
  * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
  * how much came back and how much of it is still good; the good part goes back on the shelf of a product whose stock is
  * kept. No money moves. The order stays fulfilled. The return's id is made here and stays while what is typed does, so a
@@ -62,31 +92,8 @@ export function CustomerReturn({
         setDone(true);
         onDone(saved.doc);
       });
-  const returns = (order.returns ?? []).flatMap(({ lines }) => lines);
   return (
     <>
-      {returns.length > 0 && (
-        <Stack gap={2}>
-          {returns.map(({ productId, quantity, good }, at) => {
-            const line = order.lines.find((one) => one.productId === productId)!;
-            return (
-              <Text key={`${productId}:${at}`} {...TYPE.caption}>
-                <NamedIn
-                  quiet
-                  sentence={t('orders.returned', {
-                    quantity: numberOf(quantity, language),
-                    unit: line.unit,
-                    name: NAME_MARK,
-                    good: numberOf(good, language),
-                  })}
-                  name={line.name}
-                  to={productPathFor(page.user, productId)}
-                />
-              </Text>
-            );
-          })}
-        </Stack>
-      )}
       {done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>}
       {mayReturn && (
         <ActionButton
