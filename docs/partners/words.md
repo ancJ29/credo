@@ -68,7 +68,7 @@ A short page written when a piece of work has passed its check. It says what shi
 
 ## ridge
 
-Our shared test copy: one machine where people who do not code check a piece before anyone relies on it.
+One of our two shared test copies, beside fjord: a machine where people who do not code check a piece before anyone relies on it.
 
 ## stack
 

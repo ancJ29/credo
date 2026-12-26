@@ -27,6 +27,7 @@ A page marked "not yet written" is promised and still empty. A page's name opens
 - **The operator**
   - [For the operator](operator.md): for the person who keeps credo running; answers "where do I start, and whom do I ask?"
   - [What the operator does in the console](operator-console.md): for the operator; answers "how do I add a client, give a new password, move or delete one, manage operators and see whether credo answers?"
+  - [Make a new environment](new-environment.md): for the owner at a terminal; answers "how do I put credo on AWS from nothing, step by step?"
   - [The runbook](../../ops/README.md): for the operator who needs the reason behind a step; answers "why is it done this way?"
 - **The new developer**
   - [For a new developer](developer.md): for someone joining the code; answers "what is the path to my first change?"

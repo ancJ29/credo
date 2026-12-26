@@ -28,8 +28,9 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | one of the four keys replaced (the front door's, the store's internal key or super-admin key, the back end's own service key) | `ops/keys.sh <env> <key>` ([the keys](#the-keys)) | under a minute; the front door's about 5 minutes |
 | the operator and their join link on ridge | `ops/operator.sh ridge [--replace] [<name>]` ([the operator](#the-operator)) | about a minute |
 | the plain key, which lets a call to the back end go plain JSON where the body encoding is on (shown on your terminal once) | `ops/plain-key.sh <env>` ([the plain key](#the-plain-key)) | under a minute |
-| ridge destroyed, from your terminal | `ops/destroy.sh ridge`, then type `ridge` ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
-| ridge made again from `main`, and its workflow turned on (with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in the environment where ridge had a domain; a new box stops at the check until its photo store's file is written) | `ops/remake.sh ridge`, then `ops/operator.sh ridge` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
+| an environment of `INVENTED_ENVS` destroyed, from your terminal | `ops/destroy.sh <env>`, then type its name ([ridge down and back](#ridge-down-and-back)) | about 5 minutes |
+| an environment of `INVENTED_ENVS` made again from `main`, and `deploy.yml` turned on (with `CREDO_DOMAIN`, `CREDO_CERTIFICATE_ARN` and the two Slack IDs in the environment where it had a domain and a channel; a new box stops at the check until its photo store's file is written) | `ops/remake.sh <env>`, then `ops/operator.sh <env>` ([ridge down and back](#ridge-down-and-back), [the photo store's file](#the-photo-stores-file)) | about 15 minutes |
+| the delivery photos' bucket and its key put on an environment's box (it asks four values and shows none) | `ops/photo-store.sh <env>` ([the photo store's file](#the-photo-stores-file)) | under a minute |
 | ridge's box put to sleep or woken at any hour, by hand | `ops/night.sh ridge stop`, then `ops/night.sh ridge start` ([ridge asleep at night](#ridge-asleep-at-night)) | about 2 minutes each |
 | the nightly sleep switched on or off for ridge (22:00 to 9:00 +07) | `ops/stack.sh env ridge --night on` (or `off`), then a release ([ridge asleep at night](#ridge-asleep-at-night)) | about 5 minutes, then a press of `deploy` |
 | a demo copy's root, given a new password | `ops/root-password.sh ridge <code>…` ([the root password](#the-demo-copies-root-password)) | about a minute, plus the typing |
@@ -56,6 +57,8 @@ If you only want to do a task and see what happens, [the operator guide](../docs
 | the alarms and their Slack channel | your Slack steps, then `ops/stack.sh env ridge` with the two IDs ([the watch](#the-watch)) | about 5 minutes, plus the Slack steps |
 | the crash and reboot drill | `ops/drill.sh <env>`, then `ops/check.sh <env>` | about 5 minutes |
 
+A new environment from nothing, step by step: [make a new environment](../docs/partners/new-environment.md); this runbook holds the reasons.
+
 ## Before any step
 
 Use this when you are about to run any script here: it lists what to hold first, so the script does not stop.
@@ -78,7 +81,7 @@ Use this when you are about to run any script here: it lists what to hold first,
 
 Use this when an environment might hold a real company's records: it says which scripts may touch it and what each refuses.
 
-Production is every environment not listed in `INVENTED_ENVS` in `ops/lib.sh`, today `ridge` alone:
+Production is every environment not listed in `INVENTED_ENVS` in `ops/lib.sh`, today `ridge` and `fjord`:
 a script knows an environment only by its name, so any other name (a taiga, a crest, the production
 stack, whatever its plan calls it) may hold a real company's records. The network and GitHub stacks
 sit under every environment, production's included. Each script that reaches an environment says its
@@ -86,7 +89,10 @@ answer first, in its first step: `refuse_real` stops it with the script's own wo
 one `ok   <env> may hold real data; this script is safe there: <why>` line. `ops/test.sh` holds that
 every such script calls exactly one of the two (the section "every script that reaches an environment
 says what it does on production"), so a new script meets the same rule. The production plan must never
-name its stack `ridge`.
+give its stack a name of that list.
+
+Production takes only a commit that an environment of `INVENTED_ENVS` already runs: each is asked in its own
+Region, and none running it, or none readable, refuses the release (`ops/lib.sh`'s `real_release_guard`).
 
 Every deployed environment, ridge included, has the body encoding `on`: `ops/lib.sh`'s `body_encoding_of` ignores the
 environment's name. `app.sh` and `keys.sh` write it into the function's `BODY_ENCODING` and, by `app.sh`, into the
@@ -109,11 +115,12 @@ until a plain deploy puts `on` back, unless the check is run with the same `BODY
 | `ops/restore.sh` | works, to a new file | by default it writes a new file beside the live one and touches nothing live; `--onto-live` is refused there |
 | `ops/fire-alarm.sh` | works | it writes one test line to a log stream of its own in the matching group and reads the alarm's own history; it changes nothing else (the alarm rings and its message reaches the channel) |
 | `ops/company-restore.sh` | works | it writes only the named company's records, after its code is typed; it refuses GitHub's job and a run with no terminal; its proof reads and writes nothing |
-| `ops/drill.sh` | refuses | it kills the store and reboots the box; ridge's drill proves the same template and unit |
+| `ops/drill.sh` | refuses | it kills the store and reboots the box; an invented environment's drill proves the same template and unit |
 | `ops/tunnel.sh` | refuses | another stack's admin keys would land on this disk, and the collection would write test records into it |
 | `ops/root-password.sh` | refuses | a client's own stack is the console's; a terminal path to a client's root password does not exist (open item 132) |
-| `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys ridge alone |
-| `ops/remake.sh` | refuses | it makes the stack, ships and turns workflows on for ridge alone |
+| `ops/destroy.sh` | refuses | it deletes by name in an account that holds other stacks, a client's among them; it destroys an environment of `INVENTED_ENVS` alone |
+| `ops/remake.sh` | refuses | it makes the stack, ships and turns `deploy.yml` on for an environment of `INVENTED_ENVS` alone |
+| `ops/photo-store.sh` | works | it writes one file on the box from what you type, reads it back and asks the bucket twice; nothing typed is in the log, and it refuses a run with no terminal |
 | `ops/night.sh` | works | `start` anywhere; `stop` is refused, box by box, while the box's records hold a company, one being deleted or a waiting sign-up (read on the box, no key leaving it), so only a real environment's empty box (production before its first client) is parked by it |
 
 `ops/walks-preview.sh` and `ops/pages-preview.sh` are not credo's environment: they send a folder to
@@ -128,6 +135,7 @@ by ridge's full check, on the same commit, before a production check reads.
 ## Bootstrap, once, in this order
 
 Use this when you set credo up on a new AWS account: it gives the order of the first stacks, each made once.
+Every command of it, with what you will see, for a new environment: [make a new environment](../docs/partners/new-environment.md).
 
 Plan steps 9 to 11. Each stack is made from the template in `origin/main`, never from your
 working copy.
@@ -281,7 +289,7 @@ old loopback listener does not answer: the log then finds no running commit, and
 Use this when you want to deploy, or to know why a deploy stopped.
 
 Each environment is deployed from its own branch, `deploy/<env>`; a push of `main` checks and publishes the docs and
-deploys nothing. The environments are `DEPLOY_ENVS` in `ops/lib.sh` (today `ridge`), and a GitHub ruleset on `deploy/*`
+deploys nothing. The environments are `DEPLOY_ENVS` in `ops/lib.sh` (today `ridge` and `fjord`), and a GitHub ruleset on `deploy/*` (`ops/deploy-ruleset.json`)
 is what lets the repository's admin alone create, move, delete or rewrite those branches. To send `main`'s tip to ridge:
 
 ```sh
@@ -307,8 +315,9 @@ re-run the latest deploy: the template's `Bff` is a stub with no environment, an
 put that back (the BFF then answers 503 until the next deploy).
 
 A next environment is its name in `DEPLOY_ENVS`, its Region in `ENV_REGIONS`, and its GitHub environment admitting
-`deploy/<name>` with its `AWS_ROLE_ARN` (`ops/stack.sh env <name>` makes both); no job is copied. `ops/destroy.sh` stops
-while `DEPLOY_ENVS` holds a second name, since switching `deploy.yml` off would stop that one's deploys too.
+`deploy/<name>` with its `AWS_ROLE_ARN` (`ops/stack.sh env <name>` makes both); no job is copied. While
+`DEPLOY_ENVS` holds another name, `ops/destroy.sh` leaves `deploy.yml` on for it and says so; the last name listed has
+the workflow switched off.
 
 The UI's build step also reads the environment `ridge`'s secrets `WALKS_URL` and `DOCS_URL` (the walks page and the docs site, each an `https://` address), which the console links to in the user's menu and in More; the human sets them, and an unset one draws no link. An app shipped by hand or by a remake (`ops/lib.sh`) is built without the two addresses, so its links go until the next deploy from GitHub. One command a secret sets one (it asks for the value; nothing is typed on the command line): `gh secret set WALKS_URL --env ridge`, and the same for `DOCS_URL`. `ops/stack.sh env ridge` reads the environment's secret names and accepts `AWS_ROLE_ARN` with either or both of the two, no other.
 
@@ -374,14 +383,17 @@ code only: the deploy role holds no stack, IAM or [CloudFront](../docs/partners/
 
 ### The photo store's file
 
-The delivery photos' bucket and key live in `/etc/c-storage/photo-store.env` on the box (0600, written by a one-off
-outside git, never in a committed file). `ops/app.sh` and `ops/keys.sh` copy its three settings,
+The delivery photos' bucket and key live in `/etc/c-storage/photo-store.env` on the box (0600, written by
+`ops/photo-store.sh <env>`, which asks for the four values with no echo; never in a committed file). It makes the
+folder when the box has none yet, so it can run before the first release, then asks the bucket for a signed read and
+for the browser's permission to send a photo from a company's address (skipped where the stack names no domain). `ops/app.sh` and `ops/keys.sh` copy its three settings,
 `PHOTO_STORE_URL`, `PHOTO_STORE_KEY_ID` and `PHOTO_STORE_KEY_SECRET`, into the function (`ops/lib.sh`'s
 `photo_store_read`); with no file `app.sh` prints `photo-store.env: absent, photos off` and sets none, and a file
 holding some but not all three is refused. `ops/check.sh` is red without them ("the function holds the photo store's
 three settings"). `ops/destroy.sh` deletes the box's root disk, which holds the file, so a remake stops at its check
-step on the new box: write the file with the photo-store-env-write one-off, then run `ops/remake.sh ridge` again
-(every step can be run again).
+step on the new box: write the file with `ops/photo-store.sh <env>`, then run `ops/remake.sh <env>` again
+(every step can be run again). For an environment that already runs, a press of `deploy` on its branch
+(`gh workflow run deploy.yml --ref deploy/<env>`) hands the function the new values.
 
 ## The keys
 
@@ -497,7 +509,7 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 
 **The proof.** Right before each stop (the timer's, and `ops/night.sh ridge stop`'s) the box reads c-storage's `/api/status`, waits until the last write is five seconds old, lists its own path in the copy's bucket and takes the newest object's time; it powers off only when that time, in whole seconds, is no earlier than the last write's. A write that comes meanwhile runs the proof once more; a second one refuses. A c-storage that has seen no write since it started is said with its start time and counts as nothing new to copy. The line, `night-stop: proved: ...` or `night-stop: refused: ...`, goes to the journal under the tag `night-stop` and, with its time, to `/var/log/night-stop.last` on the box's system disk, which a stop keeps and `ops/check.sh` reads: a refused last night is red there only when the same run's own copy reading is red too (the box stayed up, so the copy kept going); with a sound copy it is one note line naming the refusal and its reason, so a refusal no longer turns every check and deploy red until the next stop. A release is never cut off by a stop: `ops/release.sh` writes `/run/credo-release` on the box (a tmpfs, gone at boot) before it sends anything, so before c-storage restarts, and removes it at every end, green or red; the proof refuses first, naming the release, while that file is under 30 minutes old (a release takes under 10; the marker of a release that died stops holding the night after 30). A refused stop leaves the box up for the night, about five cents. What the proof does not cover: a write inside the last second before the power-off rests on Litestream's own exit, as every release's restart does; and a last write made before a release's restart, with none after, is not re-read (the check's copy line says it was not read).
 
-**The two commands**, from the worktree at `main`, in a terminal signed in to AWS; both refuse any environment but ridge.
+**The two commands**, from the worktree at `main`, in a terminal signed in to AWS. Both take any environment: `start` works anywhere, and `stop` is refused, box by box, while a real environment's box holds a company ([on production](#on-production)).
 
 - `ops/night.sh ridge stop`, about 2 minutes: the proof over the tunnel (`ops/night-stop.sh`, sent from here, so it works before any release ships it), then it waits for the box to read stopped, each box of the stack in turn. A refused proof ends red with the box running.
 - `ops/night.sh ridge start`, about 2 to 3 minutes: a stopped box is started and the run waits for c-storage's `/health`; a running box gets no call. The deploy job's first act on the box (after the role is taken, before the release) is this command, so a deploy after 22:00 wakes the box and it then stays up until the next 22:00.
@@ -518,13 +530,15 @@ Ridge's box stops itself at 22:00 and AWS starts it at 9:00, the human's hours (
 Use this when ridge is to be taken down for a while or brought back: two commands, the one taking it down asking you to type its name first.
 
 Two commands, each from the worktree at `main` (its `ops/` must match `origin/main`), in a terminal signed
-in to AWS with `gh` logged in. Both refuse every environment but ridge, and a stack that is not ridge's
-by its tags and parameters. The destroy asks for a typed name and cannot run from GitHub: the deploy role
+in to AWS with `gh` logged in. Each takes the environment's name, refuses one not in `INVENTED_ENVS`, and
+refuses a stack that is not that environment's by its tags and parameters. The steps below are ridge's; for another
+name, put it where they say `ridge`. The destroy asks for a typed name and cannot run from GitHub: the deploy role
 can only read its stack, so no scheduled run of it exists either (the night stop's timer is on the box and only stops it: [ridge asleep at night](#ridge-asleep-at-night)). Each log is the newest `<stamp>-<script>-ridge.log`
 in the credo root's `logs/`.
 
 1. Down, about 5 minutes. It reads the account, prints what will go, asks you to type `ridge`, switches
-   off the workflows that reach ridge (`deploy.yml`; `ci.yml`'s checks stay on, and `walks.yml` is never touched), then
+   off `deploy.yml` when `DEPLOY_ENVS` lists no other name (else it stays on for the others, and the log says so;
+   `ci.yml`'s checks stay on, and `walks.yml` is never touched), then
    deletes the box and its root disk, the UI bucket's files, the copy bucket's files and the bucket, the stack
    (its records disk goes with it, after the stack's own snapshot of it, which stays) and the two log groups,
    each read back as gone. `RIDGE_KEEP_DISK_SNAPSHOT=1` takes one more snapshot of the records disk first.
@@ -536,7 +550,8 @@ in the credo root's `logs/`.
    stops it at that step with the workflows still off; run it again. On a new box the check is red until
    the photo store's file is written ([the photo store's file](#the-photo-stores-file)): write it, then run
    the remake again. Where ridge had a domain, run it with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its
-   environment ([a company's own address](#a-companys-own-address)).
+   environment ([a company's own address](#a-companys-own-address)), and where it had a Slack channel, with
+   `CREDO_SLACK_WORKSPACE_ID` and `CREDO_SLACK_CHANNEL_ID` too: a stack made fresh without them has no channel.
 
    The command to paste is in [the operator guide, "Bring ridge back (Monday morning)"](../docs/operator-guide.md#bring-ridge-back-monday-morning).
 
@@ -547,7 +562,8 @@ in the credo root's `logs/`.
 
 What each log's last lines read:
 
-- The destroy's log has `== verdict: ridge is destroyed, deploy.yml is off`, then
+- The destroy's log has `== verdict: ridge is destroyed, deploy.yml stays on for fjord` (`is off` when no other name
+  is listed), then
   `== CLOSING, in plain words:` with the two commands above, and ends `== exit 0`. With no stack and no box
   it reads `== verdict: ridge's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed`.
 - The remake's log ends `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.`,
