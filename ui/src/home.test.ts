@@ -78,7 +78,7 @@ describe('the rows of "Đơn hàng"', () => {
     ).toEqual([]);
   });
 
-  it('the unpaid row only where prices are seen, and "Cần bạn xử lý" only where the viewer has a turn', () => {
+  it('the unpaid row only where prices are seen, and "Đang xử lý" only where the viewer has a turn', () => {
     expect(draw(false).map(({ key }) => key)).not.toContain('unpaid');
     expect(draw(true, false, () => true).map(({ key }) => key)).not.toContain('turn');
     const turn = draw(true, true, (one) => one.state === 'draft').find(({ key }) => key === 'turn');

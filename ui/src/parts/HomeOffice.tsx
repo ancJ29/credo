@@ -60,7 +60,7 @@ export type HomeOrdersRead = NonNullable<ReturnType<typeof useHomeOrders>>;
 
 /**
  * "Đơn hàng" on the home: what waits on the person among the orders the orders' list itself reads, each row a count that
- * opens that list with the very filter set ("Đơn gấp", "Giao trễ", "Cần bạn xử lý", "Chưa hẹn ngày", "Đơn nháp", "Chưa
+ * opens that list with the very filter set ("Đơn gấp", "Quá hạn", "Đang xử lý", "Chưa lên lịch", "Đơn nháp", "Chưa
  * thu tiền" with what is left to take), a row only when it is not 0. Nothing is drawn when no row is; where the orders cannot
  * be read it says so, with "Thử lại", and where a check failed over what is held it says so above the rows.
  */
@@ -144,7 +144,7 @@ export function useHomeToday(page: PageProps, shown = true) {
 export type HomeTodayRead = NonNullable<ReturnType<typeof useHomeToday>>;
 
 /**
- * "Giao hàng hôm nay" on the home: a row a driver who holds a note of today (how many notes and how many delivered, the cash to
+ * "Lịch giao hàng hôm nay" on the home: a row a driver who holds a note of today (how many notes and how many delivered, the cash to
  * bring back or "Đã chốt sổ" once the day is closed), each opening that driver's day (the day's notes list where the company does not reconcile, which reads no close); under it "Chưa chốt sổ", a row for each
  * driver and day of the six days before that delivered something and was never closed. No count and no sum is drawn before every
  * day is read.

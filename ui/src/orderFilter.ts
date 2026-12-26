@@ -19,7 +19,7 @@ import type { KeptList, ListKeep } from './listKeep';
 import { type SearchCriteria, searchCriteriaOf, searchParamsOf } from './listSearch';
 import type { ListStateSetup } from './useListState';
 
-/** The status the orders' filter chooses for "Cần bạn xử lý" (the orders in the viewer's department's turn): a value no status key can be, as keys are letters, digits and dashes. */
+/** The status the orders' filter chooses for "Đang xử lý" (the orders in the viewer's department's turn): a value no status key can be, as keys are letters, digits and dashes. */
 export const ORDER_TURN = '*turn';
 
 /** How an order reached its customer: the company's own delivery (an order with a note), or, with none, how it left outside. */
@@ -152,7 +152,7 @@ export const orderWayOf = (order: Order): OrderWay | null =>
 const within = (day: string | undefined, { day: from, to }: DayRange) =>
   day !== undefined && day >= from && day <= to;
 
-/** Whether an order is kept by the filters, today being `today`. `mine` says whether an order is the viewer's department's turn, which the status "Cần bạn xử lý" (`ORDER_TURN`) keeps. */
+/** Whether an order is kept by the filters, today being `today`. `mine` says whether an order is the viewer's department's turn, which the status "Đang xử lý" (`ORDER_TURN`) keeps. */
 export function keepsOrder(
   order: Order,
   criteria: OrderCriteria,

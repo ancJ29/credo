@@ -45,7 +45,7 @@ function OwnerBlocks({
 /**
  * The owner's home, which the office and the warehouse have too, each block drawn only where the person may open what it
  * opens: their own deliveries where they carry some (the owner delivers herself in a company's first week), "Đơn hàng", and
- * "Giao hàng hôm nay" with the days not closed. "Tạo đơn hàng" is the page's one filled press where the person may create
+ * "Lịch giao hàng hôm nay" with the days not closed. "Tạo đơn hàng" is the page's one filled press where the person may create
  * orders, full width under the title on a phone and in the header from 768; where nothing is left to do the page says so.
  */
 export function OwnerHome(page: PageProps) {

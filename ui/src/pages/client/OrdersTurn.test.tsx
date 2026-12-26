@@ -58,7 +58,7 @@ const ready = () => screen.findByRole('heading', { level: 2, name: words.nav.ord
 afterEach(() => atWidth('wide'));
 
 describe('the orders whose turn it is', () => {
-  it('whose-turn#3: draws a card above the table of the orders in the viewer’s department’s turn, and the status choice “Cần bạn xử lý” keeps them alone', async () => {
+  it('whose-turn#3: draws a card above the table of the orders in the viewer’s department’s turn, and the status choice “Đang xử lý” keeps them alone', async () => {
     openApp('/orders', { as: WAREHOUSE, language: 'vi', ownStatuses: 'turns' });
     await ready();
     const yours = await waitFor(() => {

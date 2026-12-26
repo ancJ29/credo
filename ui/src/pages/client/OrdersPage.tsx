@@ -63,7 +63,7 @@ import { customerPathFor } from '../../parts/personPaths';
 import { useQuick } from '../../quick';
 import { orderRows } from './orderRows';
 
-/** The orders of "Cần bạn xử lý" drawn first; the rest come at the press of "more". */
+/** The orders of "Đang xử lý" drawn first; the rest come at the press of "more". */
 const YOURS_FIRST = 5;
 
 /** The orders of the last `ORDER_LIST_DAYS`, newest first, each with its number, day, customer, total, state
@@ -221,7 +221,7 @@ export function OrdersPage(page: PageProps) {
     setAllYours,
     quick,
   });
-  /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Cần bạn xử lý", which has no colour of its own) that keeps an order, or is the one chosen. A press toggles the status in the filter's own list, through the same `narrow`, so the chip and "Lọc" are one state; several may be on. */
+  /** The phone's status chips: "Tất cả" and a chip for each status the filter names (never "Đang xử lý", which has no colour of its own) that keeps an order, or is the one chosen. A press toggles the status in the filter's own list, through the same `narrow`, so the chip and "Lọc" are one state; several may be on. */
   const chips = orderStatusChoices(words.flow, statusWord, t, turns.mine)
     .filter(({ value }) => value !== ORDER_TURN)
     .map(({ value, label }) => ({

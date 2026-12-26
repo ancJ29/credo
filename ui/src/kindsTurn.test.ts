@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CopyData } from './copies';
 import { awaitsReader } from './presses';
 
-// Which orders of a kind of shop each department finds under "Cần bạn xử lý", and whose "đã sửa" mark it
+// Which orders of a kind of shop each department finds under "Đang xử lý", and whose "đã sửa" mark it
 // reads away. The tables were first written while the kinds said whose turn it is; the lists changed them
 // where the delivery is its driver's, and for the hardware shop's limited steps.
 

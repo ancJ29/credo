@@ -134,7 +134,7 @@ export function orderRows({
       badge: marked(order),
       urgent: orderIsUrgent(order),
     });
-    // "Đơn gấp · N" above every other group, counted with the rows shown; "Cần bạn xử lý" follows it.
+    // "Đơn gấp · N" above every other group, counted with the rows shown; "Đang xử lý" follows it.
     const shown = groupsShown(
       [
         ...(urgentRows.length > 0

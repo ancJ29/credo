@@ -89,7 +89,7 @@ export type OrderFilterContext = {
   flow: FlowConfig;
   wordOf: (status: string) => string;
   t: TFunction;
-  /** Whether the viewer has a department's turn ("Cần bạn xử lý"). */
+  /** Whether the viewer has a department's turn ("Đang xử lý"). */
   turns: boolean;
   /** Whether money is shown: the payment filter goes with the payment column. */
   payments: boolean;
@@ -101,7 +101,7 @@ export type OrderFilterContext = {
   driverName: (id: string) => string | undefined;
 };
 
-/** The status filter's choices: the order kind's statuses in path order (`wordOf` says each by its key), "Cần bạn xử lý" first where `turns` says the viewer has a department's turn. */
+/** The status filter's choices: the order kind's statuses in path order (`wordOf` says each by its key), "Đang xử lý" first where `turns` says the viewer has a department's turn. */
 export const orderStatusChoices = (
   flow: FlowConfig,
   wordOf: (status: string) => string,

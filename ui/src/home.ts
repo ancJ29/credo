@@ -58,7 +58,7 @@ export type OrderRow = { key: OrderRowKey; count: number; link: string; sum: num
 
 /**
  * The rows of "Đơn hàng" with something in them, from the orders read: each row's count is the orders the list's own judge
- * (`keepsOrder`) keeps with the row's criteria, so the number and the list it opens cannot disagree. "Cần bạn xử lý" is only
+ * (`keepsOrder`) keeps with the row's criteria, so the number and the list it opens cannot disagree. "Đang xử lý" is only
  * where `turns` says the viewer has a department's turn, and "Chưa thu tiền" only where `prices` says the viewer sees them;
  * its sum is the orders' `leftOf` added up.
  */
