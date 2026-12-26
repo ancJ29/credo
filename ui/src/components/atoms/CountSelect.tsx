@@ -37,6 +37,8 @@ export function CountSelect({
       data={data}
       clearable
       classNames={{ inputField: classes.field }}
+      // Its one line is centred in its height, as the selects' beside it.
+      styles={{ input: { alignContent: 'center' } }}
       style={{ minWidth: `calc(${longest}ch + 4rem)` }}
       comboboxProps={inPopover ? { withinPortal: false } : undefined}
       renderPill={({ option, value: chosen }) =>
