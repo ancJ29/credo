@@ -3,6 +3,7 @@ import { addDays, ATTEMPTS, customerIdOf, PAGE_BEHIND } from '@credo/shared';
 import { DEMO_CUSTOMERS, DEMO_DELIVERIES, DEMO_TODAY, demoId } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { daysRead, holdRequests } from '../../../tests/deliveries';
 import { docIn } from '../../../tests/lists';
@@ -49,6 +50,14 @@ const open = (extra: Record<string, unknown>, more?: (spied: Spied) => void) =>
       more?.(spied);
     },
   });
+function GoTo({ path }: { path: string }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(path)}>
+      go
+    </button>
+  );
+}
 const press = async (name: string) => await user.click(await screen.findByRole('button', { name }));
 /** An act of the page's “⋯” menu: the menu opened, the act pressed. */
 const fromMenu = async (name: string) => {
@@ -63,6 +72,32 @@ const saved = (v: string, extra: Record<string, unknown>): CustomerDoc => ({
 });
 
 describe('a phone and an address added from the delivery', () => {
+  it('a delivery’s page that finds no note says so while the customers are held, never the error page', async () => {
+    rights();
+    record.extra = {};
+    openApp(at(waiting), {
+      as: TUNG,
+      language: 'vi',
+      override: copyOf({}),
+      // a note of today's by its id that today's list does not hold (given to another driver)
+      beside: (
+        <GoTo
+          path={`/my-deliveries/D${DEMO_TODAY.replaceAll('-', '')}01ARZ3NDEKTSV4RRFFQ69G5FAV`}
+        />
+      ),
+    });
+    // The menu's act is drawn once the customers are read.
+    await press(words.orders.requestActs);
+    await within(await screen.findByRole('dialog')).findByRole('button', {
+      name: words.contact.addBoth,
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await press('go');
+    expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
+    expect(screen.queryByText(words.crash.text)).toBeNull();
+  });
+
   it('both missing: one act, two empty boxes and no other, saved to the customer alone, then the number is read with its call and the act reads Sửa', async () => {
     rights();
     record.extra = {};
