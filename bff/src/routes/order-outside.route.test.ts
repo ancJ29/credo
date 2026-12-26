@@ -183,6 +183,10 @@ describe('An order handed over outside', () => {
       [w.viewer, w.someone].flatMap((one) => [
         one.call.send('POST', url, body),
         one.call.send('POST', doneUrl, { version: confirmed.v }),
+        one.call.send('POST', orderRoutes.carrier(confirmed.record.id), {
+          version: confirmed.v,
+          outside: CARRIER,
+        }),
       ]),
     );
     const unknown = await w.office.call.send(
@@ -205,9 +209,65 @@ describe('An order handed over outside', () => {
 
     expect(unsigned.statusCode).toBe(401);
     expect(unsignedDone.statusCode).toBe(401);
-    expect(refused.map((reply) => reply.statusCode)).toEqual([403, 403, 403, 403]);
+    expect(refused.map((reply) => reply.statusCode)).toEqual(Array(6).fill(403));
     expect(unknown.statusCode).toBe(404);
     expect(bad.map((reply) => reply.statusCode)).toEqual(Array(7).fill(400));
     expect(await w.storedOrder(confirmed.record.id)).not.toHaveProperty('outside');
+  });
+});
+
+describe('The carrier and code of an order sent, put right', () => {
+  const mend = (
+    doc: { v: string; record: { id: string } },
+    outside: object,
+    call: Awaited<ReturnType<typeof outsideTenant>>['w']['office']['call'],
+  ) => call.send('POST', orderRoutes.carrier(doc.record.id), { version: doc.v, outside });
+
+  it('changes them while the order waits, adds a code sent with none, and writes one line each', async () => {
+    const logged: ActivityEntry[] = [];
+    const { w, alone, out } = await outsideTenant(logged);
+    const none = { how: 'carrier', carrier: 'Chành xe' } as const;
+    const sent = savedOrderSchema.parse((await out(await alone(), none)).json());
+
+    const reply = await mend(sent, { ...CARRIER, code: '  GHN-9 ' }, w.office.call);
+
+    expect(reply.statusCode).toBe(200);
+    const doc = savedOrderSchema.parse(reply.json());
+    expect(doc.record).toMatchObject({ state: 'confirmed', status: sent.record.status });
+    expect(doc.record.outside).toEqual({ ...CARRIER, code: 'GHN-9' });
+    expect(await w.storedOrder(sent.record.id)).toEqual(doc.record);
+    // pressed again before its answer, or with nothing changed: as it stands
+    for (const version of [sent, doc]) {
+      const again = await mend(version, doc.record.outside!, w.office.call);
+      expect(again.statusCode).toBe(200);
+      expect(savedOrderSchema.parse(again.json()).v).toBe(doc.v);
+    }
+    const entries = logged.filter(({ action }) => action === 'order.carrier');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      targetId: sent.record.id,
+      memo: { outcome: 'saved', before: { outside: none }, after: { outside: doc.record.outside } },
+    });
+  });
+
+  it('refuses a moved version, an order delivered or not sent with a carrier, and words out of bounds', async () => {
+    const { w, alone, out, done } = await outsideTenant();
+    const confirmed = await alone();
+    expect((await mend(confirmed, CARRIER, w.office.call)).statusCode).toBe(409);
+    const sent = savedOrderSchema.parse((await out(confirmed, CARRIER)).json());
+    const other = { how: 'carrier', carrier: 'Xe khác' } as const;
+
+    expect((await mend({ ...sent, v: confirmed.v }, other, w.office.call)).statusCode).toBe(409);
+    for (const bad of [
+      { how: 'counter' },
+      { how: 'carrier', carrier: '  ' },
+      { how: 'carrier', carrier: 'x'.repeat(81) },
+      { ...other, code: 'x'.repeat(61) },
+    ]) {
+      expect((await mend(sent, bad, w.office.call)).statusCode).toBe(400);
+    }
+    const delivered = savedOrderSchema.parse((await done(sent)).json());
+    expect((await mend(delivered, other, w.office.call)).statusCode).toBe(409);
+    expect((await w.storedOrder(confirmed.record.id))?.outside).toEqual(CARRIER);
   });
 });

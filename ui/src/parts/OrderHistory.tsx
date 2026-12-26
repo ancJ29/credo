@@ -37,6 +37,7 @@ const WORD = {
   'order.paymentCancel': 'history.by.orderPaymentCancel',
   'order.outside': 'history.by.orderOutside',
   'order.outside-done': 'history.by.orderOutsideDone',
+  'order.carrier': 'history.by.orderCarrier',
   'order.delivered': 'history.by.orderDelivered',
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
@@ -82,6 +83,22 @@ function useLines(page: PageProps) {
       to={phone ? undefined : personTo(act.toId)}
     />
   );
+  /** A carrier or tracking code put right: each that changed, from what to what. */
+  const put = ({ carrier, code }: NonNullable<OrderAct['mended']>) =>
+    [
+      carrier && t('history.order.carrierChanged', carrier),
+      code &&
+        t(
+          code.from === undefined
+            ? 'history.order.codeAdded'
+            : code.to === undefined
+              ? 'history.order.codeRemoved'
+              : 'history.order.codeChanged',
+          code,
+        ),
+    ]
+      .filter(Boolean)
+      .join('; ');
   /** A status's word: the company's, else the state's own. A status that is neither is a step the company has
    * since taken off, whose name the log does not hold: it is said in words, never by its key. */
   const said = (kind: 'order' | 'request', key: string) =>
@@ -145,7 +162,9 @@ function useLines(page: PageProps) {
                           ? t('history.order.outsideDone')
                           : act.action === 'order.delivered'
                             ? t('history.order.officeDelivered')
-                            : t(word);
+                            : act.mended !== undefined
+                              ? put(act.mended)
+                              : t(word);
       // a payment's line says how it was taken, and that a day's close recorded it
       const paid =
         act.action === 'order.payment'

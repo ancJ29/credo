@@ -110,6 +110,7 @@ export function OrderView({
   onTab,
   mayOpenRequest,
   onMoveDay,
+  onMend,
 }: {
   doc: OrderDoc;
   /** The request is a link only for whoever may open delivery requests; others read its number as words. */
@@ -123,6 +124,8 @@ export function OrderView({
   onTab: (tab: string) => void;
   /** The change of the delivery's day, a pencil beside it: given to whom may change it, while a delivery is live. */
   onMoveDay?: () => void;
+  /** The pencils beside the carrier and its tracking code: given to whom may put them right, while the order is sent. */
+  onMend?: (field: 'carrier' | 'code') => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -264,9 +267,30 @@ export function OrderView({
                   <Text>{t('orders.outsideCounter')}</Text>
                 ) : (
                   <>
-                    <DetailField label={t('orders.outsideCarrierName')} value={outside.carrier} />
-                    {outside.code !== undefined && (
-                      <DetailField label={t('orders.outsideCode')} value={outside.code} />
+                    <DetailField
+                      label={t('orders.outsideCarrierName')}
+                      value={outside.carrier}
+                      act={
+                        onMend && {
+                          words: t('orders.changeCarrier'),
+                          onPress: () => onMend('carrier'),
+                          pencil: true,
+                        }
+                      }
+                    />
+                    {/* a code not there yet is said to whoever may add it, and to nobody else */}
+                    {(outside.code !== undefined || onMend) && (
+                      <DetailField
+                        label={t('orders.outsideCode')}
+                        value={outside.code ?? t('orders.noCode')}
+                        act={
+                          onMend && {
+                            words: t('orders.changeCode'),
+                            onPress: () => onMend('code'),
+                            pencil: true,
+                          }
+                        }
+                      />
                     )}
                   </>
                 )}

@@ -8,17 +8,118 @@ import {
   type Outside,
   type SavedOrder,
 } from '@credo/shared';
-import { Radio, Stack, Text, TextInput } from '@mantine/core';
+import { Autocomplete, Radio, Stack, Text, TextInput } from '@mantine/core';
+import { IconCircleCheck } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
-import { usePressActs } from '../flow';
+import { ordersHeld } from '../copies';
+import { ICON_SIZES } from '../design-system/tokens';
+import { usePressActs, usePressColours } from '../flow';
 import type { PageProps } from '../page';
 import { usePresses } from '../presses';
 import { type Outcome, useSave } from '../useSave';
 import { StepSays } from './StepSays';
+
+/** The most carriers offered under the box at once. */
+const OFFERED = 5;
+
+/** The carrier's name as it is typed, offered from the names on the orders the page has read, the latest first. */
+function CarrierBox({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const carriers = ordersHeld(client).flatMap(({ record: { outside } }) =>
+    outside?.how === 'carrier' ? [outside.carrier] : [],
+  );
+  return (
+    <Autocomplete
+      label={t('orders.outsideCarrierName')}
+      required
+      maxLength={CARRIER_MAX}
+      data={[...new Set(carriers)]}
+      limit={OFFERED}
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+
+/** What is typed in the window that puts a carrier or a tracking code right. */
+type Mending = { field: 'carrier' | 'code'; value: string };
+
+/** The window of a pencil beside the carrier or the tracking code: the one box, "Hủy" and "Lưu". */
+function MendDialog({
+  outside,
+  mending,
+  busy,
+  outcome,
+  forbidden,
+  onType,
+  onSave,
+  onTheirs,
+  onClose,
+}: {
+  outside: Extract<Outside, { how: 'carrier' }>;
+  mending: Mending;
+  busy: boolean;
+  outcome: Outcome<OrderDoc>;
+  forbidden: string;
+  onType: (value: string) => void;
+  onSave: (next: Extract<Outside, { how: 'carrier' }>) => void;
+  onTheirs: (current: OrderDoc) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { field, value } = mending;
+  const typed = value.trim();
+  const carrier = field === 'carrier' ? typed : outside.carrier;
+  const code = field === 'code' ? typed : (outside.code ?? '');
+  // a code emptied is taken off; a carrier has to be named
+  const offered = carrier !== '' && typed !== (outside[field] ?? '');
+  return (
+    <Dialog
+      opened
+      sheet
+      quiet
+      onClose={onClose}
+      title={t(field === 'carrier' ? 'orders.changeCarrier' : 'orders.changeCode')}
+      acts={{
+        main: {
+          label: t('parts.save'),
+          // the box's Enter submits the window, whatever the press says
+          onClick: () => {
+            if (offered) {
+              onSave({ how: 'carrier', carrier, ...(code === '' ? {} : { code }) });
+            }
+          },
+          busy,
+          disabled: !offered,
+        },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
+      }}
+    >
+      {field === 'carrier' ? (
+        <CarrierBox value={value} onChange={onType} />
+      ) : (
+        <TextInput
+          label={t('orders.outsideCode')}
+          maxLength={CARRIER_CODE_MAX}
+          value={value}
+          onChange={(event) => onType(event.currentTarget.value)}
+        />
+      )}
+      <StepSays
+        save={{ outcome }}
+        failed={t('orders.mendFailed')}
+        forbidden={forbidden}
+        onTheirs={onTheirs}
+      />
+    </Dialog>
+  );
+}
 
 /** The window of "Giao ngoài": how the order leaves with no company delivery, none chosen first (the counter finishes the order with no way back, so a slip never finishes one); for a carrier its name and, if it has one, its code. */
 function OutsideDialog({
@@ -97,13 +198,7 @@ function OutsideDialog({
         {how === 'counter' && <Text>{t('orders.outsideCounterNote')}</Text>}
         {how === 'carrier' && (
           <>
-            <TextInput
-              label={t('orders.outsideCarrierName')}
-              required
-              maxLength={CARRIER_MAX}
-              value={carrier}
-              onChange={(event) => setCarrier(event.currentTarget.value)}
-            />
+            <CarrierBox value={carrier} onChange={setCarrier} />
             <TextInput
               label={t('orders.outsideCode')}
               maxLength={CARRIER_CODE_MAX}
@@ -124,8 +219,9 @@ function OutsideDialog({
 }
 
 /** What the order's page holds of "Giao ngoài": the row's two acts (`go` opens the window, on a confirmed order with no
- * delivery; `done` confirms an order sent with a carrier delivered), the window, and what the last press left (`says`, drawn
- * under the head) and whether one is under way. Each is for whoever may press the step it lands on (`usePresses`). */
+ * delivery; `done` asks, then marks an order delivered), the pencils' press on an order sent with a carrier (`mend`), the
+ * window, and what the last press left (`says`, drawn under the head) and whether one is under way. Each is for whoever may
+ * press the step it lands on (`usePresses`), a pencil for whoever may send with a carrier. */
 export function useOutside(
   page: PageProps,
   doc: OrderDoc | null,
@@ -136,8 +232,12 @@ export function useOutside(
   const presses = usePresses(page);
   const going = useSave<OrderDoc>(presses.page);
   const finishing = useSave<OrderDoc>(presses.page);
+  const mender = useSave<OrderDoc>(presses.page);
   const [asking, setAsking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [mending, setMending] = useState<Mending | null>(null);
   const actOf = usePressActs(page);
+  const colourOf = usePressColours(page);
   // neither way where the goods would leave over a step kept from this person
   const ways = {
     counter: presses.may({ press: 'outside', how: 'counter' }, doc?.record),
@@ -150,7 +250,17 @@ export function useOutside(
   // who the list of the note's "delivered" names marks a waiting note delivered, in its driver's place
   const byOffice =
     doc !== null && awaitsOffice(doc.record) && presses.may({ press: 'delivered' }) ? doc : null;
+  const mendable =
+    doc !== null &&
+    awaitsOutside(doc.record) &&
+    presses.may({ press: 'outside', how: 'carrier' }, doc.record)
+      ? doc
+      : null;
   const forbidden = t(presses.on ? 'orders.pressForbidden' : 'orders.outsideForbidden');
+  const closeMend = () => {
+    setMending(null);
+    mender.clear();
+  };
   const close = () => {
     setAsking(false);
     going.clear();
@@ -159,6 +269,23 @@ export function useOutside(
     setAsking(false);
     onDone(saved);
   };
+  const word = actOf('order', 'fulfil') ?? t('orders.outsideDone');
+  // what the press asked first does, and whom its question names: the carrier, or the driver reported for
+  const finish = awaiting
+    ? {
+        line: t('orders.doneByCarrier', {
+          carrier:
+            awaiting.record.outside?.how === 'carrier' ? awaiting.record.outside.carrier : '',
+        }),
+        run: () => page.api.outsideDelivered(awaiting.record.id, { version: awaiting.v }),
+      }
+    : byOffice
+      ? {
+          line: t('orders.doneByDriver', { name: byOffice.record.request?.driver.name }),
+          run: () => page.api.markDelivered(byOffice.record.id, { version: byOffice.v }),
+        }
+      : undefined;
+  const asked = finish && (awaiting ?? byOffice);
   return {
     busy: going.busy || finishing.busy,
     go: offered
@@ -170,47 +297,107 @@ export function useOutside(
           },
         }
       : undefined,
-    done: awaiting
+    done: finish
       ? {
-          word: actOf('order', 'fulfil') ?? t('orders.outsideDone'),
+          word,
           onPress: () => {
-            void finishing
-              .run(() => page.api.outsideDelivered(awaiting.record.id, { version: awaiting.v }))
-              .then((done) => done && onDone(done.doc));
+            finishing.clear();
+            setConfirming(true);
           },
         }
-      : byOffice
-        ? {
-            word: actOf('order', 'fulfil') ?? t('orders.outsideDone'),
-            onPress: () => {
-              void finishing
-                .run(() => page.api.markDelivered(byOffice.record.id, { version: byOffice.v }))
-                .then((done) => done && onDone(done.doc));
-            },
-          }
-        : undefined,
-    dialog:
-      asking && offered ? (
-        <OutsideDialog
-          doc={offered}
-          ways={ways}
-          forbidden={forbidden}
-          busy={going.busy}
-          outcome={going.outcome}
-          onSend={(outside) =>
-            void going
-              .run(() =>
-                page.api.sendOrderOutside(offered.record.id, { version: offered.v, outside }),
-              )
-              .then((done) => done && finishedAt(done.doc))
-          }
-          onTheirs={(current) => {
-            close();
-            onTheirs(current);
-          }}
-          onClose={close}
-        />
-      ) : null,
+      : undefined,
+    mend: mendable
+      ? (field: Mending['field']) => {
+          mender.clear();
+          const outside = mendable.record.outside;
+          setMending({
+            field,
+            value: outside?.how === 'carrier' ? (outside[field] ?? '') : '',
+          });
+        }
+      : undefined,
+    dialog: (
+      <>
+        {confirming && finish && asked && (
+          <Dialog
+            opened
+            sheet
+            onClose={() => setConfirming(false)}
+            title={`${word}?`}
+            subject={t('orders.sendSubject', {
+              number: asked.record.number,
+              name: asked.record.customer.name,
+            })}
+            confirm={{
+              tone: 'success',
+              icon: <IconCircleCheck size={ICON_SIZES.button} />,
+              lines: [finish.line, t('orders.doneForGood')],
+            }}
+            acts={{
+              main: {
+                label: word,
+                colour: colourOf('order', 'fulfil'),
+                busy: finishing.busy,
+                // the window closes on any answer: a refusal is said under the head
+                onClick: () =>
+                  void finishing.run(finish.run).then((done) => {
+                    setConfirming(false);
+                    if (done) onDone(done.doc);
+                  }),
+              },
+              others: [{ label: t('parts.cancel'), onClick: () => setConfirming(false) }],
+            }}
+          />
+        )}
+        {mending && mendable?.record.outside?.how === 'carrier' && (
+          <MendDialog
+            outside={mendable.record.outside}
+            mending={mending}
+            busy={mender.busy}
+            outcome={mender.outcome}
+            forbidden={forbidden}
+            onType={(value) => setMending({ ...mending, value })}
+            onSave={(outside) =>
+              void mender
+                .run(() =>
+                  page.api.mendCarrier(mendable.record.id, { version: mendable.v, outside }),
+                )
+                .then((done) => {
+                  if (!done) return;
+                  setMending(null);
+                  onDone(done.doc);
+                })
+            }
+            onTheirs={(current) => {
+              closeMend();
+              onTheirs(current);
+            }}
+            onClose={closeMend}
+          />
+        )}
+        {asking && offered && (
+          <OutsideDialog
+            doc={offered}
+            ways={ways}
+            forbidden={forbidden}
+            busy={going.busy}
+            outcome={going.outcome}
+            onSend={(outside) =>
+              void going
+                .run(() =>
+                  page.api.sendOrderOutside(offered.record.id, { version: offered.v, outside }),
+                )
+                .then((done) => done && finishedAt(done.doc))
+            }
+            onTheirs={(current) => {
+              close();
+              onTheirs(current);
+            }}
+            onClose={close}
+          />
+        )}
+      </>
+    ),
     says: (
       <>
         <StepSays

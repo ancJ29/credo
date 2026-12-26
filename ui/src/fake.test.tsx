@@ -916,6 +916,7 @@ describe('the fake Api', () => {
         'recordPayment',
         'cancelPayment',
         'sendOrderOutside',
+        'mendCarrier',
         'outsideDelivered',
         'markDelivered',
         'moveOrderStatus',
@@ -5320,6 +5321,11 @@ describe('the fake Api’s orders and delivery requests', () => {
       },
       sendOrderOutside: (api) =>
         api.sendOrderOutside(order.id, { version: OLD, outside: { how: 'counter' } }),
+      mendCarrier: (api) =>
+        api.mendCarrier(order.id, {
+          version: OLD,
+          outside: { how: 'carrier', carrier: 'GHN' },
+        }),
       outsideDelivered: (api) => api.outsideDelivered(order.id, { version: OLD }),
       markDelivered: async (api) => {
         // the company names who may report one (the owner alone), so the press is read as any other
@@ -5354,6 +5360,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       'recordPayment',
       'cancelPayment',
       'sendOrderOutside',
+      'mendCarrier',
       'outsideDelivered',
       'markDelivered',
       'cancelDelivery',
@@ -8756,6 +8763,33 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     } finally {
       held.client = 'fake.session';
     }
+  });
+
+  it('puts the carrier and code of an order sent right over the version read, with a line saying from what to what', async () => {
+    const api = fake('', held);
+    const draft = await draftOf(api);
+    const confirmed = await api.confirmOrder(draft.record.id, { version: draft.v });
+    if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+    const id = draft.record.id;
+    const first = { how: 'carrier', carrier: 'Giao Hàng Nhanh', code: 'GHN-1' } as const;
+    const right = { how: 'carrier', carrier: 'Chành xe' } as const;
+    const mend = (version: string) => api.mendCarrier(id, { version, outside: right });
+    // not sent yet: a conflict
+    expect(await mend(confirmed.doc.v)).toMatchObject({ kind: 'conflict' });
+    const sent = await api.sendOrderOutside(id, { version: confirmed.doc.v, outside: first });
+    if (sent.kind !== 'done') throw new Error('the order was sent');
+    expect(await mend(confirmed.doc.v)).toMatchObject({ kind: 'conflict' });
+    const mended = await mend(sent.doc.v);
+    if (mended.kind !== 'done') throw new Error('the carrier was changed');
+    expect(mended.doc.record.outside).toEqual(right);
+    // pressed again over the old version: as it stands, with no second line
+    expect(await mend(sent.doc.v)).toMatchObject({ kind: 'done', doc: { v: mended.doc.v } });
+    const lines = (await api.orderHistory(id)).lines.filter(
+      (line) => line.action === 'order.carrier',
+    );
+    expect(lines.map((line) => line.mended)).toEqual([
+      { carrier: { from: first.carrier, to: right.carrier }, code: { from: first.code } },
+    ]);
   });
 
   it('An order’s waiting note is marked delivered by the office over the order’s version only where a list names who may: the note carries who marked it, the order follows; with none, the owner’s press too, a press again, a version that moved, an order with no note, a draft, a driver and a request that is none are answered as the BFF does', async () => {

@@ -86,6 +86,11 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
     right: 'orders.canEdit',
     sees: 'orders.canView',
   },
+  mendCarrier: {
+    routes: ['POST /orders/:id/carrier'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
   outsideDelivered: {
     routes: ['POST /orders/:id/outside-done'],
     right: 'orders.canEdit',

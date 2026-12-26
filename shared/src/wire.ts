@@ -112,6 +112,8 @@ export const orderRoutes = {
   urgent: (id: string) => `${ROUTES.orders}/${id}/urgent`,
   /** The order left with no company delivery: at the counter or with an outside carrier. */
   outside: (id: string) => `${ROUTES.orders}/${id}/outside`,
+  /** The carrier's name and tracking code of an order sent and not delivered, put right. */
+  carrier: (id: string) => `${ROUTES.orders}/${id}/carrier`,
   /** An order sent with a carrier marked delivered. */
   outsideDone: (id: string) => `${ROUTES.orders}/${id}/outside-done`,
   /** A waiting delivery note marked delivered by the office, in its driver's place. */
