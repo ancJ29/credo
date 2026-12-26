@@ -438,7 +438,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             {mayMoveDay && dayMove.window}
             {ownWindow.window}
             {drafting && (!phone || editing) ? (
-              <RecordSections editing nothing={t('person.nothingYet')}>
+              <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
                 <Editor
                   key={`${doc.record.id}:${record.formKey}`}
                   page={page}

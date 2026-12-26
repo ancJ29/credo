@@ -565,10 +565,28 @@ function FormFields({
         icon={<IconPackage size={ICON_SIZES.inline} />}
         title={t('orders.lines')}
         line={linesLine(t, priced.length, prices && total !== undefined ? money(total) : null)}
+        failed={badQuantity || badProduct}
       >
         {linesPart}
       </SectionCard>
-      {phone ? (
+      {phone && existing ? (
+        // A draft's edit on a phone keeps its sections folded, a refused one opening.
+        <>
+          {fields.length > 0 && (
+            <SectionCard
+              fold="own"
+              title={t('own.title')}
+              line={fields.map((field) => field.label[language]).join(', ')}
+              failed={own.refused.length > 0 || own.tooLong}
+            >
+              <RecordOwn own={own} bare />
+            </SectionCard>
+          )}
+          <SectionCard fold="note" title={t('orders.note')} line={note}>
+            {noteBox}
+          </SectionCard>
+        </>
+      ) : phone ? (
         <>
           {fields.length > 0 && <RecordOwn own={own} />}
           <Fold title={t('orders.note')} titleProps={TYPE.rowTitle} startOpen={note !== ''} ruled>
