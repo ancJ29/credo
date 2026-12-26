@@ -1965,6 +1965,7 @@ describe('Gallery', () => {
       'PageShell.tsx',
       'PictureField.tsx',
       'ProductStock.tsx',
+      'RecordOwn.tsx',
       'StepPeople.tsx',
       'StepSheet.tsx',
       'StockChoices.tsx',
