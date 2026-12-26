@@ -141,7 +141,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   }
 
   const today = page.today();
-  const reasons = deliveryReasons(t);
+  const reasons = deliveryReasons(t, page.failReasons);
   const dayWords = (day: string) => {
     const date = shortDay(day);
     return day === today
