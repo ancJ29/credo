@@ -83,6 +83,8 @@ export function FirstSetupForm({
   const root = useRef<HTMLDivElement>(null);
   /** The row added last, whose name box takes the focus once it is drawn. */
   const focusKey = useRef<string | null>(null);
+  /** Set by "Đổi": the boxes it opens take the focus and are brought over the foot once they are drawn. */
+  const showCode = useRef(false);
   const [typedDigits, setTypedDigits] = useState<string | null>(null);
   const [open, setOpen] = useState(draft.letters !== was.prefix || draft.digits !== was.digits);
   const read = check(draft, was, owner.code, held);
@@ -94,6 +96,14 @@ export function FirstSetupForm({
     if (focusKey.current === null) return;
     root.current?.querySelector<HTMLElement>(`[data-key="${focusKey.current}"]`)?.focus();
     focusKey.current = null;
+  });
+  useEffect(() => {
+    if (!showCode.current) return;
+    showCode.current = false;
+    const box = root.current?.querySelector<HTMLElement>('[data-code="letters"]');
+    box?.focus({ preventScroll: true });
+    // in the middle of the screen, clear of the foot
+    box?.scrollIntoView?.({ block: 'center' });
   });
 
   const focus = (selector: string) => root.current?.querySelector<HTMLElement>(selector)?.focus();
@@ -281,7 +291,14 @@ export function FirstSetupForm({
     <Group justify="space-between" wrap="nowrap">
       <Text>{t('firstSetup.codeLine', { code: read.line ?? owner.code })}</Text>
       {!open && (
-        <ActionButton meaning="quiet" disabled={locked} onClick={() => setOpen(true)}>
+        <ActionButton
+          meaning="quiet"
+          disabled={locked}
+          onClick={() => {
+            showCode.current = true;
+            setOpen(true);
+          }}
+        >
           {t('firstSetup.change')}
         </ActionButton>
       )}
