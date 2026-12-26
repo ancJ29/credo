@@ -373,7 +373,7 @@ ticks them all, a dot marks a level that differs from the one above it.
   stands where "Sửa" was. Editing keeps what was typed across a change of width (rule 8).
 - **A value changed by itself** (the day of a delivery note, on the note and on its order; a person's login email) **is read with a
   pencil right beside it, drawn only for whoever may change it; the press opens a small window with the one box, "Hủy" and "Lưu"; a
-  form never stands open on a page that is being read; the act is not in "⋯" or the page\'s head too** (the human, 2026-12-26). The pencil is named
+  form never stands open on a page that is being read; the act is not in the page's "⋯" or its head too** (the human, 2026-12-26); a list row's "⋯" may offer it, since the row draws no pencil. The pencil is named
   by the act's words ("Đổi ngày giao"). "Lưu" waits until the box holds another value the server can take; a refusal is said inside
   the window, which keeps what was chosen, and "Hủy" drops both. A save closes the window and the page says what changed. Parts:
   `DetailField`'s `act` as a pencil (`ui/src/components/molecules/DetailField.tsx`), the day's window
