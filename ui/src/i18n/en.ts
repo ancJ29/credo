@@ -472,6 +472,7 @@ export const en = {
     colState: 'Status',
     colPasskeys: 'Passkeys',
     colSignedIn: 'Last active',
+    notSignedIn: 'Never signed in',
     you: 'You',
     addedLine: 'Added by {{by}} · {{day}}',
     addedOn: 'Added {{day}}',

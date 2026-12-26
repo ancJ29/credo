@@ -73,12 +73,14 @@ export function OwnPasswordPage(props: Props) {
               <Stack gap="sm">
                 <PasswordBox
                   label={t('ownPassword.current')}
+                  required
                   autoComplete="current-password"
                   value={typed.current}
                   onChange={(event) => setTyped({ ...typed, current: event.currentTarget.value })}
                 />
                 <PasswordBox
                   label={t('ownPassword.new')}
+                  required
                   description={t('person.passwordHint')}
                   autoComplete="new-password"
                   value={typed.next}
@@ -86,6 +88,7 @@ export function OwnPasswordPage(props: Props) {
                 />
                 <PasswordBox
                   label={t('ownPassword.again')}
+                  required
                   autoComplete="new-password"
                   value={typed.again}
                   onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}

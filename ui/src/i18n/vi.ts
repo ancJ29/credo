@@ -471,6 +471,7 @@ export const vi: Dictionary = {
     colState: 'Trạng thái',
     colPasskeys: 'Khóa truy cập',
     colSignedIn: 'Gần nhất',
+    notSignedIn: 'Chưa đăng nhập',
     you: 'Bạn',
     addedLine: 'Thêm bởi {{by}} · {{day}}',
     addedOn: 'Thêm ngày {{day}}',

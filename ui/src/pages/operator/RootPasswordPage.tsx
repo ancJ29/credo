@@ -117,6 +117,7 @@ function RootPasswordForm({
               />
               <PasswordBox
                 label={t('person.passwordNew')}
+                required
                 description={t('person.passwordHint')}
                 autoComplete="new-password"
                 value={typed.first}
@@ -124,6 +125,7 @@ function RootPasswordForm({
               />
               <PasswordBox
                 label={t('person.passwordAgain')}
+                required
                 autoComplete="new-password"
                 value={typed.again}
                 onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}

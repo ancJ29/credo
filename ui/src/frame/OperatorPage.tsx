@@ -1,4 +1,5 @@
 import { type Language, LANGUAGES } from '@credo/shared';
+import { IconFingerprint } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CREDO_BRAND, CREDO_DRAWN } from '../brand';
@@ -45,7 +46,7 @@ export function OperatorPage({
       onLanguage={onLanguage}
       onSignOut={onSignOut}
       menuLinks={[
-        { to: '/operator/passkeys', label: t('passkey.menu') },
+        { to: '/operator/passkeys', label: t('passkey.menu'), icon: IconFingerprint },
         ...outsideLinks(outside, { walks: t('operator.walksLink'), docs: t('operator.docsLink') }),
       ]}
       build={build}

@@ -1,4 +1,5 @@
 import type { Language, OperatorItem } from '@credo/shared';
+import { Placeholder } from '../../components/atoms/Placeholder';
 import { useState } from 'react';
 import { IconFingerprint, IconLink, IconTrash } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -68,7 +69,16 @@ export function OperatorsPage({
       ]
         .map(whole)
         .join('\u00a0· '),
-      cells: [String(one.passkeys), signedIn],
+      cells: [
+        String(one.passkeys),
+        one.signedInAt === null ? (
+          <Placeholder key="signedIn" inline>
+            {t('team.notSignedIn')}
+          </Placeholder>
+        ) : (
+          signedIn
+        ),
+      ],
       status: one.state === 'invited' ? <Tag meaning="info">{t('team.invited')}</Tag> : undefined,
       quick: invitedLink,
       menu: one.you
