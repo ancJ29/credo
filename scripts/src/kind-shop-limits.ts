@@ -5,7 +5,6 @@ import {
   ADDRESS_MAX,
   type ActivityClient,
   CANCEL_REASON_MAX,
-  configDocSchema,
   copyRoute,
   type CStorageClient,
   DEFAULT_LINE,
@@ -91,7 +90,6 @@ export async function makeLimits({
     const root = await signIn(ROOT_NAME, password);
     const copy = async <T>(name: 'staff' | 'customers' | 'products' | 'list-fields') =>
       (await call<{ data: T }>('GET', copyRoute(name), root)).data;
-    const { config } = configDocSchema.parse(await call('GET', ROUTES.config, root));
 
     const { record: held } = (await copy<StoredCustomers>('customers')).records[0] ?? {
       record: { extra: {} },
@@ -103,7 +101,7 @@ export async function makeLimits({
 
     const products = (await copy<StoredProducts>('products')).records.map(({ record }) => record);
     // a priced one where there is one: a company that requires prices takes no line without
-    const like = products.find((one) => one.price !== undefined) ?? products[0]!;
+    const like = products.find((one) => one.price !== undefined) ?? products[0];
     const lines = products.slice(0, LINES_MAX).map((one) => one.id);
     for (let at = lines.length; at < LINES_MAX; at += 1) {
       const { record } = await call<SavedProduct>('POST', ROUTES.products, root, {
@@ -193,7 +191,7 @@ export async function makeLimits({
       const kept: string[] = [];
       for (let at = 0; at < PROOF_MAX; at += 1) {
         kept.push(
-          await sendPicture(photos, images[at % images.length]!, Date.now(), async (body) => {
+          await sendPicture(photos, images[at % images.length], Date.now(), async (body) => {
             const url = deliveryRoutes.photoAddress(note.id);
             return (await call<PhotoAddressReply>('POST', url, driving, body)).url;
           }),

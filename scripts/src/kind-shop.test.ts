@@ -82,7 +82,7 @@ const asRoot = async (code: string, password: string) => {
 async function withKind<T>(kind: DemoKind, run: () => Promise<T>) {
   const at = DEMO_KINDS.findIndex(({ key }) => key === kind.key);
   const kinds = DEMO_KINDS as DemoKind[];
-  const was = kinds[at]!;
+  const was = kinds[at];
   kinds[at] = kind;
   try {
     return await run();
@@ -126,7 +126,7 @@ describe('the shop of a kind, for a command of the stack', () => {
     expect(Object.keys(shop.limits)).toEqual(['customer', 'orders', 'deliveries']);
     expect(Object.keys(shop.empty)).toEqual(['code', 'rootName', 'rootPassword']);
     expect(shop.people).toHaveLength(KIND.staff.people.length);
-    expect(Object.keys(shop.people[0]!)).toEqual([
+    expect(Object.keys(shop.people[0])).toEqual([
       'code',
       'name',
       'password',
@@ -147,21 +147,21 @@ describe('the shop of a kind, for a command of the stack', () => {
       ({ record }) => record,
     );
     const [delivered, stopped] = shop.limits.orders.map((id) => orders.find((o) => o.id === id)!);
-    expect(delivered!.lines).toHaveLength(LINES_MAX);
-    expect(delivered!.note).toHaveLength(NOTE_MAX);
-    expect(delivered!.state).toBe('fulfilled');
-    expect(stopped!.state).toBe('cancelled');
-    expect(stopped!.cancelReason).toHaveLength(CANCEL_REASON_MAX);
+    expect(delivered.lines).toHaveLength(LINES_MAX);
+    expect(delivered.note).toHaveLength(NOTE_MAX);
+    expect(delivered.state).toBe('fulfilled');
+    expect(stopped.state).toBe('cancelled');
+    expect(stopped.cancelReason).toHaveLength(CANCEL_REASON_MAX);
 
     const notes = (
       await read<Records<Held>>(copyRoute(`deliveries/${today}` as 'staff'))
     ).records.map(({ record }) => record);
     const [done, failed] = shop.limits.deliveries.map((id) => notes.find((n) => n.id === id)!);
-    expect(done!.state).toBe('delivered');
-    expect(done!.driverNote).toHaveLength(NOTE_MAX);
-    expect(failed!.state).toBe('cancelled');
-    expect(failed!.cancelReason).toHaveLength(CANCEL_REASON_MAX);
-    const { photos } = await read.of<{ photos: unknown[] }>(deliveryRoutes.photo(done!.id));
+    expect(done.state).toBe('delivered');
+    expect(done.driverNote).toHaveLength(NOTE_MAX);
+    expect(failed.state).toBe('cancelled');
+    expect(failed.cancelReason).toHaveLength(CANCEL_REASON_MAX);
+    const { photos } = await read.of<{ photos: unknown[] }>(deliveryRoutes.photo(done.id));
     expect(photos).toHaveLength(PROOF_MAX);
 
     // the empty one holds the kind's settings, no record, and its first setup open
@@ -195,7 +195,7 @@ describe('the shop of a kind, for a command of the stack', () => {
       permissions: { 'deliveries.canDeliver': true },
       extra: {},
     });
-    kind.staff.people[0]!.department = null;
+    kind.staff.people[0].department = null;
     kind.flow = null;
 
     const shop = await withKind(kind, () => makeKindShop(stack, kind));

@@ -68,8 +68,8 @@ describe('pnpm stack under DEMO_FILL=kind:<key>', () => {
     expect(await run(writing(file), 'kind:sportswear')).toBe(0);
 
     expect(await readFile(file, 'utf8')).toBe(JSON.stringify(SHOP));
-    expect(vi.mocked(makeKindShop).mock.calls[0]![1].key).toBe('sportswear');
-    expect(vi.mocked(withStack).mock.calls[0]![2]).toMatchObject({ demoFill: false });
+    expect(vi.mocked(makeKindShop).mock.calls[0][1].key).toBe('sportswear');
+    expect(vi.mocked(withStack).mock.calls[0][2]).toMatchObject({ demoFill: false });
     expect(printed.join('\n')).not.toContain('password');
   });
 
@@ -80,7 +80,7 @@ describe('pnpm stack under DEMO_FILL=kind:<key>', () => {
 
     expect(await readFile(file, 'utf8')).toBe('none');
     expect(makeKindShop).not.toHaveBeenCalled();
-    expect(vi.mocked(withStack).mock.calls[0]![2]).toMatchObject({ demoFill: true });
+    expect(vi.mocked(withStack).mock.calls[0][2]).toMatchObject({ demoFill: true });
   });
 
   it('ends with 1 and the reason where the making fails, the command not started', async () => {
