@@ -386,6 +386,17 @@ describe('a line of a person’s history', () => {
     expect(personLineOf(entry('employee.passkeyRename', { by: 'Lan' }), viewer)).toBeNull();
   });
 
+  it('gives the id of the person who did the act, and none for the owner with no person or an operator', () => {
+    const made = entry('employee.code', { by: 'Lan', before: null, after: null });
+    expect(personLineOf({ ...made, actorId: 'employee.p1' }, viewer)).toMatchObject({
+      by: 'Lan',
+      byId: 'p1',
+    });
+    for (const actorId of ['root', 'operator.o1', 'employee.']) {
+      expect(personLineOf({ ...made, actorId }, viewer)).not.toHaveProperty('byId');
+    }
+  });
+
   it('names no act on an item the company switched off, and the QR and passkey acts to the root alone', () => {
     const act = (name: string, who: { setup: StaffSetup; root: boolean; sees: boolean }) =>
       personLineOf(entry(name, { by: 'Lan', before: null, after: null }), who);

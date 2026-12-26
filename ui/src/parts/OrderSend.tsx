@@ -4,6 +4,7 @@ import {
   customerIdOf,
   customerPlaces,
   ADDRESS_MAX,
+  NOTE_MAX,
   type OrderCustomer,
   type OrderLine,
   samePlace,
@@ -11,7 +12,7 @@ import {
   SEND_BEHIND_DAYS,
   sendableOn,
 } from '@credo/shared';
-import { Box, Group, Input, Radio, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Group, Input, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconCalendar, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,6 +57,8 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
   const [placeKey, setPlaceKey] = useState('');
   const [placeText, setPlaceText] = useState('');
   const [placeMap, setPlaceMap] = useState('');
+  /** The memo for the delivery's driver, as typed. */
+  const [driverNote, setDriverNote] = useState('');
   /** The window open now (its number), none once it is closed: an add's answer that comes after its window closed only fills the list. */
   const openWindow = useRef<number | null>(null);
   const windows = useRef(0);
@@ -84,6 +87,8 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
     onPlaceKey: setPlaceKey,
     onPlaceText: setPlaceText,
     onPlaceMap: setPlaceMap,
+    driverNote,
+    onDriverNote: setDriverNote,
     adding,
     /** Opens the window that adds a person, over the order, its name box starting with `typed`. */
     openAdding: (typed: string) => {
@@ -114,6 +119,7 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
       setPlaceKey('');
       setPlaceText('');
       setPlaceMap('');
+      setDriverNote('');
     },
   };
 }
@@ -215,6 +221,10 @@ export function useSendBoxes(
             onMap: choice.onPlaceMap,
           },
     place,
+    driverNote: choice.driverNote,
+    onDriverNote: choice.onDriverNote,
+    /** The memo as the send says it: trimmed, none where nothing is written. */
+    memo: choice.driverNote.trim() || undefined,
     driverId,
     held: untouched && only !== null,
     day,
@@ -365,6 +375,8 @@ export function SendForm({
   give,
   places,
   onQuantity,
+  driverNote = '',
+  onDriverNote,
   onDriver,
   onDay,
 }: {
@@ -396,6 +408,9 @@ export function SendForm({
     onText: (text: string) => void;
     onMap: (url: string) => void;
   };
+  /** The memo for the delivery's driver as typed: its box ends the form. None: no box, as before. */
+  driverNote?: string;
+  onDriverNote?: (text: string) => void;
   onDriver: (id: string) => void;
   onDay: (day: string) => void;
 }) {
@@ -525,6 +540,16 @@ export function SendForm({
             </Stack>
           ))}
         </Stack>
+      )}
+      {onDriverNote && (
+        <Textarea
+          label={t('orders.driverNote')}
+          rows={2}
+          w="100%"
+          maxLength={NOTE_MAX}
+          value={driverNote}
+          onChange={(event) => onDriverNote(event.currentTarget.value)}
+        />
       )}
       {hint !== undefined && <Text {...TYPE.caption}>{hint}</Text>}
     </Stack>

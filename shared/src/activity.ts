@@ -53,6 +53,7 @@ export const ACTIONS = {
   'delivery.deliver': 'delivery done',
   'delivery.cancel': 'delivery cancelled',
   'delivery.day': 'delivery day changed',
+  'delivery.driverNote': 'delivery’s note for the driver changed',
   'delivery.seen': 'delivery correction read',
   'delivery.status': 'delivery moved to another status',
   'delivery.photo': 'delivery photo asked for',
@@ -348,6 +349,13 @@ export function entryLine(entry: ReadEntry): string {
  * the BFF that logs it, the fake that enters it and the read of what the person did. */
 export const personActorId = (id: string) => `employee.${id}`;
 
+/** The person an actor id names, for a history line's link to their page: none for the account's owner with no
+ * person (`root`) or an operator. */
+export const personIdOf = (actorId: string) => {
+  const of = personActorId('');
+  return actorId.startsWith(of) ? actorId.slice(of.length) || undefined : undefined;
+};
+
 /** The most lines a person's history shows at once; "more" asks for as many again. */
 export const HISTORY_PAGE = 20;
 
@@ -401,6 +409,8 @@ export const personLineSchema = z.strictObject({
   id: z.string(),
   action: personActionSchema,
   by: z.string(),
+  /** The id of the person `by` names; none where no person did it, or a back end that does not say. */
+  byId: z.string().optional(),
   at: z.string(),
   changed: z.array(changedSchema).optional(),
 });
@@ -495,7 +505,14 @@ export function personLineOf(
   const memo = printedMemoSchema.safeParse(entry.memo);
   if (!action.success || !memo.success || memo.data.outcome === 'refused') return null;
   if (!shown(action.data, viewer)) return null;
-  const line = { id: entry.id, action: action.data, by: memo.data.by, at: entry.createdAt };
+  const byId = personIdOf(entry.actorId);
+  const line = {
+    id: entry.id,
+    action: action.data,
+    by: memo.data.by,
+    ...(byId === undefined ? {} : { byId }),
+    at: entry.createdAt,
+  };
   if (action.data !== 'employee.save') return line;
   const changed = changedNames(memo.data.before, memo.data.after, viewer);
   return changed.length === 0 ? line : { ...line, changed };
@@ -557,6 +574,7 @@ export const OWN_ACTIONS = [
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',
+  'delivery.driverNote',
   'delivery.seen',
   'delivery.status',
   'delivery.photo',

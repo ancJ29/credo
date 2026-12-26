@@ -5046,7 +5046,7 @@ export const GUIDELINE: {
         {
           prop: 'lines',
           is: 'content',
-          line: 'The grey lines under the name: where and how to reach them.',
+          line: 'The lines under the name, in plain text: where and how to reach them.',
         },
         { prop: 'acts', is: 'content', line: 'The acts under the words.' },
       ],

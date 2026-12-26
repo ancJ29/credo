@@ -22,6 +22,7 @@ import { DICTIONARIES } from '../../i18n';
 const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const NOTE = 'Gọi trước khi giao';
+const MEMO = 'Đi lối cổng sau';
 const LAN = 'EMP-0001';
 const TUNG = 'EMP-0005';
 const waiting = DEMO_DELIVERIES.find(
@@ -32,7 +33,7 @@ const noted = (
   spied: Parameters<typeof changeRequests>[0],
   original: Parameters<typeof changeRequests>[1],
 ) => {
-  changeRequests(spied, original, (one) => ({ ...one, note: NOTE }));
+  changeRequests(spied, original, (one) => ({ ...one, note: NOTE, driverNote: MEMO }));
   changeOrders(spied, original, (doc) => ({ ...doc, record: { ...doc.record, note: NOTE } }));
 };
 
@@ -51,9 +52,19 @@ describe('the note of an order is read where the order and its delivery are', ()
         language: 'vi',
         override: noted,
       });
-      // the page of one delivery heads the note as the office's
-      expect(await screen.findByText(words.myDeliveries.officeNote)).toBeTruthy();
-      expect(await screen.findByText(NOTE)).toBeTruthy();
+      // the memo for the driver stands before the goods, the order's note after them, each under its own name
+      const goods = await screen.findByRole('heading', { name: words.myDeliveries.goods });
+      const before = Node.DOCUMENT_POSITION_PRECEDING;
+      const after = Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(
+        goods.compareDocumentPosition(screen.getByText(words.orders.driverNote)) & before,
+      ).toBe(before);
+      expect(goods.compareDocumentPosition(screen.getByText(MEMO)) & before).toBe(before);
+      expect(goods.compareDocumentPosition(screen.getByText(words.orders.note)) & after).toBe(
+        after,
+      );
+      expect(goods.compareDocumentPosition(screen.getByText(NOTE)) & after).toBe(after);
+      expect(screen.queryByRole('button', { name: words.orders.editDriverNote })).toBeNull();
       page.unmount();
     }
   });
@@ -65,9 +76,14 @@ describe('the note of an order is read where the order and its delivery are', ()
       language: 'vi',
       override: noted,
     });
-    // the delivery's own page holds the note in its information tab, headed "for the driver"
-    expect(await screen.findByText(words.orders.noteForDriver)).toBeTruthy();
-    expect(await screen.findByText(NOTE)).toBeTruthy();
+    // the delivery's own page holds both in its information tab: the memo, then the order's note under its own name
+    const memo = await screen.findByText(MEMO);
+    expect(screen.getByText(words.orders.driverNote)).toBeTruthy();
+    expect(screen.getByText(words.orders.note)).toBeTruthy();
+    expect(
+      memo.compareDocumentPosition(screen.getByText(NOTE)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('button', { name: words.orders.editDriverNote })).toBeTruthy();
     request.unmount();
 
     // the order's page holds it as a section of its information, wide and on a phone
@@ -89,6 +105,8 @@ describe('the note of an order is read where the order and its delivery are', ()
     await user.click(await screen.findByRole('link', { name: waiting.number }));
     const sheet = within(await screen.findByRole('dialog'));
     expect(sheet.getByText(NOTE)).toBeTruthy();
+    expect(sheet.getByText(words.orders.driverNote)).toBeTruthy();
+    expect(sheet.getByText(MEMO)).toBeTruthy();
     deliveries.unmount();
 
     openApp('/orders', { as: LAN, language: 'vi', override: noted });

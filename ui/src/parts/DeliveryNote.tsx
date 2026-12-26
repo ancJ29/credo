@@ -278,12 +278,13 @@ function CancelledBox({
   );
 }
 
-/** The "Thông tin" tab: the day (with its change's pencil) and the driver side by side, the customer's card, the note for the driver and the money to collect. */
+/** The "Thông tin" tab: the day (with its change's pencil) and the driver side by side, the customer's card, the memo for the driver, the order's note and the money to collect. */
 export function NoteInfo({
   day,
   onMoveDay,
   driver,
   customer,
+  driverNote,
   note,
   total,
   collects,
@@ -295,6 +296,9 @@ export function NoteInfo({
   driver: { name: string; to?: string | undefined };
   /** The customer's card, with what the page puts under it. */
   customer: ReactNode;
+  /** The delivery's memo for its driver, as the page draws it (`useDriverNote`'s `field`). */
+  driverNote?: ReactNode;
+  /** The order's note: said only where there is one. */
   note: string | undefined;
   /** What there is to collect (`toCollectOf`): none where a line holds no price, and then there is nothing to say. */
   total: number | undefined;
@@ -316,7 +320,8 @@ export function NoteInfo({
         />
       </div>
       {customer}
-      {note !== undefined && <DetailField label={t('orders.noteForDriver')} value={note} />}
+      {driverNote}
+      {note !== undefined && <DetailField label={t('orders.note')} value={note} />}
       {collects && total !== undefined && (
         <Group justify="space-between" wrap="nowrap" align="baseline">
           <Text {...TYPE.caption}>{t('orders.collectTotal')}</Text>

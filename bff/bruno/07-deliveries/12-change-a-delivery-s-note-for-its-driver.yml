@@ -1,0 +1,29 @@
+info:
+  name: Change a delivery's note for its driver
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/driver-note"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "driverNote": "Call before you come" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The note a waiting delivery holds for its driver, apart from the order's note; `""` takes it off. Send "A made-day's copy" first: it keeps the delivery and its version. A delivery that no longer waits, or a version that moved, is a 409 holding it as it is now.

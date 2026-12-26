@@ -462,6 +462,7 @@ export function registerOrderRoutes(
           ...(order.total === undefined ? {} : { total: totalOf(given)! }),
           madeAt: now(),
           ...(order.note === undefined ? {} : { note: order.note }),
+          ...(body.driverNote === undefined ? {} : { driverNote: body.driverNote }),
           extra: {},
         };
         const made = withToCollect(whole, (whole.total ?? 0) - free);

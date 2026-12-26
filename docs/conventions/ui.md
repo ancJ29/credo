@@ -339,8 +339,11 @@ From the top:
 2026-12-26) is a delivery slip: what it is and where it stands on top, where it goes in the middle, what it carries behind the
 second tab. The head holds the number, "⋯", the badge with its marks, the delivered time and "Từ đơn"; never the day or the
 driver. "Thông tin" holds, in this order, the day (its pencil for whoever may move it) beside the driver (the name bold, a link
-for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the note and the
-money to collect; it is always drawn, and a note its driver delivered opens on its proof. **The destination is for everybody
+for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the memo for the
+driver, the order's note and the money to collect. **The memo is the delivery's own, never the order's note:** it has its pencil,
+or with none the worded add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where
+there is none; the order's note stands under it as "Ghi chú đơn hàng", only where there is one. The quick view says both, and the
+driver's page says the memo right under the customer's card and the order's note after the goods. "Thông tin" is always drawn; a note its driver delivered opens on its proof. **The destination is for everybody
 who reads a note:** the card says the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a
 phone alone) and "Bản đồ" (every width), the map being the customer's saved link, else a search for the address. The quick view
 says the address with the way to the map under it. The driver's own page is section 4.10's: it keeps its day on top and both

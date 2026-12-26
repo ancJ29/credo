@@ -65,6 +65,7 @@ export const staffCalls = {
   receiveOrderBack: down,
   returnOrder: down,
   moveDelivery: down,
+  setDriverNote: down,
   correctOrder: down,
   seenOrder: down,
   seenDelivery: down,
