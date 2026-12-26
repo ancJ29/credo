@@ -214,7 +214,8 @@ function SettingsForm({
               saved: t('settings.savedMark'),
               failed: t('settings.saveFailed'),
               forbidden: t('settings.saveFailed'),
-              refused: t('settings.saveRefused'),
+              // only Branding holds the logo, the name and the colour its words name
+              refused: t(saved.id === 'branding' ? 'settings.saveRefused' : 'setup.saveRefused'),
               conflict: t('settings.conflict'),
               reload: t('settings.conflictReload'),
             }}

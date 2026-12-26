@@ -1,5 +1,4 @@
 import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
-import { toCollectOf } from '@credo/shared';
 import { Anchor, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { DataTable } from '../components/molecules/DataTable';
 import type { CodesNow } from '../codeNow';
 import { lineParts } from '../lineParts';
-import { useCollectWords } from '../number';
+import { useCollectWords, toCollectShown } from '../number';
 import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { DeliverySheet } from './DeliverySheet';
@@ -208,7 +207,7 @@ export function DeliveryTable({
         to={user && orderPathFor(user, request.order.id)}
       />
     ),
-    total: collectWords(toCollectOf(request)) ?? '',
+    total: collectWords(toCollectShown(request)) ?? '',
     state: (
       <Marked
         request={request}

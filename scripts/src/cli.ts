@@ -2,9 +2,11 @@ import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { bodyEncodingSchema, PLAIN_KEY_NAME, STACK_ENV } from '@credo/shared';
+import { bodyEncodingSchema, createActivityClient, PLAIN_KEY_NAME, STACK_ENV } from '@credo/shared';
 import { DEMO_TODAY } from '@credo/shared/demo';
+import { DEMO_KINDS, demoKindOf } from '@credo/shared/demo-kinds';
 import { builtFake, type FakeArtifacts, type RunningFake, withFake } from './fake';
+import { type KindShop, makeKindShop } from './kind-shop';
 import { type Artifacts, builtArtifacts, type RunningStack, withStack } from './stack';
 
 /** `pnpm stack -- <command>` or `pnpm stack <command>`; pnpm may or may not pass the `--` on. */
@@ -155,7 +157,9 @@ const demoTodayAtTen = () => {
  * data set's today at ten in the morning, this machine's time (a walk's), as the fake's page holds it; any
  * other word is refused by name (2).
  * `fill` is the `DEMO_FILL` of the environment: `around-today` fills the demo company as `StartOptions.demoFill`
- * says; any other word is refused by name (2).
+ * says; `kind:<key>`, a kind of `pnpm seed`, keeps the demo company as it is and makes beside it, before the command
+ * starts, a shop filled with that kind and an empty one (`makeKindShop`), told to the command as `CREDO_SHOP`; a making
+ * that fails says why and ends the stack (1), the command not started. Any other word is refused by name (2).
  */
 export async function runStack(
   argv: string[],
@@ -177,11 +181,20 @@ export async function runStack(
     out(`error: SIGN_UP_DAY must be demo-today, not "${settings.signUpDay}"`);
     return 2;
   }
-  if (settings.fill !== undefined && settings.fill !== 'around-today') {
-    out(`error: DEMO_FILL must be around-today, not "${settings.fill}"`);
+  const demoFill = settings.fill === 'around-today';
+  const kind = settings.fill?.startsWith('kind:')
+    ? demoKindOf(settings.fill.slice('kind:'.length))
+    : undefined;
+  if (settings.fill !== undefined && !demoFill && !kind) {
+    const keys = DEMO_KINDS.map(({ key }) => key).join(', ');
+    out(
+      settings.fill.startsWith('kind:')
+        ? `error: DEMO_FILL names no kind "${settings.fill.slice('kind:'.length)}"; the kinds: ${keys}`
+        : `error: DEMO_FILL must be around-today, not "${settings.fill}"`,
+    );
     return 2;
   }
-  const demoFill = settings.fill !== undefined;
+  let shop: KindShop | undefined;
   const signUpFixedTime =
     settings.signUpDay === undefined ? undefined : demoTodayAtTen().toISOString();
   return runUp<Artifacts, RunningStack>(
@@ -192,7 +205,37 @@ export async function runStack(
       build,
       existing: builtArtifacts,
       up: (artifacts, use) =>
-        withStack(artifacts, use, { bodyEncoding, signUpFixedTime, demoFill }),
+        withStack(
+          artifacts,
+          async (stack) => {
+            if (kind) {
+              const from = Date.now();
+              try {
+                shop = await makeKindShop(
+                  {
+                    storage: stack.storage,
+                    url: stack.url,
+                    photos: stack.photos,
+                    activity: createActivityClient({
+                      baseUrl: stack.activityTarget.audit.url,
+                      key: stack.activityTarget.audit.key,
+                      // the days' history takes longer than one change does
+                      timeoutMs: 30_000,
+                    }),
+                  },
+                  kind,
+                );
+              } catch (error) {
+                out(`error: the shop was not made: ${(error as Error).message}`);
+                return 1;
+              }
+              const seconds = Math.round((Date.now() - from) / 1000);
+              out(`the shop and the empty company were made in ${seconds} s`);
+            }
+            return await use(stack);
+          },
+          { bodyEncoding, signUpFixedTime, demoFill },
+        ),
       url: (stack) => stack.url,
       env: (stack) => ({
         [STACK_ENV.CREDO_URL]: stack.url,
@@ -206,10 +249,17 @@ export async function runStack(
         [STACK_ENV.CREDO_PEOPLE]: JSON.stringify(stack.people),
         [STACK_ENV.CREDO_SEED_URL]: stack.seedUrl,
         [STACK_ENV.CREDO_AUDIT]: JSON.stringify(stack.activityTarget),
+        ...(shop && { [STACK_ENV.CREDO_SHOP]: JSON.stringify(shop) }),
       }),
       waiting: (stack) => [
         `the demo client's link is ${stack.url}/login?client-code=${stack.clientCode}`,
         `sign in as ${stack.rootName} with the password ${stack.rootPassword}`,
+        ...(shop
+          ? [shop, shop.empty].map(
+              ({ code, rootName, rootPassword }) =>
+                `${stack.url}/login?client-code=${code}: sign in as ${rootName} with the password ${rootPassword}`,
+            )
+          : []),
         `the invited operator joins by ${stack.operatorLink}, then signs in at ${stack.url}/operator`,
         // An `on` stack refuses a plain call; its plain key lets one through, and is the stack's own secret's.
         ...(stack.plainKey === undefined

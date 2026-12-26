@@ -108,6 +108,7 @@ function setup(
     cancelPayment: vi.fn(() => Promise.reject(new ApiError(null))),
     sendOrderOutside: vi.fn(() => Promise.reject(new ApiError(null))),
     outsideDelivered: vi.fn(() => Promise.reject(new ApiError(null))),
+    mendCarrier: vi.fn(() => Promise.reject(new ApiError(null))),
     markDelivered: vi.fn(() => Promise.reject(new ApiError(null))),
     saveFlowSetup: vi.fn(() => Promise.reject(new ApiError(null))),
     getPresses: vi.fn(() => Promise.reject(new ApiError(null))),

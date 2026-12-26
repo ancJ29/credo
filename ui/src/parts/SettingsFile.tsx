@@ -25,6 +25,7 @@ import {
   type TenantConfig,
   statusWord,
   type FlowConfig,
+  flowOfLine,
 } from '@credo/shared';
 import { Box, FileInput, Image, Stack, Text } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
@@ -37,6 +38,7 @@ import { Placeholder } from '../components/atoms/Placeholder';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
+import { type Status, StatusBadge } from '../components/atoms/StatusBadge';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { NoteBlock } from '../components/molecules/NoteBlock';
 import { paletteOfColour } from '../design-system/palettes';
@@ -44,6 +46,7 @@ import { ICON_SIZES, SIZES, TYPE, WIDTHS } from '../design-system/tokens';
 import { LANGUAGE_NAMES } from '../i18n';
 import { saveAs } from '../saveAs';
 import { KIND_WORDS } from './OwnFieldsEditor';
+import { lineDiffersElsewhere, optionDiffs, stepDiffs, type StepSide } from './settingsFileDiff';
 import { METHOD_WORDS, SWITCH_WORDS } from '../companyGroups';
 import { SHOWN_WORDS } from '../companySections';
 import { PERMISSION_LABEL } from '../permissionLabels';
@@ -482,6 +485,88 @@ function PictureCell({ view, name }: { view: PictureView | null; name: string })
   );
 }
 
+type Row = { key: string; cells: ReactNode[] };
+
+/** A step as one side of the table draws it: its names in its own colour and icon. */
+function StepCell({ side }: { side: StepSide | null }) {
+  const { t } = useTranslation();
+  return side ? (
+    <StatusBadge
+      status={side.stage as Status}
+      word={side.word}
+      stepColour={side.colour}
+      stepIcon={side.icon}
+    />
+  ) : (
+    <Placeholder inline>{t('settings.file.absent')}</Placeholder>
+  );
+}
+
+/** A change as its rows: the line is said step by step and a field's options name by name, where
+ * one row would read the same on both sides. */
+function changeRows(
+  t: TFunction,
+  { part, item }: Change & { part: Exclude<FilePart, 'pictures'> },
+  config: ClientConfiguration,
+  file: ClientConfiguration,
+  step: StepName,
+  language: Language,
+): Row[] {
+  const partCell = part === 'settings' ? t(settingsGroupWord(item)) : partName(t, part);
+  const whole = (): Row => ({
+    key: `${part}.${item}`,
+    cells: [
+      partCell,
+      rowName(t, part, item, step),
+      valueWords(t, part, item, config),
+      valueWords(t, part, item, file),
+    ],
+  });
+  const said = (value: string | null) =>
+    value ?? <Placeholder inline>{t('settings.file.absent')}</Placeholder>;
+  if (part === 'line') {
+    const [mine, theirs] = [flowOfLine(config.line), flowOfLine(file.line)];
+    const steps = stepDiffs(mine, theirs, language).map((one) => ({
+      key: `line.${one.kind}/${one.key}`,
+      cells: [
+        partCell,
+        one.name,
+        <StepCell key="now" side={one.now} />,
+        <StepCell key="file" side={one.file} />,
+      ],
+    }));
+    // the count of steps says itself; anything else not listed is named, not left to look the same
+    if (config.line.steps.length !== file.line.steps.length) return [whole(), ...steps];
+    if (!lineDiffersElsewhere(mine, theirs) && steps.length > 0) return steps;
+    return [
+      ...steps,
+      {
+        key: 'line.rest',
+        cells: [
+          partCell,
+          t('settings.file.flowRest'),
+          t('settings.file.flowRestNow'),
+          t('settings.file.flowRestFile'),
+        ],
+      },
+    ];
+  }
+  if (part === 'customFields' || isListFields(part)) {
+    const now = config[part].find((one) => one.key === item);
+    const next = file[part].find((one) => one.key === item);
+    if (now && next) {
+      const options = optionDiffs(now, next).map((one) => ({
+        key: `${part}.${item}.${one.value}`,
+        cells: [partCell, `${item} › ${one.value}`, said(one.now), said(one.file)],
+      }));
+      if (options.length === 0) return [whole()];
+      // the field's own row reads the same where only options' names differ
+      return fieldWords(t, now) === fieldWords(t, next) ? options : [whole(), ...options];
+    }
+  }
+  return [whole()];
+}
+
 /** What a file read would change in this client: a line when nothing, else the items that differ, their part first, now beside the file's, with a warning first when the file came from another company and a line naming the parts the file does not hold. */
 function Changes({
   read,
@@ -496,7 +581,7 @@ function Changes({
   pictures: readonly PictureRow[];
   step: StepName;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const changed = changedItems(config, read.parts).filter(
     (change): change is Change & { part: Exclude<FilePart, 'pictures'> } =>
       change.part !== 'pictures',
@@ -539,15 +624,9 @@ function Changes({
             { heading: t('settings.file.colFile') },
           ]}
           rows={[
-            ...changed.map(({ part, item }) => ({
-              key: `${part}.${item}`,
-              cells: [
-                part === 'settings' ? t(settingsGroupWord(item)) : partName(t, part),
-                rowName(t, part, item, step),
-                valueWords(t, part, item, config),
-                valueWords(t, part, item, file),
-              ],
-            })),
+            ...changed.flatMap((change) =>
+              changeRows(t, change, config, file, step, i18n.language as Language),
+            ),
             ...pictures.map((row) => {
               const name = t(PICTURE_WORDS[row.picture]);
               return {

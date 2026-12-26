@@ -14,6 +14,7 @@ import {
   staffConfig,
   notNamed,
   phoneShown,
+  type SignInMethodsReply,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -109,6 +110,8 @@ type FormProps = {
   onPhoto: (photo: PhotoReply) => void;
   /** How many passkeys the person holds, read for the root where passkeys are on; null unread. */
   passkeys: number | null;
+  /** The operator has the sign-in by code switched off. */
+  codeOff: boolean;
   onPasskeysRemoved: () => void;
   /** The save just made was refused as a code another person holds. */
   taken: boolean;
@@ -151,6 +154,7 @@ function PersonForm({
   photo,
   onPhoto,
   passkeys,
+  codeOff,
   onPasskeysRemoved,
   taken,
   nameOf,
@@ -414,6 +418,7 @@ function PersonForm({
           setup={setup}
           ready={ready}
           passkeys={passkeys}
+          codeOff={codeOff}
           emailAct={fieldAct('email')}
         />
       ),
@@ -618,7 +623,10 @@ const ownChange = (was: EmployeeDoc, next: EmployeeDoc): EmployeeDoc => {
  * setup come from the staff copy, drawn at once; the photo and the passkeys are one read each, run
  * together. A save sends the version it was read at; a conflict, a failure or a refusal keeps what
  * was typed. */
-export function PersonPage(page: PageProps) {
+export function PersonPage({
+  methods = null,
+  ...page
+}: PageProps & { methods?: SignInMethodsReply | null }) {
   const { api } = page;
   const { t } = useTranslation();
   const { id = '' } = useParams();
@@ -695,6 +703,7 @@ export function PersonPage(page: PageProps) {
           photo={photoNow ?? photoRead.data}
           onPhoto={setPhotoNow}
           passkeys={passkeysNow ?? passkeysRead.data}
+          codeOff={methods?.code === false}
           onPasskeysRemoved={() => setPasskeysNow(0)}
           taken={record.detail === CODE_TAKEN}
           // The form is drawn only where the copy holds the person, so the copy is there.

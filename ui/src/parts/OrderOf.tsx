@@ -440,6 +440,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 onTab={onTab}
                 onMoveDay={mayMoveDay ? dayMove.ask : undefined}
                 own={ownWindow.act}
+                onMend={outside.mend}
               />
             )}
             {cancelRow}

@@ -248,6 +248,14 @@ describe('the template', () => {
 });
 
 describe('the staff file, read', () => {
+  it('names the headings no column answers to as the file spells them, and nothing where all are read', () => {
+    const name = HEAD.vi.name;
+    expect(
+      readStaff([[name, 'Điện thoai ', '', 'Ca'], ['Lan']], DEMO_STAFF_SETUP, TAKEN),
+    ).toMatchObject({ kind: 'read', unread: ['Điện thoai', 'Ca'] });
+    expect(readStaff([[name], ['Lan']], DEMO_STAFF_SETUP, TAKEN)).not.toHaveProperty('unread');
+  });
+
   it('Before anything is saved, the root sees each row read and the reason for any refused: only the name is required, an empty code is numbered, and a code already taken, in the company or twice in the file, is refused', () => {
     for (const language of ['en', 'vi'] as const) {
       const rows = read(tableOf(language));

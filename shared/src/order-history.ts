@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { personActorId, personIdOf, ROOT_ACTOR, type ReadEntry } from './activity';
+import {
+  cancelledRest,
+  personActorId,
+  personIdOf,
+  reportedFailed,
+  ROOT_ACTOR,
+  type ReadEntry,
+} from './activity';
 import { daySchema, outsideSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
@@ -23,6 +30,7 @@ export const ORDER_ACTIONS = [
   'order.cancel',
   'order.reopen',
   'order.status',
+  'order.received-back',
   'order.correct',
   'order.fields',
   'order.urgent',
@@ -31,6 +39,7 @@ export const ORDER_ACTIONS = [
   'order.paymentCancel',
   'order.outside',
   'order.outside-done',
+  'order.carrier',
   'order.delivered',
   'delivery.deliver',
   'delivery.cancel',
@@ -56,6 +65,10 @@ export const orderActSchema = z.strictObject({
   delivery: z.string().optional(),
   /** On a delivery's line, that its own driver did it. */
   byDriver: z.literal(true).optional(),
+  /** On the cancel of a delivery, that its driver reported they could not make it (the record's `failed`). */
+  failed: z.literal(true).optional(),
+  /** On an order's cancel, that only what was left went: a part was delivered and the order stands finished. */
+  rest: z.literal(true).optional(),
   to: z.string().optional(),
   /** The id of the driver `to` names; none for an entry that kept none. */
   toId: z.string().optional(),
@@ -81,6 +94,14 @@ export const orderActSchema = z.strictObject({
   outside: z
     .strictObject({ how: z.enum(['counter', 'carrier']), carrier: z.string().optional() })
     .optional(),
+  /** For a carrier or tracking code put right: each that changed, from what to what; a code with no `from` was
+   * added, with no `to` taken off. */
+  mended: z
+    .strictObject({
+      carrier: z.strictObject({ from: z.string(), to: z.string() }).optional(),
+      code: z.strictObject({ from: z.string().optional(), to: z.string().optional() }).optional(),
+    })
+    .optional(),
   /** For the cancel of an order or a delivery, why, as the person gave it. */
   reason: z.string().optional(),
   /** For the cancel of a delivery or the payment of a note that a driver's day closed made: that it was the close, not a press. */
@@ -94,6 +115,7 @@ export type OrderHistoryReply = z.infer<typeof orderHistoryReplySchema>;
 
 const memoSchema = z.looseObject({
   by: z.string(),
+  before: z.unknown().optional(),
   after: z.unknown().optional(),
   outcome: z.enum(['saved', 'refused']).optional(),
   /** Set on the cancel of each delivery a driver's day closed made: the memo says that it was the close. */
@@ -204,6 +226,27 @@ const outsideAfter = (memo: z.infer<typeof memoSchema>): OrderAct['outside'] => 
     : { how: 'carrier', carrier: outside.carrier };
 };
 
+/** What an `order.carrier` act changed, from the memo's record before it and after. */
+const mendedBy = (memo: z.infer<typeof memoSchema>): OrderAct['mended'] => {
+  const sides = [memo.before, memo.after].map((side) => outsideSchemaOf.safeParse(side));
+  const [was, is] = sides.map((side) =>
+    side.success && side.data.outside?.how === 'carrier' ? side.data.outside : undefined,
+  );
+  if (!was || !is) return undefined;
+  const mended = {
+    ...(was.carrier === is.carrier ? {} : { carrier: { from: was.carrier, to: is.carrier } }),
+    ...(was.code === is.code
+      ? {}
+      : {
+          code: {
+            ...(was.code === undefined ? {} : { from: was.code }),
+            ...(is.code === undefined ? {} : { to: is.code }),
+          },
+        }),
+  };
+  return Object.keys(mended).length === 0 ? undefined : mended;
+};
+
 /** The memo of an entry that stood: none for a refused attempt or a memo in no known shape. */
 const stoodOf = (entry: ReadEntry) => {
   const memo = memoSchema.safeParse(entry.memo);
@@ -240,6 +283,8 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     return null;
   const outside = action.data === 'order.outside' ? outsideAfter(memo) : undefined;
   if (action.data === 'order.outside' && outside === undefined) return null;
+  const mended = action.data === 'order.carrier' ? mendedBy(memo) : undefined;
+  if (action.data === 'order.carrier' && mended === undefined) return null;
   const reason =
     action.data === 'order.cancel' || action.data === 'delivery.cancel'
       ? reasonOf(memo)
@@ -258,7 +303,12 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     ...(payment === undefined ? {} : { method: payment.method }),
     ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
     ...(outside === undefined ? {} : { outside }),
+    ...(mended === undefined ? {} : { mended }),
     ...(reason === undefined ? {} : { reason }),
+    ...(action.data === 'delivery.cancel' && reportedFailed(memo.after)
+      ? { failed: true as const }
+      : {}),
+    ...(action.data === 'order.cancel' && cancelledRest(memo.after) ? { rest: true as const } : {}),
     ...(driver === undefined ? {} : { to: driver.name }),
     ...(driver?.id === undefined ? {} : { toId: driver.id }),
     ...(day === undefined ? {} : { day }),

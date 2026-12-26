@@ -61,6 +61,8 @@ type Options = {
   today?: string | (() => string);
   /** Where the app keeps the staff copy; in memory only when none is given. */
   copyStore?: KeyValue;
+  /** Where a driver's photos not sent yet are kept; in the page alone when none is given. */
+  heldStore?: KeyValue;
   /** The clock a photo's stamp is written from: the browser's own unless given. */
   now?: () => number;
   /** What makes a delivery's photo small: the scene's stand-in unless given. */
@@ -125,6 +127,7 @@ export function openApp(
     placeWords,
     override,
     copyStore,
+    heldStore,
     beside,
     pageIsOld,
   }: Options = {},
@@ -181,6 +184,7 @@ export function openApp(
           place={place ?? parts.place}
           placeWords={placeWords === null ? undefined : (placeWords ?? parts.placeWords)}
           copyStore={copyStore}
+          heldStore={heldStore}
           pageIsOld={pageIsOld}
           test
         />

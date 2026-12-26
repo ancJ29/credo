@@ -1,6 +1,6 @@
 import { DEFAULT_LINE, type Line } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY, DEMO_EMPLOYEES } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { changeRequests } from '../../../tests/deliveries';
@@ -68,6 +68,17 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
       });
 
       await user.click(await plain(words.orders.outsideDone));
+      // asked first, naming the driver reported for
+      const question = within(await screen.findByRole('dialog'));
+      expect(
+        question.getByText(
+          words.orders.doneByDriver.replace(
+            '{{name}}',
+            DEMO_EMPLOYEES.find(({ code }) => code === TUNG)!.name,
+          ),
+        ),
+      ).toBeTruthy();
+      await user.click(question.getByRole('button', { name: words.orders.outsideDone }));
 
       await waitFor(() => expect(drawn.api.markDelivered).toHaveBeenCalledOnce());
       const [id, asked] = drawn.api.markDelivered.mock.lastCall!;
@@ -147,10 +158,13 @@ describe('a note the office marked delivered', () => {
     atWidth('wide');
     openApp(`/deliveries/${delivered.id}`, {
       language: 'vi',
-      override: (spied, original) =>
+      override: (spied, original) => {
+        // the office took no picture
+        spied.getDeliveryPhoto.mockResolvedValue({ photos: [] });
         changeRequests(spied, original, (request) =>
           request.id === delivered.id ? marked(request) : request,
-        ),
+        );
+      },
     });
 
     // `findByText` refuses a second copy

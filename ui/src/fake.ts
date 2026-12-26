@@ -96,7 +96,9 @@ import {
   withClosePayments,
   type Payment,
   type OutsideOrderRequest,
+  type MendCarrierRequest,
   outsideOrderRequestSchema,
+  mendCarrierRequestSchema,
   type OfficeDeliveredRequest,
   officeDeliveredRequestSchema,
   awaitsOffice,
@@ -247,6 +249,7 @@ import {
   servedSetupOf,
   STARTING_SETTINGS,
   STARTING_SHOWN,
+  receivedBy,
   stockKept,
   stockOn,
   RECONCILE_OFF,
@@ -266,6 +269,7 @@ import {
   waitAfter,
   type StaffUnit,
   DAY_CLOSED,
+  PHOTOS_FULL,
   isWrongDate,
   madeOn,
   madeDaysFor,
@@ -1128,7 +1132,7 @@ export function createFakeApi({
   const closedFor = (day: string, driverId: string) => closedAt(day).at(driverId)?.record;
   /** Each delivered request's photos in the order kept, by the request's id; the data set's, then any sent
    * since. A picture of `null` never arrived; `at` and `source` are the phone's where the photo was asked for. */
-  type Proof = { picture: string | null; at?: number; source?: PhotoSource };
+  type Proof = { id?: string; picture: string | null; at?: number; source?: PhotoSource };
   const proofs = new Map<string, Proof[]>(
     Object.entries(DEMO_DELIVERY_PHOTOS).map(([id, list]) => [
       id,
@@ -1144,8 +1148,19 @@ export function createFakeApi({
   );
   /** The photos each request has had an address asked for, in the order asked, by the request's id: the photo's
    * id, the phone's time for it and how it was made. The pictures sent to those addresses are by the photo's id. */
-  const asked = new Map<string, { id: string; at: number; source: PhotoSource }[]>();
+  const asked = new Map<
+    string,
+    { id: string; at: number; source: PhotoSource; pending?: boolean }[]
+  >();
   const sent = new Map<string, string>();
+  /** Refuses a photo past the most a request that no longer waits may hold, counting those that arrived. */
+  const mustFitPhoto = ({ id, state }: DeliveryRequest, photo: string) => {
+    if (state === 'waiting') return;
+    const held: { id?: string; pending?: boolean }[] =
+      (state === 'delivered' ? proofs.get(id) : asked.get(id)) ?? [];
+    if (held.filter((one) => !one.pending && one.id !== photo).length >= PROOF_MAX)
+      throw new ApiError(400, true, null, PHOTOS_FULL);
+  };
   /** The next number of a kind in a day's list, past what the list holds, as the BFF draws it; the list keeps
    * the count of the kind. */
   const drawn = <Held extends { id: string; number: string }>(
@@ -1170,6 +1185,9 @@ export function createFakeApi({
     [DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!.id, DEMO_DRIVER_QR_SECRET],
   ]);
 
+  /** Whether a press of this run gave the person the one they hold: the data set's two were sent to
+   * nobody, so their replacing is not said. */
+  const wasGiven = (id: string) => qrs.get(id)?.includes('-minted-') === true;
   /** The people whose live one-time sign-in is an invitation. As on the server, an act that gives the person's sign-in a new generation (a password, a lock or an unlock, passkeys removed, their own new password; a new code does not) closes it, and a QR code does not. */
   const invites = new Set<string>();
   const closeInvite = (id: string) => {
@@ -1748,7 +1766,12 @@ export function createFakeApi({
       'order.cancel',
       id,
       null,
-      { number: record.number, day, ...(reason === undefined ? {} : { cancelReason: reason }) },
+      {
+        number: record.number,
+        day,
+        state: next.state,
+        ...(reason === undefined ? {} : { cancelReason: reason }),
+      },
       flowed({ moved, passed }),
     );
     return {
@@ -3781,13 +3804,18 @@ export function createFakeApi({
           if (!product) throw notFound();
           if (!stockKept(stockOn(config), product.record)) throw new ApiError(400);
           const was = stockFiguresOf(id, true);
-          if (was.version !== request.version) return { kind: 'moved' as const, current: was };
+          // pressed again after its answer was lost: the goods are in already
+          const before = request.id === undefined ? undefined : receivedBy(stockMoves, request.id);
+          if (before?.items.some((one) => one.product === id && one.hand === request.received))
+            return { kind: 'received' as const, reply: stockReplyOf(id, true) };
+          if (before || was.version !== request.version)
+            return { kind: 'moved' as const, current: was };
           const after = stockAfter(stock.records(), [
             { product: id, hand: request.received, held: 0 },
           ]);
           stock.put(after.stock);
           stockMoves.push({
-            id: newFiledId('stockMoves', DEMO_TODAY, newId()),
+            id: newFiledId('stockMoves', DEMO_TODAY, request.id ?? newId()),
             cause: { kind: 'received' },
             by: stockBy(),
             at: stockMinute(),
@@ -4085,6 +4113,7 @@ export function createFakeApi({
             proofs.set(
               id,
               (kept as NonNullable<(typeof kept)[number]>[]).map(({ id: photo, at, source }) => ({
+                id: photo,
                 picture: sent.get(photo) ?? null,
                 at,
                 source,
@@ -4107,7 +4136,8 @@ export function createFakeApi({
         if (!photoAddressRequestSchema.safeParse(request).success) throw new ApiError(400);
         const found = requestAt(id).record;
         if (found.driver.id !== driver.id) throw new ApiError(403);
-        if (found.state === 'delivered') return metIn(dayAt(madeOn(id)!), id);
+        if (found.state === 'delivered' && closedFor(found.day, driver.id))
+          throw new ApiError(400, true, null, DAY_CLOSED);
         const photo = request.id ?? newId();
         // a photo's id held by another delivery's photo is a conflict, and a delivery asks for so many addresses
         if (
@@ -4117,11 +4147,14 @@ export function createFakeApi({
         const list = asked.get(id) ?? [];
         const at = list.findIndex((one) => one.id === photo);
         if (at < 0 && list.length >= PROOF_ASKS_MAX) throw new ApiError(400);
+        mustFitPhoto(found, photo);
         // the phone's time for the picture, as the back end keeps it: its own clock where the page sent none
         const entry = {
           id: photo,
           at: request.takenAt ?? stamp(),
           source: request.source ?? 'file',
+          // a photo that arrived stays shown while it is sent again
+          pending: request.confirm === true && (at < 0 || list[at].pending === true),
         };
         asked.set(id, at < 0 ? [...list, entry] : list.map((one, i) => (i === at ? entry : one)));
         enter('delivery.photo', found.id, null, { number: found.number, day: found.day });
@@ -4140,22 +4173,56 @@ export function createFakeApi({
         sent.set(photoId, photo);
       }),
 
+    photoSent: (id, request) =>
+      call('photoSent', () => {
+        const driver = mayDeliver();
+        const found = requestAt(id).record;
+        if (found.driver.id !== driver.id) throw new ApiError(403);
+        const list = asked.get(id) ?? [];
+        const entry = list.find((one) => one.id === request.id);
+        if (!entry) throw new ApiError(400);
+        if (!entry.pending) return;
+        mustFitPhoto(found, entry.id);
+        asked.set(
+          id,
+          list.map((one) => (one === entry ? { ...one, pending: false } : one)),
+        );
+        if (found.state !== 'delivered') return;
+        proofs.set(id, [
+          ...(proofs.get(id) ?? []).filter((one) => one.id !== entry.id),
+          {
+            id: entry.id,
+            picture: sent.get(entry.id) ?? null,
+            at: entry.at,
+            source: entry.source,
+          },
+        ]);
+      }),
+
     getDeliveryPhoto: (id) =>
       call('getDeliveryPhoto', () => {
         const found = readable(id);
         if (found.state === 'waiting') throw notFound();
+        const mine = !isRoot() && device.authId() === STAFF_HANDLE + found.driver.id;
+        const closed =
+          found.state === 'delivered' &&
+          mine &&
+          closedFor(found.day, found.driver.id) !== undefined;
         const taken = (at: number, source: PhotoSource) => ({ by: found.driver.name, at, source });
         // A cancelled one shows every photo its driver sent, before the cancel or after.
         if (found.state === 'cancelled') {
           return {
-            photos: (asked.get(id) ?? []).map((one) => ({
-              url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
-              taken: taken(one.at, one.source),
-            })),
+            photos: (asked.get(id) ?? [])
+              .filter((one) => !one.pending)
+              .map((one) => ({
+                url: sent.get(one.id) ?? `${PHOTO_STORE}/never-arrived/${id}/${one.id}`,
+                taken: taken(one.at, one.source),
+              })),
           };
         }
         // The office took no picture of a note it marked delivered.
-        if (found.markedBy && !proofs.has(found.id)) throw notFound();
+        if (found.markedBy && !proofs.has(found.id))
+          return { photos: [], ...(closed ? { closed: true as const } : {}) };
         // A picture that never arrived leaves an address that leads nowhere. Who took it and when: the request's
         // driver, at the phone's time where one was asked for, else the time the delivery was made.
         const kept = proofs.get(found.id) ?? [{ picture: null }];
@@ -4164,6 +4231,7 @@ export function createFakeApi({
             url: picture ?? `${PHOTO_STORE}/never-arrived/${found.id}/${number + 1}`,
             taken: taken(at ?? found.deliveredAt!, source ?? 'camera'),
           })),
+          ...(closed ? { closed: true as const } : {}),
         };
       }),
 
@@ -4576,6 +4644,28 @@ export function createFakeApi({
         () => metIn(ordersAt(dayOfOrder(id)), id),
       ),
 
+    mendCarrier: (id, request: MendCarrierRequest) =>
+      call<OrderResult>(
+        'mendCarrier',
+        () => {
+          if (!mendCarrierRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustPass({ press: 'outside', how: 'carrier' }, id, request.version);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // one that already stands as asked is answered as it stands, with nothing written
+          if (sameValue(found.record.outside, request.outside)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          if (found.v !== request.version || !awaitsOutside(found.record)) return metIn(list, id);
+          const next: Order = { ...found.record, outside: request.outside };
+          const saved = putShared(list, next);
+          enter('order.carrier', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
     outsideDelivered: (id, request: OutsideDoneRequest) =>
       call<OrderResult>(
         'outsideDelivered',
@@ -4944,10 +5034,15 @@ export function createFakeApi({
         // Counted, not random: the same walk shows the same link on every build, so an answer
         // given to the screen keeps holding.
         const secret = `fake-qr-minted-${++minted}`;
+        const replaced = wasGiven(id);
         qrs.set(id, secret);
         invites.delete(id);
         enter('employee.qr', id);
-        return { link: qrLink(DEMO_CODE, id, secret), expiresAt: Date.now() + QR_MINUTES * 60_000 };
+        return {
+          link: qrLink(DEMO_CODE, id, secret),
+          expiresAt: Date.now() + QR_MINUTES * 60_000,
+          ...(replaced ? { replaced: true as const } : {}),
+        };
       }),
 
     issueInvite: (id) =>
@@ -4957,12 +5052,14 @@ export function createFakeApi({
         if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
         // Counted as the QR codes are, and replacing the person's last one-time sign-in.
         const secret = `fake-invite-minted-${++minted}`;
+        const replaced = wasGiven(id);
         qrs.set(id, secret);
         invites.add(id);
         enter('employee.invite', id);
         return {
           link: inviteLink(DEMO_CODE, id, secret),
           expiresAt: Date.now() + INVITE_DAYS * 24 * 60 * 60_000,
+          ...(replaced ? { replaced: true as const } : {}),
         };
       }),
 
@@ -5043,6 +5140,25 @@ export function createFakeApi({
             kind: 'saved' as const,
             reply: { photo: request.photo, version: `p${version}` },
           };
+        },
+        () => ({ kind: 'conflict' as const, current: photoNow(id) }),
+      ),
+
+    removePhoto: (id, version) =>
+      call(
+        'removePhoto',
+        () => {
+          person(id);
+          if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
+          const held = photos.get(id);
+          if (held && version !== `p${held.version}`) {
+            return { kind: 'conflict' as const, current: photoNow(id) };
+          }
+          if (held) {
+            photos.delete(id);
+            enter('employee.photoRemove', id);
+          }
+          return { kind: 'saved' as const, reply: { photo: null, version: '' } };
         },
         () => ({ kind: 'conflict' as const, current: photoNow(id) }),
       ),

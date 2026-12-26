@@ -153,10 +153,6 @@ export const TERMS: Term[] = [
     variants: [/tài khoản chủ/i, /tài khoản root/i],
     kept: [
       { at: 'forbidden.text', why: 'a key of the partner’s words file, changed when it is back' },
-      {
-        at: 'person.signInNotYet',
-        why: 'a key of the partner’s words file, changed when it is back',
-      },
     ],
   },
   { thing: 'a position', use: 'vị trí', variants: [/chức vụ/i] },

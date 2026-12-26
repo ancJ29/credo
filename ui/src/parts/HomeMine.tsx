@@ -7,7 +7,7 @@ import { TYPE } from '../design-system/tokens';
 import { useCopy } from '../copies';
 import { textIn } from '../listSheet';
 import { isLate, isUrgent } from '../deliveryMarks';
-import { minuteOf } from '../day';
+import { timeOn } from '../day';
 import { carriedToday } from '../home';
 import { useCollectWords, useMoney } from '../number';
 import type { PageProps } from '../page';
@@ -40,7 +40,15 @@ export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undef
     : undefined;
   const nothing = figures.left === 0 && figures.delivered === 0;
   return shown
-    ? { carried, day, figures, closed, nothing, empty: carried.made.whole && nothing }
+    ? {
+        carried,
+        day,
+        figures,
+        closed,
+        nothing,
+        empty: carried.made.whole && nothing,
+        stopped: carried.all.some((one) => one.day === day && one.state === 'cancelled'),
+      }
     : undefined;
 }
 export type HomeMineRead = {
@@ -50,6 +58,8 @@ export type HomeMineRead = {
   closed: Reconciliation | undefined;
   nothing: boolean;
   empty: boolean;
+  /** A note of today was cancelled or not delivered: "all delivered" and "none today" would both be untrue. */
+  stopped: boolean;
 };
 
 /** What a driver's home says where they hold no note: the read's failure and how far it has read, and, once every day is read, that there is none today with the way to the list. */
@@ -62,7 +72,7 @@ export function HomeNoNotes({ mine }: { mine: HomeMineRead }) {
       {!made.stopped && <MadeDays {...made.line} />}
       {made.whole && (
         <>
-          <Text {...TYPE.caption}>{t('home.noNotes')}</Text>
+          <Text {...TYPE.caption}>{t(mine.stopped ? 'home.noneWaiting' : 'home.noNotes')}</Text>
           <ActionButton meaning="other" wide to="/my-deliveries">
             {t('nav.myDeliveries')}
           </ActionButton>
@@ -165,7 +175,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
           {closed ? (
             <ClosedBox
               title={t('reconcile.closedTitle')}
-              text={minuteOf(closed.closedAt, language)}
+              text={timeOn(closed.closedAt, day, language)}
               recorded={
                 closed.handedIn === undefined
                   ? undefined
@@ -173,7 +183,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
               }
             />
           ) : (
-            <SectionCard title={t('home.allDone')}>
+            <SectionCard title={t(mine.stopped ? 'home.noneWaiting' : 'home.allDone')}>
               {figures.handIn > 0 && (
                 <div className={classes.collect}>
                   <span>{t('home.toHandIn')}</span>

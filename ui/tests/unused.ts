@@ -51,6 +51,7 @@ export const staffCalls = {
   changePassword: down,
   getPhoto: down,
   savePhoto: down,
+  removePhoto: down,
   savePicture: down,
   archiveEmployee: down,
   restoreEmployee: down,
@@ -78,6 +79,7 @@ export const staffCalls = {
   getDeliveryPhoto: down,
   askPhotoAddress: down,
   putPhoto: down,
+  photoSent: down,
   listClients: down,
 };
 

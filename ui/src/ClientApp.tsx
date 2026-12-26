@@ -40,6 +40,7 @@ import { ListPage } from './pages/client/ListPage';
 import { lazyPage } from './lazyPage';
 import { type PageProps, refusal } from './page';
 import { makeQueryClient } from './queries';
+import { heldPhotos, sweepHeld } from './heldPhotos';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
 import { openCamera, readPlace, shrinkToProof } from './photo';
 import { lookUpPlace } from './placeWords';
@@ -103,6 +104,8 @@ type Props = {
   /** Where the staff copy is kept between visits: the browser's IndexedDB in the real build. Given
    * none, as the fake, the walks page and every test draw the app, the copy stays in memory. */
   copyStore?: KeyValue;
+  /** Where a driver's photos not sent yet are kept: the browser's IndexedDB in the real build. Given none, they last as long as the page. */
+  heldStore?: KeyValue;
   /** The commit the app's own files were built from: where the back end's build in the minute's answer is another, the page may be behind. */
   build?: string;
   /** Whether the site serves another page than this one open, given by the page that is the app's own; given none (the fake, the walks and tests), no offer is made. */
@@ -257,6 +260,7 @@ function ClientAppBody({
   place = readPlace,
   placeWords = lookUpPlace,
   copyStore,
+  heldStore,
   build,
   pageIsOld,
 }: Props) {
@@ -301,6 +305,11 @@ function ClientAppBody({
     waitSeconds,
   } = useClientBoot({ api, device, address, copyStore, build, pageIsOld });
   const navigate = useNavigate();
+  // Once, as the app opens: the photos too old to be sent leave the device.
+  useState(() => heldStore && void sweepHeld(heldStore, Date.now()));
+  /** One person's photos not sent yet, in this company alone. */
+  const heldBy = (who: UserView) =>
+    heldStore && heldPhotos(heldStore, { company: String(code), person: keptBy(who) });
 
   if (!doc) {
     return (
@@ -410,6 +419,8 @@ function ClientAppBody({
     // The device is signed out whether or not the service hears, so it is signed out first and the call
     // goes after (it already holds the handle): a dead network never holds the person at the door.
     void api.signOut().catch(() => undefined);
+    // A session that only ran out keeps them: its person signs in again and sends them.
+    void heldBy(who)?.forget();
     signedOut(who);
   }
 
@@ -459,6 +470,7 @@ function ClientAppBody({
     camera,
     place,
     placeWords,
+    held: heldBy(who),
     lists: device.listKeep(keptBy(who)),
     columnWidths: device.columnWidths,
     shownColumns: (table) => device.shownColumns(table, keptBy(who)),
@@ -506,7 +518,7 @@ function ClientAppBody({
       'staff-import': <ImportPage {...props} />,
       'staff-names': <StaffNamesPage {...props} />,
       'first-setup': <FirstSetupPage {...props} />,
-      person: <PersonPage {...props} />,
+      person: <PersonPage {...props} methods={methods ?? null} />,
       customers: <ListPage kind="customers" {...props} />,
       products: <ListPage kind="products" {...props} />,
       ...byKind('new', (kind) => <ListPage kind={kind} adding {...props} />),

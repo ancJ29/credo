@@ -5,7 +5,6 @@ import {
   type Language,
   numberOrder,
   type Reconciliation,
-  toCollectOf,
 } from '@credo/shared';
 import type { CSSProperties } from 'react';
 import { IconChevronRight, IconLock, IconSquarePlus } from '@tabler/icons-react';
@@ -17,8 +16,8 @@ import { CardFrame } from '../components/atoms/CardFrame';
 import { flowTone, STATUS_BUTTON } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import { isLate, isUrgent } from '../deliveryMarks';
-import { minuteOf } from '../day';
-import { useCollectWords, useMoney } from '../number';
+import { timeOn } from '../day';
+import { useCollectWords, useMoney, toCollectShown } from '../number';
 import { type Cell, DeliveryTable, deliveryPath, driverDayPath } from './DayDeliveries';
 import { initialsOf } from './OrderHead';
 import classes from './NotesCard.module.css';
@@ -113,7 +112,7 @@ export function NotesCard({
         <span className={classes.closeName}>{t('reconcile.open')}</span>
         <span className={classes.closeLine}>
           {closed
-            ? t('reconcile.rowClosedAt', { time: minuteOf(closed.closedAt, language) })
+            ? t('reconcile.rowClosedAt', { time: timeOn(closed.closedAt, day, language) })
             : collects
               ? t('orders.collectTotal')
               : t('reconcile.dayOpen')}
@@ -181,8 +180,8 @@ export function NotesCard({
               {isUrgent(note) && <NoteMark kind="urgent" />}
               <span className={classes.code}>{note.number}</span>
             </span>
-            {collects && note.total !== undefined && (
-              <span className={classes.total}>{collectWords(toCollectOf(note))}</span>
+            {collects && toCollectShown(note) !== undefined && (
+              <span className={classes.total}>{collectWords(toCollectShown(note))}</span>
             )}
             <span className={classes.state}>
               <StatusBadge

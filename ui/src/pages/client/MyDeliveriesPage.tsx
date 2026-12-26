@@ -1,12 +1,11 @@
-import { useEffect } from 'react';
-import { toCollectOf } from '@credo/shared';
+import { useEffect, useRef, useState } from 'react';
 import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { useCollectWords } from '../../number';
+import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
 import { NoteMark } from '../../components/atoms/NoteMark';
@@ -91,6 +90,12 @@ export function MyDeliveriesPage(page: PageProps) {
     icon: (request) => words.iconOf('request', request),
   });
   const phone = usePhone();
+  // The deliveries with a photo still on this device, read once as the list opens.
+  const [unsent, setUnsent] = useState<readonly string[]>([]);
+  const held = useRef(page.held);
+  useEffect(() => {
+    void held.current?.deliveries().then(setUnsent);
+  }, []);
   const [params, setParams] = useSearchParams();
   const shown = (one: string) => shownDay(one, i18n.language as Language);
   const keys = driverTabKeys(words.flow);
@@ -127,12 +132,13 @@ export function MyDeliveriesPage(page: PageProps) {
       >
         <span className={classes.top}>
           <span className={classes.customer}>{request.customer.name}</span>
-          {request.total !== undefined && (
-            <span className={classes.amount}>{collectWords(toCollectOf(request))}</span>
+          {toCollectShown(request) !== undefined && (
+            <span className={classes.amount}>{collectWords(toCollectShown(request))}</span>
           )}
         </span>
         {address !== '' && <span className={classes.address}>{address}</span>}
         <span className={classes.meta}>
+          {unsent.includes(request.id) && <NoteMark kind="unsent" />}
           {request.state === 'waiting' && (
             <>
               {late && <NoteMark kind="late" />}

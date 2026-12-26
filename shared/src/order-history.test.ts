@@ -287,6 +287,23 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(cancel('order.confirm', { cancelReason: 'x' }))).not.toHaveProperty('reason');
   });
 
+  it('says a driver’s report, a cancel of the rest alone and the goods taken back as what they were', () => {
+    const act = (action: string, after: object) =>
+      orderActOf(
+        entry({
+          action,
+          targetId: 'x1',
+          memo: { by: 'Tuấn', before: null, after, outcome: 'saved' },
+        }),
+      );
+    expect(act('delivery.cancel', { failed: true })).toMatchObject({ failed: true });
+    expect(act('delivery.cancel', { state: 'cancelled' })).not.toHaveProperty('failed');
+    expect(act('order.cancel', { state: 'fulfilled' })).toMatchObject({ rest: true });
+    expect(act('order.cancel', { state: 'cancelled' })).not.toHaveProperty('rest');
+    expect(act('order.cancel', { number: 'DH-1' })).not.toHaveProperty('rest');
+    expect(act('order.received-back', {})).toMatchObject({ action: 'order.received-back' });
+  });
+
   it('an urgent act says whether the order stood urgent after it, as the record after the act holds it', () => {
     const urgent = (after: object) =>
       entry({
@@ -297,6 +314,32 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(urgent({ urgent: true }))).toMatchObject({ urgent: true });
     expect(orderActOf(urgent({ urgent: false }))).toMatchObject({ urgent: false });
     expect(orderActOf(urgent({ number: 'DH-1' }))).toMatchObject({ urgent: false });
+  });
+
+  it('a carrier put right says each thing that changed, from what to what; an act that changed neither has no line', () => {
+    const one = { how: 'carrier', carrier: 'GHN', code: 'A1' };
+    const put = (before: object | null, after: object) =>
+      orderActOf(
+        entry({
+          action: 'order.carrier',
+          memo: {
+            by: 'Tuấn',
+            before: before && { outside: before },
+            after: { outside: after },
+            outcome: 'saved',
+          },
+        }),
+      );
+    expect(put(one, { ...one, carrier: 'Xe' })).toMatchObject({
+      action: 'order.carrier',
+      mended: { carrier: { from: 'GHN', to: 'Xe' } },
+    });
+    expect(put(one, { ...one, code: 'A2' })?.mended).toEqual({ code: { from: 'A1', to: 'A2' } });
+    expect(put(one, { how: 'carrier', carrier: 'GHN' })?.mended).toEqual({ code: { from: 'A1' } });
+    expect(put({ how: 'carrier', carrier: 'GHN' }, one)?.mended).toEqual({ code: { to: 'A1' } });
+    expect(put(one, one)).toBeNull();
+    expect(put(null, one)).toBeNull();
+    expect(put(one, { how: 'counter' })).toBeNull();
   });
 
   it('an outside act says how the order left, with the carrier’s name and never its code; one with no such record has no line', () => {

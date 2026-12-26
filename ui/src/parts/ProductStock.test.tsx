@@ -386,7 +386,9 @@ describe('A product’s stock', () => {
     );
     await user.click(screen.getByRole('button', { name: words.receiveSave }));
 
-    await waitFor(() => expect(onCount.received).toHaveBeenCalledWith(2_500, ULID));
+    await waitFor(() =>
+      expect(onCount.received).toHaveBeenCalledWith(2_500, ULID, expect.any(String)),
+    );
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
     expect(onCount).not.toHaveBeenCalled();
   });
