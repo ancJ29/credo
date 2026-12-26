@@ -354,9 +354,12 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         <Stack gap="md">
           {head}
           {aside}
+        </Stack>
+        {/* The take-away is the page's last part at this width too, under the tabs. */}
+        <Stack gap="md">
+          <Box>{tabbed}</Box>
           {cancelRow}
         </Stack>
-        <Box>{tabbed}</Box>
       </Box>
     ) : (
       <Stack gap="md">

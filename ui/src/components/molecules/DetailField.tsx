@@ -53,11 +53,14 @@ export function DetailField({
           ))}
         {mark && <Tag meaning={mark.meaning}>{mark.text}</Tag>}
         {pencil && (
-          <IconAction
-            label={pencil.words}
-            icon={<IconPencil size={ICON_SIZES.field} />}
-            onClick={pencil.onPress}
-          />
+          // The press stands over and under its line, never making it taller than the value's own.
+          <Box style={{ display: 'flex', alignItems: 'center', height: '1lh' }}>
+            <IconAction
+              label={pencil.words}
+              icon={<IconPencil size={ICON_SIZES.field} />}
+              onClick={pencil.onPress}
+            />
+          </Box>
         )}
       </Group>
     </Stack>
