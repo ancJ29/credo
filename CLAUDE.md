@@ -91,7 +91,8 @@ otherwise runs whole.
   passkey is bound to a name and no IP address has one), `CREDO_PEOPLE` (JSON: each data-set
   person's code to a first password), `CREDO_SEED_URL` (a `POST` makes another client from the data set, the one door a walk has to a client
   of its own) and `CREDO_AUDIT` (JSON: the audit service's two addresses and key, and c-storage's, for
-  `pnpm local activity <client code> <record id>`; never printed); the stack, never the BFF, holds c-storage's super-admin key and registers
+  `pnpm local activity <client code> <record id>`; never printed) and, under `DEMO_FILL=kind:<key>` alone, `CREDO_SHOP` (JSON: a shop
+  of that kind of `pnpm seed`, its people and its records at the app's limits, and an empty company); the stack, never the BFF, holds c-storage's super-admin key and registers
   the BFF's service (a 409 is read by status, then the key is checked)
   ([the app frame](docs/plans/2026-10-27-app-frame.md#the-frame)).
 - **`DEMO_FILL=around-today pnpm stack` fills the demo client** with 38 people, a history and orders around the
