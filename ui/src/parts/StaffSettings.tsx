@@ -376,9 +376,13 @@ export function StaffForm({
           }}
           onReload={onReload}
         />
-        {outcome === 'unitHeld' && <FormMessage kind="error">{t('setup.unitHeld')}</FormMessage>}
+        {outcome === 'unitHeld' && (
+          <FormMessage reveal kind="error">
+            {t('setup.unitHeld')}
+          </FormMessage>
+        )}
         {(outcome === 'invalidFields' || outcome === 'invalidNumbering') && (
-          <FormMessage kind="error">
+          <FormMessage reveal kind="error">
             {t(
               outcome === 'invalidFields'
                 ? (ownFaultOf(fields.own) ?? 'setup.ownInvalid')

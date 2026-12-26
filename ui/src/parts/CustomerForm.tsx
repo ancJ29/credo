@@ -343,7 +343,11 @@ export function CustomerForm({
   return (
     <form onSubmit={submit} noValidate>
       <Stack gap="lg">
-        {tooLong && <FormMessage kind="error">{t('lists.tooLong')}</FormMessage>}
+        {tooLong && (
+          <FormMessage reveal kind="error">
+            {t('lists.tooLong')}
+          </FormMessage>
+        )}
         {phoneWidth ? (
           // One ruled list: the rows hold no gap between them.
           <Stack gap={0}>

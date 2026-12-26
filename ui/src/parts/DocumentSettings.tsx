@@ -115,7 +115,9 @@ export function DocumentSettings({
                 onReload={onReload}
               />
               {outcome === 'invalidNumbering' && (
-                <FormMessage kind="error">{t('setup.numberingInvalid')}</FormMessage>
+                <FormMessage reveal kind="error">
+                  {t('setup.numberingInvalid')}
+                </FormMessage>
               )}
               <NumberingFields
                 value={typed}

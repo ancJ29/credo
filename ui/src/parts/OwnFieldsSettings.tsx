@@ -79,7 +79,9 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
             onReload={onReload}
           />
           {refused && (
-            <FormMessage kind="error">{t(ownFaultOf(own) ?? 'setup.ownInvalid')}</FormMessage>
+            <FormMessage reveal kind="error">
+              {t(ownFaultOf(own) ?? 'setup.ownInvalid')}
+            </FormMessage>
           )}
           <OwnFieldsEditor
             fields={own}

@@ -25,6 +25,7 @@ export function SaveMessage({
   if (outcome === 'conflict') {
     return (
       <FormMessage
+        reveal
         kind="warning"
         act={
           <ActionButton meaning="other" onClick={onReload}>
@@ -38,5 +39,9 @@ export function SaveMessage({
   }
   const said = words[outcome];
   const kind = outcome === 'saved' ? 'saved' : 'error';
-  return said === undefined ? null : <FormMessage kind={kind}>{said}</FormMessage>;
+  return said === undefined ? null : (
+    <FormMessage reveal={outcome !== 'saved'} kind={kind}>
+      {said}
+    </FormMessage>
+  );
 }

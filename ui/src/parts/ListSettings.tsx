@@ -82,7 +82,9 @@ export function ListSettings({
           onReload={onReload}
         />
         {outcome === 'invalidFields' && (
-          <FormMessage kind="error">{t(ownFaultOf(own) ?? 'setup.ownInvalid')}</FormMessage>
+          <FormMessage reveal kind="error">
+            {t(ownFaultOf(own) ?? 'setup.ownInvalid')}
+          </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
           <SettingsSection title={t('lists.ownTitle')} id="own" split>
