@@ -577,28 +577,45 @@ function FormFields({
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
   const cannotSave = !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
-  const submit = (
+  // A new order's way out, what was typed dropped; a draft's form has the page's own.
+  const cancel = existing ? null : (
+    <ActionButton meaning="other" wide={phone} to="/orders">
+      {t('parts.cancel')}
+    </ActionButton>
+  );
+  const confirmPress = confirmNow && (
+    <ActionButton
+      meaning="main"
+      busy={saving}
+      wide={phone}
+      disabled={cannotSave}
+      onClick={() => save(true)}
+    >
+      {t('orders.saveOrder')}
+    </ActionButton>
+  );
+  const keepPress = (
+    <ActionButton
+      meaning={confirmNow ? 'other' : 'main'}
+      busy={saving}
+      wide={phone}
+      disabled={cannotSave}
+      onClick={() => save()}
+    >
+      {t('orders.saveDraft')}
+    </ActionButton>
+  );
+  // On a phone the main act first and "Hủy" last; from 768 "Hủy" first, the main act at the end.
+  const submit = phone ? (
     <>
-      {confirmNow && (
-        <ActionButton
-          meaning="main"
-          busy={saving}
-          wide={phone}
-          disabled={cannotSave}
-          onClick={() => save(true)}
-        >
-          {t('orders.saveOrder')}
-        </ActionButton>
-      )}
-      <ActionButton
-        meaning={confirmNow ? 'other' : 'main'}
-        busy={saving}
-        wide={phone}
-        disabled={cannotSave}
-        onClick={() => save()}
-      >
-        {t('orders.saveDraft')}
-      </ActionButton>
+      {confirmPress}
+      {keepPress}
+    </>
+  ) : (
+    <>
+      {cancel}
+      {keepPress}
+      {confirmPress}
     </>
   );
   // A new order on a phone is filled one stage at a time (`?step=N`, one history entry each); a draft's form and any width from 768 are one page.
@@ -687,6 +704,7 @@ function FormFields({
           {t('orders.stepBack')}
         </ActionButton>
       )}
+      {cancel}
     </Stack>
   );
   const main = (
