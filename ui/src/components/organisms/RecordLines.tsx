@@ -2,6 +2,7 @@ import { Text } from '@mantine/core';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
+import { PersonName } from '../atoms/PersonName';
 import { DataTable } from '../molecules/DataTable';
 import classes from './RecordLines.module.css';
 
@@ -36,36 +37,39 @@ export function RecordLines({
           ...(prices ? [{ heading: headings.amount, number: true }] : []),
           ...(acting ? [{ heading: '' }] : []),
         ]}
-        rows={lines.map(({ key, name, unit, price, quantity, amount, note, act }) => ({
-          key,
-          cells: [
-            ...(unitUnder
-              ? [
-                  <>
-                    {name}
-                    <Text {...TYPE.caption}>{unit}</Text>
-                  </>,
-                ]
-              : [name, unit]),
-            ...(prices
-              ? [
-                  note ? (
+        rows={lines.map(({ key, name: words, to, unit, price, quantity, amount, note, act }) => {
+          const name = <PersonName quiet name={words} to={to} />;
+          return {
+            key,
+            cells: [
+              ...(unitUnder
+                ? [
                     <>
-                      {price}
-                      <Text size="xs" c="var(--credo-warning-text)">
-                        {note}
-                      </Text>
-                    </>
-                  ) : (
-                    price
-                  ),
-                ]
-              : []),
-            quantity,
-            ...(prices ? [amount] : []),
-            ...(acting ? [act && <Act act={act} />] : []),
-          ],
-        }))}
+                      {name}
+                      <Text {...TYPE.caption}>{unit}</Text>
+                    </>,
+                  ]
+                : [name, unit]),
+              ...(prices
+                ? [
+                    note ? (
+                      <>
+                        {price}
+                        <Text size="xs" c="var(--credo-warning-text)">
+                          {note}
+                        </Text>
+                      </>
+                    ) : (
+                      price
+                    ),
+                  ]
+                : []),
+              quantity,
+              ...(prices ? [amount] : []),
+              ...(acting ? [act && <Act act={act} />] : []),
+            ],
+          };
+        })}
         total={
           totalShown
             ? [
@@ -83,10 +87,12 @@ export function RecordLines({
   }
   return (
     <ul className={classes.list} style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}>
-      {lines.map(({ key, name, each, sum, note, act }) => (
+      {lines.map(({ key, name, to, each, sum, note, act }) => (
         <li key={key} className={classes.row}>
           <div className={classes.name}>
-            <Text>{name}</Text>
+            <Text>
+              <PersonName quiet name={name} to={to} />
+            </Text>
             <Text {...TYPE.caption}>{each}</Text>
             {note && (
               <Text size="sm" c="var(--credo-warning-text)">
@@ -142,6 +148,8 @@ export type Total = { label: string; amount: string };
 export type RecordLine = {
   key: string;
   name: string;
+  /** The page the name opens, where whoever reads may open it: the name is its quiet link. */
+  to?: string | undefined;
   unit: string;
   price: string;
   quantity: string;

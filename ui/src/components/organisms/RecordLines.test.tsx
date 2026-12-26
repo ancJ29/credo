@@ -281,3 +281,23 @@ describe('RecordLines', () => {
     },
   );
 });
+
+describe('RecordLines with a page for a name', () => {
+  it.each(['wide', 'phone'] as const)(
+    'at %s: the name is the link to it, and a line with none is words',
+    (width) => {
+      atWidth(width);
+      draw(
+        <RecordLines
+          headings={headings}
+          lines={[{ ...lines[0], to: '/products/a' }, lines[1]]}
+          total={total}
+        />,
+      );
+      const link = screen.getByRole('link', { name: 'Sticky rice' });
+      expect(link.getAttribute('href')).toBe('/products/a');
+      expect(screen.queryByRole('link', { name: LONG })).toBeNull();
+      expect(screen.getByText(LONG)).toBeTruthy();
+    },
+  );
+});

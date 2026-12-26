@@ -729,7 +729,11 @@ export const MapLinkStates = platesOf('MapLink', () => (
 
 /** A person's name as an order names them: a link to their page, and the name alone. */
 export const PersonNameStates = platesOf('PersonName', (state) => (
-  <PersonName name="Nguyễn Văn An" to={state.name === 'A link' ? '#' : undefined} />
+  <PersonName
+    name="Nguyễn Văn An"
+    to={state.name === 'The name alone' ? undefined : '#'}
+    quiet={state.name === 'A quiet link'}
+  />
 ));
 
 /** A tag in the brand's tone, one in each meaning's, and one with a value. */
