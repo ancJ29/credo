@@ -437,6 +437,32 @@ describe('the driver’s home', () => {
     expect(screen.queryByText(words.home.toHandIn)).toBeNull();
   });
 
+  it('home-pages#12c: the last waiting note delivered while the customers are held (the next one’s card read them): the home still says all delivered, never the error page', async () => {
+    atWidth('phone');
+    openApp('/home', {
+      as: TUNG,
+      override: asUser({
+        permissions: {
+          'deliveries.canDeliver': true,
+          'customers.canView': true,
+          'customers.canEdit': true,
+        },
+      }),
+    });
+    await home();
+    await userEvent.click(await screen.findByRole('link', { name: words.home.openNote }));
+    const picture = new File(['photo'], 'photo.png', { type: 'image/png' });
+    await userEvent.upload(
+      await screen.findByLabelText<HTMLInputElement>(words.myDeliveries.photoField),
+      picture,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
+    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    await userEvent.click(screen.getAllByRole('link', { name: words.nav.home })[0]);
+    expect(await screen.findByText(words.home.allDone)).toBeTruthy();
+    expect(screen.queryByText(words.crash.text)).toBeNull();
+  });
+
   it('home-pages#13: nothing today says so and offers the driver’s page', async () => {
     atWidth('phone');
     openApp('/home', { as: TUNG, override: (spied) => holdRequests(spied, []) });
