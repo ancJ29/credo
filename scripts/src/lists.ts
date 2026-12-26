@@ -60,7 +60,7 @@ export const LISTED: Readonly<Record<string, readonly string[]>> = {
     'site/tokens.test.ts',
     'site/words.test.ts',
   ],
-  site: ['config.test.ts', 'gate-build.test.ts'],
+  site: ['config.test.ts', 'gate-build.test.ts', 'fill.test.ts'],
 };
 
 /** The tests left out, from the root, each with its time alone and when it is still run by name. */

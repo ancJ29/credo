@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# ops/remake.sh ridge
-# Brings ridge back from main after ops/destroy.sh ridge: the stack, the release, the app and the
-# check, each the script that already exists, in the order of the 11-11 remake; then it turns on the
-# workflows that reach ridge and reads them back active. Ridge alone: any other name is refused before
-# any call. Ridge is then empty: no operator and no demo copy. The closing gives the next command,
-# ops/operator.sh ridge, which stays its own command (its link works once and is shown on a terminal).
+# ops/remake.sh <env>
+# Brings an environment that keeps invented data alone (ops/lib.sh's INVENTED_ENVS) back from main after
+# ops/destroy.sh <env>: the stack, the release, the app and the check, each the script that already exists, in the
+# order of the 11-11 remake; then it turns on the workflows that reach it and reads them back active. Any other
+# environment is refused before any call. It is then empty: no operator and no demo copy. The closing gives the next
+# command, ops/operator.sh <env>, which stays its own command (its link works once and is shown on a terminal).
 # Each child writes its own log and prints to the terminal; this log holds this script's lines only:
-# each step's start, its exit, and the name of its log. A red at a step stops the run there and the
-# workflows stay off. Every step can be run again, so after a stop the remedy is to run this again.
+# each step's start, its exit, and the name of its log. A red at a step stops the run there and no
+# workflow is turned on. Every step can be run again, so after a stop the remedy is to run this again.
 # One case: when the box never answered (ops/stack.sh dies with "the box never answered through the
 # endpoint"), the run again is an update, and it reaches the step that writes GitHub's secret.
-# An address lane's settings (CREDO_DOMAIN, CREDO_CERTIFICATE_ARN) are read by ops/stack.sh from your
-# environment and passed through unchanged. No --plan: on a creation there is nothing to remove, and
-# stack.sh's own guard still refuses any removal or replacement.
+# The stack's settings (CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID, CREDO_SLACK_CHANNEL_ID) are
+# read by ops/stack.sh from your environment and passed through unchanged. A stack made fresh without the two Slack
+# IDs has no Slack channel. No --plan: on a creation there is nothing to remove, and stack.sh's own guard still
+# refuses any removal or replacement.
 # Needs the three things it checks first: gh logged in, the Bruno CLI (check.sh's version), and
 # pnpm install done. Run from a worktree whose ops/ is origin/main's, in a terminal holding an AWS
 # session. Expected length: about 15 minutes (the stack about 5, the release and the app 3 to 7,
@@ -23,13 +24,14 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 [ $# -eq 1 ] || {
-  echo "usage: ops/remake.sh ridge" >&2
+  echo "usage: ops/remake.sh <env>" >&2
+  echo "       in front of it, when the stack has them: CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID, CREDO_SLACK_CHANNEL_ID" >&2
   exit 2
 }
 ENVNAME=$1
 
 log_start remake "$ENVNAME"
-refuse_real "$ENVNAME" "remake.sh remakes ridge alone: any other environment may hold a real company's records"
+refuse_real "$ENVNAME" "remake.sh remakes only the environments that keep invented data alone ($INVENTED_ENVS): any other may hold a real company's records"
 main_synced
 
 command -v gh >/dev/null 2>&1 || die "gh is not installed"
@@ -42,6 +44,9 @@ WF_FILES=$(workflows_of "$ENVNAME")
 REPO=$(repository)
 [ -n "$REPO" ] || die "the origin remote names no repository"
 LOG_DIR=$(dirname "$LOG")
+# what a stop says of the workflows: destroy.sh leaves deploy.yml on while another name is deployed
+OTHERS=$(other_deploy_envs "$ENVNAME")
+if [ -n "$OTHERS" ]; then WF_SAYS="no workflow was changed (deploy.yml stays on for $OTHERS)"; else WF_SAYS="the workflows stay off"; fi
 N_STEPS=5
 N=0
 
@@ -61,7 +66,7 @@ run_step() {
   clog=$(child_log "${script%.sh}")
   echo "-- step $N/$N_STEPS: ops/$script ended with exit $rc; its log: $(basename "${clog:-none}")"
   if [ "$rc" != 0 ]; then
-    echo "== stopped at step $N/$N_STEPS, ops/$script (exit $rc). No later step ran and the workflows stay off. Read its log, then run ops/remake.sh $ENVNAME again."
+    echo "== stopped at step $N/$N_STEPS, ops/$script (exit $rc). No later step ran and $WF_SAYS. Read its log, then run ops/remake.sh $ENVNAME again."
     exit 1
   fi
 }
@@ -86,8 +91,9 @@ if [ -n "$REDS" ]; then
   exit 1
 fi
 
-echo "== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy."
+echo "== $ENVNAME is remade from main and checked. It is empty: it holds no operator and no demo copy."
 echo "   Your next step, the operator's one-time link, which you open at the new address to make your passkey:"
 echo "        cd $REPO_DIR && bash $OPS_DIR/operator.sh $ENVNAME"
 echo "   The app's address may be a new one: anything that holds the old address (links, Bruno environment files, bookmarks, a DNS record) is repointed by hand."
+echo "   A stack made without CREDO_SLACK_WORKSPACE_ID and CREDO_SLACK_CHANNEL_ID has no Slack channel: its alarms then reach nobody in Slack."
 verdict

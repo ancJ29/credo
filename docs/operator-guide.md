@@ -95,6 +95,9 @@ stack.
 
 ### An environment
 
+Every step for a new environment, from nothing, is one page: [make a new environment](partners/new-environment.md).
+The command below makes or updates ridge's stack alone.
+
 ```sh
 cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/main" && bash ops/stack.sh env ridge
 ```
