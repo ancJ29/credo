@@ -44,13 +44,40 @@ const DEVICE = 'device-local-days';
 
 /** The two invented pictures a delivery goes with: its slip always, the packed goods besides for some. */
 const PICTURES = ['delivery-slip.jpg', 'delivery-packs.jpg'];
-const pictures = () =>
+export const pictures = () =>
   Promise.all(
     PICTURES.map(async (name) => {
       const bytes = await readFile(new URL(`./days-photos/${name}`, import.meta.url));
       return `data:image/jpeg;base64,${bytes.toString('base64')}`;
     }),
   );
+
+/** The calls of one company's own people on the app in this process: each as the signed-in person named by `authId`
+ * (none for the sign-in), and `signIn`, which answers that id. A refusal throws, with the call. */
+export function companyCalls(app: ReturnType<typeof buildApp>, code: string) {
+  const call = async <T>(
+    method: 'GET' | 'POST',
+    url: string,
+    authId: string | null,
+    payload?: object,
+  ) => {
+    const reply = await app.inject({
+      method,
+      url,
+      headers: {
+        [CLIENT_HEADER]: code,
+        [DEVICE_HEADER]: DEVICE,
+        ...(authId ? { [AUTH_HEADER]: authId } : {}),
+      },
+      payload,
+    });
+    if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}`);
+    return reply.json<T>();
+  };
+  const signIn = async (name: string, password: string) =>
+    (await call<SessionReply>('POST', ROUTES.signIn, null, { name, password })).authId;
+  return { call, signIn };
+}
 
 /** A company's own steps a record goes through inside the stage it stands at, in the order its buttons are offered. */
 export function ownSteps(
@@ -107,28 +134,10 @@ export async function makeDays({
     serviceKey: 'the local shops',
     logger: false,
   });
-  const call = async <T>(
-    method: 'GET' | 'POST',
-    url: string,
-    authId: string | null,
-    payload?: object,
-  ) => {
-    const reply = await app.inject({
-      method,
-      url,
-      headers: {
-        [CLIENT_HEADER]: code,
-        [DEVICE_HEADER]: DEVICE,
-        ...(authId ? { [AUTH_HEADER]: authId } : {}),
-      },
-      payload,
-    });
-    if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}`);
-    return reply.json<T>();
-  };
+  const calls = companyCalls(app, code);
+  const { call } = calls;
   // Signed in at the moment of the run, the latest of the clock's times, so each session holds for every act before it.
-  const signIn = async (name: string) =>
-    (await call<SessionReply>('POST', ROUTES.signIn, null, { name, password })).authId;
+  const signIn = (name: string) => calls.signIn(name, password);
   let written = 0;
   let planned = 0;
   try {
