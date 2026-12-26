@@ -275,7 +275,12 @@ export function ResetAsk({
       onClose={onClose}
       title={t('flow.reset.title')}
       problem={problem}
-      acts={{ main: { label: t('flow.reset.confirm'), onClick: onConfirm, busy } }}
+      sheet
+      acts={{
+        danger: true,
+        main: { label: t('flow.reset.confirm'), onClick: onConfirm, busy },
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
+      }}
     >
       <Stack gap="sm">
         {lines.map((line) => (

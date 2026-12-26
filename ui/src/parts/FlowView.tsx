@@ -42,7 +42,7 @@ export function FlowView({
       />
       {onReset && (
         <Group>
-          <ActionButton meaning="quiet" onClick={onReset}>
+          <ActionButton meaning="quietDanger" onClick={onReset}>
             {t('flow.reset.title')}
           </ActionButton>
         </Group>
