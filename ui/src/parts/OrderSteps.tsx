@@ -27,7 +27,7 @@ import {
   usePressIcons,
 } from '../flow';
 import { ActionButton } from '../components/atoms/ActionButton';
-import { flowIconNode, ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
+import { ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { type useOutside } from './OrderOutside';

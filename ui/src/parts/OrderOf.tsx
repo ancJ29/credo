@@ -318,10 +318,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                     <ActionButton
                       meaning="other"
                       wide={phone}
-                      icon={menuActs[0]!.icon}
-                      onClick={menuActs[0]!.onClick}
+                      icon={menuActs[0].icon}
+                      onClick={menuActs[0].onClick}
                     >
-                      {menuActs[0]!.label}
+                      {menuActs[0].label}
                     </ActionButton>
                   ) : undefined
                 }
