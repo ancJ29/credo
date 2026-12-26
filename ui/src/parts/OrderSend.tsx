@@ -279,7 +279,7 @@ function PlaceBoxes({
   const boxes = (
     <Stack gap="sm" w="100%">
       <TextInput
-        label={t('orders.placeText')}
+        aria-label={t('orders.placeText')}
         placeholder={t('orders.placeTyped')}
         autoComplete="off"
         maxLength={ADDRESS_MAX}

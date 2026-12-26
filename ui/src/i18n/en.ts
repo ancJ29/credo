@@ -1785,7 +1785,7 @@ export const en = {
     placeBack: 'Use the saved address',
     placeTyped: 'House number, street, ward, district',
     placeText: 'Address',
-    placeLink: 'Google Maps link (optional)',
+    placeLink: 'Google Maps link',
     placeLinkHint: 'https://maps.app.goo.gl/…',
     sendSubject: 'Order {{number}} · {{name}}',
     sendDay: 'Delivery date',

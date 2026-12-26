@@ -1772,7 +1772,7 @@ export const vi: Dictionary = {
     placeBack: 'Dùng địa chỉ đã có',
     placeTyped: 'Số nhà, đường, phường, quận',
     placeText: 'Địa chỉ',
-    placeLink: 'Đường dẫn Google Maps (không bắt buộc)',
+    placeLink: 'Đường dẫn Google Maps',
     placeLinkHint: 'https://maps.app.goo.gl/…',
     sendSubject: 'Đơn {{number}} · {{name}}',
     sendDay: 'Ngày giao hàng',
