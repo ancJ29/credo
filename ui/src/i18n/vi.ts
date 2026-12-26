@@ -2174,7 +2174,7 @@ export const vi: Dictionary = {
     filterShow: 'Xem {{count}} phiếu',
     filterShowDays: 'Xem phiếu giao',
     days: 'Ngày',
-    filterNone: 'Không có phiếu giao hàng',
+    filterNone: 'Không có phiếu',
     noMatch: 'Không tìm thấy phiếu giao hàng nào.',
     status: 'Trạng thái',
     statusAll: 'Tất cả trạng thái',
