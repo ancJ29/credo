@@ -4908,7 +4908,7 @@ cp "$CHK/fn.json" "$CHK/fn.eleven"
 jq -c '.Names -= ["PHOTO_STORE_URL", "PHOTO_STORE_KEY_ID", "PHOTO_STORE_KEY_SECRET"]' "$CHK/fn.eleven" >"$CHK/fn.json"
 chk_run photoless check.sh ridge --reads-only
 check "13 of the delivery photos plan: a function with the eight variables and no photo store is red, naming the box's photo-store.env and that no driver can deliver" "1 1 1" \
-  "$RC $(chk_has "RED  the function holds the photo store's three settings.*photo-store.env" "$S/out") $(chk_has "^RED .*no driver can deliver" "$S/out")"
+  "$RC $(chk_has "RED  the function holds the photo store's three settings.*photo-store.env is missing, so write it with ops/photo-store.sh ridge" "$S/out") $(chk_has "^RED .*no driver can deliver" "$S/out")"
 cp "$CHK/fn.eleven" "$CHK/fn.json"
 # a box added (plan step 6y): app.sh hands the function STORAGE_BOXES then and only then, and the check wants it exactly then.
 # The whole check with b2 in the stack runs a second check of its own (--box b2); under FAKE_BOX2_DOWN=1 that run's
@@ -5459,12 +5459,7 @@ photo_run() { # <state name> <address> <bucket> <id> <secret> [VAR=value…]: th
   printf '%s\n' "$2" "$3" "$4" "$5" >"$S/typed"
   shift 5
   RC=0
-  (
-    cd "$E2E/repo"
-    export PATH="$PS_BIN:$PATH" OPS_TEST_NO_TTY=1
-    for kv in "$@"; do export "${kv?}"; done
-    bash ops/photo-store.sh ridge
-  ) >"$S/out" 2>&1 <"$S/typed" || RC=$?
+  (cd "$E2E/repo" && env PATH="$PS_BIN:$PATH" OPS_TEST_NO_TTY=1 "$@" bash ops/photo-store.sh ridge) >"$S/out" 2>&1 <"$S/typed" || RC=$?
 }
 ps_calls() { echo "$(file_state "$S/aws.calls") $(file_state "$S/ssh.calls") $(file_state "$S/curl.args")"; }
 ps_typed() { cat "$OPS_LOG_DIR"/*.log "$S/out" "$S/ssh.calls" "$S/curl.args" 2>/dev/null | grep -cE "$PS_ADDR|$PS_ID|$PS_SECRET" || true; }

@@ -547,7 +547,7 @@ in the credo root's `logs/`.
 
 2. Up, about 15 minutes. It runs `ops/stack.sh env ridge`, `ops/release.sh ridge`, `ops/app.sh ridge` and
    `ops/check.sh ridge` in that order, then turns the workflow on and reads it back active. A red
-   stops it at that step with the workflows still off; run it again. On a new box the check is red until
+   stops it at that step with no workflow turned on; run it again. On a new box the check is red until
    the photo store's file is written ([the photo store's file](#the-photo-stores-file)): write it, then run
    the remake again. Where ridge had a domain, run it with `CREDO_DOMAIN` and `CREDO_CERTIFICATE_ARN` in its
    environment ([a company's own address](#a-companys-own-address)), and where it had a Slack channel, with
@@ -569,6 +569,7 @@ What each log's last lines read:
 - The remake's log ends `== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.`,
   the operator's command, a line that the address may be new, then `== green` and `== exit 0`. A stop reads
   `== stopped at step <n>/<total>, ops/<script> (exit <code>). No later step ran and the workflows stay off.`
+  (with another name in `DEPLOY_ENVS` it ends `No later step ran and no workflow was changed (deploy.yml stays on for <names>).`)
 
 Ridge is empty after the remake. Nothing makes the demo copies again, and the records are gone with
 the disk; empty clients are made at `/operator`. The app's address may be new, and a DNS record that points at the old one is repointed by hand.

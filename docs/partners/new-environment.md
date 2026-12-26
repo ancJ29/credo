@@ -460,7 +460,7 @@ What you will see: `proved`, which means that the safety copy holds the last cha
 bash ops/destroy.sh fjord
 ```
 
-What you will see: a list of everything it found, then a question. Type `fjord` to go on; anything else stops it with nothing changed. It then deletes piece by piece, reads each back as gone, and ends `== verdict: fjord is destroyed` and `== exit 0`. About 5 minutes. If it stops part way, run it again: it goes on from there.
+What you will see: a list of everything it found, then a question. Type `fjord` to go on; anything else stops it with nothing changed. It then deletes piece by piece, reads each back as gone, and ends `== verdict: fjord is destroyed, deploy.yml stays on for ridge` (the names after `for` are the other environments GitHub still deploys; with none, it says `deploy.yml is off`) and `== exit 0`. About 5 minutes. If it stops part way, run it again: it goes on from there.
 
 **To have it back, empty:**
 
