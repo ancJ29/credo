@@ -37,6 +37,7 @@ const WORD = {
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',
+  'delivery.driverNote': 'history.by.deliveryDriverNote',
   'delivery.status': 'history.by.deliveryStatus',
 } as const satisfies Record<OrderAction, string>;
 

@@ -69,7 +69,8 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
    * keeps its id for good, so a send again makes a new one), so the next press makes it anew from the date as it stands. */
   const made = useRef<{ id: string; over: string } | null>(null);
   const send =
-    (doc: OrderDoc) => (driverId: string, day: string, lines?: SendLines, place?: SendPlace) => {
+    (doc: OrderDoc) =>
+    (driverId: string, day: string, lines?: SendLines, place?: SendPlace, driverNote?: string) => {
       // "again" only where the order had a note before this press (a live one is not sent over): a dropped one or a
       // delivered part. Read on the order as it stands now, never on the answer.
       const again = doc.record.dropped !== undefined || hasParts(doc.record);
@@ -86,6 +87,7 @@ export function useSteps(page: PageProps, onDoc: (saved: SavedOrder, done: Done)
             day,
             ...(lines === undefined ? {} : { lines }),
             ...(place === undefined ? {} : { place }),
+            ...(driverNote === undefined ? {} : { driverNote }),
           };
           const result = await page.api
             .sendOrder(doc.record.id, request)
@@ -471,7 +473,13 @@ function SendDialog({
   outcome: Outcome<OrderDoc>;
   /** The order's customer or buyer, whose addresses the delivery's address is chosen from. */
   customer?: OrderCustomer;
-  onSend: (driverId: string, day: string, lines?: SendLines, place?: SendPlace) => void;
+  onSend: (
+    driverId: string,
+    day: string,
+    lines?: SendLines,
+    place?: SendPlace,
+    driverNote?: string,
+  ) => void;
   onTheirs: (current: OrderDoc) => void;
   onClose: () => void;
 }) {
@@ -479,7 +487,7 @@ function SendDialog({
   const boxes = useSendBoxes(page, minDay, false, choice, rest, customer);
   // On a phone and a tablet (below the `lg` break, the app's `PRESS_QUERY`) the window opens with nothing focused: the driver's list would open over the day and the address, and its search raise the keyboard.
   const touch = useMatches(null, PRESS_QUERY);
-  const { loaded, drivers, driverId, day, ready, give, place } = boxes;
+  const { loaded, drivers, driverId, day, ready, give, place, memo } = boxes;
   // Decided once, as the boxes are first ready: wherever "Giao" can be pressed at the opening (the driver held or chosen) the window opens on it, not on a box whose list would open over the day. Never again: a later change would move the focus under her hands (and `Dialog` keeps to it).
   const [mainFirst, setMainFirst] = useState<boolean | null>(null);
   if (mainFirst === null && ready) setMainFirst(true);
@@ -506,7 +514,7 @@ function SendDialog({
           ? {
               main: {
                 label: submit,
-                onClick: () => ready && onSend(driverId, day, give?.lines, place),
+                onClick: () => ready && onSend(driverId, day, give?.lines, place, memo),
                 disabled: !ready,
                 busy,
               },

@@ -78,6 +78,7 @@ import {
   type OutsideDoneRequest,
   type ReturnRequest,
   type MoveDeliveryRequest,
+  type DriverNoteRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
   type CreateClientReply,
@@ -1803,6 +1804,11 @@ export function createApi({
     /** A waiting delivery's day changed in place, over the version read; a 409 carries it as it is now. */
     async moveDelivery(id: string, request: MoveDeliveryRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.day(id), request);
+    },
+
+    /** A waiting delivery's memo for its driver changed or, with `''`, taken off, over the version read; a 409 carries it as it is now. */
+    async setDriverNote(id: string, request: DriverNoteRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.driverNote(id), request);
     },
 
     /** A request marked delivered once its photo was sent, by its own driver; a 409 carries it as

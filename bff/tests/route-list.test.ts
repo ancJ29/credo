@@ -78,9 +78,9 @@ describe('The route list: every route names who may call it, and every route tha
     const exempt = changing.filter((one) => one.exempt);
     expect(declared.length + exempt.length).toBe(changing.length);
     expect({ declared: declared.length, exempt: exempt.length, total: changing.length }).toEqual({
-      declared: 79,
+      declared: 80,
       exempt: 24,
-      total: 103,
+      total: 104,
     });
   });
 

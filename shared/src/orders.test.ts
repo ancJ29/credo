@@ -11,6 +11,10 @@ import {
   demoId,
 } from './demo';
 import {
+  driverNotedAs,
+  driverNoteRequestSchema,
+  NOTE_MAX,
+  withoutDriverNote,
   cancelRequestSchema,
   failDeliveryRequestSchema,
   receivedBackRequestSchema,
@@ -1956,5 +1960,49 @@ describe('a price optional', () => {
     expect(done.lines).toEqual([{ ...lines[0], quantity: 4 }]);
     expect(done).not.toHaveProperty('total');
     expect(orderSchema.safeParse(done).success).toBe(true);
+  });
+});
+
+describe('a delivery’s memo for its driver', () => {
+  const tag = demoId(99);
+  const ask = (driverNote: unknown) =>
+    driverNoteRequestSchema.safeParse({ version: tag, driverNote });
+
+  it('is set, changed and, for an empty one, taken off, and a delivery that says it already is the same delivery', () => {
+    const [note] = DEMO_DELIVERIES;
+    const set = driverNotedAs(note, 'Gọi trước');
+    expect(set).toEqual({ ...note, driverNote: 'Gọi trước' });
+    expect(driverNotedAs(set, 'Gọi trước')).toBe(set);
+    expect(driverNotedAs(set, 'Cổng sau')).toEqual({ ...note, driverNote: 'Cổng sau' });
+    expect(driverNotedAs(set, '')).toEqual(note);
+    expect(driverNotedAs(note, '')).toBe(note);
+    expect(deliveryRequestSchema.safeParse(set).data).toEqual(set);
+  });
+
+  it('is asked trimmed, empty to take it off, no longer than a note; a send’s is never empty', () => {
+    expect(ask('  Gọi trước  ').data?.driverNote).toBe('Gọi trước');
+    expect(ask('   ').data?.driverNote).toBe('');
+    expect(ask('a'.repeat(NOTE_MAX)).success).toBe(true);
+    expect(ask('a'.repeat(NOTE_MAX + 1)).success).toBe(false);
+    expect(ask(undefined).success).toBe(false);
+    const send = {
+      id: DEMO_DELIVERIES[0].id,
+      version: tag,
+      driverId: demoId(1),
+      day: DEMO_TODAY,
+    };
+    expect(sendOrderRequestSchema.safeParse(send).success).toBe(true);
+    expect(sendOrderRequestSchema.safeParse({ ...send, driverNote: 'Gọi' }).success).toBe(true);
+    for (const driverNote of ['', '  ', 'a'.repeat(NOTE_MAX + 1)]) {
+      expect(sendOrderRequestSchema.safeParse({ ...send, driverNote }).success).toBe(false);
+    }
+  });
+
+  it('is left off a record the log holds, and any other value stays as it is', () => {
+    const note = { number: 'GH-1', driverNote: 'Gọi trước' };
+    expect(withoutDriverNote(note)).toEqual({ number: 'GH-1' });
+    for (const other of [null, undefined, 'x', DEMO_DELIVERIES[0]]) {
+      expect(withoutDriverNote(other)).toBe(other);
+    }
   });
 });

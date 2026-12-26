@@ -144,6 +144,8 @@ export const deliveryRoutes = {
   seen: (id: string) => `${ROUTES.deliveries}/${id}/seen`,
   /** The delivery day of a waiting delivery, changed in place. */
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
+  /** The memo for the driver of a waiting delivery, changed or taken off. */
+  driverNote: (id: string) => `${ROUTES.deliveries}/${id}/driver-note`,
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,
   /** Asking where the delivery's photo may be sent. */
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,

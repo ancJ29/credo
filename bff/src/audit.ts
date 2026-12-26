@@ -5,6 +5,7 @@ import {
   type FlowMoved,
   personActorId,
   ROOT_ACTOR,
+  withoutDriverNote,
 } from '@credo/shared';
 import type { FastifyRequest } from 'fastify';
 import { conflict } from './errors';
@@ -62,7 +63,8 @@ export type Entry = {
   /** The record the change is to, once the route knows it (a create mints its id late). */
   target: (id: string) => void;
   /** The change landed: the record before it (none for a create) and after. A memo never holds a
-   * password, a hash or a photo's bytes: those routes pass none. */
+   * password, a hash or a photo's bytes: those routes pass none. A delivery's memo for its driver is taken
+   * off here, from every record a memo holds. */
   saved: (before: unknown, after: unknown) => void;
   /** The records a press moved besides its own and the rules it passed, in the press's entry. */
   flowed: (flow: { moved: FlowMoved[]; passed: string[] }) => void;
@@ -116,7 +118,12 @@ export function declare(
       ...entry,
       action: own,
       targetId: id,
-      memo: { by: actor.by, before, after, outcome: 'saved' },
+      memo: {
+        by: actor.by,
+        before: withoutDriverNote(before),
+        after: withoutDriverNote(after),
+        outcome: 'saved',
+      },
     }));
     write();
   };
@@ -125,7 +132,13 @@ export function declare(
       entry.targetId = id;
     },
     saved: (before, after) => {
-      entry.memo = { by: actor.by, before, after, outcome: 'saved', ...flowed };
+      entry.memo = {
+        by: actor.by,
+        before: withoutDriverNote(before),
+        after: withoutDriverNote(after),
+        outcome: 'saved',
+        ...flowed,
+      };
     },
     flowed: ({ moved, passed }) => {
       flowed = moved.length || passed.length ? { moved, passed } : {};
@@ -146,7 +159,13 @@ export function declare(
         ...entry,
         action: own,
         targetId: id,
-        memo: { by: actor.by, before, after, outcome: 'saved' as const, ...extra },
+        memo: {
+          by: actor.by,
+          before: withoutDriverNote(before),
+          after: withoutDriverNote(after),
+          outcome: 'saved' as const,
+          ...extra,
+        },
       }));
       write();
     },

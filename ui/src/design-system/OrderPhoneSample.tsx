@@ -184,6 +184,7 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
                   ready: true,
                 }}
                 onQuantity={NOTHING}
+                onDriverNote={NOTHING}
                 onDriver={setDriverId}
                 onDay={setDay}
               />

@@ -7,6 +7,8 @@ import {
   deliverSentRequestSchema,
   failDeliveryRequestSchema,
   deliveryRoutes,
+  driverNotedAs,
+  driverNoteRequestSchema,
   customerIdOf,
   filledFrom,
   limitsPresses,
@@ -189,6 +191,27 @@ export function registerDeliveryRoutes(
             ? was
             : { ...was, day: body.day, corrected: { at: now(), by: whoOf(request).name } },
         );
+      });
+      return { ...saved, order: null };
+    },
+  );
+
+  /** A waiting delivery's memo for its driver changed or, with `''`, taken off: one write of the delivery alone,
+   * over the version read, and no write where it says that already. One that no longer waits is a 409 as it is
+   * now. It is not the order's note, and leaves no "corrected" mark. */
+  app.post(
+    deliveryRoutes.driverNote(':id'),
+    guarded(right('orders.canEdit'), { audit: 'delivery.driverNote', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(driverNoteRequestSchema, request.body);
+      const id = filedIdOf(request, 'deliveries');
+      const saved = await settle(request, entry, (list) => {
+        const found = mustFind(list, id);
+        if (found.record.state !== 'waiting') throw conflict(found);
+        // one that says it already is answered as it stands, whatever the version, and nothing is written
+        if (driverNotedAs(found.record, body.driverNote) === found.record) return { answer: found };
+        return saveOver(list, id, body.version, (was) => driverNotedAs(was, body.driverNote));
       });
       return { ...saved, order: null };
     },

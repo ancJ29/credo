@@ -151,6 +151,7 @@ function OfficeRequestSample() {
   const [tab, setTab] = useState('info');
   const request = noteOf(language, {
     note: { vi: 'Gọi trước khi giao', en: 'Call before delivery' }[language],
+    driverNote: { vi: 'Đi lối cổng sau', en: 'Use the back gate' }[language],
   });
   return (
     <Stack p="md">
@@ -192,6 +193,13 @@ function OfficeRequestSample() {
                         page={OFFICE_PAGE}
                         customer={request.customer}
                         acts={<CallAndMap customer={request.customer} callOnPhoneAlone />}
+                      />
+                    }
+                    driverNote={
+                      <DetailField
+                        label={t('orders.driverNote')}
+                        value={request.driverNote}
+                        act={{ words: t('orders.editDriverNote'), pencil: true, onPress: NOTHING }}
                       />
                     }
                     note={request.note}

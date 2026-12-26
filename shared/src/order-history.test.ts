@@ -49,6 +49,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       action: 'order.create',
       at: '2026-12-13T09:00:00.000Z',
       by: 'Tuấn',
+      byId: 'p1',
     });
     expect(orderActOf(given('order.confirm', 'Bình'))).toMatchObject({ to: 'Bình' });
     expect(orderActOf(given('order.send', 'Cường'))).toMatchObject({
@@ -73,10 +74,52 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       action: 'delivery.day',
       at: '2026-12-13T09:00:00.000Z',
       by: 'Tuấn',
+      byId: 'p1',
       delivery: 'o1',
       day: '2026-12-16',
     });
     expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
+  });
+
+  it('gives the id of the person who did it, and of the driver given; an entry that kept no driver’s id names the driver alone', () => {
+    const made = given('order.send', 'Cường');
+    expect(orderActOf(made)).toMatchObject({ by: 'Tuấn', byId: 'p1', to: 'Cường', toId: 'x' });
+    const old = orderActOf(
+      entry({
+        action: 'order.confirm',
+        memo: { by: 'Tuấn', after: { request: { id: 'd1', driver: { name: 'Bình' } } } },
+      }),
+    );
+    expect(old).toMatchObject({ to: 'Bình' });
+    expect(old).not.toHaveProperty('toId');
+  });
+
+  it('gives no id for the account’s owner with no person, whose name is withheld too, nor for an operator or an actor that names nobody, on a press’s line and a rule’s', () => {
+    const moved = [{ kind: 'order', to: 'left', rule: 'on-its-way' }];
+    for (const actorId of [ROOT_ACTOR, 'operator.o1', 'employee.']) {
+      const one = entry({ actorId, memo: { by: 'Tuấn', after: {}, moved } });
+      for (const line of [orderActOf(one), ...ruleActsOf(one)]) {
+        expect(line, actorId).not.toHaveProperty('byId');
+        expect(line?.by).toBe(actorId === ROOT_ACTOR ? null : 'Tuấn');
+      }
+    }
+    const [ruled] = ruleActsOf(entry({ memo: { by: 'Tuấn', after: {}, moved } }));
+    expect(ruled).toMatchObject({ by: 'Tuấn', byId: 'p1' });
+  });
+
+  it('gives the change of a delivery’s memo for its driver a line with who made it, and nothing of its words', () => {
+    const changed = entry({
+      action: 'delivery.driverNote',
+      memo: { by: 'Tuấn', before: { number: 'GH-1' }, after: { number: 'GH-1' }, outcome: 'saved' },
+    });
+    expect(orderActOf(changed)).toEqual({
+      id: changed.id,
+      action: 'delivery.driverNote',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+      byId: 'p1',
+      delivery: 'o1',
+    });
   });
 
   it('order-correct#6: a correction is a line of the order’s history, with who made it', () => {
@@ -89,6 +132,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
       action: 'order.correct',
       at: '2026-12-13T09:00:00.000Z',
       by: 'Tuấn',
+      byId: 'p1',
     });
   });
 
@@ -149,6 +193,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
         action: 'delivery.deliver',
         at: '2026-12-13T09:00:00.000Z',
         by: 'Tuấn',
+        byId: 'p1',
         ruled: { status: 'fulfilled', rule: 'delivered-fulfils', kind: 'order' },
       },
       {
@@ -156,6 +201,7 @@ describe('One entry of an order or its delivery is one line of who did what', ()
         action: 'delivery.deliver',
         at: '2026-12-13T09:00:00.000Z',
         by: 'Tuấn',
+        byId: 'p1',
         ruled: { status: 'cancelled', rule: 'x', kind: 'request' },
       },
     ]);

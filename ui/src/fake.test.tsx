@@ -105,6 +105,7 @@ import {
   idSchema,
   ULID,
   newFiledId,
+  NOTE_MAX,
   WRONG_DATE,
   madeOn,
   PREFIX_TAKEN,
@@ -929,6 +930,7 @@ describe('the fake Api', () => {
         'seenDelivery',
         'returnOrder',
         'moveDelivery',
+        'setDriverNote',
         'closeDay',
         'deliver',
         'askPhotoAddress',
@@ -6546,6 +6548,111 @@ describe('the fake Api’s days settled', () => {
         day: DEMO_TODAY,
       }),
     ).toMatchObject({ kind: 'conflict', current: { record: { state: 'cancelled' } } });
+  });
+
+  it('The fake keeps a delivery’s memo for its driver as the BFF does: written at the give, changed, taken off, the same one writing nothing', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const [customer] = await recordsIn(api, 'customers');
+    const [product] = await recordsIn(api, 'products');
+    const draft = await api.createOrder({
+      id: newFiledId('orders', DEMO_TODAY, newId()),
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      note: 'Đơn gấp',
+      extra: {},
+    });
+    if (draft.kind !== 'done') throw new Error('the order was made');
+    const confirmed = await api.confirmOrder(draft.doc.record.id, { version: draft.doc.v });
+    if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+    const sent = await api.sendOrder(draft.doc.record.id, {
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: confirmed.doc.v,
+      driverId: tung.id,
+      day: DEMO_TODAY,
+      driverNote: 'Đi cổng sau',
+    });
+    if (sent.kind !== 'done' || !sent.doc.request) throw new Error('the order was sent');
+    const { id } = sent.doc.request.record;
+    const { v } = sent.doc.request;
+    expect(sent.doc.request.record).toMatchObject({ note: 'Đơn gấp', driverNote: 'Đi cổng sau' });
+
+    const changed = await api.setDriverNote(id, { version: v, driverNote: ' Gọi trước ' });
+    expect(changed).toMatchObject({ kind: 'done', doc: { record: { driverNote: 'Gọi trước' } } });
+    // the same memo, over the version read before, is answered as it stands; another is a conflict
+    const now = await versionAt(api, DEMO_TODAY, id);
+    expect(await api.setDriverNote(id, { version: v, driverNote: 'Gọi trước' })).toMatchObject({
+      kind: 'done',
+      doc: { v: now },
+    });
+    expect(await api.setDriverNote(id, { version: v, driverNote: 'Khác' })).toMatchObject({
+      kind: 'conflict',
+    });
+    const off = await api.setDriverNote(id, { version: now, driverNote: '' });
+    if (off.kind !== 'done') throw new Error('the memo was taken off');
+    expect(off.doc.record).not.toHaveProperty('driverNote');
+    expect(off.doc.record.note).toBe('Đơn gấp');
+    expect(off.doc.record).not.toHaveProperty('corrected');
+    expect(
+      await status(
+        api.setDriverNote(id, { version: off.doc.v, driverNote: 'a'.repeat(NOTE_MAX + 1) }),
+      ),
+    ).toBe(400);
+    const { lines } = await api.orderHistory(draft.doc.record.id);
+    expect(lines.filter((line) => line.action === 'delivery.driverNote')).toHaveLength(2);
+    // one that no longer waits is shown as it is now
+    const cancelled = await api.cancelDelivery(id, { version: off.doc.v });
+    expect(cancelled.kind).toBe('done');
+    expect(
+      await api.setDriverNote(id, {
+        version: await versionAt(api, DEMO_TODAY, id),
+        driverNote: 'Khác',
+      }),
+    ).toMatchObject({ kind: 'conflict', current: { record: { state: 'cancelled' } } });
+    // a cue of 409 answers the delivery as it stands, once
+    const cued = fake('setDriverNote:409', { client: 'fake.session' });
+    const waiting = (await requestsOn(cued, DEMO_TODAY)).find((one) => one.state === 'waiting')!;
+    expect(
+      await cued.setDriverNote(waiting.id, {
+        version: await versionAt(cued, DEMO_TODAY, waiting.id),
+        driverNote: 'Khác',
+      }),
+    ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
+  });
+
+  it('The fake’s histories carry the ids the BFF’s do: who did the act and the driver given, and none for the owner with no person', async () => {
+    const lan = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!;
+    const [customer] = await recordsIn(fake('', { client: 'fake.session' }), 'customers');
+    const [product] = await recordsIn(fake('', { client: 'fake.session' }), 'products');
+    for (const [client, byId] of [
+      [`fake.session.${lan.id}`, lan.id],
+      ['fake.session', undefined],
+    ] as const) {
+      const api = fake('', { client });
+      const draft = await api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: customer.id,
+        lines: [{ productId: product.id, quantity: 1 }],
+        extra: {},
+      });
+      if (draft.kind !== 'done') throw new Error('the order was made');
+      const confirmed = await api.confirmOrder(draft.doc.record.id, { version: draft.doc.v });
+      if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+      await api.sendOrder(draft.doc.record.id, {
+        id: newFiledId('deliveries', DEMO_TODAY, newId()),
+        version: confirmed.doc.v,
+        driverId: tung.id,
+        day: DEMO_TODAY,
+      });
+      const { lines } = await api.orderHistory(draft.doc.record.id);
+      expect(lines.map((line) => line.byId)).toEqual(lines.map(() => byId));
+      expect(lines.find((line) => line.action === 'order.send')?.toId).toBe(tung.id);
+      // a person changes their own password, the owner sets somebody's: an act done to a person, each
+      const done = byId ?? tung.id;
+      if (byId) await api.changePassword('old', 'Valid-pass-1!');
+      else await api.setPassword(done, null);
+      const [newest] = (await api.personHistory(done)).lines;
+      expect(newest?.byId).toBe(byId);
+    }
   });
 
   it('The fake leaves a driver what payments by hand did not take, as the BFF does: at the payment, the next give and a correction, and at the close', async () => {

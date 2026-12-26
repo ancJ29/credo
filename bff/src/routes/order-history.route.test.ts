@@ -225,6 +225,20 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     expect(reply.body).not.toContain('before');
   });
 
+  it('gives each line the id of who did it, and the line that gave the order the driver’s', async () => {
+    const w = await setup();
+    const given = await w.confirmed(await w.made());
+
+    const reply = await history(w.office.call, given.record);
+
+    const { lines } = orderHistoryReplySchema.parse(reply.json());
+    expect(lines.map((line) => [line.action, line.byId, line.toId])).toEqual([
+      ['order.send', w.office.employee.id, w.driverOne.employee.id],
+      ['order.confirm', w.office.employee.id, undefined],
+      ['order.create', w.office.employee.id, undefined],
+    ]);
+  });
+
   it('reads the owner’s own acts as no name, and never a value, a customer or a phone', async () => {
     const w = await setup();
     const made = await w.made({}, w.t.rootCall);
@@ -241,6 +255,7 @@ describe('An order’s history is who acted on it and on each delivery it ever h
       ['order.save', null],
       ['order.create', null],
     ]);
+    expect(lines.filter((line) => line.byId !== undefined)).toEqual([]);
     // the ids and times are the system's own and may hold any digits: only the rest is read
     const text = JSON.stringify(lines.map(({ id: _id, at: _at, ...rest }) => rest));
     for (const value of ['Anh Hùng', '0901', '95000', '12 Lê Lợi', 'Xi măng']) {

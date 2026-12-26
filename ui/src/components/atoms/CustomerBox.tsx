@@ -26,7 +26,7 @@ export function CustomerBox({
             {name}
           </Text>
           {lines.map((line) => (
-            <Text key={line} {...TYPE.caption} className={classes.wrap}>
+            <Text key={line} {...TYPE.body} className={classes.wrap}>
               {line}
             </Text>
           ))}

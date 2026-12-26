@@ -364,6 +364,20 @@ export function notedAs<T extends { note?: string }>(held: T, note: string | und
   return (note === '' ? rest : { ...rest, note }) as T;
 }
 
+/** A delivery with its driver's memo set or, for `''`, taken off; the delivery itself where it says that already. */
+export function driverNotedAs<T extends { driverNote?: string }>(held: T, memo: string): T {
+  if ((held.driverNote ?? '') === memo) return held;
+  const { driverNote: _was, ...rest } = held;
+  return (memo === '' ? rest : { ...rest, driverNote: memo }) as T;
+}
+
+/** A record as the log may hold it: without the driver's memo, whose words are in no log. */
+export function withoutDriverNote(record: unknown): unknown {
+  if (typeof record !== 'object' || record === null || !('driverNote' in record)) return record;
+  const { driverNote: _memo, ...rest } = record;
+  return rest;
+}
+
 /** What a refusal marks when an order's own date is outside what `orderableOn` allows. */
 export const ORDER_DATE_REFUSED = 'order-date';
 
@@ -590,6 +604,8 @@ export const deliveryRequestSchema = z
     cancelReason: cancelReasonSchema.optional(),
     /** The order's note as it was when the order was given. */
     note: noteSchema.optional(),
+    /** The office's memo for this delivery's driver, its own: a correction of the order never touches it. */
+    driverNote: noteSchema.optional(),
     /** Who marked it delivered in its driver's place, where the company lets the office (a null id for the account's owner with no person); none for one its driver delivered. */
     markedBy: z.strictObject({ id: idSchema.nullable(), name: nameSchema }).optional(),
     /** That the order was corrected, or this delivery moved to another day, while it waited, until its driver has read it. */
@@ -991,6 +1007,8 @@ export const sendOrderRequestSchema = z.strictObject({
       mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
     })
     .optional(),
+  /** The memo for this delivery's driver; left out, it has none. */
+  driverNote: noteSchema.optional(),
 });
 export type SendOrderRequest = z.infer<typeof sendOrderRequestSchema>;
 
@@ -1290,6 +1308,13 @@ export type MoveStatusRequest = z.infer<typeof moveStatusRequestSchema>;
 /** A waiting delivery's day changed, over the version read: the one write of the delivery alone. */
 export const moveDeliveryRequestSchema = z.strictObject({ version: tagSchema, day: daySchema });
 export type MoveDeliveryRequest = z.infer<typeof moveDeliveryRequestSchema>;
+
+/** A waiting delivery's memo for its driver changed, over the version read; `''` takes it off. */
+export const driverNoteRequestSchema = z.strictObject({
+  version: tagSchema,
+  driverNote: z.string().trim().max(NOTE_MAX),
+});
+export type DriverNoteRequest = z.infer<typeof driverNoteRequestSchema>;
 
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =

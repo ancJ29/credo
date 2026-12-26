@@ -251,18 +251,19 @@ describe('a waiting delivery note’s parts', () => {
     expect(screen.getByText(words.orders.urgent)).toBeTruthy();
   });
 
-  it('shows the note for the driver in the information tab, and nothing where there is none', async () => {
+  it('shows the order’s note under its own name in the information tab, and nothing where there is none', async () => {
     const noted = openApp(at(waiting), { as: LAN, override: hold({ note: 'Gọi trước khi giao' }) });
     await heading(waiting.number);
-    expect(screen.getByText(words.orders.noteForDriver)).toBeTruthy();
+    expect(screen.getByText(words.orders.note)).toBeTruthy();
     expect(screen.getByText('Gọi trước khi giao')).toBeTruthy();
     noted.unmount();
 
     const bare: Partial<DeliveryRequest> = {};
     openApp(at(waiting), { as: LAN, override: hold(bare) });
     await heading(waiting.number);
-    // the demo's own waiting note has no note for its driver
-    expect(screen.queryByText(words.orders.noteForDriver)).toBeNull();
+    // the demo's own waiting note has neither a note of its order nor a memo for its driver
+    expect(screen.queryByText(words.orders.note)).toBeNull();
+    expect(screen.queryByText(words.orders.driverNote)).toBeNull();
   });
 
   it('writes each line as quantity and unit alone, no price and no amount, for someone who sees no prices', async () => {
