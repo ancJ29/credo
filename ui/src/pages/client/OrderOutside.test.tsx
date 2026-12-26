@@ -23,7 +23,16 @@ const pageTitled = (order: { number: string }) =>
 const press = (name: string) => screen.findByRole('button', { name });
 const titled = new RegExp(`^${words.orders.outsideTitle.replace('{{number}}', free.number)}`);
 const inWindow = async () => within(await screen.findByRole('dialog', { name: titled }));
-const carrierName = () => screen.findByRole('textbox', { name: /Nhà vận chuyển/ });
+const carrierName = () => screen.findByRole('combobox', { name: /Nhà vận chuyển/ });
+
+const question = async () =>
+  within(
+    await screen.findByRole('dialog', {
+      name: new RegExp(`^${words.orders.outsideDone}\\?`),
+    }),
+  );
+/** The question's own press, which repeats the act. */
+const yes = async () => (await question()).getByRole('button', { name: words.orders.outsideDone });
 
 beforeEach(hideByWidthNow);
 
@@ -84,6 +93,14 @@ describe('the order page’s "Giao ngoài"', () => {
     expect(screen.getByText('GHN-1')).toBeTruthy();
 
     await user.click(await press(words.orders.outsideDone));
+    // asked first: whom it was sent with, and that it cannot be taken back
+    const asked = await question();
+    expect(
+      asked.getByText(words.orders.doneByCarrier.replace('{{carrier}}', 'Giao Hàng Nhanh')),
+    ).toBeTruthy();
+    expect(asked.getByText(words.orders.doneForGood)).toBeTruthy();
+    expect(drawn.api.outsideDelivered).not.toHaveBeenCalled();
+    await user.click(await yes());
 
     await waitFor(() => expect(drawn.api.outsideDelivered).toHaveBeenCalledOnce());
     expect(drawn.api.outsideDelivered.mock.lastCall![0]).toBe(free.id);
@@ -260,6 +277,7 @@ describe('the order page’s "Giao ngoài"', () => {
       openApp(at(free), { as: LAN, language: 'vi', cue });
       await pageTitled(free);
       await user.click(await sendOut());
+      await user.click(await yes());
       expect((await screen.findByRole('alert')).textContent).toContain(said);
       document.body.innerHTML = '';
     }
@@ -267,6 +285,7 @@ describe('the order page’s "Giao ngoài"', () => {
     openApp(at(free), { as: LAN, language: 'vi', cue: 'outsideDelivered:409' });
     await pageTitled(free);
     await user.click(await sendOut());
+    await user.click(await yes());
     await user.click(await press(words.orders.showTheirs));
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: words.orders.showTheirs })).toBeNull(),
@@ -286,13 +305,105 @@ describe('the order page’s "Giao ngoài"', () => {
         ),
     });
     await pageTitled(free);
-    const finish = await sendOut();
+    await user.click(await sendOut());
+    const finish = await yes();
     await user.click(finish);
     await user.click(finish);
     expect(drawn.api.outsideDelivered).toHaveBeenCalledOnce();
     answer?.();
     await user.click(await press(words.orders.showTheirs));
     expect(drawn.api.outsideDelivered).toHaveBeenCalledOnce();
+  });
+
+  it('mends the carrier and the code by the pencil beside each, offering the carriers already on the orders read, and draws no pencil once delivered nor to whoever may only see orders', async () => {
+    atWidth('wide');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    await user.type(await carrierName(), 'Bưu điện');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+
+    // sent with no code: said, with its pencil
+    expect(await screen.findByText(words.orders.noCode)).toBeTruthy();
+    await user.click(await press(words.orders.changeCode));
+    let window = within(await screen.findByRole('dialog', { name: words.orders.changeCode }));
+    const save = () => window.getByRole<HTMLButtonElement>('button', { name: words.parts.save });
+    expect(save().disabled).toBe(true);
+    await user.type(
+      window.getByRole('textbox', { name: words.orders.outsideCode }),
+      ' VN-1 {Enter}',
+    );
+    expect(await screen.findByText('VN-1')).toBeTruthy();
+
+    await user.click(await press(words.orders.changeCarrier));
+    window = within(await screen.findByRole('dialog', { name: words.orders.changeCarrier }));
+    const box = await carrierName();
+    await user.clear(box);
+    expect(save().disabled).toBe(true);
+    await user.click(box);
+    expect(await screen.findByRole('option', { name: 'Bưu điện', hidden: true })).toBeTruthy();
+    await user.type(box, 'Chành xe');
+    await user.click(save());
+    expect(await screen.findByText('Chành xe')).toBeTruthy();
+    expect(drawn.api.mendCarrier.mock.lastCall![1].outside).toEqual({
+      how: 'carrier',
+      carrier: 'Chành xe',
+      code: 'VN-1',
+    });
+
+    await user.click(await press(words.orders.outsideDone));
+    await user.click(await yes());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: words.orders.changeCarrier })).toBeNull(),
+    );
+    expect(screen.queryByRole('button', { name: words.orders.changeCode })).toBeNull();
+    document.body.innerHTML = '';
+
+    openApp(at(free), { as: 'EMP-0004', language: 'vi' });
+    await pageTitled(free);
+    expect(screen.queryByRole('button', { name: words.orders.changeCarrier })).toBeNull();
+  });
+
+  it('sends nothing on a question or a window left by "Hủy", keeps what was typed when a save fails, and shows the newer order after a conflict', async () => {
+    atWidth('wide');
+    const typeCode = async (cue?: string) => {
+      const drawn = openApp(at(free), { as: LAN, language: 'vi', cue });
+      await pageTitled(free);
+      await user.click(await press(words.orders.outside));
+      const dialog = await inWindow();
+      await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+      await user.type(await carrierName(), 'Bưu điện');
+      await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+      await user.click(await press(words.orders.changeCode));
+      const window = within(await screen.findByRole('dialog', { name: words.orders.changeCode }));
+      await user.type(window.getByRole('textbox', { name: words.orders.outsideCode }), 'VN-2');
+      return { drawn, window };
+    };
+    const gone = () =>
+      waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: words.orders.changeCode })).toBeNull(),
+      );
+
+    const { drawn, window } = await typeCode('mendCarrier:503');
+    await user.click(window.getByRole('button', { name: words.parts.save }));
+    expect((await window.findByRole('alert')).textContent).toContain(words.orders.mendFailed);
+    expect(
+      window.getByRole<HTMLInputElement>('textbox', { name: words.orders.outsideCode }).value,
+    ).toBe('VN-2');
+    await user.click(window.getByRole('button', { name: words.parts.cancel }));
+    await gone();
+
+    await user.click(await press(words.orders.outsideDone));
+    await user.click((await question()).getByRole('button', { name: words.parts.cancel }));
+    expect(drawn.api.outsideDelivered).not.toHaveBeenCalled();
+    document.body.innerHTML = '';
+
+    const second = await typeCode('mendCarrier:409');
+    await user.click(second.window.getByRole('button', { name: words.parts.save }));
+    await user.click(await second.window.findByRole('button', { name: words.orders.showTheirs }));
+    await gone();
   });
 
   it('draws a conflict that carries no newer order with nothing to read, in the window as under the row', async () => {

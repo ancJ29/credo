@@ -1,0 +1,29 @@
+info:
+  name: Change the carrier of an order sent
+  type: http
+  seq: 21
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/orders/:id/carrier"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "outside": { "how": "carrier", "carrier": "Giao Hàng Nhanh", "code": "GHN-124" } }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  The carrier's name and tracking code of an order sent with a carrier and not delivered, put right by whoever may send with a carrier, over the version read; a code left out is none. No step moves. One already as asked is answered as it stands; a moved version, or an order not waiting on a carrier, is a 409; a name or code out of bounds is a 400.

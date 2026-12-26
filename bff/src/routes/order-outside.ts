@@ -10,6 +10,7 @@ import {
   outsideOrderRequestSchema,
   outsideDoneRequestSchema,
   sameValue,
+  mendCarrierRequestSchema,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
@@ -20,7 +21,7 @@ import { closedDayOf } from '../records/closed-days';
 import { findFiled, listOf } from '../records/filed';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
-import { changeAll, movedOf, mustFind } from '../records/whole';
+import { change, changeAll, movedOf, mustFind, saveOver } from '../records/whole';
 import { filedIdOf, type Deps } from './request';
 
 /** An order that leaves with no driver of the company's, or is marked delivered by the office (`order-status.ts`
@@ -78,6 +79,31 @@ export function registerOrderOutsideRoutes(
       );
       const [saved] = await changeAll(request, act.parts, act.fresh);
       entry.flowed(act.flowed());
+      return { ...entered(request, entry, saved), request: null };
+    },
+  );
+
+  /** The carrier's name and tracking code of an order sent with a carrier and not delivered yet, put right: by
+   * whoever may send with a carrier, asked as the send asks it, over the version read. No step, stock or money
+   * moves. A record that already stands as asked is answered as it stands with nothing written; else a moved
+   * version, or an order not waiting on a carrier, is a 409. */
+  app.post(
+    orderRoutes.carrier(':id'),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'order.carrier', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(mendCarrierRequestSchema, request.body);
+      const id = filedIdOf(request, 'orders');
+      const rules = await readFlowAndPresses(request.storage);
+      const passing = mustBegin(whoOf(request), rules, { press: 'outside', how: 'carrier' });
+      const held = await findFiled(request.storage, 'orders', id);
+      passing(held.v === body.version ? held.record : undefined);
+      const saved = await change(request, listOf('orders', id), (list) => {
+        const found = mustFind(list, id);
+        if (sameValue(found.record.outside, body.outside)) return { answer: found };
+        if (!awaitsOutside(found.record)) throw conflict(found);
+        return saveOver(list, id, body.version, (order) => ({ ...order, outside: body.outside }));
+      });
       return { ...entered(request, entry, saved), request: null };
     },
   );

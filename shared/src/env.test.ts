@@ -17,6 +17,7 @@ describe('the stack environment names', () => {
         'CREDO_ROOT_NAME',
         'CREDO_ROOT_PASSWORD',
         'CREDO_SEED_URL',
+        'CREDO_SHOP',
         'CREDO_URL',
       ].sort(),
     );

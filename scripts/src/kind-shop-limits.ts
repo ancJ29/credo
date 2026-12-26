@@ -1,0 +1,221 @@
+import { buildApp } from '@credo/bff';
+import { ROOT_NAME } from '@credo/bff/clients';
+import { newId } from '@credo/bff/ids';
+import {
+  ADDRESS_MAX,
+  type ActivityClient,
+  CANCEL_REASON_MAX,
+  copyRoute,
+  type CStorageClient,
+  DEFAULT_LINE,
+  deliveryRoutes,
+  driversOf,
+  flowOfLine,
+  type Line,
+  LINES_MAX,
+  NAME_MAX,
+  newFiledId,
+  NOTE_MAX,
+  orderRoutes,
+  type PhotoAddressReply,
+  PROOF_MAX,
+  ROUTES,
+  type SavedCustomer,
+  type SavedDelivery,
+  type SavedOrder,
+  type SavedProduct,
+  type StaffCopyData,
+  type StoredCustomers,
+  type StoredProducts,
+  vietnamDay,
+} from '@credo/shared';
+import { companyCalls, ownSteps, pictures } from './days-make';
+import { type PhotoSink, sendPicture } from './running/photo-store';
+
+/** The records of a shop that stand at the app's limits: a customer, two orders and their delivery notes (none where the
+ * company names nobody who drives). */
+export type ShopLimits = { customer: string; orders: string[]; deliveries: string[] };
+
+/** `words` said again until it fills `max` letters exactly, ending in no space (a field is trimmed). */
+export const filledTo = (words: string, max: number) =>
+  words
+    .repeat(Math.ceil(max / words.length))
+    .slice(0, max)
+    .replace(/ $/, '.');
+
+const WORDS = {
+  customer:
+    'Công ty TNHH Thương mại và Dịch vụ Tổng hợp Bình Minh Phương Đông, chi nhánh các tỉnh miền Đông Nam Bộ, ',
+  address:
+    'Số 128/45/7 đường Nguyễn Thị Minh Khai, tổ 12, khu phố 3, phường Tân Định, thành phố Thủ Dầu Một, tỉnh Bình Dương (cổng sau, cạnh kho số 2), ',
+  note: 'Gọi trước khi giao khoảng 30 phút, giao trong giờ hành chính, hàng để ở kho phía sau, nhờ bảo vệ mở cổng, đếm đủ từng món rồi mới ký nhận. ',
+  notDelivered:
+    'Đến nơi thì kho đã đóng cửa, gọi ba lần không ai nghe máy, bảo vệ không được nhận thay nên mang hàng về, ',
+  cancelled:
+    'Khách báo đổi kế hoạch, cửa hàng đang sửa chữa nên chưa nhận được hàng, hẹn đặt lại sau khi mở cửa, ',
+  product: 'Sản phẩm tên dài loại dùng hằng ngày, nhiều màu nhiều cỡ, đóng gói theo lốc mười cái, ',
+};
+
+/**
+ * Writes the records at the app's limits into a company just filled, through the app's own routes, by its root and, for a
+ * delivery, by the first of its people who drives: the longest customer name and address, an order of as many lines as a
+ * form takes (products are added where the company holds fewer) with the longest note, delivered with the most photos,
+ * and a second one not delivered and then cancelled, each with the longest reason. Every step and the driver are read
+ * from the company's own settings; where nobody drives, the orders stand with no delivery note.
+ */
+export async function makeLimits({
+  storage,
+  code,
+  password,
+  activity,
+  photos,
+}: {
+  storage: CStorageClient;
+  code: string;
+  password: string;
+  activity: ActivityClient;
+  photos: PhotoSink;
+}): Promise<ShopLimits> {
+  const app = buildApp({
+    storage,
+    now: Date.now,
+    activity,
+    photoStore: photos.store,
+    origin: 'http://localhost',
+    serviceKey: 'the local shops',
+    logger: false,
+  });
+  try {
+    const { call, signIn } = companyCalls(app, code);
+    const root = await signIn(ROOT_NAME, password);
+    const copy = async <T>(name: 'staff' | 'customers' | 'products' | 'list-fields') =>
+      (await call<{ data: T }>('GET', copyRoute(name), root)).data;
+
+    const { record: held } = (await copy<StoredCustomers>('customers')).records[0] ?? {
+      record: { extra: {} },
+    };
+    const { record: customer } = await call<SavedCustomer>('POST', ROUTES.customers, root, {
+      name: filledTo(WORDS.customer, NAME_MAX),
+      extra: { ...held.extra, address: filledTo(WORDS.address, ADDRESS_MAX) },
+    });
+
+    const products = (await copy<StoredProducts>('products')).records.map(({ record }) => record);
+    // a priced one where there is one: a company that requires prices takes no line without
+    const like = products.find((one) => one.price !== undefined) ?? products[0];
+    const lines = products.slice(0, LINES_MAX).map((one) => one.id);
+    for (let at = lines.length; at < LINES_MAX; at += 1) {
+      const { record } = await call<SavedProduct>('POST', ROUTES.products, root, {
+        name:
+          at === products.length
+            ? filledTo(WORDS.product, NAME_MAX)
+            : `${like.name.slice(0, NAME_MAX - 10)} (${at + 1})`,
+        unit: like.unit,
+        ...(like.price === undefined ? {} : { price: like.price }),
+        stocked: false,
+        extra: like.extra,
+      });
+      lines.push(record.id);
+    }
+
+    const staff = await copy<StaffCopyData>('staff');
+    const ready = new Set(
+      staff.people.filter((one) => one.signIn.ready).map((one) => one.employee.id),
+    );
+    const drivers = driversOf(
+      staff.setup,
+      staff.people.map(({ employee }) => employee),
+    ).filter(({ id }) => ready.has(id));
+    // the owner drives only where no one else does
+    const owner = staff.people.find(({ employee }) => employee.owner)?.employee.id;
+    const driver = drivers.find(({ id }) => id !== owner) ?? drivers[0];
+    const driving = driver && (await signIn(driver.code, password));
+
+    const flow = flowOfLine((await copy<{ line?: Line }>('list-fields')).line ?? DEFAULT_LINE);
+    const orderSteps = ownSteps(
+      flow,
+      'order',
+      { id: '', state: 'confirmed' },
+      { root: true, permissions: {} },
+    );
+    const noteSteps = ownSteps(
+      flow,
+      'request',
+      { id: '', state: 'waiting', driver: { id: '' } },
+      { root: false, permissions: {}, employeeId: '' },
+    );
+
+    /** An order of every line, written, confirmed and moved through the company's own steps, then given to the driver. */
+    const given = async () => {
+      const today = vietnamDay(Date.now());
+      let saved = await call<SavedOrder>('POST', ROUTES.orders, root, {
+        id: newFiledId('orders', today, newId()),
+        customerId: customer.id,
+        lines: lines.map((productId) => ({ productId, quantity: 1 })),
+        extra: {},
+        note: filledTo(WORDS.note, NOTE_MAX),
+      });
+      const id = saved.record.id;
+      const press = async (url: string, body: object = {}) => {
+        saved = await call<SavedOrder>('POST', url, root, { version: saved.v, ...body });
+      };
+      await press(orderRoutes.confirm(id));
+      for (const status of orderSteps) await press(orderRoutes.status(id), { status });
+      if (driver) {
+        await press(orderRoutes.send(id), {
+          id: newFiledId('deliveries', today, newId()),
+          driverId: driver.id,
+          day: today,
+          driverNote: filledTo(WORDS.note, NOTE_MAX),
+        });
+      }
+      return {
+        id,
+        v: saved.v,
+        note: saved.request && { id: saved.request.record.id, v: saved.request.v },
+      };
+    };
+
+    const delivered = await given();
+    const stopped = await given();
+    let version = stopped.v;
+    if (driving && delivered.note && stopped.note) {
+      const { note } = delivered;
+      let v = note.v;
+      for (const status of noteSteps) {
+        ({ v } = await call<SavedDelivery>('POST', deliveryRoutes.status(note.id), driving, {
+          version: v,
+          status,
+        }));
+      }
+      const images = await pictures();
+      const kept: string[] = [];
+      for (let at = 0; at < PROOF_MAX; at += 1) {
+        kept.push(
+          await sendPicture(photos, images[at % images.length], Date.now(), async (body) => {
+            const url = deliveryRoutes.photoAddress(note.id);
+            return (await call<PhotoAddressReply>('POST', url, driving, body)).url;
+          }),
+        );
+      }
+      await call('POST', deliveryRoutes.deliver(note.id), driving, { version: v, photos: kept });
+      const failed = await call<SavedDelivery>(
+        'POST',
+        deliveryRoutes.fail(stopped.note.id),
+        driving,
+        { version: stopped.note.v, reason: filledTo(WORDS.notDelivered, CANCEL_REASON_MAX) },
+      );
+      version = failed.order!.v;
+    }
+    await call('POST', orderRoutes.cancel(stopped.id), root, {
+      version,
+      reason: filledTo(WORDS.cancelled, CANCEL_REASON_MAX),
+    });
+    return {
+      customer: customer.id,
+      orders: [delivered.id, stopped.id],
+      deliveries: [delivered.note, stopped.note].flatMap((note) => (note ? [note.id] : [])),
+    };
+  } finally {
+    await app.close();
+  }
+}
