@@ -326,11 +326,8 @@ export function outsideTag(t: TFunction, order: Pick<Order, 'outside'>): string 
     : t('orders.outsideWith', { carrier: outside.carrier });
 }
 
-/** What an order says where its delivery would be, when it has none: why a cancelled order was cancelled, why its delivery was (and that it can be given again), or that none was made. */
+/** What an order says where its delivery would be, when it has none: how it left outside, why its delivery was cancelled (and that it can be given again), or that none was made. */
 export function noRequestOf(t: TFunction, order: Order) {
-  if (order.state === 'cancelled' && order.cancelReason !== undefined) {
-    return t('orders.cancelledWhy', { reason: order.cancelReason });
-  }
   const outside = outsideLine(t, order);
   if (outside !== undefined) return outside;
   const { dropped } = order;

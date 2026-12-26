@@ -17,6 +17,7 @@ import { OrderHistory } from './OrderHistory';
 import { OrderPayments } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
 import { productPathFor, staffPathFor } from './personPaths';
+import { OrderCancelledBox } from './DeliveryNote';
 import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
 import { useListFields } from '../listFields';
@@ -155,18 +156,18 @@ export function OrderView({
         ? shownDay(request.day, language)
         : t('orders.deliverOnNone');
   // Its row is for an order sent for a day, or one that may still be: not an outside delivery, nor one delivered in parts or whole with no live delivery.
+  const cancelled = order.state === 'cancelled';
   const dayAsked =
+    !cancelled &&
     outside === undefined &&
     (request !== null || (!hasParts(order) && order.state !== 'fulfilled'));
   const history = <OrderHistory page={viewer} id={order.id} version={doc.v} />;
-  // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. A cancelled order keeps its block where it has a reason to say.
+  // A draft, and a cancelled order, that never had a delivery note has no delivery block: it could say only that there is none. Why an order was cancelled stands in its box under the head.
   const noteBlock =
-    (order.state !== 'draft' && order.state !== 'cancelled') ||
     request !== null ||
     outside !== undefined ||
     hasParts(order) ||
-    order.dropped !== undefined ||
-    order.cancelReason !== undefined;
+    (!cancelled && (order.state !== 'draft' || order.dropped !== undefined));
   // A delivered order says so in its request row, for whoever may see deliveries.
   const delivered = order.state === 'fulfilled' && request !== null && mayOpenRequest;
   const driver = (rest: string[]) =>
@@ -206,7 +207,7 @@ export function OrderView({
       <DeliveredParts
         parts={order.delivered!}
         mayOpen={mayOpenRequest}
-        rest={order.state === 'fulfilled' && request ? null : rest}
+        rest={cancelled || (order.state === 'fulfilled' && request) ? null : rest}
       />
     ) : delivered ? (
       whole
@@ -316,7 +317,7 @@ export function OrderView({
       </Stack>
     </RecordSections>
   );
-  return (
+  const tabs = (
     <PageTabs
       value={['info', 'lines', 'history'].includes(tab) ? tab : 'info'}
       onChange={onTab}
@@ -326,5 +327,13 @@ export function OrderView({
         { value: 'history', label: t('history.title'), panel: history },
       ]}
     />
+  );
+  return cancelled ? (
+    <Stack gap="lg">
+      <OrderCancelledBox page={viewer} doc={doc} />
+      {tabs}
+    </Stack>
+  ) : (
+    tabs
   );
 }

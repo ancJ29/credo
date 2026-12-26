@@ -8,7 +8,9 @@ import {
   type OrderAction,
   isWalkIn,
   type OrderCustomer,
+  type OrderDoc,
   type OrderHistoryReply,
+  orderDayOf,
   phoneShown,
 } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
@@ -242,51 +244,86 @@ export function NoteStatusBox({ page, doc }: { page: PageProps; doc: DeliveryDoc
   return (
     <CancelledBox
       page={page}
-      doc={doc}
+      order={request.order}
+      version={doc.v}
+      reason={request.cancelReason}
+      day={request.day}
+      of={(history) => cancelOf(history, request.id)}
       colour={words.colourOf('request', request)}
       icon={words.iconOf('request', request)}
     />
   );
 }
 
+/** The same box for a cancelled order, under its head. */
+export function OrderCancelledBox({ page, doc }: { page: PageProps; doc: OrderDoc }) {
+  const words = useStatusWords(page);
+  const order = doc.record;
+  return (
+    <CancelledBox
+      page={page}
+      order={order}
+      version={doc.v}
+      reason={order.cancelReason}
+      day={orderDayOf(order)}
+      of={(history) => ({
+        act: history?.lines.find((act) => act.action === 'order.cancel'),
+        again: false,
+      })}
+      colour={words.colourOf('order', order)}
+      icon={words.iconOf('order', order)}
+    />
+  );
+}
+
 function CancelledBox({
   page,
-  doc,
+  order,
+  version,
+  reason,
+  day,
+  of,
   colour,
   icon,
 }: {
   page: PageProps;
-  doc: DeliveryDoc;
+  /** The order whose history says who cancelled. */
+  order: { id: string; number: string };
+  version: string;
+  reason: string | undefined;
+  /** The record's own day: a time on another day says its date too. */
+  day: string;
+  /** The line of this record's cancel in that history, and whether the order may be given again. */
+  of: (history: OrderHistoryReply | null) => ReturnType<typeof cancelOf>;
   colour: FlowColour | undefined;
   icon: FlowIcon | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const { record: request } = doc;
   // The order's history says who cancelled and when; a page that may not read it asks nothing and says the reason alone.
   const history = useLoad(
-    ['order-history', request.order.id, doc.v],
-    () => page.api.orderHistory(request.order.id),
+    ['order-history', order.id, version],
+    () => page.api.orderHistory(order.id),
     page,
     { enabled: can(page.user, 'orders.canView') },
   );
-  const { act, again: open } = cancelOf(history.data, request.id);
+  const { act, again: open } = of(history.data);
   const when = act === undefined ? undefined : Date.parse(act.at);
   const who =
     act === undefined || when === undefined || Number.isNaN(when)
       ? null
       : act.byClose === true
-        ? t('orders.cancelByClose', { day: shownDay(request.day, language) })
+        ? t('orders.cancelByClose', { day: shownDay(day, language) })
         : act.byDriver === true
           ? t('orders.cancelByDriver', {
               name: NAME_MARK,
-              time: timeOn(when, request.day, language),
+              time: timeOn(when, day, language),
             })
           : t('orders.cancelByOffice', {
               name: NAME_MARK,
-              time: timeOn(when, request.day, language),
+              time: timeOn(when, day, language),
             });
-  const again = open ? t('orders.cancelAgain', { number: request.order.number }) : null;
+  const again = open ? t('orders.cancelAgain', { number: order.number }) : null;
   // The name in the line is who cancelled it, the owner's in words: a link where the history names a person.
   const name = act?.by ?? t('history.owner');
   const said = [who, again].filter((part) => part !== null).join(' ');
@@ -296,16 +333,14 @@ function CancelledBox({
       ? undefined
       : staffPathFor(page.user, act.byId);
   // With no reason and nobody to name, the badge above has said all there is.
-  if (request.cancelReason === undefined && said === '') return null;
+  if (reason === undefined && said === '') return null;
   return (
     <StatusBox
       state="cancelled"
       colour={colour}
       icon={icon}
       title={
-        request.cancelReason === undefined
-          ? t('orders.boxCancelledNone')
-          : t('orders.boxCancelled', { reason: request.cancelReason })
+        reason === undefined ? t('orders.boxCancelledNone') : t('orders.boxCancelled', { reason })
       }
       line={
         to === undefined ? (
