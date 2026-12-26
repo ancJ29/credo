@@ -93,24 +93,24 @@ export function DeliveredBody({
     <Stack gap="sm">
       {delivery.markedBy ? (
         <>
-        <Text>
-          <NamedIn
-            quiet
-            sentence={t('orders.markedDelivered', {
-              name: NAME_MARK,
-              time: minuteOf(at, language),
-              day: dayOf(at, language),
-            })}
-            name={delivery.markedBy.name}
-            to={
-              delivery.markedBy.id === null
-                ? undefined
-                : staffPathFor(page.user, delivery.markedBy.id)
-            }
-          />
-        </Text>
-        {/* what its driver photographed after the office marked it */}
-        <ProofPhotos page={page} id={delivery.id} />
+          <Text>
+            <NamedIn
+              quiet
+              sentence={t('orders.markedDelivered', {
+                name: NAME_MARK,
+                time: minuteOf(at, language),
+                day: dayOf(at, language),
+              })}
+              name={delivery.markedBy.name}
+              to={
+                delivery.markedBy.id === null
+                  ? undefined
+                  : staffPathFor(page.user, delivery.markedBy.id)
+              }
+            />
+          </Text>
+          {/* what its driver photographed after the office marked it */}
+          <ProofPhotos page={page} id={delivery.id} />
         </>
       ) : (
         <>

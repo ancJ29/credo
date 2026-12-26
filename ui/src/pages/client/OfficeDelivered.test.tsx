@@ -147,10 +147,13 @@ describe('a note the office marked delivered', () => {
     atWidth('wide');
     openApp(`/deliveries/${delivered.id}`, {
       language: 'vi',
-      override: (spied, original) =>
+      override: (spied, original) => {
+        // the office took no picture
+        spied.getDeliveryPhoto.mockResolvedValue({ photos: [] });
         changeRequests(spied, original, (request) =>
           request.id === delivered.id ? marked(request) : request,
-        ),
+        );
+      },
     });
 
     // `findByText` refuses a second copy

@@ -604,7 +604,14 @@ foot. Money is shown only to a person whose right allows it.
   cancelled, and none tells the driver what to do (question 2 of 1.1).
 - **A photo can still be taken after the report** (2026-12-26; question 5 of 1.1). The photos held as "Xác nhận không giao" is
   pressed go with it; a cancelled note's foot is "Chụp ảnh", then "Chụp thêm", up to the most a note holds, each sent as "Dùng
-  ảnh" is pressed, and one that fails stays held with "Gửi lại". The office reads them in the note's tab "Ảnh".
+  ảnh" is pressed. A delivered note takes its driver's photos the same way until that day is closed for them, its press quiet
+  beside the back square (nothing is left to do, so no filled press); once closed it offers none and its foot is the way back
+  to the list. The office reads them all in the note's tab "Ảnh", on a note it marked delivered too.
+- **No photo is lost** (2026-12-26). A photo is kept on the device, for this company and person, until it is sent or removed
+  (a sign-out and seven days let it go). One not sent on a note that no longer waits stays in view over the foot, "Chưa gửi
+  {{n}} ảnh", with "Gửi lại"; the driver's list marks its note "Chưa gửi ảnh". A refusal says its own reason (the day is closed,
+  the most is reached); the network is named only where no answer came. A photo that did not load says "Không tải được ảnh."
+  with "Thử lại". The camera asks for "hàng đã giao", but for "hàng" alone on a cancelled note.
 
 ## 5. The look, as meanings
 

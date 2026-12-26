@@ -305,76 +305,76 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               </Loaded>
             )}
             <>
-                {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}
-                <input
-                  ref={camera}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  aria-label={t(
+              {/* The camera, opened by the bar's press; the picture it gives is chosen here. */}
+              <input
+                ref={camera}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                aria-label={t(
+                  request.state === 'cancelled'
+                    ? 'myDeliveries.photoFieldAny'
+                    : 'myDeliveries.photoField',
+                )}
+                tabIndex={-1}
+                className={classes.file}
+                onChange={(event) => void choose(event.currentTarget.files?.[0])}
+              />
+              {problem === 'unusable' && (
+                <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
+              )}
+              {photo !== null && (
+                <HeldPhotos
+                  photos={photos}
+                  shown={photo}
+                  onShow={setChosen}
+                  onRemove={remove}
+                  alt={t(
                     request.state === 'cancelled'
-                      ? 'myDeliveries.photoFieldAny'
-                      : 'myDeliveries.photoField',
+                      ? 'myDeliveries.photoAltAny'
+                      : 'myDeliveries.photoAlt',
                   )}
-                  tabIndex={-1}
-                  className={classes.file}
-                  onChange={(event) => void choose(event.currentTarget.files?.[0])}
+                  thumb={(n) => t('myDeliveries.photoThumb', { n })}
+                  remove={t('myDeliveries.removePhoto')}
+                  caption={
+                    held
+                      ? t('myDeliveries.notSent', { count: photos.length })
+                      : t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })
+                  }
                 />
-                {problem === 'unusable' && (
-                  <FormMessage kind="error">{t('myDeliveries.unusable')}</FormMessage>
-                )}
-                {photo !== null && (
-                  <HeldPhotos
-                    photos={photos}
-                    shown={photo}
-                    onShow={setChosen}
-                    onRemove={remove}
-                    alt={t(
-                      request.state === 'cancelled'
-                        ? 'myDeliveries.photoAltAny'
-                        : 'myDeliveries.photoAlt',
-                    )}
-                    thumb={(n) => t('myDeliveries.photoThumb', { n })}
-                    remove={t('myDeliveries.removePhoto')}
-                    caption={
-                      held
-                        ? t('myDeliveries.notSent', { count: photos.length })
-                        : t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })
-                    }
-                  />
-                )}
-                {movedTo !== null && (
-                  <FormMessage kind="warning">
-                    {t('myDeliveries.dayMoved', {
-                      day: dayWords(movedTo),
-                      button: deliverAct,
-                    })}
+              )}
+              {movedTo !== null && (
+                <FormMessage kind="warning">
+                  {t('myDeliveries.dayMoved', {
+                    day: dayWords(movedTo),
+                    button: deliverAct,
+                  })}
+                </FormMessage>
+              )}
+              {closed && photos.length > 0 ? (
+                <FormMessage kind="error">{t('myDeliveries.photoClosed')}</FormMessage>
+              ) : (
+                outcome !== null &&
+                !closed &&
+                (detail === DAY_CLOSED ? (
+                  <FormMessage kind="error">{t('myDeliveries.dayClosed')}</FormMessage>
+                ) : detail === PHOTOS_FULL ? (
+                  <FormMessage kind="error">
+                    {t('myDeliveries.photoFull', { max: PROOF_MAX })}
                   </FormMessage>
-                )}
-                {closed && photos.length > 0 ? (
-                  <FormMessage kind="error">{t('myDeliveries.photoClosed')}</FormMessage>
                 ) : (
-                  outcome !== null &&
-                  !closed &&
-                  (detail === DAY_CLOSED ? (
-                    <FormMessage kind="error">{t('myDeliveries.dayClosed')}</FormMessage>
-                  ) : detail === PHOTOS_FULL ? (
-                    <FormMessage kind="error">
-                      {t('myDeliveries.photoFull', { max: PROOF_MAX })}
-                    </FormMessage>
-                  ) : (
-                    <StatusBox
-                      state="cancelled"
-                      colour={undefined}
-                      icon={undefined}
-                      glyph={<IconAlertTriangle size={ICON_SIZES.button} aria-hidden />}
-                      title={t('myDeliveries.unsent')}
-                      // the network is named only where no answer came
-                      line={t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain')}
-                      role="alert"
-                    />
-                  ))
-                )}
+                  <StatusBox
+                    state="cancelled"
+                    colour={undefined}
+                    icon={undefined}
+                    glyph={<IconAlertTriangle size={ICON_SIZES.button} aria-hidden />}
+                    title={t('myDeliveries.unsent')}
+                    // the network is named only where no answer came
+                    line={t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain')}
+                    role="alert"
+                  />
+                ))
+              )}
             </>
             <FilledCustomer page={page} customer={request.customer}>
               {(customer) => (

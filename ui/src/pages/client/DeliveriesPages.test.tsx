@@ -502,7 +502,7 @@ describe('a delivered request', () => {
     expect(picture.getAttribute('src')).toBe(`https://photos.invalid/never-arrived/${lost.id}/1`);
     fireEvent.error(picture);
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.orders.proofMissing);
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.proofMissing);
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
   });
 
@@ -527,7 +527,7 @@ describe('a delivered request', () => {
     );
     fireEvent.error(picture);
 
-    expect((await screen.findByRole('alert')).textContent).toBe(words.orders.proofMissing);
+    expect((await screen.findByRole('alert')).textContent).toContain(words.orders.proofMissing);
   });
 
   it('says the photo could not be loaded, and tries again', async () => {

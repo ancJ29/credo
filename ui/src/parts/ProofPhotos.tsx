@@ -107,9 +107,7 @@ export function ProofPhotos({ page, id }: { page: PageProps; id: string }) {
   });
   return (
     <Loaded status={loaded.status} onRetry={loaded.reload}>
-      {loaded.data && (
-        <ProofList photos={loaded.data.photos} onRetry={() => void loaded.check()} />
-      )}
+      {loaded.data && <ProofList photos={loaded.data.photos} onRetry={() => void loaded.check()} />}
     </Loaded>
   );
 }

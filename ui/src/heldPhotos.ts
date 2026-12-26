@@ -88,18 +88,14 @@ export function heldPhotos(kv: KeyValue, scope: HeldScope, now: () => number = D
       change(delivery, (held) => held.filter(({ id }) => !ids.includes(id))),
     /** The deliveries that have a photo not sent. */
     deliveries: () =>
-      queued(
-        kv,
-        async () => {
-          const found: string[] = [];
-          for (const key of await kv.keys()) {
-            if (!key.startsWith(prefix)) continue;
-            if ((await heldAt(kv, key, now())).length > 0) found.push(key.slice(prefix.length));
-          }
-          return found;
-        },
-        [],
-      ),
+      queued(kv, async () => {
+        const found: string[] = [];
+        for (const key of await kv.keys()) {
+          if (!key.startsWith(prefix)) continue;
+          if ((await heldAt(kv, key, now())).length > 0) found.push(key.slice(prefix.length));
+        }
+        return found;
+      }, []),
     /** A sign-out: this person's photos leave the device. */
     forget: () =>
       queued(

@@ -4128,7 +4128,9 @@ export function createFakeApi({
         if (found.state === 'waiting') throw notFound();
         const mine = !isRoot() && device.authId() === STAFF_HANDLE + found.driver.id;
         const closed =
-          found.state === 'delivered' && mine && closedFor(found.day, found.driver.id) !== undefined;
+          found.state === 'delivered' &&
+          mine &&
+          closedFor(found.day, found.driver.id) !== undefined;
         const taken = (at: number, source: PhotoSource) => ({ by: found.driver.name, at, source });
         // A cancelled one shows every photo its driver sent, before the cancel or after.
         if (found.state === 'cancelled') {
