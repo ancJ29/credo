@@ -8041,12 +8041,12 @@ check "real_ok settles the Region first, and so does refuse_real" "$P1 $P1 $P1|e
   "$(region_probe '' production real_ok)|$(region_probe $P5 production real_ok)|$(region_probe '' ridge refuse_real)|$(region_probe $P1 ridge refuse_real)"
 
 # real_release_guard: in a subshell with lib.sh sourced, the tests' marker cleared, aws a stand-in function that says what ridge's function runs
-rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its output, or its refusal
+rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its output, or its refusal; fjord's commit is FJORD_HELD (fail: unreadable)
   local real=$1 ridge=$2 sha=$3
   shift 3
   : >"$WORK/rg.calls"
   # shellcheck disable=SC2016 # the script is bash -c's, and expands there
-  env -u OPS_TESTS_RUNNING -u RELEASE_BINARY -u RELEASE_AUDIT_BINARY -u APP_BUNDLE -u APP_UI_DIR -u GITHUB_ACTIONS "$@" bash -c '
+  env -u FJORD_HELD -u OPS_TESTS_RUNNING -u RELEASE_BINARY -u RELEASE_AUDIT_BINARY -u APP_BUNDLE -u APP_UI_DIR -u GITHUB_ACTIONS "$@" bash -c '
     . "$1"
     REAL=$2
     ENVNAME=production
@@ -8054,10 +8054,12 @@ rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its o
     calls=$5
     aws() {
       echo "$*" >>"$calls"
-      [ "$held" != fail ] || return 255
+      local run=$held
+      case "$*" in *"--region ap-southeast-7"*) run=${FJORD_HELD:-fail} ;; esac
+      [ "$run" != fail ] || return 255
       case "$*" in
-        *"cloudformation describe-stacks"*) echo credo-ridge-bff ;;
-        *"lambda get-function-configuration"*) echo "$held" ;;
+        *"cloudformation describe-stacks"*) echo credo-some-bff ;;
+        *"lambda get-function-configuration"*) echo "$run" ;;
       esac
     }
     real_release_guard "$4"
@@ -8068,11 +8070,16 @@ SHA2=2222222222222222222222222222222222222222
 check "real_release_guard: a commit ridge runs passes, said in one line" "ok   ridge runs $SHA1, so production may take it
 calls: 2" "$(rg_probe 1 $SHA1 $SHA1)"
 check "  ridge's function and stack are read in ridge's Region, not production's" "2" "$(rg_probe 1 $SHA1 $SHA1 >/dev/null; grep -c -- "--region $P5" "$WORK/rg.calls")"
-check "  a commit ridge does not run is refused, naming it" "error: ridge does not run $SHA2: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" "$(rg_probe 1 $SHA1 $SHA2)"
-check "  ridge running nothing, or unreadable, refuses" "error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)|error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" \
+check "  a commit neither runs is refused, naming it" "error: no environment that keeps invented data alone (ridge fjord) runs $SHA2, or none that does could be read: a commit reaches production only after one of them runs it (the deploy there first, then this)" "$(rg_probe 1 $SHA1 $SHA2)"
+check "  ridge running nothing, or unreadable, and fjord unreadable, refuses" "error: no environment that keeps invented data alone (ridge fjord) runs $SHA1, or none that does could be read: a commit reaches production only after one of them runs it (the deploy there first, then this)|error: no environment that keeps invented data alone (ridge fjord) runs $SHA1, or none that does could be read: a commit reaches production only after one of them runs it (the deploy there first, then this)" \
   "$(rg_probe 1 None $SHA1)|$(rg_probe 1 fail $SHA1)"
+check "  ridge gone while fjord runs it passes, named" "ok   fjord runs $SHA1, so production may take it
+calls: 3" "$(rg_probe 1 fail $SHA1 FJORD_HELD=$SHA1)"
+check "  and so does fjord while ridge runs another" "ok   fjord runs $SHA1, so production may take it
+calls: 4" "$(rg_probe 1 $SHA2 $SHA1 FJORD_HELD=$SHA1)"
+check "  fjord is asked in its own Region" 2 "$(rg_probe 1 fail $SHA1 FJORD_HELD=$SHA1 >/dev/null; grep -c -- "--region ap-southeast-7" "$WORK/rg.calls")"
 for v in RELEASE_BINARY RELEASE_AUDIT_BINARY APP_BUNDLE APP_UI_DIR; do
-  check "  $v by hand is refused, before ridge is read" "error: $v is set, and production may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit" "$(rg_probe 1 $SHA1 $SHA1 $v=/x)"
+  check "  $v by hand is refused, before any environment is read" "error: $v is set, and production may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit" "$(rg_probe 1 $SHA1 $SHA1 $v=/x)"
   check "    and inside the GitHub job it is not" "ok   ridge runs $SHA1, so production may take it
 calls: 2" "$(rg_probe 1 $SHA1 $SHA1 $v=/x GITHUB_ACTIONS=true)"
 done
@@ -8082,6 +8089,10 @@ guard_after_ancestor() { # <script>: exactly one real_release_guard "$sha", afte
   awk '/merge-base --is-ancestor "\$sha" origin\/main/ { m = NR } /^real_release_guard "\$sha"$/ { c++; g = NR } END { if (c == 1 && m && g > m) print "ok"; else print "calls " c + 0 ", ancestor line " m + 0 ", guard " g + 0 }' "$1"
 }
 check "release.sh and app.sh call real_release_guard once, after the commit is known to be main's" "ok ok" "$(guard_after_ancestor "$OPS_DIR/release.sh") $(guard_after_ancestor "$OPS_DIR/app.sh")"
+# deploy-ruleset.json is the text GitHub's ruleset is made from (the guide's step): the four moves of deploy/*, the admin alone past it
+check "the ruleset's text covers refs/heads/deploy/* with its four rules, active, the repository's admin role alone past it" \
+  "deploy: only the owner moves it|branch|active|refs/heads/deploy/*||creation,deletion,non_fast_forward,update|5 RepositoryRole always" \
+  "$(jq -r '[.name, .target, .enforcement, (.conditions.ref_name.include | join(",")), (.conditions.ref_name.exclude | join(",")), ([.rules[].type] | sort | join(",")), ([.bypass_actors[] | "\(.actor_id) \(.actor_type) \(.bypass_mode)"] | join(","))] | join("|")' "$OPS_DIR/deploy-ruleset.json")"
 # shellcheck disable=SC2016 # the line written is a script's text
 check "  and a script without the call is read as missing" "calls 0, ancestor line 2, guard 0" "$(printf '%s\n' x 'git merge-base --is-ancestor "$sha" origin/main || die y' >"$WORK/no-guard.sh"; guard_after_ancestor "$WORK/no-guard.sh")"
 

@@ -350,24 +350,32 @@ real_ok() {
   echo "ok   $1 may hold real data; this script is safe there: $2"
 }
 
-# ridge_runs_commit <sha>: succeeds when ridge's function runs this commit (its description, which app.sh writes and
-# ops/check.sh reads), read in ridge's own Region. An unreadable stack or function fails.
-ridge_runs_commit() {
-  local region name desc
-  region=$(env_region_of ridge) || return 1
-  name=$(aws cloudformation describe-stacks --stack-name ridge --region "$region" --query "Stacks[0].Outputs[?OutputKey=='BffName'].OutputValue" --output text) || return 1
-  [ -n "$name" ] && [ "$name" != None ] || return 1
-  desc=$(aws lambda get-function-configuration --function-name "$name" --region "$region" --query Description --output text) || return 1
-  [ -n "$desc" ] && [ "$desc" = "$1" ]
+# invented_env_running <sha>: prints the first environment of INVENTED_ENVS whose function runs this commit (its description,
+# which app.sh writes and ops/check.sh reads), each asked in its own Region, its stack having its name. Fails, printing
+# nothing, when none does or none can be read: a name with no Region, a missing stack or an unreadable function is passed over.
+invented_env_running() {
+  local env region name desc
+  for env in $INVENTED_ENVS; do
+    region=$(env_region_of "$env") || continue
+    name=$(aws cloudformation describe-stacks --stack-name "$env" --region "$region" --query "Stacks[0].Outputs[?OutputKey=='BffName'].OutputValue" --output text) || continue
+    [ -n "$name" ] && [ "$name" != None ] || continue
+    desc=$(aws lambda get-function-configuration --function-name "$name" --region "$region" --query Description --output text) || continue
+    if [ -n "$desc" ] && [ "$desc" = "$1" ]; then
+      printf '%s\n' "$env"
+      return 0
+    fi
+  done
+  return 1
 }
 
 # real_release_guard <sha>: on an environment that may hold real data (REAL=1 from real_ok), a release or a deploy takes a
-# commit ridge already runs, and no hand-made binary, bundle or UI folder unless it is the GitHub job's own
-# (RELEASE_BINARY, RELEASE_AUDIT_BINARY, APP_BUNDLE and APP_UI_DIR are the job's hand-offs between its steps). Ridge is not asked. The tests' marker
-# (OPS_TESTS_RUNNING) skips it: their stand-ins for aws cannot say what ridge runs, and the rows that hold the guard call it
-# with the marker cleared.
+# commit that an environment of INVENTED_ENVS already runs, each of them a shared stage before production, and no
+# hand-made binary, bundle or UI folder unless it is the GitHub job's own (RELEASE_BINARY, RELEASE_AUDIT_BINARY,
+# APP_BUNDLE and APP_UI_DIR are the job's hand-offs between its steps). An invented environment is not asked. The tests'
+# marker (OPS_TESTS_RUNNING) skips it: their stand-ins for aws cannot say what an environment runs, and the rows that hold
+# the guard call it with the marker cleared.
 real_release_guard() {
-  local v
+  local v runs
   [ "${REAL:-0}" = 1 ] || return 0
   [ -z "${OPS_TESTS_RUNNING:-}" ] || return 0
   for v in RELEASE_BINARY RELEASE_AUDIT_BINARY APP_BUNDLE APP_UI_DIR; do
@@ -375,8 +383,8 @@ real_release_guard() {
       die "$v is set, and ${ENVNAME:-this environment} may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit"
     fi
   done
-  ridge_runs_commit "$1" || die "ridge does not run $1: a commit reaches ${ENVNAME:-this environment} only after ridge runs it (the deploy to ridge first, then this)"
-  ok "ridge runs $1, so ${ENVNAME:-this environment} may take it"
+  runs=$(invented_env_running "$1") || die "no environment that keeps invented data alone ($INVENTED_ENVS) runs $1, or none that does could be read: a commit reaches ${ENVNAME:-this environment} only after one of them runs it (the deploy there first, then this)"
+  ok "$runs runs $1, so ${ENVNAME:-this environment} may take it"
 }
 
 # ops_match_main: dies unless the tracked and untracked files git does not ignore, under every path
