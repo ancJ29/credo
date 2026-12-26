@@ -38,7 +38,7 @@
   }
 }
 
-/* On a tablet (from 768 to below 1200) the title block takes what the acts leave and wraps its words inside, the acts stay whole in one row at its right; they drop under it only where even a narrow block does not fit. */
+/* On a tablet (from 768 to below 1200) the title block takes what the acts leave and wraps its words inside, the acts stay whole at its right; they drop under it only where even a narrow block does not fit, and wrap there where the page itself cannot hold them in one row. */
 @media (--tablet) {
   /* Only inside the row: a title with no acts stands in a column, where a flex basis of 14rem would be a height. */
   .row > .text {
@@ -46,7 +46,8 @@
   }
 
   .acts {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
   }
 }
 
