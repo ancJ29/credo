@@ -2032,7 +2032,7 @@ export const en = {
       departments: 'Departments',
       people: 'One by one',
       always: 'the owner · may always press',
-      owner: 'Shop owner',
+      ownerRow: 'Shop owner',
       pressesAlways: 'can always press',
       members: '{{count}} people',
       dropped: 'The people chosen are taken off too: {{count}}.',

@@ -229,7 +229,7 @@ export function StepPeople({
     <Checkbox
       checked
       disabled
-      label={owner ?? t('flow.who.owner')}
+      label={owner ?? t('flow.who.ownerRow')}
       description={t(owner === undefined ? 'flow.who.pressesAlways' : 'flow.who.always')}
       readOnly
     />
