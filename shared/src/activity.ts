@@ -298,7 +298,6 @@ export async function readEntriesByTarget(
   return parsed.data.activities;
 }
 
-/** What every memo carries: who made the change, as shown then, and the record before and after. */
 const failedSchema = z.looseObject({ failed: z.literal(true) });
 
 /** Whether a delivery's cancel was its driver's report that they could not make it, as the record after it holds. */
@@ -312,6 +311,7 @@ export const cancelledRest = (after: unknown) => {
   return stands.success && stands.data.state !== 'cancelled';
 };
 
+/** What every memo carries: who made the change, as shown then, and the record before and after. */
 const printedMemoSchema = z.looseObject({
   by: z.string(),
   before: z.unknown().optional(),
