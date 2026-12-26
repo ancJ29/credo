@@ -1191,7 +1191,7 @@ export const en = {
       orderReturn: 'Record a customer’s return of an order',
       orderPayment: 'Record a payment of an order',
       orderPaymentCancel: 'Cancel a payment of an order',
-      deliveryDeliver: 'Deliver order',
+      deliveryDeliver: 'Reported delivered',
       deliveryCancel: 'Cancel delivery',
       deliveryFail: 'Report as not delivered',
       deliveryDay: 'Change delivery day',

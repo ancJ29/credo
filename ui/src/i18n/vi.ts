@@ -1185,7 +1185,7 @@ export const vi: Dictionary = {
       orderReturn: 'Ghi khách trả hàng của đơn hàng',
       orderPayment: 'Ghi nhận thanh toán của đơn hàng',
       orderPaymentCancel: 'Hủy khoản thu của đơn hàng',
-      deliveryDeliver: 'Giao đơn hàng',
+      deliveryDeliver: 'Báo đã giao',
       deliveryCancel: 'Hủy lượt giao hàng',
       deliveryFail: 'Báo không giao được',
       deliveryDay: 'Đổi ngày giao hàng',
