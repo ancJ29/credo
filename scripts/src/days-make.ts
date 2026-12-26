@@ -6,6 +6,7 @@ import {
   AUTH_HEADER,
   CLIENT_HEADER,
   copyRoute,
+  configDocSchema,
   type CStorageClient,
   customerPlaces,
   DEFAULT_LINE,
@@ -162,6 +163,7 @@ export async function makeDays({
     const products = (await copy<StoredProducts>('products')).records.map(({ record }) => record);
     const flow = flowOfLine((await copy<{ line?: Line }>('list-fields')).line ?? DEFAULT_LINE);
     const values = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+    const { config } = configDocSchema.parse(await call('GET', ROUTES.config, root));
     const plan = planDays(
       today,
       days,
@@ -171,6 +173,7 @@ export async function makeDays({
         sizes: values(one.extra[days.note.sizes]),
         colours: values(one.extra[days.note.colours]),
       })),
+      { cancel: config.cancelReasons ?? [], fail: config.failReasons ?? [] },
     ).filter((order) => order.made <= now);
     planned = plan.length;
 
@@ -246,28 +249,40 @@ export async function makeDays({
             run: () =>
               call('POST', orderRoutes.cancel(id()), writer, {
                 version: saved.v,
-                reason: cancelled.reason,
+                ...(cancelled.reason === undefined ? {} : { reason: cancelled.reason }),
               }),
           },
         ];
       }
-      acts.push({
-        at: order.given,
+      /** Given to its driver at the instant, for the day. */
+      const give = (at: number, day: string): Act => ({
+        at,
         run: async () => {
-          const on = vietnamDay(order.given);
+          const on = vietnamDay(at);
           saved = await call<SavedOrder>('POST', orderRoutes.send(id()), helper, {
             id: newFiledId('deliveries', on, newId()),
             version: saved.v,
             driverId: driver.person.id,
-            day: order.sentFor,
+            day,
             ...(depot ? { place: { address: depot.address, mapUrl: depot.mapUrl } } : {}),
           });
           note = { id: saved.request!.record.id, v: saved.request!.v };
         },
       });
+      acts.push(give(order.given, order.sentFor));
       const pressNote = async (url: string, authId: string, body: object) => {
         const reply = await call<SavedDelivery>('POST', url, authId, { version: note.v, ...body });
         note = { id: note.id, v: reply.v };
+        return reply;
+      };
+      /** The note's own steps (loaded, left), close before the driver is at the door, on that day. */
+      const setOff = (from: number, there: number): Act[] => {
+        const leaves = Math.max(between(from, there, 0.8), there - 3_600_000);
+        const gap = (there - leaves) / (noteSteps.length + 1);
+        return noteSteps.map((status, at) => ({
+          at: Math.round(leaves + gap * at),
+          run: () => pressNote(deliveryRoutes.status(note.id), driver.authId, { status }),
+        }));
       };
       if (order.moved !== undefined) {
         acts.push({
@@ -277,33 +292,38 @@ export async function makeDays({
         });
       }
       if (order.late) return acts;
-      // The note's own steps (loaded, left) stand close before the delivery, on its day.
-      const setOff = Math.max(
-        between(order.given, order.delivered, 0.8),
-        order.delivered - 3_600_000,
-      );
-      const gap = (order.delivered - setOff) / (noteSteps.length + 1);
-      acts.push(
-        ...noteSteps.map((status, at) => ({
-          at: Math.round(setOff + gap * at),
-          run: () => pressNote(deliveryRoutes.status(note.id), driver.authId, { status }),
-        })),
-        {
-          at: order.delivered,
-          run: async () => {
-            const kept: string[] = [];
-            for (const picture of images.slice(0, order.packs ? 2 : 1)) {
-              kept.push(
-                await sendPicture(photos, picture, order.delivered, async (body) => {
-                  const url = deliveryRoutes.photoAddress(note.id);
-                  return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
-                }),
-              );
-            }
-            await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
+      const { failed } = order;
+      if (failed) {
+        acts.push(
+          ...setOff(order.given, failed.at),
+          {
+            at: failed.at,
+            run: async () => {
+              const { reason } = failed;
+              const reply = await pressNote(deliveryRoutes.fail(note.id), driver.authId, {
+                reason,
+              });
+              saved = { ...saved, v: reply.order!.v };
+            },
           },
+          give(failed.again, failed.sentFor),
+        );
+      }
+      acts.push(...setOff(failed?.again ?? order.given, order.delivered), {
+        at: order.delivered,
+        run: async () => {
+          const kept: string[] = [];
+          for (const picture of images.slice(0, order.packs ? 2 : 1)) {
+            kept.push(
+              await sendPicture(photos, picture, order.delivered, async (body) => {
+                const url = deliveryRoutes.photoAddress(note.id);
+                return (await call<PhotoAddressReply>('POST', url, driver.authId, body)).url;
+              }),
+            );
+          }
+          await pressNote(deliveryRoutes.deliver(note.id), driver.authId, { photos: kept });
         },
-      );
+      });
       return acts;
     };
 

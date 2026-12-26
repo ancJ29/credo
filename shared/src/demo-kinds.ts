@@ -87,8 +87,10 @@ export type DemoKind = {
   key: string;
   /** The question's words, one line. */
   words: string;
-  /** The company's own settings a kind sets where the company has not chosen: its colour and whether a price is required. */
-  settings: Required<Pick<TenantConfig, 'colour' | 'prices'>>;
+  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, and its
+   * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's. */
+  settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
+    Pick<TenantConfig, 'failReasons' | 'cancelReasons'>;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
     base: PermissionLayer;
@@ -2316,7 +2318,17 @@ const SPORTSWEAR: DemoKind = {
   key: 'sportswear',
   words:
     'sportswear: a wholesale sportswear shop (three departments, five people, eight customers, twenty products with sizes and colours, no prices)',
-  settings: { colour: CREDO_COLOUR, prices: false },
+  settings: {
+    colour: CREDO_COLOUR,
+    prices: false,
+    failReasons: ['Khách vắng', 'Khách hẹn ngày khác', 'Khách không nhận', 'Sai địa chỉ'],
+    cancelReasons: [
+      'Khách đổi ý',
+      'Đặt trùng đơn',
+      'Khách hết vốn, hẹn đợt sau',
+      'Hết mẫu khách cần',
+    ],
+  },
   staff: {
     base: NO_COMMON,
     departments: [

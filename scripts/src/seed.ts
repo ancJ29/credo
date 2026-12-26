@@ -45,7 +45,7 @@ export type SeedIo = {
 /** The areas, in the order a run adds them, whatever order `--areas` names them. */
 const AREAS = {
   settings: {
-    words: "settings: the kind's prices and colour, where the company chose none",
+    words: "settings: the kind's prices, colour and reasons, where the company chose none",
     counted: 'settings',
   },
   staff: {

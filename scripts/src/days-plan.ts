@@ -26,7 +26,9 @@ export type PlannedOrder = {
   /** When its driver delivers it; a late one is never delivered. */
   delivered: number;
   late: boolean;
-  cancelled?: { at: number; reason: string };
+  cancelled?: { at: number; reason?: string };
+  /** The first try its driver could not make, on the day said at the give; it is given again for the next day, and delivered then. */
+  failed?: { at: number; reason: string; again: number; sentFor: string };
   /** The delivery day moved, once, to the day it is delivered. */
   moved?: number;
   /** To the customer's own address, though their book holds another place. */
@@ -123,9 +125,17 @@ function shareOf(shares: readonly number[], at: number) {
 
 /** The first eight customers order three times as often as the others. */
 const OFTEN = 8;
-const REASONS = ['Khách đổi ý', 'Đặt trùng đơn', 'Khách hết vốn, hẹn đợt sau', 'Hết mẫu khách cần'];
+/** The company's own lists of reasons, an order's cancel and a delivery not made: an empty one gives none, and no delivery then fails. */
+export type DayReasons = { cancel: readonly string[]; fail: readonly string[] };
+/** Of the orders, the share cancelled, and the share whose first delivery could not be made. */
+const CANCELLED = 0.03;
+const FAILED = 0.03;
 /** The days back whose first order is late: older than any lead, so its delivery day has passed. */
 const LATE = [4, 5];
+
+/** The value a share from 0 to 1 falls on; none of an empty list. */
+const oneOf = (values: readonly string[], at: number): string | undefined =>
+  values[Math.floor(at * values.length)];
 
 function plannedOrder(
   next: Random,
@@ -135,6 +145,7 @@ function plannedOrder(
   late: boolean,
   customers: readonly string[],
   products: readonly DayProduct[],
+  reasons: DayReasons,
 ): PlannedOrder {
   const often = Math.min(OFTEN, customers.length);
   const customer =
@@ -162,10 +173,17 @@ function plannedOrder(
   const given = between(confirmed, delivered, 0.4 + next() * 0.3);
   const fate = next();
   const cancelled =
-    !late && fate < 0.03
-      ? { at: between(confirmed, given, 0.6), reason: REASONS[whole(next, 0, REASONS.length - 1)] }
+    !late && fate < CANCELLED
+      ? { at: between(confirmed, given, 0.6), reason: oneOf(reasons.cancel, next()) }
       : undefined;
-  const moved = !late && !cancelled && lead < days.lead.length && next() < 0.03;
+  const again = !late && !cancelled && lead < days.lead.length;
+  // which reason is read off the same number, so a shop with no such list has the same orders otherwise
+  const why =
+    again && fate < CANCELLED + FAILED
+      ? oneOf(reasons.fail, (fate - CANCELLED) / FAILED)
+      : undefined;
+  const moved = again && next() < 0.03 && why === undefined;
+  const nextDay = deliveredOn(lead + 1);
   return {
     day,
     customer,
@@ -179,9 +197,19 @@ function plannedOrder(
     confirmed,
     given,
     sentFor: addDays(day, lead),
-    delivered: moved ? deliveredOn(lead + 1) : delivered,
+    delivered: moved || why !== undefined ? nextDay : delivered,
     late,
     ...(cancelled ? { cancelled } : {}),
+    ...(why === undefined
+      ? {}
+      : {
+          failed: {
+            at: delivered,
+            reason: why,
+            again: between(delivered, nextDay, 0.1),
+            sentFor: addDays(day, lead + 1),
+          },
+        }),
     ...(moved ? { moved: between(given, delivered, 0.5) } : {}),
     ownAddress: next() < 0.2,
     packs: next() < 1 / 3,
@@ -197,6 +225,7 @@ export function planDays(
   days: DemoDays,
   customers: readonly string[],
   products: readonly DayProduct[],
+  reasons: DayReasons,
 ): PlannedOrder[] {
   const orders: PlannedOrder[] = [];
   for (let back = days.back - 1; back >= 0; back -= 1) {
@@ -207,7 +236,7 @@ export function planDays(
     ).sort((a, b) => a - b);
     for (const [at, minute] of minutes.entries()) {
       const late = at === 0 && LATE.includes(back);
-      orders.push(plannedOrder(next, days, day, minute, late, customers, products));
+      orders.push(plannedOrder(next, days, day, minute, late, customers, products, reasons));
     }
   }
   return orders;

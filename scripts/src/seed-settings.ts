@@ -1,4 +1,5 @@
 import {
+  type ShownGroup,
   CREDO_COLOUR,
   configDocSchema,
   reconcileOn,
@@ -8,12 +9,19 @@ import {
 } from '@credo/shared';
 import { type SeedCtx, Stop } from './seed-prompt';
 
+/** The lists of reasons a kind may name, the section of the company's Settings each is saved from, and what a line calls it. */
+const REASONS = [
+  ['failReasons', 'deliveries', 'the reasons for a delivery not made'],
+  ['cancelReasons', 'orders', 'the reasons for a cancelled order'],
+] as const satisfies readonly (readonly [keyof TenantConfig, ShownGroup, string])[];
+
 /**
  * The settings area of `pnpm seed`: sets what the kind says of the company's own settings where the company
  * has not chosen them. Prices (whether a price is required) are set where none was chosen; the colour where it
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
  * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
- * days where the root may set that section (else one line says it stays off). What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
+ * days where the root may set that section (else one line says it stays off). A list of reasons the kind names is set where the company saved none
+ * and its root may set that section. What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
  */
 export async function seedSettings({
@@ -53,6 +61,20 @@ export async function seedSettings({
     } else {
       out(
         'settings: Đối soát left off: the root may not set it (tick it in the console, then run again)',
+      );
+    }
+  }
+  for (const [field, section, words] of REASONS) {
+    const reasons = kind.settings[field];
+    const own = doc.config[field];
+    if (reasons === undefined || JSON.stringify(own) === JSON.stringify(reasons)) continue;
+    if (own !== undefined) out(`settings: ${words} left as the company wrote them`);
+    else if (settingsShownOf(doc.shown)[section]) {
+      sets[field] = reasons;
+      said.push(words);
+    } else {
+      out(
+        `settings: ${words} left as credo's: the root may not set them (tick the section in the console, then run again)`,
       );
     }
   }

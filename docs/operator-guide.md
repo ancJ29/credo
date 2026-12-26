@@ -292,7 +292,7 @@ Then one screen of checkboxes: settings, staff, customers, products, stock and f
 example `pnpm seed --kind cloth --areas customers`. Then it asks for the app's address, the company's code and the company's root password (typed,
 and shown nowhere; the 12-character one the sign-up's approval showed once, or the one set under "New root password"), and signs in as that root by the name `root`, which needs the company's code and password sign-in on.
 It sets and adds only what the company has not chosen or does not hold, the areas in the order settings, staff, customers, products, stock, flow:
-the prices and the colour where the company chose none (the colour while it is still credo's own); the company's common rights (Quyền chung) where they are
+the prices, the colour and the kind's reasons for a cancelled order and a delivery not made where the company chose none (the colour while it is still credo's own); the company's common rights (Quyền chung) where they are
 still as a new company starts (a person in no department, or a driver, would hold nearly all of them), so each department then holds only what it names; a department or position missing by name; a
 person missing by code (none where the company holds a person the kind does not name, its owner apart); the owner into the
 department the kind names for them, where they stand in none; the kind's own fields of customers and of products missing by key, before their records; a customer and a product missing by code, with the unit, the price where the kind keeps prices and the own fields the company has; the kind's own steps where the company saved none, each step's turn the department the kind names.

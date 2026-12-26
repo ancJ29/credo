@@ -10,6 +10,7 @@ const PRODUCTS = Array.from({ length: 20 }, (_, at) => ({
   sizes: ['S', 'M', 'L', 'XL'],
   colours: ['Đen', 'Trắng', 'Xanh'],
 }));
+const REASONS = { cancel: ['Đổi ý', 'Trùng đơn'], fail: ['Vắng', 'Sai chỗ'] };
 const TODAYS = ['2026-01-01', '2026-03-31', '2026-06-15', '2026-09-02', '2026-12-25'];
 
 const daysFrom = (from: string, at: number) =>
@@ -27,7 +28,7 @@ const figures = (line: string) =>
 
 describe('the plan of a shop’s days', () => {
   it.each(TODAYS)('holds about twenty orders a day of the thirty that end %s', (today) => {
-    const plan = planDays(today, DAYS, CUSTOMERS, PRODUCTS);
+    const plan = planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS);
 
     expect(plan.length).toBeGreaterThanOrEqual(540);
     expect(plan.length).toBeLessThanOrEqual(660);
@@ -36,11 +37,11 @@ describe('the plan of a shop’s days', () => {
     expect([...new Set(plan.map((order) => order.day))]).toEqual(
       Array.from({ length: 30 }, (_, at) => addDays(today, at - 29)),
     );
-    expect(planDays(today, DAYS, CUSTOMERS, PRODUCTS)).toEqual(plan);
+    expect(planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS)).toEqual(plan);
   });
 
   it.each(TODAYS)('delivers in one to three days, each act after the last, of %s', (today) => {
-    const plan = planDays(today, DAYS, CUSTOMERS, PRODUCTS);
+    const plan = planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS);
     const leads = [0, 0, 0];
     for (const order of plan) {
       const lead = daysFrom(order.day, order.delivered);
@@ -57,7 +58,17 @@ describe('the plan of a shop’s days', () => {
         expect(order.cancelled.at).toBeGreaterThan(order.confirmed);
         expect(order.cancelled.at).toBeLessThan(order.given);
       }
-      if (order.moved === undefined) expect(vietnamDay(order.delivered)).toBe(order.sentFor);
+      if (order.failed) {
+        // the first try on the day said at the give, given again after it for the day it is delivered
+        expect(vietnamDay(order.failed.at)).toBe(order.sentFor);
+        expect(vietnamDay(order.delivered)).toBe(order.failed.sentFor);
+        expect(order.failed.sentFor).toBe(addDays(order.sentFor, 1));
+        const tries = [order.given, order.failed.at, order.failed.again, order.delivered];
+        expect(tries).toEqual([...tries].sort((a, b) => a - b));
+        expect(inHours(order.failed.at) && inHours(order.failed.again)).toBe(true);
+        expect(order.moved).toBeUndefined();
+        expect(REASONS.fail).toContain(order.failed.reason);
+      } else if (order.moved === undefined) expect(vietnamDay(order.delivered)).toBe(order.sentFor);
       else {
         expect(vietnamDay(order.delivered)).toBe(addDays(order.sentFor, 1));
         expect(order.moved).toBeGreaterThan(order.given);
@@ -70,18 +81,31 @@ describe('the plan of a shop’s days', () => {
     expect(late.map((order) => order.day)).toEqual([addDays(today, -5), addDays(today, -4)]);
     for (const order of late)
       expect([order.cancelled, order.moved]).toEqual([undefined, undefined]);
+    for (const order of late) expect(order.failed).toBeUndefined();
     const share = (of: (order: (typeof plan)[number]) => unknown) =>
       plan.filter(of).length / plan.length;
     expect(share((order) => order.cancelled)).toBeLessThan(0.07);
+    expect(share((order) => order.failed)).toBeGreaterThan(0);
+    expect(share((order) => order.failed)).toBeLessThan(0.07);
     expect(share((order) => order.urgent)).toBeLessThan(0.1);
     expect(share((order) => order.moved)).toBeLessThan(0.05);
     // the first eight customers order more often than the rest
     expect(share((order) => order.customer <= 'KH-008')).toBeGreaterThan(0.3);
   });
 
+  it('gives a shop that lists no reasons its cancels without one, and no delivery that fails', () => {
+    const [today] = TODAYS;
+    const bare = planDays(today, DAYS, CUSTOMERS, PRODUCTS, { cancel: [], fail: [] });
+
+    const cancelled = bare.filter((order) => order.cancelled);
+    expect(cancelled.length).toBeGreaterThan(0);
+    expect(cancelled.every((order) => order.cancelled!.reason === undefined)).toBe(true);
+    expect(bare.some((order) => order.failed)).toBe(false);
+  });
+
   it('writes each line’s quantity out by size and colour, the figures adding up, under the note’s length', () => {
     for (const today of TODAYS) {
-      for (const order of planDays(today, DAYS, CUSTOMERS, PRODUCTS)) {
+      for (const order of planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS)) {
         const lines = order.note.split('. ');
         expect(lines.map((line) => line.split(' ')[0])).toEqual(order.lines.map((one) => one.code));
         expect(lines.map(figures)).toEqual(order.lines.map((one) => one.quantity));

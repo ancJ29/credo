@@ -543,8 +543,18 @@ describe('the kinds of company a seed fills', () => {
   describe('the sportswear shop', () => {
     const sportswear = DEMO_KINDS[4];
 
-    it('is a first day’s company: no prices, credo’s colour', () => {
-      expect(sportswear.settings).toEqual({ colour: CREDO_COLOUR, prices: false });
+    it('is a first day’s company: no prices, credo’s colour, its own reasons for a delivery not made and a cancelled order', () => {
+      expect(sportswear.settings).toEqual({
+        colour: CREDO_COLOUR,
+        prices: false,
+        failReasons: ['Khách vắng', 'Khách hẹn ngày khác', 'Khách không nhận', 'Sai địa chỉ'],
+        cancelReasons: [
+          'Khách đổi ý',
+          'Đặt trùng đơn',
+          'Khách hết vốn, hẹn đợt sau',
+          'Hết mẫu khách cần',
+        ],
+      });
       expect(sportswear).not.toHaveProperty('reconcile');
     });
 

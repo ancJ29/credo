@@ -210,6 +210,7 @@ describe('the days of a shop, made through the product’s own back end', () => 
         sizes: record.extra.size,
         colours: record.extra.colour,
       })),
+      { cancel: KIND.settings.cancelReasons!, fail: KIND.settings.failReasons! },
     );
     expect(planned.map((one) => one.made)).toContain(Date.parse(lines[0].at));
     expect(lines.every((line) => line.by !== null && line.by !== ROOT_ACTOR)).toBe(true);
@@ -246,7 +247,28 @@ describe('the days of a shop, made through the product’s own back end', () => 
     // a delivery day moved once, and an order cancelled with its reason
     const acts = (await Promise.all(orders.map(history))).flat();
     expect(acts.filter((line) => line.action === 'delivery.day').length).toBeGreaterThan(0);
-    expect(acts.find((line) => line.action === 'order.cancel')!.reason).toEqual(expect.any(String));
+    expect(KIND.settings.cancelReasons).toContain(
+      acts.find((line) => line.action === 'order.cancel')!.reason,
+    );
+
+    // a delivery its driver could not make says so with one of the shop's reasons, and its order is given again
+    const failed = notes.filter((one) => one.failed);
+    expect(failed.length).toBeGreaterThan(0);
+    for (const one of failed) {
+      expect(KIND.settings.failReasons).toContain(one.cancelReason);
+      const again = notes.filter((other) => other.order.id === one.order.id);
+      expect(again.length).toBeLessThanOrEqual(2);
+      const lines = await history(orders.find((order) => order.id === one.order.id)!);
+      expect(lines.find((line) => line.action === 'delivery.cancel')).toMatchObject({
+        by: one.driver.name,
+        reason: one.cancelReason,
+      });
+    }
+    expect(
+      failed.some((one) =>
+        notes.some((other) => other.order.id === one.order.id && other.state === 'delivered'),
+      ),
+    ).toBe(true);
   }, 60_000);
 
   it('goes through a company’s own steps, of the order and of the note', async () => {

@@ -1,4 +1,4 @@
-import { baseSetup, PERMISSIONS, startingConfig } from '@credo/shared';
+import { ALL_SHOWN, baseSetup, PERMISSIONS, startingConfig } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { app, emptySetup, run, unit } from './seed-support';
@@ -99,6 +99,40 @@ describe('seed: the settings area', () => {
     expect((await run(own, {}, ['--kind', 'demo', '--areas', 'settings'])).out).toContain(
       'settings: the colour left as the company chose it (#aa0000)',
     );
+  });
+
+  it('sets the lists of reasons a kind names where the company saved none, leaves its own, and says where its root may not', async () => {
+    const reasoned = DEMO_KINDS.filter((kind) => kind.settings.failReasons !== undefined);
+    expect(reasoned.length).toBeGreaterThan(0);
+    for (const { key, settings } of reasoned) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      const { out } = await run(state, {}, argv);
+      expect(out).toContain('settings: set the reasons for a delivery not made');
+      expect(out).toContain('settings: set the reasons for a cancelled order');
+      expect(state.config).toMatchObject(settings);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      // the company's own list stays, an emptied one too; the other is still set
+      const own = app({ config: { ...startingConfig('Acme'), failReasons: [] } });
+      expect((await run(own, {}, argv)).out).toContain(
+        'settings: the reasons for a delivery not made left as the company wrote them',
+      );
+      expect(own.config).toMatchObject({
+        failReasons: [],
+        cancelReasons: settings.cancelReasons,
+      });
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, orders: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        "settings: the reasons for a cancelled order left as credo's: the root may not set them (tick the section in the console, then run again)",
+      );
+      expect(closed.config).not.toHaveProperty('cancelReasons');
+      expect(closed.config.failReasons).toEqual(settings.failReasons);
+    }
   });
 
   it('--check says what it would set and writes nothing', async () => {
