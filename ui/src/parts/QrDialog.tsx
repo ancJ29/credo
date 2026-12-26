@@ -60,7 +60,11 @@ export function QrDialog({
     ['person-qr', person.id],
     async () => {
       const reply = await page.api.issueQr(person.id);
-      return { link: new URL(reply.link, window.location.origin).href, endsAt: reply.expiresAt };
+      return {
+        link: new URL(reply.link, window.location.origin).href,
+        endsAt: reply.expiresAt,
+        replaced: reply.replaced,
+      };
     },
     page,
     { fresh: true },
@@ -125,6 +129,9 @@ export function QrDialog({
           qr.status === 'loading' && <PageState state="loading" />
         ) : (
           <>
+            {issued.replaced && (
+              <FormMessage kind="warning">{t('person.signInReplaced')}</FormMessage>
+            )}
             <Box ref={drawn} opacity={expired ? 0.3 : 1}>
               <QrCode value={issued.link} label={t('person.qrImage')} mark />
             </Box>

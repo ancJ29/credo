@@ -1,0 +1,29 @@
+info:
+  name: Remove a person's photo
+  type: http
+  seq: 22
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/employees/:id/photo"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{employeeId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  `version` is the one the photo was read at; fill it before sending.

@@ -67,6 +67,7 @@ export const ACTIONS = {
   'employee.password': 'password changed',
   'employee.code': 'code changed',
   'employee.photo': 'photo changed',
+  'employee.photoRemove': 'photo removed',
   'employee.email': 'email changed',
   'employee.qr': 'QR sign-in issued',
   'employee.invite': 'invitation issued',
@@ -373,6 +374,7 @@ export const PERSON_ACTIONS = [
   'employee.password',
   'employee.code',
   'employee.photo',
+  'employee.photoRemove',
   'employee.email',
   'employee.qr',
   'employee.invite',
@@ -479,6 +481,7 @@ function shown(
   const { fields } = staffConfig(setup);
   switch (action) {
     case 'employee.photo':
+    case 'employee.photoRemove':
       return fields.avatar;
     case 'employee.email':
       return fields.email;

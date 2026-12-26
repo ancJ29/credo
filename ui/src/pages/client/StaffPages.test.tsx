@@ -1126,7 +1126,9 @@ describe('a person added', () => {
     await press();
     await screen.findByLabelText(words.addPerson.firstPassword);
 
-    await user.click(screen.getByRole('button', { name: words.parts.close }));
+    // shut by its own button alone: no ✕ over a password shown once
+    expect(screen.queryByRole('button', { name: words.parts.close })).toBeNull();
+    await user.click(screen.getByRole('button', { name: words.parts.done }));
 
     expect(await rowOf('Mai Linh')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();

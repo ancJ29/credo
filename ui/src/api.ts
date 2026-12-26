@@ -1974,6 +1974,17 @@ export function createApi({
       return { kind: 'saved', reply: await read(response, photoReplySchema) };
     },
 
+    async removePhoto(id: string, version: string): Promise<SavePhotoResult> {
+      const response = await send('DELETE', employeeRoutes.photo(id), { version });
+      if (response.status === 409) {
+        const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
+        const current = photoReplySchema.safeParse(body?.current);
+        return { kind: 'conflict', current: current.success ? current.data : null };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', reply: await read(response, photoReplySchema) };
+    },
+
     async archiveEmployee(id: string, version: string): Promise<ArchiveResult> {
       return over('archived', await personWrite('POST', employeeRoutes.archive(id), { version }));
     },

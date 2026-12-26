@@ -62,6 +62,7 @@ const STALE_AFTER = {
   firstSetup: PEOPLE,
   setPassword: PEOPLE,
   savePhoto: PEOPLE_READS,
+  removePhoto: PEOPLE_READS,
   removePersonPasskeys: PEOPLE,
   saveStaffSetup: PEOPLE,
   // The own fields reach every list's page by the copy `list-fields`, which the save empties.
