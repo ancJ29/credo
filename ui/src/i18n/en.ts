@@ -1075,7 +1075,7 @@ export const en = {
     emailInvalid: 'Please enter a valid email address.',
     emailTaken: 'This email address is already linked to another account.',
     emailFailed: "Couldn't update email. Please try again.",
-    qrTitle: 'Create a sign-in code',
+    qrTitle: 'Sign-in QR code',
     qrOnce: 'This code is valid for {{minutes}} minutes and can be used only once.',
     qrExpired: 'This code has expired.',
     qrCopyImage: 'Copy QR code',

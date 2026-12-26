@@ -1070,7 +1070,7 @@ export const vi: Dictionary = {
     emailInvalid: 'Địa chỉ email không hợp lệ.',
     emailTaken: 'Email này đã được dùng cho tài khoản khác.',
     emailFailed: 'Không thể cập nhật email. Vui lòng thử lại.',
-    qrTitle: 'Tạo mã đăng nhập',
+    qrTitle: 'Mã QR đăng nhập',
     qrOnce: 'Mã có hiệu lực trong {{minutes}} phút và chỉ dùng được một lần.',
     qrExpired: 'Mã đã hết hạn.',
     qrCopyImage: 'Sao chép mã QR',
