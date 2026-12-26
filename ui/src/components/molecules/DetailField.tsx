@@ -1,17 +1,19 @@
 import { Box, Group, Stack, Text } from '@mantine/core';
+import { IconPencil } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { ActionButton } from '../atoms/ActionButton';
+import { IconAction } from '../atoms/IconAction';
 import { FieldLabel } from '../atoms/FieldLabel';
 import { Tag } from '../atoms/Tag';
 import { ValueBadge } from '../atoms/ValueBadge';
-import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
+import { ICON_SIZES, PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 
 /** A mark beside a value: its words and the meaning it is drawn in. */
 export type Mark = { text: string; meaning: 'warning' | 'danger' };
 
-/** A value's own act: its words and what a press does. */
-export type FieldAct = { words: string; onPress: () => void };
+/** A value's own act: its words and what a press does. Given `pencil`, it is the change of the value beside it: a pencil, its words the accessible name. */
+export type FieldAct = { words: string; onPress: () => void; pencil?: boolean };
 
 /** See its gallery entry. */
 export function DetailField({
@@ -27,15 +29,17 @@ export function DetailField({
   mark?: Mark;
   /** The value is a choice from a list (a contract type), drawn as its tone, its `value` then its words. */
   badge?: boolean;
-  /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */
+  /** The value's own act (a code's change, an email's): a pencil right beside the value, or a button beside it on a phone, under it from 768. */
   act?: FieldAct;
   children?: ReactNode;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
+  const pencil = act?.pencil ? act : undefined;
   const field = (
     <Stack gap={2} miw={0}>
       <FieldLabel>{label}</FieldLabel>
-      <Group gap="xs">
+      {/* a pencil never leaves its value's line: a long value wraps inside the room left of it */}
+      <Group gap="xs" wrap={pencil && 'nowrap'}>
         {children ??
           (badge && value ? (
             <ValueBadge value={value as string} />
@@ -48,10 +52,17 @@ export function DetailField({
             </Text>
           ))}
         {mark && <Tag meaning={mark.meaning}>{mark.text}</Tag>}
+        {pencil && (
+          <IconAction
+            label={pencil.words}
+            icon={<IconPencil size={ICON_SIZES.field} />}
+            onClick={pencil.onPress}
+          />
+        )}
       </Group>
     </Stack>
   );
-  if (!act) return field;
+  if (!act || pencil) return field;
   return phone ? (
     <Group justify="space-between" wrap="nowrap" align="center">
       {field}

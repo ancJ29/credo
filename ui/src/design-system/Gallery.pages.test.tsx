@@ -382,6 +382,8 @@ describe('Gallery', () => {
       'On a phone',
       'With its own act',
       'With its own act, on a phone',
+      'With a pencil',
+      'With a pencil, on a phone',
     ]);
     const mark = within(part().getByRole('figure', { name: 'With a mark' }));
     expect(mark.getByText(words.person.licenceLeft.replace('{{count}}', '78'))).toBeDefined();

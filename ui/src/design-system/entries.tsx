@@ -2725,9 +2725,9 @@ export const ENTRIES: Entry[] = [
     name: 'DetailField',
     kind: 'Fields',
     description:
-      "A label over its value (words, or a node such as a department's `UnitWords`); with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A long value (an email) wraps inside the room it has, so the act beside it keeps its size. A value's own act (`act`) is a button: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props.",
+      "A label over its value (words, or a node such as a department's `UnitWords`); with no value, a dash. A mark may stand beside the value, a tag in a meaning, as a licence’s days left; `children` stand in place of the text where the value is a part of its own (a phone with its call button). A long value (an email) wraps inside the room it has, so the act beside it keeps its size. A value's own act (`act`) takes one of two forms. The change of the value it stands beside is a pencil (`pencil`) right after the value at every width, named by the act's words, drawn only for whoever may change it. The add of a value not there yet, and an act that is no edit, is a button with its words: on a phone the field and a quiet button in one row, the act at its end; from 768 the field, then a button under it. It takes its words as props.",
     props:
-      "label: string · value?: ReactNode · mark?: Mark · /** The value is a choice from a list (a contract type), drawn as its tone, its `value` then its words. */ · badge?: boolean · /** The value's own act (a code's change, an email's): a button beside the value on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
+      "label: string · value?: ReactNode · mark?: Mark · /** The value is a choice from a list (a contract type), drawn as its tone, its `value` then its words. */ · badge?: boolean · /** The value's own act (a code's change, an email's): a pencil right beside the value, or a button beside it on a phone, under it from 768. */ · act?: FieldAct · children?: ReactNode",
     useWhen: ["A record's label and its value are read, not edited."],
     dontUseWhen: [
       'The value is edited: use a field.',

@@ -4619,10 +4619,13 @@ export const GUIDELINE: {
         {
           prop: 'act',
           is: 'content',
-          line: 'The value’s own act: its words and what a press does; none draws none.',
+          line: 'The value’s own act: its words and what a press does; none draws none. As a pencil (`pencil`), the change of the value beside it, the words its accessible name.',
         },
       ],
-      decides: [{ what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] }],
+      decides: [
+        { what: 'The label’s style.', from: [{ table: 'TYPE', key: 'fieldLabel' }] },
+        { what: 'The pencil’s icon size.', from: [{ table: 'ICON_SIZES', key: 'field' }] },
+      ],
       fixes: [
         'A dash for no value, and the small gap between the label and the value.',
         'The mark’s look: a `Tag` in the meaning it is given, beside the value.',
@@ -4634,6 +4637,11 @@ export const GUIDELINE: {
         {
           name: 'With its own act, on a phone',
           line: 'The field and a quiet button in one row, the act at its end.',
+        },
+        { name: 'With a pencil', line: 'The value and its pencil right beside it, on one line.' },
+        {
+          name: 'With a pencil, on a phone',
+          line: 'The same, the pencil a 44 px press; a long value wraps inside the room left of it.',
         },
         { name: 'On a phone', line: 'The label grey at 14 px over the value dark at 16 px.' },
       ],
