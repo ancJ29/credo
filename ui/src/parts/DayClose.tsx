@@ -344,7 +344,6 @@ export function DayConfirm({
         <IconAlertTriangle size={icons.bar} aria-hidden />
         <span>
           {waiting > 0 && <b>{t('reconcile.cancelWarn', { count: waiting })} </b>}
-          {waiting > 0 && `${t('reconcile.reorder')} `}
           {t('reconcile.lockedAfter')}
         </span>
       </ToneFrame>

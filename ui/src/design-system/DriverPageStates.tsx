@@ -1,5 +1,5 @@
 import { PROOF_MAX, toCollectOf } from '@credo/shared';
-import { Radio, Stack, Text } from '@mantine/core';
+import { Radio, Stack } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconArrowLeft,
@@ -28,7 +28,7 @@ import { deliveryReasons } from '../parts/OrderParts';
 import { PageShell } from '../parts/PageShell';
 import { DAY, linesOf, noteOf, PHOTO } from './noteSample';
 import { NOTHING, useLanguage } from './samples';
-import { ICON_SIZES, TYPE, WIDTHS } from './tokens';
+import { ICON_SIZES, WIDTHS } from './tokens';
 
 /** What the driver's delivery shows in each state. */
 type Step = 'waiting' | 'photo' | 'delivered' | 'failed' | 'cancelled';
@@ -105,7 +105,6 @@ function DriverDelivery({ step }: { step: Step }) {
               colour={undefined}
               icon={undefined}
               title={t('myDeliveries.doneAt', { time: '10:42' })}
-              line={t('myDeliveries.done')}
             />
           )}
           {taken && (
@@ -161,18 +160,15 @@ function DriverDelivery({ step }: { step: Step }) {
             </OpenPress>
           )}
           {reasonsOpen && (
-            <>
-              <Radio.Group aria-label={t('orders.cancelWhy')} value={reason} onChange={setReason}>
-                <Stack gap="xs">
-                  {deliveryReasons(t).map((one) => (
-                    <ChoiceCard key={one} value={one} on={one === reason}>
-                      {one}
-                    </ChoiceCard>
-                  ))}
-                </Stack>
-              </Radio.Group>
-              <Text {...TYPE.caption}>{t('myDeliveries.failHelp')}</Text>
-            </>
+            <Radio.Group aria-label={t('orders.cancelWhy')} value={reason} onChange={setReason}>
+              <Stack gap="xs">
+                {deliveryReasons(t).map((one) => (
+                  <ChoiceCard key={one} value={one} on={one === reason}>
+                    {one}
+                  </ChoiceCard>
+                ))}
+              </Stack>
+            </Radio.Group>
           )}
         </Stack>
         <BottomBar column={WIDTHS.table}>

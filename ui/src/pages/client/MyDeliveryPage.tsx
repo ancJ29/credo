@@ -265,7 +265,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                         })
                       : t('myDeliveries.doneAt', { time: minuteOf(request.deliveredAt, language) })
                 }
-                line={t('myDeliveries.done')}
               />
             )}
             {request.state === 'delivered' && request.markedBy === undefined && (
@@ -394,22 +393,19 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   {t('myDeliveries.fail')}
                 </OpenPress>
                 {reasonsOpen && (
-                  <>
-                    <Radio.Group
-                      aria-label={t('orders.cancelWhy')}
-                      value={reason}
-                      onChange={setReason}
-                    >
-                      <Stack gap="xs">
-                        {reasons.map((one) => (
-                          <ChoiceCard key={one} value={one} on={one === reason}>
-                            {one}
-                          </ChoiceCard>
-                        ))}
-                      </Stack>
-                    </Radio.Group>
-                    <Text {...TYPE.caption}>{t('myDeliveries.failHelp')}</Text>
-                  </>
+                  <Radio.Group
+                    aria-label={t('orders.cancelWhy')}
+                    value={reason}
+                    onChange={setReason}
+                  >
+                    <Stack gap="xs">
+                      {reasons.map((one) => (
+                        <ChoiceCard key={one} value={one} on={one === reason}>
+                          {one}
+                        </ChoiceCard>
+                      ))}
+                    </Stack>
+                  </Radio.Group>
                 )}
                 <SaveMessage
                   outcome={failing.outcome?.kind ?? null}

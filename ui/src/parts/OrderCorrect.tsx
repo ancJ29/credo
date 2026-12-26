@@ -217,7 +217,6 @@ export function OrderCorrect({
         </Group>
         <Textarea
           aria-label={t('orders.note')}
-          placeholder={t('orders.noteHint')}
           rows={3}
           maxLength={NOTE_MAX}
           value={note}
