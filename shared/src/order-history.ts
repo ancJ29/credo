@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { personActorId, ROOT_ACTOR, type ReadEntry } from './activity';
+import { personActorId, personIdOf, ROOT_ACTOR, type ReadEntry } from './activity';
 import { daySchema, outsideSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
@@ -48,11 +48,15 @@ export const orderActSchema = z.strictObject({
   action: orderActionSchema,
   at: z.string(),
   by: z.string().nullable(),
+  /** The id of the person `by` names; none where `by` is null or no person did it, or a back end that does not say. */
+  byId: z.string().optional(),
   /** On a delivery's line, which delivery it is: an order holds the lines of every one it had. A back end that does not say names none. */
   delivery: z.string().optional(),
   /** On a delivery's line, that its own driver did it. */
   byDriver: z.literal(true).optional(),
   to: z.string().optional(),
+  /** The id of the driver `to` names; none for an entry that kept none. */
+  toId: z.string().optional(),
   /** For a delivery's move, the day it was moved to. */
   day: daySchema.optional(),
   /** For a move to another status, the status the record was moved to. */
@@ -97,7 +101,7 @@ const memoSchema = z.looseObject({
 const givenSchema = z.looseObject({
   request: z.looseObject({
     id: z.string().min(1),
-    driver: z.looseObject({ name: z.string() }),
+    driver: z.looseObject({ id: z.string().min(1).optional(), name: z.string() }),
   }),
 });
 
@@ -204,15 +208,24 @@ const stoodOf = (entry: ReadEntry) => {
   return memo.success && memo.data.outcome !== 'refused' ? memo.data : null;
 };
 
+/** Who a line says did it: no name for the account's owner, and the id only where a person did. */
+const doneBy = (entry: ReadEntry, memo: z.infer<typeof memoSchema>) => {
+  const byId = personIdOf(entry.actorId);
+  return {
+    by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+    ...(byId === undefined ? {} : { byId }),
+  };
+};
+
 /** The one line an entry of the order or of one of its deliveries gives, or null for none: a refused
  * attempt, the asking for a photo's address, an act no line names, a memo in no known shape. */
 export function orderActOf(entry: ReadEntry): OrderAct | null {
   const action = orderActionSchema.safeParse(entry.action);
   const memo = stoodOf(entry);
   if (!action.success || memo === null) return null;
-  const to =
+  const driver =
     action.data === 'order.confirm' || action.data === 'order.send'
-      ? givenOf(memo)?.driver.name
+      ? givenOf(memo)?.driver
       : undefined;
   const day = action.data === 'delivery.day' ? movedTo(memo) : undefined;
   if (action.data === 'delivery.day' && day === undefined) return null;
@@ -236,13 +249,14 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     id: entry.id,
     action: action.data,
     at: entry.createdAt,
-    by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+    ...doneBy(entry, memo),
     ...(action.data.startsWith('delivery.') ? deliveryOf(entry, memo) : {}),
     ...(payment === undefined ? {} : { method: payment.method }),
     ...(action.data === 'order.urgent' ? { urgent: urgentAfter(memo) } : {}),
     ...(outside === undefined ? {} : { outside }),
     ...(reason === undefined ? {} : { reason }),
-    ...(to === undefined ? {} : { to }),
+    ...(driver === undefined ? {} : { to: driver.name }),
+    ...(driver?.id === undefined ? {} : { toId: driver.id }),
     ...(day === undefined ? {} : { day }),
     ...(status === undefined ? {} : { status }),
     ...((action.data === 'delivery.cancel' || action.data === 'order.payment') &&
@@ -267,7 +281,7 @@ export function ruleActsOf(entry: ReadEntry): OrderAct[] {
             id: `${entry.id}:${rule}`,
             action: action.data,
             at: entry.createdAt,
-            by: entry.actorId === ROOT_ACTOR ? null : memo.by,
+            ...doneBy(entry, memo),
             ruled: { status: to, rule, kind },
           },
         ]

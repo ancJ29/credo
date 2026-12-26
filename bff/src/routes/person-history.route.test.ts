@@ -129,8 +129,12 @@ describe('A person’s history is what was done to them, newest first, each act 
     expect(page.lines[0]).toMatchObject({
       action: 'employee.save',
       by: clerk.employee.name,
+      byId: clerk.employee.id,
       changed: ['name'],
     });
+    // the add was the owner's, who holds no person: a name and no id
+    expect(page.lines.at(-1)).toMatchObject({ action: 'employee.create' });
+    expect(page.lines.at(-1)).not.toHaveProperty('byId');
   });
 
   it('drops a refused attempt, though the log holds it', async () => {

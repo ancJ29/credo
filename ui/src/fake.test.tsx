@@ -6619,6 +6619,42 @@ describe('the fake Api’s days settled', () => {
     ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
   });
 
+  it('The fake’s histories carry the ids the BFF’s do: who did the act and the driver given, and none for the owner with no person', async () => {
+    const lan = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0001')!;
+    const [customer] = await recordsIn(fake('', { client: 'fake.session' }), 'customers');
+    const [product] = await recordsIn(fake('', { client: 'fake.session' }), 'products');
+    for (const [client, byId] of [
+      [`fake.session.${lan.id}`, lan.id],
+      ['fake.session', undefined],
+    ] as const) {
+      const api = fake('', { client });
+      const draft = await api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: customer.id,
+        lines: [{ productId: product.id, quantity: 1 }],
+        extra: {},
+      });
+      if (draft.kind !== 'done') throw new Error('the order was made');
+      const confirmed = await api.confirmOrder(draft.doc.record.id, { version: draft.doc.v });
+      if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+      await api.sendOrder(draft.doc.record.id, {
+        id: newFiledId('deliveries', DEMO_TODAY, newId()),
+        version: confirmed.doc.v,
+        driverId: tung.id,
+        day: DEMO_TODAY,
+      });
+      const { lines } = await api.orderHistory(draft.doc.record.id);
+      expect(lines.map((line) => line.byId)).toEqual(lines.map(() => byId));
+      expect(lines.find((line) => line.action === 'order.send')?.toId).toBe(tung.id);
+      // a person changes their own password, the owner sets somebody's: an act done to a person, each
+      const done = byId ?? tung.id;
+      if (byId) await api.changePassword('old', 'Valid-pass-1!');
+      else await api.setPassword(done, null);
+      const [newest] = (await api.personHistory(done)).lines;
+      expect(newest?.byId).toBe(byId);
+    }
+  });
+
   it('The fake leaves a driver what payments by hand did not take, as the BFF does: at the payment, the next give and a correction, and at the close', async () => {
     const api = fake('', { client: 'fake.session' });
     const mine = (await requestsOn(api, DEMO_TODAY)).filter((one) => one.driver.id === tung.id);
