@@ -10,6 +10,7 @@ import {
   STAFF_FIELD_KINDS,
   staffConfig,
   type StaffUnit,
+  UNIT_HELD,
 } from '@credo/shared';
 import { Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { type ComponentProps, type ReactNode, type SubmitEvent, useState } from 'react';
@@ -54,7 +55,14 @@ type Draft = {
   extra: object;
 };
 type Outcome =
-  'saved' | 'failed' | 'refused' | 'conflict' | 'invalidFields' | 'invalidNumbering' | null;
+  | 'saved'
+  | 'failed'
+  | 'refused'
+  | 'unitHeld'
+  | 'conflict'
+  | 'invalidFields'
+  | 'invalidNumbering'
+  | null;
 type Kind = 'departments' | 'positions';
 
 const draftOf = (units: readonly StaffUnit[], from: number): Draft[] =>
@@ -348,17 +356,27 @@ export function StaffForm({
         />
         <CopyFailed failed={stale} />
         <SaveMessage
-          outcome={outcome === 'invalidFields' || outcome === 'invalidNumbering' ? null : outcome}
+          outcome={
+            outcome === 'invalidFields' || outcome === 'invalidNumbering' || outcome === 'unitHeld'
+              ? null
+              : outcome
+          }
           words={{
             saved: t('settings.savedMark'),
             failed: t('setup.saveFailed'),
             forbidden: t('setup.saveFailed'),
-            refused: t('setup.saveRefused'),
+            // A unit with no name is the one other refusal the form can tell by itself.
+            refused: t(
+              [...departments, ...positions].some((unit) => unit.name.trim() === '')
+                ? 'setup.nameMissing'
+                : 'setup.saveRefused',
+            ),
             conflict: t('setup.conflict'),
             reload: t('setup.conflictReload'),
           }}
           onReload={onReload}
         />
+        {outcome === 'unitHeld' && <FormMessage kind="error">{t('setup.unitHeld')}</FormMessage>}
         {(outcome === 'invalidFields' || outcome === 'invalidNumbering') && (
           <FormMessage kind="error">
             {t(outcome === 'invalidFields' ? 'setup.ownInvalid' : 'setup.numberingInvalid')}
@@ -536,7 +554,9 @@ export function StaffSettings(page: PageProps) {
       ? said
       : write.outcome.kind === 'forbidden'
         ? 'failed'
-        : write.outcome.kind;
+        : write.detail === UNIT_HELD
+          ? 'unitHeld'
+          : write.outcome.kind;
   const doc = loaded.data;
 
   async function save(setup: SaveStaffSetupRequest['setup'], version: string) {

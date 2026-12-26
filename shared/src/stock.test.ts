@@ -11,6 +11,7 @@ import {
   STOCK_MOVE_KIND,
   type StockMove,
   holdsOfProduct,
+  receivedBy,
   receiveRequestSchema,
   stockCauseSchema,
   stockAfter,
@@ -178,6 +179,15 @@ describe('The orders that hold a product’s goods', () => {
 });
 
 describe('A product’s changes', () => {
+  it('goods-in: a receipt is found by its act’s id, which ends the change’s own, and no other cause is', () => {
+    const counted = move(1_000, []);
+    const received: StockMove = { ...counted, cause: { kind: 'received' } };
+    const act = received.id.slice(-26);
+    expect(receivedBy([received], act)).toBe(received);
+    expect(receivedBy([counted], act)).toBeUndefined();
+    expect(receivedBy([received], B)).toBeUndefined();
+  });
+
   it('own-stock#15: are the items that name it, each with its change’s cause, person and time, the one that landed last first', () => {
     const early = move(1_000, [
       { product: A, hand: 10_000, held: 0, handNow: 10_000, heldNow: 0 },
@@ -370,6 +380,11 @@ describe('The records and what a page sends and reads', () => {
       false,
     );
     expect(receiveRequestSchema.safeParse({ received: 1, version: '', x: 1 }).success).toBe(false);
+    // the act's own id is a ulid, and a page from before it sends none
+    expect(receiveRequestSchema.safeParse({ id: A, received: 1, version: '' }).success).toBe(true);
+    expect(receiveRequestSchema.safeParse({ id: 'x', received: 1, version: '' }).success).toBe(
+      false,
+    );
     expect(stockCauseSchema.safeParse({ kind: 'received' }).success).toBe(true);
     expect(stockCauseSchema.safeParse({ kind: 'received', x: 1 }).success).toBe(false);
   });

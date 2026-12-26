@@ -353,7 +353,9 @@ describe('the import page', () => {
     expect(busy.getByText('3')).toBeTruthy();
     expect(busy.getByText(words.import.busy)).toBeTruthy();
     expect(busy.queryByText('Một')).toBeNull();
-    expect(busy.queryByText('Ba')).toBeNull();
+    // a row refused for good stands there too, with why
+    expect(busy.getByText('Ba')).toBeTruthy();
+    expect(busy.getByText(words.import.whyTaken)).toBeTruthy();
   });
 
   it('counts the rows the system was busy on among the rest, which Add the rest sends again: each then has its last answer alone, and one busy again is offered again', async () => {

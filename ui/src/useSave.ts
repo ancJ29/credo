@@ -5,7 +5,8 @@ import { PasskeyNotGiven } from './passkeys';
 
 /** What a write left: nothing yet, a refusal or failure that kept what was typed, or someone's newer record. */
 export type Outcome<Doc> =
-  | { kind: 'forbidden' | 'refused' }
+  | { kind: 'forbidden' }
+  | { kind: 'refused'; detail?: string }
   /** For a page that says more than "failed": `detail` is what the BFF's refusal marked in its `details`, and `why`
    * names two failures apart: the passkey the write asked for was not given, or the record it was for is gone. */
   | { kind: 'failed'; detail?: string | null; why?: 'notGiven' | 'gone' }
@@ -51,7 +52,8 @@ export function useSave<Doc>(
       const how = refusal(error, page);
       const { status, detail } = error instanceof ApiError ? error : { status: null, detail: null };
       if (how === 'forbidden') setOutcome({ kind: 'forbidden' });
-      else if (refusedOn400 && status === 400) setOutcome({ kind: 'refused' });
+      else if (refusedOn400 && status === 400)
+        setOutcome({ kind: 'refused', ...(detail === null ? {} : { detail }) });
       else if (refusedOn409 && status === 409) setOutcome({ kind: 'refused' });
       else if (error instanceof PasskeyNotGiven) setOutcome({ kind: 'failed', why: 'notGiven' });
       else if (status === 404) setOutcome({ kind: 'failed', detail, why: 'gone' });
@@ -65,7 +67,8 @@ export function useSave<Doc>(
     busy,
     outcome,
     /** What the BFF's refusal marked, where the write failed with one that did; null otherwise. */
-    detail: outcome?.kind === 'failed' ? (outcome.detail ?? null) : null,
+    detail:
+      outcome?.kind === 'failed' || outcome?.kind === 'refused' ? (outcome.detail ?? null) : null,
     run,
     clear: () => setOutcome(null),
   };

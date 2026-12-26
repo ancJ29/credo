@@ -914,13 +914,19 @@ describe('a client’s settings as a file, for the operator', () => {
         await screen.findByRole('heading', { level: 2 });
         await choose(textFile(settingsFileOf({ line: DEMO_OWN_LINE }, 'hoa-sen')));
 
-        expect(await rows()).toEqual([
-          [
-            words.operator.flow,
-            words.operator.flow,
-            words.settings.file.flowSummary.replace('{{steps}}', '2'),
-            words.settings.file.flowSummary.replace('{{steps}}', '0'),
-          ],
+        // the counts first, then each step that reads otherwise, a row each
+        const [counts, ...steps] = await rows();
+        expect(counts).toEqual([
+          words.operator.flow,
+          words.operator.flow,
+          words.settings.file.flowSummary.replace('{{steps}}', '2'),
+          words.settings.file.flowSummary.replace('{{steps}}', '0'),
+        ]);
+        expect(steps).toContainEqual([
+          words.operator.flow,
+          'Confirmed (order/accepted)',
+          'Đã xác nhận / Confirmed · Confirm',
+          words.settings.file.absent,
         ]);
         await userEvent.click(save());
 
