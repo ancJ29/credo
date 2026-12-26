@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createI18n } from '../i18n';
 import { CredoMantine } from '../design-system/CredoMantine';
+import { TurnUpright } from '../components/organisms/TurnUpright';
 import { WindowRoot } from '../useMatches';
 
 type Props = {
@@ -39,7 +40,10 @@ export function Providers({ colour, language, scheme, root, test, children }: Pr
       test={test}
     >
       <WindowRoot.Provider value={root ?? null}>
-        <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+        <I18nextProvider i18n={i18n}>
+          {children}
+          <TurnUpright />
+        </I18nextProvider>
       </WindowRoot.Provider>
     </CredoMantine>
   );

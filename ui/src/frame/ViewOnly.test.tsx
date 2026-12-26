@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { draw } from '../../tests/render';
-import { PCViewOnly } from './PCViewOnly';
+import { PCViewOnly } from './ViewOnly';
 
 function Counter() {
   const [count, setCount] = useState(0);

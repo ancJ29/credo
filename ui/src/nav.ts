@@ -126,13 +126,20 @@ const TABLE = [
   { id: 'passkey', path: '/passkey', guard: own },
   { id: 'passkeys', path: '/passkeys', guard: own },
   { id: 'more', path: '/more', guard: own },
-  { id: 'my-delivery', path: '/my-deliveries/:id', guard: area('my-deliveries'), record: true },
+  {
+    id: 'my-delivery',
+    path: '/my-deliveries/:id',
+    guard: area('my-deliveries'),
+    record: true,
+    phoneOnly: true,
+  },
   // The address of before, with the day in it, which a kept link may still hold: its page reads the id, which says no day, as none.
   {
     id: 'my-delivery-before',
     path: '/my-deliveries/:day/:id',
     guard: area('my-deliveries'),
     record: true,
+    phoneOnly: true,
   },
   {
     id: 'order-new',
@@ -172,6 +179,7 @@ type Kinded<Verb extends string> = {
   guard: Guard;
   record?: true;
   pcOnly?: true;
+  phoneOnly?: true;
 };
 
 /** Each kind's add, record and import routes. */
@@ -197,6 +205,7 @@ export type ClientRoute = {
   guard: Guard;
   record?: true;
   pcOnly?: true;
+  phoneOnly?: true;
 };
 
 /** Every route's id: `ClientApp` binds a page to each, in one record tsc holds whole. */

@@ -1,0 +1,14 @@
+/* Over every page and window (Mantine's stand at 200), under the camera (300). */
+.over {
+  position: fixed;
+  inset: 0;
+  z-index: 290;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mantine-spacing-md);
+  background: var(--mantine-color-body);
+  color: var(--credo-text);
+  text-align: center;
+}

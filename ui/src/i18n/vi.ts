@@ -15,6 +15,8 @@ export const vi: Dictionary = {
     dayMissed: 'Không thể tải dữ liệu của ngày này.',
     copyRefresh: 'Cập nhật danh sách',
     nothingFound: 'Không tìm thấy kết quả',
+    phoneOnly: 'Đường dẫn này chỉ dùng trên điện thoại.',
+    turnUpright: 'Xoay dọc điện thoại',
   },
   places: {
     view: 'Xem bản đồ',

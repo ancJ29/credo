@@ -76,6 +76,10 @@ export const STAMP_BAND = { ground: '#111111', ink: '#ffffff' } as const;
 /** A phone by its device, not its width turned: a touch screen whose shorter side is below `sm` (a phone held sideways, or shown as a desktop site, is still one; a tablet is not). The delivery photo is taken with the app's own camera where it matches. */
 export const CAMERA_QUERY = `(pointer: coarse) and (max-width: ${BREAKS.tablet - 1}px), (pointer: coarse) and (max-height: ${BREAKS.tablet - 1}px)`;
 
+/** A phone held sideways: a touch screen wider than any phone held upright, and lower and narrower than a tablet lying flat. The widths keep out an upright phone whose keyboard has left a low window. */
+export const SIDEWAYS_QUERY =
+  '(pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-width: 960px) and (max-height: 500px)';
+
 /** Where the pointer can hover: a PC, not a phone or a tablet held by touch. A tooltip shows only where it does. */
 export const HOVER_QUERY = '(hover: hover)';
 

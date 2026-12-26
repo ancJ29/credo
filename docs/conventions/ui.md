@@ -99,7 +99,8 @@ told it is not supported; no design is made for it.
 | A press on a record in a list | opens its page | opens its quick view in staff, customers, products and delivery notes; its page in orders (section 4.3) | the quick view |
 | Only here | pull to refresh, swipe a row, call a number, "Cỡ chữ" | | import from Excel, column sort and filters, resizing a column |
 
-A page made only for a computer (the import) shows a short note and the way back on the other two (`ui/src/frame/PCViewOnly.tsx`).
+A page made only for a computer (the import) shows a short note and the way back on the other two, and a page made only for a phone (the driver's delivery; a route marked `phoneOnly` in `nav.ts`) says on a computer that its address is a phone's, with the way back; a tablet draws it (`ui/src/frame/ViewOnly.tsx`; 2026-12-26).
+A phone held sideways is asked to be turned upright, on every page, by one line over the screen (`TurnUpright` in `ui/src/components/organisms/TurnUpright.tsx`, drawn once by `Providers`; 2026-12-26); the camera alone is used either way.
 
 **The frame** is `ui/src/frame/Shell.tsx`; its places are in `ui/src/nav.ts`. What it holds:
 

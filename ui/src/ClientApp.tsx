@@ -14,6 +14,7 @@ import {
 } from '@credo/shared';
 import { QueryClientProvider, replaceEqualDeep } from '@tanstack/react-query';
 import { Fragment, type ReactElement, Suspense, lazy, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useNavigate, useParams, useRoutes } from 'react-router';
 import { type Api, ApiError } from './api';
 import { Boot } from './frame/Boot';
@@ -30,6 +31,7 @@ import { DeliveryPage } from './pages/client/DeliveryPage';
 import { MyDeliveriesPage } from './pages/client/MyDeliveriesPage';
 import { MyDeliveryPage } from './pages/client/MyDeliveryPage';
 import { ImportPcOnly } from './frame/ImportPcOnly';
+import { PhoneViewOnly } from './frame/ViewOnly';
 import { SIGNED_OUT } from './boot';
 import { FirstSetupHold } from './useFirstSetup';
 import { FirstSetupPage } from './pages/client/FirstSetupPage';
@@ -156,6 +158,7 @@ function ClientRoutes({
   first: Page | undefined;
   elements: Record<RouteId, ReactElement>;
 }) {
+  const { t } = useTranslation();
   const routes = (
     first ? CLIENT_ROUTES : CLIENT_ROUTES.filter((route) => route.guard.kind === 'own')
   ).map((route) => {
@@ -169,6 +172,17 @@ function ClientRoutes({
         <Notice kind="forbidden" />
       ),
     };
+    if (route.phoneOnly && answers(user, route.guard)) {
+      return {
+        element: (
+          <PhoneViewOnly
+            title={t('nav.myDeliveries')}
+            back={{ href: '/my-deliveries', children: t('myDeliveries.toList') }}
+          />
+        ),
+        children: [page],
+      };
+    }
     if (!route.pcOnly) return page;
     const kind = KINDS.find((one) => route.id === `import:${one}`) ?? null;
     return { element: <ImportPcOnly kind={kind} />, children: [page] };

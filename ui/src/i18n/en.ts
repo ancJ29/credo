@@ -14,6 +14,8 @@ export const en = {
     dayMissed: "Couldn't load the data of this day.",
     copyRefresh: 'Refresh list',
     nothingFound: 'No results found',
+    phoneOnly: 'This address is for a phone only.',
+    turnUpright: 'Turn the phone upright',
   },
   places: {
     view: 'View map',
