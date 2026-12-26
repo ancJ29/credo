@@ -7,6 +7,7 @@ import { Fold } from '../components/atoms/Fold';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
+import { SectionCard } from '../components/organisms/SectionCard';
 import { PHONE_QUERY, TYPE, WEIGHTS } from '../design-system/tokens';
 import { mergeExtra, ownStored, ownTextsOf, type OwnTexts, refusedFields } from '../ownTexts';
 import { ownValueShown } from '../ownValue';
@@ -173,6 +174,13 @@ function OwnRows({
       {press}
     </Stack>
   );
+  // On a page that is folds, a few values held stand open from 768, as that page's other sections do.
+  if (folded && !phone && held.length <= OPEN_FIELDS)
+    return (
+      <SectionCard plain title={t('own.title')}>
+        {rows}
+      </SectionCard>
+    );
   if (!folded && all <= OPEN_FIELDS) {
     return titled ? (
       <Stack gap="xs">

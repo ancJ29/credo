@@ -562,15 +562,26 @@ function FormFields({
       >
         {linesPart}
       </SectionCard>
-      {fields.length > 0 && <RecordOwn own={own} />}
-      <Fold
-        title={t('orders.note')}
-        titleProps={phone ? TYPE.rowTitle : undefined}
-        startOpen={note !== ''}
-        ruled={phone}
-      >
-        {noteBox}
-      </Fold>
+      {phone ? (
+        <>
+          {fields.length > 0 && <RecordOwn own={own} />}
+          <Fold title={t('orders.note')} titleProps={TYPE.rowTitle} startOpen={note !== ''} ruled>
+            {noteBox}
+          </Fold>
+        </>
+      ) : (
+        // From 768 a section is its card, drawn open.
+        <>
+          {fields.length > 0 && (
+            <SectionCard record title={t('own.title')}>
+              <RecordOwn own={own} bare />
+            </SectionCard>
+          )}
+          <SectionCard record title={t('orders.note')}>
+            {noteBox}
+          </SectionCard>
+        </>
+      )}
     </>
   );
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
