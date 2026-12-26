@@ -288,7 +288,9 @@ async function walk(page: Page, language: Language, width: number) {
   await takePhoto(undefined, words.myDeliveries.addPhoto);
   await press(words.myDeliveries.send);
   // the done banner is a block of the page, no status
-  await expect(page.getByRole('main')).toContainText(words.myDeliveries.done);
+  await expect(page.getByRole('main')).toContainText(
+    words.myDeliveries.doneAt.replace('{{time}}', ''),
+  );
   // the note's proof holds both photos, stacked
   const proofs = page.getByRole('img', { name: words.orders.proofAlt });
   await expect(proofs).toHaveCount(2);

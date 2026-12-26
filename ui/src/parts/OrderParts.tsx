@@ -379,13 +379,13 @@ export function noRequestOf(t: TFunction, order: Order) {
     if (order.state === 'confirmed') {
       return dropped?.reason === undefined
         ? t('orders.restNotGiven')
-        : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
+        : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
     }
   }
   if (order.state !== 'confirmed' || neverGiven(order)) return t('orders.noRequest');
   return dropped?.reason === undefined
     ? t('orders.notSent')
-    : `${t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason })} ${t('orders.chooseAgain')}`;
+    : t('orders.droppedWhy', { number: dropped.number, reason: dropped.reason });
 }
 
 /** The question of a cancel, asked once and apart from where it is pressed: a bottom sheet on a phone and a dialog from 768, its reasons (where `reasons` is given, its main waits until one is chosen or typed), the confirm in the danger tone and "Keep" beside it. The dialog stays up, its main running, until the outcome is in; it then closes itself (`onClose`), so a press again asks again. */
