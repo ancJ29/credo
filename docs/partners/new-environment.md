@@ -12,7 +12,9 @@ The commands below are written for an example: an environment called fjord in Am
 
 On the docs site this table has a box on each line. Type your value once, and every command on the page takes it, also when you press its copy button. What you type stays in this browser tab, is sent nowhere, and is gone when you close the tab. A value of the wrong shape is not used, and the box says why. No box asks for a password or a secret key: never type one on this page.
 
-Where you see no boxes (on GitHub, for example), put your value yourself in place of the words in the second column, in every command. The `ops/` commands refuse a value that is still in capitals, and change nothing.
+The page opens with the example filled in. If you empty a box, or type a value of the wrong shape, the commands show words in capitals in its place, such as `YOUR-ENVIRONMENT`. Fill the box before you copy a command.
+
+Where you see no boxes (on GitHub, for example), put your value yourself in place of the words in the second column, in every command. The `ops/` commands stop at a value that is still in capitals, and change nothing. Other commands may not stop, so read a command before you run it.
 
 | Your value | In the commands | What it is |
 | --- | --- | --- |
@@ -97,7 +99,7 @@ The commands refuse to run unless your `main` folder is exactly what GitHub hold
 git push origin main
 ```
 
-What you will see: `main -> main`, or `Everything up-to-date`. About ten seconds.
+What you will see: `main -> main`, or `Everything up-to-date`. About ten seconds. GitHub may also print `remote: Bypassed rule violations`: that is your own right as an admin, and not an error.
 
 If it says `rejected`, GitHub holds newer code: run `git pull --ff-only origin main`, then the push again.
 
@@ -242,7 +244,9 @@ A [stack](words.md#stack) is everything one environment is made of, made and rem
 CREDO_DOMAIN='YOUR-DOMAIN' CREDO_CERTIFICATE_ARN='YOUR-CERTIFICATE' CREDO_SLACK_WORKSPACE_ID='YOUR-WORKSPACE-ID' CREDO_SLACK_CHANNEL_ID='YOUR-CHANNEL-ID' bash ops/stack.sh env fjord --plan
 ```
 
-What you will see: near the top `ap-southeast-7 is ENABLED`, then a long list in which every line starts with `Add`, then `nothing changed` and `== exit 0`. About a minute. Now make it:
+What you will see: near the top `ap-southeast-7 is ENABLED`, then a long list in which every line starts with `Add`, then `nothing changed` and `== exit 0`. About a minute. A line that starts with `Modify` in the plan means that an environment of this name already exists: stop.
+
+Now make it:
 
 ```sh
 CREDO_DOMAIN='YOUR-DOMAIN' CREDO_CERTIFICATE_ARN='YOUR-CERTIFICATE' CREDO_SLACK_WORKSPACE_ID='YOUR-WORKSPACE-ID' CREDO_SLACK_CHANNEL_ID='YOUR-CHANNEL-ID' bash ops/stack.sh env fjord
@@ -250,7 +254,7 @@ CREDO_DOMAIN='YOUR-DOMAIN' CREDO_CERTIFICATE_ARN='YOUR-CERTIFICATE' CREDO_SLACK_
 
 What you will see, in this order: `stack fjord: CREATE complete`; a line `Watch = alarms reach Slack`; a line `DistributionName =` with a name that ends in `cloudfront.net` (keep it for the next step); `arch: aarch64`, the new machine answering; `environment fjord admits branches: deploy/fjord`; then `== green` and `== exit 0`. About 5 to 10 minutes.
 
-- **It says the stack is in `ROLLBACK_COMPLETE`:** making it failed and Amazon cleaned up after itself. The lines above name what failed. Mend that, delete the empty stack in AWS's console (**CloudFormation**, the stack `fjord`, **Delete**), then run the command again.
+- **It says the stack is in `ROLLBACK_COMPLETE`:** making it failed and Amazon cleaned up after itself. The lines above name what failed. Mend that, delete the empty stack in AWS's console (**CloudFormation**, the stack `fjord`, **Delete**), then run the command again. An empty bucket whose name starts with `fjord-copybucket-` can stay behind; it is harmless.
 - **It says the box never answered:** the machine was slow to start. Run the same command again.
 - **`RED  the box's private address is in this log`:** not a key. Remove that address from the log file; nothing else is needed.
 
@@ -334,13 +338,21 @@ This is the press that puts credo on the new environment.
 git fetch origin && git push origin origin/main:refs/heads/deploy/fjord
 ```
 
-What you will see: `[new branch]  origin/main -> deploy/fjord`. Then watch it:
+What you will see: `[new branch]  origin/main -> deploy/fjord`. GitHub may also print `remote: Bypassed rule violations`: that is your own right as an admin, and not an error. Then watch it:
 
 ```sh
-gh run watch "$(gh run list --workflow deploy.yml --branch deploy/fjord --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
+run=$(gh run list --workflow deploy.yml --branch deploy/fjord --limit 1 --json databaseId,createdAt,status --jq '.[] | select(.status != "completed" or (.createdAt | fromdateiso8601) > now - 120) | .databaseId') && if [ -n "$run" ]; then gh run watch "$run" --exit-status; else echo "the new run is not listed yet: wait ten seconds and run this again"; false; fi
 ```
 
-What you will see: two jobs, `gate` then `deploy`, each step getting a tick, and `completed with 'success'`. About 10 minutes. If it says there is no such run, wait ten seconds and run it again.
+What you will see: two jobs, `gate` then `deploy`, each step getting a tick, and `completed with 'success'`. About 10 minutes.
+
+The command watches only a run that is still going, or one started in the last two minutes, so it never shows you an earlier result as the new one. If it prints `the new run is not listed yet`, wait ten seconds and run it again. If it still says so after a minute, the run may have ended already. This shows the newest run and how it ended; check that its time is the time of your push:
+
+```sh
+gh run list --workflow deploy.yml --branch deploy/fjord --limit 1
+```
+
+What you will see: one line. A green tick, or `success`, means it worked; a red cross, or `failure`, means it did not.
 
 If it ends red, read why:
 
@@ -408,19 +420,19 @@ The machine can stop itself at 22:00 and start again at 9:00, Vietnam's time. Wh
 bash ops/stack.sh env fjord --night on
 ```
 
-What you will see: lines that add a schedule, its group, its role and one alarm, nothing removed or replaced, then `== green` and `== exit 0`. About 5 minutes. Then deploy once more, which switches on the machine's own timer:
+What you will see: four lines that start with `Add` (a schedule, its group, its role and one alarm), and three that start with `Modify` and end in `replacement=False` (`WatchSchedule`, `AlarmWatchSilent` and `AlarmBox`: the watch and two alarms learn the night's hours), with indented lines under them. No line starts with `Remove`. Then `ok   no removal and no replacement`, `== green` and `== exit 0`. About 5 minutes. Then deploy once more, which switches on the machine's own timer:
 
 ```sh
 gh workflow run deploy.yml --ref deploy/fjord
 ```
 
-What you will see: a line saying the run was created. Watch it as in Step 21 until it is green. **The environment is complete.**
+What you will see: a line saying the run was created. Watch it with Step 21's watch command until it is green. **The environment is complete.**
 
 ## Day to day
 
-**Send new code to it.** Once `main` on GitHub holds the code and its checks are green, use Step 21's two commands. The push is refused when it would go back to older code; never force it.
+**Send new code to it.** Once `main` on GitHub holds the code and its checks are green, use Step 21's push, then its watch command. The push is refused when it would go back to older code; never force it.
 
-**Deploy the same code again,** after Step 18 or a change to the environment itself:
+**Deploy the same code again,** after Step 18 or a change to the environment itself, then watch it with Step 21's watch command:
 
 ```sh
 gh workflow run deploy.yml --ref deploy/fjord
@@ -462,13 +474,39 @@ bash ops/destroy.sh fjord
 
 What you will see: a list of everything it found, then a question. Type `fjord` to go on; anything else stops it with nothing changed. It then deletes piece by piece, reads each back as gone, and ends `== verdict: fjord is destroyed, deploy.yml stays on for ridge` (the names after `for` are the other environments GitHub still deploys; with none, it says `deploy.yml is off`) and `== exit 0`. About 5 minutes. If it stops part way, run it again: it goes on from there.
 
-**To have it back, empty:**
+**To have it back, empty:** the remake builds c-storage, the server, on your computer, which needs two more tools than a first run. Check for them:
+
+```sh
+bash -c 'for t in go make; do command -v "$t" >/dev/null || echo "missing: $t"; done; echo checked'
+```
+
+What you will see: `checked` alone. A line `missing: …` names a tool to install first. Then:
 
 ```sh
 CREDO_DOMAIN='YOUR-DOMAIN' CREDO_CERTIFICATE_ARN='YOUR-CERTIFICATE' CREDO_SLACK_WORKSPACE_ID='YOUR-WORKSPACE-ID' CREDO_SLACK_CHANNEL_ID='YOUR-CHANNEL-ID' bash ops/remake.sh fjord
 ```
 
 What you will see: it makes the environment, releases to it, and stops red at its check, about 15 minutes in. That is expected: the new machine has no photo key and the domain still points at the old front. Do Step 14 with the new `cloudfront.net` name (change the record's target), then Step 18, then run the same command again. Now it ends `== green` and `== exit 0`. Then do Step 24, and Step 27 if it is to sleep at night.
+
+Last, deploy once from GitHub. The remake built the app on your computer, which does not have the two links of Step 19; this deploy brings them back. First send the newest code, so that the deploy cannot go back to older code:
+
+```sh
+git fetch origin && git push origin origin/main:refs/heads/deploy/fjord
+```
+
+What you will see: `origin/main -> deploy/fjord`, which has started a deploy: go on to the watch below. Or `Everything up-to-date`, which has started nothing: start the deploy yourself:
+
+```sh
+gh workflow run deploy.yml --ref deploy/fjord
+```
+
+What you will see: a line saying the run was created. Now watch it:
+
+```sh
+run=$(gh run list --workflow deploy.yml --branch deploy/fjord --limit 1 --json databaseId,createdAt,status --jq '.[] | select(.status != "completed" or (.createdAt | fromdateiso8601) > now - 120) | .databaseId') && if [ -n "$run" ]; then gh run watch "$run" --exit-status; else echo "the new run is not listed yet: wait ten seconds and run this again"; false; fi
+```
+
+What you will see: as in Step 21, ending in `completed with 'success'`. About 10 minutes. The console then shows both links again.
 
 **If it is gone for good,** these stay and are removed by hand:
 

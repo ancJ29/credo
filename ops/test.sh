@@ -8634,6 +8634,10 @@ check "  its log holds its own lines only: four steps named with their logs, one
 
 check "20: its closing says ridge holds no operator and no demo copy, and gives the operator's command as the next step" "1 1" \
   "$(grep -c '^== ridge is remade from main and checked. It is empty: it holds no operator and no demo copy.$' "$OPS_LOG_DIR"/*-remake-ridge.log || true) $(grep -cE '^ +cd .* && bash .*/ops/operator.sh ridge$' "$OPS_LOG_DIR"/*-remake-ridge.log || true)"
+# two names in DEPLOY_ENVS (repo3): the destroy left deploy.yml on, so the remake reads it and enables nothing
+CASE_REPO=repo3 cycle_case remake-two-on active '' remake.sh ridge
+check "  with two names listed and the workflow already on, the remake is green, says so and asks gh to enable nothing" "0 1 0" \
+  "$RC $(grep -c '^deploy.yml is already on$' "$S/out" || true) $(grep -c 'workflow enable' "$S/gh.calls" || true)"
 echo "== the remake's guards, each on its own case (rows 16, 17 and 19)"
 remake_calls() { cat "$S/aws.calls" "$S/gh.calls" "$S/children.calls" 2>/dev/null | grep -cE 'stack.sh|release.sh|app.sh|check.sh|workflow enable|cloudformation|get-caller' || true; }
 cycle_case remake-crest disabled_manually '' remake.sh crest
