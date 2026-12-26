@@ -170,6 +170,7 @@ export function MyDeliveriesPage(page: PageProps) {
   };
   const kept = (tab: string, narrowed: DriverFilter) =>
     rowsOf(tab).filter((one) => passes(one, narrowed, day));
+  const filtered = filter.day !== '' || filter.urgent;
   const panel = (tab: string) => {
     const rows = isWaitingTab(tab) ? kept(tab, filter) : rowsOf(tab);
     const groups = isWaitingTab(tab)
@@ -188,7 +189,14 @@ export function MyDeliveriesPage(page: PageProps) {
         }));
     return (
       <Stack gap="md">
-        {isWaitingTab(tab) && <DriverFilterBar filter={filter} onChange={setFilter} />}
+        {/* Nothing to narrow, no filter: it stays while one is set, so it can be taken off. */}
+        {isWaitingTab(tab) && (rowsOf(tab).length > 0 || filtered) && (
+          <DriverFilterBar
+            filter={filter}
+            urgent={filter.urgent || rowsOf(tab).some(isUrgent)}
+            onChange={setFilter}
+          />
+        )}
         {groups
           .filter(({ rows: held }) => held.length > 0)
           .map(({ key, title, rows: held }) => group(key, title, held))}
@@ -219,6 +227,7 @@ export function MyDeliveriesPage(page: PageProps) {
       <CopyFailed failed={copies.checkFailed} />
       <Loaded status={copies.status} onRetry={copies.reload}>
         <PageTabs
+          tally
           tabs={keys.map((tab) => ({
             value: tab,
             label: label(tab),
