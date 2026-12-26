@@ -508,8 +508,7 @@ export const en = {
     notGiven: 'No passkey was provided. Please try again.',
     refused: 'Passkey not recognized. Please request a new invite link from an administrator.',
     endedTitle: 'Session expired',
-    endedText:
-      'Sessions expire after 1 hour of inactivity or 12 hours total. Authenticate again to save your unsaved changes.',
+    endedText: 'Authenticate again to continue.',
     endedButton: 'Authenticate with passkey',
     joinTitle: 'Join as operator',
     joinFor: 'This invite is for {{name}}.',

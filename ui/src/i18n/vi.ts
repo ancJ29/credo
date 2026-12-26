@@ -509,8 +509,7 @@ export const vi: Dictionary = {
     refused:
       'Khóa truy cập không hợp lệ. Vui lòng liên hệ quản trị viên để nhận đường dẫn mời mới.',
     endedTitle: 'Phiên làm việc đã hết hạn',
-    endedText:
-      'Phiên hết hạn sau 1 giờ không hoạt động hoặc tối đa 12 giờ. Hãy xác thực lại để lưu các thay đổi chưa gửi.',
+    endedText: 'Hãy xác thực lại để tiếp tục.',
     endedButton: 'Xác thực bằng khóa truy cập',
     joinTitle: 'Tham gia với tư cách quản trị viên',
     joinFor: 'Lời mời này dành cho {{name}}.',
