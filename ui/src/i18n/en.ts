@@ -956,7 +956,7 @@ export const en = {
     open: 'Not closed',
     left: '{{n}} left',
     openNote: 'Open the note',
-    delivered: 'Delivered',
+    delivered: 'Delivered today',
     allDone: 'All delivered',
     noneWaiting: 'No deliveries left waiting',
     toHandIn: 'Cash to hand in',

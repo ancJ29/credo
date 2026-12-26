@@ -955,7 +955,7 @@ export const vi: Dictionary = {
     open: 'Chưa chốt sổ',
     left: 'Còn {{n}} phiếu',
     openNote: 'Mở phiếu giao',
-    delivered: 'Đã giao',
+    delivered: 'Đã giao hôm nay',
     allDone: 'Đã giao hết',
     noneWaiting: 'Không còn phiếu chờ giao',
     toHandIn: 'Tiền phải nộp',
