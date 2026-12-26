@@ -1954,8 +1954,8 @@ export const en = {
       keepsName: 'Keeps the step it has',
       records: 'Record when the goods leave the shop',
       leftOff:
-        'This step goes. Notes standing at it will read as the step before, and orders as the step they had before the give.',
-      leftOffNote: 'This step goes. Notes standing at it will read as the step before.',
+        'The step “{{name}}” goes. Notes standing at it will read as the step before, and orders as the step they had before the give.',
+      leftOffNote: 'The step “{{name}}” goes. Notes standing at it will read as the step before.',
       unnamed: 'Orders at this step will read as the step they had before the give.',
       carrierReads: 'Orders sent with a carrier will read “{{name}}”.',
       gone: 'Somebody else has just removed this step.',
@@ -1973,6 +1973,7 @@ export const en = {
         'It cannot be removed: goods are held from this step. Change that under the steps on this page first.',
       removed: 'Orders at this step will read “{{name}}” and go on from there.',
       listGoes: 'This step’s list of who may press ({{who}}) is no longer used.',
+      leftListGoes: 'The list of who may press “{{name}}” ({{who}}) is no longer used.',
     },
     stock: {
       switch: 'Hold and deduct goods by order',

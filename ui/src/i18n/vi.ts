@@ -1940,8 +1940,8 @@ export const vi: Dictionary = {
       keepsName: 'Giữ nguyên bước đang có',
       records: 'Ghi nhận lúc hàng rời cửa hàng',
       leftOff:
-        'Không còn bước này nữa. Phiếu đang ở bước này sẽ hiện là bước đứng trước, đơn trở về bước đã có trước khi giao.',
-      leftOffNote: 'Không còn bước này nữa. Phiếu đang ở bước này sẽ hiện là bước đứng trước.',
+        'Bước “{{name}}” sẽ không còn. Phiếu đang ở bước đó sẽ hiện là bước đứng trước, đơn trở về bước đã có trước khi giao.',
+      leftOffNote: 'Bước “{{name}}” sẽ không còn. Phiếu đang ở bước đó sẽ hiện là bước đứng trước.',
       unnamed: 'Đơn đang ở bước này sẽ hiện lại bước đã có trước khi giao.',
       carrierReads: 'Đơn gửi nhà vận chuyển sẽ hiện là “{{name}}”.',
       gone: 'Bước này vừa được người khác bỏ.',
@@ -1958,6 +1958,7 @@ export const vi: Dictionary = {
         'Không xóa được: hàng được giữ từ bước này. Đổi ở phần dưới các bước trên trang này trước.',
       removed: 'Đơn đang ở bước này sẽ hiện là “{{name}}” và đi tiếp từ đó.',
       listGoes: 'Danh sách người được bấm của bước này ({{who}}) không còn dùng nữa.',
+      leftListGoes: 'Danh sách người được bấm của bước “{{name}}” ({{who}}) không còn dùng nữa.',
     },
     stock: {
       switch: 'Giữ hàng và trừ kho theo đơn',
