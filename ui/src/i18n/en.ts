@@ -1899,8 +1899,8 @@ export const en = {
     proofAltAny: 'Photo the driver took',
     proofMissing: 'The photo did not load.',
     deliveredBy: 'Delivered by {{name}} at {{time}}, {{day}}',
-    proofTaken: 'Taken by {{name}} at {{time}}, {{day}}',
-    proofTakenFile: 'Sent from a file by {{name}} at {{time}}, {{day}}',
+    proofTaken: 'Taken by {{name}} at {{time}} · {{day}}',
+    proofTakenFile: 'Sent from a file by {{name}} at {{time}} · {{day}}',
   },
   own: {
     title: 'Custom details',
