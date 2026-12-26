@@ -34,7 +34,6 @@ import { textIn } from '../listSheet';
 import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
-import { usePhone } from '../usePhone';
 
 type Place = 'phone' | 'address';
 const PLACES: readonly Place[] = ['phone', 'address'];
