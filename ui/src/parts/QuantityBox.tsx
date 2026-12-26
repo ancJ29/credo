@@ -1,4 +1,4 @@
-import { TextInput } from '@mantine/core';
+import { Input, TextInput } from '@mantine/core';
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WIDTHS } from '../design-system/tokens';
@@ -31,10 +31,16 @@ export function QuantityBox({
       w={WIDTHS.quantity}
       placeholder="1"
       value={text}
-      error={bad ? t('orders.quantityBad') : undefined}
+      error={bad}
       onChange={(event) => onText(event.currentTarget.value)}
       onFocus={onEnter}
       onBlur={onLeave}
     />
   );
+}
+
+/** A wrong quantity's words, as any box's error is drawn, under the whole line the box stands on: inside the box they would push its neighbours out of line. */
+export function QuantitySays() {
+  const { t } = useTranslation();
+  return <Input.Wrapper error={t('orders.quantityBad')} />;
 }

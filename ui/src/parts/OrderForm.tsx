@@ -67,7 +67,7 @@ import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
-import { QuantityBox } from './QuantityBox';
+import { QuantityBox, QuantitySays } from './QuantityBox';
 import { MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { type Pickable, RecordPicker } from './RecordPicker';
@@ -402,6 +402,12 @@ function FormFields({
       {addButton}
     </Group>
   );
+  const addArea = (
+    <Stack gap={4}>
+      {addRow}
+      {badQuantity && boxLeft && <QuantitySays />}
+    </Stack>
+  );
 
   const customerPart = (
     <>
@@ -464,7 +470,7 @@ function FormFields({
   );
   const linesPart = (
     <>
-      {addRow}
+      {addArea}
       {rows.length === 0 ? (
         inHand ? null : (
           <Text {...TYPE.caption}>{t('orders.noLines')}</Text>

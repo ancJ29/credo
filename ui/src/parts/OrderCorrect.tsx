@@ -18,7 +18,7 @@ import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { rowInHand } from './orderFormState';
-import { QuantityBox } from './QuantityBox';
+import { QuantityBox, QuantitySays } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
 import { type Pickable, RecordPicker } from './RecordPicker';
 import { StepSays } from './StepSays';
@@ -171,53 +171,59 @@ export function OrderCorrect({
       <Stack gap="md" data-open-form>
         {says}
         {rows.map((row, at) => (
-          <Group key={row.productId} align="flex-end" wrap="wrap">
-            <Text className={classes.name}>{named(row.productId)}</Text>
-            {/* The box and its line's "Xóa" wrap together, so a phone has them on one row under the name. */}
-            <Group align="flex-end" wrap="nowrap">
-              <QuantityBox
-                text={row.text}
-                onText={(text) =>
-                  setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
-                }
-                onEnter={() => undefined}
-                onLeave={() => undefined}
-                bad={typed[at].kind !== 'quantity'}
-              />
-              <ActionButton
-                meaning="quiet"
-                label={t('orders.removeLine', { name: named(row.productId) })}
-                disabled={rows.length === 1}
-                onClick={() => setRows(rows.filter((_, was) => was !== at))}
-              >
-                {t('orders.remove')}
-              </ActionButton>
+          <Stack key={row.productId} gap={4}>
+            <Group align="flex-end" wrap="wrap">
+              <Text className={classes.name}>{named(row.productId)}</Text>
+              {/* The box and its line's "Xóa" wrap together, so a phone has them on one row under the name. */}
+              <Group align="flex-end" wrap="nowrap">
+                <QuantityBox
+                  text={row.text}
+                  onText={(text) =>
+                    setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
+                  }
+                  onEnter={() => undefined}
+                  onLeave={() => undefined}
+                  bad={typed[at].kind !== 'quantity'}
+                />
+                <ActionButton
+                  meaning="quiet"
+                  label={t('orders.removeLine', { name: named(row.productId) })}
+                  disabled={rows.length === 1}
+                  onClick={() => setRows(rows.filter((_, was) => was !== at))}
+                >
+                  {t('orders.remove')}
+                </ActionButton>
+              </Group>
             </Group>
-          </Group>
+            {typed[at].kind !== 'quantity' && <QuantitySays />}
+          </Stack>
         ))}
-        <Group align="flex-end" wrap="wrap">
-          <RecordPicker
-            label={t('orders.product')}
-            placeholder={t('orders.chooseProduct')}
-            clearable
-            records={pickable}
-            value={productId}
-            onChange={setProductId}
-            onText={setProductText}
-            text={productText}
-            noMatch={t('lists.products.noMatch')}
-          />
-          <QuantityBox
-            text={quantityText}
-            onText={setQuantityText}
-            onEnter={() => undefined}
-            onLeave={() => undefined}
-            bad={badQuantity}
-          />
-          <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
-            {t('orders.addLine')}
-          </ActionButton>
-        </Group>
+        <Stack gap={4}>
+          <Group align="flex-end" wrap="wrap">
+            <RecordPicker
+              label={t('orders.product')}
+              placeholder={t('orders.chooseProduct')}
+              clearable
+              records={pickable}
+              value={productId}
+              onChange={setProductId}
+              onText={setProductText}
+              text={productText}
+              noMatch={t('lists.products.noMatch')}
+            />
+            <QuantityBox
+              text={quantityText}
+              onText={setQuantityText}
+              onEnter={() => undefined}
+              onLeave={() => undefined}
+              bad={badQuantity}
+            />
+            <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
+              {t('orders.addLine')}
+            </ActionButton>
+          </Group>
+          {badQuantity && <QuantitySays />}
+        </Stack>
         <Textarea
           label={t('orders.note')}
           rows={3}
