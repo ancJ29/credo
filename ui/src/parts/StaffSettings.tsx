@@ -42,7 +42,7 @@ import { NumberingFields, numberingTyped } from '../components/molecules/Numberi
 import { useSectionBack } from './sectionBack';
 import classes from './settings.module.css';
 import { draftOf as fieldsDraftOf, type FieldsDraft, savedFrom } from './StaffFieldsEditor';
-import { OwnFieldsEditor, ownFaultOf } from './OwnFieldsEditor';
+import { OwnFieldsEditor, ownSaidByBoxes } from './OwnFieldsEditor';
 
 /** A unit being edited: `id` is absent until the BFF mints it, `key` tells the rows apart. */
 type Draft = {
@@ -384,9 +384,9 @@ export function StaffForm({
             {t('setup.unitHeld')}
           </FormMessage>
         )}
-        {outcome === 'invalidFields' && (
+        {outcome === 'invalidFields' && !ownSaidByBoxes(fields.own) && (
           <FormMessage reveal kind="error">
-            {t(ownFaultOf(fields.own) ?? 'setup.ownInvalid')}
+            {t('setup.ownInvalid')}
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
@@ -496,6 +496,7 @@ export function StaffForm({
           >
             <OwnFieldsEditor
               fields={fields.own}
+              refused={outcome === 'invalidFields'}
               kinds={STAFF_FIELD_KINDS}
               onChange={(own) => setFields({ ...fields, own })}
               nextKey={nextKey}

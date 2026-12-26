@@ -9,7 +9,7 @@ import { SaveMessage } from '../components/organisms/SaveMessage';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { sameWhateverTheKeyOrder } from '../rightsParent';
 import { CopyFailed } from './CopyAge';
-import { OwnFieldsEditor, ownDraftsOf, ownFaultOf, ownFieldsFrom } from './OwnFieldsEditor';
+import { OwnFieldsEditor, ownDraftsOf, ownFieldsFrom, ownSaidByBoxes } from './OwnFieldsEditor';
 import classes from './settings.module.css';
 
 /** What a save of a list's setup came to, or that the fields typed are not ones the BFF would take. */
@@ -81,15 +81,16 @@ export function ListSettings({
           }}
           onReload={onReload}
         />
-        {outcome === 'invalidFields' && (
+        {outcome === 'invalidFields' && !ownSaidByBoxes(own) && (
           <FormMessage reveal kind="error">
-            {t(ownFaultOf(own) ?? 'setup.ownInvalid')}
+            {t('setup.ownInvalid')}
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
           <SettingsSection title={t('lists.ownTitle')} id="own" split>
             <OwnFieldsEditor
               fields={own}
+              refused={outcome === 'invalidFields'}
               onChange={setOwn}
               nextKey={nextKey}
               open={open}

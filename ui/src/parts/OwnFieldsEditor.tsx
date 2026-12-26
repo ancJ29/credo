@@ -3,9 +3,11 @@ import {
   customFieldsSchema,
   type FieldKind,
   fieldKeyIsReserved,
+  fieldKeyIsValid,
   FIELD_KINDS,
 } from '@credo/shared';
-import { Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Input, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { OpenableRow } from '../components/molecules/OpenableRow';
@@ -72,14 +74,6 @@ const optionTwice = (field: OwnDraft, option: OptionDraft) =>
 /** Whether a new field's code is one the app keeps for itself. */
 const keyTaken = (field: OwnDraft) => !field.fixed && fieldKeyIsReserved(field.id.trim());
 
-/** The fault of the drafts that one box says in words of its own, or none. */
-export function ownFaultOf(own: readonly OwnDraft[]) {
-  if (own.some(keyTaken)) return 'setup.ownKeyTaken' as const;
-  return own.some((field) => field.options.some((option) => optionTwice(field, option)))
-    ? ('setup.ownOptionTwice' as const)
-    : undefined;
-}
-
 /** What a list of drafts saves as, as the BFF would take it, or a refusal. A saved option keeps its value; a new one is given one from its Vietnamese name, different from the field's others and from those removed in this edit. Two options of one field with the same Vietnamese name, a new one among them, are refused as a wrong name is. */
 export function ownFieldsFrom(own: readonly OwnDraft[]) {
   const twice = own.some(
@@ -119,8 +113,43 @@ export function ownFieldsFrom(own: readonly OwnDraft[]) {
   return twice ? ({ success: false } as const) : parsed;
 }
 
+/** What keeps a field from being saved, box by box, as the words drawn under each; `options` is a choice with none. */
+function faultsOf(field: OwnDraft, all: readonly OwnDraft[]) {
+  const id = field.id.trim();
+  const key = field.fixed
+    ? undefined
+    : id === ''
+      ? ('setup.ownKeyMissing' as const)
+      : keyTaken(field)
+        ? ('setup.ownKeyTaken' as const)
+        : !fieldKeyIsValid(id)
+          ? ('setup.ownKeyBad' as const)
+          : all.some((other) => other !== field && other.id.trim() === id)
+            ? ('setup.ownKeyTwice' as const)
+            : undefined;
+  const options = hasOptions(field.kind) && field.options.length === 0;
+  const wrong =
+    key !== undefined ||
+    field.vi.trim() === '' ||
+    field.en.trim() === '' ||
+    options ||
+    (hasOptions(field.kind) &&
+      field.options.some(
+        (option) =>
+          option.vi.trim() === '' || option.en.trim() === '' || optionTwice(field, option),
+      ));
+  return { key, options, wrong };
+}
+
+/** Whether some box says why the drafts would not be taken: the page then has nothing more to say. */
+export const ownSaidByBoxes = (own: readonly OwnDraft[]) =>
+  own.some((field) => faultsOf(field, own).wrong);
+
 type InputsProps = {
   field: OwnDraft;
+  /** A save was refused: each wrong box says what is wrong. */
+  refused: boolean;
+  faults: ReturnType<typeof faultsOf>;
   /** The kinds the company may pick from. */
   kinds: readonly FieldKind[];
   onChange: (next: Partial<OwnDraft>) => void;
@@ -144,15 +173,25 @@ const hasOptions = (kind: FieldKind) => kind === 'choice' || kind === 'choices';
 const kindWord = (kind: CustomField['kind']) => KIND_WORDS[kind];
 
 /** The inputs of one of the company's own fields: its key (fixed once saved), its names in both languages, its kind, and for a choice its options. */
-function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: InputsProps) {
+function OwnFieldInputs({
+  field,
+  refused,
+  faults,
+  kinds,
+  onChange: changeField,
+  nextKey,
+}: InputsProps) {
   const { t } = useTranslation();
+  const nameless = (name: string) =>
+    refused && name.trim() === '' ? t('setup.ownNameMissing') : undefined;
   return (
     <Stack gap="sm">
       <TextInput
         label={t('setup.ownKey')}
         required
         disabled={field.fixed}
-        error={keyTaken(field) ? t('setup.ownKeyTaken') : undefined}
+        // a code the app keeps for itself is said at once, the rest once a save is refused
+        error={faults.key !== undefined && (refused || keyTaken(field)) ? t(faults.key) : undefined}
         value={field.id}
         onChange={(event) => changeField({ id: event.currentTarget.value })}
       />
@@ -160,12 +199,14 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
         label={t('setup.ownNameVi')}
         required
         value={field.vi}
+        error={nameless(field.vi)}
         onChange={(event) => changeField({ vi: event.currentTarget.value })}
       />
       <TextInput
         label={t('setup.ownNameEn')}
         required
         value={field.en}
+        error={nameless(field.en)}
         onChange={(event) => changeField({ en: event.currentTarget.value })}
       />
       <Select
@@ -181,6 +222,7 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
           <Text size="sm" fw={WEIGHTS.label}>
             {t('setup.ownOptions')}
           </Text>
+          {refused && faults.options && <Input.Error>{t('setup.ownOptionNone')}</Input.Error>}
           {field.options.map((option) => {
             const changeOption = (next: Partial<OptionDraft>) =>
               changeField({
@@ -204,12 +246,15 @@ function OwnFieldInputs({ field, kinds, onChange: changeField, nextKey }: Inputs
                   <TextInput
                     label={t('setup.ownOptionVi')}
                     value={option.vi}
-                    error={optionTwice(field, option) ? t('setup.ownOptionTwice') : undefined}
+                    error={
+                      optionTwice(field, option) ? t('setup.ownOptionTwice') : nameless(option.vi)
+                    }
                     onChange={(event) => changeOption({ vi: event.currentTarget.value })}
                   />
                   <TextInput
                     label={t('setup.ownOptionEn')}
                     value={option.en}
+                    error={nameless(option.en)}
                     onChange={(event) => changeOption({ en: event.currentTarget.value })}
                   />
                 </SimpleGrid>
@@ -263,7 +308,10 @@ export function OwnFieldsEditor({
   onOpen,
   kinds = FIELD_KINDS,
   tick = 'inList',
+  refused = false,
 }: {
+  /** A save was refused: the first wrong row opens and each wrong box says what is wrong. */
+  refused?: boolean;
   fields: readonly OwnDraft[];
   /** The kinds a field may be: a list's six by default, the staff's four where it says so. */
   kinds?: readonly FieldKind[];
@@ -277,69 +325,86 @@ export function OwnFieldsEditor({
   const { t } = useTranslation();
   const change = (key: number, next: Partial<OwnDraft>) =>
     onChange(fields.map((field) => (field.key === key ? { ...field, ...next } : field)));
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!refused) return;
+    const first = fields.find((field) => faultsOf(field, fields).wrong);
+    if (!first) return;
+    onOpen(`own:${first.key}`);
+    // the focus brings the first wrong box into view
+    window.setTimeout(
+      () => box.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      0,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once a refusal, not at each letter typed after it
+  }, [refused]);
   return (
-    <RowList
-      rows={fields.map((field) => {
-        const row = `own:${field.key}`;
-        const name = field.vi || field.id || t('setup.newField');
-        return (
-          <OpenableRow
-            key={field.key}
-            name={name}
-            mark={t(kindWord(field.kind))}
-            tick={
-              tick === 'none'
-                ? undefined
-                : {
-                    label: `${t(TICKS[tick].label)}: ${name}`,
-                    words: t(TICKS[tick].words),
-                    checked: field[tick],
-                    onChange: (checked) => change(field.key, { [tick]: checked }),
-                  }
-            }
-            open={open === row}
-            onToggle={() => onOpen(open === row ? null : row)}
-            openLabel={t('setup.edit', { name })}
-          >
-            <Stack gap="sm">
-              <OwnFieldInputs
-                field={field}
-                kinds={kinds}
-                onChange={(next) => change(field.key, next)}
-                nextKey={nextKey}
-              />
-              <DeleteButton
-                name={name}
-                plain={!field.fixed}
-                unsaved={!field.fixed}
-                label={`${t('setup.remove')} ${field.id || t('setup.newField')}`}
-                onDelete={() => onChange(fields.filter((other) => other.key !== field.key))}
-              />
-            </Stack>
-          </OpenableRow>
-        );
-      })}
-      addLabel={t('setup.ownAdd')}
-      onAdd={() => {
-        const key = nextKey();
-        onChange([
-          ...fields,
-          {
-            key,
-            fixed: false,
-            id: '',
-            vi: '',
-            en: '',
-            kind: 'text',
-            inList: false,
-            onNote: false,
-            options: [],
-            gone: [],
-          },
-        ]);
-        onOpen(`own:${key}`);
-      }}
-      empty={t('setup.emptyFields')}
-    />
+    <Box ref={box}>
+      <RowList
+        rows={fields.map((field) => {
+          const row = `own:${field.key}`;
+          const name = field.vi || field.id || t('setup.newField');
+          return (
+            <OpenableRow
+              key={field.key}
+              name={name}
+              mark={t(kindWord(field.kind))}
+              tick={
+                tick === 'none'
+                  ? undefined
+                  : {
+                      label: `${t(TICKS[tick].label)}: ${name}`,
+                      words: t(TICKS[tick].words),
+                      checked: field[tick],
+                      onChange: (checked) => change(field.key, { [tick]: checked }),
+                    }
+              }
+              open={open === row}
+              onToggle={() => onOpen(open === row ? null : row)}
+              openLabel={t('setup.edit', { name })}
+            >
+              <Stack gap="sm">
+                <OwnFieldInputs
+                  field={field}
+                  refused={refused}
+                  faults={faultsOf(field, fields)}
+                  kinds={kinds}
+                  onChange={(next) => change(field.key, next)}
+                  nextKey={nextKey}
+                />
+                <DeleteButton
+                  name={name}
+                  plain={!field.fixed}
+                  unsaved={!field.fixed}
+                  label={`${t('setup.remove')} ${field.id || t('setup.newField')}`}
+                  onDelete={() => onChange(fields.filter((other) => other.key !== field.key))}
+                />
+              </Stack>
+            </OpenableRow>
+          );
+        })}
+        addLabel={t('setup.ownAdd')}
+        onAdd={() => {
+          const key = nextKey();
+          onChange([
+            ...fields,
+            {
+              key,
+              fixed: false,
+              id: '',
+              vi: '',
+              en: '',
+              kind: 'text',
+              inList: false,
+              onNote: false,
+              options: [],
+              gone: [],
+            },
+          ]);
+          onOpen(`own:${key}`);
+        }}
+        empty={t('setup.emptyFields')}
+      />
+    </Box>
   );
 }

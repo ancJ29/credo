@@ -11,7 +11,7 @@ import { useLoad } from '../page';
 import { sameWhateverTheKeyOrder } from '../rightsParent';
 import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
-import { OwnFieldsEditor, ownDraftsOf, ownFaultOf, ownFieldsFrom } from './OwnFieldsEditor';
+import { OwnFieldsEditor, ownDraftsOf, ownFieldsFrom, ownSaidByBoxes } from './OwnFieldsEditor';
 
 type FormProps = {
   /** An order's rows hold the tick "on the note"; a delivery note's hold none. */
@@ -78,13 +78,14 @@ function FieldsForm({ tick, setup, saving, outcome, onSave, onReload }: FormProp
             }}
             onReload={onReload}
           />
-          {refused && (
+          {refused && !ownSaidByBoxes(own) && (
             <FormMessage reveal kind="error">
-              {t(ownFaultOf(own) ?? 'setup.ownInvalid')}
+              {t('setup.ownInvalid')}
             </FormMessage>
           )}
           <OwnFieldsEditor
             fields={own}
+            refused={refused}
             tick={tick}
             onChange={setOwn}
             nextKey={nextKey}
