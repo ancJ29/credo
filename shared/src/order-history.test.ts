@@ -79,6 +79,20 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
   });
 
+  it('gives the change of a delivery’s memo for its driver a line with who made it, and nothing of its words', () => {
+    const changed = entry({
+      action: 'delivery.driverNote',
+      memo: { by: 'Tuấn', before: { number: 'GH-1' }, after: { number: 'GH-1' }, outcome: 'saved' },
+    });
+    expect(orderActOf(changed)).toEqual({
+      id: changed.id,
+      action: 'delivery.driverNote',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+      delivery: 'o1',
+    });
+  });
+
   it('order-correct#6: a correction is a line of the order’s history, with who made it', () => {
     const corrected = entry({
       action: 'order.correct',

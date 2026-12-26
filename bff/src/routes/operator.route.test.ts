@@ -562,6 +562,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/delivery-setup (GET, HEAD, PUT)',
         '├── /api/deliveries/:id/deliver (POST)',
         '├── /api/deliveries/:id/day (POST)',
+        '├── /api/deliveries/:id/driver-note (POST)',
         '├── /api/deliveries/:id/seen (POST)',
         '├── /api/deliveries/:id/status (POST)',
         '├── /api/deliveries/:id/cancel (POST)',

@@ -23,6 +23,7 @@ import {
   clientListReplySchema,
   companyOfAddress,
   conflictReplySchema,
+  deliveryRoutes,
   configDocSchema,
   NO_PICTURES,
   copyPictureRequestSchema,
@@ -750,5 +751,11 @@ describe('signUpAddress', () => {
       'https://d111111abcdef8.cloudfront.net/sign-up',
     );
     expect(signUpAddress('https://operator.example')).toBe('https://operator.example/sign-up');
+  });
+});
+
+describe('the memo for a delivery’s driver', () => {
+  it('has its own route under the delivery', () => {
+    expect(deliveryRoutes.driverNote('D1')).toBe('/api/deliveries/D1/driver-note');
   });
 });
