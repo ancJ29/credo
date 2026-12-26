@@ -364,10 +364,11 @@ From the top:
    `ui/src/parts/PageDock.tsx`; 2026-12-18: "no header and footer / add icons on bottom of page: back, home page, list page"): the
    round way back at one end, one pill of the kind's list and home at the other. A page that failed or is not there keeps the bars
    as its way out. A record is marked once in `ui/src/nav.ts` (`record: true`). A finished page keeps the named way back alone, never an arrow
-   beside it.
+   beside it. A phone's title that does not fit on the way back's line takes its own line under it.
 2. **The head** (`PageHeader`, and on a phone the record's card). The picture (a person), the name, the code in the code face
    (`RecordCode`; a record named by its number draws no code line) and the one or two facts that identify it. The first card
-   repeats no name, code, department or position (2026-12-20). A state shows only if it is the exception.
+   repeats no name, code, department or position (2026-12-20). A state shows only if it is the exception; the head's badges stand on
+   their own line under the code.
 3. **The acts.** From 768 the quick acts with their words beside the title (`RecordActs`), "Sửa" as the main one, the rare ones in
    "⋯". An act marked `tight` is a framed icon named by its tip at a tablet's width and takes its words from 1200 (a person's "Mã QR"
    and "Đặt mật khẩu", 2026-12-02). On a phone the pencil is the title row's last icon and the quick acts sit under the head, icon over words
@@ -383,7 +384,7 @@ From the top:
    phone list), inside a form or a window that holds unsaved work, on the record's own page, a walk-in buyer, the owner's
    account with no person. A record deleted since opens its page's "not there", as the links that exist do.
 4. **Tabs** (`PageTabs`), only if the record has more than its facts: its facts first and the default ("Hồ sơ", "Thông tin"), the
-   others after, "Lịch sử" last. **A tab never repeats the head** (2026-12-19). On a phone at most four tabs, with short names; a tab's panel keeps rule 10 where it is read, folding inside.
+   others after, "Lịch sử" last. **A tab never repeats the head** (2026-12-19). On a phone at most four tabs, in one row (section 3.1); a tab's panel keeps rule 10 where it is read, folding inside.
 5. **The sections** (`SectionCard` in `ui/src/components/organisms/SectionCard.tsx`, with `RecordSections`), one subject each:
    basic facts, contact, notes, the company's own fields. A computer draws cards in two columns (`DetailColumns` in
    `ui/src/parts/DetailCards.tsx`), a tablet one column, **an order one column at every width from 768, in the order of the work**
@@ -392,19 +393,33 @@ From the top:
    words (today a pink box with icon-only acts, held for the partners; the drift list); on a phone the register's last row in red, folding. A cancel on a phone is that red row at the page's end, asked once in
    a sheet (2026-12-07). A step with boxes to fill is a full-screen dialog from a quick act.
 
+**The customer's card** (`CustomerCard` in `ui/src/parts/DeliveryNote.tsx`) is the one look of the customer a record goes to: on
+an order, on a delivery note and on the driver's delivery (question 3 of 1.1). It holds the circle of letters, the name (bold, a
+link for whoever may open them), the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a phone
+alone; the driver's page at every width) and "Bản đồ" (every width), the map being the customer's saved link, else a search for
+the address (`CallAndMap` in `ui/src/parts/CallAndMap.tsx`). **The destination is for everybody who reads the record** (the human,
+2026-12-26: "Customer address and google map URL should be display clearly, for all users, not only the driver"); a grey run of
+"phone · address" cut at the card's edge is never drawn. A quick view says the address with the way to the map under it. From 768
+the card is at most a column wide.
+
 **A delivery note's page** (`ui/src/pages/client/DeliveryPage.tsx`, its parts in `ui/src/parts/DeliveryNote.tsx`; the human,
 2026-12-26) is a delivery slip: what it is and where it stands on top, where it goes in the middle, what it carries behind the
 second tab. The head holds the number, "⋯", the badge with its marks, the delivered time and "Từ đơn"; never the day or the
-driver. "Thông tin" holds, in this order, the day (its pencil for whoever may move it) beside the driver (the name bold, a link
-for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the memo for the
-driver and the money to collect. **The memo is the delivery's own, never the order's note:** it has its pencil,
-or with none the worded add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where
-there is none; the order's note is read on the order, one press away by "Từ đơn", never on this page (2026-12-26). The office's quick view says both;
-the driver's page and the driver's quick view say the memo alone, the page right under the customer's card (section 4.10). "Thông tin" is always drawn; a note its driver delivered opens on its proof. **The destination is for everybody
-who reads a note:** the card says the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a
-phone alone) and "Bản đồ" (every width), the map being the customer's saved link, else a search for the address. The quick view
-says the address with the way to the map under it. The driver's own page is section 4.10's: it keeps its day on top and both
-presses at every width.
+driver. "Thông tin", always drawn, holds in this order the day (its pencil for whoever may move it) beside the driver (the name
+bold, a link for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the memo
+for the driver and the money to collect. Then "Sản phẩm"; "Ảnh" where the note has photos (first, and open, on a note its driver
+delivered); and "Lịch sử" last, the note's part of its order's history, for whoever may open orders ("activity log tab on the
+delivery pages too"). **The memo is the delivery's own, never the order's note:** it has its pencil, or with none the worded
+add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where there is none; the order's
+note is read on the order, one press away by "Từ đơn". The office's quick view says both; the driver's page and quick view say
+the memo alone. **A cancelled note** has one box under its head: "Lý do: …", and under it who cancelled and when, read from the
+order's history (question 2 of 1.1). The driver's own page is section 4.10's.
+
+**An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
+2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
+then the step's presses; never the customer. "Thông tin" opens with the customer's card. Under it the day placed stands beside
+the delivery day with its pencil, only while a delivery day is asked; then the delivery note, the payments and the order's note,
+each a fold. The customer's code is read on the customer's page, and the call is the card's press, not an act of "⋯".
 
 **Which column.** `DetailColumns` puts the facts of the record in the main (seven twelfths) and what is beside them in the side
 column (five); below the medium break it is one column, the main first. A section's head is never set as small grey capitals
@@ -427,7 +442,8 @@ time (`ui/src/components/atoms/ActList.tsx`). It names the fields that changed, 
 record or a person is one press (a chevron at its end), the code a link only where the press is not the whole row. A person's
 own page ("Hồ sơ của tôi") adds basic information, how the person signs in and the last own acts.
 
-**Rights** (`ui/src/components/organisms/RightsBox.tsx`): a three-way right draws its default pale and only a hand-set allow or
+**Rights** (`ui/src/components/organisms/RightsBox.tsx`) are grouped by area, a section each. On a phone they are read first: each
+right's state and where it comes from while reading, the three-way choice only while editing. A three-way right draws its default pale and only a hand-set allow or
 refuse filled; a phone draws the three as whole icons, a third of the row each, with their words said once above; a name sits above
 its choices where the row is narrow; a field a person may not change is drawn greyed, with no hint; a box over three or more ticks
 ticks them all, a dot marks a level that differs from the one above it.
@@ -579,13 +595,26 @@ time, by week, and draws the last answer while it reads again. How it works insi
 never the order's note (the human, 2026-12-26: "Driver should only see what really mater to them, no irrelevant information
 here (they drive the motobike on the road, not in the office, things must quick and exact)").
 
-A role whose work is on the move (a driver) has its own home and its own bar, built from the same parts. A day's work is cards by
-day, a late group in red (these cards are the one exception to "a list is never bordered cards", section 4.1); the driver's
-home marks every late delivery, the rows under the big card too; a delivery's page is the customer card (initials: the first letter of each of the last two words of the name before its first comma, so what follows the comma, who they are, gives no letter; the whole name where nothing stands before it; then address, phone), "Gọi khách" and "Bản đồ", the amount to
-collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng") beside the back square; a delivery
-that cannot be made is an outlined red fold, not a main press. A phone's filter is a sheet of radios. Money is shown only to a
-person whose right allows it. The driver's screens are the model of section 3.1: one delivery is one screen, its one press fixed at the foot. Everything above about widths, presses and words holds; the screens are drawn at 390 first, the
-tablet and the computer only wider.
+A role whose work is on the move (a driver) has its own home and its own bar, built from the same parts and drawn at 390 first,
+the tablet and the computer only wider. It is the model of section 3.1: one delivery is one screen, its one press fixed at the
+foot. Money is shown only to a person whose right allows it.
+
+- **The list** (`ui/src/pages/client/MyDeliveriesPage.tsx`): a tab for each waiting step of the company's line, then "Đã giao"
+  and "Không giao", a tally on a phone (section 3.1). A waiting tab's notes are cards by day, a late group in red (the one
+  exception to "a list is never bordered cards", section 4.1). **A control with nothing to narrow is not drawn:** "Lọc" only
+  where the tab holds a note or a filter is set, "Chỉ gấp" only where a note is urgent or it is on (2026-12-26). A phone's filter
+  is a sheet of radios. The home marks every late delivery, the rows under the big card too.
+- **A delivery** (`ui/src/pages/client/MyDeliveryPage.tsx`): the customer's card (its letters are the first letter of each of the
+  last two words of the name before its first comma; of the whole name where nothing stands before it), the memo for the driver,
+  the amount to collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
+  own step before it) beside the back square. A delivery that cannot be made is an outlined red fold, not a main press: the
+  company's reasons, then "Lý do khác" with its box (question 6 of 1.1).
+- **A note that is over says its status and why, and nothing more** (the human, 2026-12-26: "plz just show / - status /
+  - reason"): its badge and one box, "Lý do: …", or the status's word where nobody gave a reason. No sentence says who
+  cancelled, and none tells the driver what to do (question 2 of 1.1).
+- **A photo can still be taken after the report** (2026-12-26; question 5 of 1.1). The photos held as "Xác nhận không giao" is
+  pressed go with it; a cancelled note's foot is "Chụp ảnh", then "Chụp thêm", up to the most a note holds, each sent as "Dùng
+  ảnh" is pressed, and one that fails stays held with "Gửi lại". The office reads them in the note's tab "Ảnh".
 
 ## 5. The look, as meanings
 
@@ -622,10 +651,11 @@ answered: whether they join the sets or go.
   never to a card. `Stack`, `Group` and `SimpleGrid` with a named gap (`xs` to `xl`) are allowed in a screen (decided 2026-12-22). A number, a colour, a weight or a `style={{}}` is a look and belongs in a part.
 - **Pictures and icons.** Only a person has a picture: a round photo, or one letter on their department's colour. Every other
   record starts with its name. Icons come from one set, at the sizes `ICON_SIZES` names, one size step larger on a phone and
-  scaling with "Cỡ chữ" (`PHONE_ICON_SIZES`). Presses are at least the touch size below 1200, a checkbox or a switch with its
+  scaling with "Cỡ chữ" (`PHONE_ICON_SIZES`). A password's act draws a key; the padlock is locking's alone (2026-12-05). Presses are at least the touch size below 1200, a checkbox or a switch with its
   label counted as one press.
 - **Buttons** come from `ActionButton` by meaning: a `meaning` prop: main (filled, the company's colour), another (default look), `plain`, quiet (subtle),
-  danger (red filled), quiet danger (red subtle); `GUIDELINE.buttons` maps the looks a screen still draws to a meaning.
+  danger (red filled), quiet danger (red subtle); `GUIDELINE.buttons` maps the looks a screen still draws to a meaning. A button's
+  words fit one line; a quick act under a person's head whose decided words are long may take two, the icons level (2026-12-24).
 - **A stranger to the page** (a camera, a map) is a part too.
 
 ![Customers' delete asked on a phone](../../walk/specs/lists.spec.ts-snapshots/lists-23-customer-delete-asked-vi-390-lists-full-linux.png)
@@ -735,26 +765,23 @@ Each row is credo's way, with the date it was decided where there is one; a row 
 
 - **A phone creates and edits** (decided 2026-12-22: no setting). The legacy's pictures show no add and no "Sửa" on a phone's list or record (one list, the
   delivery requests, keeps a "+"); credo's phone has full-screen forms and staged pages (current way).
-- **A tablet has its own layout** (a closed side menu, framed rows). The legacy's pictures at 768 show **the phone's layout
-  stretched to the width**, not the computer's shell: a header with one account icon, a bar of five icons at the foot, a bordered
-  card a record, the filter as a bottom drawer, a record's page with folded sections and a floating dock. Its computer shell
-  starts near 1025. Credo's break is 1200 and the width reacts to a resize (2026-12-02); the legacy decided at load.
+- **A tablet has its own layout** (a closed side menu, framed rows). The legacy's 768 is **its phone's layout stretched to the
+  width** (a bar of five icons at the foot, a bordered card a record, the filter as a bottom drawer); its computer shell starts
+  near 1025. Credo's break is 1200 and the width reacts to a resize (2026-12-02); the legacy decided at load.
 - **A quick view has no take-away act** (2026-12-13); the legacy's wide drawer holds "Sửa" and "Xóa".
-- **A whole record is edited at once with one save bar and its count;** the legacy edits per field (a small pencil beside a value,
-  on an order and a delivery note) or per card ("Sửa" on a card, on a product), with a toast and no count.
+- **A whole record is edited at once with one save bar and its count;** the legacy edits per field (a small pencil beside a
+  value) or per card, with a toast and no count. Credo took the pencil for the one value that is changed by itself (2026-12-26,
+  section 4.5), and nothing else of it.
 - **No hint by default** (2026-12-20); the legacy writes help text under many boxes.
-- **No "⋯" or row button in the legacy's list; credo has both** where two acts or more (round 5, 2026-12-05). The only "⋯"-like
-  menu in the legacy's pictures is the header's account menu; its orders table ends each row with one small icon, the other
-  lists with none.
+- **No "⋯" or row button in the legacy's list; credo has both** where two acts or more (round 5, 2026-12-05); the legacy's
+  orders table ends each row with one small icon, its other lists with none.
 - **Thin lines between rows; no zebra** (round 5); plain rows on a phone, not a card a row.
 - **An empty state has a round mark, a title, a sentence and an act** (2026-12-11); the legacy's is one dim line with no act
   ("Không tìm thấy …"), its table's headings and its bar staying above it and a small orange filter-off icon the only way out.
 - **One word a thing** (`TERMS`); the legacy has several for one state.
-- **Danger by the company's step colour with the last press red** (2026-12-19); the legacy's follows the action (orange, green, red).
-  Its customer and product pages hold a pink danger card in the side column: each act a bold title, one grey line of what happens
-  and what is kept, an outlined button (icon alone on products); an act that cannot run says why. An order and a delivery note
-  have no such card: their red outlined "Hủy" and "Xóa" stand in a row of every available act under the title. Its question is one
-  sentence with "Hủy" and a filled button in the act's colour (orange for "Ngừng"), never a typed code.
+- **Danger by the company's step colour with the last press red** (2026-12-19); the legacy's follows the action (orange, green,
+  red): a pink card of outlined acts on a customer and a product, a row of every act under the title on an order and a delivery
+  note, and a question of one sentence with a filled button in the act's colour, never a typed code.
 - **No solid status badges** (2026-12-11); the legacy's status is filled.
 - **The age is a quiet check once a minute, words only past a minute** (2026-12-17); the legacy shows "N phút trước" with a refresh button.
 - **A record's code can be changed** by whoever edits the record (2026-12-15); the legacy's cannot after creation.
@@ -762,18 +789,14 @@ Each row is credo's way, with the date it was decided where there is one; a row 
   search always and pages at its own size.
 - **Short pages on a phone** (2026-12-22). The legacy's phone list runs as one long page with no pager, and its record page folds;
   credo pages a list by `PAGE_SIZE`, or cuts it by its day or range (orders and delivery notes), and holds rule 10 where a page is read.
-- **A "Khác" page** is the phone's, with a profile first (2026-12-22); the legacy's "More" is the fifth icon of its bar too (a
-  user card first, then the rest of the menu in groups, then the account and the sign-out); its bar has icons and no words,
-  credo's keeps its words (section 4.9).
-- **A phone's and a tablet's list** is, in the legacy, one bordered card a record with a label before each value ("Phòng ban: …"),
-  its status tags at the end, and no pager (a long list runs on as one very long page); credo's is plain rows with one grey line
-  and a pager or "Xem thêm" (section 4.1). On a computer the legacy's table has zebra rows, headings that stay when nothing
-  matches, and its filter bar is one line only from its computer width; at 768 it is the phone's two lines, a filled status chip
-  and "Thêm" opening a drawer with "Áp dụng" (credo's "Xem N …", section 4.2).
-- **A record's page** on a phone and a tablet agrees with credo in its floating dock (a round way back, a pill of the list, a
-  refresh and home), folded sections and no app bar; it differs in putting the status acts as buttons at the page's foot and a
-  camera button floating beside the dock. On a computer its head shows the created and updated times at the right, which credo's
-  does not.
+- **A "Khác" page** is the phone's, with a profile first (2026-12-22); the legacy's "More" is the fifth icon of a bar that has
+  icons and no words, where credo's keeps its words (section 4.9).
+- **A phone's and a tablet's list** is, in the legacy, one bordered card a record with a label before each value and no pager;
+  credo's is plain rows with one grey line and a pager or "Xem thêm" (section 4.1). The legacy's table has zebra rows, and its
+  filter bar is one line only from its computer width, with a drawer and "Áp dụng" below it (credo's "Xem N …", section 4.2).
+- **A record's page** on a phone and a tablet agrees with credo in its floating dock, folded sections and no app bar; it puts
+  the status acts as buttons at the page's foot and a camera button beside the dock, and on a computer shows the created and
+  updated times in the head, which credo's does not.
 
 ## 10. Open points
 
