@@ -104,7 +104,12 @@ export function PersonProfile({
       showError={tried}
     />
   );
-  const unit = (key: 'department' | 'position', label: string, units: readonly StaffUnit[]) =>
+  const unit = (
+    key: 'department' | 'position',
+    label: string,
+    units: readonly StaffUnit[],
+    none: string,
+  ) =>
     root ? (
       <Select
         label={label}
@@ -113,7 +118,7 @@ export function PersonProfile({
         description={latest(key)}
         onChange={(value) => onChange({ [key]: value as string })}
         data={[
-          { value: '', label: t('person.noneChosen') },
+          { value: '', label: none },
           ...units.map((one) => ({ value: one.id, label: one.name })),
         ]}
       />
@@ -170,8 +175,9 @@ export function PersonProfile({
           onChange={(event) => codeBox.setCode(event.currentTarget.value)}
         />
         {setup.departments.length > 0 &&
-          unit('department', t('person.department'), setup.departments)}
-        {setup.positions.length > 0 && unit('position', t('person.position'), setup.positions)}
+          unit('department', t('person.department'), setup.departments, t('staff.noDepartment'))}
+        {setup.positions.length > 0 &&
+          unit('position', t('person.position'), setup.positions, t('staff.noPosition'))}
       </FieldPair>
     </SectionCard>
   );

@@ -990,7 +990,6 @@ export const en = {
     note: 'Notes',
     department: 'Department',
     position: 'Position',
-    noneChosen: 'None',
     saved: 'Employee profile updated.',
     saveFailed: "Couldn't save details. Please try again.",
     saveForbidden: "Save failed: you don't have permission to edit this profile.",

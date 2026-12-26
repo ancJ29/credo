@@ -988,7 +988,6 @@ export const vi: Dictionary = {
     note: 'Ghi chú',
     department: 'Phòng ban',
     position: 'Vị trí',
-    noneChosen: 'Không có',
     saved: 'Đã cập nhật hồ sơ nhân viên.',
     saveFailed: 'Không thể lưu chi tiết. Vui lòng thử lại.',
     saveForbidden: 'Lưu thất bại: bạn không có quyền chỉnh sửa hồ sơ này.',
