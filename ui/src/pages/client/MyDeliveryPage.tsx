@@ -31,14 +31,14 @@ import { Text } from '@mantine/core';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { dayOf, minuteOf, shortDay, timeOn, shownDay } from '../../day';
+import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
 import { ProofList } from '../../parts/ProofPhotos';
-import { CustomerCard, NoteHead, StatusBox } from '../../parts/DeliveryNote';
+import { CustomerCard, deliveredWords, NoteHead, StatusBox } from '../../parts/DeliveryNote';
 import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
 import { type PageProps, useLoad } from '../../page';
@@ -202,6 +202,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
     note.state === 'cancelled'
       ? t('orders.noteOfDay', { day: shownDay(note.day, language) })
       : undefined;
+  // A delivered note says when, and who marked it, in place of its planned day, as the office's page does.
+  const deliveredLine = request && deliveredWords(t, request, language, page.user);
+  const dayLine = (note: DeliveryRequest) =>
+    deliveredLine ? undefined : (dayOfCancelled(note) ?? dayWords(note.day));
   // The list as the driver left it, every way back to it.
   const list = myDeliveriesBack(page.lists);
   const back = (
@@ -256,7 +260,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           title={t('orders.requestTitle', { number: request.number })}
           back={{ href: list, children: t('myDeliveries.back') }}
           card={{
-            words: dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) }),
+            words: deliveredLine
+              ? t('orders.deliveredAt', {
+                  time: minuteOf(request.deliveredAt!, language),
+                  day: dayOf(request.deliveredAt!, language),
+                })
+              : (dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) })),
             parent: t('nav.myDeliveries'),
           }}
           head={
@@ -264,7 +273,8 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               <NoteHead
                 request={request}
                 today={today}
-                dayWords={dayOfCancelled(request) ?? dayWords(request.day)}
+                dayWords={dayLine(request)}
+                delivered={deliveredLine}
                 badge={
                   <StatusBadge
                     status={request.state}
@@ -292,26 +302,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 icon={words.iconOf('request', request)}
                 title={t('orders.cancelledWhy', { reason: request.cancelReason })}
                 role="alert"
-              />
-            )}
-            {request.state === 'delivered' && (
-              <StatusBox
-                state="delivered"
-                colour={words.colourOf('request', request)}
-                icon={words.iconOf('request', request)}
-                title={
-                  request.deliveredAt === undefined
-                    ? t('orders.state.delivered')
-                    : request.markedBy
-                      ? t('orders.markedDelivered', {
-                          name: request.markedBy.name,
-                          time: minuteOf(request.deliveredAt, language),
-                          day: dayOf(request.deliveredAt, language),
-                        })
-                      : t('myDeliveries.doneAt', {
-                          time: timeOn(request.deliveredAt, request.day, language),
-                        })
-                }
               />
             )}
             {request.state !== 'waiting' && kept.status !== 'loading' && (

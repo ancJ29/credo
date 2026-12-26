@@ -2045,7 +2045,6 @@ export const vi: Dictionary = {
     fail: 'Không giao được',
     failFailed: 'Chưa báo được. Vui lòng thử lại.',
     failForbidden: 'Bạn không được báo phiếu giao này.',
-    doneAt: 'Đã giao lúc {{time}}',
     photoField: 'Ảnh xác nhận giao hàng',
     unusable: 'Ảnh này không dùng được. Hãy chụp ảnh khác.',
     dayClosed: 'Ngày giao này đã chốt sổ. Hãy báo văn phòng đổi ngày giao.',

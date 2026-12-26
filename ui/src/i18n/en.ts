@@ -2060,7 +2060,6 @@ export const en = {
     fail: 'Could not deliver',
     failFailed: 'Could not send this. Please try again.',
     failForbidden: 'You may not report this delivery.',
-    doneAt: 'Delivered at {{time}}',
     photoField: 'Delivery photo proof',
     unusable: "Couldn't use this photo. Please take another.",
     dayClosed: 'This delivery day is reconciled. Ask the office to change the delivery day.',

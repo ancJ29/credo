@@ -48,7 +48,12 @@ function DriverDelivery({ step }: { step: Step }) {
     state,
     ...(step === 'cancelled' ? { cancelReason: deliveryReasons(t)[0] } : {}),
   });
-  const dayWords = t('myDeliveries.forToday', { date: DAY.slice(8) });
+  // A delivered note says when in place of its day, as the office's page does.
+  const delivered =
+    step === 'delivered'
+      ? t('orders.deliveredAt', { time: '10:42', day: '27/11/2026' })
+      : undefined;
+  const dayWords = delivered ? undefined : t('myDeliveries.forToday', { date: DAY.slice(8) });
   const taken = step === 'photo' || step === 'failed';
   const photos = taken
     ? (step === 'photo' ? ['first', 'second'] : ['first']).map((id) => ({ id, picture: PHOTO }))
@@ -69,12 +74,16 @@ function DriverDelivery({ step }: { step: Step }) {
       <PageShell
         title={t('orders.requestTitle', { number: request.number })}
         back={{ href: '#', children: t('myDeliveries.back') }}
-        card={{ words: t('orders.forDay', { day: dayWords }), parent: t('nav.myDeliveries') }}
+        card={{
+          words: delivered ?? t('orders.forDay', { day: dayWords }),
+          parent: t('nav.myDeliveries'),
+        }}
         head={
           <NoteHead
             request={request}
             today={DAY}
             dayWords={dayWords}
+            delivered={delivered}
             badge={<StatusBadge status={request.state} />}
             menu={[
               {
@@ -96,14 +105,6 @@ function DriverDelivery({ step }: { step: Step }) {
               icon={undefined}
               title={t('orders.cancelledWhy', { reason: request.cancelReason })}
               role="alert"
-            />
-          )}
-          {step === 'delivered' && (
-            <StatusBox
-              state="delivered"
-              colour={undefined}
-              icon={undefined}
-              title={t('myDeliveries.doneAt', { time: '10:42' })}
             />
           )}
           {taken && (
