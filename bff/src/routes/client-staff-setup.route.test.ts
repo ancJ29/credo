@@ -113,6 +113,19 @@ describe('credo’s operator reads a client’s staff setup', () => {
       version: '',
       people: { departments: {}, positions: {} },
     });
+    expect(empty.stepsSet).toBe(false);
+  });
+
+  it('says that the client names who presses a step, never who', async () => {
+    const t = await setup();
+    const who = newId();
+    await putPart(t.client, t.id, 'presses', {
+      'order/packed': { departments: [], people: [who], without: [] },
+    });
+
+    const doc = await t.read();
+    expect(doc.stepsSet).toBe(true);
+    expect(JSON.stringify(doc)).not.toContain(who);
   });
 
   it('reads the client the code names and never another’s: two clients, each its own setup', async () => {

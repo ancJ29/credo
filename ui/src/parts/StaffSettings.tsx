@@ -388,7 +388,6 @@ export function StaffForm({
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
-          {lead}
           {base !== undefined && (
             <SettingsSection title={t('setup.base')} split>
               <RowList
@@ -413,6 +412,7 @@ export function StaffForm({
               />
             </SettingsSection>
           )}
+          {lead}
           {credoLine && (
             <SettingsSection
               title={t('setup.extraTitle')}

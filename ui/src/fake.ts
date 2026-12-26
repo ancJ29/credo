@@ -865,6 +865,7 @@ export function createFakeApi({
         setup: servedSetup(code, doc.setup),
         version: doc.version,
         people: { departments: {}, positions: {} },
+        stepsSet: limitsPresses(pressesOf(code).presses),
       };
     }
     const counts: ClientStaffSetupReply['people'] = { departments: {}, positions: {} };
@@ -881,6 +882,7 @@ export function createFakeApi({
       setup: servedSetup(),
       version: `s${setupVersion}`,
       people: counts,
+      stepsSet: limitsPresses(pressesOf(code).presses),
     };
   };
   if (noQr && methodsOf(DEMO_CODE).version === DEMO_MADE_TAG) {

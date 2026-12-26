@@ -7147,6 +7147,7 @@ describe('a client’s staff setup in the fake', () => {
       },
       version: '',
       people: { departments: {}, positions: {} },
+      stepsSet: false,
     });
     const saved = await api.setClientStaffSetup(
       'hoa-sen',
