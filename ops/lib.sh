@@ -229,15 +229,15 @@ main_synced() {
 # Every other name may hold a real company's records and is treated as production
 # (docs/plans/2026-11-12-safe-scripts.md, "What production means to a script"). A production stack must
 # never be named like one of these.
-INVENTED_ENVS="ridge"
+INVENTED_ENVS="ridge fjord"
 # ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (the deploy job's
 # aws-region is this list's, given by ops/deploy-gate.sh). A name not listed (the network and GitHub stacks, the tests'
 # names) takes CREDO_REGION.
-ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"
+ENV_REGIONS="ridge=ap-southeast-5 fjord=ap-southeast-7 production=ap-southeast-1"
 # DEPLOY_ENVS: the environments GitHub deploys, each from its own branch deploy/<name> (.github/workflows/deploy.yml),
 # space-separated, this list's one home. A name here has a Region in ENV_REGIONS and a GitHub environment of the same name.
 # ENV_REGIONS cannot be this list: it names production, which is released by hand.
-DEPLOY_ENVS="ridge"
+DEPLOY_ENVS="ridge fjord"
 # DESTROY_BY_HAND: the logical ids in env.yml that a stack delete keeps (a Retain or Snapshot policy) or
 # cannot empty (a bucket), this list's one home. ops/destroy.sh deletes each by hand, and stops before its
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.

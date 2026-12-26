@@ -7982,7 +7982,7 @@ done
 check "1: every ops script that calls main_synced calls exactly one of refuse_real and real_ok, after log_start and before main_synced" "" "$stance_bad"
 check "  and the glob finds scripts at all" 1 "$([ "$stance_n" -ge 10 ] && echo 1 || echo 0)"
 check "2: the list of invented environments has one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^INVENTED_ENVS=' || true)"
-check "  and it names ridge alone" 'INVENTED_ENVS="ridge"' "$(grep '^INVENTED_ENVS=' "$OPS_DIR/lib.sh")"
+check "  and it names ridge and fjord" 'INVENTED_ENVS="ridge fjord"' "$(grep '^INVENTED_ENVS=' "$OPS_DIR/lib.sh")"
 # stance_sub <marker value> [VAR=value…] -- <function> <args…>: in a subshell with the tests' marker and switches as the case sets them
 stance_sub() {
   local marker=$1
@@ -8019,7 +8019,7 @@ check "  and nothing new on ridge" 0 "$(grep -c 'may hold real data' "$S/out" ||
 
 echo "== each environment's Region (ENV_REGIONS), and what a real environment takes to a release (real_release_guard, store_holdings)"
 check "the Regions have one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^ENV_REGIONS=' || true)"
-check "  and name ridge's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
+check "  and name ridge's, fjord's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 fjord=ap-southeast-7 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # lib.sh's text, not an expansion
 check "  ridge's entry is the Region lib.sh defaults to, which the gate gives the deploy job" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")" "$(env_region_of ridge)"
 check "  production is not an invented environment" 1 "$(is_invented production && echo 0 || echo 1)"
@@ -8034,6 +8034,8 @@ check "  and with the shell naming it" "$P1 $P1 $P1" "$(region_probe $P1 product
 check "  a differing CREDO_REGION is refused, naming both" "error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" "$(region_probe $P5 production settle_region)"
 check "  ridge takes its own, and refuses another" "$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
   "$(region_probe '' ridge settle_region)|$(region_probe $P1 ridge settle_region)"
+check "  fjord takes ap-southeast-7, and refuses ridge's" "ap-southeast-7 ap-southeast-7 ap-southeast-7|error: CREDO_REGION is $P5, and fjord lives in ap-southeast-7 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
+  "$(region_probe '' fjord settle_region)|$(region_probe $P5 fjord settle_region)"
 check "  a name not listed changes nothing: ridge's default, or the shell's" "$P5 $P5 $P5|$P1 $P1 $P1" "$(region_probe '' crest settle_region)|$(region_probe $P1 crest settle_region)"
 check "real_ok settles the Region first, and so does refuse_real" "$P1 $P1 $P1|error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION|$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
   "$(region_probe '' production real_ok)|$(region_probe $P5 production real_ok)|$(region_probe '' ridge refuse_real)|$(region_probe $P1 ridge refuse_real)"
@@ -8212,7 +8214,7 @@ git -C "$CYC/repo2" push -q origin HEAD:refs/heads/main
 git init -q --bare "$E2E/github.com/test-owner/cycle-repo3.git"
 cp -R "$CYC/repo" "$CYC/repo3"
 rm -rf "$CYC/repo3/.git"
-sed -i.bak 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$CYC/repo3/ops/lib.sh"
+sed -i.bak 's/^DEPLOY_ENVS="\(.*\)"$/DEPLOY_ENVS="\1 harbour"/' "$CYC/repo3/ops/lib.sh"
 rm -f "$CYC/repo3/ops/lib.sh.bak"
 git -C "$CYC/repo3" init -q
 git -C "$CYC/repo3" remote add origin "$E2E/github.com/test-owner/cycle-repo3.git"
