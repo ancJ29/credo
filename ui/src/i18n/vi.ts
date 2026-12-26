@@ -720,6 +720,9 @@ export const vi: Dictionary = {
     numberingPrefix: 'Tiền tố',
     numberingDigits: 'Số chữ số',
     numberingExample: 'Mã đầu tiên: {{code}}',
+    digitsBad: 'Số chữ số từ 1 đến 8.',
+    prefixBad: 'Tối đa 10 chữ, số, gạch nối.',
+    codeShort: 'Mã dài ít nhất 2 ký tự.',
     numberingInvalid:
       'Tiền tố tối đa 10 ký tự chữ, số hoặc gạch nối; tổng độ dài mã tối thiểu 2 ký tự.',
   },

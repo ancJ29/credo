@@ -719,6 +719,9 @@ export const en = {
     numberingPrefix: 'Prefix',
     numberingDigits: 'Number of digits',
     numberingExample: 'First code: {{code}}',
+    digitsBad: 'Number of digits is 1 to 8.',
+    prefixBad: 'Up to 10 letters, digits, hyphens.',
+    codeShort: 'A code is at least 2 characters.',
     numberingInvalid:
       'Prefix must be up to 10 alphanumeric characters or hyphens; total code length must be at least 2 characters.',
   },

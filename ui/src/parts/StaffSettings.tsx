@@ -382,13 +382,9 @@ export function StaffForm({
             {t('setup.unitHeld')}
           </FormMessage>
         )}
-        {(outcome === 'invalidFields' || outcome === 'invalidNumbering') && (
+        {outcome === 'invalidFields' && (
           <FormMessage reveal kind="error">
-            {t(
-              outcome === 'invalidFields'
-                ? (ownFaultOf(fields.own) ?? 'setup.ownInvalid')
-                : 'setup.numberingInvalid',
-            )}
+            {t(ownFaultOf(fields.own) ?? 'setup.ownInvalid')}
           </FormMessage>
         )}
         <Stack gap="lg" className={classes.sections}>
@@ -504,11 +500,12 @@ export function StaffForm({
             fold={{
               line: typed.success
                 ? t('setup.numberingExample', { code: nextCode(typed.data, []) })
-                : t('setup.numberingInvalid'),
+                : '',
               opens: outcome === 'invalidNumbering',
             }}
           >
             <NumberingFields
+              refused={outcome === 'invalidNumbering'}
               value={fields}
               onChange={({ prefix, digits }) => setFields({ ...fields, prefix, digits })}
               example={(numbering) =>

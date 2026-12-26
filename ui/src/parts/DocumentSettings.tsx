@@ -7,7 +7,6 @@ import {
 import { Stack } from '@mantine/core';
 import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormMessage } from '../components/molecules/FormMessage';
 import { NumberingFields, numberingTyped } from '../components/molecules/NumberingFields';
 import { PageHeader } from '../components/organisms/PageHeader';
 import { SaveMessage } from '../components/organisms/SaveMessage';
@@ -114,12 +113,8 @@ export function DocumentSettings({
                 }}
                 onReload={onReload}
               />
-              {outcome === 'invalidNumbering' && (
-                <FormMessage reveal kind="error">
-                  {t('setup.numberingInvalid')}
-                </FormMessage>
-              )}
               <NumberingFields
+                refused={outcome === 'invalidNumbering'}
                 value={typed}
                 onChange={setTyped}
                 error={
