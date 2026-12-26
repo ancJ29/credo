@@ -31,7 +31,7 @@ import { flowIconNode, ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { type useOutside } from './OrderOutside';
-import { IconSend } from '@tabler/icons-react';
+import { IconArrowBackUp, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
@@ -182,13 +182,12 @@ export function useReopenAct(
 ): { word: string; icon: ReactNode } | undefined {
   const { t } = useTranslation();
   const actOf = usePressActs(page);
-  const iconOf = usePressIcons(page);
   const presses = usePresses(page);
   if (doc === null || !presses.may({ press: 'reopen' }) || !mayReopen(doc.record)) return undefined;
   return {
     word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
-    // The reopen brings an order to `draft`, a stage's own status: `statusIcon` always has an icon for it (`STAGE_LOOKS`).
-    icon: flowIconNode(iconOf('order', 'reopen')!, ICON_SIZES.button),
+    // A way back wears the arrow back, never the draft's pencil: the pencil is "Sửa đơn".
+    icon: <IconArrowBackUp size={ICON_SIZES.button} />,
   };
 }
 
@@ -355,7 +354,7 @@ export function OrderStatusRow({
   if (part === 'cancel') {
     if (take === undefined) return null;
     return (
-      <Stack gap={8} align={phone ? 'stretch' : 'flex-start'}>
+      <Stack gap={8} mt="md" align={phone ? 'stretch' : 'flex-start'}>
         <ActionButton
           meaning="other"
           wide={phone}

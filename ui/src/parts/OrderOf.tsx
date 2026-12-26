@@ -184,21 +184,17 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         },
       ]
     : [];
-  // The acts after the copy, at every width: the move back and the correction.
-  const orderActs = [
-    ...copyAct,
-    ...back.acts,
-    ...(mayCorrect
-      ? [
-          {
-            label: t('orders.correct'),
-            icon: <IconPencil size={ICON_SIZES.button} />,
-            onClick: () => setAskedCorrect((was) => was + 1),
-          },
-        ]
-      : []),
-    ...reopenActs,
-  ];
+  // "Sửa đơn" leads the menu; then, at every width, the copy, the move back and the reopen.
+  const correctActs = mayCorrect
+    ? [
+        {
+          label: t('orders.correct'),
+          icon: <IconPencil size={ICON_SIZES.button} />,
+          onClick: () => setAskedCorrect((was) => was + 1),
+        },
+      ]
+    : [];
+  const orderActs = [...copyAct, ...back.acts, ...reopenActs];
   const edit: EditAct | undefined = drafting
     ? {
         editing,
@@ -221,12 +217,20 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               },
             ]
           : []),
+        ...correctActs,
         ...(urgent.act
-          ? [{ label: urgent.act.word, icon: urgent.act.icon, onClick: urgent.act.onPress }]
+          ? [
+              {
+                label: urgent.act.word,
+                icon: urgent.act.icon,
+                onClick: urgent.act.onPress,
+                disabled: urgent.act.disabled,
+              },
+            ]
           : []),
         ...orderActs,
       ]
-    : orderActs;
+    : [...correctActs, ...orderActs];
 
   // The page's own main act, besides the next move: the press to the driver's page, or the confirm and the send (a card, a dialog or a quick act).
   // A confirmed order's give is not one: the row's next step is filled, the give only at a step with none.

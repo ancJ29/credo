@@ -8,7 +8,14 @@ import { useMatches } from '../../useMatches';
 import { useIconSizes, useSizedIcon } from '../../iconSizes';
 
 // One act of the menu: its words and icon, what it does, and whether it is a danger.
-export type MenuAct = { label: string; icon?: ReactNode; onClick: () => void; danger?: boolean };
+export type MenuAct = {
+  label: string;
+  icon?: ReactNode;
+  onClick: () => void;
+  danger?: boolean;
+  /** An act that cannot run now: drawn, not pressed. */
+  disabled?: boolean | undefined;
+};
 
 /** See its gallery entry. */
 export function ActionMenu({
@@ -34,9 +41,10 @@ export function ActionMenu({
   const [own, setOwn] = useState(false);
   const plain = acts.filter(({ danger }) => !danger);
   const dangers = acts.filter(({ danger }) => danger);
-  const item = ({ label: words, icon, onClick, danger }: MenuAct) => (
+  const item = ({ label: words, icon, onClick, danger, disabled }: MenuAct) => (
     <Menu.Item
       key={words}
+      disabled={disabled}
       leftSection={sized(icon)}
       color={danger ? TONES.danger : undefined}
       onClick={onClick}
@@ -64,9 +72,11 @@ export function ActionMenu({
         {!bare && button}
         <BottomSheet opened={opened ?? own} onClose={close} title={label}>
           <Drawer.Body className={classes.body}>
-            {[...plain, ...dangers].map(({ label: words, icon, onClick, danger }) => (
+            {[...plain, ...dangers].map(({ label: words, icon, onClick, danger, disabled }) => (
               <UnstyledButton
                 key={words}
+                disabled={disabled}
+                opacity={disabled ? 0.5 : 1}
                 className={classes.act}
                 data-danger={danger || undefined}
                 w="100%"

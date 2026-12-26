@@ -1,5 +1,5 @@
 import { type CustomField, extraIsValid, type Language } from '@credo/shared';
-import { SimpleGrid, Stack, Text } from '@mantine/core';
+import { Box, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -158,7 +158,8 @@ function OwnRows({
       </ActionButton>
     </div>
   );
-  if (held.length === 0) return press || null;
+  // On a page that is folds the bare press keeps its room from the fold lines round it.
+  if (held.length === 0) return press && folded ? <Box py="sm">{press}</Box> : press || null;
   const rows = (
     <Stack gap="sm">
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
