@@ -12,3 +12,38 @@
   color: var(--credo-text);
   text-align: center;
 }
+
+/* The phone on its tinted disc, turning from sideways to upright and resting there. */
+.phone {
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: var(--credo-brand-tint);
+  color: var(--credo-on-brand-tint);
+}
+
+.phone svg {
+  width: 56px;
+  height: 56px;
+  animation: turn-upright 2.4s ease-in-out infinite;
+}
+
+@keyframes turn-upright {
+  0%,
+  20% {
+    transform: rotate(-90deg);
+  }
+
+  50%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone svg {
+    animation: none;
+  }
+}
