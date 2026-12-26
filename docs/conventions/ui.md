@@ -337,7 +337,7 @@ for whoever may open them; one over the other only where the width cannot hold b
 driver, the order's note and the money to collect. **The memo is the delivery's own, never the order's note:** it has its pencil,
 or with none the worded add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where
 there is none; the order's note stands under it as "Ghi chú đơn hàng", only where there is one. The quick view says both, and the
-driver's page says the memo right under the customer's card and the order's note after the goods; it is always drawn, and a note its driver delivered opens on its proof. **The destination is for everybody
+driver's page says the memo right under the customer's card and the order's note after the goods. "Thông tin" is always drawn; a note its driver delivered opens on its proof. **The destination is for everybody
 who reads a note:** the card says the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a
 phone alone) and "Bản đồ" (every width), the map being the customer's saved link, else a search for the address. The quick view
 says the address with the way to the map under it. The driver's own page is section 4.10's: it keeps its day on top and both
