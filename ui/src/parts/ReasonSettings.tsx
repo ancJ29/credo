@@ -7,12 +7,13 @@ import {
 } from '@credo/shared';
 import { Group, Stack, TextInput } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
-import { type SubmitEvent, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { IconAction } from '../components/atoms/IconAction';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
+import { useSavePart } from './OneSaveBar';
 import { ICON_SIZES } from '../design-system/tokens';
 import { Loaded } from '../frame/Loaded';
 import { useLoad } from '../page';
@@ -34,7 +35,7 @@ type FormProps = {
   saved: TenantConfig[Kind];
   saving: boolean;
   outcome: RecordOutcome;
-  onSave: (reasons: string[]) => void;
+  onSave: (reasons: string[]) => Promise<void>;
   onReload: () => void;
 };
 
@@ -56,10 +57,20 @@ function ReasonsForm({ kind, saved, saving, outcome, onSave, onReload }: FormPro
       .map(({ key }) => key),
   );
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (again.size === 0) onSave(list);
-  };
+  /** Set once a list that says a reason twice was pressed: nothing is sent, and the section opens on the box. */
+  const [refused, setRefused] = useState(false);
+  const submit = useSavePart({
+    changed,
+    busy: saving,
+    save: () => {
+      setRefused(again.size > 0);
+      return again.size === 0 ? onSave(list) : undefined;
+    },
+    undo: () => {
+      setRows(first);
+      setRefused(false);
+    },
+  });
 
   return (
     <form onSubmit={submit} noValidate>
@@ -67,7 +78,10 @@ function ReasonsForm({ kind, saved, saving, outcome, onSave, onReload }: FormPro
         title={t(`reasons.${kind}`)}
         split
         // A save draws the form anew (its version): what it came to is inside, so the fold opens on it.
-        fold={{ line: list.join(', ') || t('orders.reasonOther'), opens: outcome !== null }}
+        fold={{
+          line: list.join(', ') || t('orders.reasonOther'),
+          opens: outcome !== null || refused,
+        }}
       >
         <Stack gap="sm">
           <SaveMessage
@@ -114,13 +128,6 @@ function ReasonsForm({ kind, saved, saving, outcome, onSave, onReload }: FormPro
                 }
               >
                 {t('reasons.add')}
-              </ActionButton>
-            </div>
-          )}
-          {changed && (
-            <div>
-              <ActionButton meaning="main" submit busy={saving}>
-                {t('reasons.save')}
               </ActionButton>
             </div>
           )}
@@ -177,7 +184,7 @@ export function ReasonSettings({
           saved={doc.config[kind]}
           saving={write.busy}
           outcome={outcome}
-          onSave={(reasons) => void send(reasons)}
+          onSave={send}
           onReload={() => {
             write.clear();
             setSaved(false);

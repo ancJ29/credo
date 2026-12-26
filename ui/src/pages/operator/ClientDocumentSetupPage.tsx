@@ -16,6 +16,7 @@ import { Loaded } from '../../frame/Loaded';
 import { type ClientFormProps, type OperatorPageProps, useLoad } from '../../page';
 import { ClientPage } from '../../parts/ClientPage';
 import { DriversForm } from '../../parts/DeliveryDrivers';
+import { OneSaveBar } from '../../parts/OneSaveBar';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
@@ -67,7 +68,7 @@ function ClientDrivers({
           setup={doc.setup}
           saving={write.busy}
           outcome={outcome}
-          onSave={(setup) => void save(setup, doc.version)}
+          onSave={(setup) => save(setup, doc.version)}
           onReload={() => {
             write.clear();
             setSaved(false);
@@ -138,33 +139,35 @@ function ClientDocumentSetupForm({
               : save.outcome.kind
       }
       taken={taken}
-      onSave={(setup) => void send(setup)}
+      onSave={send}
       onRefused={setSaid}
       onReload={() => void reload()}
     />
   );
   // The reasons are saved with the company's settings and the drivers' departments with the staff setup, records of their own: a form each under the codes'.
   return (
-    <Stack gap="lg" className={classes.sections}>
-      {form}
-      <OwnFieldsSettings
-        tick={kind === 'orders' ? 'onNote' : 'none'}
-        readKey={[`client-${kind}-fields`, client.code]}
-        read={() => SETUP_CALLS[kind].getFor(api, client.code)}
-        save={(setup, version) => SETUP_CALLS[kind].saveFor(api, client.code, setup, version)}
-        onSignedOut={onSignedOut}
-      />
-      <ReasonSettings
-        kind={kind === 'deliveries' ? 'failReasons' : 'cancelReasons'}
-        readKey={['client-reasons', client.code]}
-        read={() => api.getClientSettings(client.code)}
-        save={clientCalls(api, client.code).save}
-        onSignedOut={onSignedOut}
-      />
-      {kind === 'deliveries' && (
-        <ClientDrivers api={api} code={client.code} onSignedOut={onSignedOut} />
-      )}
-    </Stack>
+    <OneSaveBar>
+      <Stack gap="lg" className={classes.sections}>
+        {form}
+        <OwnFieldsSettings
+          tick={kind === 'orders' ? 'onNote' : 'none'}
+          readKey={[`client-${kind}-fields`, client.code]}
+          read={() => SETUP_CALLS[kind].getFor(api, client.code)}
+          save={(setup, version) => SETUP_CALLS[kind].saveFor(api, client.code, setup, version)}
+          onSignedOut={onSignedOut}
+        />
+        <ReasonSettings
+          kind={kind === 'deliveries' ? 'failReasons' : 'cancelReasons'}
+          readKey={['client-reasons', client.code]}
+          read={() => api.getClientSettings(client.code)}
+          save={clientCalls(api, client.code).save}
+          onSignedOut={onSignedOut}
+        />
+        {kind === 'deliveries' && (
+          <ClientDrivers api={api} code={client.code} onSignedOut={onSignedOut} />
+        )}
+      </Stack>
+    </OneSaveBar>
   );
 }
 

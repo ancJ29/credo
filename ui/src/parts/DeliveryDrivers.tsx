@@ -7,11 +7,10 @@ import {
   type Employee,
 } from '@credo/shared';
 import { Anchor, Stack, Text } from '@mantine/core';
-import { type SubmitEvent, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { TickList } from '../components/atoms/TickList';
-import { ActionButton } from '../components/atoms/ActionButton';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { SaveMessage } from '../components/organisms/SaveMessage';
 import { TYPE } from '../design-system/tokens';
@@ -20,6 +19,7 @@ import { type PageProps, useLoad } from '../page';
 import { useStaff } from '../sees';
 import { settingsAddress } from '../settingsGroups';
 import { useSave } from '../useSave';
+import { useSavePart } from './OneSaveBar';
 
 /** The right that makes a person one the office may name as a delivery's driver. */
 const RIGHT = 'deliveries.canDeliver';
@@ -74,7 +74,7 @@ type FormProps = {
   people?: readonly Employee[] | undefined;
   saving: boolean;
   outcome: Outcome;
-  onSave: (setup: SaveStaffSetupRequest['setup']) => void;
+  onSave: (setup: SaveStaffSetupRequest['setup']) => Promise<void>;
   onReload: () => void;
 };
 
@@ -112,10 +112,12 @@ export function DriversForm({ setup, people, saving, outcome, onSave, onReload }
       }).length
     : 0;
 
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    onSave(withTicks(setup, ticks));
-  };
+  const submit = useSavePart({
+    changed,
+    busy: saving,
+    save: () => onSave(withTicks(setup, ticks)),
+    undo: () => setTicks(first),
+  });
 
   return (
     <form onSubmit={submit} noValidate>
@@ -170,13 +172,6 @@ export function DriversForm({ setup, people, saving, outcome, onSave, onReload }
                 : t('drivers.names', { names: drivers.map(({ name }) => name).join(', ') })}
             </Text>
           )}
-          {changed && (
-            <div>
-              <ActionButton meaning="main" submit busy={saving}>
-                {t('drivers.save')}
-              </ActionButton>
-            </div>
-          )}
         </Stack>
       </SettingsSection>
     </form>
@@ -228,7 +223,7 @@ export function DeliveryDrivers(page: PageProps) {
           people={staff.people.map(({ employee }) => employee)}
           saving={write.busy}
           outcome={outcome}
-          onSave={(setup) => void save(setup, doc.version)}
+          onSave={(setup) => save(setup, doc.version)}
           onReload={() => {
             write.clear();
             setSaved(false);
