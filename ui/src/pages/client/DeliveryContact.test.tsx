@@ -95,7 +95,7 @@ describe('a phone and an address added from the delivery', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await press('go');
     expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
-    expect(screen.queryByText(words.crash.text)).toBeNull();
+    expect(screen.queryByText(words.crash.title)).toBeNull();
   });
 
   it('both missing: one act, two empty boxes and no other, saved to the customer alone, then the number is read with its call and the act reads Sửa', async () => {

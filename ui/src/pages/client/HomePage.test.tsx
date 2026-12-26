@@ -457,10 +457,12 @@ describe('the driver’s home', () => {
       picture,
     );
     await userEvent.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
-    expect(await screen.findByText(words.myDeliveries.done)).toBeTruthy();
+    expect(
+      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+    ).toBeTruthy();
     await userEvent.click(screen.getAllByRole('link', { name: words.nav.home })[0]);
-    expect(await screen.findByText(words.home.allDone)).toBeTruthy();
-    expect(screen.queryByText(words.crash.text)).toBeNull();
+    expect(await screen.findByText(words.home.noneWaiting)).toBeTruthy();
+    expect(screen.queryByText(words.crash.title)).toBeNull();
   });
 
   it('home-pages#13: nothing today says so and offers the driver’s page', async () => {
