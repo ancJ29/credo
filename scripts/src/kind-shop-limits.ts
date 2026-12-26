@@ -80,12 +80,21 @@ const ORDER_FIELDS = [
 ];
 const NOTE_FIELDS = [ownField('crates', 'Số thùng', 'Crates')];
 
+/** Records a run of a command may change, one for each act it does: confirmed orders nobody was given, two widths of
+ * three acts each, and waiting notes of the driver's, three acts of one width. */
+export const SPARE_ORDERS = 6;
+export const SPARE_NOTES = 3;
+
 /**
- * Writes the records at the app's limits into a company just filled, through the app's own routes, by its root and, for a
+ * Writes the records at the app's limits, and the spare ones, into a company just filled, through the app's own routes, by its root and, for a
  * delivery, by the first of its people who drives: the longest customer name and address, an order of as many lines as a
  * form takes (products are added where the company holds fewer) with the longest note, delivered with the most photos,
  * and a second one not delivered and then cancelled, each with the longest reason. Every step and the driver are read
  * from the company's own settings; where nobody drives, the orders stand with no delivery note.
+ *
+ * Beside them: a draft; an order sent with a carrier and not delivered; a waiting note of a customer with no phone and
+ * no address, to an address given at the send (the office is offered to keep it); and the spare ones (`SPARE_ORDERS`, `SPARE_NOTES`), which the lists
+ * returned do not name, so that a command may change them.
  */
 export async function makeLimits({
   storage,
@@ -175,44 +184,57 @@ export async function makeLimits({
       { root: false, permissions: {}, employeeId: '' },
     );
 
-    /** An order of every line, written, confirmed and moved through the company's own steps, then given to the driver. */
-    const given = async () => {
-      const today = vietnamDay(Date.now());
+    const today = vietnamDay(Date.now());
+    /** An order written; `body` is its customer, lines and what else it says. */
+    const written = async (body: object) => {
       let saved = await call<SavedOrder>('POST', ROUTES.orders, root, {
         id: newFiledId('orders', today, newId()),
-        customerId: customer.id,
-        lines: lines.map((productId) => ({ productId, quantity: 1 })),
-        extra: {
-          orderChannel: 'Zalo',
-          receiverPhone: '0912 345 678',
-          otherAddress: filledTo(WORDS.address, ADDRESS_MAX),
-        },
-        note: filledTo(WORDS.note, NOTE_MAX),
+        ...body,
       });
       const id = saved.record.id;
-      const press = async (url: string, body: object = {}) => {
-        saved = await call<SavedOrder>('POST', url, root, { version: saved.v, ...body });
+      const press = async (url: string, more: object = {}) => {
+        saved = await call<SavedOrder>('POST', url, root, { version: saved.v, ...more });
       };
-      await press(orderRoutes.confirm(id));
-      for (const status of orderSteps) await press(orderRoutes.status(id), { status });
+      return { id, press, saved: () => saved };
+    };
+    /** An order written, confirmed and moved through the company's own steps. */
+    const confirmed = async (body: object) => {
+      const order = await written(body);
+      await order.press(orderRoutes.confirm(order.id));
+      for (const status of orderSteps) await order.press(orderRoutes.status(order.id), { status });
+      return order;
+    };
+    /** A confirmed order given to the driver, where somebody drives. */
+    const given = async (body: object, send: object = {}) => {
+      const order = await confirmed(body);
       if (driver) {
-        await press(orderRoutes.send(id), {
+        await order.press(orderRoutes.send(order.id), {
           id: newFiledId('deliveries', today, newId()),
           driverId: driver.id,
           day: today,
-          driverNote: filledTo(WORDS.note, NOTE_MAX),
-          extra: { crates: '12' },
+          ...send,
         });
       }
-      return {
-        id,
-        v: saved.v,
-        note: saved.request && { id: saved.request.record.id, v: saved.request.v },
-      };
+      const { v, request } = order.saved();
+      return { id: order.id, v, note: request && { id: request.record.id, v: request.v } };
     };
 
-    const delivered = await given();
-    const stopped = await given();
+    const full = {
+      customerId: customer.id,
+      lines: lines.map((productId) => ({ productId, quantity: 1 })),
+      extra: {
+        orderChannel: 'Zalo',
+        receiverPhone: '0912 345 678',
+        otherAddress: filledTo(WORDS.address, ADDRESS_MAX),
+      },
+      note: filledTo(WORDS.note, NOTE_MAX),
+    };
+    const atLimits = {
+      driverNote: filledTo(WORDS.note, NOTE_MAX),
+      extra: { crates: '12' },
+    };
+    const delivered = await given(full, atLimits);
+    const stopped = await given(full, atLimits);
     let version = stopped.v;
     if (driving && delivered.note && stopped.note) {
       const { note } = delivered;
@@ -246,10 +268,38 @@ export async function makeLimits({
       version,
       reason: filledTo(WORDS.cancelled, CANCEL_REASON_MAX),
     });
+
+    const short = {
+      customerId: customer.id,
+      lines: [{ productId: lines[0], quantity: 1 }],
+      extra: {},
+    };
+    await written(short);
+
+    const sent = await confirmed(short);
+    await sent.press(orderRoutes.outside(sent.id), {
+      outside: { how: 'carrier', carrier: 'Chành xe Phương Đông', code: 'PD-0012345' },
+    });
+
+    // no phone and no address of the customer's own: the office is offered to keep the place for them
+    const { record: bare } = await call<SavedCustomer>('POST', ROUTES.customers, root, {
+      name: 'Khách chưa có số điện thoại',
+      extra: {},
+    });
+    const noContact = await given(
+      { ...short, customerId: bare.id },
+      { place: { address: 'Kho tạm sau chợ đầu mối, cổng số 3' } },
+    );
+
+    for (let at = 0; at < SPARE_ORDERS; at += 1) await confirmed(short);
+    if (driver) for (let at = 0; at < SPARE_NOTES; at += 1) await given(short);
+
     return {
       customer: customer.id,
-      orders: [delivered.id, stopped.id],
-      deliveries: [delivered.note, stopped.note].flatMap((note) => (note ? [note.id] : [])),
+      orders: [delivered.id, stopped.id, sent.id, noContact.id],
+      deliveries: [delivered.note, stopped.note, noContact.note].flatMap((note) =>
+        note ? [note.id] : [],
+      ),
     };
   } finally {
     await app.close();

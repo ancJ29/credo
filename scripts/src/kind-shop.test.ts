@@ -22,7 +22,7 @@ import {
 } from '@credo/shared';
 import { DEMO_KINDS, type DemoKind, demoKindOf } from '@credo/shared/demo-kinds';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { filledTo } from './kind-shop-limits';
+import { filledTo, SPARE_NOTES, SPARE_ORDERS } from './kind-shop-limits';
 import { makeKindShop, type ShopStack } from './kind-shop';
 import { createPhotoStore, newPhotoKey } from './running/photo-store';
 
@@ -94,6 +94,11 @@ async function withKind<T>(kind: DemoKind, run: () => Promise<T>) {
 type Records<T> = { records: { record: T }[] };
 type Held = {
   id: string;
+  status?: string;
+  request?: unknown;
+  outside?: { how: string };
+  order?: { id: string };
+  customer: { id: string; extra: Record<string, unknown> };
   name: string;
   state: string;
   note?: string;
@@ -164,6 +169,37 @@ describe('the shop of a kind, for a command of the stack', () => {
     const { photos } = await read.of<{ photos: unknown[] }>(deliveryRoutes.photo(done.id));
     expect(photos).toHaveLength(PROOF_MAX);
 
+    // an order sent with a carrier and not delivered, and a waiting note of a customer with nothing to reach them by
+    const [, , sent, noContact] = shop.limits.orders.map((id) => orders.find((o) => o.id === id)!);
+    expect(sent).toMatchObject({ state: 'confirmed', outside: { how: 'carrier' } });
+    const bare = notes.find((n) => n.id === shop.limits.deliveries[2])!;
+    expect(bare.state).toBe('waiting');
+    expect(bare.order?.id ?? noContact.id).toBe(noContact.id);
+    expect(bare.customer.extra['phone']).toBeUndefined();
+    expect(bare.customer.extra['address']).toBeDefined();
+
+    // what a command may change stands outside the lists named: a draft, orders nobody was given, the driver's notes
+    const named = new Set([...shop.limits.orders, ...shop.limits.deliveries]);
+    const drafts = orders.filter(
+      (o) => o.state === 'draft' && o.customer.id === shop.limits.customer,
+    );
+    expect(drafts).toHaveLength(1);
+    expect(
+      orders.filter(
+        (o) =>
+          o.state === 'confirmed' &&
+          !o.request &&
+          !o.outside &&
+          o.customer.id === shop.limits.customer &&
+          !named.has(o.id),
+      ),
+    ).toHaveLength(SPARE_ORDERS);
+    expect(
+      notes.filter(
+        (n) => n.state === 'waiting' && n.customer.id === shop.limits.customer && !named.has(n.id),
+      ),
+    ).toHaveLength(SPARE_NOTES);
+
     // the empty one holds the kind's settings, no record, and its first setup open
     const empty = await asRoot(shop.empty.code, shop.empty.rootPassword);
     const staff = await empty<StaffCopyData>(copyRoute('staff'));
@@ -202,7 +238,7 @@ describe('the shop of a kind, for a command of the stack', () => {
 
     expect(shop.people.filter((one) => one.drives)).toEqual([]);
     expect(shop.people.filter((one) => one.department === null)).toHaveLength(1);
-    expect(shop.limits.orders).toHaveLength(2);
+    expect(shop.limits.orders).toHaveLength(4);
     expect(shop.limits.deliveries).toEqual([]);
     const read = await asRoot(shop.code, shop.rootPassword);
     expect((await read<Records<Held>>(copyRoute('products'))).records).toHaveLength(LINES_MAX);
