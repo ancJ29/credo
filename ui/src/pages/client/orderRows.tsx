@@ -1,5 +1,4 @@
 import {
-  addDays,
   isWalkIn,
   type Language,
   orderDayOf,
@@ -13,7 +12,7 @@ import { Tag } from '../../components/atoms/Tag';
 import { RecordCode } from '../../components/atoms/RecordCode';
 import type { OrderGroup } from '../../parts/OrderPhoneList';
 import { ORDER_ROWS } from '../../design-system/tokens';
-import { shownDay } from '../../day';
+import { namedDay, shownDay } from '../../day';
 import type { useMoney } from '../../number';
 import { heldDays } from '../../deliveryMarks';
 import { StatusMarked } from '../../parts/StatusMarked';
@@ -97,12 +96,7 @@ export function orderRows({
   for (const order of restFound) dayCounts.set(order.day, (dayCounts.get(order.day) ?? 0) + 1);
   /** A day's head: "Hôm nay · 19/12/2026 · 11 đơn", yesterday's "Hôm qua", any other the date alone, then the count. */
   const dayHead = (day: string) => {
-    const named =
-      day === today
-        ? `${t('orders.dayToday')} · ${shownDay(day, language)}`
-        : day === addDays(today, -1)
-          ? `${t('orders.dayYesterday')} · ${shownDay(day, language)}`
-          : shownDay(day, language);
+    const named = namedDay(t, day, today, language);
     return t('orders.dayHead', { day: named, count: dayCounts.get(day)! });
   };
   /** A phone row's payment words, under its total: only on an order delivered and not fully paid (the one that asks for an act). */
