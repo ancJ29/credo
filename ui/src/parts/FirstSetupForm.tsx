@@ -289,7 +289,12 @@ export function FirstSetupForm({
 
   const codeLine = (
     <Group justify="space-between" wrap="nowrap">
-      <Text>{t('firstSetup.codeLine', { code: read.line ?? owner.code })}</Text>
+      {/* The wide card's title says whose code it is, so the code stands alone. */}
+      <Text>
+        {wide
+          ? (read.line ?? owner.code)
+          : t('firstSetup.codeLine', { code: read.line ?? owner.code })}
+      </Text>
       {!open && (
         <ActionButton
           meaning="quiet"

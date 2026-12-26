@@ -910,7 +910,7 @@ export const en = {
     codeLine: 'Staff code: {{code}}',
     change: 'Change',
     letters: 'First letters',
-    exampleYou: 'You: {{code}}',
+    exampleYou: 'Your code: {{code}}',
     exampleStaff: 'Staff: {{first}} to {{last}}',
     nameEmpty: 'Enter the department’s name.',
     over: 'At most 100 people at once. Import the rest from Excel, on a computer.',

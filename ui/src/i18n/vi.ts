@@ -910,7 +910,7 @@ export const vi: Dictionary = {
     codeLine: 'Mã nhân viên: {{code}}',
     change: 'Đổi',
     letters: 'Chữ đầu',
-    exampleYou: 'Bạn: {{code}}',
+    exampleYou: 'Mã của bạn: {{code}}',
     exampleStaff: 'Nhân viên: {{first}} đến {{last}}',
     nameEmpty: 'Nhập tên phòng ban.',
     over: 'Tối đa 100 người một lần. Còn lại nhập từ Excel trên máy tính.',
