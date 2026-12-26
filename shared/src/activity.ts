@@ -49,6 +49,7 @@ export const ACTIONS = {
   'order.paymentCancel': 'payment cancelled',
   'order.outside': 'order handed over outside the company',
   'order.outside-done': 'order sent outside marked delivered',
+  'order.carrier': 'order’s carrier or tracking code changed',
   'order.delivered': 'delivery note marked delivered by the office',
   'delivery.deliver': 'delivery done',
   'delivery.cancel': 'delivery cancelled',
@@ -67,6 +68,7 @@ export const ACTIONS = {
   'employee.password': 'password changed',
   'employee.code': 'code changed',
   'employee.photo': 'photo changed',
+  'employee.photoRemove': 'photo removed',
   'employee.email': 'email changed',
   'employee.qr': 'QR sign-in issued',
   'employee.invite': 'invitation issued',
@@ -296,6 +298,19 @@ export async function readEntriesByTarget(
   return parsed.data.activities;
 }
 
+const failedSchema = z.looseObject({ failed: z.literal(true) });
+
+/** Whether a delivery's cancel was its driver's report that they could not make it, as the record after it holds. */
+export const reportedFailed = (after: unknown) => failedSchema.safeParse(after).success;
+
+const standsSchema = z.looseObject({ state: z.string() });
+
+/** Whether an order's cancel took only its rest, as the record after it holds: an order not cancelled by it stands. */
+export const cancelledRest = (after: unknown) => {
+  const stands = standsSchema.safeParse(after);
+  return stands.success && stands.data.state !== 'cancelled';
+};
+
 /** What every memo carries: who made the change, as shown then, and the record before and after. */
 const printedMemoSchema = z.looseObject({
   by: z.string(),
@@ -373,6 +388,7 @@ export const PERSON_ACTIONS = [
   'employee.password',
   'employee.code',
   'employee.photo',
+  'employee.photoRemove',
   'employee.email',
   'employee.qr',
   'employee.invite',
@@ -479,6 +495,7 @@ function shown(
   const { fields } = staffConfig(setup);
   switch (action) {
     case 'employee.photo':
+    case 'employee.photoRemove':
       return fields.avatar;
     case 'employee.email':
       return fields.email;
@@ -570,6 +587,7 @@ export const OWN_ACTIONS = [
   'order.paymentCancel',
   'order.outside',
   'order.outside-done',
+  'order.carrier',
   'order.delivered',
   'delivery.deliver',
   'delivery.cancel',
@@ -630,6 +648,9 @@ export const ownLineSchema = z.strictObject({
   target: z.string().optional(),
   changed: z.array(changedSchema).optional(),
   ref: refSchema.optional(),
+  /** As an order's history line says them (`orderActSchema`): a driver's report, and a cancel of the rest alone. */
+  failed: z.literal(true).optional(),
+  rest: z.literal(true).optional(),
 });
 export type OwnLine = z.infer<typeof ownLineSchema>;
 
@@ -714,7 +735,17 @@ export function ownLineOf(
   // The close wrote a cancel for each delivery so that the order's history can say it; the person's own page
   // has the close's line, which says the same once.
   if (memo.data.byClose === true) return null;
-  const line: OwnLine = { id: entry.id, action: action.data, at: entry.createdAt };
+  const line: OwnLine = {
+    id: entry.id,
+    action: action.data,
+    at: entry.createdAt,
+    ...(action.data === 'delivery.cancel' && reportedFailed(memo.data.after)
+      ? { failed: true as const }
+      : {}),
+    ...(action.data === 'order.cancel' && cancelledRest(memo.data.after)
+      ? { rest: true as const }
+      : {}),
+  };
   if (!action.data.startsWith('employee.')) {
     const ref = refOf(entry, memo.data);
     return ref !== null && viewer.opens?.(ref.kind) ? { ...line, ref } : line;

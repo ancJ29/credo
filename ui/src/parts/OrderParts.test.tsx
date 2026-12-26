@@ -8,6 +8,8 @@ import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import {
   CancelAsk,
+  deliveryReasons,
+  orderReasons,
   linesLine,
   LinesTable,
   noRequestOf,
@@ -152,5 +154,22 @@ describe('the lines’ total', () => {
 
     table(0, 'Nothing');
     expect(screen.getAllByText('Nothing').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the reasons offered', () => {
+  const en = createI18n('en').t;
+  const vi_ = createI18n('vi').t;
+
+  it('reads a saved line that is credo’s own in the reader’s language, and another as typed', () => {
+    const saved = [...deliveryReasons(vi_), 'Kho đóng cửa'];
+    expect(deliveryReasons(en, saved)).toEqual([...deliveryReasons(en), 'Kho đóng cửa']);
+    expect(orderReasons(vi_, orderReasons(en))).toEqual(orderReasons(vi_));
+  });
+
+  it('offers one line of two that read the same, and nothing of an empty list', () => {
+    const [first] = deliveryReasons(en);
+    expect(deliveryReasons(en, [first, deliveryReasons(vi_)[0]])).toEqual([first]);
+    expect(orderReasons(en, [])).toEqual([]);
   });
 });

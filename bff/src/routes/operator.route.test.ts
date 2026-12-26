@@ -582,7 +582,7 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       ├── /restore (POST)',
         '│       ├── /password (PUT)',
         '│       ├── /passkeys (GET, HEAD, DELETE)',
-        '│       ├── /photo (GET, HEAD, PUT)',
+        '│       ├── /photo (GET, HEAD, PUT, DELETE)',
         '│       ├── /delete (POST)',
         '│       ├── /email (PUT)',
         '│       ├── /qr (POST)',

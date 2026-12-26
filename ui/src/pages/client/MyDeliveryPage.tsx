@@ -10,6 +10,7 @@ import {
   PROOF_MAX,
   type SavedDelivery,
   toCollectOf,
+  type DeliveryRequest,
 } from '@credo/shared';
 import { Group, Stack } from '@mantine/core';
 import {
@@ -30,7 +31,7 @@ import { Text } from '@mantine/core';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { dayOf, minuteOf, shortDay } from '../../day';
+import { dayOf, minuteOf, shortDay, timeOn, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
@@ -178,6 +179,11 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           ? t('myDeliveries.forYesterday', { date })
           : t('myDeliveries.forOtherDay', { date });
   };
+  // A cancelled note's day is no day still to come: it says whose day the note was.
+  const dayOfCancelled = (note: DeliveryRequest) =>
+    note.state === 'cancelled'
+      ? t('orders.noteOfDay', { day: shownDay(note.day, language) })
+      : undefined;
   // The list as the driver left it, every way back to it.
   const list = myDeliveriesBack(page.lists);
   const back = (
@@ -232,7 +238,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           title={t('orders.requestTitle', { number: request.number })}
           back={{ href: list, children: t('myDeliveries.back') }}
           card={{
-            words: t('orders.forDay', { day: dayWords(request.day) }),
+            words: dayOfCancelled(request) ?? t('orders.forDay', { day: dayWords(request.day) }),
             parent: t('nav.myDeliveries'),
           }}
           head={
@@ -240,7 +246,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               <NoteHead
                 request={request}
                 today={today}
-                dayWords={dayWords(request.day)}
+                dayWords={dayOfCancelled(request) ?? dayWords(request.day)}
                 badge={
                   <StatusBadge
                     status={request.state}
@@ -261,17 +267,12 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {pulling}
             {fix.dialog}
             <CopyFailed failed={copy.checkFailed} />
-            {request.state === 'cancelled' && (
+            {request.state === 'cancelled' && request.cancelReason !== undefined && (
               <StatusBox
                 state="cancelled"
                 colour={words.colourOf('request', request)}
                 icon={words.iconOf('request', request)}
-                title={
-                  // the badge above has said the status: the box says why, or the status again where nobody said
-                  request.cancelReason === undefined
-                    ? (words.of('request', request) ?? t('orders.state.cancelled'))
-                    : t('orders.cancelledWhy', { reason: request.cancelReason })
-                }
+                title={t('orders.cancelledWhy', { reason: request.cancelReason })}
                 role="alert"
               />
             )}
@@ -289,7 +290,9 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                           time: minuteOf(request.deliveredAt, language),
                           day: dayOf(request.deliveredAt, language),
                         })
-                      : t('myDeliveries.doneAt', { time: minuteOf(request.deliveredAt, language) })
+                      : t('myDeliveries.doneAt', {
+                          time: timeOn(request.deliveredAt, request.day, language),
+                        })
                 }
               />
             )}
@@ -391,7 +394,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 <Text>{request.driverNote}</Text>
               </Stack>
             )}
-            {request.total !== undefined && (
+            {request.total !== undefined && request.state !== 'cancelled' && (
               <AmountBox
                 label={t('myDeliveries.collectLabel')}
                 amount={collectWords(toCollectOf(request))!}

@@ -1,5 +1,5 @@
 import { avatarLetters, type Employee, notNamed, type PhotoReply } from '@credo/shared';
-import { FileButton, Stack } from '@mantine/core';
+import { FileButton, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -33,6 +33,9 @@ export function PhotoDialog({
   const [picked, setPicked] = useState<string | null>(null);
   /** The file chosen cannot be made a photo. */
   const [unusable, setUnusable] = useState(false);
+  /** The removal is being asked, and whether the last act sent was the removal. */
+  const [asking, setAsking] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const { busy, outcome, run, clear } = useSave<PhotoReply>(page);
 
   async function choose(file: File | null) {
@@ -46,8 +49,23 @@ export function PhotoDialog({
     }
   }
 
+  async function remove() {
+    setRemoving(true);
+    const done = await run(
+      () => page.api.removePhoto(person.id, held.version),
+      (newer) => {
+        if (newer) onHeld(newer);
+        setAsking(false);
+      },
+    );
+    if (!done) return;
+    onHeld(done.reply);
+    onClose();
+  }
+
   async function save() {
     setUnusable(false);
+    setRemoving(false);
     const done = await run(
       () => page.api.savePhoto(person.id, { photo: picked!, version: held.version }),
       (newer) => {
@@ -72,18 +90,34 @@ export function PhotoDialog({
         unusable
           ? t('person.photoUnusable')
           : outcome
-            ? t(outcome.kind === 'conflict' ? 'person.photoConflict' : 'person.photoFailed')
+            ? t(
+                outcome.kind === 'conflict'
+                  ? removing
+                    ? 'person.photoRemoveConflict'
+                    : 'person.photoConflict'
+                  : removing
+                    ? 'person.photoRemoveFailed'
+                    : 'person.photoFailed',
+              )
             : undefined
       }
-      acts={{
-        main: {
-          label: t('person.photoSave'),
-          onClick: () => void save(),
-          busy,
-          disabled: picked === null,
-        },
-        others: [{ label: t('parts.cancel'), onClick: onClose }],
-      }}
+      acts={
+        asking
+          ? {
+              main: { label: t('person.photoRemove'), onClick: () => void remove(), busy },
+              others: [{ label: t('parts.cancel'), onClick: () => setAsking(false) }],
+              danger: true,
+            }
+          : {
+              main: {
+                label: t('person.photoSave'),
+                onClick: () => void save(),
+                busy,
+                disabled: picked === null,
+              },
+              others: [{ label: t('parts.cancel'), onClick: onClose }],
+            }
+      }
     >
       <Stack align="flex-start">
         <PhotoPreview
@@ -94,13 +128,31 @@ export function PhotoDialog({
           nameless={notNamed(person)}
           chosen={picked !== null}
         />
-        <FileButton accept="image/*" onChange={(file) => void choose(file)}>
-          {(props) => (
-            <ActionButton meaning="other" onClick={props.onClick}>
-              {t('person.photoChoose')}
-            </ActionButton>
-          )}
-        </FileButton>
+        {asking ? (
+          <Text>{t('person.photoRemoveAsk')}</Text>
+        ) : (
+          <>
+            <FileButton accept="image/*" onChange={(file) => void choose(file)}>
+              {(props) => (
+                <ActionButton meaning="other" onClick={props.onClick}>
+                  {t('person.photoChoose')}
+                </ActionButton>
+              )}
+            </FileButton>
+            {held.photo !== null && picked === null && (
+              <ActionButton
+                meaning="quiet"
+                onClick={() => {
+                  clear();
+                  setUnusable(false);
+                  setAsking(true);
+                }}
+              >
+                {t('person.photoRemove')}
+              </ActionButton>
+            )}
+          </>
+        )}
       </Stack>
     </Dialog>
   );

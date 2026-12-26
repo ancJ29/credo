@@ -1,3 +1,4 @@
+import { NAME_MAX } from '@credo/shared';
 import { Stack, TextInput } from '@mantine/core';
 import { IconPhone } from '@tabler/icons-react';
 import { type SubmitEvent } from 'react';
@@ -70,6 +71,7 @@ export function SignUpForm({
         )}
         <TextInput
           label={t('signUp.name')}
+          maxLength={NAME_MAX}
           value={values.name}
           onChange={typed('name')}
           error={onName && problem ? t(PROBLEM_WORDS[problem]) : undefined}
@@ -77,6 +79,7 @@ export function SignUpForm({
         />
         <TextInput
           label={t('signUp.contactName')}
+          maxLength={NAME_MAX}
           autoComplete="name"
           value={values.contactName}
           onChange={typed('contactName')}

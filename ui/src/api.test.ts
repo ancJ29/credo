@@ -2338,6 +2338,34 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe(`/api/employees/${id}/photo`);
       expect(calls[2]?.init).toMatchObject({ method: 'PUT' });
     });
+
+    it('takes a photo away over the version read, a moved version being a conflict', async () => {
+      const photo = 'data:image/png;base64,AAAA';
+      const { calls, api } = fake(
+        json({ photo: null, version: '' }),
+        json({ current: { photo, version: 'p3' } }, 409),
+        json({}, 409),
+        new Response('not json', { status: 409 }),
+        json({}, 403),
+      );
+
+      expect(await api.removePhoto('e1', 'p1')).toEqual({
+        kind: 'saved',
+        reply: { photo: null, version: '' },
+      });
+      expect(await api.removePhoto('e1', 'p1')).toEqual({
+        kind: 'conflict',
+        current: { photo, version: 'p3' },
+      });
+      for (let answer = 0; answer < 2; answer++) {
+        expect(await api.removePhoto('e1', 'p1')).toEqual({ kind: 'conflict', current: null });
+      }
+      await expect(api.removePhoto('e1', 'p1')).rejects.toMatchObject({ status: 403 });
+      expect(calls[0]).toMatchObject({
+        path: '/api/employees/e1/photo',
+        init: { method: 'DELETE', body: JSON.stringify({ version: 'p1' }) },
+      });
+    });
   });
 
   describe('the orders’ and the delivery requests’ calls', () => {
@@ -2576,6 +2604,18 @@ describe('the API client', () => {
       ]);
       expect(JSON.parse(calls[0]?.init.body as string)).toEqual(payment);
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ reason: 'sai' });
+    });
+
+    it('puts the carrier and code of an order sent right with a POST over the version read', async () => {
+      const { calls, api } = fake(json(saved));
+      const outside = { how: 'carrier', carrier: 'GHN', code: 'A2' } as const;
+
+      expect((await api.mendCarrier(order.id, { version, outside })).kind).toBe('done');
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/carrier`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, outside });
     });
 
     it('hands an order over outside, and confirms one sent with a carrier delivered, with a POST over the version read to each route; a refusal is an error', async () => {

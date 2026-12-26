@@ -921,6 +921,7 @@ describe('the fake Api', () => {
         'recordPayment',
         'cancelPayment',
         'sendOrderOutside',
+        'mendCarrier',
         'outsideDelivered',
         'markDelivered',
         'moveOrderStatus',
@@ -953,6 +954,7 @@ describe('the fake Api', () => {
         'getPhoto',
         'ownPhoto',
         'savePhoto',
+        'removePhoto',
         'savePicture',
         'archiveEmployee',
         'restoreEmployee',
@@ -2010,9 +2012,13 @@ describe('the fake Api', () => {
       `/login?invite=${bao.id}.${secretOf(invite.link)}&client-code=${DEMO_CODE}`,
     );
     expect(invite.expiresAt - Date.now()).toBeGreaterThan(2.9 * 86_400_000);
+    // the data set's own code was sent to nobody; a press's is said to be replaced by the next
+    expect(invite.replaced).toBeUndefined();
     const qr = await api.issueQr(bao.id);
+    expect(qr.replaced).toBe(true);
     expect(await status(api.signInQr(bao.id, secretOf(invite.link)))).toBe(401);
     const again = await api.issueInvite(bao.id);
+    expect(again.replaced).toBe(true);
     expect(await status(api.signInQr(bao.id, qr.link.split('.').pop()!))).toBe(401);
     expect((await api.signInQr(bao.id, secretOf(again.link))).user.name).toBe(bao.name);
     expect(await status(api.signInQr(bao.id, secretOf(again.link)))).toBe(401);
@@ -3282,6 +3288,18 @@ describe('the fake Api’s record and list', () => {
     });
     expect(await status(api.getPhoto('missing'))).toBe(404);
     expect(await status(api.savePhoto('missing', { photo, version: '' }))).toBe(404);
+    // taken away over the version read, a moved one a conflict, none staying none
+    expect(await api.removePhoto(hung?.id ?? '', 'p1')).toEqual({
+      kind: 'conflict',
+      current: { photo, version: 'p2' },
+    });
+    for (const version of ['p2', 'p2']) {
+      expect(await api.removePhoto(hung?.id ?? '', version)).toEqual({
+        kind: 'saved',
+        reply: { photo: null, version: '' },
+      });
+    }
+    expect(await api.getPhoto(hung?.id ?? '')).toEqual({ photo: null, version: '' });
   });
 
   it('A saved staff setup keeps its fields, its own fields and its numbering, and one saved without them keeps the stored ones, as the BFF does', async () => {
@@ -3460,6 +3478,7 @@ describe('the fake’s short name and personal information', () => {
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
       403,
     );
+    expect(await status(api.removePhoto(lan?.id ?? '', 'p1'))).toBe(403);
   });
 });
 
@@ -5326,6 +5345,11 @@ describe('the fake Api’s orders and delivery requests', () => {
       },
       sendOrderOutside: (api) =>
         api.sendOrderOutside(order.id, { version: OLD, outside: { how: 'counter' } }),
+      mendCarrier: (api) =>
+        api.mendCarrier(order.id, {
+          version: OLD,
+          outside: { how: 'carrier', carrier: 'GHN' },
+        }),
       outsideDelivered: (api) => api.outsideDelivered(order.id, { version: OLD }),
       markDelivered: async (api) => {
         // the company names who may report one (the owner alone), so the press is read as any other
@@ -5360,6 +5384,7 @@ describe('the fake Api’s orders and delivery requests', () => {
       'recordPayment',
       'cancelPayment',
       'sendOrderOutside',
+      'mendCarrier',
       'outsideDelivered',
       'markDelivered',
       'cancelDelivery',
@@ -7911,6 +7936,17 @@ describe('the fake Api’s stock figures', () => {
     expect(await api.getStock(product.id)).toMatchObject({ hand: 12_500 });
   });
 
+  it('goods-in: a receipt pressed again with its own id is taken in once, and the id for another quantity answers the figures now', async () => {
+    const api = fake('', { client: 'fake.session' });
+    const act = '01ARYZ6S41TSV4RRFFQ69G5FAV';
+    await api.receiveStock(product.id, { id: act, received: 2_000, version: '' });
+    const again = await api.receiveStock(product.id, { id: act, received: 2_000, version: '' });
+    expect(again).toMatchObject({ kind: 'received', reply: { hand: 2_000 } });
+    const other = await api.receiveStock(product.id, { id: act, received: 3_000, version: '' });
+    expect(other).toMatchObject({ kind: 'moved', current: { hand: 2_000 } });
+    expect((await api.getStock(product.id)).moves).toHaveLength(1);
+  });
+
   it('goods-in: refuses one who may not edit products (403), a product that is gone (404) and one whose stock is not kept (400); a cue 409 answers the figures now', async () => {
     const root = fake('', { client: 'fake.session' });
     const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
@@ -8785,6 +8821,33 @@ describe('the fake Api’s copies, walk-in buyers, dates, places and reopened or
     } finally {
       held.client = 'fake.session';
     }
+  });
+
+  it('puts the carrier and code of an order sent right over the version read, with a line saying from what to what', async () => {
+    const api = fake('', held);
+    const draft = await draftOf(api);
+    const confirmed = await api.confirmOrder(draft.record.id, { version: draft.v });
+    if (confirmed.kind !== 'done') throw new Error('the order was confirmed');
+    const id = draft.record.id;
+    const first = { how: 'carrier', carrier: 'Giao Hàng Nhanh', code: 'GHN-1' } as const;
+    const right = { how: 'carrier', carrier: 'Chành xe' } as const;
+    const mend = (version: string) => api.mendCarrier(id, { version, outside: right });
+    // not sent yet: a conflict
+    expect(await mend(confirmed.doc.v)).toMatchObject({ kind: 'conflict' });
+    const sent = await api.sendOrderOutside(id, { version: confirmed.doc.v, outside: first });
+    if (sent.kind !== 'done') throw new Error('the order was sent');
+    expect(await mend(confirmed.doc.v)).toMatchObject({ kind: 'conflict' });
+    const mended = await mend(sent.doc.v);
+    if (mended.kind !== 'done') throw new Error('the carrier was changed');
+    expect(mended.doc.record.outside).toEqual(right);
+    // pressed again over the old version: as it stands, with no second line
+    expect(await mend(sent.doc.v)).toMatchObject({ kind: 'done', doc: { v: mended.doc.v } });
+    const lines = (await api.orderHistory(id)).lines.filter(
+      (line) => line.action === 'order.carrier',
+    );
+    expect(lines.map((line) => line.mended)).toEqual([
+      { carrier: { from: first.carrier, to: right.carrier }, code: { from: first.code } },
+    ]);
   });
 
   it('An order’s waiting note is marked delivered by the office over the order’s version only where a list names who may: the note carries who marked it, the order follows; with none, the owner’s press too, a press again, a version that moved, an order with no note, a draft, a driver and a request that is none are answered as the BFF does', async () => {

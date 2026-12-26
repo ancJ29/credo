@@ -74,6 +74,7 @@ import {
   type PaymentRequest,
   type CancelPaymentRequest,
   type OutsideOrderRequest,
+  type MendCarrierRequest,
   type OfficeDeliveredRequest,
   type OutsideDoneRequest,
   type ReturnRequest,
@@ -1329,7 +1330,7 @@ export function createApi({
     ): Promise<SaveStaffSetupResult> {
       const response = await send('PUT', ROUTES.staffSetup, { setup, version });
       if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'saved', doc: await read(response, staffSetupDocSchema) };
     },
 
@@ -1444,7 +1445,7 @@ export function createApi({
         'operator',
       );
       if (response.status === 409) return { kind: 'conflict' };
-      if (!response.ok) throw new ApiError(response.status);
+      if (!response.ok) throw await marked(response);
       return { kind: 'saved', doc: await read(response, clientStaffSetupReplySchema) };
     },
 
@@ -1782,6 +1783,11 @@ export function createApi({
       return await orderWrite('POST', orderRoutes.outside(id), request);
     },
 
+    /** The carrier's name and tracking code of an order sent and not delivered, put right. */
+    async mendCarrier(id: string, request: MendCarrierRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.carrier(id), request);
+    },
+
     /** An order sent with a carrier marked delivered, over the version read. */
     async outsideDelivered(id: string, request: OutsideDoneRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.outsideDone(id), request);
@@ -1972,6 +1978,17 @@ export function createApi({
 
     async savePhoto(id: string, request: SavePhotoRequest): Promise<SavePhotoResult> {
       const response = await send('PUT', employeeRoutes.photo(id), request);
+      if (response.status === 409) {
+        const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
+        const current = photoReplySchema.safeParse(body?.current);
+        return { kind: 'conflict', current: current.success ? current.data : null };
+      }
+      if (!response.ok) throw new ApiError(response.status);
+      return { kind: 'saved', reply: await read(response, photoReplySchema) };
+    },
+
+    async removePhoto(id: string, version: string): Promise<SavePhotoResult> {
+      const response = await send('DELETE', employeeRoutes.photo(id), { version });
       if (response.status === 409) {
         const body = (await response.json().catch(() => null)) as { current?: unknown } | null;
         const current = photoReplySchema.safeParse(body?.current);

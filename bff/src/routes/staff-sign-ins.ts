@@ -96,12 +96,19 @@ export function registerStaffSignIns(app: FastifyInstance, { now }: Pick<Deps, '
           generation: (await readPersonSignIn(request.storage, id)).user.generation,
         }
       : { hash, expiresAt };
-    await replaceQr(request.storage, id, record);
+    const was = await replaceQr(request.storage, id, record);
+    // Whether the one written over could still have signed them in: not spent (its record would be
+    // gone), not past its time, and an invitation not closed by an act since.
+    const replaced =
+      was !== null &&
+      was.expiresAt > now() &&
+      (!was.invite ||
+        was.generation === (await readPersonSignIn(request.storage, id)).user.generation);
     // The act alone: neither the secret nor its hash is in the memo.
     entry.saved(null, null);
     const code = clientCodeSchema.parse(request.headers[CLIENT_HEADER]);
     const link = invite ? inviteLink(code, id, secret) : qrLink(code, id, secret);
-    return { link, expiresAt };
+    return { link, expiresAt, ...(replaced ? { replaced: true as const } : {}) };
   }
 
   app.post(

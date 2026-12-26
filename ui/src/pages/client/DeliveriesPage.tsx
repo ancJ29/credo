@@ -7,7 +7,6 @@ import {
   isWalkIn,
   type Language,
   phoneShown,
-  toCollectOf,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useEffect } from 'react';
@@ -20,7 +19,7 @@ import { seesCollect, seesPrices, useDeliveriesFor, useStaff } from '../../sees'
 import { NotesCard, sortedNotes } from '../../parts/NotesCard';
 import { NotesDay, openDayBox } from '../../parts/NotesDay';
 import { Loaded } from '../../frame/Loaded';
-import { useCollectWords } from '../../number';
+import { useCollectWords, toCollectShown } from '../../number';
 import type { PageProps } from '../../page';
 import { Caption } from '../../components/atoms/Caption';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -256,7 +255,7 @@ export function DeliveriesPage(page: PageProps) {
             rows: mine.map((request) =>
               rowOf(
                 request,
-                [collects ? collectWords(toCollectOf(request)) : undefined, request.driver.name],
+                [collects ? collectWords(toCollectShown(request)) : undefined, request.driver.name],
                 { state: true },
               ),
             ),

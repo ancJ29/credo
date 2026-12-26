@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { toCollectOf } from '@credo/shared';
 import type { DeliveryRequest, Language } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
-import { useCollectWords } from '../../number';
+import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
 import { NoteMark } from '../../components/atoms/NoteMark';
@@ -130,8 +129,8 @@ export function MyDeliveriesPage(page: PageProps) {
       >
         <span className={classes.top}>
           <span className={classes.customer}>{request.customer.name}</span>
-          {request.total !== undefined && (
-            <span className={classes.amount}>{collectWords(toCollectOf(request))}</span>
+          {toCollectShown(request) !== undefined && (
+            <span className={classes.amount}>{collectWords(toCollectShown(request))}</span>
           )}
         </span>
         {address !== '' && <span className={classes.address}>{address}</span>}

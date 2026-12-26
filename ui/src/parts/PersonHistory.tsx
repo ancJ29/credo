@@ -109,6 +109,8 @@ type Row = {
   byId?: string | undefined;
   target?: string;
   ref?: Ref;
+  failed?: true | undefined;
+  rest?: true | undefined;
 };
 
 /** Where a row's links lead for whoever reads: the page of a record an act was on (none to draw its code
@@ -144,7 +146,14 @@ export function useRows(today: string) {
         return {
           id: row.id,
           kind: KIND[row.action],
-          title: t(OWN[row.action]),
+          // a driver's report and a cancel of the rest alone are said as what they were, not as a cancel
+          title: t(
+            row.failed
+              ? 'history.by.deliveryFail'
+              : row.rest
+                ? 'history.by.orderCancelRest'
+                : OWN[row.action],
+          ),
           changed: changedOf(row.changed),
           at: time,
           day,

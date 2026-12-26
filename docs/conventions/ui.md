@@ -404,8 +404,9 @@ delivered); and "Lịch sử" last, the note's part of its order's history, for 
 delivery pages too"). **The memo is the delivery's own, never the order's note:** it has its pencil, or with none the worded
 add, for whoever may send an order while the note waits, and nothing is drawn for anybody else where there is none; the order's
 note is read on the order, one press away by "Từ đơn". The office's quick view says both; the driver's page and quick view say
-the memo alone. **A cancelled note** has one box under its head: "Lý do: …", and under it who cancelled and when, read from the
-order's history (question 2 of 1.1). The driver's own page is section 4.10's.
+the memo alone. **A cancelled note** has one box under its head: "Lý do: …", or "Không ghi lý do", and under it who cancelled and when,
+read from the order's history (question 2 of 1.1); with neither a reason nor a name to say, no box. A cancelled note
+collects nothing, so no money to collect is drawn on it anywhere. The driver's own page is section 4.10's.
 
 **An order's page** (`OrderView` in `ui/src/parts/OrderView.tsx`, `OrderHead` in `ui/src/parts/OrderHead.tsx`; the human,
 2026-12-26) follows the note's. The head holds the number, "⋯", the badge with its marks, the day it was placed and the total,
@@ -590,7 +591,7 @@ the tablet and the computer only wider. It is the model of section 3.1: one deli
 foot. Money is shown only to a person whose right allows it.
 
 - **The list** (`ui/src/pages/client/MyDeliveriesPage.tsx`): a tab for each waiting step of the company's line, then "Đã giao"
-  and "Không giao", a tally on a phone (section 3.1). A waiting tab's notes are cards by day, a late group in red (the one
+  and "Đã hủy" (every cancelled note of the driver's, whoever cancelled it), a tally on a phone (section 3.1). A waiting tab's notes are cards by day, a late group in red (the one
   exception to "a list is never bordered cards", section 4.1). **A control with nothing to narrow is not drawn:** "Lọc" only
   where the tab holds a note or a filter is set, "Chỉ gấp" only where a note is urgent or it is on (2026-12-26). A phone's filter
   is a sheet of radios. The home marks every late delivery, the rows under the big card too.
@@ -600,7 +601,8 @@ foot. Money is shown only to a person whose right allows it.
   own step before it) beside the back square. A delivery that cannot be made is an outlined red fold, not a main press: the
   company's reasons, then "Lý do khác" with its box (question 6 of 1.1).
 - **A cancelled note says its status and why, and nothing more** (the human, 2026-12-26: "plz just show / - status /
-  - reason"): its badge and one box, "Lý do: …", or the status's word where nobody gave a reason. No sentence says who
+  - reason"): its badge and, where a reason was given, one box, "Lý do: …". The status is said once, by the badge; the
+  day under the head reads "Phiếu ngày …", no day still to come. No sentence says who
   cancelled, and none tells the driver what to do (question 2 of 1.1).
 - **A photo can still be taken after the report** (2026-12-26; question 5 of 1.1). The photos held as "Xác nhận không giao" is
   pressed go with it; a cancelled note's foot is "Chụp ảnh", then "Chụp thêm", up to the most a note holds, each sent as "Dùng
@@ -699,7 +701,7 @@ saw.** A screen therefore reads a setting through its part; it never asks "is th
 | Prices required or optional (`prices`) | whether a price box is required, the first-choice ask; money shows where a price is typed and a sum only where every line is known; the person's right still decides who sees it | `ui/src/parts/PricesAsk.tsx`, `ui/src/sees.ts` |
 | Stock on or off (`stock`) | the product tick, the stock column, a product's figures, an order line's goods | `ui/src/parts/ProductStock.tsx`, `ui/src/parts/KindSheet.tsx` |
 | Reconciling on or off (`reconcile`) | the close of a driver's day and the closed days | `ui/src/pages/client/DriverDayPage.tsx` |
-| The company's reasons (`failReasons`, `cancelReasons`; none saved: credo's three) | the choices under the driver's "Không giao được" and in the office's cancel of a note and of an order, each ending in "Lý do khác" | `deliveryReasons` and `orderReasons` in `ui/src/parts/OrderParts.tsx` |
+| The company's reasons (`failReasons`, `cancelReasons`; none saved: credo's three; a saved line that is credo's own is read in the reader's language) | the choices under the driver's "Không giao được" and in the office's cancel of a note and of an order, each ending in "Lý do khác" | `deliveryReasons` and `orderReasons` in `ui/src/parts/OrderParts.tsx` |
 | Which settings groups the company is shown (`shared/src/settings-shown.ts`) | the landing's rows and each group's page | `ui/src/companySections.ts`, `ui/src/settingsGroups.ts` |
 | The order's and the delivery's steps as one line (`shared/src/line.ts`, `shared/src/flow-setting.ts`) | status badges everywhere, an order's step buttons, the step's colour and icon, the day's delivery notes | `StatusBadge`, `MoveRow`, `ui/src/parts/FlowView.tsx` |
 | The staff setup (departments, positions, which personal items, its own fields) | the staff list's columns, a person's page, the quick view, the add dialog, the import | `ui/src/sees.ts`, `ui/src/parts/staffTable.tsx` |

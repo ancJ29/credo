@@ -53,6 +53,7 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   saveEmployee: { routes: ['PUT /employees/:id'], right: 'staff.canEdit' },
   nameStaff: { routes: ['PUT /employees/names'], right: 'staff.canEdit' },
   savePhoto: { routes: ['PUT /employees/:id/photo'], right: 'staff.canEdit' },
+  removePhoto: { routes: ['DELETE /employees/:id/photo'], right: 'staff.canEdit' },
   archiveEmployee: { routes: ['POST /employees/:id/archive'], right: 'staff.canDelete' },
   restoreEmployee: { routes: ['POST /employees/:id/restore'], right: 'staff.canDelete' },
   addCustomer: { routes: ['POST /customers'], right: 'customers.canCreate' },
@@ -83,6 +84,11 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   markOrderUrgent: { routes: ['POST /orders/:id/urgent'], right: 'orders.canEdit' },
   sendOrderOutside: {
     routes: ['POST /orders/:id/outside'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
+  mendCarrier: {
+    routes: ['POST /orders/:id/carrier'],
     right: 'orders.canEdit',
     sees: 'orders.canView',
   },

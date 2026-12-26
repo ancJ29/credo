@@ -6,7 +6,6 @@ import {
   filedKindOf,
   type Language,
   madeOn,
-  toCollectOf,
 } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
 import { IconCopy, IconPhone } from '@tabler/icons-react';
@@ -58,6 +57,7 @@ import { useMatches } from '../../useMatches';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './DeliveryPage.module.css';
+import { toCollectShown } from '../../number';
 
 /** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). The information tab holds the day, the driver, the customer's card with the address and the map for every reader, the memo for the driver and the money to collect. A waiting note changes its day by the pencil beside it, for whoever may, in a small window, and ends with the cancel, which asks for a reason. From 1200 the head, the box and the cancel stand in a column of 360 and the tabs beside it. */
 export function DeliveryPage(page: PageProps) {
@@ -169,7 +169,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         acts={<CallAndMap customer={filled} callOnPhoneAlone />}
       />
     );
-    const total = toCollectOf(one);
+    const total = toCollectShown(one);
     const info: PageTab = {
       value: 'info',
       label: t('orders.tabInfo'),

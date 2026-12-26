@@ -67,8 +67,13 @@ export function parseQr(raw: string | null) {
     : null;
 }
 
-/** A QR code issued: its link, and when it stops signing in. */
-export const issueQrReplySchema = z.strictObject({ link: z.string(), expiresAt: z.number() });
+/** A QR code issued: its link, when it stops signing in, and `replaced`, said only where this one took
+ * the place of a secret that could still have signed the person in. */
+export const issueQrReplySchema = z.strictObject({
+  link: z.string(),
+  expiresAt: z.number(),
+  replaced: z.literal(true).optional(),
+});
 export type IssueQrReply = z.infer<typeof issueQrReplySchema>;
 
 /** What the door may know before anyone signs in: which of the company's four sign-in methods are on,
