@@ -1711,7 +1711,7 @@ export const en = {
     since: 'From {{day}}',
     emptyDays: 'No orders in the last {{days}} days',
     earlier: 'Show previous 7 days',
-    searchPlaceholder: 'Search order, customer, driver',
+    searchPlaceholder: 'Search order, customer',
     noMatch: 'No orders found.',
     number: 'Order #',
     day: 'Order date',
@@ -2184,7 +2184,7 @@ export const en = {
   },
   // The delivery notes list's filter bar.
   notesBar: {
-    searchHint: 'Search note, order, customer',
+    searchHint: 'Note, order, customer',
     filterTitle: 'Filter delivery notes',
     filterShow: 'Show {{count}} notes',
     filterShowDays: 'Show notes',

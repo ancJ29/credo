@@ -1480,7 +1480,7 @@ export const vi: Dictionary = {
     deleteConflict: 'Dữ liệu vừa được cập nhật từ phiên khác. Bấm lần nữa để xóa bản mới nhất.',
     deleted: 'Đã xóa {{name}}.',
     customers: {
-      searchPlaceholder: 'Tìm tên, mã, điện thoại, địa chỉ',
+      searchPlaceholder: 'Tìm tên, mã, SĐT, địa chỉ',
       noMatch: 'Không tìm thấy khách hàng nào.',
       sheet: 'Khách hàng',
       empty: 'Chưa có khách hàng nào.',
@@ -1700,7 +1700,7 @@ export const vi: Dictionary = {
     since: 'Từ {{day}}',
     emptyDays: 'Không có đơn hàng nào trong {{days}} ngày qua',
     earlier: 'Xem 7 ngày trước đó',
-    searchPlaceholder: 'Tìm đơn, khách, tài xế',
+    searchPlaceholder: 'Tìm đơn, khách',
     noMatch: 'Không tìm thấy đơn hàng nào.',
     number: 'Mã đơn hàng',
     day: 'Ngày đặt',
@@ -2169,7 +2169,7 @@ export const vi: Dictionary = {
   },
   // The delivery notes list's filter bar.
   notesBar: {
-    searchHint: 'Tìm phiếu, đơn, khách',
+    searchHint: 'Phiếu, đơn, khách',
     filterTitle: 'Lọc phiếu giao hàng',
     filterShow: 'Xem {{count}} phiếu',
     filterShowDays: 'Xem phiếu giao',
