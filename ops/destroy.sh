@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# ops/destroy.sh ridge
-# Destroys ridge, the AWS environment, in dependency order, after printing everything it owns and
-# everything the templates cannot re-create, and after you type the environment's name. Then it
-# switches off the GitHub workflows that reach ridge (never deleted). Ridge alone: any other name is
-# refused before any call. The way back is ops/remake.sh ridge, then ops/operator.sh ridge.
+# ops/destroy.sh <env>
+# Destroys an AWS environment that keeps invented data alone (ops/lib.sh's INVENTED_ENVS), in dependency order, after
+# printing everything it owns and everything the templates cannot re-create, and after you type its name. Then it
+# switches off the GitHub workflows that reach it (never deleted); deploy.yml stays on while DEPLOY_ENVS holds another
+# name, whose deploys it also runs. Any other environment is refused before any call. The way back is
+# ops/remake.sh <env>, then ops/operator.sh <env>.
 #
-# IT CANNOT BE UNDONE. The records of ridge are one SQLite file on the records disk (a disk of its own;
+# IT CANNOT BE UNDONE. An environment's records are one SQLite file on the records disk (a disk of its own;
 # the box's root disk holds only the file as it stood before the copy began), copied to the copy bucket.
 # The box, both disks and the copy bucket with its files are deleted here. The stack delete takes one
 # snapshot of the records disk on its way out (the template's Snapshot policy), which stays until you
@@ -14,20 +15,20 @@
 #
 # WHAT IT REMOVES: the box and its root disk, the records disk (by the stack delete, leaving its
 #   snapshot), the copy bucket and its files, the UI bucket and its files, the function, the API, the
-#   distribution, both roles, the security groups, ridge's subnet and both log groups.
+#   distribution, both roles, the security groups, the environment's subnet and both log groups.
 # WHAT IT KEEPS: the network stack and GitHub's provider stack (shared by every environment),
-#   GitHub's environment ridge and its secret, and every workflow file.
+#   GitHub's environment of that name and its secret, and every workflow file.
 # WHAT IT DOES, in this order (the order is not a preference):
-#   1. Refuses before acting: any environment but ridge, a stranger's code, no terminal, no AWS
+#   1. Refuses before acting: an environment INVENTED_ENVS does not list, a stranger's code, no terminal, no AWS
 #      session, no gh login.
-#   2. Enumerates what ridge owns by asking the live account (stacks, the stack's resources, the
+#   2. Enumerates what the environment owns by asking the live account (stacks, the stack's resources, the
 #      box, its disk, the bucket and its contents, the log groups, the network interfaces in
-#      ridge's subnet), not by trusting the templates. Prints it. Stops, and says what it found, at
-#      anything it cannot attribute to ridge, and at a workflow run still in progress or queued.
-#   3. Prints "RE-UP": the commands that bring ridge back, and what nothing re-creates.
+#      its subnet), not by trusting the templates. Prints it. Stops, and says what it found, at
+#      anything it cannot attribute to the environment, and at a workflow run still in progress or queued.
+#   3. Prints "RE-UP": the commands that bring it back, and what nothing re-creates.
 #   4. Asks you to type the environment's name. Anything else stops the run, with nothing changed.
-#   5. Switches off the workflows that name `environment: ridge` (deploy.yml today, read
-#      from the files), reads each back, and looks again for a run in progress. Others stay on.
+#   5. Switches off the workflows that name `environment: <env>`, and deploy.yml when no other name is in
+#      DEPLOY_ENVS (read from the files), reads each back, and looks again for a run in progress. Others stay on.
 #   6. Destroys, each step followed by a read-back that it is gone: the box (CloudFormation keeps
 #      it on a stack delete), its root disk, the UI bucket's files, the copy bucket's files and the
 #      bucket itself (both kept by a stack delete), the stack (everything else in it, the records disk
@@ -44,13 +45,13 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 [ $# -eq 1 ] || {
-  echo "usage: ops/destroy.sh ridge" >&2
+  echo "usage: ops/destroy.sh <env>" >&2
   exit 2
 }
 ENVNAME=$1
 
 log_start destroy "$ENVNAME"
-refuse_real "$ENVNAME" "destroy.sh destroys ridge alone: any other environment may hold a real company's records"
+refuse_real "$ENVNAME" "destroy.sh destroys only the environments that keep invented data alone ($INVENTED_ENVS): any other may hold a real company's records"
 main_synced
 
 STACK=$ENVNAME
@@ -92,20 +93,27 @@ cleanup_extra() {
     local off
     off=$(printf '%s' "$WF_FILES" | tr '\n' ' ' | sed 's/ $//; s/ / and /g')
     case "$off" in
-      *" and "*) echo "-- This run stopped after the workflows ($off) were switched off, and they are still off. To finish the destroy run ops/destroy.sh $ENVNAME again; to bring ridge back and turn them on run ops/remake.sh $ENVNAME." ;;
-      *) echo "-- This run stopped after the workflow ($off) was switched off, and it is still off. To finish the destroy run ops/destroy.sh $ENVNAME again; to bring ridge back and turn it on run ops/remake.sh $ENVNAME." ;;
+      *" and "*) echo "-- This run stopped after the workflows ($off) were switched off, and they are still off. To finish the destroy run ops/destroy.sh $ENVNAME again; to bring $ENVNAME back and turn them on run ops/remake.sh $ENVNAME." ;;
+      *) echo "-- This run stopped after the workflow ($off) was switched off, and it is still off. To finish the destroy run ops/destroy.sh $ENVNAME again; to bring $ENVNAME back and turn it on run ops/remake.sh $ENVNAME." ;;
     esac
   fi
 }
 # OPS_TEST_NO_TTY is ops/test.sh's alone, on a machine that cannot open a pseudo-terminal: the name is
-# then read from the input. ridge is the only environment this script acts on, so nothing else sees it.
+# then read from the input. Only invented environments reach this script, so no other sees it.
 [ -t 0 ] || [ "${OPS_TEST_NO_TTY:-}" = 1 ] || die "no terminal on the input: the confirmation has to be typed by you"
 WF_FILES=$(workflows_of "$ENVNAME")
 [ -n "$WF_FILES" ] || die "no workflow file in $REPO_DIR/.github/workflows names environment: $ENVNAME"
-# deploy.yml deploys every environment of DEPLOY_ENVS, so switching it off for this one would stop the others' deploys too.
-for other in $DEPLOY_ENVS; do
-  [ "$other" = "$ENVNAME" ] || die "ops/lib.sh's DEPLOY_ENVS also lists $other, and switching deploy.yml off would stop its deploys too: that environment's own piece decides how a destroy goes. Nothing was changed."
-done
+# deploy.yml deploys every environment of DEPLOY_ENVS, so while another name is listed it stays on. Safe: a deploy starts
+# only from a push or a press of that environment's own branch, which an admin alone moves, and with this stack gone a
+# deploy of this one is refused at its role, changing nothing. no_runs below still stops for a run in progress.
+OTHERS=$(other_deploy_envs "$ENVNAME")
+STAYS=''
+if [ -n "$OTHERS" ]; then
+  [[ $'\n'"$WF_FILES"$'\n' != *$'\n'deploy.yml$'\n'* ]] || STAYS="deploy.yml stays on for $OTHERS"
+  WF_FILES=$(printf '%s\n' "$WF_FILES" | grep -vx deploy.yml || true)
+fi
+# the workflows that go off, on one line; empty when deploy.yml was the only one and stays
+OFF_LIST=$(printf '%s' "$WF_FILES" | tr '\n' ' ' | sed 's/ $//; s/ / and /g')
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/null) ||
   die "no working AWS session in this terminal (sign in first); the identity is not printed"
 mask "$ACCOUNT" "the AWS account id"
@@ -113,7 +121,10 @@ gh auth status >/dev/null 2>&1 || die "gh is not logged in"
 REPO=$(repository)
 [ -n "$REPO" ] || die "the origin remote names no repository"
 say "== repository: $REPO; AWS region: $CREDO_REGION; stack to destroy: $STACK"
-say "-- the workflows that reach $ENVNAME, and so go off after the typed name: $(printf '%s' "$WF_FILES" | tr '\n' ' ')"
+if [ -n "$WF_FILES" ]; then
+  say "-- the workflows that reach $ENVNAME, and so go off after the typed name: $(printf '%s' "$WF_FILES" | tr '\n' ' ')"
+fi
+[ -z "$STAYS" ] || say "-- $STAYS: it also deploys another environment"
 
 wf_table() { # prints the repository's workflow list as GitHub holds it
   gh workflow list --all --repo "$REPO" --limit 100 --json name,path,state |
@@ -139,13 +150,16 @@ no_runs() { # stops, nothing destroyed, when a run is in progress or queued
   say "   no run in progress or queued"
 }
 
+# what the workflows are, for a stop's words
+if [ -n "$WF_FILES" ]; then WF_SAYS="the workflows are off"; else WF_SAYS=$STAYS; fi
+
 # ---- 2. the enumeration, read-only
-say "== 2. what ridge owns, read from the live account (nothing is changed in this part)"
+say "== 2. what $ENVNAME owns, read from the live account (nothing is changed in this part)"
 STACKS_JSON=$(aws cloudformation list-stacks --output json | jq '[.StackSummaries[] | select(.StackStatus != "DELETE_COMPLETE")]')
 say "-- every stack in the account (name, status):"
 jq -r '.[] | "   \(.StackName)  \(.StackStatus)"' <<<"$STACKS_JSON" | scrub
-ODD=$(jq -r --arg s "$STACK" '.[] | select((.StackName | test("ridge")) and .StackName != $s) | .StackName' <<<"$STACKS_JSON")
-[ -z "$ODD" ] || fail "another stack has ridge in its name and this script cannot tell if it is ridge's: $ODD. Nothing was destroyed. Tell the session which it is."
+ODD=$(jq -r --arg s "$STACK" --arg e "$ENVNAME" '.[] | select((.StackName | contains($e)) and .StackName != $s) | .StackName' <<<"$STACKS_JSON")
+[ -z "$ODD" ] || fail "another stack has $ENVNAME in its name and this script cannot tell if it is $ENVNAME's: $ODD. Nothing was destroyed. Tell the session which it is."
 HAVE_NETWORK=$(jq -r --arg s "$NETWORK_STACK" '[.[] | select(.StackName == $s)] | length' <<<"$STACKS_JSON")
 HAVE_GITHUB=$(jq -r --arg s "$GITHUB_STACK" '[.[] | select(.StackName == $s)] | length' <<<"$STACKS_JSON")
 say "-- stays: $NETWORK_STACK present=$HAVE_NETWORK, $GITHUB_STACK present=$HAVE_GITHUB (shared by every environment; this script never touches them)"
@@ -168,7 +182,7 @@ LIVE_BOXES=$(aws ec2 describe-instances --filters "Name=tag:Env,Values=$ENVNAME"
 if [ "$HAVE_STACK" = 0 ]; then
   say "   there is no stack named $STACK"
   [ -z "$LIVE_BOXES" ] || fail "no stack $STACK, but instances tagged Env=$ENVNAME exist: $LIVE_BOXES. They cannot be attributed to a stack; nothing was destroyed. Tell the session."
-  say "   no instance tagged Env=$ENVNAME either: ridge's AWS side is already gone. Skipping to the way back and the close."
+  say "   no instance tagged Env=$ENVNAME either: $ENVNAME's AWS side is already gone. Skipping to the way back and the close."
 else
   DESC=$(aws cloudformation describe-stacks --stack-name "$STACK" --output json)
   ST=$(jq -r '.Stacks[0].StackStatus' <<<"$DESC")
@@ -179,22 +193,22 @@ else
   [ "$(jq -r '.Stacks[0].EnableTerminationProtection' <<<"$DESC")" = false ] ||
     fail "stack $STACK has termination protection on. This script never lifts it; lift it yourself if you mean it, then run again."
   PENV=$(jq -r '.Stacks[0].Parameters[]? | select(.ParameterKey == "Env") | .ParameterValue' <<<"$DESC")
-  [ "$PENV" = "$ENVNAME" ] || fail "stack $STACK has parameter Env='$PENV', not '$ENVNAME': not clearly ridge's."
+  [ "$PENV" = "$ENVNAME" ] || fail "stack $STACK has parameter Env='$PENV', not '$ENVNAME': not clearly $ENVNAME's."
   PNET=$(jq -r '.Stacks[0].Parameters[]? | select(.ParameterKey == "Network") | .ParameterValue' <<<"$DESC")
   [ "$PNET" = "$NETWORK_STACK" ] || fail "stack $STACK reads network '$PNET', not '$NETWORK_STACK': unexpected."
   PREPO=$(jq -r '.Stacks[0].Parameters[]? | select(.ParameterKey == "Repository") | .ParameterValue' <<<"$DESC")
   say "-- stack $STACK: status $ST, Env=$PENV, network=$PNET, repository=$PREPO"
   # The sibling of repository_matches_stack (stack.sh, on an update), stricter: a stack with no Repository
   # is refused too, since a destroy has no later step to put it right. A terminal signed in to another
-  # account, or a fork's clone, must not destroy a ridge that is not this repository's.
-  [ "$PREPO" = "$REPO" ] || fail "stack $STACK has Repository parameter '${PREPO:-empty}', but this clone's origin is '$REPO': not this repository's ridge. Run from a clone of the stack's repository, in the right account. Nothing was destroyed."
+  # account, or a fork's clone, must not destroy an environment that is not this repository's.
+  [ "$PREPO" = "$REPO" ] || fail "stack $STACK has Repository parameter '${PREPO:-empty}', but this clone's origin is '$REPO': not this repository's $ENVNAME. Run from a clone of the stack's repository, in the right account. Nothing was destroyed."
   EXPORTED=$(jq -r '[.Stacks[0].Outputs[]? | select(.ExportName != null)] | length' <<<"$DESC")
   [ "$EXPORTED" = 0 ] || fail "stack $STACK exports values ($EXPORTED); another stack may import them. Not what the template says. Tell the session."
 
   STACK_RES=$(aws cloudformation list-stack-resources --stack-name "$STACK" --output json)
   say "-- the stack's resources (type, logical name, physical name, status):"
   jq -r '.StackResourceSummaries[] | "   \(.ResourceType)  \(.LogicalResourceId)  \(.PhysicalResourceId // "-")  \(.ResourceStatus)"' <<<"$STACK_RES" | scrub
-  # The types env.yml declares, and no others. Anything else is not clearly ridge's. The list is read
+  # The types env.yml declares, and no others. Anything else is not clearly $ENVNAME's. The list is read
   # from origin/main's template by CloudFormation itself, the file stack.sh reads, so a lane that adds
   # a type is allowed with no second list.
   git -C "$REPO_DIR" show "origin/main:ops/env.yml" >"$WORK/env.yml" || fail "origin/main holds no ops/env.yml, so the allowed types are not known. Nothing was destroyed."
@@ -202,7 +216,7 @@ else
     fail "CloudFormation could not read origin/main's ops/env.yml for its resource types. Nothing was destroyed."
   jq -e 'type == "array" and length > 0' <<<"$ALLOWED" >/dev/null || fail "origin/main's ops/env.yml gave no resource types. Nothing was destroyed."
   STRANGE=$(jq -r --argjson ok "$ALLOWED" '.StackResourceSummaries[] | select(.ResourceType as $t | ($ok | index($t)) == null) | "\(.ResourceType) \(.LogicalResourceId)"' <<<"$STACK_RES")
-  [ -z "$STRANGE" ] || fail "the stack holds resources of a type env.yml does not declare: $STRANGE. Not clearly ridge's. Nothing was destroyed."
+  [ -z "$STRANGE" ] || fail "the stack holds resources of a type env.yml does not declare: $STRANGE. Not clearly $ENVNAME's. Nothing was destroyed."
   phys() { jq -r --arg id "$1" '.StackResourceSummaries[] | select(.LogicalResourceId == $id) | .PhysicalResourceId // empty' <<<"$STACK_RES"; }
   # DESTROY_BY_HAND (lib.sh, read by ops/test.sh row 14 against ops/env.yml) lists the logical ids a stack
   # delete keeps or cannot empty. Each needs a step of step 6 below; an id none of them deletes stops the run
@@ -243,7 +257,7 @@ else
     BNAME=$(jq -r '[.Tags[]? | select(.Key == "Name") | .Value] | first // ""' <<<"$BOXJ")
     BSUB=$(jq -r '.SubnetId // ""' <<<"$BOXJ")
     if [ "$BSTATE" != terminated ]; then
-      [ "$BENV" = "$ENVNAME" ] && [ "$BNAME" = "credo-$ENVNAME" ] || fail "box $BOX is tagged Env='$BENV' Name='$BNAME', not ridge's (Env=$ENVNAME, Name=credo-$ENVNAME). Nothing was destroyed."
+      [ "$BENV" = "$ENVNAME" ] && [ "$BNAME" = "credo-$ENVNAME" ] || fail "box $BOX is tagged Env='$BENV' Name='$BNAME', not $ENVNAME's (Env=$ENVNAME, Name=credo-$ENVNAME). Nothing was destroyed."
       [ "$BSUB" = "$SUBNET" ] || fail "box $BOX sits in subnet '$BSUB', not the stack's subnet '$SUBNET'."
       VOL=$(jq -r '.BlockDeviceMappings[]? | select(.DeviceName == "/dev/xvda") | .Ebs.VolumeId' <<<"$BOXJ")
       VDOT=$(jq -r '.BlockDeviceMappings[]? | select(.DeviceName == "/dev/xvda") | .Ebs.DeleteOnTermination' <<<"$BOXJ")
@@ -259,27 +273,27 @@ else
       BOX=''
     fi
   fi
-  # any other ridge-tagged instance is not the stack's
+  # any other instance tagged for this environment is not the stack's
   for i in $LIVE_BOXES; do
     [ "$i" = "$BOX" ] || fail "instance $i is tagged Env=$ENVNAME but is not the stack's box. Not attributable; nothing was destroyed."
   done
 
-  # network interfaces in ridge's subnet: the box's and the function's, nothing else
+  # network interfaces in the environment's subnet: the box's and the function's, nothing else
   if [ -n "$SUBNET" ]; then
     ENIS=$(aws ec2 describe-network-interfaces --filters "Name=subnet-id,Values=$SUBNET" \
       --query 'NetworkInterfaces[].{id:NetworkInterfaceId,d:Description,i:Attachment.InstanceId}' --output json)
-    say "-- network interfaces in ridge's subnet $SUBNET:"
+    say "-- network interfaces in $ENVNAME's subnet $SUBNET:"
     jq -r '.[] | "   \(.id)  \(.d // "-")  instance=\(.i // "-")"' <<<"$ENIS" | scrub
     OWNED=$(jq -r --arg b "${BOX:-none}" '.[] | select((.i // "-") != $b and ((.d // "") | startswith("AWS Lambda VPC ENI") | not)) | .id' <<<"$ENIS")
-    [ -z "$OWNED" ] || fail "interfaces in ridge's subnet that are neither the box's nor the function's: $OWNED. Something else lives there. Nothing was destroyed."
+    [ -z "$OWNED" ] || fail "interfaces in $ENVNAME's subnet that are neither the box's nor the function's: $OWNED. Something else lives there. Nothing was destroyed."
   fi
 
   # the bucket
   BUCKET=$(phys UiBucket)
   if [ -n "$BUCKET" ]; then
     case "$BUCKET" in
-      ridge-uibucket-*) ;;
-      *) fail "the UI bucket is named '$BUCKET', not ridge-uibucket-<random> (CloudFormation's name for stack ridge). Not clearly ridge's." ;;
+      "$ENVNAME"-uibucket-*) ;;
+      *) fail "the UI bucket is named '$BUCKET', not $ENVNAME-uibucket-<random> (CloudFormation's name for stack $ENVNAME). Not clearly $ENVNAME's." ;;
     esac
     if aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
       BTAG=$(aws s3api get-bucket-tagging --bucket "$BUCKET" --output json 2>/dev/null | jq -r '[.TagSet[]? | select(.Key == "Env") | .Value] | first // ""' || true)
@@ -320,8 +334,8 @@ else
   COPYB=$(phys CopyBucket)
   if [ -n "$COPYB" ]; then
     case "$COPYB" in
-      ridge-copybucket-*) ;;
-      *) fail "the copy bucket is named '$COPYB', not ridge-copybucket-<random> (CloudFormation's name for stack ridge). Not clearly ridge's." ;;
+      "$ENVNAME"-copybucket-*) ;;
+      *) fail "the copy bucket is named '$COPYB', not $ENVNAME-copybucket-<random> (CloudFormation's name for stack $ENVNAME). Not clearly $ENVNAME's." ;;
     esac
     if aws s3api head-bucket --bucket "$COPYB" >/dev/null 2>&1; then
       CTAG=$(aws s3api get-bucket-tagging --bucket "$COPYB" --output json 2>/dev/null | jq -r '[.TagSet[]? | select(.Key == "Env") | .Value] | first // ""' || true)
@@ -347,7 +361,7 @@ else
   EXTRA=$(aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/credo-$ENVNAME" --query 'logGroups[].logGroupName' --output text | tr '\t' '\n'
     aws logs describe-log-groups --log-group-name-prefix "/aws/apigateway/credo-$ENVNAME" --query 'logGroups[].logGroupName' --output text | tr '\t' '\n')
   EXTRA=$(printf '%s\n' "$EXTRA" | grep . | grep -vxF -e "$LOG_GROUP_BFF" -e "$LOG_GROUP_API" || true)
-  [ -z "$EXTRA" ] || fail "log groups that start like ridge's but are not the two expected: $EXTRA. Not attributable. Nothing was destroyed."
+  [ -z "$EXTRA" ] || fail "log groups that start like $ENVNAME's but are not the two expected: $EXTRA. Not attributable. Nothing was destroyed."
   say "-- will be removed with the stack (names above): the function, its role and the deploy role, the HTTP API, the CloudFront distribution and its function and access control, the security groups, the subnet."
 fi
 
@@ -358,32 +372,32 @@ no_runs
 
 # ---- 3. the way back, printed before the confirmation and kept in the log
 say ""
-say "== RE-UP: what it takes to bring ridge back (this heading is in the log for the session that does it)"
+say "== RE-UP: what it takes to bring $ENVNAME back (this heading is in the log for the session that does it)"
 say "-- the commands, in order. Run from the worktree at main, whose ops/ must match origin/main. Each is alone below."
-say "   1. make ridge again and turn the workflows back on:"
+say "   1. make $ENVNAME again and turn the workflows back on. Put CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID and CREDO_SLACK_CHANNEL_ID in front of it: a stack made without the two Slack IDs has no Slack channel:"
 say "        cd $REPO_DIR && bash $OPS_DIR/remake.sh $ENVNAME"
-say "      That runs ops/stack.sh env $ENVNAME, ops/release.sh, ops/app.sh and ops/check.sh, then turns on: $(printf '%s' "$WF_FILES" | tr '\n' ' ')"
+say "      That runs ops/stack.sh env $ENVNAME, ops/release.sh, ops/app.sh and ops/check.sh, then turns on: $(workflows_of "$ENVNAME" | tr '\n' ' ')"
 say "      If the stack step ends with \"the box never answered through the endpoint\", the secret AWS_ROLE_ARN of environment $ENVNAME still holds the deleted role's address: run remake.sh again (the stack is then an update, and it reaches the secret step)."
 say "   2. make the operator again, and open its link at the new address to make your passkey:"
 say "        cd $REPO_DIR && bash $OPS_DIR/operator.sh $ENVNAME"
 say "-- what nothing re-creates (read this before you type the confirmation):"
-say "   a. THE RECORDS. All of ridge's data is one SQLite file on the records disk, a disk of its own, copied second by second to the copy bucket. After this run the copy bucket and its files are gone, and the records disk is deleted by the stack delete after it takes one snapshot of it (the template's Snapshot policy); that snapshot stays until you delete it, and no script in ops/ restores a snapshot into a new box. The box's root disk holds only the file as it stood before the copy began and is deleted with the box. With RIDGE_KEEP_DISK_SNAPSHOT=1 one more snapshot of the records disk is taken first. Snapshots of the records disk existing right now: ${NRSNAP:-none to read (no records disk in the stack)}; of the root disk: ${NSNAP:-unknown, not read}."
-say "   b. THE OPERATOR AND THE COPIES. After the remake ridge holds no operator and no demo copy, and nothing fills the demo copies again: ops/operator.sh makes the operator's one-time join link on the new ridge (passkeys are bound to the address, so old ones stop working at the new one), and empty clients are made at the console's /operator."
-say "   c. THE ADDRESS. The app's address is a CloudFront domain CloudFront chooses, so a re-created ridge has a NEW address unless a custom domain is set; a DNS record that points at the old distribution is repointed by hand. Anything that holds the old address (links given to people, Bruno environment files, bookmarks, docs) must be updated."
+say "   a. THE RECORDS. All of $ENVNAME's data is one SQLite file on the records disk, a disk of its own, copied second by second to the copy bucket. After this run the copy bucket and its files are gone, and the records disk is deleted by the stack delete after it takes one snapshot of it (the template's Snapshot policy); that snapshot stays until you delete it, and no script in ops/ restores a snapshot into a new box. The box's root disk holds only the file as it stood before the copy began and is deleted with the box. With RIDGE_KEEP_DISK_SNAPSHOT=1 one more snapshot of the records disk is taken first. Snapshots of the records disk existing right now: ${NRSNAP:-none to read (no records disk in the stack)}; of the root disk: ${NSNAP:-unknown, not read}."
+say "   b. THE OPERATOR AND THE COPIES. After the remake $ENVNAME holds no operator and no demo copy, and nothing fills the demo copies again: ops/operator.sh makes the operator's one-time join link on the new $ENVNAME (passkeys are bound to the address, so old ones stop working at the new one), and empty clients are made at the console's /operator."
+say "   c. THE ADDRESS. The app's address is a CloudFront domain CloudFront chooses, so a re-created $ENVNAME has a NEW address unless a custom domain is set; a DNS record that points at the old distribution is repointed by hand. Anything that holds the old address (links given to people, Bruno environment files, bookmarks, docs) must be updated."
 say "   d. THE KEYS ON THE BOX. ops/app.sh reads the BFF's keys from the box and copies them to the function; they live on the box's disk and are gone with it. A new box makes new ones."
 say "   e. THE LOG LINES. The two log groups keep 14 days of lines. They are deleted here; the lines cannot be re-created."
-say "   f. UNKNOWN: whether anything else in the account depends on ridge or was created by hand outside the stack. This script reads ridge-tagged instances, the network interfaces in ridge's subnet, log groups starting with credo-$ENVNAME and the stack list; it cannot see anything else."
+say "   f. UNKNOWN: whether anything else in the account depends on $ENVNAME or was created by hand outside the stack. This script reads instances tagged Env=$ENVNAME, the network interfaces in $ENVNAME's subnet, log groups starting with credo-$ENVNAME and the stack list; it cannot see anything else."
 say "-- GitHub's environment $ENVNAME and its secret are left as they are; no workflow file is deleted."
 say "== END RE-UP"
 say ""
 
 if [ "$HAVE_STACK" = 0 ]; then
   say "== nothing to destroy on AWS (no stack, no box). Nothing was read back as gone, because nothing was deleted. No name was asked for and no workflow was changed."
-  say "-- looking for an orphaned disk: unattached (available) volumes in this region. A retained box's root disk has no tags, so these are CANDIDATES, not proven ridge's. ridge's was 8 GB gp3, encrypted."
+  say "-- looking for an orphaned disk: unattached (available) volumes in this region. A retained box's root disk has no tags, so these are CANDIDATES, not proven $ENVNAME's. A box's root disk here is 8 GB gp3, encrypted."
   ORPHANS=$(aws ec2 describe-volumes --filters Name=status,Values=available --output json |
     jq -r '.Volumes[] | "   \(.VolumeId)  \(.Size) GB  \(.VolumeType)  encrypted=\(.Encrypted)  made \(.CreateTime)  tags=\([.Tags[]? | "\(.Key)=\(.Value)"] | join(","))"')
   if [ -n "$ORPHANS" ]; then printf '%s\n' "$ORPHANS" | scrub; else say "   none found"; fi
-  say "   This script deletes none of them: the records live on such a disk. If one is ridge's and you do not want it, delete it yourself."
+  say "   This script deletes none of them: the records live on such a disk. If one is $ENVNAME's and you do not want it, delete it yourself."
 else
   # ---- 4. the typed confirmation, before anything is changed
   say "== 4. confirmation"
@@ -393,7 +407,8 @@ else
   [ -z "$COPYB" ] || say "     delete every file in the copy bucket $COPYB, then the bucket"
   [ -z "$RECVOL" ] || say "     delete the records disk $RECVOL with the stack, after the stack's own snapshot of it (which stays)"
   say "     delete stack $STACK and every resource listed above, and the two log groups"
-  say "     switch off the workflows that reach $ENVNAME: $(printf '%s' "$WF_FILES" | tr '\n' ' ')"
+  [ -z "$WF_FILES" ] || say "     switch off the workflows that reach $ENVNAME: $(printf '%s' "$WF_FILES" | tr '\n' ' ')"
+  [ -z "$STAYS" ] || say "     ($STAYS)"
   say "   Type the environment's name ($ENVNAME) and press Enter to go on. Anything else stops here, with nothing changed."
   printf '   > ' >&3
   ANSWER=''
@@ -405,8 +420,9 @@ else
   say "   typed: $ANSWER"
   [ "$ANSWER" = "$ENVNAME" ] || fail "the typed name was not '$ENVNAME'. Nothing was changed: the workflows are still on and nothing was destroyed."
 
-  # ---- 5. the workflows that reach ridge, off
+  # ---- 5. the workflows that reach the environment, off
   say "== 5. GitHub workflows that name environment: $ENVNAME, switched off (never deleted)"
+  [ -n "$WF_FILES" ] || say "   none to switch off: $STAYS"
   for base in $WF_FILES; do
     p=.github/workflows/$base
     st=$(wf_state "$p")
@@ -454,7 +470,7 @@ else
   SNAPVOL=${RECVOL:-$VOL}
   if [ "$KEEP_SNAPSHOT" = 1 ] && [ -n "$SNAPVOL" ]; then
     say "-- 6b. snapshot of disk $SNAPVOL (requested)"
-    SNAP=$(aws ec2 create-snapshot --volume-id "$SNAPVOL" --description "ridge disk before teardown" \
+    SNAP=$(aws ec2 create-snapshot --volume-id "$SNAPVOL" --description "$ENVNAME disk before teardown" \
       --tag-specifications "ResourceType=snapshot,Tags=[{Key=Env,Value=$ENVNAME},{Key=Note,Value=before-teardown}]" --query SnapshotId --output text)
     say "   snapshot $SNAP started; waiting for it to complete"
     aws ec2 wait snapshot-completed --snapshot-ids "$SNAP"
@@ -496,7 +512,7 @@ else
 
   # 6e. the bucket's files: a stack delete fails on a bucket that holds files
   if [ -n "$BUCKET" ]; then
-    case "$BUCKET" in ridge-uibucket-*) ;; *) fail "bucket name '$BUCKET' lost its ridge prefix; not emptied." ;; esac
+    case "$BUCKET" in "$ENVNAME"-uibucket-*) ;; *) fail "bucket name '$BUCKET' lost its $ENVNAME prefix; not emptied." ;; esac
     say "-- 6e. empty bucket $BUCKET (the bucket itself goes with the stack)"
     RMOUT=$(aws s3 rm "s3://$BUCKET" --recursive 2>&1) || fail "emptying bucket $BUCKET failed; AWS said: $RMOUT"
     DELETED=$(printf '%s\n' "$RMOUT" | grep -c '^delete: ' || true)
@@ -511,7 +527,7 @@ else
 
   # 6e2. the copy bucket: kept by a stack delete (Retain), so its files and then the bucket go here
   if [ -n "$COPYB" ]; then
-    case "$COPYB" in ridge-copybucket-*) ;; *) fail "bucket name '$COPYB' lost its ridge prefix; not emptied." ;; esac
+    case "$COPYB" in "$ENVNAME"-copybucket-*) ;; *) fail "bucket name '$COPYB' lost its $ENVNAME prefix; not emptied." ;; esac
     say "-- 6e2. empty and delete the copy bucket $COPYB"
     CRMOUT=$(aws s3 rm "s3://$COPYB" --recursive 2>&1) || fail "emptying bucket $COPYB failed; AWS said: $CRMOUT"
     CDELETED=$(printf '%s\n' "$CRMOUT" | grep -c '^delete: ' || true)
@@ -532,7 +548,7 @@ else
     say "   the stack did not finish deleting. Its failed events:"
     aws cloudformation describe-stack-events --stack-name "$STACK" --output json 2>/dev/null |
       jq -r '[.StackEvents[] | select(.ResourceStatus | test("FAILED"))] | .[0:6][] | "   \(.LogicalResourceId)  \(.ResourceStatus)  \(.ResourceStatusReason // "-")"' | scrub || true
-    fail "stack $STACK is not deleted (events above). The box, disk and files are already gone, and the workflows are off. A function's network interface can take a while to release: run this script again in 20 minutes, it will pick up from here."
+    fail "stack $STACK is not deleted (events above). The box, disk and files are already gone, and $WF_SAYS. A function's network interface can take a while to release: run this script again in 20 minutes, it will pick up from here."
   fi
   gone "stack $STACK" aws cloudformation describe-stacks --stack-name "$STACK"
 
@@ -598,9 +614,8 @@ fi
 # ---- the closing
 FINISHED=1
 say ""
-OFF_LIST=$(printf '%s' "$WF_FILES" | tr '\n' ' ' | sed 's/ $//; s/ / and /g')
 if [ "$HAVE_STACK" = 0 ]; then
-  say "== verdict: ridge's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed"
+  say "== verdict: $ENVNAME's stack and box were already gone, so nothing was destroyed by this run, and no workflow was changed"
   say "== CLOSING, in plain words:"
   say "   Gone before this run: the stack $STACK and any box tagged Env=$ENVNAME (I found neither). Nothing was read back as gone, because this run deleted nothing on AWS."
   say "   Check the list of unattached volumes printed above: an orphaned root disk keeps billing and may hold the records, and this script did not delete any."
@@ -609,17 +624,18 @@ else
     *" "*) OFF_VERB=are ;;
     *) OFF_VERB=is ;;
   esac
-  say "== verdict: ridge is destroyed, $OFF_LIST $OFF_VERB off"
+  say "== verdict: $ENVNAME is destroyed${OFF_LIST:+, $OFF_LIST $OFF_VERB off}${STAYS:+, $STAYS}"
   say "== CLOSING, in plain words:"
-  say "   Gone: the box and its root disk, the copy bucket and its files, the records disk (its snapshot stays: ${RSNAPS:-none, the stack had no records disk}), the UI bucket and its files, the function, the API, the CloudFront distribution, the deploy role and the function's role, the security groups, ridge's subnet, and the two log groups. Each was read back as gone above."
+  say "   Gone: the box and its root disk, the copy bucket and its files, the records disk (its snapshot stays: ${RSNAPS:-none, the stack had no records disk}), the UI bucket and its files, the function, the API, the CloudFront distribution, the deploy role and the function's role, the security groups, $ENVNAME's subnet, and the two log groups. Each was read back as gone above."
 fi
-say "   What remains in the account: the network stack $NETWORK_STACK and GitHub's provider stack $GITHUB_STACK (shared, not ridge's), and any other stack in the list near the top. If you set RIDGE_KEEP_DISK_SNAPSHOT=1, one snapshot of the old disk remains and costs a few cents a month${SNAP:+ (it is $SNAP)}. On GitHub: the environment $ENVNAME and its secret remain, and no workflow file was deleted."
+say "   What remains in the account: the network stack $NETWORK_STACK and GitHub's provider stack $GITHUB_STACK (shared, not $ENVNAME's), and any other stack in the list near the top. If you set RIDGE_KEEP_DISK_SNAPSHOT=1, one snapshot of the old disk remains and costs a few cents a month${SNAP:+ (it is $SNAP)}. On GitHub: the environment $ENVNAME and its secret remain, and no workflow file was deleted."
 if [ -n "${RSNAPS:-}" ]; then
   RECORDS_FATE="Its records live on only in the snapshot(s) of the records disk${SNAP:+ (one is $SNAP)}, which no script here restores into a new box."
 else
   RECORDS_FATE="Its records are gone with the disk${SNAP:+ unless you restore snapshot $SNAP, which no script here does}."
 fi
-say "   Ridge is gone until it is re-created. $RECORDS_FATE The way back is the RE-UP section above (also in the log under '== RE-UP'). The command that remakes ridge and turns the workflows back on:"
+say "   $ENVNAME is gone until it is re-created. $RECORDS_FATE The way back is the RE-UP section above (also in the log under '== RE-UP'). The command that remakes $ENVNAME and turns the workflows back on:"
 say "        cd $REPO_DIR && bash $OPS_DIR/remake.sh $ENVNAME"
+say "   (with CREDO_DOMAIN, CREDO_CERTIFICATE_ARN, CREDO_SLACK_WORKSPACE_ID and CREDO_SLACK_CHANNEL_ID in front of it: a stack made without the two Slack IDs has no Slack channel)"
 say "   Then the operator, whose link you open to make your passkey:"
 say "        cd $REPO_DIR && bash $OPS_DIR/operator.sh $ENVNAME"

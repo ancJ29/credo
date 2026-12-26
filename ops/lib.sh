@@ -272,6 +272,16 @@ body_encoding_of() {
   esac
 }
 
+# other_deploy_envs <env>: the names DEPLOY_ENVS lists beside <env>, joined by "and"; empty when <env> is the only one
+# or the list holds none. While there is one, ops/destroy.sh leaves deploy.yml on: it deploys them too.
+other_deploy_envs() {
+  local name out=''
+  for name in $DEPLOY_ENVS; do
+    [ "$name" = "$1" ] || out="${out:+$out and }$name"
+  done
+  printf '%s' "$out"
+}
+
 # env_region_of <env>: the Region ENV_REGIONS gives the environment; fails, printing nothing, when it is not listed.
 env_region_of() {
   local pair
