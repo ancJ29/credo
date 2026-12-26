@@ -7,6 +7,7 @@ import {
   type OrderDoc,
   type OrderLine,
   type Product,
+  LANGUAGES,
 } from '@credo/shared';
 import type { TFunction } from 'i18next';
 import { Radio, Stack, TextInput } from '@mantine/core';
@@ -234,23 +235,46 @@ function ReasonChoice({
   );
 }
 
-/** The reasons an order's cancel offers: the company's own where it saved a list, else these three. */
-export const orderReasons = (t: TFunction, saved?: readonly string[]) => [
-  ...reasonsOf(saved, [
-    t('orders.reasonChangedMind'),
-    t('orders.reasonRefused'),
-    t('orders.reasonOutOfStock'),
-  ]),
-];
+/** credo's own reasons, by their word's key: an order's cancel, and a delivery that could not be made. */
+const ORDER_REASONS = [
+  'orders.reasonChangedMind',
+  'orders.reasonRefused',
+  'orders.reasonOutOfStock',
+] as const;
+const DELIVERY_REASONS = [
+  'orders.reasonAway',
+  'orders.reasonRefused',
+  'orders.reasonAddress',
+] as const;
 
-/** The reasons a delivery's cancel offers: the company's own where it saved a list, else these three. */
-export const deliveryReasons = (t: TFunction, saved?: readonly string[]) => [
-  ...reasonsOf(saved, [
-    t('orders.reasonAway'),
-    t('orders.reasonRefused'),
-    t('orders.reasonAddress'),
-  ]),
-];
+/** The reasons offered: the company's saved list, else credo's. A saved line that is one of credo's own in either language
+ * is read as credo's still, in the reader's: a save keeps the saver's words for the lines they did not touch. */
+const reasonsIn = (
+  t: TFunction,
+  standard: typeof ORDER_REASONS | typeof DELIVERY_REASONS,
+  saved: readonly string[] | undefined,
+) => {
+  const read = saved?.map((one) => {
+    const own = standard.find((key) => LANGUAGES.some((lng) => t(key, { lng }) === one));
+    return own === undefined ? one : t(own);
+  });
+  return [
+    ...new Set(
+      reasonsOf(
+        read,
+        standard.map((key) => t(key)),
+      ),
+    ),
+  ];
+};
+
+/** The reasons an order's cancel offers (`reasonsIn`). */
+export const orderReasons = (t: TFunction, saved?: readonly string[]) =>
+  reasonsIn(t, ORDER_REASONS, saved);
+
+/** The reasons a delivery's cancel offers (`reasonsIn`). */
+export const deliveryReasons = (t: TFunction, saved?: readonly string[]) =>
+  reasonsIn(t, DELIVERY_REASONS, saved);
 
 /** Whether a confirmed order was never given to a driver and a day: it was confirmed on a day (`confirmedOn`, which an order confirmed before that was added lacks), has no delivery and none was cancelled (`dropped`). */
 export const neverGiven = (order: Order) =>

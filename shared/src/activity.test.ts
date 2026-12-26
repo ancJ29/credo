@@ -708,6 +708,15 @@ describe('what a person did', () => {
     expect(OWN_ACTIONS.some((action) => action.startsWith('client.'))).toBe(false);
   });
 
+  it('marks a driver’s report and a cancel of an order’s rest, and no other cancel', () => {
+    const cancel = (action: string, after: object) =>
+      ownLineOf(entry(action, { ...memo, after }, 'rec-1'), viewer);
+    expect(cancel('delivery.cancel', { failed: true })).toMatchObject({ failed: true });
+    expect(cancel('delivery.cancel', {})).not.toHaveProperty('failed');
+    expect(cancel('order.cancel', { state: 'fulfilled' })).toMatchObject({ rest: true });
+    expect(cancel('order.cancel', { state: 'cancelled' })).not.toHaveProperty('rest');
+  });
+
   it('gives the act alone for every kind but a person, and none for the operator’s', () => {
     for (const action of OWN_ACTIONS.filter((name) => !name.startsWith('employee.'))) {
       expect(ownLineOf(entry(action, memo, 'rec-1'), viewer)).toEqual({

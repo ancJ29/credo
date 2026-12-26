@@ -30,6 +30,7 @@ const WORD = {
   'order.cancel': 'history.by.orderCancel',
   'order.reopen': 'history.by.orderReopen',
   'order.status': 'history.by.orderStatus',
+  'order.received-back': 'history.order.receivedBack',
   'order.correct': 'history.by.orderCorrect',
   'order.urgent': 'history.by.orderUrgent',
   'order.return': 'history.by.orderReturn',
@@ -122,6 +123,12 @@ function useLines(page: PageProps) {
         return [];
       }
       const { day, time } = stamp(act.at);
+      // a cancel says what it was: a driver's report, or the rest of an order whose delivered part stands
+      const cancel = act.failed
+        ? t('history.order.failReported')
+        : act.rest
+          ? t('history.order.cancelRest')
+          : undefined;
       const title = act.ruled
         ? act.ruled.kind === 'request'
           ? t('history.order.ruledRequest', { word: said('request', act.ruled.status) })
@@ -164,7 +171,7 @@ function useLines(page: PageProps) {
                             ? t('history.order.officeDelivered')
                             : act.mended !== undefined
                               ? put(act.mended)
-                              : t(word);
+                              : (cancel ?? t(word));
       // a payment's line says how it was taken, and that a day's close recorded it
       const paid =
         act.action === 'order.payment'

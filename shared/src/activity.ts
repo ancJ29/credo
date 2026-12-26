@@ -299,6 +299,19 @@ export async function readEntriesByTarget(
 }
 
 /** What every memo carries: who made the change, as shown then, and the record before and after. */
+const failedSchema = z.looseObject({ failed: z.literal(true) });
+
+/** Whether a delivery's cancel was its driver's report that they could not make it, as the record after it holds. */
+export const reportedFailed = (after: unknown) => failedSchema.safeParse(after).success;
+
+const standsSchema = z.looseObject({ state: z.string() });
+
+/** Whether an order's cancel took only its rest, as the record after it holds: an order not cancelled by it stands. */
+export const cancelledRest = (after: unknown) => {
+  const stands = standsSchema.safeParse(after);
+  return stands.success && stands.data.state !== 'cancelled';
+};
+
 const printedMemoSchema = z.looseObject({
   by: z.string(),
   before: z.unknown().optional(),
@@ -635,6 +648,9 @@ export const ownLineSchema = z.strictObject({
   target: z.string().optional(),
   changed: z.array(changedSchema).optional(),
   ref: refSchema.optional(),
+  /** As an order's history line says them (`orderActSchema`): a driver's report, and a cancel of the rest alone. */
+  failed: z.literal(true).optional(),
+  rest: z.literal(true).optional(),
 });
 export type OwnLine = z.infer<typeof ownLineSchema>;
 
@@ -719,7 +735,17 @@ export function ownLineOf(
   // The close wrote a cancel for each delivery so that the order's history can say it; the person's own page
   // has the close's line, which says the same once.
   if (memo.data.byClose === true) return null;
-  const line: OwnLine = { id: entry.id, action: action.data, at: entry.createdAt };
+  const line: OwnLine = {
+    id: entry.id,
+    action: action.data,
+    at: entry.createdAt,
+    ...(action.data === 'delivery.cancel' && reportedFailed(memo.data.after)
+      ? { failed: true as const }
+      : {}),
+    ...(action.data === 'order.cancel' && cancelledRest(memo.data.after)
+      ? { rest: true as const }
+      : {}),
+  };
   if (!action.data.startsWith('employee.')) {
     const ref = refOf(entry, memo.data);
     return ref !== null && viewer.opens?.(ref.kind) ? { ...line, ref } : line;

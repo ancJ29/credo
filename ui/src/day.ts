@@ -59,6 +59,12 @@ export function minuteOf(time: number, language: Language) {
   }).format(time);
 }
 
+/** A time on a page about `day`: the clock alone where the time is that day's, else the day beside it. */
+export function timeOn(time: number, day: string, language: Language) {
+  const clock = minuteOf(time, language);
+  return localDayOf(time) === day ? clock : `${clock}, ${dayOf(time, language)}`;
+}
+
 /** The office's calendar day at this browser: today as `YYYY-MM-DD`, the day a new order is filed
  * under. The walk fixes the browser's clock, and the fake build takes the data set's. */
 export function localToday() {

@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { personActorId, personIdOf, ROOT_ACTOR, type ReadEntry } from './activity';
+import {
+  cancelledRest,
+  personActorId,
+  personIdOf,
+  reportedFailed,
+  ROOT_ACTOR,
+  type ReadEntry,
+} from './activity';
 import { daySchema, outsideSchema } from './orders';
 
 /** The most entries one read of the log gives, as the audit service allows. */
@@ -23,6 +30,7 @@ export const ORDER_ACTIONS = [
   'order.cancel',
   'order.reopen',
   'order.status',
+  'order.received-back',
   'order.correct',
   'order.urgent',
   'order.return',
@@ -55,6 +63,10 @@ export const orderActSchema = z.strictObject({
   delivery: z.string().optional(),
   /** On a delivery's line, that its own driver did it. */
   byDriver: z.literal(true).optional(),
+  /** On the cancel of a delivery, that its driver reported they could not make it (the record's `failed`). */
+  failed: z.literal(true).optional(),
+  /** On an order's cancel, that only what was left went: a part was delivered and the order stands finished. */
+  rest: z.literal(true).optional(),
   to: z.string().optional(),
   /** The id of the driver `to` names; none for an entry that kept none. */
   toId: z.string().optional(),
@@ -291,6 +303,10 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
     ...(outside === undefined ? {} : { outside }),
     ...(mended === undefined ? {} : { mended }),
     ...(reason === undefined ? {} : { reason }),
+    ...(action.data === 'delivery.cancel' && reportedFailed(memo.after)
+      ? { failed: true as const }
+      : {}),
+    ...(action.data === 'order.cancel' && cancelledRest(memo.after) ? { rest: true as const } : {}),
     ...(driver === undefined ? {} : { to: driver.name }),
     ...(driver?.id === undefined ? {} : { toId: driver.id }),
     ...(day === undefined ? {} : { day }),
