@@ -304,9 +304,8 @@ export const en = {
     logoMaker: {
       open: 'Make a logo set',
       title: 'Make a logo set',
-      letter: 'Letter or digit',
       letterNone: 'Enter a letter (A to Z, Đ) or a digit.',
-      use: 'Use this logo set',
+      use: 'Use logo set',
       replaces: 'This logo set replaces the current pictures.',
       notSaved: 'The image “{{picture}}” was not saved.',
       drawFailed: 'The logo set could not be drawn. Try again.',
@@ -465,7 +464,7 @@ export const en = {
     approvedTitle: 'Approved {{name}}',
     approvedIntro: 'Send these to {{contactName}}. The password is only shown once.',
     ownerPhone: 'Sign-in phone number',
-    approveFailed: "Couldn't create the company. Please try again.",
+    approveFailed: "Couldn't approve {{name}}. Please try again.",
   },
   team: {
     add: 'Add operator',
@@ -499,7 +498,7 @@ export const en = {
     linkMadeTitle: 'New invite link generated',
     linkMadeIntro: 'Send this link to {{name}}.',
     linkFailed: "Couldn't generate invite link. Please try again.",
-    deleteTitle: 'Remove {{name}}',
+    deleteTitle: 'Remove {{name}}?',
     deleteIntro: 'Revokes all passkeys, invites and sessions. Operators this person added stay.',
     deleteMake: 'Remove operator',
     undoneTitle: 'This cannot be undone',
@@ -530,7 +529,7 @@ export const en = {
     removeTitle: 'Delete {{name}}?',
     removeTitleUnnamed: 'Delete the passkey added {{day}}?',
     removeGone: 'The device using this passkey can no longer sign in.',
-    removeConfirm: 'Delete',
+    removeConfirm: 'Delete passkey',
     colLastUsed: 'Last used',
     inUse: 'In use',
     rename: 'Rename',
@@ -1274,8 +1273,8 @@ export const en = {
     title: 'Passkeys',
     none: 'No passkeys yet',
     removeAsk:
-      "Remove this passkey? You won't be able to use it to sign in anymore, and your other devices will be signed out.",
-    removeConfirm: 'Remove this passkey',
+      "Delete this passkey? You won't be able to use it to sign in anymore, and your other devices will be signed out.",
+    removeConfirm: 'Delete passkey',
     removed: 'Passkey removed.',
   },
   qrSignIn: {

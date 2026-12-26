@@ -68,7 +68,8 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   );
   const [said, setSaid] = useState<
     | { kind: 'copied'; name: string }
-    | { kind: 'taken' | 'failed' | 'unavailable' }
+    | { kind: 'taken' | 'unavailable' }
+    | { kind: 'failed'; name: string }
     | { kind: 'clipboard'; address: string }
     | null
   >(null);
@@ -80,7 +81,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
     const result = await approving.run(() => api.approveSignUp(one.code));
     sending.current = false;
     setAsking(null);
-    if (result === null) return setSaid({ kind: 'failed' });
+    if (result === null) return setSaid({ kind: 'failed', name: one.name });
     if (result.kind === 'taken') return setSaid({ kind: 'taken' });
     signUps.put(latest.current.filter((other) => other.code !== one.code));
     setMade({ company: one, password: result.password });
@@ -219,7 +220,7 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
       )}
       {said?.kind === 'taken' && <FormMessage kind="error">{t('operator.taken')}</FormMessage>}
       {said?.kind === 'failed' && (
-        <FormMessage kind="error">{t('operator.approveFailed')}</FormMessage>
+        <FormMessage kind="error">{t('operator.approveFailed', { name: said.name })}</FormMessage>
       )}
       {said?.kind === 'clipboard' && (
         <FormMessage

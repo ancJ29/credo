@@ -303,9 +303,8 @@ export const vi: Dictionary = {
     logoMaker: {
       open: 'Tạo bộ logo',
       title: 'Tạo bộ logo',
-      letter: 'Chữ cái hoặc chữ số',
       letterNone: 'Nhập một chữ cái (A đến Z, Đ) hoặc một chữ số.',
-      use: 'Dùng bộ logo này',
+      use: 'Dùng bộ logo',
       replaces: 'Bộ logo này sẽ thay các ảnh đang có.',
       notSaved: 'Chưa lưu được ảnh “{{picture}}”.',
       drawFailed: 'Không vẽ được bộ logo. Hãy thử lại.',
@@ -464,7 +463,7 @@ export const vi: Dictionary = {
     approvedTitle: 'Đã duyệt {{name}}',
     approvedIntro: 'Gửi cho {{contactName}}. Mật khẩu chỉ hiện một lần.',
     ownerPhone: 'Số điện thoại đăng nhập',
-    approveFailed: 'Không thể tạo công ty. Vui lòng thử lại.',
+    approveFailed: 'Không duyệt được {{name}}. Vui lòng thử lại.',
   },
   team: {
     add: 'Thêm quản trị viên',
@@ -498,7 +497,7 @@ export const vi: Dictionary = {
     linkMadeTitle: 'Đã tạo đường dẫn mời mới',
     linkMadeIntro: 'Gửi đường dẫn này cho {{name}}.',
     linkFailed: 'Không thể tạo đường dẫn mời. Vui lòng thử lại.',
-    deleteTitle: 'Xóa quản trị viên {{name}}',
+    deleteTitle: 'Xóa quản trị viên {{name}}?',
     deleteIntro:
       'Thu hồi mọi khóa truy cập, lời mời và phiên đăng nhập. Quản trị viên do người này thêm vẫn được giữ.',
     deleteMake: 'Xóa quản trị viên',
@@ -531,7 +530,7 @@ export const vi: Dictionary = {
     removeTitle: 'Xóa {{name}}?',
     removeTitleUnnamed: 'Xóa khóa truy cập thêm ngày {{day}}?',
     removeGone: 'Thiết bị dùng khóa này sẽ không đăng nhập được nữa.',
-    removeConfirm: 'Xóa',
+    removeConfirm: 'Xóa khóa truy cập',
     colLastUsed: 'Gần nhất',
     inUse: 'Khóa đang dùng',
     rename: 'Đổi tên',
@@ -1267,8 +1266,8 @@ export const vi: Dictionary = {
     title: 'Khóa truy cập',
     none: 'Chưa có khóa truy cập',
     removeAsk:
-      'Gỡ khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
-    removeConfirm: 'Gỡ khóa truy cập này',
+      'Xóa khóa truy cập này? Khóa sẽ không đăng nhập được nữa, và các thiết bị khác của bạn sẽ bị đăng xuất.',
+    removeConfirm: 'Xóa khóa truy cập',
     removed: 'Đã gỡ khóa truy cập.',
   },
   qrSignIn: {

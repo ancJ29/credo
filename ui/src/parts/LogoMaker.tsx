@@ -26,11 +26,12 @@ const STOPPED = {
   conflict: 'settings.conflict',
 } as const;
 
-/** The window that makes a company's set of logos from one letter and one colour: both start from the company's (the first letter of its name, its brand colour) and change the set alone, never the brand colour; the set is shown as the header, the sign-in card, the tab and the phone's home screen will wear it, and one act saves the four pictures one after another. A save that stops says which picture was not saved and keeps the window, and the next press sends only those not yet saved. */
+/** The window that makes a company's set of logos from one letter and one colour: both start from the company's (the first of its mark's letters or of its name, its brand colour) and change the set alone, never the brand colour; the set is shown as the header, the sign-in card, the tab and the phone's home screen will wear it, and one act saves the four pictures one after another. A save that stops says which picture was not saved and keeps the window, and the next press sends only those not yet saved. */
 export function LogoMaker({
   opened,
   onClose,
   name,
+  letters,
   brand,
   whiteHeader,
   replaces,
@@ -40,6 +41,8 @@ export function LogoMaker({
   opened: boolean;
   onClose: () => void;
   name: string;
+  /** The letters the company typed for its mark, where it did: the set starts from the first. */
+  letters?: string;
   /** The page's brand colour: the colour the set starts from, and the header's in the preview. */
   brand: string;
   whiteHeader: boolean;
@@ -50,7 +53,7 @@ export function LogoMaker({
 }) {
   const { t } = useTranslation();
   const codeId = useId();
-  const [typed, setTyped] = useState(markLetter(name));
+  const [typed, setTyped] = useState([...markLetter(name, letters)][0] ?? '');
   const [colour, setColour] = useState(brand);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -128,7 +131,7 @@ export function LogoMaker({
       <div className={classes.logoWindow}>
         <Stack gap="md">
           <TextInput
-            label={t('settings.logoMaker.letter')}
+            label={t('settings.markLetters')}
             value={typed}
             error={letter === null ? t('settings.logoMaker.letterNone') : undefined}
             w={WIDTHS.colour}

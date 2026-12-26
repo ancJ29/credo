@@ -220,6 +220,7 @@ export function BrandingPage({
                           opened={making}
                           onClose={closeMaker}
                           name={draft.name}
+                          letters={draft.markLetters}
                           brand={brand}
                           whiteHeader={draft.whiteHeader}
                           replaces={!noPicture}
