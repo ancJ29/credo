@@ -34,7 +34,6 @@ describe('a new link for a colleague, asked over the list', () => {
     expect(
       within(dialog).getByText(words.team.linkIntroActive.replace('{{name}}', 'Minh Quân')),
     ).toBeTruthy();
-    expect(within(dialog).getByText(words.passkey.willAsk)).toBeTruthy();
     expect(api.newOperatorLink).not.toHaveBeenCalled();
     await press(dialog);
 

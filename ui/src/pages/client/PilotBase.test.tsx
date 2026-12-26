@@ -28,7 +28,6 @@ describe('a new company adds a person by the name alone, on a phone', () => {
     openApp('/staff/new', { empty: true, noStaff: true, language: 'vi' });
 
     await nameBox();
-    expect(screen.queryByText(words.addPerson.passwordNote)).toBeNull();
     for (const label of [words.addPerson.department, words.addPerson.position]) {
       expect(screen.queryByLabelText(starting(label))).toBeNull();
     }
@@ -223,6 +222,5 @@ describe('a company with departments draws the window as before', () => {
     expect(screen.getByLabelText(starting(words.addPerson.code))).toBeTruthy();
     expect(screen.getByRole('combobox', { name: words.addPerson.department })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: words.addPerson.position })).toBeTruthy();
-    expect(screen.getByText(words.addPerson.passwordNote)).toBeTruthy();
   });
 });

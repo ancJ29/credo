@@ -81,7 +81,7 @@ export const PROOF: Record<string, (w: (typeof DICTIONARIES)['en']) => string> =
     `alert: ${w.import.noName.replaceAll('{{name}}', w.addPerson.name)}`,
   'admin-staff:staff-23-back-on': (w) => `button: ${w.person.openPassword}`,
   'admin-staff:staff-24-email-sign-in': (w) =>
-    `textbox "${w.auth.username}" = "hung@minh-phat.example" placeholder "${w.auth.usernamePlaceholder}"`,
+    `textbox "${w.auth.username}" = "hung@minh-phat.example"`,
   'admin-staff:staff-25-add-passkey': (w) => `heading: ${w.ownPasskey.title}`,
   'admin-staff:staff-26-passkey-added': (w) => `status: ${w.ownPasskey.added}`,
   'admin-staff:staff-27-passkey-sign-in': (w) => `heading: ${w.ownPasskey.title}`,

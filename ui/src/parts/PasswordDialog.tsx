@@ -80,9 +80,7 @@ export function PasswordDialog({
             ]}
             onChange={setMode}
           />
-          {mode === 'auto' ? (
-            <Text>{t('person.passwordAutoText')}</Text>
-          ) : (
+          {mode === 'typed' && (
             <>
               <PasswordBox
                 label={t('person.passwordNew')}

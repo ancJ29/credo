@@ -1,5 +1,5 @@
 import { normaliseClientCode, passwordIsValid } from '@credo/shared';
-import { Box, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Stack, TextInput } from '@mantine/core';
 import { PasswordBox } from '../../components/atoms/PasswordBox';
 import { ActionRow } from '../../components/atoms/ActionRow';
 import { type SubmitEvent, useState } from 'react';
@@ -10,7 +10,7 @@ import { type ClientFormProps, type OperatorPageProps } from '../../page';
 import { type Passkeys } from '../../passkeys';
 import { touch } from '../../touch';
 import { useSave } from '../../useSave';
-import { TYPE, WIDTHS } from '../../design-system/tokens';
+import { WIDTHS } from '../../design-system/tokens';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { ActionButton } from '../../components/atoms/ActionButton';
 import { Panel } from '../../components/organisms/Panel';
@@ -128,7 +128,6 @@ function RootPasswordForm({
                 value={typed.again}
                 onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
               />
-              <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
               <ActionRow>
                 <ActionButton meaning="other" to={companyAddress(code)}>
                   {t('parts.cancel')}

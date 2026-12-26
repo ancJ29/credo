@@ -98,10 +98,7 @@ function DialogSample({ name }: { name: string }) {
         confirm={{
           tone: 'danger',
           icon: <IconPower size={ICON_SIZES.mark} />,
-          lines: [
-            t('person.switchOffSignOut', { name: words.shortName }),
-            t('person.switchOffKept'),
-          ],
+          lines: [t('person.switchOffSignOut', { name: words.shortName })],
         }}
       />
     );

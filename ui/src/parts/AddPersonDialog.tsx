@@ -14,7 +14,7 @@ import { Fold } from '../components/atoms/Fold';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { CopyCard } from '../components/molecules/CopyText';
 import { Dialog } from '../components/organisms/Dialog';
-import { PHONE_QUERY, TYPE } from '../design-system/tokens';
+import { PHONE_QUERY } from '../design-system/tokens';
 import { failedWords } from '../failedWords';
 import { Loaded } from '../frame/Loaded';
 import { putDoc } from '../copies';
@@ -335,7 +335,6 @@ export function AddPersonDialog({
                     )}
                   </FieldPair>
                 )}
-              {user.root && <Text {...TYPE.caption}>{t('addPerson.passwordNote')}</Text>}
             </>
           )}
           <Fold title={t('addPerson.more')} open={short && foldRefused} last={phone}>

@@ -137,7 +137,7 @@ import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
-import { ICON_SIZES, TONES, TYPE } from './tokens';
+import { ICON_SIZES, TONES } from './tokens';
 
 /** The signed-in person the sample's customer card asks what may be opened. */
 const OFFICE_PAGE = {
@@ -968,7 +968,6 @@ function Confirm({ erase }: { erase: boolean }) {
               value={typed}
               onChange={(event) => setTyped(event.currentTarget.value)}
             />
-            <Text {...TYPE.caption}>{t('passkey.willAsk')}</Text>
             <ActionRow>
               <ActionButton meaning="other" to="/operator/clients">
                 {t('parts.cancel')}
