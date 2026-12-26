@@ -2028,7 +2028,7 @@ export const en = {
     unsentText: 'Check the network, then press Send again.',
     toList: 'Back to the list',
     cancelledTitle: 'This delivery note is cancelled. Do not deliver.',
-    failedTitle: 'You reported it could not be delivered.',
+    failedTitle: 'Updated',
   },
   camera: {
     title: 'Camera',
