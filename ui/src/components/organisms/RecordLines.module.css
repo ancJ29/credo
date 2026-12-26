@@ -4,6 +4,10 @@
   border-top: 1px solid var(--credo-border);
 }
 
+.list[data-under] {
+  border-top: none;
+}
+
 .row {
   display: flex;
   align-items: flex-start;

@@ -1,4 +1,5 @@
 import { type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
+import { useFirstRows } from '../useFirstRows';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,10 +61,13 @@ function GoodsRow({
   const { record: order } = doc;
   const moved = prices ? movedOf(doc, products) : new Map<string, number>();
   const notes = useDeliveredNotes(order);
+  const first = useFirstRows(order.lines.length);
   return (
     <RecordLines
+      underLine
+      more={first.more}
       headings={headings}
-      lines={order.lines.map((line) =>
+      lines={order.lines.slice(0, first.shown).map((line) =>
         lineRow(line, {
           moved: moved.get(line.productId),
           note: notes.get(line.productId),

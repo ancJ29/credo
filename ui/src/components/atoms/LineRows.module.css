@@ -8,6 +8,10 @@
   border-top: 1px solid var(--credo-border);
 }
 
+[data-under] > .row:first-child {
+  border-top: none;
+}
+
 .name {
   min-width: 0;
   overflow-wrap: anywhere;

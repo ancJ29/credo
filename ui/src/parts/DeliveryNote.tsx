@@ -13,6 +13,7 @@ import {
   orderDayOf,
   phoneShown,
 } from '@credo/shared';
+import { useFirstRows } from '../useFirstRows';
 import { Group, Stack, Text } from '@mantine/core';
 import { IconCircleX, IconClock, IconPackageExport } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
@@ -426,6 +427,7 @@ export function NoteLines({
 }) {
   const { t, i18n } = useTranslation();
   const money = useMoney();
+  const first = useFirstRows(request.lines.length);
   const rows: LineRow[] = request.lines.map((line) => ({
     key: line.productId,
     name: (
@@ -445,14 +447,19 @@ export function NoteLines({
         : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
     figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
   }));
+  const drawn = rows.slice(0, first.shown);
   return (
-    <LineRows
-      rows={
-        totalShown && request.total !== undefined
-          ? [...rows, { key: 'total', name: t('orders.total'), figure: money(request.total) }]
-          : rows
-      }
-    />
+    <Stack gap="xs" align="stretch">
+      <LineRows
+        underLine
+        rows={
+          totalShown && request.total !== undefined
+            ? [...drawn, { key: 'total', name: t('orders.total'), figure: money(request.total) }]
+            : drawn
+        }
+      />
+      {first.more}
+    </Stack>
   );
 }
 

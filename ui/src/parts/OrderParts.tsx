@@ -9,6 +9,7 @@ import {
   type Product,
   LANGUAGES,
 } from '@credo/shared';
+import { useFirstRows } from '../useFirstRows';
 import type { TFunction } from 'i18next';
 import { Radio, Stack, TextInput } from '@mantine/core';
 import { IconCircleX } from '@tabler/icons-react';
@@ -143,11 +144,13 @@ export function LinesTable({
   const money = useMoney();
   const headings = useLineHeadings();
   const lineRow = useLineRow(prices);
+  const first = useFirstRows(lines.length);
   return (
     <RecordLines
       unitUnder={unitUnder}
+      more={first.more}
       headings={headings}
-      lines={lines.map((line) =>
+      lines={lines.slice(0, first.shown).map((line) =>
         lineRow(line, {
           code: codes?.('products', { id: line.productId, code: line.code }),
           note: notes?.get(line.productId),

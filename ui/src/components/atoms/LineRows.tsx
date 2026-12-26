@@ -13,9 +13,10 @@ export type LineRow = {
 };
 
 /** See its gallery entry. */
-export function LineRows({ rows }: { rows: LineRow[] }) {
+export function LineRows({ rows, underLine }: { rows: LineRow[]; underLine?: boolean }) {
   return (
-    <Stack gap={0}>
+    // `underLine`: the rows stand under a line already (a tab's), so the first draws none of its own.
+    <Stack gap={0} data-under={underLine || undefined}>
       {rows.map(({ key, name, line, figure }) => (
         <div key={key} className={classes.row}>
           <Stack gap={0} className={classes.name}>
