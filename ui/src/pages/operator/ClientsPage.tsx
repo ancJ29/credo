@@ -6,7 +6,7 @@ import {
   normalisePhone,
   phoneShown,
 } from '@credo/shared';
-import { Stack } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { IconCheck, IconCopy, IconSettings, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -68,7 +68,8 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
   );
   const [said, setSaid] = useState<
     | { kind: 'copied'; name: string }
-    | { kind: 'taken' | 'failed' | 'unavailable' | 'clipboard' }
+    | { kind: 'taken' | 'failed' | 'unavailable' }
+    | { kind: 'clipboard'; address: string }
     | null
   >(null);
 
@@ -99,12 +100,13 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
 
   async function copy(name: string, code: string) {
     setSaid(null);
+    const address = clientAddress(window.location.origin, code);
     try {
-      await navigator.clipboard.writeText(clientAddress(window.location.origin, code));
+      await navigator.clipboard.writeText(address);
       setSaid({ kind: 'copied', name });
     } catch {
       // The browser refused the clipboard (an address without its rights): the service is up, so it is not said to be down.
-      setSaid({ kind: 'clipboard' });
+      setSaid({ kind: 'clipboard', address });
     }
   }
 
@@ -220,7 +222,14 @@ export function ClientsPage({ api, onSignedOut, columnWidths }: OperatorPageProp
         <FormMessage kind="error">{t('operator.approveFailed')}</FormMessage>
       )}
       {said?.kind === 'clipboard' && (
-        <FormMessage kind="error">{t('operator.copyRefused')}</FormMessage>
+        <FormMessage
+          reveal
+          kind="error"
+          // the address to copy by hand, taken whole by one press
+          act={<Text style={{ userSelect: 'all', overflowWrap: 'anywhere' }}>{said.address}</Text>}
+        >
+          {t('operator.copyRefused')}
+        </FormMessage>
       )}
       {said?.kind === 'unavailable' && (
         <FormMessage kind="error">{t('common.unavailable')}</FormMessage>
