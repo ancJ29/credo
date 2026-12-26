@@ -163,8 +163,7 @@ function OutsideDialog({
     <Dialog
       opened
       onClose={onClose}
-      title={t('orders.outsideTitle', { number: doc.record.number })}
-      whole={doc.record.number}
+      title={t('orders.outside')}
       subject={t('orders.sendSubject', {
         number: doc.record.number,
         name: doc.record.customer.name,
@@ -177,7 +176,7 @@ function OutsideDialog({
           disabled: !ready,
           busy,
         },
-        others: [{ label: t('orders.keepAsIs'), onClick: onClose }],
+        others: [{ label: t('parts.cancel'), onClick: onClose }],
       }}
     >
       <Stack gap="sm">

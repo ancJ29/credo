@@ -16,7 +16,6 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
 import type { RowAct, RowTake } from '../components/molecules/MoveRow';
-import { BottomBar } from '../components/organisms/BottomBar';
 import { Dialog } from '../components/organisms/Dialog';
 import { Loaded } from '../frame/Loaded';
 import {
@@ -508,15 +507,6 @@ function SendDialog({
       onClose={onClose}
       title={title}
       subject={subject}
-      bar={{
-        back: t('orders.sendBack'),
-        draw: (back, main) => (
-          <BottomBar>
-            {back}
-            {main}
-          </BottomBar>
-        ),
-      }}
       mainFirst={mainFirst === true}
       quiet={touch}
       hold={choice.adding !== null}
@@ -535,6 +525,7 @@ function SendDialog({
                 disabled: !ready,
                 busy,
               },
+              others: [{ label: t('parts.cancel'), onClick: onClose }],
             }
           : undefined
       }

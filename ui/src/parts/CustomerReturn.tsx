@@ -1,5 +1,5 @@
 import { can, type OrderDoc, type SavedOrder, returnableOf } from '@credo/shared';
-import { Stack, Text, TextInput } from '@mantine/core';
+import { Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -105,7 +105,10 @@ export function CustomerReturn({
           opened
           onClose={() => setOpen(false)}
           title={t('orders.customerReturn')}
-          subject={order.number}
+          subject={t('orders.sendSubject', {
+            number: order.number,
+            name: order.customer.name,
+          })}
           acts={{
             main: {
               label: t('orders.customerReturn'),
@@ -113,35 +116,43 @@ export function CustomerReturn({
               disabled: !boxes.ready,
               busy: save.busy,
             },
+            others: [{ label: t('parts.cancel'), onClick: () => setOpen(false) }],
           }}
         >
           <Stack gap="sm">
             {boxes.boxes.map((box) => (
-              <Stack key={box.productId} gap="xs">
-                <TextInput
-                  label={`${t('orders.returnQuantity')} · ${box.name}`}
-                  description={t('orders.returnLeft', {
+              <Stack key={box.productId} gap={4}>
+                <Text {...TYPE.bodyStrong}>{box.name}</Text>
+                <Text {...TYPE.caption}>
+                  {t('orders.returnLeft', {
                     quantity: plainNumberOf(box.left, language),
                     unit: box.unit,
                   })}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={box.quantity}
-                  rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
-                  rightSectionWidth={64}
-                  error={box.badQuantity ? t('orders.quantityBad') : undefined}
-                  onChange={(event) => type(box.productId, 'quantity', event.currentTarget.value)}
-                />
-                <TextInput
-                  label={`${t('orders.returnGood')} · ${box.name}`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={box.good}
-                  rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
-                  rightSectionWidth={64}
-                  error={box.badGood ? t('orders.quantityBad') : undefined}
-                  onChange={(event) => type(box.productId, 'good', event.currentTarget.value)}
-                />
+                </Text>
+                <Group gap="xs" grow wrap="nowrap" align="flex-start">
+                  <TextInput
+                    label={t('orders.returnQuantity')}
+                    aria-label={`${t('orders.returnQuantity')} · ${box.name}`}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={box.quantity}
+                    rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
+                    rightSectionWidth={64}
+                    error={box.badQuantity ? t('orders.quantityBad') : undefined}
+                    onChange={(event) => type(box.productId, 'quantity', event.currentTarget.value)}
+                  />
+                  <TextInput
+                    label={t('orders.returnGood')}
+                    aria-label={`${t('orders.returnGood')} · ${box.name}`}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={box.good}
+                    rightSection={<Text {...TYPE.caption}>{box.unit}</Text>}
+                    rightSectionWidth={64}
+                    error={box.badGood ? t('orders.quantityBad') : undefined}
+                    onChange={(event) => type(box.productId, 'good', event.currentTarget.value)}
+                  />
+                </Group>
               </Stack>
             ))}
             <StepSays

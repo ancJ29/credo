@@ -1,6 +1,5 @@
 import type { FlowColour } from '@credo/shared';
 import { Drawer, Group, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
-import { IconArrowLeft } from '@tabler/icons-react';
 import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
@@ -43,7 +42,6 @@ export function Dialog({
   hold,
   mainFirst,
   quiet,
-  bar,
   children,
 }: {
   opened: boolean;
@@ -60,8 +58,6 @@ export function Dialog({
   mainFirst?: boolean;
   /** Opens with no box focused (a box's list or the keyboard would open over what the window shows); a press on a box does as usual. */
   quiet?: boolean;
-  /** A phone's full-screen foot as a `BottomBar`: the accessible name of its back press, and the call that draws the bar round the back press and the main act. None: the stacked buttons, as before. */
-  bar?: { back: string; draw: (back: ReactNode, main: ReactNode) => ReactNode };
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -182,14 +178,7 @@ export function Dialog({
             </div>
           )}
         </Stack>
-        {foot.length === 0 ? null : phone && bar !== undefined && !asSheet ? (
-          bar.draw(
-            <button type="button" className={classes.back} aria-label={bar.back} onClick={onClose}>
-              <IconArrowLeft size={24} aria-hidden />
-            </button>,
-            foot[foot.length - 1],
-          )
-        ) : phone ? (
+        {foot.length === 0 ? null : phone ? (
           <Stack
             gap="xs"
             className={asSheet ? `${classes.pinned} ${classes.sheetFoot}` : classes.foot}
