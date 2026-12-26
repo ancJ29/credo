@@ -59,6 +59,7 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'employee.password': 'person',
   'employee.code': 'person',
   'employee.photo': 'person',
+  'employee.photoRemove': 'person',
   'employee.email': 'person',
   'employee.qr': 'person',
   'employee.invite': 'person',

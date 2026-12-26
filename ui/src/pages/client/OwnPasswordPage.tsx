@@ -16,6 +16,7 @@ import { OwnHead } from '../../parts/OwnHead';
 
 const OUTCOME_WORDS = {
   changed: 'ownPassword.changed',
+  empty: 'ownPassword.currentEmpty',
   wrong: 'ownPassword.wrong',
   invalid: 'ownPassword.invalid',
   mismatch: 'ownPassword.mismatch',
@@ -41,7 +42,7 @@ export function OwnPasswordPage(props: Props) {
   async function change(event: SubmitEvent) {
     event.preventDefault();
     save.clear();
-    if (typed.current === '') return setSaid('wrong');
+    if (typed.current === '') return setSaid('empty');
     if (!passwordIsValid(typed.next)) return setSaid('invalid');
     if (typed.next !== typed.again) return setSaid('mismatch');
     setSaid(null);

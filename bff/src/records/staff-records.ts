@@ -230,13 +230,14 @@ export async function removeEmailClaim(storage: TenantStorage, email: string, ta
 }
 
 /** A person's one-time sign-in written over the one they held, over the tag it was read at: a record
- * that moved is read again, {@link ATTEMPTS} times at most, then a fault (a 503). */
+ * that moved is read again, {@link ATTEMPTS} times at most, then a fault (a 503). Answers the one that
+ * was written over, or null for none. */
 export async function replaceQr(storage: TenantStorage, employeeId: string, record: object) {
-  await rewrite(
+  return await rewrite(
     storage,
     recordKeys.tenant(storage.tenantId).signInQr(employeeId),
     () => readQr(storage, employeeId),
-    () => ({ next: record, answer: undefined }),
+    (held) => ({ next: record, answer: held?.qr ?? null }),
     'the QR record moved on every attempt to be replaced',
   );
 }

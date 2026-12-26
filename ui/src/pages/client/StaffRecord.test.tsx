@@ -912,6 +912,46 @@ describe('a photo', () => {
     expect(await (await dialog()).findByText(words.person.photoConflict)).toBeTruthy();
   });
 
+  it('A photo is removed only after it is asked, and a removal that fails or meets a newer photo says so', async () => {
+    const ask = async () => {
+      await camera();
+      await user.click((await dialog()).getByRole('button', { name: words.person.photoRemove }));
+      expect((await dialog()).getByText(words.person.photoRemoveAsk)).toBeTruthy();
+    };
+    const confirm = async () =>
+      user.click((await dialog()).getByRole('button', { name: words.person.photoRemove }));
+    for (const [cue, said] of [
+      ['removePhoto:503', words.person.photoRemoveFailed],
+      ['removePhoto:409', words.person.photoRemoveConflict],
+    ]) {
+      const app = openApp(readAt('EMP-0003'), { cue });
+      await ask();
+      await confirm();
+      expect(await (await dialog()).findByText(said)).toBeTruthy();
+      app.unmount();
+    }
+
+    // a conflict that carries no newer photo keeps the one shown
+    const bare = openApp(readAt('EMP-0003'), {
+      override: (spied) => spied.removePhoto.mockResolvedValue({ kind: 'conflict', current: null }),
+    });
+    await ask();
+    await confirm();
+    expect(await (await dialog()).findByText(words.person.photoRemoveConflict)).toBeTruthy();
+    bare.unmount();
+
+    const { api } = openApp(readAt('EMP-0003'));
+    await ask();
+    await user.click((await dialog()).getByRole('button', { name: words.parts.cancel }));
+    expect(api.removePhoto).not.toHaveBeenCalled();
+    await user.click((await dialog()).getByRole('button', { name: words.person.photoRemove }));
+    await confirm();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.removePhoto).toHaveBeenCalledWith(person('EMP-0003').id, 'p1');
+    expect(screen.queryByRole('img', { name: 'Lê Minh Châu' })).toBeNull();
+  });
+
   it('A cancelled choice saves nothing, and Cancel leaves the dialog', async () => {
     vi.mocked(shrinkToPhoto).mockClear();
     const { api } = openApp(readAt('EMP-0003'));

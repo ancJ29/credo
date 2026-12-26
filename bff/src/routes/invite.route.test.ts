@@ -213,6 +213,30 @@ describe('An invitation is the QR code’s record with three days and a mark', (
     expect((await press(t, tuan.id, three.secret)).statusCode).toBe(200);
   });
 
+  it('says an earlier one is replaced only where it could still have signed them in', async () => {
+    const t = await inviteTenant();
+    const tuan = await person(t, { code: 'EMP-0004' });
+    const replaced = async (reply: ReturnType<typeof invite>) =>
+      (await reply).json<{ replaced?: true }>().replaced;
+
+    // none held, then one that stands, of either kind
+    expect(await replaced(invite(t, tuan.id))).toBeUndefined();
+    expect(await replaced(qr(t, tuan.id))).toBe(true);
+    expect(await replaced(invite(t, tuan.id))).toBe(true);
+    // past its time
+    t.time.advance(INVITE_DAYS * DAY);
+    expect(await replaced(invite(t, tuan.id))).toBeUndefined();
+    // spent
+    const sent = await invited(t, tuan.id);
+    expect((await press(t, tuan.id, sent.secret)).statusCode).toBe(200);
+    expect(await replaced(invite(t, tuan.id))).toBeUndefined();
+    // an invitation closed by a new password
+    await t.rootCall.send('PUT', `/api/employees/${tuan.id}/password`, {
+      password: 'New-password-2@',
+    });
+    expect(await replaced(invite(t, tuan.id))).toBeUndefined();
+  });
+
   /** The person's sign-in record's generation as it is stored now. */
   const generationOf = async (t: Tenant, id: string) =>
     ((await t.client.getRecord(t.keys.user(id)))?.data as { generation: string }).generation;

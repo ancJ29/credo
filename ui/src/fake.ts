@@ -1150,6 +1150,9 @@ export function createFakeApi({
     [DEMO_EMPLOYEES.find((person) => person.code === 'EMP-0005')!.id, DEMO_DRIVER_QR_SECRET],
   ]);
 
+  /** Whether a press of this run gave the person the one they hold: the data set's two were sent to
+   * nobody, so their replacing is not said. */
+  const wasGiven = (id: string) => qrs.get(id)?.includes('-minted-') === true;
   /** The people whose live one-time sign-in is an invitation. As on the server, an act that gives the person's sign-in a new generation (a password, a lock or an unlock, passkeys removed, their own new password; a new code does not) closes it, and a QR code does not. */
   const invites = new Set<string>();
   const closeInvite = (id: string) => {
@@ -4839,10 +4842,15 @@ export function createFakeApi({
         // Counted, not random: the same walk shows the same link on every build, so an answer
         // given to the screen keeps holding.
         const secret = `fake-qr-minted-${++minted}`;
+        const replaced = wasGiven(id);
         qrs.set(id, secret);
         invites.delete(id);
         enter('employee.qr', id);
-        return { link: qrLink(DEMO_CODE, id, secret), expiresAt: Date.now() + QR_MINUTES * 60_000 };
+        return {
+          link: qrLink(DEMO_CODE, id, secret),
+          expiresAt: Date.now() + QR_MINUTES * 60_000,
+          ...(replaced ? { replaced: true as const } : {}),
+        };
       }),
 
     issueInvite: (id) =>
@@ -4852,12 +4860,14 @@ export function createFakeApi({
         if (!staffConfig(servedSetup()).fields.qr) throw new ApiError(403);
         // Counted as the QR codes are, and replacing the person's last one-time sign-in.
         const secret = `fake-invite-minted-${++minted}`;
+        const replaced = wasGiven(id);
         qrs.set(id, secret);
         invites.add(id);
         enter('employee.invite', id);
         return {
           link: inviteLink(DEMO_CODE, id, secret),
           expiresAt: Date.now() + INVITE_DAYS * 24 * 60 * 60_000,
+          ...(replaced ? { replaced: true as const } : {}),
         };
       }),
 
@@ -4938,6 +4948,25 @@ export function createFakeApi({
             kind: 'saved' as const,
             reply: { photo: request.photo, version: `p${version}` },
           };
+        },
+        () => ({ kind: 'conflict' as const, current: photoNow(id) }),
+      ),
+
+    removePhoto: (id, version) =>
+      call(
+        'removePhoto',
+        () => {
+          person(id);
+          if (!staffConfig(servedSetup()).fields.avatar) throw new ApiError(403);
+          const held = photos.get(id);
+          if (held && version !== `p${held.version}`) {
+            return { kind: 'conflict' as const, current: photoNow(id) };
+          }
+          if (held) {
+            photos.delete(id);
+            enter('employee.photoRemove', id);
+          }
+          return { kind: 'saved' as const, reply: { photo: null, version: '' } };
         },
         () => ({ kind: 'conflict' as const, current: photoNow(id) }),
       ),

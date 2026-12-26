@@ -1,4 +1,4 @@
-import { MAX_DESCRIPTION, MAX_FORMATTED_NAME } from '@credo/shared';
+import { MAX_DESCRIPTION, MAX_FORMATTED_NAME, NAME_MAX } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { BrandName } from '../components/atoms/BrandName';
@@ -30,6 +30,7 @@ export function IdentityFields({
       <ChangedField changed={!!changed.name}>
         <TextInput
           label={t('settings.name')}
+          maxLength={NAME_MAX}
           required
           value={name}
           onChange={(event) => onChange('name', event.currentTarget.value)}

@@ -57,6 +57,7 @@ export function ApprovedSheet({
       opened
       sheet
       onClose={onDone}
+      hold={password !== null}
       title={t('operator.approvedTitle', { name: company.name })}
       subject={company.code}
       acts={{ main: { label: t('parts.done'), onClick: onDone } }}

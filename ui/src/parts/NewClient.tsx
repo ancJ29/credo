@@ -6,6 +6,7 @@ import {
   readCompanyFile,
   type CompanyFileRead,
   type Language,
+  NAME_MAX,
 } from '@credo/shared';
 import { FileInput, Stack, Text, TextInput } from '@mantine/core';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -128,6 +129,7 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
               />
               <TextInput
                 label={t('operator.companyName')}
+                maxLength={NAME_MAX}
                 required
                 error={wrong.name && t('operator.nameInvalid')}
                 value={name}
@@ -135,6 +137,7 @@ export function NewClient({ status, boxes = [], signUpLink, onSubmit }: Props) {
               />
               <TextInput
                 label={t('operator.ownerName')}
+                maxLength={NAME_MAX}
                 autoComplete="off"
                 required
                 error={wrong.ownerName && t('operator.ownerNameInvalid')}

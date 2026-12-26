@@ -997,7 +997,7 @@ describe('one’s own password', () => {
     await user.type(screen.getByLabelText(words.ownPassword.again), NEW);
     await userEvent.clear(screen.getByLabelText(words.ownPassword.current));
     await submit();
-    expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.wrong);
+    expect((await screen.findByRole('alert')).textContent).toBe(words.ownPassword.currentEmpty);
     expect(api.changePassword).not.toHaveBeenCalled();
   });
 

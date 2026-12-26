@@ -948,6 +948,7 @@ describe('the fake Api', () => {
         'getPhoto',
         'ownPhoto',
         'savePhoto',
+        'removePhoto',
         'savePicture',
         'archiveEmployee',
         'restoreEmployee',
@@ -2005,9 +2006,13 @@ describe('the fake Api', () => {
       `/login?invite=${bao.id}.${secretOf(invite.link)}&client-code=${DEMO_CODE}`,
     );
     expect(invite.expiresAt - Date.now()).toBeGreaterThan(2.9 * 86_400_000);
+    // the data set's own code was sent to nobody; a press's is said to be replaced by the next
+    expect(invite.replaced).toBeUndefined();
     const qr = await api.issueQr(bao.id);
+    expect(qr.replaced).toBe(true);
     expect(await status(api.signInQr(bao.id, secretOf(invite.link)))).toBe(401);
     const again = await api.issueInvite(bao.id);
+    expect(again.replaced).toBe(true);
     expect(await status(api.signInQr(bao.id, qr.link.split('.').pop()!))).toBe(401);
     expect((await api.signInQr(bao.id, secretOf(again.link))).user.name).toBe(bao.name);
     expect(await status(api.signInQr(bao.id, secretOf(again.link)))).toBe(401);
@@ -3277,6 +3282,18 @@ describe('the fake Api’s record and list', () => {
     });
     expect(await status(api.getPhoto('missing'))).toBe(404);
     expect(await status(api.savePhoto('missing', { photo, version: '' }))).toBe(404);
+    // taken away over the version read, a moved one a conflict, none staying none
+    expect(await api.removePhoto(hung?.id ?? '', 'p1')).toEqual({
+      kind: 'conflict',
+      current: { photo, version: 'p2' },
+    });
+    for (const version of ['p2', 'p2']) {
+      expect(await api.removePhoto(hung?.id ?? '', version)).toEqual({
+        kind: 'saved',
+        reply: { photo: null, version: '' },
+      });
+    }
+    expect(await api.getPhoto(hung?.id ?? '')).toEqual({ photo: null, version: '' });
   });
 
   it('A saved staff setup keeps its fields, its own fields and its numbering, and one saved without them keeps the stored ones, as the BFF does', async () => {
@@ -3455,6 +3472,7 @@ describe('the fake’s short name and personal information', () => {
     expect(await status(api.savePhoto(lan?.id ?? '', { photo: DEMO_PHOTO, version: '' }))).toBe(
       403,
     );
+    expect(await status(api.removePhoto(lan?.id ?? '', 'p1'))).toBe(403);
   });
 });
 

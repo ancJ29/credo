@@ -203,6 +203,7 @@ export function AddPersonDialog({
           next: over
             ? { label: over.back, onClick: onClose }
             : { label: t('addPerson.another'), onClick: another },
+          done: !over,
         }}
         onClose={onClose}
       />
@@ -214,6 +215,8 @@ export function AddPersonDialog({
       <Dialog
         opened
         onClose={onClose}
+        // The password is shown once: the window is shut by its own buttons alone.
+        hold
         title={t('addPerson.madeTitle')}
         acts={
           over
@@ -223,7 +226,10 @@ export function AddPersonDialog({
                   label: t('addPerson.open'),
                   onClick: () => void navigate(`/staff/${made.employee.employee.id}`),
                 },
-                others: [{ label: t('addPerson.another'), onClick: another }],
+                others: [
+                  { label: t('parts.done'), onClick: onClose },
+                  { label: t('addPerson.another'), onClick: another },
+                ],
               }
         }
       >

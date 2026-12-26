@@ -506,7 +506,7 @@ function ClientAppBody({
       'staff-import': <ImportPage {...props} />,
       'staff-names': <StaffNamesPage {...props} />,
       'first-setup': <FirstSetupPage {...props} />,
-      person: <PersonPage {...props} />,
+      person: <PersonPage {...props} methods={methods ?? null} />,
       customers: <ListPage kind="customers" {...props} />,
       products: <ListPage kind="products" {...props} />,
       ...byKind('new', (kind) => <ListPage kind={kind} adding {...props} />),

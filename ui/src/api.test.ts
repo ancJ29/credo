@@ -2338,6 +2338,34 @@ describe('the API client', () => {
       expect(calls[0]?.path).toBe(`/api/employees/${id}/photo`);
       expect(calls[2]?.init).toMatchObject({ method: 'PUT' });
     });
+
+    it('takes a photo away over the version read, a moved version being a conflict', async () => {
+      const photo = 'data:image/png;base64,AAAA';
+      const { calls, api } = fake(
+        json({ photo: null, version: '' }),
+        json({ current: { photo, version: 'p3' } }, 409),
+        json({}, 409),
+        new Response('not json', { status: 409 }),
+        json({}, 403),
+      );
+
+      expect(await api.removePhoto('e1', 'p1')).toEqual({
+        kind: 'saved',
+        reply: { photo: null, version: '' },
+      });
+      expect(await api.removePhoto('e1', 'p1')).toEqual({
+        kind: 'conflict',
+        current: { photo, version: 'p3' },
+      });
+      for (let answer = 0; answer < 2; answer++) {
+        expect(await api.removePhoto('e1', 'p1')).toEqual({ kind: 'conflict', current: null });
+      }
+      await expect(api.removePhoto('e1', 'p1')).rejects.toMatchObject({ status: 403 });
+      expect(calls[0]).toMatchObject({
+        path: '/api/employees/e1/photo',
+        init: { method: 'DELETE', body: JSON.stringify({ version: 'p1' }) },
+      });
+    });
   });
 
   describe('the orders’ and the delivery requests’ calls', () => {

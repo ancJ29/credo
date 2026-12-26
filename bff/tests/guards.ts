@@ -43,6 +43,7 @@ export const GUARDS: Record<string, Rule> = {
   'POST /api/employees': 'staff.canCreate',
   'PUT /api/employees/:id': 'staff.canEdit',
   'PUT /api/employees/names': 'staff.canEdit',
+  'DELETE /api/employees/:id/photo': 'staff.canEdit',
   'PUT /api/employees/:id/photo': 'staff.canEdit',
   'POST /api/employees/:id/archive': 'staff.canDelete',
   'POST /api/employees/:id/restore': 'staff.canDelete',
