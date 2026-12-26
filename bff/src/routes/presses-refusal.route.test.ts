@@ -206,6 +206,44 @@ const ROWS: Row[] = [
     },
   },
   {
+    route: 'POST /api/orders/:id/carrier',
+    what: 'a carrier put right',
+    flow: DEFAULT_LINE,
+    steps: ['request/left'],
+    ready: async (t) => {
+      const doc = await alone(t);
+      const sent = t.w.orderDoc(
+        await t.w.office.call.send('POST', orderRoutes.outside(doc.record.id), {
+          version: doc.v,
+          outside: { how: 'carrier', carrier: 'GHN' },
+        }),
+      );
+      return post(orderRoutes.carrier(doc.record.id), {
+        version: sent.v,
+        outside: { how: 'carrier', carrier: 'GHN', code: 'GHN-1' },
+      });
+    },
+  },
+  {
+    route: 'POST /api/orders/:id/carrier',
+    what: 'a carrier put right where the order kept its step',
+    flow: KEEPS_STEP,
+    steps: ['request/waiting'],
+    ready: async (t) => {
+      const doc = await alone(t);
+      const sent = t.w.orderDoc(
+        await t.w.office.call.send('POST', orderRoutes.outside(doc.record.id), {
+          version: doc.v,
+          outside: { how: 'carrier', carrier: 'GHN' },
+        }),
+      );
+      return post(orderRoutes.carrier(doc.record.id), {
+        version: sent.v,
+        outside: { how: 'carrier', carrier: 'GHN', code: 'GHN-1' },
+      });
+    },
+  },
+  {
     route: 'POST /api/orders/:id/outside-done',
     what: 'a carrier’s delivery',
     flow: DEFAULT_LINE,

@@ -74,6 +74,7 @@ import {
   type PaymentRequest,
   type CancelPaymentRequest,
   type OutsideOrderRequest,
+  type MendCarrierRequest,
   type OfficeDeliveredRequest,
   type OutsideDoneRequest,
   type ReturnRequest,
@@ -1779,6 +1780,11 @@ export function createApi({
     /** An order handed over with no company delivery (at the counter, or sent with a carrier), over the version read. */
     async sendOrderOutside(id: string, request: OutsideOrderRequest): Promise<OrderResult> {
       return await orderWrite('POST', orderRoutes.outside(id), request);
+    },
+
+    /** The carrier's name and tracking code of an order sent and not delivered, put right. */
+    async mendCarrier(id: string, request: MendCarrierRequest): Promise<OrderResult> {
+      return await orderWrite('POST', orderRoutes.carrier(id), request);
     },
 
     /** An order sent with a carrier marked delivered, over the version read. */

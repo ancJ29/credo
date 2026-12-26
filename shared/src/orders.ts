@@ -490,15 +490,17 @@ export function walkInCopyOf(request: WalkInRequest): WalkIn {
 export const CARRIER_MAX = 80;
 export const CARRIER_CODE_MAX = 60;
 
-/** How an order left with no company delivery ("Giao ngoài"): handed over at the counter, or sent with a carrier outside the
- * company, by its name and, where it has one, its tracking code. */
+/** An order sent with a carrier outside the company: the carrier's name and, where it has one, its tracking code. */
+export const carrierOutsideSchema = z.strictObject({
+  how: z.literal('carrier'),
+  carrier: z.string().trim().min(1).max(CARRIER_MAX),
+  code: z.string().trim().min(1).max(CARRIER_CODE_MAX).optional(),
+});
+
+/** How an order left with no company delivery ("Giao ngoài"): handed over at the counter, or with a carrier. */
 export const outsideSchema = z.discriminatedUnion('how', [
   z.strictObject({ how: z.literal('counter') }),
-  z.strictObject({
-    how: z.literal('carrier'),
-    carrier: z.string().trim().min(1).max(CARRIER_MAX),
-    code: z.string().trim().min(1).max(CARRIER_CODE_MAX).optional(),
-  }),
+  carrierOutsideSchema,
 ]);
 export type Outside = z.infer<typeof outsideSchema>;
 
@@ -1045,6 +1047,14 @@ export const outsideOrderRequestSchema = z.strictObject({
   outside: outsideSchema,
 });
 export type OutsideOrderRequest = z.infer<typeof outsideOrderRequestSchema>;
+
+/** The carrier's name and tracking code put right on an order sent and not delivered, over the version read: both
+ * as they are to stand, a code left out being none. */
+export const mendCarrierRequestSchema = z.strictObject({
+  version: tagSchema,
+  outside: carrierOutsideSchema,
+});
+export type MendCarrierRequest = z.infer<typeof mendCarrierRequestSchema>;
 
 /** An order sent with a carrier marked delivered, over the version read. */
 export const outsideDoneRequestSchema = z.strictObject({ version: tagSchema });

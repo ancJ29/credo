@@ -96,7 +96,9 @@ import {
   withClosePayments,
   type Payment,
   type OutsideOrderRequest,
+  type MendCarrierRequest,
   outsideOrderRequestSchema,
+  mendCarrierRequestSchema,
   type OfficeDeliveredRequest,
   officeDeliveredRequestSchema,
   awaitsOffice,
@@ -4458,6 +4460,28 @@ export function createFakeApi({
           });
           const saved = putShared(list, next);
           enter('order.paymentCancel', id, found.record, next);
+          return { kind: 'done', doc: { ...saved, request: null } };
+        },
+        () => metIn(ordersAt(dayOfOrder(id)), id),
+      ),
+
+    mendCarrier: (id, request: MendCarrierRequest) =>
+      call<OrderResult>(
+        'mendCarrier',
+        () => {
+          if (!mendCarrierRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustPass({ press: 'outside', how: 'carrier' }, id, request.version);
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const found = orderAt(day, id);
+          // one that already stands as asked is answered as it stands, with nothing written
+          if (sameValue(found.record.outside, request.outside)) {
+            return { kind: 'done', doc: { ...standing(list, id), request: null } };
+          }
+          if (found.v !== request.version || !awaitsOutside(found.record)) return metIn(list, id);
+          const next: Order = { ...found.record, outside: request.outside };
+          const saved = putShared(list, next);
+          enter('order.carrier', id, found.record, next);
           return { kind: 'done', doc: { ...saved, request: null } };
         },
         () => metIn(ordersAt(dayOfOrder(id)), id),

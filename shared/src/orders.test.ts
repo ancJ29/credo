@@ -35,6 +35,9 @@ import {
   awaitsOutside,
   mayGoOutside,
   outsideDoneRequestSchema,
+  mendCarrierRequestSchema,
+  CARRIER_MAX,
+  CARRIER_CODE_MAX,
   outsideOrderRequestSchema,
   outsideSchema,
   correctedLines,
@@ -551,6 +554,7 @@ describe('the lists and the routes', () => {
     expect(orderRoutes.urgent('a')).toBe('/api/orders/a/urgent');
     expect(orderRoutes.outside('a')).toBe('/api/orders/a/outside');
     expect(orderRoutes.outsideDone('a')).toBe('/api/orders/a/outside-done');
+    expect(orderRoutes.carrier('a')).toBe('/api/orders/a/carrier');
     expect(orderRoutes.delivered('a')).toBe('/api/orders/a/delivered');
     expect(deliveryRoutes.status('b')).toBe('/api/deliveries/b/status');
     expect(deliveryRoutes.deliver('b')).toBe('/api/deliveries/b/deliver');
@@ -1787,6 +1791,24 @@ describe('an order handed over outside ("Giao ngoài")', () => {
     expect(outsideOrderRequestSchema.safeParse({ version: TAG }).success).toBe(false);
     expect(outsideDoneRequestSchema.parse({ version: TAG })).toEqual({ version: TAG });
     expect(outsideDoneRequestSchema.safeParse({ version: TAG, outside: {} }).success).toBe(false);
+  });
+  it('puts a carrier and code right with the send’s own bounds, and never to the counter', () => {
+    const outside = { how: 'carrier', carrier: ' GHN ', code: ' A1 ' };
+    expect(mendCarrierRequestSchema.parse({ version: TAG, outside }).outside).toEqual({
+      how: 'carrier',
+      carrier: 'GHN',
+      code: 'A1',
+    });
+    for (const bad of [
+      { how: 'counter' },
+      { how: 'carrier', carrier: ' ' },
+      { how: 'carrier', carrier: 'x'.repeat(CARRIER_MAX + 1) },
+      { how: 'carrier', carrier: 'GHN', code: 'x'.repeat(CARRIER_CODE_MAX + 1) },
+    ]) {
+      expect(mendCarrierRequestSchema.safeParse({ version: TAG, outside: bad }).success).toBe(
+        false,
+      );
+    }
   });
   it('is offered to a confirmed order with no live delivery, no part delivered, no goods asked back and not sent outside already', () => {
     expect(mayGoOutside(open)).toBe(true);

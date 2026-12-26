@@ -418,6 +418,13 @@ const copyQuery = <N extends CopyName>(
   queryFn: () => readCopy(client, name, page),
 });
 
+/** The orders of every day the page holds already, newest first; it asks for nothing. */
+export const ordersHeld = (client: QueryClient): OrderDoc[] =>
+  client
+    .getQueriesData<CopyData['orders']>({ queryKey: COPIES.orders.key })
+    .flatMap(([, data]) => data?.records ?? [])
+    .sort(COPIES.orders.order);
+
 /** Says which days a page draws, the first the last to leave the browser (`DAYS_KEPT`). */
 function useDrawn(client: QueryClient, names: readonly CopyName[]) {
   const drawn = names.join(' ');

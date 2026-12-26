@@ -2578,6 +2578,18 @@ describe('the API client', () => {
       expect(JSON.parse(calls[1]?.init.body as string)).toEqual({ reason: 'sai' });
     });
 
+    it('puts the carrier and code of an order sent right with a POST over the version read', async () => {
+      const { calls, api } = fake(json(saved));
+      const outside = { how: 'carrier', carrier: 'GHN', code: 'A2' } as const;
+
+      expect((await api.mendCarrier(order.id, { version, outside })).kind).toBe('done');
+
+      expect(calls.map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/orders/${order.id}/carrier`],
+      ]);
+      expect(JSON.parse(calls[0]?.init.body as string)).toEqual({ version, outside });
+    });
+
     it('hands an order over outside, and confirms one sent with a carrier delivered, with a POST over the version read to each route; a refusal is an error', async () => {
       const { calls, api } = fake(json(saved), json(saved), json({}, 409));
       const outside = { how: 'carrier', carrier: 'GHN', code: 'A1' } as const;
