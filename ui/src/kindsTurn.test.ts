@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CopyData } from './copies';
 import { awaitsReader } from './presses';
 
-// Which orders of a kind of shop each department finds under "Đang xử lý", and whose "đã sửa" mark it
-// reads away. The tables were first written while the kinds said whose turn it is; the lists changed them
+// Which orders of a kind of shop each department finds under "Đang xử lý". The tables were first written while the kinds said whose turn it is; the lists changed them
 // where the delivery is its driver's, and for the hardware shop's limited steps.
 
 /** The company a seed makes of a kind, its staff one person a department. */
@@ -32,8 +31,8 @@ function company(kind: DemoKind) {
   return { departments, config, presses, staff, onTheWay: line.left?.order ? 'left' : 'given' };
 }
 
-/** Whether the order waits on this department, and whether it reads the order's mark away. */
-function read(
+/** Whether the order waits on this department. */
+function waitsOn(
   { departments, config, presses, staff }: ReturnType<typeof company>,
   department: string | undefined,
   order: Order,
@@ -53,7 +52,7 @@ function read(
     staff,
     order,
   );
-  return { counted: named === true, reads: named ?? true };
+  return named === true;
 }
 
 const link = { id: 'note', day: '2026-01-01' };
@@ -79,7 +78,7 @@ const KINDS = DEMO_KINDS.filter((kind) => kind.flow !== null);
 describe.each(KINDS)('the orders of the $key shop', (kind) => {
   const made = company(kind);
 
-  it('that wait on each department, and whose mark it reads away', () => {
+  it('that wait on each department', () => {
     const who = [
       { name: 'owner', department: undefined },
       ...made.departments.map(({ id, name }) => ({ name, department: id })),
@@ -88,14 +87,14 @@ describe.each(KINDS)('the orders of the $key shop', (kind) => {
       [
         name,
         ...ORDERS.map(([at, order]) => {
-          const { counted, reads } = read(
+          const counted = waitsOn(
             made,
             department,
             (order as { status?: string }).status === 'on-the-way'
               ? ({ ...order, status: made.onTheWay } as unknown as Order)
               : (order as Order),
           );
-          return `  ${at}: ${counted ? 'waits' : '-'}, ${reads ? 'reads' : '-'}`;
+          return `  ${at}: ${counted ? 'waits' : '-'}`;
         }),
       ].join('\n'),
     );

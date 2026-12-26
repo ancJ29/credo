@@ -8,19 +8,16 @@ export function CustomerBox({
   letters,
   name,
   lines,
-  end,
   acts,
 }: {
   letters: string;
   name: ReactNode;
   lines: string[];
-  end?: ReactNode;
-  acts?: ReactNode;
+  acts: ReactNode;
 }) {
-  const whole = acts !== undefined;
   return (
     <div className={classes.box} data-part="customer-card">
-      <div className={whole ? `${classes.top} ${classes.whole}` : classes.top}>
+      <div className={classes.top}>
         <div aria-hidden className={classes.letters}>
           {letters}
         </div>
@@ -34,7 +31,6 @@ export function CustomerBox({
             </Text>
           ))}
         </Stack>
-        {end}
       </div>
       {acts}
     </div>

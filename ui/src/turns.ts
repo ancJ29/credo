@@ -10,7 +10,5 @@ export function useTurns(page: PageProps) {
     mine: presses.namedSomewhere,
     /** Whether it is the viewer's turn on an order. */
     isMine: (order: Order) => presses.nextNames(order) === true,
-    /** Whether the viewer reads an order's mark away: who the next step names, anybody where it has no list. */
-    reads: (order: Order) => presses.nextNames(order) ?? true,
   };
 }

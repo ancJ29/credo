@@ -1,4 +1,4 @@
-import { DEFAULT_LINE, addDays, type OrderDoc } from '@credo/shared';
+import { addDays, type OrderDoc } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -69,13 +69,11 @@ describe('one filled button a page: the order’s notices and day move', () => {
   ] as const)('an order %s, read by %s, draws at most one filled button', async (kind, person) => {
     openApp(`/orders/${order.id}`, { as: person, language: 'vi', override: as(kind) });
     await heading(order.number);
-    await screen.findByText(
-      kind === 'corrected' ? /^Đơn vừa được sửa lúc/ : words.orders.returning,
-    );
+    if (kind !== 'corrected') await screen.findByText(words.orders.returning);
     expect(filled().length).toBeLessThanOrEqual(1);
   });
 
-  it('the warehouse person who may only count stock gets "Đã nhận lại hàng" filled, and "Đã hiểu" beside it plain', async () => {
+  it('the warehouse person who may only count stock gets "Đã nhận lại hàng" filled', async () => {
     openApp(`/orders/${order.id}`, {
       as: WAREHOUSE,
       language: 'vi',
@@ -87,21 +85,18 @@ describe('one filled button a page: the order’s notices and day move', () => {
     await heading(order.number);
     await screen.findByText(words.orders.returning);
     expect(filled()).toEqual([words.orders.receivedBack]);
-    expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
   });
 
-  it('an order put right alone has "Đã hiểu" filled for a person who has no other main act', async () => {
-    openApp(`/orders/${order.id}`, {
-      as: WAREHOUSE,
-      language: 'vi',
-      override: (spied, original) => {
-        as('corrected')(spied, original);
-        counter(spied);
-      },
-    });
+  it('an order put right alone keeps its next press filled, as before the correction', async () => {
+    const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
     await heading(order.number);
-    await screen.findByText(/^Đơn vừa được sửa lúc/);
-    expect(filled()).toEqual([words.orders.seen]);
+    await waitFor(() => expect(filled().length).toBe(1));
+    const before = filled();
+    drawn.unmount();
+
+    openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi', override: as('corrected') });
+    await heading(order.number);
+    await waitFor(() => expect(filled()).toEqual(before));
   });
 
   it('the day’s pencil adds no filled button to the page; its window has its own "Lưu"', async () => {
@@ -168,32 +163,5 @@ describe('one filled button a page: the order’s notices and day move', () => {
       expect(filled()).toEqual([words.orders.correctSave]);
       expect(open.getAttribute('data-meaning')).toBe('other');
     });
-  });
-
-  it('the driver’s page draws "Đã hiểu" plain above the one filled press, the start', async () => {
-    openApp(`/my-deliveries/${mine.id}`, {
-      as: TUNG,
-      language: 'vi',
-      override: (spied, original) =>
-        spied.deliveriesCopy.mockImplementation(async (day, version) => {
-          const read = await original.deliveriesCopy(day, version);
-          if (!read.changed) return read;
-          const records = read.data.records.map((doc) =>
-            doc.record.id === mine.id
-              ? { ...doc, record: { ...doc.record, corrected: mark } }
-              : doc,
-          );
-          return { ...read, data: { ...read.data, records } };
-        }),
-    });
-    await screen.findByText(/^Đơn vừa được sửa lúc/);
-    // the driver's page draws its presses in its bottom bar, whose filled ones are told by their tone (not the shared data-meaning)
-    expect(
-      [...document.querySelectorAll('[data-tone="main"], [data-tone="success"]')].map(
-        (one) => one.textContent,
-      ),
-    ).toEqual([DEFAULT_LINE.left!.note.act!.vi]);
-    expect(filled()).toEqual([]);
-    expect(screen.getByRole('button', { name: words.orders.seen })).toBeTruthy();
   });
 });

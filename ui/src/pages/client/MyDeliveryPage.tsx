@@ -29,7 +29,6 @@ import { Text } from '@mantine/core';
 import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct, useNextAct } from '../../parts/StatusMoves';
-import { DeliveryCorrected } from '../../parts/CorrectedNotice';
 import { dayOf, minuteOf, shortDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
@@ -267,15 +266,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 line={t('myDeliveries.done')}
               />
             )}
-            <DeliveryCorrected
-              key={`corrected:${doc!.v}`}
-              page={page}
-              doc={doc!}
-              onDone={(saved) => putDelivery(client, saved)}
-              onTheirs={(current) =>
-                putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current)
-              }
-            />
             {request.state === 'delivered' && request.markedBy === undefined && (
               <ProofPhotos page={page} id={request.id} />
             )}

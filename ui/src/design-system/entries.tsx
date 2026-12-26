@@ -1483,7 +1483,7 @@ export const ENTRIES: Entry[] = [
     kind: KIND_OF_PAGE,
     name: 'The record page',
     description:
-      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog). A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
+      'One record read first, as a staff member’s page: a head with the picture, the name and one line of who it is with its badges, the record’s acts beside it from 768, one main; on a phone the card under a title row, the acts in one row of quick acts, no chip but a lock’s; and tabs for what is not the profile. The main act turns the profile’s values into boxes in place, and a bar at the foot counts the changes; a save that lost shows what the others saved, under each field. The office’s other records are drawn the same way on a phone, named by their number where they have no name (an order: its card, quick acts, a folded register and its danger row, its step asked in a dialog); a delivery note says on a phone its number and the order it came from, then the day with its pencil, the driver and the customer’s card with the call and the map in the first tab, its cancel last. A customer’s page is read first the same way, “Sửa” beside the name, the note and the danger zone at the side; a product’s page ends, for whoever holds its delete right, in the danger zone with the one act. Drawn from parts only.',
     drawnFrom: [
       'ActionMenu',
       'BackLink',
@@ -1521,6 +1521,8 @@ export const ENTRIES: Entry[] = [
       'PhoneInput',
       'Placeholder',
       'Caption',
+      'CustomerBox',
+      'TitleRow',
     ],
     useWhen: [
       'You are about to build the page of one record that people read far more than they change.',
@@ -2905,9 +2907,8 @@ export const ENTRIES: Entry[] = [
     name: 'CustomerBox',
     kind: 'Marks',
     description:
-      "A person's card on a sunken ground: their round letters, their name and under it grey lines, a press at the far end. Its words wrap, never cut; in the short look it is one row, and given acts they stand under them.",
-    props:
-      'letters: string · name: ReactNode · lines: string[] · end?: ReactNode · acts?: ReactNode',
+      "A person's card on a sunken ground: their round letters, their name, under it each grey line, then their acts. Its words wrap, never cut.",
+    props: 'letters: string · name: ReactNode · lines: string[] · acts: ReactNode',
     useWhen: ['A delivery shows its customer: their name, where and how to reach them.'],
     dontUseWhen: [
       'A person beside their name in a list: that is PersonAvatar’s.',

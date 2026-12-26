@@ -11,13 +11,7 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Group, Stack, Text } from '@mantine/core';
-import {
-  IconCircleX,
-  IconClock,
-  IconPackageExport,
-  IconPencil,
-  IconPhone,
-} from '@tabler/icons-react';
+import { IconCircleX, IconClock, IconPackageExport } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +20,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionMenu, type MenuAct } from '../components/atoms/ActionMenu';
 import { BackLink } from '../components/atoms/BackLink';
 import { IconAction } from '../components/atoms/IconAction';
+import { DetailField } from '../components/molecules/DetailField';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { CustomerBox } from '../components/atoms/CustomerBox';
@@ -39,7 +34,6 @@ import { textIn } from '../listSheet';
 import { type PageProps, useLoad } from '../page';
 import { customerPathFor } from './personPaths';
 import type { CodesNow } from '../codeNow';
-import { callHref } from '../staffNames';
 import { useStatusWords } from '../flow';
 import { isLate, isUrgent } from '../deliveryMarks';
 import { initialsOf } from './OrderHead';
@@ -57,7 +51,7 @@ const BOX_OF = {
 /** A number written inside a sentence with its hyphens non-breaking, so it never breaks across two lines. */
 const whole = (text: string) => text.replaceAll('-', '\u2011');
 
-/** The head of a delivery note's page: the way back (from 768), the number with its "⋯" menu, the badge with its marks and the day, then the driver's and the order's lines. */
+/** The head of a delivery note's page: the way back (from 768), the number with its "⋯" menu, the badge with its marks, then the order's line. */
 export function NoteHead({
   request,
   today,
@@ -65,11 +59,9 @@ export function NoteHead({
   badge,
   menu,
   loneAct,
-  driver,
   order,
   dayWords,
   delivered,
-  onMoveDay,
 }: {
   request: DeliveryRequest;
   today: string;
@@ -79,23 +71,14 @@ export function NoteHead({
   menu: MenuAct[];
   /** A menu of one act alone is drawn as that act's own button, not "⋯". */
   loneAct?: boolean;
-  /** The driver's line and the order's, under the badge: the driver's own page, which is their own, leaves both out. */
-  driver?: ReactNode;
+  /** The order's line, under the badge: the driver's own page leaves it out. */
   order?: ReactNode;
-  /** The day line in the driver's own words ("Giao hôm nay · 20/12"), where it is not the office's date. */
+  /** The day line of the driver's own page, in their words ("Ngày giao: hôm nay"): the office's page says the day in its information. */
   dayWords?: string;
-  /** When a delivered note was delivered, after the day (`deliveredWords`). */
+  /** When a delivered note was delivered, after the badge (`deliveredWords`). */
   delivered?: string;
-  /** The change of the day, a pencil right after it: given to whom may change it. */
-  onMoveDay?: () => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
-  const day = (
-    <Text {...TYPE.caption}>
-      {dayWords ?? t('orders.forDay', { day: shownDay(request.day, language) })}
-    </Text>
-  );
+  const { t } = useTranslation();
   return (
     <Stack gap="xs">
       {back && <BackLink href={back.href}>{back.words}</BackLink>}
@@ -117,56 +100,26 @@ export function NoteHead({
         {badge}
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
-        {onMoveDay === undefined ? (
-          day
-        ) : (
-          <Group gap="xs" wrap="nowrap">
-            {day}
-            <IconAction
-              label={t('orders.moveDay')}
-              icon={<IconPencil size={ICON_SIZES.field} />}
-              onClick={onMoveDay}
-            />
-          </Group>
-        )}
+        {dayWords !== undefined && <Text {...TYPE.caption}>{dayWords}</Text>}
         {delivered !== undefined && <Text {...TYPE.caption}>{delivered}</Text>}
       </Group>
-      {(driver !== undefined || order !== undefined) && (
-        <Stack gap={2}>
-          <Text {...TYPE.caption}>{driver}</Text>
-          <Text {...TYPE.caption}>{order}</Text>
-        </Stack>
-      )}
+      {order !== undefined && <Text {...TYPE.caption}>{order}</Text>}
     </Stack>
   );
 }
 
-/** The driver's and the order's lines: "Tài xế **name**" and "Từ đơn **number**", each name a link where the reader may open it. */
-export function noteLinks(
-  t: TFunction,
-  request: DeliveryRequest,
-  driverTo: string | undefined,
-  mayOpenOrder: boolean,
-) {
-  return {
-    driver: (
-      <NamedIn
-        sentence={t('orders.lineDriver', { name: NAME_MARK })}
-        name={request.driver.name}
-        to={driverTo}
-      />
-    ),
-    order: (
-      <NamedIn
-        sentence={t('orders.lineOrder', { name: NAME_MARK })}
-        name={request.order.number}
-        to={mayOpenOrder ? `/orders/${request.order.id}` : undefined}
-      />
-    ),
-  };
+/** The order's line, "Từ đơn **number**", the number a link where the reader may open the order. */
+export function noteOrder(t: TFunction, request: DeliveryRequest, mayOpenOrder: boolean) {
+  return (
+    <NamedIn
+      sentence={t('orders.lineOrder', { name: NAME_MARK })}
+      name={request.order.number}
+      to={mayOpenOrder ? `/orders/${request.order.id}` : undefined}
+    />
+  );
 }
 
-/** The customer's card: their circle of letters, their name (a link where the reader may open them), the phone and the address on one line, and a round call button where there is a number; the name and the line wrap, never cut. Given `acts` (the driver's two buttons, "Gọi khách" and "Bản đồ") the address and the phone each have their own line, the acts stand under them and there is no round call button. */
+/** The customer's card: their circle of letters, their name (a link where the reader may open them), the address and the phone each on its own line, nothing cut, and under them `acts` ("Gọi khách" and "Bản đồ", `CallAndMap`). */
 export function CustomerCard({
   page,
   customer,
@@ -174,41 +127,16 @@ export function CustomerCard({
 }: {
   page: PageProps;
   customer: OrderCustomer;
-  acts?: ReactNode;
+  acts: ReactNode;
 }) {
-  const { t } = useTranslation();
   const phone = textIn(customer.extra['phone']);
   const address = textIn(customer.extra['address']);
-  const line = [phone === '' ? '' : phoneShown(phone), address]
-    .filter((part) => part !== '')
-    .join(' · ');
-  const call = callHref(phone);
-  const name = <PersonName name={customer.name} to={customerPathFor(page.user, customer)} />;
-  const letters = initialsOf(customer.name);
-  if (acts !== undefined)
-    return (
-      <CustomerBox
-        letters={letters}
-        name={name}
-        lines={[address, phone === '' ? '' : phoneShown(phone)].filter((part) => part !== '')}
-        acts={acts}
-      />
-    );
   return (
     <CustomerBox
-      letters={letters}
-      name={name}
-      lines={line === '' ? [] : [line]}
-      end={
-        call === undefined ? undefined : (
-          <IconAction
-            framed
-            href={call}
-            label={t('staff.call')}
-            icon={<IconPhone size={ICON_SIZES.bar} />}
-          />
-        )
-      }
+      letters={initialsOf(customer.name)}
+      name={<PersonName name={customer.name} to={customerPathFor(page.user, customer)} />}
+      lines={[address, phone === '' ? '' : phoneShown(phone)].filter((part) => part !== '')}
+      acts={acts}
     />
   );
 }
@@ -350,21 +278,45 @@ function CancelledBox({
   );
 }
 
-/** The "Thông tin" tab: the money to collect and the note for the driver. */
+/** The "Thông tin" tab: the day (with its change's pencil) and the driver side by side, the customer's card, the note for the driver and the money to collect. */
 export function NoteInfo({
+  day,
+  onMoveDay,
+  driver,
+  customer,
+  note,
   total,
   collects,
-  note,
 }: {
+  day: string;
+  /** The change of the day, a pencil right beside it: given to whom may change it. */
+  onMoveDay?: (() => void) | undefined;
+  /** The driver's name, a link where `to` says the reader may open them. */
+  driver: { name: string; to?: string | undefined };
+  /** The customer's card, with what the page puts under it. */
+  customer: ReactNode;
+  note: string | undefined;
   /** What there is to collect (`toCollectOf`): none where a line holds no price, and then there is nothing to say. */
   total: number | undefined;
   collects: boolean;
-  note: string | undefined;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const collectWords = useCollectWords();
   return (
     <Stack gap="md">
+      <div className={classes.pair}>
+        <DetailField
+          label={t('orders.noteDay')}
+          value={shownDay(day, i18n.language as Language)}
+          act={onMoveDay && { words: t('orders.moveDay'), onPress: onMoveDay, pencil: true }}
+        />
+        <DetailField
+          label={t('orders.driver')}
+          value={<PersonName name={driver.name} to={driver.to} />}
+        />
+      </div>
+      {customer}
+      {note !== undefined && <DetailField label={t('orders.noteForDriver')} value={note} />}
       {collects && total !== undefined && (
         <Group justify="space-between" wrap="nowrap" align="baseline">
           <Text {...TYPE.caption}>{t('orders.collectTotal')}</Text>
@@ -372,12 +324,6 @@ export function NoteInfo({
             {collectWords(total)}
           </Text>
         </Group>
-      )}
-      {note !== undefined && (
-        <Stack gap={2}>
-          <Text {...TYPE.caption}>{t('orders.noteForDriver')}</Text>
-          <Text>{note}</Text>
-        </Stack>
       )}
     </Stack>
   );

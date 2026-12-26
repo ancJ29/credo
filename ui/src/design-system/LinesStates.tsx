@@ -5,7 +5,7 @@ import { contractOf } from './Contract';
 import { NOTHING, SAMPLES, useLanguage } from './samples';
 
 /** The gallery's sample goods as a record's lines: each priced by its quantity, in a unit of the language, and their total. */
-export function useSampleLines(): { lines: RecordLine[]; total: number } {
+function useSampleLines(): { lines: RecordLine[]; total: number } {
   const { t } = useTranslation();
   const language = useLanguage();
   const money = useMoney();

@@ -5035,12 +5035,7 @@ export const GUIDELINE: {
           is: 'content',
           line: 'The grey lines under the name: where and how to reach them.',
         },
-        { prop: 'end', is: 'content', line: 'A press at the far end; none draws none.' },
-        {
-          prop: 'acts',
-          is: 'content',
-          line: 'The acts under the words; given, the card is drawn whole.',
-        },
+        { prop: 'acts', is: 'content', line: 'The acts under the words.' },
       ],
       decides: [
         { what: 'Its ground.', from: [{ table: 'ROLES', key: 'surface-sunken' }] },
@@ -5052,11 +5047,7 @@ export const GUIDELINE: {
         'The round mark is 40 px and hidden from a screen reader; the words carry the meaning.',
       ],
       states: [
-        {
-          name: 'One row, with a call press',
-          line: 'The name and the line wrap, the call press at the end.',
-        },
-        { name: 'Whole, with its acts', line: 'The name and each line wrap, the acts under them.' },
+        { name: 'With its acts', line: 'The name and each line wrap, the acts under them.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: { check: 'ui/src/components/atoms/CustomerBox.test.tsx' },

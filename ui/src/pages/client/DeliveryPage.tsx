@@ -20,7 +20,7 @@ import {
   CustomerCard,
   deliveredWords,
   NoteHead,
-  noteLinks,
+  noteOrder,
   NoteInfo,
   NoteLines,
   NoteStatusBox,
@@ -30,6 +30,7 @@ import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
 import { Loaded } from '../../frame/Loaded';
+import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, KeepPlace } from '../../parts/CustomerContact';
 import { NotThere } from '../../parts/NotThere';
 import { OpenToDeliver } from '../../parts/OpenToDeliver';
@@ -56,7 +57,7 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import classes from './DeliveryPage.module.css';
 
-/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks and the day, the driver and the order it came from, the customer's card with the round call, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). A waiting one changes its day by the pencil beside it, for whoever may, in a small window, and ends with the cancel, which asks for a reason. From 1200 the head, the card, the box and the cancel stand in a column of 360 and the tabs beside it. */
+/** A delivery note opened to be read: its number with the "⋯" menu, its badge with the marks, the order it came from, the delivered time on the badge's line or a cancelled note's box, and tabs (a delivered note's proof first). The information tab holds the day, the driver, the customer's card with the address and the map for every reader, the note and the money to collect. A waiting note changes its day by the pencil beside it, for whoever may, in a small window, and ends with the cancel, which asks for a reason. From 1200 the head, the box and the cancel stand in a column of 360 and the tabs beside it. */
 export function DeliveryPage(page: PageProps) {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -133,7 +134,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   /** The page of a note read, in one column or, from 1200, the head's column beside the tabs. */
   function layout(note: DeliveryDoc, one: DeliveryRequest) {
     const back = deliveriesBack(page.lists, one.day);
-    const links = noteLinks(t, one, staffPathFor(page.user, one.driver.id), mayOpenOrder);
     const menu: MenuAct[] = [
       ...(driverCall === undefined
         ? []
@@ -151,28 +151,46 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       },
       ...stepBack.acts,
     ];
-    const customer =
-      one.state === 'waiting' ? (
-        <FilledCustomer page={page} customer={one.customer}>
-          {(filled) => <CustomerCard page={page} customer={filled} />}
-        </FilledCustomer>
-      ) : (
-        <CustomerCard page={page} customer={one.customer} />
-      );
+    const card = (filled: DeliveryRequest['customer']) => (
+      <CustomerCard
+        page={page}
+        customer={filled}
+        acts={<CallAndMap customer={filled} callOnPhoneAlone />}
+      />
+    );
     const total = toCollectOf(one);
     const info: PageTab = {
       value: 'info',
       label: t('orders.tabInfo'),
-      panel: <NoteInfo total={total} collects={collects} note={one.note} />,
+      panel: (
+        <NoteInfo
+          day={one.day}
+          onMoveDay={mayMoveDay ? dayMove.ask : undefined}
+          driver={{ name: one.driver.name, to: staffPathFor(page.user, one.driver.id) }}
+          customer={
+            <Stack gap="sm">
+              {one.state === 'waiting' ? (
+                <FilledCustomer page={page} customer={one.customer}>
+                  {card}
+                </FilledCustomer>
+              ) : (
+                card(one.customer)
+              )}
+              <KeepPlace page={page} customer={one.customer} />
+            </Stack>
+          }
+          note={one.note}
+          total={total}
+          collects={collects}
+        />
+      ),
     };
     const lines: PageTab = {
       value: 'lines',
       label: t('orders.lines'),
       panel: <NoteLines request={one} codes={codes} prices={prices} totalShown={collects} />,
     };
-    // The information tab is drawn only where it holds something: a sum to show or a note for the driver.
-    const read: [PageTab, ...PageTab[]] =
-      (collects && total !== undefined) || one.note !== undefined ? [info, lines] : [lines];
+    const read: [PageTab, ...PageTab[]] = [info, lines];
     // The proof of a note its driver delivered comes first; the tuple's type says there is always a first tab. A note the
     // office marked delivered has no photo, and its badge's line says who and when.
     const tabs: [PageTab, ...PageTab[]] =
@@ -202,15 +220,11 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         }
         menu={menu}
         delivered={deliveredWords(t, one, i18n.language as Language)}
-        driver={links.driver}
-        order={links.order}
-        onMoveDay={mayMoveDay ? dayMove.ask : undefined}
+        order={noteOrder(t, one, mayOpenOrder)}
       />
     );
     const aside = (
       <>
-        {customer}
-        <KeepPlace page={page} customer={one.customer} />
         <NoteStatusBox page={page} doc={note} />
         {/* A company's own steps for a note, where it set any: nothing is drawn for one that set none. */}
         <DeliveryMoves

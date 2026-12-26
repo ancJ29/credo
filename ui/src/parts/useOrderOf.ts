@@ -18,7 +18,6 @@ import { useStateWord, useStatusWords } from '../flow';
 import { useUrgent } from './OrderUrgent';
 import { useOutside } from './OrderOutside';
 import { usePresses } from '../presses';
-import { useTurns } from '../turns';
 import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
 import { useBefore } from '../useBefore';
@@ -46,7 +45,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const presses = usePresses(page);
   const words = useStatusWords(page);
   const stateWord = useStateWord();
-  const turns = useTurns(page);
   const today = page.today();
   const held = doc ? heldDays(doc.record, today) : null;
   const phone = usePhone();
@@ -138,7 +136,6 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     presses,
     words,
     stateWord,
-    turns,
     held,
     phone,
     tablet,

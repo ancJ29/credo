@@ -329,6 +329,17 @@ From the top:
    words (today a pink box with icon-only acts, held for the partners; the drift list); on a phone the register's last row in red, folding. A cancel on a phone is that red row at the page's end, asked once in
    a sheet (2026-12-07). A step with boxes to fill is a full-screen dialog from a quick act.
 
+**A delivery note's page** (`ui/src/pages/client/DeliveryPage.tsx`, its parts in `ui/src/parts/DeliveryNote.tsx`; the human,
+2026-12-26) is a delivery slip: what it is and where it stands on top, where it goes in the middle, what it carries behind the
+second tab. The head holds the number, "⋯", the badge with its marks, the delivered time and "Từ đơn"; never the day or the
+driver. "Thông tin" holds, in this order, the day (its pencil for whoever may move it) beside the driver (the name bold, a link
+for whoever may open them; one over the other only where the width cannot hold both), the customer's card, the note and the
+money to collect; it is always drawn, and a note its driver delivered opens on its proof. **The destination is for everybody
+who reads a note:** the card says the whole address and the phone each on its own line, nothing cut, then "Gọi khách" (a
+phone alone) and "Bản đồ" (every width), the map being the customer's saved link, else a search for the address. The quick view
+says the address with the way to the map under it. The driver's own page is section 4.10's: it keeps its day on top and both
+presses at every width.
+
 **Which column.** `DetailColumns` puts the facts of the record in the main (seven twelfths) and what is beside them in the side
 column (five); below the medium break it is one column, the main first. A section's head is never set as small grey capitals
 directly above its labels (2026-12-07), and a page's title is the name of the row that opens it (2026-12-02).

@@ -8,7 +8,8 @@ export function MapLink({ url }: { url: string }) {
   const { t } = useTranslation();
   return (
     <Anchor href={url} target="_blank" rel="noopener noreferrer" w="fit-content">
-      <Group gap={6} wrap="nowrap" mih={PRESS}>
+      {/* a span, so that the link may stand in a value’s line of words */}
+      <Group component="span" gap={6} wrap="nowrap" mih={PRESS}>
         <IconMapPin size={ICON_SIZES.inline} aria-hidden />
         {t('places.view')}
       </Group>

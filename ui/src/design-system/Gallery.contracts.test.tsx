@@ -1769,29 +1769,27 @@ describe('the delivery request on a phone', () => {
   };
   const words = DICTIONARIES.vi;
 
-  it('draws the office’s request as a card and a register: its title whole over the day, the call, the driver and the order open, the customer and the goods folded, the cancel the red row', () => {
+  it('draws the office’s note: its title whole, the order it came from, the information tab with the day’s pencil, the driver and the customer’s card with the call and the map, and the cancel', () => {
     const onPhone = stateOf('The record page', 'A delivery request on a phone');
     expect(
       onPhone.getByRole('heading', {
         name: words.orders.requestTitle.replace('{{number}}', 'GH-261216-001'),
       }),
     ).toBeDefined();
-    expect(onPhone.getByRole('link', { name: words.reconcile.back })).toBeDefined();
-    expect(onPhone.getByRole('link', { name: words.staff.call }).getAttribute('href')).toMatch(
-      /^tel:/,
-    );
-    expect(onPhone.getByRole('group', { name: words.orders.requestActs })).toBeDefined();
-    // The driver as a field and the order it came from as one press, open with no fold of their own.
+    expect(onPhone.getByRole('link', { name: 'DH-261216-001' })).toBeDefined();
+    expect(
+      onPhone.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(onPhone.getByRole('button', { name: words.orders.moveDay })).toBeDefined();
     expect(onPhone.getByText(words.orders.driver)).toBeDefined();
-    expect(onPhone.getByRole('link', { name: new RegExp(words.orders.fromOrder) })).toBeDefined();
-    expect(onPhone.queryByRole('button', { name: words.orders.driver })).toBeNull();
-    // The customer and the goods are folds with their grey lines, closed.
-    for (const title of [words.orders.customer, words.orders.lines]) {
-      expect(onPhone.getByRole('button', { name: title }).getAttribute('aria-expanded')).toBe(
-        'false',
-      );
-    }
-    expect(onPhone.getByRole('button', { name: words.parts.dangerZone })).toBeDefined();
+    expect(
+      onPhone.getByRole('link', { name: words.myDeliveries.call }).getAttribute('href'),
+    ).toMatch(/^tel:/);
+    expect(onPhone.getByRole('link', { name: words.myDeliveries.mapButton })).toBeDefined();
+    expect(onPhone.getByRole('button', { name: words.orders.cancelRequest })).toBeDefined();
+    // the goods are the next tab, each line under its code
+    fireEvent.click(onPhone.getByRole('tab', { name: words.orders.lines }));
+    expect(onPhone.getByText(/^VT-0001 · /)).toBeDefined();
   });
 
   it('draws the driver’s delivery with nothing folded: the customer, the money and the goods open, the press in the bar', () => {

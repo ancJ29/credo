@@ -10,12 +10,10 @@ import { useCollectWords } from '../../number';
 import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
 import { NoteMark } from '../../components/atoms/NoteMark';
-import { Tag } from '../../components/atoms/Tag';
 import { Caption } from '../../components/atoms/Caption';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { DriverFilterBar } from '../../parts/DriverFilterBar';
 import { DriverGroup } from '../../parts/DriverGroup';
-import { useCorrectedWords } from '../../parts/CorrectedNotice';
 import {
   driverTabKeys,
   firstFilled,
@@ -89,7 +87,6 @@ export function MyDeliveriesPage(page: PageProps) {
     icon: (request) => words.iconOf('request', request),
   });
   const phone = usePhone();
-  const correctedWords = useCorrectedWords();
   const [params, setParams] = useSearchParams();
   const shown = (one: string) => shownDay(one, i18n.language as Language);
   const keys = driverTabKeys(words.flow);
@@ -141,9 +138,6 @@ export function MyDeliveriesPage(page: PageProps) {
           <span className={classes.number}>{request.number}</span>
           {dated && (
             <span>{`· ${t('myDeliveries.sinceShort', { date: shortDay(request.day) })}`}</span>
-          )}
-          {request.state === 'waiting' && request.corrected && (
-            <Tag meaning="warning">{correctedWords(request.corrected.at)}</Tag>
           )}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (

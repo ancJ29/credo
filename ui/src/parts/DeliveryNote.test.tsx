@@ -6,40 +6,80 @@ import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
 import { shownDay } from '../day';
 import { DICTIONARIES } from '../i18n';
-import { NoteHead } from './DeliveryNote';
+import { CallAndMap } from './CallAndMap';
+import { NoteHead, NoteInfo } from './DeliveryNote';
 
 const words = DICTIONARIES.en.orders;
 const waiting = DEMO_DELIVERIES.find((one) => one.state === 'waiting')!;
-const head = (onMoveDay?: () => void) =>
-  draw(
-    <NoteHead
-      request={waiting}
-      today={DEMO_TODAY}
-      badge={<span>badge</span>}
-      menu={[]}
-      onMoveDay={onMoveDay}
-    />,
-  );
-const dayText = () =>
-  screen.getByText(words.forDay.replace('{{day}}', shownDay(waiting.day, 'en')));
+const day = shownDay(waiting.day, 'en');
 
-describe('the day in a delivery note’s head', () => {
-  it('with no change given is the day in the badge’s row, as it was, with no pencil', () => {
+describe('a delivery note’s head', () => {
+  it('says no day of its own, and the driver’s words for it where they are given', () => {
+    const head = (dayWords?: string) =>
+      draw(
+        <NoteHead
+          request={waiting}
+          today={DEMO_TODAY}
+          badge={<span>badge</span>}
+          menu={[]}
+          {...(dayWords === undefined ? {} : { dayWords })}
+        />,
+      );
+    const office = head();
+    expect(screen.queryByText(day, { exact: false })).toBeNull();
+    office.unmount();
+
+    head('Today');
+    expect(screen.getByText('Today').parentElement).toBe(screen.getByText('badge').parentElement);
+  });
+});
+
+describe('the day in a delivery note’s information', () => {
+  const info = (onMoveDay?: () => void) =>
+    draw(
+      <NoteInfo
+        day={waiting.day}
+        onMoveDay={onMoveDay}
+        driver={{ name: waiting.driver.name }}
+        customer={<span>card</span>}
+        note={undefined}
+        total={undefined}
+        collects
+      />,
+    );
+
+  it('with no change given is the day with no pencil', () => {
     atWidth('wide');
-    head();
+    info();
 
-    expect(dayText().parentElement).toBe(screen.getByText('badge').parentElement);
+    expect(screen.getByText(day)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.moveDay })).toBeNull();
+    expect(screen.queryByText(words.collectTotal)).toBeNull();
   });
 
-  it('given its change has a pencil right after it, which a press calls', async () => {
+  it('given its change has a pencil right beside it, which a press calls', async () => {
     atWidth('phone');
     const onMoveDay = vi.fn();
-    head(onMoveDay);
+    info(onMoveDay);
 
     const pencil = screen.getByRole('button', { name: words.moveDay });
-    expect(dayText().nextElementSibling).toBe(pencil);
+    expect(screen.getByText(day).parentElement!.contains(pencil)).toBe(true);
     await userEvent.click(pencil);
     expect(onMoveDay).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the call and the map', () => {
+  const customer = {
+    ...waiting.customer,
+    extra: { phone: '0908500029', address: '1 Lê Lợi' },
+  };
+
+  it('draws both at every width where the call is not asked to be a phone’s alone', () => {
+    atWidth('wide');
+    draw(<CallAndMap customer={customer} />);
+
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.myDeliveries.call })).toBeTruthy();
+    expect(screen.getByRole('link', { name: DICTIONARIES.en.myDeliveries.mapButton })).toBeTruthy();
   });
 });
