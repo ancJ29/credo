@@ -167,7 +167,8 @@ on_exit() {
     local s leaked_key=0 leaked_what=''
     local i=1 label
     while IFS= read -r s; do
-      if [ -n "$s" ] && grep -qF -- "$s" "$LOG"; then
+      # the pattern reaches grep on a pipe from the builtin printf, never as its argument
+      if [ -n "$s" ] && printf '%s\n' "$s" | grep -qF -f /dev/stdin -- "$LOG"; then
         label=$(printf '%s\n' "$SECRET_LABELS" | sed -n "${i}p")
         if [ -n "$label" ]; then leaked_what=$label; else leaked_key=1; fi
       fi
@@ -229,15 +230,15 @@ main_synced() {
 # Every other name may hold a real company's records and is treated as production
 # (docs/plans/2026-11-12-safe-scripts.md, "What production means to a script"). A production stack must
 # never be named like one of these.
-INVENTED_ENVS="ridge"
+INVENTED_ENVS="ridge fjord"
 # ENV_REGIONS: each environment's Region as name=Region pairs, space-separated, this list's one home (the deploy job's
 # aws-region is this list's, given by ops/deploy-gate.sh). A name not listed (the network and GitHub stacks, the tests'
 # names) takes CREDO_REGION.
-ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"
+ENV_REGIONS="ridge=ap-southeast-5 fjord=ap-southeast-7 production=ap-southeast-1"
 # DEPLOY_ENVS: the environments GitHub deploys, each from its own branch deploy/<name> (.github/workflows/deploy.yml),
 # space-separated, this list's one home. A name here has a Region in ENV_REGIONS and a GitHub environment of the same name.
 # ENV_REGIONS cannot be this list: it names production, which is released by hand.
-DEPLOY_ENVS="ridge"
+DEPLOY_ENVS="ridge fjord"
 # DESTROY_BY_HAND: the logical ids in env.yml that a stack delete keeps (a Retain or Snapshot policy) or
 # cannot empty (a bucket), this list's one home. ops/destroy.sh deletes each by hand, and stops before its
 # prompt on an id none of its steps deletes; ops/test.sh row 14 compares the list with env.yml.
@@ -270,6 +271,16 @@ body_encoding_of() {
     '') echo on ;;
     *) die "BODY_ENCODING must be on or off, not '$BODY_ENCODING'" ;;
   esac
+}
+
+# other_deploy_envs <env>: the names DEPLOY_ENVS lists beside <env>, joined by "and"; empty when <env> is the only one
+# or the list holds none. While there is one, ops/destroy.sh leaves deploy.yml on: it deploys them too.
+other_deploy_envs() {
+  local name out=''
+  for name in $DEPLOY_ENVS; do
+    [ "$name" = "$1" ] || out="${out:+$out and }$name"
+  done
+  printf '%s' "$out"
 }
 
 # env_region_of <env>: the Region ENV_REGIONS gives the environment; fails, printing nothing, when it is not listed.
@@ -340,24 +351,32 @@ real_ok() {
   echo "ok   $1 may hold real data; this script is safe there: $2"
 }
 
-# ridge_runs_commit <sha>: succeeds when ridge's function runs this commit (its description, which app.sh writes and
-# ops/check.sh reads), read in ridge's own Region. An unreadable stack or function fails.
-ridge_runs_commit() {
-  local region name desc
-  region=$(env_region_of ridge) || return 1
-  name=$(aws cloudformation describe-stacks --stack-name ridge --region "$region" --query "Stacks[0].Outputs[?OutputKey=='BffName'].OutputValue" --output text) || return 1
-  [ -n "$name" ] && [ "$name" != None ] || return 1
-  desc=$(aws lambda get-function-configuration --function-name "$name" --region "$region" --query Description --output text) || return 1
-  [ -n "$desc" ] && [ "$desc" = "$1" ]
+# invented_env_running <sha>: prints the first environment of INVENTED_ENVS whose function runs this commit (its description,
+# which app.sh writes and ops/check.sh reads), each asked in its own Region, its stack having its name. Fails, printing
+# nothing, when none does or none can be read: a name with no Region, a missing stack or an unreadable function is passed over.
+invented_env_running() {
+  local env region name desc
+  for env in $INVENTED_ENVS; do
+    region=$(env_region_of "$env") || continue
+    name=$(aws cloudformation describe-stacks --stack-name "$env" --region "$region" --query "Stacks[0].Outputs[?OutputKey=='BffName'].OutputValue" --output text) || continue
+    [ -n "$name" ] && [ "$name" != None ] || continue
+    desc=$(aws lambda get-function-configuration --function-name "$name" --region "$region" --query Description --output text) || continue
+    if [ -n "$desc" ] && [ "$desc" = "$1" ]; then
+      printf '%s\n' "$env"
+      return 0
+    fi
+  done
+  return 1
 }
 
 # real_release_guard <sha>: on an environment that may hold real data (REAL=1 from real_ok), a release or a deploy takes a
-# commit ridge already runs, and no hand-made binary, bundle or UI folder unless it is the GitHub job's own
-# (RELEASE_BINARY, RELEASE_AUDIT_BINARY, APP_BUNDLE and APP_UI_DIR are the job's hand-offs between its steps). Ridge is not asked. The tests' marker
-# (OPS_TESTS_RUNNING) skips it: their stand-ins for aws cannot say what ridge runs, and the rows that hold the guard call it
-# with the marker cleared.
+# commit that an environment of INVENTED_ENVS already runs, each of them a shared stage before production, and no
+# hand-made binary, bundle or UI folder unless it is the GitHub job's own (RELEASE_BINARY, RELEASE_AUDIT_BINARY,
+# APP_BUNDLE and APP_UI_DIR are the job's hand-offs between its steps). An invented environment is not asked. The tests'
+# marker (OPS_TESTS_RUNNING) skips it: their stand-ins for aws cannot say what an environment runs, and the rows that hold
+# the guard call it with the marker cleared.
 real_release_guard() {
-  local v
+  local v runs
   [ "${REAL:-0}" = 1 ] || return 0
   [ -z "${OPS_TESTS_RUNNING:-}" ] || return 0
   for v in RELEASE_BINARY RELEASE_AUDIT_BINARY APP_BUNDLE APP_UI_DIR; do
@@ -365,8 +384,8 @@ real_release_guard() {
       die "$v is set, and ${ENVNAME:-this environment} may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit"
     fi
   done
-  ridge_runs_commit "$1" || die "ridge does not run $1: a commit reaches ${ENVNAME:-this environment} only after ridge runs it (the deploy to ridge first, then this)"
-  ok "ridge runs $1, so ${ENVNAME:-this environment} may take it"
+  runs=$(invented_env_running "$1") || die "no environment that keeps invented data alone ($INVENTED_ENVS) runs $1, or none that does could be read: a commit reaches ${ENVNAME:-this environment} only after one of them runs it (the deploy there first, then this)"
+  ok "$runs runs $1, so ${ENVNAME:-this environment} may take it"
 }
 
 # ops_match_main: dies unless the tracked and untracked files git does not ignore, under every path
@@ -1909,7 +1928,7 @@ audit_read() {
 }
 
 # photo_store_read: PHOTO_STORE_URL, PHOTO_STORE_KEY_ID and PHOTO_STORE_KEY_SECRET, the delivery photos' bucket and its key,
-# from the box's photo-store.env (one-off/ writes it, outside git). All three or none: with no file the function gets none
+# from the box's photo-store.env (ops/photo-store.sh writes it). All three or none: with no file the function gets none
 # and prints that photos are off; a file holding some but not all is refused by name. Each value is masked the moment it is
 # read and reaches the function's settings only through a 0600 file.
 PHOTO_STORE_URL=''
@@ -1926,7 +1945,7 @@ photo_store_read() {
   # failed, and a deploy that went on would send the function none of the three and wipe them.
   box sudo test -e /etc/c-storage/photo-store.env || rc=$?
   if [ "$rc" = 1 ]; then
-    echo "photo-store.env: absent, photos off: no driver can deliver until the file is written (the photo-store-env-write one-off)"
+    echo "photo-store.env: absent, photos off: no driver can deliver until the file is written (bash ops/photo-store.sh ${ENVNAME:-<env>})"
     return 0
   fi
   [ "$rc" = 0 ] || die "the box could not be asked whether photo-store.env is there (exit $rc): nothing was changed, so the function keeps its three settings"
@@ -1935,7 +1954,7 @@ photo_store_read() {
   PHOTO_STORE_KEY_ID=$(printf '%s\n' "$kv" | sed -n 's/^PHOTO_STORE_KEY_ID=//p')
   PHOTO_STORE_KEY_SECRET=$(printf '%s\n' "$kv" | sed -n 's/^PHOTO_STORE_KEY_SECRET=//p')
   [ -n "$PHOTO_STORE_URL" ] && [ -n "$PHOTO_STORE_KEY_ID" ] && [ -n "$PHOTO_STORE_KEY_SECRET" ] ||
-    die "the box's photo-store.env holds not all three of PHOTO_STORE_URL, PHOTO_STORE_KEY_ID and PHOTO_STORE_KEY_SECRET: the one-off writes all three"
+    die "the box's photo-store.env holds not all three of PHOTO_STORE_URL, PHOTO_STORE_KEY_ID and PHOTO_STORE_KEY_SECRET: ops/photo-store.sh writes all three"
   mask "$PHOTO_STORE_URL"
   mask "$PHOTO_STORE_KEY_ID"
   mask "$PHOTO_STORE_KEY_SECRET"

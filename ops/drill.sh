@@ -27,7 +27,7 @@ STEPS=8
 
 log_start drill "$ENVNAME$([ "$BOX_WANTED" = home ] || echo "-$BOX_WANTED")"
 mkwork
-refuse_real "$ENVNAME" "drill.sh holds the environments that keep invented data alone (ridge): it kills the store and reboots the box, and another environment may hold a real company's records"
+refuse_real "$ENVNAME" "drill.sh holds the environments that keep invented data alone ($INVENTED_ENVS): it kills the store and reboots the box, and another environment may hold a real company's records"
 main_synced
 
 health() { box curl -fsS -m 5 "http://$BOX_LISTEN_ADDR:$BOX_PORT/health"; }

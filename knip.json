@@ -7,7 +7,7 @@
     "bff": { "entry": ["src/main.ts", "src/lambda-main.ts"] },
     "scripts": { "entry": ["src/ridge-main.ts"] },
     "shared": {},
-    "site": { "entry": ["gate-client.ts"] },
+    "site": { "entry": ["gate-client.ts", "fill-client.ts"] },
     "ui": { "ignore": ["frame-mock/**", "signin-mock/**", "breakNames.d.mts"] },
     "visual": { "entry": ["src/capture.ts", "site/entry.ts", "site/styles.ts"] },
     "walk": { "entry": ["legacy-capture.ts"] }

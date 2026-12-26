@@ -19,6 +19,24 @@ const babelPackage = fromCore.resolve('@docusaurus/babel');
 const babel = createRequire(babelPackage)('@babel/core') as Babel;
 const preset = join(dirname(babelPackage), 'preset.js');
 
+describe('the commands’ boxes as the docs site builds them', () => {
+  // A loose rewrite of a spread gives a list of one, and a helper it imports would be another file
+  // to resolve, so the built file is read for both.
+  it('spreads nothing and needs no helper', () => {
+    const file = resolve(__dirname, 'fill.ts');
+    const built = babel.transformSync(readFileSync(file, 'utf8'), {
+      filename: file,
+      babelrc: false,
+      configFile: false,
+      presets: [preset],
+      caller: { name: 'client' },
+    });
+    expect(built).not.toBeNull();
+    expect(built!.code).not.toMatch(/\[\]\.concat\(|@babel\/runtime/);
+    expect(readFileSync(file, 'utf8')).not.toContain('[...');
+  });
+});
+
 describe('the password box as the docs site builds it', () => {
   it('hashes a password to the same digest the committed hash is made of', async () => {
     const file = resolve(__dirname, '..', 'visual', 'site', 'gate.ts');

@@ -4077,8 +4077,12 @@ case $cmd in
   *"cat /etc/c-storage/bff.env"*)
     if [ -f "$S/box/bff.env" ]; then cat "$S/box/bff.env"; else printf 'SERVICE_CODE=bff\nSERVICE_ACCESS_KEY=%s\n' "$FAKE_SKEY"; fi ;;
   *"cat /etc/audit-backbone/keys.env"*) if [ -n "${FAKE_NO_AUDIT_KEY:-}" ]; then exit 1; fi; printf 'ACTIVITY_WRITE_KEY=%s\n' "$FAKE_UKEY" ;;
-  *"test -e /etc/c-storage/photo-store.env"*) if [ -n "${FAKE_PHOTO_SSH_FAIL:-}" ]; then exit 255; fi; [ -n "${FAKE_PHOTO_STORE:-}" ] ;;
+  *"test -e /etc/c-storage/photo-store.env"*) if [ -n "${FAKE_PHOTO_SSH_FAIL:-}" ]; then exit 255; fi; [ -n "${FAKE_PHOTO_STORE:-}" ] || [ -f "$S/box/photo-store.env" ] ;;
+  *"test -e /etc/c-storage/keys.env"*) [ -n "${FAKE_RELEASED:-}" ] ;;
+  *"test -d /etc/c-storage"*) : ;;
+  *"stat -c '%a %U' /etc/c-storage/photo-store.env"*) echo "600 root" ;;
   *"cat /etc/c-storage/photo-store.env"*)
+    if [ -f "$S/box/photo-store.env" ]; then cat "$S/box/photo-store.env"; exit 0; fi
     printf 'PHOTO_STORE_URL=%s\nPHOTO_STORE_KEY_ID=%s\n' "$FAKE_PURL" "$FAKE_PKID"
     if [ -z "${FAKE_PHOTO_PARTIAL:-}" ]; then printf 'PHOTO_STORE_KEY_SECRET=%s\n' "$FAKE_PSEC"; fi ;;
   *"test -e /etc/c-storage/bff.env"*) [ -f "$S/bff.made" ] ;;
@@ -4242,10 +4246,10 @@ if [ -f "$S/thief.pid" ]; then kill "$(cat "$S/thief.pid")" 2>/dev/null || true;
 check "a port taken after the check fails the open, naming both causes" "1 1" "$RC $(grep -c "^error: the box does not answer through the endpoint, or 127.0.0.1:$tport could not be bound" "$OPS_LOG_DIR"/*.log || true)"
 check "  and no keys file is written" gone "$(file_state "$KEYS")"
 
-# ridge alone, before any aws call
+# invented data alone, before any aws call
 e2e_fresh other-env
 e2e_run tunnel.sh other
-check "an environment other than ridge is refused, naming why" "1 1" "$RC $(grep -c '^error: tunnel.sh holds ridge alone for now' "$OPS_LOG_DIR"/*.log || true)"
+check "an environment other than ridge is refused, naming why" "1 1" "$RC $(grep -c '^error: tunnel.sh holds the environments that keep invented data alone (ridge fjord)' "$OPS_LOG_DIR"/*.log || true)"
 check "  before any aws call or ssh" "gone gone" "$(file_state "$S/aws.calls") $(file_state "$S/ssh.calls")"
 
 # a keys file git would not ignore is refused before any aws call
@@ -4904,7 +4908,7 @@ cp "$CHK/fn.json" "$CHK/fn.eleven"
 jq -c '.Names -= ["PHOTO_STORE_URL", "PHOTO_STORE_KEY_ID", "PHOTO_STORE_KEY_SECRET"]' "$CHK/fn.eleven" >"$CHK/fn.json"
 chk_run photoless check.sh ridge --reads-only
 check "13 of the delivery photos plan: a function with the eight variables and no photo store is red, naming the box's photo-store.env and that no driver can deliver" "1 1 1" \
-  "$RC $(chk_has "RED  the function holds the photo store's three settings.*photo-store.env" "$S/out") $(chk_has "^RED .*no driver can deliver" "$S/out")"
+  "$RC $(chk_has "RED  the function holds the photo store's three settings.*photo-store.env is missing, so write it with ops/photo-store.sh ridge" "$S/out") $(chk_has "^RED .*no driver can deliver" "$S/out")"
 cp "$CHK/fn.eleven" "$CHK/fn.json"
 # a box added (plan step 6y): app.sh hands the function STORAGE_BOXES then and only then, and the check wants it exactly then.
 # The whole check with b2 in the stack runs a second check of its own (--box b2); under FAKE_BOX2_DOWN=1 that run's
@@ -5419,6 +5423,81 @@ check "  bff_settings_set refuses a call that never ran photo_store_read, as it 
 # M2: bash 3.2 writes a here-string to a temp file, so none may carry a key's value
 check "  ops/lib.sh holds no here-string that carries a key's value (a secret reaches a command on a pipe)" 0 \
   "$(grep -cE '<<<.*(kv|SECRET|STORAGE_BOXES_JSON|pass)' "$OPS_DIR/lib.sh" || true)"
+
+echo "== ops/photo-store.sh: the four values typed, the box's file, the two asks of the bucket, nothing typed anywhere but the box"
+PS_BIN=$E2E/photobin
+mkdir -p "$PS_BIN"
+# the stand-in curl: it keeps its arguments, and answers a signed read (FAKE_READ: status and R2's code) or a preflight
+# (FAKE_CORS=none: a bucket with no rule)
+cat >"$PS_BIN/curl" <<'STANDIN'
+#!/bin/bash
+S=${FAKE_STATE:?}
+echo "$*" >>"$S/curl.args"
+cat >>"$S/curl.stdin"
+out='' hdr='' origin='' prev=''
+for a in "$@"; do
+  case $prev in -o) out=$a ;; -D) hdr=$a ;; -H) case $a in "Origin: "*) origin=${a#Origin: } ;; esac ;; esac
+  prev=$a
+done
+case " $* " in
+  *" -X OPTIONS "*)
+    if [ "${FAKE_CORS:-}" = none ]; then printf 'HTTP/1.1 403 Forbidden\r\n' >"$hdr"; printf 403; exit 0; fi
+    printf 'HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: %s\r\nAccess-Control-Allow-Methods: PUT, GET\r\nAccess-Control-Allow-Headers: content-type\r\n' "$origin" >"$hdr"
+    printf 204 ;;
+  *)
+    set -- ${FAKE_READ:-404 NoSuchKey}
+    printf '<Error><Code>%s</Code></Error>' "$2" >"$out"
+    printf '%s' "$1" ;;
+esac
+STANDIN
+chmod +x "$PS_BIN/curl"
+PS_ADDR=https://account0test.r2.example.invalid
+PS_ID=typedkeyid0123456789abcdef
+PS_SECRET=typedkeysecret9876543210fedcba9876543210
+photo_run() { # <state name> <address> <bucket> <id> <secret> [VAR=value…]: the script whole in the clone, the four values on its input
+  e2e_fresh "$1"
+  printf '%s\n' "$2" "$3" "$4" "$5" >"$S/typed"
+  shift 5
+  RC=0
+  (cd "$E2E/repo" && env PATH="$PS_BIN:$PATH" OPS_TEST_NO_TTY=1 "$@" bash ops/photo-store.sh ridge) >"$S/out" 2>&1 <"$S/typed" || RC=$?
+}
+ps_calls() { echo "$(file_state "$S/aws.calls") $(file_state "$S/ssh.calls") $(file_state "$S/curl.args")"; }
+ps_typed() { cat "$OPS_LOG_DIR"/*.log "$S/out" "$S/ssh.calls" "$S/curl.args" 2>/dev/null | grep -cE "$PS_ADDR|$PS_ID|$PS_SECRET" || true; }
+photo_run ps-notty "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" OPS_TEST_NO_TTY=
+check "no terminal is refused before any call" "1 1 gone gone gone" "$RC $(grep -c '^error: no terminal on the input' "$S/out" || true) $(ps_calls)"
+photo_run ps-empty "$PS_ADDR" photos "$PS_ID" ''
+check "an empty value is refused before any call" "1 1 gone gone gone" "$RC $(grep -c '^error: a value is empty' "$S/out" || true) $(ps_calls)"
+photo_run ps-space "$PS_ADDR" photos "$PS_ID" "two words"
+check "a value with a space is refused before any call" "1 1 gone gone gone" "$RC $(grep -c '^error: a value has a space in it' "$S/out" || true) $(ps_calls)"
+photo_run ps-quote "$PS_ADDR" photos "$PS_ID" 'a"quote'
+check "  and one with a quote" "1 1 gone gone gone" "$RC $(grep -c '^error: a value has a quote or a backslash in it' "$S/out" || true) $(ps_calls)"
+for addr in http://account0test.r2.example.invalid "$PS_ADDR/photos"; do
+  photo_run ps-address "$addr" photos "$PS_ID" "$PS_SECRET"
+  check "a wrong address is refused before any call ($([ "$addr" = "$PS_ADDR/photos" ] && echo 'with the bucket on it' || echo 'not https'))" "1 1 gone gone gone" \
+    "$RC $(grep -c '^error: the address must start with https:// and end at the host' "$S/out" || true) $(ps_calls)"
+done
+photo_run ps-green "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1
+check "a first run, before any release: green, the file written and read back, the bucket's two answers" "0 1 1 1 1 == green == exit 0" \
+  "$RC $(grep -c '^photo-store.env: written, mode 600$' "$S/out" || true) $(grep -c '^ok   the box.s file reads back as typed$' "$S/out" || true) $(grep -c '^ok   the bucket takes the key$' "$S/out" || true) $(grep -c '^ok   the bucket lets a company.s page send a photo$' "$S/out" || true) $(grep -E '^== (green|exit)' "$OPS_LOG_DIR"/*.log | tr '\n' ' ' | sed 's/ $//')"
+check "  the folder is made first, and the file holds the address with the bucket, the id and the secret" "1 $PS_ADDR/photos $PS_ID $PS_SECRET" \
+  "$(grep -c 'sudo test -d /etc/c-storage || sudo install -d -m 0755 /etc/c-storage' "$S/ssh.calls" || true) $(sed -n 's/^PHOTO_STORE_URL=//p' "$S/box/photo-store.env") $(sed -n 's/^PHOTO_STORE_KEY_ID=//p' "$S/box/photo-store.env") $(sed -n 's/^PHOTO_STORE_KEY_SECRET=//p' "$S/box/photo-store.env")"
+check "  nothing typed is in the log, on the terminal or in any command's arguments" 0 "$(ps_typed)"
+check "  curl has the key on its standard input, and the preflight comes from a company's address for a PUT" "1 1" \
+  "$(grep -c "^user = \"$PS_ID:$PS_SECRET\"\$" "$S/curl.stdin" || true) $(grep -c 'Origin: https://probe.ridge.example.test .*Access-Control-Request-Method: PUT' "$S/curl.args" || true)"
+check "  an environment never released is told of no deploy" 0 "$(grep -c 'gh workflow run' "$S/out" || true)"
+photo_run ps-released "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 FAKE_RELEASED=1
+check "  a released one is told the deploy that takes the file" "0 1" \
+  "$RC $(grep -c '^ridge already runs: it takes these at its next deploy: gh workflow run deploy.yml --ref deploy/ridge$' "$S/out" || true)"
+photo_run ps-refused "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 'FAKE_READ=403 SignatureDoesNotMatch'
+check "a key the bucket refuses is red, naming it, and nothing typed is printed" "1 1 0" \
+  "$RC $(grep -c '^RED  the bucket refuses the key (HTTP 403 SignatureDoesNotMatch)' "$S/out" || true) $(ps_typed)"
+photo_run ps-nobucket "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" 'FAKE_READ=404 NoSuchBucket'
+check "  and so is a bucket that is not there, though it answers 404 too" "1 1" "$RC $(grep -c '^RED  there is no bucket of that name' "$S/out" || true)"
+photo_run ps-norule "$PS_ADDR" photos "$PS_ID" "$PS_SECRET" FAKE_DOMAIN=1 FAKE_CORS=none
+check "a bucket with no rule for the app's pages is red, naming the rule" "1 1" "$RC $(grep -c "^RED  the bucket.s rule does not let a company.s page send a photo (HTTP 403)" "$S/out" || true)"
+photo_run ps-nodomain "$PS_ADDR" photos "$PS_ID" "$PS_SECRET"
+check "with no domain in the stack the rule is not asked, said so, and the run is green" "0 1 0" \
+  "$RC $(grep -c '^skipped: ridge.s stack names no domain' "$S/out" || true) $(grep -c -- '-X OPTIONS' "$S/curl.args" || true)"
 
 echo "== ops/release.sh ends the deploy job's later steps when superseded"
 e2e_fresh release-superseded
@@ -7982,7 +8061,7 @@ done
 check "1: every ops script that calls main_synced calls exactly one of refuse_real and real_ok, after log_start and before main_synced" "" "$stance_bad"
 check "  and the glob finds scripts at all" 1 "$([ "$stance_n" -ge 10 ] && echo 1 || echo 0)"
 check "2: the list of invented environments has one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^INVENTED_ENVS=' || true)"
-check "  and it names ridge alone" 'INVENTED_ENVS="ridge"' "$(grep '^INVENTED_ENVS=' "$OPS_DIR/lib.sh")"
+check "  and it names ridge and fjord" 'INVENTED_ENVS="ridge fjord"' "$(grep '^INVENTED_ENVS=' "$OPS_DIR/lib.sh")"
 # stance_sub <marker value> [VAR=value…] -- <function> <args…>: in a subshell with the tests' marker and switches as the case sets them
 stance_sub() {
   local marker=$1
@@ -8000,11 +8079,11 @@ check "  refuse_real passes ridge and dies on another name, in the script's word
 # the whole runs, in the scratch clone the tunnel's section made: the clone's ops/ is this tree's
 e2e_fresh drill-other
 e2e_run drill.sh crest
-check "3: the drill on an unlisted environment refuses, naming why" "1 1" "$RC $(grep -c '^error: drill.sh holds the environments that keep invented data alone (ridge)' "$OPS_LOG_DIR"/*.log || true)"
+check "3: the drill on an unlisted environment refuses, naming why" "1 1" "$RC $(grep -c '^error: drill.sh holds the environments that keep invented data alone (ridge fjord)' "$OPS_LOG_DIR"/*.log || true)"
 check "  before any aws or box call" "gone gone" "$(file_state "$S/aws.calls") $(file_state "$S/ssh.calls")"
 # shellcheck disable=SC2016 # the scripts' source text is searched, not expanded
 check "4: the tunnel and the root password keep their words, now through refuse_real (their whole runs are the cases above)" "1 1" \
-  "$(grep -c 'refuse_real "\$ENVNAME" "tunnel.sh holds ridge alone for now: another stack' "$OPS_DIR/tunnel.sh" || true) $(grep -c "refuse_real \"\\\$ENVNAME\" \"root-password.sh holds ridge's demo copies alone" "$OPS_DIR/root-password.sh" || true)"
+  "$(grep -c 'refuse_real "\$ENVNAME" "tunnel.sh holds the environments that keep invented data alone (\$INVENTED_ENVS): another stack' "$OPS_DIR/tunnel.sh" || true) $(grep -c "refuse_real \"\\\$ENVNAME\" \"root-password.sh holds ridge's demo copies alone" "$OPS_DIR/root-password.sh" || true)"
 stack_other() { # <state name> <env> <args…>: stack.sh env <env> in the stack clone, its terminal output in the state's out file
   e2e_fresh "$1"
   local env=$2
@@ -8019,7 +8098,7 @@ check "  and nothing new on ridge" 0 "$(grep -c 'may hold real data' "$S/out" ||
 
 echo "== each environment's Region (ENV_REGIONS), and what a real environment takes to a release (real_release_guard, store_holdings)"
 check "the Regions have one home" 1 "$(cat "$OPS_DIR"/*.sh | grep -c '^ENV_REGIONS=' || true)"
-check "  and name ridge's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
+check "  and name ridge's, fjord's and production's" 'ENV_REGIONS="ridge=ap-southeast-5 fjord=ap-southeast-7 production=ap-southeast-1"' "$(grep '^ENV_REGIONS=' "$OPS_DIR/lib.sh")"
 # shellcheck disable=SC2016 # lib.sh's text, not an expansion
 check "  ridge's entry is the Region lib.sh defaults to, which the gate gives the deploy job" "$(sed -n 's/^CREDO_REGION=\${CREDO_REGION:-\(.*\)}$/\1/p' "$OPS_DIR/lib.sh")" "$(env_region_of ridge)"
 check "  production is not an invented environment" 1 "$(is_invented production && echo 0 || echo 1)"
@@ -8034,17 +8113,19 @@ check "  and with the shell naming it" "$P1 $P1 $P1" "$(region_probe $P1 product
 check "  a differing CREDO_REGION is refused, naming both" "error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" "$(region_probe $P5 production settle_region)"
 check "  ridge takes its own, and refuses another" "$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
   "$(region_probe '' ridge settle_region)|$(region_probe $P1 ridge settle_region)"
+check "  fjord takes ap-southeast-7, and refuses ridge's" "ap-southeast-7 ap-southeast-7 ap-southeast-7|error: CREDO_REGION is $P5, and fjord lives in ap-southeast-7 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
+  "$(region_probe '' fjord settle_region)|$(region_probe $P5 fjord settle_region)"
 check "  a name not listed changes nothing: ridge's default, or the shell's" "$P5 $P5 $P5|$P1 $P1 $P1" "$(region_probe '' crest settle_region)|$(region_probe $P1 crest settle_region)"
 check "real_ok settles the Region first, and so does refuse_real" "$P1 $P1 $P1|error: CREDO_REGION is $P5, and production lives in $P1 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION|$P5 $P5 $P5|error: CREDO_REGION is $P1, and ridge lives in $P5 (ops/lib.sh's ENV_REGIONS): unset CREDO_REGION" \
   "$(region_probe '' production real_ok)|$(region_probe $P5 production real_ok)|$(region_probe '' ridge refuse_real)|$(region_probe $P1 ridge refuse_real)"
 
 # real_release_guard: in a subshell with lib.sh sourced, the tests' marker cleared, aws a stand-in function that says what ridge's function runs
-rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its output, or its refusal
+rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its output, or its refusal; fjord's commit is FJORD_HELD (fail: unreadable)
   local real=$1 ridge=$2 sha=$3
   shift 3
   : >"$WORK/rg.calls"
   # shellcheck disable=SC2016 # the script is bash -c's, and expands there
-  env -u OPS_TESTS_RUNNING -u RELEASE_BINARY -u RELEASE_AUDIT_BINARY -u APP_BUNDLE -u APP_UI_DIR -u GITHUB_ACTIONS "$@" bash -c '
+  env -u FJORD_HELD -u OPS_TESTS_RUNNING -u RELEASE_BINARY -u RELEASE_AUDIT_BINARY -u APP_BUNDLE -u APP_UI_DIR -u GITHUB_ACTIONS "$@" bash -c '
     . "$1"
     REAL=$2
     ENVNAME=production
@@ -8052,10 +8133,12 @@ rg_probe() { # <REAL> <ridge's commit, None or fail> <sha> [VAR=value…]: its o
     calls=$5
     aws() {
       echo "$*" >>"$calls"
-      [ "$held" != fail ] || return 255
+      local run=$held
+      case "$*" in *"--region ap-southeast-7"*) run=${FJORD_HELD:-fail} ;; esac
+      [ "$run" != fail ] || return 255
       case "$*" in
-        *"cloudformation describe-stacks"*) echo credo-ridge-bff ;;
-        *"lambda get-function-configuration"*) echo "$held" ;;
+        *"cloudformation describe-stacks"*) echo credo-some-bff ;;
+        *"lambda get-function-configuration"*) echo "$run" ;;
       esac
     }
     real_release_guard "$4"
@@ -8066,11 +8149,16 @@ SHA2=2222222222222222222222222222222222222222
 check "real_release_guard: a commit ridge runs passes, said in one line" "ok   ridge runs $SHA1, so production may take it
 calls: 2" "$(rg_probe 1 $SHA1 $SHA1)"
 check "  ridge's function and stack are read in ridge's Region, not production's" "2" "$(rg_probe 1 $SHA1 $SHA1 >/dev/null; grep -c -- "--region $P5" "$WORK/rg.calls")"
-check "  a commit ridge does not run is refused, naming it" "error: ridge does not run $SHA2: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" "$(rg_probe 1 $SHA1 $SHA2)"
-check "  ridge running nothing, or unreadable, refuses" "error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)|error: ridge does not run $SHA1: a commit reaches production only after ridge runs it (the deploy to ridge first, then this)" \
+check "  a commit neither runs is refused, naming it" "error: no environment that keeps invented data alone (ridge fjord) runs $SHA2, or none that does could be read: a commit reaches production only after one of them runs it (the deploy there first, then this)" "$(rg_probe 1 $SHA1 $SHA2)"
+check "  ridge running nothing, or unreadable, and fjord unreadable, refuses" "error: no environment that keeps invented data alone (ridge fjord) runs $SHA1, or none that does could be read: a commit reaches production only after one of them runs it (the deploy there first, then this)|error: no environment that keeps invented data alone (ridge fjord) runs $SHA1, or none that does could be read: a commit reaches production only after one of them runs it (the deploy there first, then this)" \
   "$(rg_probe 1 None $SHA1)|$(rg_probe 1 fail $SHA1)"
+check "  ridge gone while fjord runs it passes, named" "ok   fjord runs $SHA1, so production may take it
+calls: 3" "$(rg_probe 1 fail $SHA1 FJORD_HELD=$SHA1)"
+check "  and so does fjord while ridge runs another" "ok   fjord runs $SHA1, so production may take it
+calls: 4" "$(rg_probe 1 $SHA2 $SHA1 FJORD_HELD=$SHA1)"
+check "  fjord is asked in its own Region" 2 "$(rg_probe 1 fail $SHA1 FJORD_HELD=$SHA1 >/dev/null; grep -c -- "--region ap-southeast-7" "$WORK/rg.calls")"
 for v in RELEASE_BINARY RELEASE_AUDIT_BINARY APP_BUNDLE APP_UI_DIR; do
-  check "  $v by hand is refused, before ridge is read" "error: $v is set, and production may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit" "$(rg_probe 1 $SHA1 $SHA1 $v=/x)"
+  check "  $v by hand is refused, before any environment is read" "error: $v is set, and production may hold real data: a binary or a bundle made by hand is never shipped there; release from main's own commit" "$(rg_probe 1 $SHA1 $SHA1 $v=/x)"
   check "    and inside the GitHub job it is not" "ok   ridge runs $SHA1, so production may take it
 calls: 2" "$(rg_probe 1 $SHA1 $SHA1 $v=/x GITHUB_ACTIONS=true)"
 done
@@ -8080,6 +8168,10 @@ guard_after_ancestor() { # <script>: exactly one real_release_guard "$sha", afte
   awk '/merge-base --is-ancestor "\$sha" origin\/main/ { m = NR } /^real_release_guard "\$sha"$/ { c++; g = NR } END { if (c == 1 && m && g > m) print "ok"; else print "calls " c + 0 ", ancestor line " m + 0 ", guard " g + 0 }' "$1"
 }
 check "release.sh and app.sh call real_release_guard once, after the commit is known to be main's" "ok ok" "$(guard_after_ancestor "$OPS_DIR/release.sh") $(guard_after_ancestor "$OPS_DIR/app.sh")"
+# deploy-ruleset.json is the text GitHub's ruleset is made from (the guide's step): the four moves of deploy/*, the admin alone past it
+check "the ruleset's text covers refs/heads/deploy/* with its four rules, active, the repository's admin role alone past it" \
+  "deploy: only the owner moves it|branch|active|refs/heads/deploy/*||creation,deletion,non_fast_forward,update|5 RepositoryRole always" \
+  "$(jq -r '[.name, .target, .enforcement, (.conditions.ref_name.include | join(",")), (.conditions.ref_name.exclude | join(",")), ([.rules[].type] | sort | join(",")), ([.bypass_actors[] | "\(.actor_id) \(.actor_type) \(.bypass_mode)"] | join(","))] | join("|")' "$OPS_DIR/deploy-ruleset.json")"
 # shellcheck disable=SC2016 # the line written is a script's text
 check "  and a script without the call is read as missing" "calls 0, ancestor line 2, guard 0" "$(printf '%s\n' x 'git merge-base --is-ancestor "$sha" origin/main || die y' >"$WORK/no-guard.sh"; guard_after_ancestor "$WORK/no-guard.sh")"
 
@@ -8164,6 +8256,10 @@ mkdir -p "$CYC/bin" "$CYC/fx" "$E2E/github.com/test-owner"
 git init -q --bare "$E2E/github.com/test-owner/cycle-repo.git"
 mkdir -p "$CYC/repo/.github"
 cp -R "$OPS_DIR" "$CYC/repo/ops"
+# These cases read deploy.yml being switched off, which the destroy does for the last name DEPLOY_ENVS lists: here ridge
+# alone is listed. repo3 below holds the real list, with its two names.
+sed -i.bak 's/^DEPLOY_ENVS=".*"$/DEPLOY_ENVS="ridge"/' "$CYC/repo/ops/lib.sh"
+rm -f "$CYC/repo/ops/lib.sh.bak"
 cp -R "$REPO_DIR/.github/workflows" "$CYC/repo/.github/workflows"
 # The real workflows name `environment: ridge` in deploy.yml alone (by the gate's output), so a stand-in second one gives the cases their
 # two workflows going off and on in order.
@@ -8208,12 +8304,11 @@ git -C "$CYC/repo2" remote add origin "$E2E/github.com/test-owner/cycle-repo2.gi
 git -C "$CYC/repo2" add -A
 git -C "$CYC/repo2" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m main
 git -C "$CYC/repo2" push -q origin HEAD:refs/heads/main
-# A third, whose lib.sh lists a second environment deploy.yml deploys.
+# A third, holding the real list, ridge and fjord, and no second workflow: the real tree, whose deploy.yml alone names them.
 git init -q --bare "$E2E/github.com/test-owner/cycle-repo3.git"
 cp -R "$CYC/repo" "$CYC/repo3"
-rm -rf "$CYC/repo3/.git"
-sed -i.bak 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$CYC/repo3/ops/lib.sh"
-rm -f "$CYC/repo3/ops/lib.sh.bak"
+rm -rf "$CYC/repo3/.git" "$CYC/repo3/.github/workflows/second.yml"
+cp "$OPS_DIR/lib.sh" "$CYC/repo3/ops/lib.sh"
 git -C "$CYC/repo3" init -q
 git -C "$CYC/repo3" remote add origin "$E2E/github.com/test-owner/cycle-repo3.git"
 git -C "$CYC/repo3" add -A
@@ -8328,7 +8423,7 @@ cycle_run() { # <state name> <initial workflow state> <typed text> <script> <arg
   RC=0
   (cd "$CYC/repo" && PATH="$CYC/bin:$PATH" RIDGE_SCRIPTS_DIR=/x OPS_TEST_NO_TTY=1 bash "ops/$1" "${@:2}") <<<"$typed" >"$S/out" 2>&1 || RC=$?
 }
-cycle_case() { # <state name> <initial workflow state> <typed text> <script> <args…>: as cycle_run, with CASE_FX (fixtures), CASE_SETUP (run in the state folder first), CASE_ENV (KEY=VALUE words) and CASE_NOTTY (set: no test switch)
+cycle_case() { # <state name> <initial workflow state> <typed text> <script> <args…>: as cycle_run, with CASE_FX (fixtures), CASE_SETUP (run in the state folder first), CASE_ENV (KEY=VALUE words) CASE_NOTTY (set: no test switch), CASE_REPO (the clone) and CASE_BIN (the stand-ins)
   local name=$1 wf=$2 typed=$3 f
   shift 3
   e2e_fresh "$name"
@@ -8338,7 +8433,7 @@ cycle_case() { # <state name> <initial workflow state> <typed text> <script> <ar
   RC=0
   (
     cd "$CYC/${CASE_REPO:-repo}"
-    export PATH="$CYC/bin:$PATH" RIDGE_SCRIPTS_DIR=/x
+    export PATH="${CASE_BIN:-$CYC/bin}:$PATH" RIDGE_SCRIPTS_DIR=/x
     unset OPS_TEST_NO_TTY
     [ -n "${CASE_NOTTY:-}" ] || export OPS_TEST_NO_TTY=1
     for kv in ${CASE_ENV:-}; do export "${kv?}"; done
@@ -8371,7 +8466,7 @@ check "13: without the switch no snapshot is taken" 0 "$(grep -c 'create-snapsho
 # walks is the one other environment a workflow names (walks.yml), so only the refusal itself, never the
 # missing workflow file, can stop it before the first call
 cycle_case destroy-walks active ridge destroy.sh walks
-check "1: an environment but ridge is refused, in the script's words" "1 1" "$RC $(grep -c '^error: destroy.sh destroys ridge alone' "$S/out" || true)"
+check "1: an environment but ridge is refused, in the script's words" "1 1" "$RC $(grep -c '^error: destroy.sh destroys only the environments that keep invented data alone (ridge fjord)' "$S/out" || true)"
 check "  before any aws or gh call" "gone gone" "$(file_state "$S/aws.calls") $(file_state "$S/gh.calls")"
 CASE_NOTTY=1 cycle_case destroy-notty active ridge destroy.sh ridge
 check "2: without a terminal it refuses, saying so" "1 1" "$RC $(grep -c '^error: no terminal on the input' "$S/out" || true)"
@@ -8444,10 +8539,49 @@ check "  a command failing under set -e after the disable says so too, and AWS's
 check "24: and the account id AWS quoted in that error is in neither the log nor the terminal" "0 0" \
   "$(grep -cF "$ACCT" "$OPS_LOG_DIR"/*.log || true) $(grep -cF "$ACCT" "$S/out" || true)"
 check "  and a run that finished says nothing of the kind" 0 "$(cat "$E2E"/logs-destroy-whole/*.log | grep -c 'This run stopped after the workflows' || true)"
-CASE_REPO=repo3 cycle_case destroy-second active ridge destroy.sh ridge
-check "  while DEPLOY_ENVS holds a second name the destroy stops before the prompt, naming it" "1 1 0" \
-  "$RC $(grep -c "^error: ops/lib.sh's DEPLOY_ENVS also lists harbour, and switching deploy.yml off would stop its deploys too" "$S/out" || true) $(grep -c '^   > ' "$S/out" || true)"
-check "  before any aws or gh call" "gone gone" "$(file_state "$S/aws.calls") $(file_state "$S/gh.calls")"
+# two names in DEPLOY_ENVS (repo3): the destroy goes through, and deploy.yml, which deploys the other too, stays on
+FX3=$CYC/fx-two
+cp -R "$FX" "$FX3"
+jq -c '.Stacks[0].Parameters |= map(if .ParameterKey == "Repository" then .ParameterValue = "test-owner/cycle-repo3" else . end)' "$FX/desc.json" >"$FX3/desc.json"
+CASE_FX=$FX3 CASE_REPO=repo3 cycle_case destroy-two active ridge destroy.sh ridge
+check "  while DEPLOY_ENVS holds a second name the destroy goes through, leaves deploy.yml on and says so" "0 1 1 0" \
+  "$RC $(grep -c '^== verdict: ridge is destroyed, deploy.yml stays on for fjord$' "$S/out" || true) $(grep -c 'cloudformation delete-stack --stack-name ridge' "$S/aws.calls" || true) $(grep -c 'workflow disable' "$S/gh.calls" || true)"
+check "  deploy.yml is still active, and the run was looked for before the name and after it" "active 4" \
+  "$(cat "$S/wf.deploy.yml") $(grep -c '^gh run list' "$S/gh.calls" || true)"
+CASE_FX=$FX3 CASE_REPO=repo3 CASE_ENV=FAKE_RUN=1 cycle_case destroy-two-running active ridge destroy.sh ridge
+check "  and a run in progress still stops it before the name is asked" "1 0 0" "$RC $(grep -c '^   > ' "$S/out" || true) $(destroy_calls)"
+
+# the second name, end to end: the same stand-ins and fixtures renamed to fjord, with a stack of ridge's beside it
+mkdir -p "$CYC/bin-fjord" "$CYC/fx-fjord"
+sed 's/ridge/fjord/g' "$CYC/bin/aws" >"$CYC/bin-fjord/aws"
+cp "$CYC/bin/gh" "$CYC/bin/bru" "$CYC/bin-fjord/"
+chmod +x "$CYC/bin-fjord/aws"
+for f in "$FX3"/*.json; do sed 's/ridge/fjord/g' "$f" >"$CYC/fx-fjord/$(basename "$f")"; done
+FXF=$CYC/fx-fjord
+jq -c '.StackSummaries += [{StackName: "ridge", StackStatus: "UPDATE_COMPLETE"}]' "$FXF/stacks.json" >"$FXF/stacks.tmp" && mv "$FXF/stacks.tmp" "$FXF/stacks.json"
+fjord_case() { # <state name> <typed text> <fixtures>
+  CASE_FX=$3 CASE_REPO=repo3 CASE_BIN=$CYC/bin-fjord cycle_case "$1" active "$2" destroy.sh fjord
+}
+fjord_case destroy-fjord fjord "$FXF"
+check "  the destroy of fjord runs end to end: the box, its disk, the bucket's files and the stack fjord" "0 wait instance-terminated,ec2 delete-volume,s3 rm,cloudformation delete-stack, 1" \
+  "$RC $(grep -oE -e 'wait instance-terminated|ec2 delete-volume|s3 rm|cloudformation delete-stack' "$S/aws.calls" | tr '\n' ',') $(grep -c '^== verdict: fjord is destroyed, deploy.yml stays on for ridge$' "$S/out" || true)"
+check "  no call names anything of ridge's, and no workflow is switched off" "0 0" \
+  "$(grep -c 'ridge' "$S/aws.calls" || true) $(grep -c 'workflow disable' "$S/gh.calls" || true)"
+fjord_case destroy-fjord-wrong ridge "$FXF"
+check "  ridge typed for fjord ends it with nothing destroyed" "1 1 0" \
+  "$RC $(grep -c "^== STOPPED: the typed name was not 'fjord'" "$S/out" || true) $(destroy_calls)"
+FXG=$CYC/fx-fjord-bucket
+cp -R "$FXF" "$FXG"
+jq -c '(.StackResourceSummaries[] | select(.LogicalResourceId == "UiBucket") | .PhysicalResourceId) = "ridge-uibucket-abc"' "$FXF/res.json" >"$FXG/res.json"
+fjord_case destroy-fjord-bucket fjord "$FXG"
+check "  a bucket of ridge's name in fjord's stack stops it before the name is asked, nothing destroyed" "1 1 0 0" \
+  "$RC $(grep -c "^== STOPPED: the UI bucket is named 'ridge-uibucket-abc', not fjord-uibucket-<random>" "$S/out" || true) $(grep -c '^   > ' "$S/out" || true) $(destroy_calls)"
+FXH=$CYC/fx-fjord-copy
+cp -R "$FXF" "$FXH"
+jq -c '.StackResourceSummaries += [{ResourceType: "AWS::S3::Bucket", LogicalResourceId: "CopyBucket", PhysicalResourceId: "ridge-copybucket-xyz", ResourceStatus: "CREATE_COMPLETE"}]' "$FXF/res.json" >"$FXH/res.json"
+fjord_case destroy-fjord-copy fjord "$FXH"
+check "  and so does ridge's copy bucket there" "1 1 0 0" \
+  "$RC $(grep -c "^== STOPPED: the copy bucket is named 'ridge-copybucket-xyz', not fjord-copybucket-<random>" "$S/out" || true) $(grep -c '^   > ' "$S/out" || true) $(destroy_calls)"
 # unlisted_keepers <template json> <the destroy's list>: every resource a stack delete keeps, and every bucket, that the list lacks
 unlisted_keepers() {
   jq -r --arg list "$2" '.Resources | to_entries[]
@@ -8503,7 +8637,7 @@ check "20: its closing says ridge holds no operator and no demo copy, and gives 
 echo "== the remake's guards, each on its own case (rows 16, 17 and 19)"
 remake_calls() { cat "$S/aws.calls" "$S/gh.calls" "$S/children.calls" 2>/dev/null | grep -cE 'stack.sh|release.sh|app.sh|check.sh|workflow enable|cloudformation|get-caller' || true; }
 cycle_case remake-crest disabled_manually '' remake.sh crest
-check "16: an environment but ridge is refused, in the script's words" "1 1" "$RC $(grep -c '^error: remake.sh remakes ridge alone' "$S/out" || true)"
+check "16: an environment but ridge is refused, in the script's words" "1 1" "$RC $(grep -c '^error: remake.sh remakes only the environments that keep invented data alone (ridge fjord)' "$S/out" || true)"
 check "  before any call, a child's or gh's or aws's" "0 gone gone" "$(remake_calls) $(file_state "$S/aws.calls") $(file_state "$S/gh.calls")"
 CASE_ENV=FAKE_GH_OUT=1 cycle_case remake-nogh disabled_manually '' remake.sh ridge
 check "17: gh not logged in is refused, saying so, before the first step" "1 1 0" "$RC $(grep -c '^error: gh is not logged in' "$S/out" || true) $(remake_calls)"
