@@ -101,7 +101,7 @@ the plan of every new screen and every change to one, and asked again of every p
    that offers it, and it ends with "Lý do khác" and a box. No screen types such a list. _The case:_ the three reasons of a
    delivery that could not be made ("reasons should load from settings, not hard code / plz allow others reason, free text").
 
-A new feature is built from this page, never by copying another screen; where the page is silent, ask (section 8, step 5).
+A new feature is built from this page, never by copying another screen; where the page is silent, decide and write it here (section 8, step 5).
 
 ## 2. Where each thing is decided
 
@@ -733,7 +733,7 @@ setting turns off a phone's create and edit:** the rights hide the acts (decided
    the quick view (4.3) where the list draws one; the record's page (4.4); add and edit (4.5); the take-away act and its confirm
    (4.7); the empty and failed states (4.8). Start a list from the gallery's "The list page" and a record from its "The record
    page" (`ui/src/design-system/entries.tsx`). A page made only for a computer (the import) is the one exception.
-5. **Where no part fits, ask.** The answer becomes a part, its gallery entry and its row in `GUIDELINE`, in that order, then the
+5. **Where no part fits, decide on your recommendation** (2026-12-26: "just fix, don't ask me yes or no"). It becomes a part, its gallery entry and its row in `GUIDELINE`, in that order, then the
    screen draws it. Run `ui/src/design-system/Gallery.entries.test.tsx`.
 6. **Words** (section 6) as the screen is built, never after: both dictionaries, then `i18n.test.ts` and `terms.test.ts`.
 7. **The checks the code can hold:** `literals.test.ts` (no style in a screen), the part's own test, `guideline.test.ts`, the
