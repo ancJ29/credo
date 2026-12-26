@@ -391,8 +391,8 @@ link for whoever may open them), the whole address and the phone each on its own
 alone; the driver's page at every width) and "Bản đồ" (every width), the map being the customer's saved link, else a search for
 the address (`CallAndMap` in `ui/src/parts/CallAndMap.tsx`). **The destination is for everybody who reads the record** (the human,
 2026-12-26: "Customer address and google map URL should be display clearly, for all users, not only the driver"); a grey run of
-"phone · address" cut at the card's edge is never drawn. A quick view says the address with the way to the map under it. From 768
-the card is at most a column wide.
+"phone · address" cut at the card's edge is never drawn. A quick view says the address with the way to the map under it. On an
+order the card is at most a column wide from 768.
 
 **A delivery note's page** (`ui/src/pages/client/DeliveryPage.tsx`, its parts in `ui/src/parts/DeliveryNote.tsx`; the human,
 2026-12-26) is a delivery slip: what it is and where it stands on top, where it goes in the middle, what it carries behind the
@@ -599,7 +599,7 @@ foot. Money is shown only to a person whose right allows it.
   the amount to collect large, the goods, and a **fixed foot** with the one main press ("Chụp ảnh giao hàng", or the company's
   own step before it) beside the back square. A delivery that cannot be made is an outlined red fold, not a main press: the
   company's reasons, then "Lý do khác" with its box (question 6 of 1.1).
-- **A note that is over says its status and why, and nothing more** (the human, 2026-12-26: "plz just show / - status /
+- **A cancelled note says its status and why, and nothing more** (the human, 2026-12-26: "plz just show / - status /
   - reason"): its badge and one box, "Lý do: …", or the status's word where nobody gave a reason. No sentence says who
   cancelled, and none tells the driver what to do (question 2 of 1.1).
 - **A photo can still be taken after the report** (2026-12-26; question 5 of 1.1). The photos held as "Xác nhận không giao" is
@@ -805,4 +805,4 @@ the answer then moves into the section it touches.
 
 Revised 2026-12-24, the human's words "yes to both, as recommended" to the week's review: a code or number is never broken (R27); a cancel drops what was typed (R16); the user menu's pages need no way back from 768 (R34); the driver's list is the exception to no bordered cards (R30); a tablet's framed rows count as a table (R31); a flag stays on its row in its own group (R32); a chosen chip's dot is ringed (R35); the console's lists are named for side views (R41); one named way back on a finished page (R44); the call stays on the number's line while folded (R36); nothing opens over a window's title (R26); a settings grey line only where there is a value, naming only its section (R40); a settings tick may end its row (R37); no framed panels on the console's forms (R38); "Xong" fixed at a step's foot (R42); a title alone for "coming soon" (R39); the driver's home marks late rows (R33); one line between two things (R25); one alignment at a door (R43); fixed colours are named sets (R10); a text size grows with "Cỡ chữ" (R11).
 
-Revised 2026-12-26, the human's words "plz recheck again the list of fixes today, and update the UI guideline to prevent similar mistake in future sessions": the page is the one a screen is judged by (the head, section 2); the six questions (1.1); a fold gives more than the page says and tabs stand in one row (3.1); the customer's card, an order's page, a note's "Ảnh" and "Lịch sử" and its cancelled box (4.4); a list a company writes (4.6); the driver's tally, a note that is over, a photo after the report (4.10); a sentence true of its record (6); the reasons as a setting (7); section 8 asks the six questions and a picture. Taken in from the `ui-fix` skill, where alone they stood: the search by syllable, the pull while editing, the filter's none choice and other side, the title under the way back, the head's badges, the rights read first, a button's one line, the key.
+Revised 2026-12-26, the human's words "plz recheck again the list of fixes today, and update the UI guideline to prevent similar mistake in future sessions": the page is the one a screen is judged by (the head, section 2); the six questions (1.1); a fold gives more than the page says and tabs stand in one row (3.1); the customer's card, an order's page, a note's "Ảnh" and "Lịch sử" and its cancelled box (4.4); a list a company writes (4.6); the driver's tally, a cancelled note, a photo after the report (4.10); a sentence true of its record (6); the reasons as a setting (7); section 8 asks the six questions and a picture. Taken in from the `ui-fix` skill, where alone they stood: the search by syllable, the pull while editing, the filter's none choice and other side, the title under the way back, the head's badges, the rights read first, a button's one line, the key.
