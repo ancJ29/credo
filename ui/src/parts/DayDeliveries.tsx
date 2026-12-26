@@ -17,6 +17,9 @@ import { StatusBadge } from '../components/atoms/StatusBadge';
 import { addressOf, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
 import classes from './DayDeliveries.module.css';
+import { PersonName } from '../components/atoms/PersonName';
+import type { PageProps } from '../page';
+import { customerPathFor, orderPathFor, staffPathFor } from './personPaths';
 
 /** A delivery request's own page: the office's, or the driver's (`own`). The id says the day it was made, which finds it. */
 export const deliveryPath = ({ id }: { id: string }, own = false) =>
@@ -143,7 +146,10 @@ export function DeliveryTable({
   today,
   onQuick,
   pills,
+  user,
 }: {
+  /** Who reads: the customer, the driver and the order are links to their pages for whoever may open them; left out, words. */
+  user?: PageProps['user'];
   requests: readonly DeliveryRequest[];
   cells: readonly Cell[];
   label?: string;
@@ -162,8 +168,20 @@ export function DeliveryTable({
   const { t } = useTranslation();
   const collectWords = useCollectWords();
   const drawn = (request: DeliveryRequest): Record<Cell, ReactNode> => ({
-    driver: request.driver.name,
-    customer: request.customer.name,
+    driver: (
+      <PersonName
+        quiet
+        name={request.driver.name}
+        to={user && staffPathFor(user, request.driver.id)}
+      />
+    ),
+    customer: (
+      <PersonName
+        quiet
+        name={request.customer.name}
+        to={user && customerPathFor(user, request.customer)}
+      />
+    ),
     address: (
       <>
         {addressOf(request)}
@@ -174,7 +192,13 @@ export function DeliveryTable({
         )}
       </>
     ),
-    order: request.order.number,
+    order: (
+      <PersonName
+        quiet
+        name={request.order.number}
+        to={user && orderPathFor(user, request.order.id)}
+      />
+    ),
     total: collectWords(toCollectOf(request)) ?? '',
     state: (
       <Marked

@@ -35,6 +35,12 @@
   white-space: nowrap;
 }
 
+/* A name that is a link: the box grows to the press's height so the cut of a long name never cuts the link's room, and the margin takes it back. */
+.name:has(a) {
+  margin-block: calc((1lh - var(--credo-press)) / 2);
+  padding-block: calc((var(--credo-press) - 1lh) / 2);
+}
+
 .count {
   flex: none;
   color: var(--credo-text-muted);

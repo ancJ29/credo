@@ -12,6 +12,8 @@ import type { PageProps } from '../page';
 import { returnOf, type ReturnTyped } from '../returnLines';
 import { useSave } from '../useSave';
 import { StepSays } from './StepSays';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { productPathFor } from './personPaths';
 
 /**
  * A fulfilled order's customer returns: the lines the customer brought back before, said once each, and for whoever may
@@ -69,12 +71,17 @@ export function CustomerReturn({
             const line = order.lines.find((one) => one.productId === productId)!;
             return (
               <Text key={`${productId}:${at}`} {...TYPE.caption}>
-                {t('orders.returned', {
-                  quantity: numberOf(quantity, language),
-                  unit: line.unit,
-                  name: line.name,
-                  good: numberOf(good, language),
-                })}
+                <NamedIn
+                  quiet
+                  sentence={t('orders.returned', {
+                    quantity: numberOf(quantity, language),
+                    unit: line.unit,
+                    name: NAME_MARK,
+                    good: numberOf(good, language),
+                  })}
+                  name={line.name}
+                  to={productPathFor(page.user, productId)}
+                />
               </Text>
             );
           })}

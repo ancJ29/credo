@@ -40,6 +40,8 @@ import { usePhone } from '../usePhone';
 import { useSave } from '../useSave';
 import { DayBox } from './DayBox';
 import { StepSays } from './StepSays';
+import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
+import { deliveryPathFor, staffPathFor } from './personPaths';
 
 /** The tone of each payment state: red stays the urgent's and the late's. */
 const TONE = { unpaid: 'brand', partial: 'warning', paid: 'success' } as const;
@@ -59,9 +61,12 @@ export function PaymentTag({
 /** One payment as the section reads it: the day, how and how much, who recorded it (or the close that did), its note; a cancelled one struck and dimmed with who cancelled it. */
 function PaymentRow({
   payment,
+  user,
   onCancel,
 }: {
   payment: Payment;
+  /** Who reads: who took or cancelled it, and the delivery it closed from, are links for whoever may open them. */
+  user: PageProps['user'];
   /** The press that cancels it; none where this person may not or it is cancelled already. */
   onCancel?: () => void;
 }) {
@@ -82,17 +87,34 @@ function PaymentRow({
         })}
       </Text>
       <Caption>
-        {payment.from
-          ? t('payments.fromClose', { number: payment.from.number })
-          : t('payments.byWho', { name: payment.by.name })}
+        {payment.from ? (
+          <NamedIn
+            quiet
+            sentence={t('payments.fromClose', { number: NAME_MARK })}
+            name={payment.from.number}
+            to={deliveryPathFor(user, payment.from.id)}
+          />
+        ) : (
+          <NamedIn
+            quiet
+            sentence={t('payments.byWho', { name: NAME_MARK })}
+            name={payment.by.name}
+            to={payment.by.id === null ? undefined : staffPathFor(user, payment.by.id)}
+          />
+        )}
       </Caption>
       {payment.note !== undefined && <Caption>{payment.note}</Caption>}
       {cancelled && (
         <Caption>
-          {[
-            t('payments.cancelledBy', { name: cancelled.by.name }),
-            ...(cancelled.reason === undefined ? [] : [cancelled.reason]),
-          ].join(' · ')}
+          <NamedIn
+            quiet
+            sentence={[
+              t('payments.cancelledBy', { name: NAME_MARK }),
+              ...(cancelled.reason === undefined ? [] : [cancelled.reason]),
+            ].join(' · ')}
+            name={cancelled.by.name}
+            to={cancelled.by.id === null ? undefined : staffPathFor(user, cancelled.by.id)}
+          />
         </Caption>
       )}
       {onCancel && (
@@ -212,6 +234,7 @@ export function OrderPayments({ page, doc }: { page: PageProps; doc: OrderDoc })
           <PaymentRow
             key={one.id}
             payment={one}
+            user={page.user}
             onCancel={
               mayRecord && !one.cancelled
                 ? () => {

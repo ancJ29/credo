@@ -3,7 +3,7 @@ import { DEMO_ROOT_NAME, DEMO_TODAY } from '@credo/shared/demo';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { changePeople, openApp, person, startEditing } from '../../tests/open';
+import { changePeople, openApp, person, type Spied, startEditing } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -570,5 +570,40 @@ describe('the history tab of a person’s page', () => {
       expect(await screen.findByText(words.history.empty)).toBeTruthy();
       expect(api.personHistoryBy).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('links a record’s code only for whoever may open its page', async () => {
+    atWidth('wide');
+    const acts = (spied: Spied) => {
+      spied.personHistory.mockResolvedValue({ lines: [], next: null });
+      spied.personHistoryBy.mockResolvedValue({
+        lines: [
+          {
+            id: 'b1',
+            action: 'customer.save',
+            at: '2026-11-28T10:00:00.000Z',
+            ref: { kind: 'customer', id: 'c1', day: '2026-11-28', code: 'KH-1' },
+          },
+        ] as never,
+        next: null,
+      });
+    };
+    const view = openApp(at, { override: acts });
+    await open();
+    expect((await screen.findByText('KH-1')).closest('a')?.getAttribute('href')).toBe(
+      '/customers/c1',
+    );
+    view.unmount();
+
+    openApp(at, {
+      override: (spied) => {
+        acts(spied);
+        spied.me.mockResolvedValue({
+          user: { name: 'Xem', root: false, permissions: { 'staff.canView': true } },
+        });
+      },
+    });
+    await open();
+    expect((await screen.findByText('KH-1')).closest('a')).toBeNull();
   });
 });

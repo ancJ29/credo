@@ -265,6 +265,7 @@ export function DeliveriesPage(page: PageProps) {
         keptDayRows.map(({ day: one, rows: mine }) => (
           <SectionCard key={one} record title={shownDay(one, language)}>
             <DeliveryTable
+              user={page.user}
               requests={mine}
               word={wordOf}
               colour={colourOf}
@@ -292,6 +293,7 @@ export function DeliveriesPage(page: PageProps) {
           return (
             <NotesCard
               key={driver.id}
+              user={page.user}
               driver={driver}
               notes={mine}
               count={rows.filter((row) => row.driver.id === driver.id).length}

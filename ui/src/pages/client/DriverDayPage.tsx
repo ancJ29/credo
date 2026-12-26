@@ -41,6 +41,8 @@ import {
   NoteCard,
 } from '../../parts/DayClose';
 import { deliveriesAddress, deliveryPath } from '../../parts/DayDeliveries';
+import { NAME_MARK, NamedIn, PersonName } from '../../components/atoms/PersonName';
+import { staffPathFor } from '../../parts/personPaths';
 import { MadeDays } from '../../parts/MadeDays';
 import { NotThere } from '../../parts/NotThere';
 import { PageShell } from '../../parts/PageShell';
@@ -156,14 +158,22 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
     setMoved(result.kind !== 'closed');
   }
 
+  // Who closed it is a person's name: their page for whoever may open staff; the owner has none.
   const closedWords =
-    closed === null
-      ? ''
-      : t('reconcile.closedLine', {
-          name: closedBy,
+    closed === null ? (
+      ''
+    ) : (
+      <NamedIn
+        quiet
+        sentence={t('reconcile.closedLine', {
+          name: NAME_MARK,
           time: minuteOf(closed.closedAt, language),
           day: dayOf(closed.closedAt, language),
-        });
+        })}
+        name={closedBy}
+        to={closed.closedBy.id === null ? undefined : staffPathFor(page.user, closed.closedBy.id)}
+      />
+    );
   /** The notes the close cancelled, as the closed day names them. A day closed before it did is guessed: this driver's,
    * cancelled with no reason of their own, and not among the delivered. */
   const undelivered =
@@ -202,6 +212,18 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
     />
   );
   const back = deliveriesAddress(day);
+  // The driver's name is a link to their page for whoever may open staff; anybody else reads one line of words.
+  const driverTo = staffPathFor(page.user, driverId);
+  const forDay = t('orders.forDay', { day: dayWords });
+  const driverHead =
+    driver === undefined ? undefined : driverTo === undefined ? (
+      `${driver.name} · ${forDay}`
+    ) : (
+      <>
+        <PersonName quiet name={driver.name} to={driverTo} />
+        {` · ${forDay}`}
+      </>
+    );
 
   const deliveredCard = figures.delivered.length > 0 && (
     <NoteCard
@@ -251,10 +273,10 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
       ) : (
         <PageShell
           title={t('reconcile.open')}
-          subtitle={`${driver.name} · ${t('orders.forDay', { day: dayWords })}`}
+          subtitle={driverHead}
           back={{ href: back, children: t('reconcile.back') }}
           card={{
-            words: `${driver.name} · ${t('orders.forDay', { day: dayWords })}`,
+            words: driverHead,
             parent: t('nav.short.deliveries'),
           }}
           status="ready"

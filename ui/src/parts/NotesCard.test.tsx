@@ -117,3 +117,32 @@ describe('a driver’s card on the notes list', () => {
     }
   });
 });
+
+describe('the names on a driver’s card', () => {
+  const reader = (...rights: string[]) => ({
+    name: 'Xem',
+    root: false,
+    permissions: Object.fromEntries(rights.map((right) => [right, true])),
+  });
+
+  it('link to the driver, and in the table to the customer, the order and the driver, for whoever may open them', () => {
+    const note = notes[0];
+    card({
+      user: reader('staff.canView', 'customers.canView', 'orders.canView'),
+      wide: true,
+      cells: ['driver', 'customer', 'order'],
+    });
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(hrefs).toContain('/staff/d-1');
+    expect(hrefs).toContain(`/staff/${note.driver.id}`);
+    expect(hrefs).toContain(`/customers/${'id' in note.customer ? note.customer.id : ''}`);
+    expect(hrefs).toContain(`/orders/${note.order.id}`);
+  });
+
+  it('are words to whoever may open none of them', () => {
+    card({ user: reader(), wide: true, cells: ['driver', 'customer', 'order'] });
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(hrefs.filter((href) => /^\/(staff|customers|orders)\//.test(href))).toEqual([]);
+    expect(screen.getByRole('heading', { level: 3 }).innerHTML).toBe('Đặng Hoài Nam');
+  });
+});

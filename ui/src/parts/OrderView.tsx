@@ -17,7 +17,7 @@ import {
 import { OrderHistory } from './OrderHistory';
 import { OrderPayments } from './OrderPayments';
 import { NAME_MARK, NamedIn } from '../components/atoms/PersonName';
-import { staffPathFor } from './personPaths';
+import { productPathFor, staffPathFor } from './personPaths';
 import { DeliveredBody, DeliveredParts, OrderCustomer } from './DeliveredOrder';
 import { useCopy } from '../copies';
 import { RecordLines } from '../components/organisms/RecordLines';
@@ -38,12 +38,14 @@ function GoodsRow({
   products,
   codes,
   prices,
+  productTo,
 }: {
   doc: OrderDoc;
   products: readonly Product[] | null;
   prices: boolean;
   /** Each product's code as it is today. */
   codes: CodesNow;
+  productTo: (productId: string) => string | undefined;
 }) {
   const { t } = useTranslation();
   const money = useMoney();
@@ -60,6 +62,7 @@ function GoodsRow({
           moved: moved.get(line.productId),
           note: notes.get(line.productId),
           code: codes('products', { id: line.productId, code: line.code }),
+          to: productTo(line.productId),
         }),
       )}
       prices={prices && order.lines.some((line) => line.price !== undefined)}
@@ -78,11 +81,13 @@ function DraftGoodsRow({
   doc,
   codes,
   prices,
+  productTo,
 }: {
   page: PageProps;
   doc: OrderDoc;
   codes: CodesNow;
   prices: boolean;
+  productTo: (productId: string) => string | undefined;
 }) {
   const products = useCopy('products', page, { every: true });
   return (
@@ -90,6 +95,7 @@ function DraftGoodsRow({
       doc={doc}
       codes={codes}
       prices={prices}
+      productTo={productTo}
       products={products.data ? products.data.records.map(({ record }) => record) : null}
     />
   );
@@ -125,6 +131,7 @@ export function OrderView({
   const { request, outside } = order;
   const codes = useCodesNow(viewer, ['products']);
   const prices = seesPrices(viewer.user);
+  const productTo = (id: string) => productPathFor(viewer.user, id);
   const notes = useDeliveredNotes(order);
   const none = noRequestOf(t, order);
   // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does; with none, its "not chosen" word.
@@ -215,9 +222,9 @@ export function OrderView({
     );
   const goods = phone ? (
     page ? (
-      <DraftGoodsRow page={page} doc={doc} codes={codes} prices={prices} />
+      <DraftGoodsRow page={page} doc={doc} codes={codes} prices={prices} productTo={productTo} />
     ) : (
-      <GoodsRow doc={doc} products={null} codes={codes} prices={prices} />
+      <GoodsRow doc={doc} products={null} codes={codes} prices={prices} productTo={productTo} />
     )
   ) : (
     <LinesTable
@@ -226,6 +233,7 @@ export function OrderView({
       codes={codes}
       notes={notes}
       prices={prices}
+      productTo={productTo}
     />
   );
   // The folds' grey lines (on a phone): the days, and who delivers and for which day.
