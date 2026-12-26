@@ -23,6 +23,10 @@
     align-items: start;
   }
 
+  .section[data-split='true'][data-headless='true'] {
+    display: flex;
+  }
+
   .section[data-split='true'][data-wide='true'] {
     grid-template-columns: 18rem minmax(0, 1fr);
   }
