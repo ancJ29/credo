@@ -119,7 +119,8 @@ export function staffRow(
   const unnamed = notNamed(person);
   const code = codeOrNotNamed(person, t('staffNames.notNamed'));
   const said = [owner, short, code].filter(Boolean).join(' · ');
-  // A phone's row has no code to say, so the words come after the unit: "Kho · Chưa nhập tên".
+  // A phone's row starts with the owner's word and the code; a person not named yet has the words in the code's place, after the unit: "Kho · Chưa nhập tên".
+  const lineStart = unnamed ? owner : [owner, code].filter(Boolean).join(' · ');
   const afterUnit = (words: ReactNode): ReactNode =>
     unnamed ? (
       <>
@@ -174,8 +175,8 @@ export function staffRow(
       // The department in its colour's words, then the position in grey ones; a missing position draws nothing.
       // A company with no department and no position has nothing to say here: the code stands.
       line: units
-        ? afterUnit(<UnitWords before={owner} {...unit} />)
-        : owner || codeOrNotNamed(person, t('staffNames.notNamed')),
+        ? afterUnit(<UnitWords before={lineStart} {...unit} />)
+        : [owner, code].filter(Boolean).join(' · '),
       // The locked side says so on each row, in a search too, under the grey line: the working side is the default and needs no tag.
       tag: person.archived ? (
         <span className={classes.under}>
