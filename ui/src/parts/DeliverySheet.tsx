@@ -82,7 +82,7 @@ export function DeliverySheet({
       acts={[]}
       sections={[
         {
-          title: t('orders.sentTitle'),
+          title: t('orders.tabInfo'),
           fields: [
             {
               label: t('orders.driver'),
@@ -99,7 +99,7 @@ export function DeliverySheet({
               value:
                 deliveredAt === undefined
                   ? undefined
-                  : `${minuteOf(deliveredAt, language)}, ${dayOf(deliveredAt, language)}`,
+                  : `${minuteOf(deliveredAt, language)} · ${dayOf(deliveredAt, language)}`,
             },
           ],
         },

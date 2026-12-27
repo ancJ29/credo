@@ -1862,7 +1862,7 @@ export const vi: Dictionary = {
     notesOfDone: '{{n}} phiếu · {{done}} đã giao',
     forDay: 'Ngày giao: {{day}}',
     byDriver: 'Tài xế: {{name}}',
-    fromOrder: 'Tạo từ đơn hàng',
+    fromOrder: 'Từ đơn',
     collect: 'Tiền cần thu: {{total}}',
     collectTotal: 'Tiền cần thu',
     openOrder: 'Mở đơn hàng để gửi lại',

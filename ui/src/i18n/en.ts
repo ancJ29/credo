@@ -1876,7 +1876,7 @@ export const en = {
     notesOfDone: '{{n}} notes · {{done}} delivered',
     forDay: 'Scheduled for {{day}}',
     byDriver: 'Driver: {{name}}',
-    fromOrder: 'Created from order',
+    fromOrder: 'From order',
     collect: 'Amount to collect: {{total}}',
     collectTotal: 'Amount to collect',
     openOrder: 'Open order to re-dispatch',
