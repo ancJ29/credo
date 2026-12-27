@@ -1,0 +1,52 @@
+/* A stop of the window: its number's press, then the name, which wraps, over one line of address. */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--credo-px-10);
+}
+
+.number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--credo-px-4);
+  box-sizing: border-box;
+  width: var(--credo-px-56);
+  height: var(--credo-press);
+  padding: 0;
+  border: var(--credo-px-1) solid var(--credo-border-strong);
+  border-radius: var(--credo-px-10);
+  background: var(--credo-surface);
+  color: var(--credo-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--credo-fw-700);
+  cursor: pointer;
+}
+
+.who {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-weight: var(--credo-fw-600);
+}
+
+.address {
+  overflow: hidden;
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A long day's places scroll inside the popover, never past the screen. */
+.choices {
+  max-height: 50vh;
+  overflow-y: auto;
+}
