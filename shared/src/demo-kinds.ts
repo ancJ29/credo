@@ -132,8 +132,20 @@ export type DemoKind = {
     note: { sizes: string; colours: string };
     /** The customers these days need beside the entry's own. */
     customers: Pick<Customer, 'code' | 'name' | 'extra'>[];
+    /** Orders written beside the planned ones, all of yesterday and after them: given to a driver and never set off, so
+     * that there is always something waiting to work on; none for a kind that says nothing of it. */
+    ready?: {
+      /** One more customer, whom the planned days never draw. */
+      customer: Pick<Customer, 'code' | 'name' | 'extra'>;
+      /** The notes for today and for the next day: each list to one driver. */
+      today: ReadyOrder[];
+      next: ReadyOrder[];
+    };
   };
 };
+
+/** One ready order: its customer by code, and whether it is urgent. */
+export type ReadyOrder = { customer: string; urgent?: true };
 
 /** Every right named off that a new company's layer ticks and a department may not need: the company's
  * layer gives the price right on unless it names it off (`commonLayer`), so each kind names it. */
@@ -2193,6 +2205,7 @@ const SPORTSWEAR_NHAN_VIEN: PermissionLayer = {
   'deliveries.canView': true,
   'deliveries.canEdit': true,
   'deliveries.canDelete': true,
+  'deliveries.canArrange': true,
   'prices.canView': true,
 };
 
@@ -2373,6 +2386,35 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
         : where),
     },
   })),
+  ready: {
+    // an invented stall at a market of the district, its number and its name made up; a map's lookup may well miss it, so it
+    // has no point and no nhà xe: the stop that cannot be arranged
+    customer: {
+      code: 'KH-041',
+      name: 'Thể Thao Bảo Trâm',
+      extra: {
+        phone: '0908500041',
+        address: 'Sạp 12, chợ Hiệp Thành, Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh',
+        mapUrl: SPORTSWEAR_MAP,
+      },
+    },
+    today: [
+      { customer: 'KH-012' },
+      { customer: 'KH-014' },
+      { customer: 'KH-017', urgent: true },
+      // goes to its nhà xe at Miền Tây: the one to move to the first place by hand
+      { customer: 'KH-005' },
+      { customer: 'KH-041' },
+    ],
+    next: [
+      { customer: 'KH-010' },
+      { customer: 'KH-013', urgent: true },
+      { customer: 'KH-018' },
+      // goes to its nhà xe at An Sương
+      { customer: 'KH-007' },
+      { customer: 'KH-041' },
+    ],
+  },
 };
 
 /** The sportswear shop's steps, for wholesale to other shops: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng",
@@ -2452,7 +2494,11 @@ const SPORTSWEAR: DemoKind = {
     departments: [
       { name: 'Chủ cửa hàng', permissions: SPORTSWEAR_CHU, extra: {} },
       { name: 'Nhân viên', permissions: SPORTSWEAR_NHAN_VIEN, extra: {} },
-      { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
+      {
+        name: 'Giao hàng',
+        permissions: { 'deliveries.canDeliver': true, 'deliveries.canArrange': true },
+        extra: {},
+      },
     ],
     positions: [],
     people: [

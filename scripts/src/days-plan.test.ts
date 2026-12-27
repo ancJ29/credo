@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { addDays, NOTE_MAX, vietnamAt, vietnamDay } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
-import { between, noteLine, planDays } from './days-plan';
+import { between, noteLine, planDays, readyOrders } from './days-plan';
 
 const DAYS = DEMO_KINDS.find((kind) => kind.days)!.days!;
 const CUSTOMERS = Array.from({ length: 40 }, (_, at) => `KH-${String(at + 1).padStart(3, '0')}`);
@@ -133,5 +134,80 @@ describe('the plan of a shop’s days', () => {
 
     expect(between(from, to, 0.25)).toBe(vietnamAt('2026-12-01', '18:00'));
     expect(between(from, to, 0.75)).toBe(vietnamAt('2026-12-02', '08:00'));
+  });
+});
+
+describe('the ready orders of a shop', () => {
+  const RUNS = ['08:00', '10:00', '15:00'];
+  const FORTNIGHT = Array.from({ length: 14 }, (_, at) => addDays('2026-12-28', at));
+  const DRIVERS = 3;
+
+  it.each(FORTNIGHT)(
+    'gives one driver five notes of %s and one five of the next day, each with an urgent one and one with no point, all written and given the evening before',
+    (today) => {
+      const plan = planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS);
+      const ready = readyOrders(today, DAYS, plan, PRODUCTS, DRIVERS);
+      const yesterday = addDays(today, -1);
+
+      expect(ready).toHaveLength(10);
+      expect(readyOrders(today, DAYS, plan, PRODUCTS, DRIVERS)).toEqual(ready);
+      for (const day of [today, addDays(today, 1)]) {
+        const notes = ready.filter((one) => one.sentFor === day);
+        expect(notes).toHaveLength(5);
+        expect(new Set(notes.map((one) => one.driver)).size).toBe(1);
+        expect(notes.filter((one) => one.urgent)).toHaveLength(1);
+        expect(notes.filter((one) => one.customer === DAYS.ready!.customer.code)).toHaveLength(1);
+      }
+      for (const one of ready) {
+        expect(one.made).toBeGreaterThan(vietnamAt(yesterday, '17:00'));
+        expect(one.given).toBeGreaterThan(vietnamAt(yesterday, '18:30'));
+        expect(one.confirmed).toBeGreaterThan(one.made);
+        // so it is past at any hour of the run, and after every planned act of its kind that day
+        for (const run of RUNS) expect(one.given).toBeLessThan(vietnamAt(today, run));
+        expect(one.late).toBe(true);
+      }
+      for (const one of plan.filter((order) => order.day === yesterday)) {
+        expect(one.made).toBeLessThan(ready[0].made);
+      }
+      for (const one of plan.filter((order) => vietnamDay(order.given) === yesterday)) {
+        expect(one.given).toBeLessThan(ready[0].given);
+      }
+    },
+  );
+
+  it('goes to the driver holding the fewest planned notes of the day, and is nothing for an entry that says none', () => {
+    const [today] = FORTNIGHT;
+    const plan = planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS);
+    const held = [0, 1, 2].map(
+      (driver) =>
+        plan.filter(
+          (order) =>
+            !order.cancelled &&
+            (order.sentFor === today || order.failed?.sentFor === today) &&
+            Math.floor(order.driver * DRIVERS) === driver,
+        ).length,
+    );
+    const [first] = readyOrders(today, DAYS, plan, PRODUCTS, DRIVERS);
+
+    expect(held[Math.floor(first.driver * DRIVERS)]).toBe(Math.min(...held));
+    expect(readyOrders(today, { ...DAYS, ready: undefined }, plan, PRODUCTS, DRIVERS)).toEqual([]);
+  });
+});
+
+describe('the accepted month of the sportswear shop', () => {
+  const codes = Array.from({ length: 40 }, (_, at) => `KH-${String(at + 1).padStart(3, '0')}`);
+
+  it('is drawn over its forty customers as it was accepted, the ready orders’ own customer beside them', () => {
+    const sportswear = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
+    const { ready, ...accepted } = sportswear.days!;
+    const plan = planDays('2026-12-28', sportswear.days!, codes, PRODUCTS, REASONS);
+
+    expect([...sportswear.customers.records, ...accepted.customers].map((one) => one.code)).toEqual(
+      codes,
+    );
+    expect(codes).not.toContain(ready!.customer.code);
+    expect(createHash('sha256').update(JSON.stringify(plan)).digest('hex')).toBe(
+      '4b2e826c8df671c53a4e1da86ea58e77d8e21cd3896c9bebb8a62a7c20d43c53',
+    );
   });
 });

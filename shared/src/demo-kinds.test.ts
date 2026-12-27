@@ -692,9 +692,35 @@ describe('the kinds of company a seed fills', () => {
         'deliveries.canView',
         'deliveries.canEdit',
         'deliveries.canDelete',
+        'deliveries.canArrange',
         'prices.canView',
       ]);
-      expect(driver).toEqual({ 'deliveries.canDeliver': true });
+      expect(driver).toEqual({ 'deliveries.canDeliver': true, 'deliveries.canArrange': true });
+    });
+
+    it('has ready orders for today and the next day beside its accepted month, one of its own customer with no point, each urgent day once', () => {
+      const { customer, today, next } = sportswear.days!.ready!;
+      const known = [...sportswear.customers.records, ...sportswear.days!.customers];
+      expect(known.map((one) => one.code)).not.toContain(customer.code);
+      expect(customer.code).toBe('KH-041');
+      expect(addCustomerRequestSchema.safeParse(customer).success).toBe(true);
+      expect(pointOf(customer.extra)).toBeUndefined();
+      expect(customer.extra).not.toHaveProperty('addresses');
+      expect(today.map((one) => one.customer)).toEqual([
+        'KH-012',
+        'KH-014',
+        'KH-017',
+        'KH-005',
+        'KH-041',
+      ]);
+      expect(next.map((one) => one.customer)).toEqual([
+        'KH-010',
+        'KH-013',
+        'KH-018',
+        'KH-007',
+        'KH-041',
+      ]);
+      expect([...today, ...next].filter((one) => one.urgent)).toHaveLength(2);
     });
 
     it('has five invented people, two on the staff and three drivers, none with the owner’s first code', () => {
