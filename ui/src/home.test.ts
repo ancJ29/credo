@@ -6,7 +6,7 @@ import {
   type UserView,
 } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { orderCriteriaOf, ORDER_TURN } from './orderFilter';
+import { keepsOrder, orderCriteriaOf, ORDER_TURN } from './orderFilter';
 import { carriedToday, driversOf, homeKindOf, openDaysOf, orderRows, rowCriteria } from './home';
 
 const today = '2026-12-18';
@@ -85,6 +85,39 @@ describe('the rows of "Đơn hàng"', () => {
     expect(turn?.count).toBe(1);
     expect(rowCriteria('turn', DEFAULT_FLOW).status).toEqual([ORDER_TURN]);
     expect(rowCriteria('draft', DEFAULT_FLOW).status).toEqual(['draft']);
+  });
+});
+
+describe('the rows of "Đơn hàng" of a company that counts what it owes', () => {
+  const orders = [
+    order({ deliverOn: '2026-12-17' }),
+    order({ deliverOn: today }),
+    order({ dropped: { day: '2026-12-16' } }),
+    order({ deliverOn: '2026-12-17', outside: { how: 'carrier' } }),
+  ];
+  const draw = (owed: boolean) =>
+    orderRows(orders, DEFAULT_FLOW, today, {
+      turns: false,
+      prices: false,
+      mine: () => false,
+      owed,
+    });
+
+  it('counts a late order with no driver in both rows, each count its own list’s', () => {
+    expect(draw(true).map(({ key, count }) => [key, count])).toEqual([
+      ['late', 2],
+      ['none', 3],
+    ]);
+    for (const { key, count } of draw(true)) {
+      const kept = orders.filter((one) =>
+        keepsOrder(one, rowCriteria(key, DEFAULT_FLOW), DEFAULT_FLOW, today, () => false, true),
+      );
+      expect(kept).toHaveLength(count);
+    }
+  });
+
+  it('counts as before with the setting off', () => {
+    expect(draw(false).map(({ key, count }) => [key, count])).toEqual([['none', 4]]);
   });
 });
 

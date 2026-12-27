@@ -75,7 +75,7 @@ export function OrdersPage(page: PageProps) {
   const language = i18n.language as Language;
   const money = useMoney();
   const prices = seesPrices(page.user);
-  const [weeks, setWeeks] = useState(() => keptWeeks(page.lists));
+  const [weeks, setWeeks] = useState(() => keptWeeks(page.lists, page.owedLate));
   const navigate = useNavigate();
   const phone = usePhone();
   // From a PC's width (1200) the orders are a table under headings; below it, a phone's and a tablet's alike, one row an order.
@@ -184,10 +184,11 @@ export function OrdersPage(page: PageProps) {
     );
   });
   // Then what the filters choose.
-  const found = typed.filter((order) => keepsOrder(order, live, words.flow, today, mine));
+  const owed = page.owedLate;
+  const found = typed.filter((order) => keepsOrder(order, live, words.flow, today, mine, owed));
   /** How many orders the filters would keep with these criteria changed. */
   const countWith = (patch: Partial<typeof criteria>) =>
-    typed.filter((order) => keepsOrder(order, { ...live, ...patch }, words.flow, today, mine))
+    typed.filter((order) => keepsOrder(order, { ...live, ...patch }, words.flow, today, mine, owed))
       .length;
   // The urgent ones (marked by a person, not finished) come first, each once, whatever their day; the rest keep their order (newest first).
   const urgentFound = found.filter(orderIsUrgent);
@@ -221,6 +222,7 @@ export function OrdersPage(page: PageProps) {
     moneyShown,
     words,
     today,
+    owed,
     phone,
     rowsShown,
     urgentFound,
@@ -402,6 +404,7 @@ export function OrdersPage(page: PageProps) {
           prices={prices}
           fields={ownFields}
           order={quick.shown}
+          owedToday={owed ? today : undefined}
           word={words.of('order', quick.shown)}
           colour={words.colourOf('order', quick.shown)}
           icon={words.iconOf('order', quick.shown)}

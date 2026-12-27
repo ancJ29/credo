@@ -5,6 +5,7 @@ import {
   type Order,
   orderDayOf,
   orderOpen,
+  owedDayOf,
   PAYMENT_STATES,
   type PaymentState,
   paymentStateShown,
@@ -138,8 +139,21 @@ export const ORDER_CLEARED = {
 /** The delivery an order stands on while it waits: its link, only while the order is confirmed. */
 const waitingLink = (order: Order) => (order.state === 'confirmed' ? order.request : null);
 
-/** Whether an order is late: its waiting delivery's day is before today. */
-export const orderIsLate = (order: Order, today: string) => isLate(waitingLink(order), today);
+/** Whether an order is late: its waiting delivery's day is before today. Where the company counts what it owes
+ * (`owed`, its setting `owedLate`), so is a confirmed order that nobody has (no carrier, not over the counter) once the
+ * last day said to the customer (`owedDayOf`) is before today; one with no day said is not. */
+export function orderIsLate(order: Order, today: string, owed = false): boolean {
+  if (!owed) return isLate(waitingLink(order), today);
+  const day = owedDayOf(order);
+  return (
+    order.state === 'confirmed' && order.outside === undefined && day !== undefined && day < today
+  );
+}
+
+/** Whether a confirmed order has no driver ("Chưa có tài xế"): no delivery note. Where the company counts what it owes
+ * (`owed`), one that left without the company's delivery needs none. */
+const lacksDriver = (order: Order, owed: boolean) =>
+  order.state === 'confirmed' && order.request === null && !(owed && order.outside !== undefined);
 
 /** Whether an order is urgent: a person marked it so, and it is not finished (as shown). */
 export const orderIsUrgent = (order: Order) => order.urgent === true && orderOpen(order);
@@ -152,13 +166,14 @@ export const orderWayOf = (order: Order): OrderWay | null =>
 const within = (day: string | undefined, { day: from, to }: DayRange) =>
   day !== undefined && day >= from && day <= to;
 
-/** Whether an order is kept by the filters, today being `today`. `mine` says whether an order is the viewer's department's turn, which the status "Đang xử lý" (`ORDER_TURN`) keeps. */
+/** Whether an order is kept by the filters, today being `today`. `mine` says whether an order is the viewer's department's turn, which the status "Đang xử lý" (`ORDER_TURN`) keeps; `owed` is the company's setting `owedLate`. */
 export function keepsOrder(
   order: Order,
   criteria: OrderCriteria,
   flow: FlowConfig,
   today: string,
   mine: (order: Order) => boolean = () => false,
+  owed = false,
 ): boolean {
   if (criteria.status.length > 0) {
     const own = statusOf(FLOW_KINDS, flow, 'order', order);
@@ -166,8 +181,8 @@ export function keepsOrder(
     if (!kept) return false;
   }
   if (criteria.urgent && !orderIsUrgent(order)) return false;
-  if (criteria.late && !orderIsLate(order, today)) return false;
-  if (criteria.none && !(order.state === 'confirmed' && order.request === null)) return false;
+  if (criteria.late && !orderIsLate(order, today, owed)) return false;
+  if (criteria.none && !lacksDriver(order, owed)) return false;
   if (criteria.payment.length > 0) {
     if (!paymentStateShown(order) || !criteria.payment.includes(paymentStateOf(order)))
       return false;

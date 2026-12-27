@@ -2058,7 +2058,7 @@ describe('the last day said to the customer', () => {
 
   it('is kept on an order where its lost note says it, and an older order without it still reads', () => {
     const older = {
-      ...DEMO_ORDERS[0]!,
+      ...DEMO_ORDERS[0],
       state: 'confirmed',
       request: null,
       dropped: { number: 'GH-00001' },
