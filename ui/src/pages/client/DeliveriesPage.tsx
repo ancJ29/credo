@@ -11,6 +11,7 @@ import {
 import { driversOf } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { customerChoices, driverChoices, WALK_IN } from '../../listChoices';
+import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -161,6 +162,11 @@ export function DeliveriesPage(page: PageProps) {
     },
   );
   const filters = noteBarFilters(criteria, choices, t, state.narrow);
+  /** A driver's department's colour, as the staff's list draws the person. */
+  const slotOfDriver = (id: string) => {
+    const person = staff.data?.people.find(({ employee }) => employee.id === id)?.employee;
+    return person && (departmentOf(person.department, staff.data!.setup.departments)?.slot ?? null);
+  };
   // What the phone's drawer offers while its draft names other days: everyone the copies hold, one who has left among the drivers.
   const every = {
     driver:
@@ -328,6 +334,7 @@ export function DeliveriesPage(page: PageProps) {
               key={driver.id}
               user={page.user}
               driver={driver}
+              slot={slotOfDriver(driver.id)}
               notes={mine}
               count={rows.filter((row) => row.driver.id === driver.id).length}
               day={day}
