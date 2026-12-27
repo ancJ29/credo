@@ -110,6 +110,7 @@ export function StepSheet({
     return (
       <Dialog
         opened
+        sheet
         onClose={onClose}
         title={t('flow.sheet.remove')}
         subject={called}
@@ -119,13 +120,12 @@ export function StepSheet({
           main: { label: t('flow.sheet.remove'), onClick: removal.onRemove, busy },
           others: [{ label: t('parts.cancel'), onClick: () => setRemoving(false) }],
         }}
-      >
-        <Stack gap="sm">
-          {removal.lines.map((line) => (
-            <Text key={line}>{line}</Text>
-          ))}
-        </Stack>
-      </Dialog>
+        confirm={{
+          tone: 'danger',
+          icon: <IconTrash size={ICON_SIZES.button} />,
+          lines: removal.lines,
+        }}
+      />
     );
 
   return (
