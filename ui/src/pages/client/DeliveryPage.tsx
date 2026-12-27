@@ -91,7 +91,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const pulling = usePullMark(copy.check, phone, t('common.copyRefresh'));
   const presses = usePresses(page);
   const { busy, outcome, run, clear } = useSave<DeliveryDoc>(presses.page);
-  const [cancelled, setCancelled] = useState(false);
   const [asking, setAsking] = useState(false);
   // The tab the person opened; until one is, a note with a proof tab opens it and any other its information.
   const [opened, setOpened] = useState<string | null>(null);
@@ -130,8 +129,8 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   async function cancel(version: string, reason?: string) {
     const result = await run(() => api.cancelDelivery(id, { version, reason }));
     if (result) {
+      // the badge and the box under the head say it
       putDelivery(client, result.doc);
-      setCancelled(true);
     }
   }
 
@@ -303,20 +302,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           onTheirs={showTheirs}
         />
         <OpenToDeliver page={page} request={one} />
-        {cancelled && (
-          <FormMessage
-            kind="success"
-            act={
-              mayOpenOrder ? (
-                <ActionButton meaning="other" to={`/orders/${one.order.id}`}>
-                  {t('orders.openOrder')}
-                </ActionButton>
-              ) : undefined
-            }
-          >
-            {t('orders.requestCancelled')}
-          </FormMessage>
-        )}
         <StepSays
           save={{ outcome }}
           failed={t('orders.cancelFailed')}

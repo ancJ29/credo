@@ -1908,7 +1908,6 @@ export const vi: Dictionary = {
     driverNoteFailed: 'Chưa lưu được ghi chú cho tài xế. Hãy thử lại.',
     driverNoteForbidden: 'Bạn không được sửa ghi chú cho tài xế.',
     moveClosed: 'Ngày này đã chốt sổ cho tài xế. Hãy chọn ngày khác.',
-    requestCancelled: 'Phiếu giao hàng đã được hủy.',
     orderNotThere: 'Không tìm thấy đơn hàng này hoặc đường dẫn không đúng.',
     requestNotThere: 'Không tìm thấy phiếu giao hàng này hoặc đường dẫn không đúng.',
     cancelFailed: 'Không thể hủy phiếu giao. Vui lòng thử lại.',

@@ -416,7 +416,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               </Text>
             )}
             <CopyFailed failed={copy.checkFailed} />
-            {done && (
+            {/* a cancel is said by the badge and the box under the head */}
+            {done && done.what !== 'cancelled' && (
               <FormMessage kind="success">
                 <NamedIn
                   quiet

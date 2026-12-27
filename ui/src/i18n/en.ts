@@ -1921,7 +1921,6 @@ export const en = {
     driverNoteFailed: 'The note for the driver was not saved. Please try again.',
     driverNoteForbidden: 'You may not change the note for the driver.',
     moveClosed: 'That day is reconciled for the driver. Pick another day.',
-    requestCancelled: 'Delivery note cancelled.',
     orderNotThere: 'Order not found or invalid URL.',
     requestNotThere: 'Delivery note not found or invalid URL.',
     cancelFailed: "Couldn't cancel delivery note. Please try again.",
