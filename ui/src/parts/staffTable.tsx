@@ -31,7 +31,7 @@ export const ownColumnKey = (field: Pick<CustomField, 'key'>) => `field-${field.
 const TEXT_WIDTH = 180;
 
 /** What a column needs once the person shows more than the default (`sizedColumns`), in px: a text of any length may be cut but never under 140; a value of a fixed form is whole on one line: a day (04/03/2024) 110, an ID card in its groups 150, a phone 115. */
-const FIT = { text: 140, day: 110, idCard: 150, phone: 115 } as const;
+const FIT = { text: 140, list: 180, day: 110, idCard: 150, phone: 115 } as const;
 
 /** The staff table's every column a person may be offered, declared once as data: which facts of a person this viewer is drawn (the person's page's own rule: department and position where the company holds any, the phone, the second phone and the email where their switches are on, the note, the personal items where the viewer holds the right and the item's switch is on, then every own field of the company), in the order they are drawn, each with its words, its group (the person's page's section names), whether it stands while nobody chose (the department and position, the phone, the own fields the company ticks "shown in the list"), its width and what it draws and the search reads. The table's headings, its cells, the ticks of the choice and the search's words are all read from this. */
 export function staffTable({
@@ -190,9 +190,11 @@ export function staffTable({
       fit:
         field.kind === 'date'
           ? FIT.day
-          : field.kind === 'text'
-            ? FIT.text
-            : ownColumnWidth(Math.max(1, inList)),
+          : field.kind === 'choices' || field.kind === 'words'
+            ? FIT.list
+            : field.kind === 'text'
+              ? FIT.text
+              : ownColumnWidth(Math.max(1, inList)),
       whole: field.kind === 'date',
       least: OWN_LEAST,
       give: true,

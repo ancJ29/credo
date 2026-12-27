@@ -161,9 +161,11 @@ export function kindTable({
       fit:
         field.kind === 'date'
           ? 110
-          : field.kind === 'text' || field.kind === 'choices' || field.kind === 'words'
-            ? FIT.text
-            : own,
+          : field.kind === 'choices' || field.kind === 'words'
+            ? FIT.list
+            : field.kind === 'text'
+              ? FIT.text
+              : own,
       whole: field.kind === 'date',
       least: OWN_LEAST,
       give: true,
