@@ -1,0 +1,157 @@
+import type { Language } from '@credo/shared';
+import { Divider, Group, Stack, Text } from '@mantine/core';
+import { IconClipboardList } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { ActionButton } from '../components/atoms/ActionButton';
+import { Fold } from '../components/atoms/Fold';
+import { FormMessage } from '../components/molecules/FormMessage';
+import { Dialog } from '../components/organisms/Dialog';
+import { useCopy } from '../copies';
+import { timeOn } from '../day';
+import { ICON_SIZES, TYPE, WEIGHTS } from '../design-system/tokens';
+import type { PageProps } from '../page';
+import type { TypedForm } from '../typedOrders';
+
+type Unsaved = { id: string; typed: TypedForm };
+
+/** The new orders typed on this device and not saved, the form open now left out: one stands open, more are one
+ * fold. "Bỏ" asks first. */
+export function UnsavedOrders({ page, open }: { page: PageProps; open: string }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language as Language;
+  const [store] = useState(() => page.typed);
+  const [found, setFound] = useState<Unsaved[]>([]);
+  const [asked, setAsked] = useState<string | null>(null);
+  const customers = useCopy('customers', page, { every: true });
+  useEffect(() => {
+    void store?.list('new').then(setFound);
+  }, [store]);
+  const others = found.filter(({ id }) => id !== open);
+  if (others.length === 0) return null;
+  const nameOf = ({ boxes }: TypedForm) =>
+    (boxes.walkInOn
+      ? boxes.buyer.name.trim()
+      : customers.data?.records.find(({ record }) => record.id === boxes.customerId)?.record
+          .name) || t('orders.unsavedNobody');
+  const rows = others.map(({ id, typed }, at) => {
+    const count = typed.boxes.lines.length;
+    return (
+      <Stack key={id} gap="xs">
+        {at > 0 && <Divider />}
+        <Stack gap={0}>
+          <Text fw={WEIGHTS.emphasis}>{nameOf(typed)}</Text>
+          <Text {...TYPE.caption}>
+            {t(count === 1 ? 'orders.linesCountOne' : 'orders.linesCount', { count })}
+            {' · '}
+            {timeOn(typed.at, page.today(), language)}
+          </Text>
+        </Stack>
+        <Group gap="xs">
+          <ActionButton meaning="other" to={`/orders/new?typed=${id}`}>
+            {t('orders.goOn')}
+          </ActionButton>
+          <ActionButton meaning="quiet" opens="dialog" onClick={() => setAsked(id)}>
+            {t('orders.letGo')}
+          </ActionButton>
+        </Group>
+      </Stack>
+    );
+  });
+  const gone = others.find(({ id }) => id === asked);
+  return (
+    <>
+      {others.length === 1 ? (
+        <FormMessage kind="info" standing title={t('orders.unsaved')}>
+          {rows}
+        </FormMessage>
+      ) : (
+        <Fold title={t('orders.unsavedMany', { count: others.length })} titleProps={TYPE.rowTitle}>
+          <Stack gap="sm">{rows}</Stack>
+        </Fold>
+      )}
+      <Dialog
+        opened={gone !== undefined}
+        onClose={() => setAsked(null)}
+        sheet
+        title={t('orders.letGoAsk')}
+        subject={gone && nameOf(gone.typed)}
+        confirm={{
+          tone: 'danger',
+          icon: <IconClipboardList size={ICON_SIZES.button} />,
+          lines: [],
+        }}
+        acts={{
+          danger: true,
+          others: [{ label: t('parts.cancel'), onClick: () => setAsked(null) }],
+          main: {
+            label: t('orders.letGo'),
+            onClick: () => {
+              if (gone) void store?.remove({ form: 'new', id: gone.id });
+              setFound(found.filter(({ id }) => id !== asked));
+              setAsked(null);
+            },
+          },
+        }}
+      />
+    </>
+  );
+}
+
+/** What the orders' list says after a new order's "Hủy", with the press that brings it back, until it is left. */
+export function DroppedOrder({ page, id }: { page: PageProps; id: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [store] = useState(() => page.typed);
+  const [dropped] = useState(() => store?.discarded(id));
+  // Held by the page from here: a way back to this entry of the history offers nothing.
+  useEffect(() => store?.dismiss(id), [store, id]);
+  if (!store || !dropped) return null;
+  return (
+    <FormMessage
+      kind="success"
+      act={
+        <ActionButton
+          meaning="other"
+          onClick={() =>
+            void store
+              .write({ form: 'new', id }, dropped)
+              .then(() => navigate(`/orders/new?typed=${id}`))
+          }
+        >
+          {t('orders.letGoBack')}
+        </ActionButton>
+      }
+    >
+      {t('orders.letGoDone')}
+    </FormMessage>
+  );
+}
+
+/** What a new order's form says about where it started: the order copied, and what the lists no longer hold. */
+export function StartSays({
+  from,
+  left,
+  customerGone,
+}: {
+  from: { number: string } | undefined;
+  left: number;
+  customerGone: 'typed' | 'copy' | null;
+}) {
+  const { t } = useTranslation();
+  if (!from && left === 0 && customerGone === null) return null;
+  return (
+    <Stack gap={4}>
+      {from && <Text>{t('orders.copiedFrom', { number: from.number })}</Text>}
+      {customerGone !== null && (
+        <FormMessage kind="info">
+          {t(customerGone === 'copy' ? 'orders.copyCustomerGone' : 'orders.customerLost')}
+        </FormMessage>
+      )}
+      {left > 0 && (
+        <FormMessage kind="info">{t('orders.copyLeftOut', { count: left })}</FormMessage>
+      )}
+    </Stack>
+  );
+}

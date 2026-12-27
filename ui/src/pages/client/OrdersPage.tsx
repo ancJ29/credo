@@ -22,7 +22,8 @@ import { flowTone, ORDER_ROWS } from '../../design-system/tokens';
 import { usePhone } from '../../usePhone';
 import { useWide } from '../../useWide';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { DroppedOrder } from '../../parts/UnsavedOrders';
 import { shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { useMoney } from '../../number';
@@ -106,6 +107,7 @@ export function OrdersPage(page: PageProps) {
   };
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
+  const dropped = (useLocation().state as { dropped?: string } | null)?.dropped;
   const stateWord = useStateWord();
   const turns = useTurns(page);
   /** Whether it is the viewer's department's turn on an order, by its own status or its waiting delivery's. */
@@ -295,6 +297,7 @@ export function OrdersPage(page: PageProps) {
         <Stack gap={nobody ? 'lg' : 'xs'}>
           <ListTitleRow title={t('nav.orders')} add={add} />
           {failed}
+          {dropped !== undefined && <DroppedOrder key={dropped} page={page} id={dropped} />}
           <Stack gap={0}>
             {!nobody && (
               <OrderFilterDrawer
@@ -342,6 +345,7 @@ export function OrdersPage(page: PageProps) {
         />
       )}
       {!phone && failed}
+      {!phone && dropped !== undefined && <DroppedOrder key={dropped} page={page} id={dropped} />}
       {!phone && !nobody && (
         <Caption>{t('orders.since', { day: shownDay(from, language) })}</Caption>
       )}

@@ -8,6 +8,7 @@ import {
   type OrderDoc,
   type SavedOrder,
   type SaveOrderRequest,
+  WRONG_DATE,
 } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -20,7 +21,6 @@ import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
 import { PricesAsk } from '../../parts/PricesAsk';
 import { NotThere } from '../../parts/NotThere';
-import { newId } from '../../ids';
 import { beforeState, type NotMoved, useNotMoved } from '../../useBefore';
 import { usePresses } from '../../presses';
 import { useRecordEdit } from '../../useRecordEdit';
@@ -29,22 +29,46 @@ import { PageHeader } from '../../components/organisms/PageHeader';
 import { OrderOf, SaveSays } from '../../parts/OrderOf';
 import { Loaded } from '../../frame/Loaded';
 import { useOrder } from '../../orders';
+import { PageState } from '../../components/organisms/PageState';
+import { UnsavedOrders } from '../../parts/UnsavedOrders';
+import { useTypedNew, useVisit } from '../../parts/useTypedOrder';
+import { usePhone } from '../../usePhone';
 
-/** A new order: the question about prices first while none is answered, then the form, and the order's own page once it is saved. With `?copy=<order id>` the form starts as a copy of that order. */
+/** A new order: the question about prices first while none is answered, then the form, and the order's own page once it is saved. With `?copy=<order id>` the form starts as a copy of that order; with `?typed=<form id>`, as it was left on this device. */
 export function NewOrderPage(page: PageProps) {
-  const [params] = useSearchParams();
+  const visit = useVisit();
   const navigate = useNavigate();
   // A company that has not said whether it manages prices is asked first, by whoever may answer: the form's price boxes depend on it.
   if (page.choosePrices) {
     return <PricesAsk onChoose={page.choosePrices} onClose={() => void navigate('/orders')} />;
   }
-  const from = params.get('copy');
-  return from !== null && filedKindOf(from) === 'orders' && madeOn(from) !== null ? (
-    <CopyOrderPage page={page} id={from} />
+  return <NewVisit key={visit.n} page={page} asked={visit.at} fresh={visit.fresh} />;
+}
+
+/** One visit's form: what the address names is read from the device first; else the copy's original, else empty. */
+function NewVisit({
+  page,
+  asked,
+  fresh,
+}: {
+  page: PageProps;
+  asked: string | null;
+  fresh: string;
+}) {
+  const [params] = useSearchParams();
+  const [from] = useState(() => params.get('copy'));
+  const typed = useTypedNew(page, asked, fresh);
+  if (!typed.ready) return <PageState state="loading" />;
+  const copied =
+    !typed.found && from !== null && filedKindOf(from) === 'orders' && madeOn(from) !== null;
+  return copied ? (
+    <CopyOrderPage page={page} id={from} typed={typed} />
   ) : (
-    <NewOrder page={page} start={undefined} />
+    <NewOrder page={page} start={undefined} typed={typed} />
   );
 }
+
+type Typed = ReturnType<typeof useTypedNew>;
 
 /** What a copy starts from: the original's customer (or walk-in buyer) and lines alone, never its note, extra fields, number, dates, state or what came after. */
 const startOf = ({ record }: OrderDoc): CopyStart => ({
@@ -55,7 +79,7 @@ const startOf = ({ record }: OrderDoc): CopyStart => ({
 });
 
 /** The original is read first, then the form starts from it; an order that is not there is said so. */
-function CopyOrderPage({ page, id }: { page: PageProps; id: string }) {
+function CopyOrderPage({ page, id, typed }: { page: PageProps; id: string; typed: Typed }) {
   const { t } = useTranslation();
   const copy = useOrder(page, id);
   return (
@@ -65,22 +89,33 @@ function CopyOrderPage({ page, id }: { page: PageProps; id: string }) {
           {t('orders.orderNotThere')}
         </NotThere>
       ) : (
-        <NewOrder page={page} start={startOf(copy.doc)} />
+        <NewOrder page={page} start={startOf(copy.doc)} typed={typed} />
       )}
     </Loaded>
   );
 }
 
-function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefined }) {
+function NewOrder({
+  page,
+  start,
+  typed,
+}: {
+  page: PageProps;
+  start: CopyStart | undefined;
+  typed: Typed;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const client = useQueryClient();
   const record = useRecordEdit<SavedOrder>(page, null);
   const presses = usePresses(page);
-  /** The add's own id, made at the first press from this device's date and sent at every press after it: a press again after a lost
-   * answer, midnight between, is the same order, found on its first day. Dropped when the BFF refuses it, so the next press
-   * makes it anew from the date as it stands then (a device whose date was wrong and is set right). */
-  const made = useRef<string | null>(null);
+  const phone = usePhone();
+  const [params] = useSearchParams();
+  /** The add's own id, made at the first press from the form's id and this device's date, kept on the device before the
+   * call, and sent at every press after it: a press again after a lost answer or a reload, midnight between, is the same
+   * order, found on its first day. Dropped when the BFF refuses it, so the next press makes it anew from the date as it
+   * stands then (a device whose date was wrong and is set right). */
+  const made = useRef<string | null>(typed.found?.orderId ?? null);
   const create = (
     request: SaveOrderRequest & { copiedFrom?: string; urgent?: true },
     _changed: string[],
@@ -88,11 +123,24 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
   ) =>
     void record.save(
       async () => {
-        const id = (made.current ??= newFiledId('orders', page.today(), newId()));
-        const result = await page.api.createOrder({ ...request, id }).catch((error: unknown) => {
-          if (error instanceof ApiError && error.status === 400) made.current = null;
+        const send = async () => {
+          const id = (made.current ??= newFiledId('orders', page.today(), typed.id));
+          await typed.handle?.pressed(id);
+          return page.api.createOrder({ ...request, id }).catch(async (error: unknown) => {
+            if (error instanceof ApiError && error.status === 400) {
+              made.current = null;
+              await typed.handle?.pressed(undefined);
+            }
+            throw error;
+          });
+        };
+        // An id kept from an earlier day and refused for its date saved nothing then: it is made again for today.
+        const earlier = made.current !== null && madeOn(made.current) !== page.today();
+        const result = await send().catch((error: unknown) => {
+          if (earlier && error instanceof ApiError && error.detail === WRONG_DATE) return send();
           throw error;
         });
+        typed.handle?.done();
         // Saved by an earlier press with other content: the order as it was saved, and the page says so.
         if (result.kind !== 'done')
           return {
@@ -105,7 +153,9 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
         if (confirmNow === undefined)
           return { kind: 'done' as const, doc: result.doc, again: false, notMoved: null };
         try {
-          const moved = await page.api.confirmOrder(id, { version: result.doc.v });
+          const moved = await page.api.confirmOrder(result.doc.record.id, {
+            version: result.doc.v,
+          });
           return moved.kind === 'done'
             ? { kind: 'done' as const, doc: moved.doc, again: false, notMoved: null }
             : {
@@ -149,7 +199,17 @@ function NewOrder({ page, start }: { page: PageProps; start: CopyStart | undefin
     <Stack gap="lg">
       <PageHeader title={t('orders.newTitle')} />
       <SaveSays outcome={record.outcome} detail={record.detail} onReload={record.clear} />
-      <Editor page={page} existing={null} saving={record.saving} onSave={create} copy={start} />
+      {(!phone || (params.get('step') ?? '1') === '1') && (
+        <UnsavedOrders page={page} open={typed.id} />
+      )}
+      <Editor
+        page={page}
+        existing={null}
+        saving={record.saving}
+        onSave={create}
+        copy={start}
+        typed={typed.handle}
+      />
     </Stack>
   );
 }

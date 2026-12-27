@@ -1,4 +1,11 @@
-import { type CustomField, extraIsValid, type Language } from '@credo/shared';
+import {
+  type CustomField,
+  extraIsValid,
+  fieldValueIsValid,
+  fieldValueToStore,
+  fieldValueToText,
+  type Language,
+} from '@credo/shared';
 import { Box, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +27,27 @@ import { StepSays } from './StepSays';
 /** Up to this many fields stand open; more stand in one fold, so that thirty leave a page as long as one row. */
 const OPEN_FIELDS = 3;
 
+/** Texts typed in one language as another writes them: a number that reads is written anew, the rest stand. */
+function ownRewritten(
+  fields: readonly CustomField[],
+  { texts, language }: { texts: OwnTexts; language: string },
+  shown: string,
+) {
+  return Object.fromEntries(
+    fields.flatMap((field) => {
+      const text = texts[field.key];
+      if (text === undefined) return [];
+      const anew = field.kind === 'number' && fieldValueIsValid(field, text, language);
+      return [
+        [
+          field.key,
+          anew ? fieldValueToText(fieldValueToStore(field, text, language), shown) : text,
+        ],
+      ];
+    }),
+  );
+}
+
 /**
  * What a form's boxes of a record's own fields hold: only what the person typed is kept, over what `extra`
  * holds now, so a newer record shows through every box not touched. `stored` is what a save sends: `extra`
@@ -27,10 +55,17 @@ const OPEN_FIELDS = 3;
  * `take` is asked at the press: it gives `stored`, or none where a box is refused or the values are too
  * long, which the boxes then say.
  */
-export function useOwnBoxes(fields: readonly CustomField[], extra: Record<string, unknown>) {
+export function useOwnBoxes(
+  fields: readonly CustomField[],
+  extra: Record<string, unknown>,
+  /** What was typed before, and the language it was typed in: a number is written anew the way the one shown writes it. */
+  start?: { texts: OwnTexts; language: string },
+) {
   const { i18n } = useTranslation();
   const language = i18n.language;
-  const [typed, setTyped] = useState<OwnTexts>({});
+  const [typed, setTyped] = useState<OwnTexts>(() =>
+    start ? ownRewritten(fields, start, language) : {},
+  );
   const [tried, setTried] = useState(false);
   const was = ownTextsOf(language, fields, extra);
   const texts = { ...was, ...typed };
@@ -46,6 +81,10 @@ export function useOwnBoxes(fields: readonly CustomField[], extra: Record<string
     fields,
     texts,
     changed,
+    /** What differs from what `extra` holds, as typed. */
+    typedChanges: Object.fromEntries(
+      fields.flatMap(({ key }) => (texts[key] !== was[key] ? [[key, texts[key]]] : [])),
+    ),
     stored,
     /** A box holds what cannot be stored, so `stored` does not show it: still typed, and not to be lost. */
     invalid: bad.length > 0,
