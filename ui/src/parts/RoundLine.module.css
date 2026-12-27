@@ -1,8 +1,4 @@
-/* The line of a driver's day, inside their card under its head: what was arranged, the count with no point, the presses. */
-.apart {
-  position: absolute;
-}
-
+/* The line of a driver's day, inside their card under its head: what was arranged, the count with no point. */
 .line {
   display: flex;
   flex-direction: column;
@@ -10,31 +6,12 @@
   padding: 0 var(--credo-px-14) var(--credo-px-10);
 }
 
-/* The fact wraps beside "by hand", which never shrinks: who arranged may be a long name. */
-.top {
-  display: flex;
-  align-items: center;
-  gap: var(--credo-px-8);
-}
-
+/* Who arranged may be a long name. */
 .fact {
-  flex: 1;
-  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.hand {
-  flex: none;
-}
-
-.presses {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--credo-px-8);
-}
-
-.lost {
+.lead {
   display: flex;
   align-self: flex-start;
   align-items: center;

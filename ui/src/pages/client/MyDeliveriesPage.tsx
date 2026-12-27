@@ -219,9 +219,6 @@ export function MyDeliveriesPage(page: PageProps) {
             notes={all.filter((one) => one.day === of)}
             drawn={rows}
             whole={made.whole}
-            press
-            main={of === day}
-            filtered={filtered}
           />
         )
       }

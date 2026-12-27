@@ -6,6 +6,7 @@ import {
   driverDay,
   isWalkIn,
   type Language,
+  mayArrange,
   phoneShown,
 } from '@credo/shared';
 import { Box, Group, Stack, Text } from '@mantine/core';
@@ -14,7 +15,7 @@ import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
 import { shownDay } from '../../day';
 import { customerCodeNow, useCodesNow } from '../../codeNow';
@@ -31,7 +32,7 @@ import { TitleRow } from '../../components/molecules/TitleRow';
 import { GroupedList } from '../../components/molecules/GroupedList';
 import { usePhone } from '../../usePhone';
 import { useMatches } from '../../useMatches';
-import { TYPE, WIDE_QUERY } from '../../design-system/tokens';
+import { ICON_SIZES, TYPE, WIDE_QUERY } from '../../design-system/tokens';
 import { CopyFailed } from '../../parts/CopyAge';
 import { MadeDays } from '../../parts/MadeDays';
 import { useStateWord, useStatusWords } from '../../flow';
@@ -52,14 +53,15 @@ import {
   DAY_KEY,
   deliveriesAddress,
   DeliveryTable,
+  sortAddress,
   TO_KEY,
   useDeliveryQuick,
   useDeliveryRow,
 } from '../../parts/DayDeliveries';
 import { useNoteFields } from '../../parts/NoteOwn';
 import { useStops } from '../../stops';
-import { useArrange } from '../../parts/ArrangePress';
-import { RoundLine } from '../../parts/RoundLine';
+import { LeadingLine, RoundLine } from '../../parts/RoundLine';
+import { IconArrowsSort } from '@tabler/icons-react';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -91,6 +93,7 @@ const withTotal = (before: readonly Cell[], collects: boolean): Cell[] => [
  * that it is reconciled and the gap) and each request a row with its total and state. */
 export function DeliveriesPage(page: PageProps) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const collectWords = useCollectWords();
   // The sum a delivery collects is drawn to whoever delivers or sees prices.
   const seesSum = seesCollect(page.user);
@@ -228,15 +231,29 @@ export function DeliveriesPage(page: PageProps) {
   const drivers = [...new Map(kept.map((row) => [row.driver.id, row.driver])).values()];
   /** Every note of one driver on the days read, narrowed or not. */
   const notesOf = (id: string) => rows.filter((row) => row.driver.id === id);
-  // One press for every driver's day: not for a range, a narrowed list or a day not read whole.
-  const arrange = useArrange(page, {
-    stops,
-    day,
-    drivers: [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()].map(
-      (driver) => ({ ...driver, notes: notesOf(driver.id) }),
-    ),
-    on: !inRange && !narrowed && made.whole,
-  });
+  // The one way into the sort mode, whatever the list shows. It carries only what the person chose: a day of the
+  // address and a driver of the filter.
+  const sorts = stops !== null && mayArrange(page.user);
+  const sortPress = sorts && (
+    <ActionButton
+      meaning="other"
+      icon={<IconArrowsSort size={ICON_SIZES.button} aria-hidden />}
+      wide={phone}
+      to={sortAddress(criteria.driver || undefined, asked.success && !inRange ? day : undefined)}
+    >
+      {t('stops.sort')}
+    </ActionButton>
+  );
+  // The first order changed on the sort page and not saved, from today on: its key is `driver/day`.
+  const [unsaved] = Object.keys((sorts && page.lists?.read('roundDrafts')) || {})
+    .map((key) => key.split('/') as [string, string])
+    .filter(([, on]) => on >= page.today())
+    .sort(([, a], [, b]) => a.localeCompare(b));
+  const unsavedLine = unsaved && (
+    <LeadingLine onClick={() => void navigate(sortAddress(...unsaved))}>
+      {t('stops.unsavedList')}
+    </LeadingLine>
+  );
 
   const control = (
     <NotesDay
@@ -262,14 +279,14 @@ export function DeliveriesPage(page: PageProps) {
     />
   );
 
-  // With a round, the day's press stands beside the day box from a tablet up.
+  // With a round, the sort mode's press stands beside the day box from a tablet up.
   const daysAndPress = stops ? (
     // One row at every width from a tablet up: below a computer's the day box gives way to the press, never the press to it.
     <Group gap="sm" align="flex-start" wrap="nowrap">
       <Box flex={wide ? '0 0 auto' : '1 1 60%'} miw={0}>
         {control}
       </Box>
-      {!phone && arrange.press && <Box flex={wide ? '0 0 auto' : '0 1 auto'}>{arrange.press}</Box>}
+      {!phone && sortPress && <Box flex={wide ? '0 0 auto' : '0 1 auto'}>{sortPress}</Box>}
     </Group>
   ) : (
     control
@@ -358,6 +375,7 @@ export function DeliveriesPage(page: PageProps) {
                     notes={notesOf(driver.id)}
                     drawn={mine}
                     whole={made.whole}
+                    office
                   />
                 )
               }
@@ -400,12 +418,14 @@ export function DeliveriesPage(page: PageProps) {
             countOf={countWith}
             narrow={state.narrow}
           />
+          {sortPress}
+          {unsavedLine}
         </Stack>
       ) : (
         <PageHeader title={t('nav.deliveries')} actions={wide ? daysAndPress : undefined} />
       )}
       {!wide && !phone && daysAndPress}
-      {!phone && arrange.says}
+      {!phone && unsavedLine}
       {!phone && barShown && narrowing.bar(filters, undefined, true)}
       <CopyFailed failed={copy.checkFailed || (readsCloses && closedCopy.checkFailed)} />
       <Loaded
@@ -422,8 +442,6 @@ export function DeliveriesPage(page: PageProps) {
             <Text component="h3" m={0} {...TYPE.groupLabel}>
               {headingOf(day, kept.length)}
             </Text>
-            {arrange.press}
-            {arrange.says}
             {notes}
           </Stack>
         ) : (
