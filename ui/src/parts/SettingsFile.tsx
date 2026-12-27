@@ -27,6 +27,7 @@ import {
   statusWord,
   type FlowConfig,
   flowOfLine,
+  phoneShown,
 } from '@credo/shared';
 import { Box, FileInput, Image, Stack, Text } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
@@ -391,6 +392,11 @@ function valueWords(
   if (isReasons(item) && settings[item]?.length) return settings[item].join(', ');
   if (item === 'quantityPicks' && settings[item]?.length) return settings[item].join(', ');
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
+  if (item === 'deliverySlip' && settings.deliverySlip) {
+    const { on, phone } = settings.deliverySlip;
+    const said = t(on ? 'lists.yes' : 'lists.no');
+    return phone ? `${said}, ${phoneShown(phone)}` : said;
+  }
   if (typeof value === 'boolean') return t(value ? 'lists.yes' : 'lists.no');
   // The rest are texts; none (a setting the company never chose) and an empty one draw the blank.
   return typeof value === 'string' && value !== '' ? (
