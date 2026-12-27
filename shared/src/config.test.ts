@@ -1,34 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  PICTURE_KINDS,
-  pictureKindSchema,
-  storedPictureSchema,
-  isHexColour,
-  languagesAreValid,
-  logoIsValid,
-  MAX_DESCRIPTION,
-  MAX_FORMATTED_NAME,
-  MAX_LOGO_BYTES,
-  tenantConfigSchema,
-  ALL_SHOWN,
-  SHOWN_GROUPS,
-  GROUP_FIELDS,
-  SETTING_GROUP,
-  SETTINGS,
-  changesHiddenGroup,
-  settingsShownOf,
-  settingsShownSchema,
-  pricesOn,
-  STARTING_SETTINGS,
-  STARTING_SHOWN,
-  reconcileOn,
-  stockOn,
-  startingConfig,
-  CREDO_COLOUR,
-  reasonsOf,
-  MAX_REASON,
-  MAX_REASONS,
-} from './config';
+import { ALL_SHOWN, changesHiddenGroup, CREDO_COLOUR, GROUP_FIELDS, isHexColour, languagesAreValid, logoIsValid, MAX_DESCRIPTION, MAX_FORMATTED_NAME, MAX_LOGO_BYTES, MAX_REASON, MAX_REASONS, PICTURE_KINDS, pictureKindSchema, pricesOn, reasonsOf, reconcileOn, SETTING_GROUP, SETTINGS, settingsShownOf, settingsShownSchema, SHOWN_GROUPS, speaksToType, STARTING_SETTINGS, STARTING_SHOWN, startingConfig, stockOn, storedPictureSchema, tenantConfigSchema } from './config';
 import { storedOf } from './stored';
 
 describe('isHexColour', () => {
@@ -253,6 +224,19 @@ describe('the shop’s place', () => {
   });
 });
 
+describe('speaking in place of typing', () => {
+  const base = { name: 'Hoa Sen', colour: '#3e618c', languages: ['vi'], defaultLanguage: 'vi' };
+
+  it('is on only where the company ticked it, and no key of one that never chose', () => {
+    expect(speaksToType(tenantConfigSchema.parse({ ...base, speakToType: true }))).toBe(true);
+    expect(speaksToType(tenantConfigSchema.parse({ ...base, speakToType: false }))).toBe(false);
+    expect(speaksToType(tenantConfigSchema.parse(base))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('speakToType');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('speakToType');
+    expect(tenantConfigSchema.safeParse({ ...base, speakToType: 'yes' }).success).toBe(false);
+  });
+});
+
 describe('A save that changes a group the company is not shown', () => {
   const stored = tenantConfigSchema.parse({
     name: 'Hoa Sen',
@@ -270,7 +254,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.staff).toEqual([]);
     expect(GROUP_FIELDS.customers).toEqual([]);
     expect(GROUP_FIELDS.orders).toEqual(['cancelReasons']);
-    expect(GROUP_FIELDS.deliveries).toEqual(['failReasons', 'shopPlace']);
+    expect(GROUP_FIELDS.deliveries).toEqual(['failReasons', 'shopPlace', 'speakToType']);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
     expect(GROUP_FIELDS.stock).toEqual(['stock']);
@@ -297,6 +281,7 @@ describe('A save that changes a group the company is not shown', () => {
       'failReasons',
       'cancelReasons',
       'shopPlace',
+      'speakToType',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(

@@ -34,6 +34,8 @@ export type TenantConfig = {
   cancelReasons?: string[];
   /** The shop's own place, its address with the point confirmed on the map: where a driver's round starts. None until it saved one, and then no note is put in order. */
   shopPlace?: ShopPlace;
+  /** Whether a driver on a phone may say the reason of a delivery not made, the box opening full screen (`true`); absent or `false`, the box is as any other. Read through `speaksToType`. */
+  speakToType?: boolean;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
@@ -58,6 +60,9 @@ export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !==
 /** Whether the company's office reconciles and closes drivers' days: its choice, and on while it made none, so a company made before the choice works as it did
  * (a company made from now on is written off, `STARTING_SETTINGS`). The one reader of `reconcile`. */
 export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.reconcile !== false;
+
+/** Whether words may be said in place of typed: on only where the company ticked it. The one reader of `speakToType`. */
+export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) => config.speakToType === true;
 
 /** The most reasons a company lists, and the longest one, once trimmed. */
 export const MAX_REASONS = 10;
@@ -177,6 +182,7 @@ const configShape = {
   failReasons: reasonsSchema.optional(),
   cancelReasons: reasonsSchema.optional(),
   shopPlace: shopPlaceSchema.optional(),
+  speakToType: z.boolean().optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -279,6 +285,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   failReasons: 'deliveries',
   cancelReasons: 'orders',
   shopPlace: 'deliveries',
+  speakToType: 'deliveries',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

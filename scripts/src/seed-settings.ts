@@ -33,6 +33,13 @@ const NAMED = [
     'as the company set it',
     'unset: the root may not set it',
   ],
+  [
+    'speakToType',
+    'deliveries',
+    'speaking in place of typing',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
 ] as const satisfies readonly (readonly [keyof TenantConfig, ShownGroup, string, string, string])[];
 
 /**
@@ -40,7 +47,7 @@ const NAMED = [
  * has not chosen them. Prices (whether a price is required) are set where none was chosen; the colour where it
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
  * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
- * days where the root may set that section (else one line says it stays off). A list of reasons or the shop's place the kind names is set where
+ * days where the root may set that section (else one line says it stays off). A list of reasons, the shop's place or speaking in place of typing, where the kind names it, is set where
  * the company saved none and its root may set that section. What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
  */
