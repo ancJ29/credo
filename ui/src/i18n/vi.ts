@@ -1797,6 +1797,8 @@ export const vi: Dictionary = {
     movedNone: 'không có',
     locked: 'Đơn này không còn sửa được.',
     backToDraft: 'Đơn đã chuyển về nháp. Bấm Hủy rồi sửa lại.',
+    confirmedMeanwhile: 'Đơn đã được xác nhận. Bấm Hủy rồi chọn Sửa đơn.',
+    confirmedKept: 'Đơn đã được xác nhận.',
     alreadyGiven: 'Đơn đã có phiếu giao hàng {{number}}.',
     saveFirst: 'Vui lòng lưu thay đổi hiện tại trước.',
     confirm: 'Tạo phiếu giao',

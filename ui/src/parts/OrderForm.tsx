@@ -84,6 +84,8 @@ type Existing = {
   onDirty: (dirty: boolean) => void;
   /** The edit kept on the device (`useTypedEdit`): what the form starts from, and what keeps and lets go of it. */
   edit?: ReturnType<typeof useTypedEdit>;
+  /** This person has "Sửa đơn" on the order as it stands: said where a draft's form is locked. */
+  mayCorrect?: boolean;
 };
 
 export { buyerOf, type CopyStart };
@@ -723,6 +725,7 @@ function FormFields({
           customers={customers}
           fields={fields}
           locked={locked}
+          correct={existing.mayCorrect}
           onClose={() => {
             existing.edit?.drop();
             existing.onDirty(false);

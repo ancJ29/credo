@@ -185,6 +185,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
         name: doc.record.customer.name,
       })}
       locked={!mayGoOn && !keptForm}
+      // a draft's kept edit on an order confirmed since: it cannot go on, and the order is still put right
+      confirmed={mayCorrect}
       onGoOn={
         !mayGoOn || keptForm
           ? undefined
@@ -494,7 +496,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 <Editor
                   key={`${doc.record.id}:${record.formKey}`}
                   page={page}
-                  existing={{ doc, onDirty: setTyped, edit: kept }}
+                  existing={{ doc, onDirty: setTyped, edit: kept, mayCorrect }}
                   saving={record.saving}
                   onSave={save}
                 />
