@@ -211,3 +211,152 @@ describe('the fake Api’s corrections', () => {
     ).toMatchObject({ kind: 'conflict' });
   });
 });
+
+describe('the fake Api’s lines picked by size', () => {
+  // the root, who both sets a list's fields and makes an order
+  const api = createFakeApi({
+    device: { authId: () => 'fake.session', operatorAuthId: () => null },
+    cue: null,
+    drift: false,
+  });
+  const cement = DEMO_PRODUCTS[0];
+  const size = {
+    key: 'size',
+    label: { vi: 'Size', en: 'Size' },
+    kind: 'words' as const,
+    options: [],
+    inList: false,
+  };
+  const cells = (quantity: number) => [{ of: { size: 'M' }, quantity }];
+  const line = (quantity: number) => ({
+    productId: cement.id,
+    quantity,
+    cells: cells(quantity),
+  });
+  const fields = async (pickedOnOrder?: true) => {
+    const doc = await api.getProductSetup();
+    await api.saveProductSetup(
+      { customFields: [{ ...size, ...(pickedOnOrder ? { pickedOnOrder } : {}) }] },
+      doc.version,
+    );
+  };
+  const draft = (quantity: number) =>
+    firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [line(quantity)],
+        extra: {},
+      }),
+    );
+
+  it('refuses a field not ticked, and stores and keeps the words where it is', async () => {
+    await fields();
+    await expect(draft(2)).rejects.toMatchObject({
+      status: 400,
+      detail: 'cells by fields picked on orders',
+    });
+    const plain = await firstMade(
+      api.createOrder({
+        id: newFiledId('orders', DEMO_TODAY, newId()),
+        customerId: DEMO_CUSTOMERS[0].id,
+        lines: [{ productId: cement.id, quantity: 2 }],
+        extra: {},
+      }),
+    );
+    const kept = await api.confirmOrder(plain.record.id, { version: plain.v });
+    if (kept.kind !== 'done') throw new Error('confirmed');
+    await expect(
+      api.correctOrder(plain.record.id, { version: kept.doc.v, lines: [line(3)] }),
+    ).rejects.toMatchObject({ detail: 'cells by fields picked on orders' });
+
+    await fields(true);
+    const made = await draft(2);
+    expect(made.record.lines[0].picks).toEqual({
+      fields: [{ key: 'size', label: size.label }],
+      cells: cells(2),
+    });
+    const confirmed = await api.confirmOrder(made.record.id, { version: made.v });
+    if (confirmed.kind !== 'done') throw new Error('confirmed');
+    await fields();
+    const done = await api.correctOrder(made.record.id, {
+      version: confirmed.doc.v,
+      lines: [line(3)],
+    });
+    if (done.kind !== 'done') throw new Error('corrected');
+    expect(done.doc.record.lines[0].picks?.cells).toEqual(cells(3));
+
+    // packed two steps on, then another size at the same quantity: back to be packed
+    await fields(true);
+    const config = await api.getConfig();
+    await api.saveConfig({ ...config.config, repackOnCorrect: true }, config.version);
+    const moved = await api.moveOrderStatus(made.record.id, {
+      version: done.doc.v,
+      status: 'accepted',
+    });
+    if (moved.kind !== 'done') throw new Error('pressed');
+    const sized = (size: string) => [{ ...line(3), cells: [{ of: { size }, quantity: 3 }] }];
+    const same = await api.correctOrder(made.record.id, {
+      version: moved.doc.v,
+      lines: sized('M'),
+      note: 'Gọi trước',
+    });
+    if (same.kind !== 'done') throw new Error('corrected');
+    expect(same.doc.record).toMatchObject({ status: 'accepted' });
+    const other = await api.correctOrder(made.record.id, {
+      version: same.doc.v,
+      lines: sized('L'),
+    });
+    if (other.kind !== 'done') throw new Error('corrected');
+    expect(other.doc.record).not.toHaveProperty('status');
+  });
+});
+
+describe('the fake Api’s corrections of an order that is packed again (repack)', () => {
+  it('order-correct: with the rule ticked, other goods take the order back to its confirmed step and the history says so; unticked it stays', async () => {
+    const held = { client: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+      drift: false,
+    });
+    const cement = DEMO_PRODUCTS[0];
+    /** An order confirmed and pressed one step on, then corrected to another quantity. */
+    const corrected = async () => {
+      const draft = await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [{ productId: cement.id, quantity: 2 }],
+          extra: {},
+        }),
+      );
+      const id = draft.record.id;
+      const confirmed = await api.confirmOrder(id, { version: draft.v });
+      if (confirmed.kind !== 'done') throw new Error('confirmed');
+      const pressed = await api.moveOrderStatus(id, {
+        version: confirmed.doc.v,
+        status: 'accepted',
+      });
+      if (pressed.kind !== 'done') throw new Error('pressed');
+      const done = await api.correctOrder(id, {
+        version: pressed.doc.v,
+        lines: [{ productId: cement.id, quantity: 3 }],
+      });
+      if (done.kind !== 'done') throw new Error('corrected');
+      return { id, record: done.doc.record };
+    };
+
+    expect((await corrected()).record).toMatchObject({ status: 'accepted' });
+    const doc = await api.getConfig();
+    const saved = await api.saveConfig({ ...doc.config, repackOnCorrect: true }, doc.version);
+    expect(saved).toMatchObject({ kind: 'saved' });
+    const back = await corrected();
+    expect(back.record).not.toHaveProperty('status');
+    const { lines } = await api.orderHistory(back.id);
+    expect(lines[0]).toMatchObject({
+      action: 'order.correct',
+      ruled: { status: 'confirmed', rule: 'repack-on-correct' },
+    });
+  });
+});

@@ -11,11 +11,12 @@ import {
   type FlowConfig,
   type DeliveryRequest,
   type Driver,
-  driversOf,
   madeOn,
   customerIdOf,
   isWalkIn,
   orderAddedAs,
+  PICKS_REFUSED,
+  type OrderLine,
   walkInCopyOf,
   type Order,
   orderRoutes,
@@ -62,17 +63,15 @@ import { type Asked, mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
+import { driverOf } from '../records/drivers';
 import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
-import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
 import { ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
-import { asOwner, readEmployee } from '../records/staff-list';
-import { readSetup } from '../records/staff-records';
 import {
   change,
   changeAll,
@@ -104,18 +103,21 @@ async function productsOf(storage: TenantStorage) {
 async function priced(
   storage: TenantStorage,
   body: z.infer<typeof saveOrderRequestSchema>,
-  held: readonly { productId: string; code: string }[] = [],
+  held: readonly OrderLine[] = [],
 ) {
   // A walk-in buyer is no record: the copy is made from the save alone, and no customer is read.
-  const [customer, products, pricesRequired] = await Promise.all([
+  // The products' fields are read for a save that sends cells alone.
+  const picked = body.lines.some((line) => line.cells !== undefined);
+  const [customer, products, pricesRequired, fields] = await Promise.all([
     body.walkIn
       ? walkInCopyOf(body.walkIn)
       : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
         customerOf(storage, body.customerId as string),
     productsOf(storage),
     readSettingOn(storage, pricesOn),
+    picked ? readListSetup(storage, 'products').then(({ setup }) => setup.customFields) : [],
   ]);
-  const lines = priceLines(body.lines, products, pricesRequired);
+  const lines = priceLines(body.lines, products, pricesRequired, fields, held);
   // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.
   if (!customer) throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   if (lines.kind === 'unknown') {
@@ -135,12 +137,16 @@ async function priced(
       ),
     });
   }
+  if (lines.kind === 'picks') {
+    throw new HttpError(400, 'Bad request', { details: PICKS_REFUSED });
+  }
   if (lines.kind !== 'priced') {
     throw new HttpError(400, 'Bad request', { details: 'a customer and products of the lists' });
   }
-  // The customer's other addresses stay in their book: they do not travel in every order and delivery.
+  // The customer's other addresses stay in their book, the usual one's id with them: they do not travel in every order and
+  // delivery.
   if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
-  const { addresses: _book, ...extra } = customer.extra;
+  const { addresses: _book, usualPlace: _usual, ...extra } = customer.extra;
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
 
@@ -155,16 +161,6 @@ async function mustStillHold(storage: TenantStorage, order: Order) {
   if (gone) {
     throw new HttpError(400, 'Bad request', { details: goneProduct(gone.productId, gone.code) });
   }
-}
-
-/** The person of this id, where the office may name them as a driver (`driversOf`), or none. */
-async function driverOf(storage: TenantStorage, id: string): Promise<Driver | undefined> {
-  const [{ setup }, ownerId, person] = await Promise.all([
-    readSetup(storage),
-    readOwnerId(storage),
-    readEmployee(storage, id),
-  ]);
-  return person ? driversOf(setup, [asOwner(person, ownerId)])[0] : undefined;
 }
 
 /** An order with the request it names, as everyone is shown it. */

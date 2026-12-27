@@ -13,10 +13,12 @@ import {
   nameSchema,
   type Pin,
   pinnedAt,
+  usualPlaceOf,
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { MapLink } from '../components/atoms/MapLink';
 import { ActionButton } from '../components/atoms/ActionButton';
+import { TickList } from '../components/atoms/TickList';
 import { newId } from '../ids';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { ownMapOf } from './OrderParts';
@@ -62,6 +64,7 @@ export function CustomerForm({
   taken = false,
   holderOf = () => null,
   pinOn,
+  usualPlaces = false,
 }: {
   doc: CustomerDoc;
   /** The company's own fields of its customers, as they stood when the form was drawn. */
@@ -80,6 +83,8 @@ export function CustomerForm({
   holderOf?: (code: string) => string | null;
   /** What an address is pinned with (`pinOn`); none draws no press. */
   pinOn?: PinOn | undefined;
+  /** Whether one of the other addresses may be ticked as the usual one for deliveries (`keepsUsualPlaces`). */
+  usualPlaces?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -107,6 +112,9 @@ export function CustomerForm({
     ),
   );
   const [book, setBook] = useState(firstBook);
+  /** The id of the usual delivery address among the others, none where none is chosen or the stored id finds none. */
+  const [firstUsual] = useState(() => usualPlaceOf(customer)?.id);
+  const [usual, setUsual] = useState(firstUsual);
   const [pin, setPin] = useState(() => pinOf(customer.extra));
   const changeBook = (id: string, next: Partial<Book[number]>) =>
     setBook(book.map((place) => (place.id === id ? { ...place, ...next } : place)));
@@ -138,7 +146,10 @@ export function CustomerForm({
             JSON.stringify(pinnedAt(pinOf(customer.extra), first[2])),
         t('lists.columns.address'),
       ],
-      [JSON.stringify(book) !== JSON.stringify(firstBook), t('places.others')],
+      [
+        JSON.stringify(book) !== JSON.stringify(firstBook) || usual !== firstUsual,
+        t('places.others'),
+      ],
       [note !== first[3], t('lists.customers.note')],
     ] as const
   )
@@ -189,9 +200,11 @@ export function CustomerForm({
         : [],
     );
     const withBook: Record<string, unknown> = Object.fromEntries(
-      Object.entries(extra).filter(([key]) => key !== 'addresses'),
+      Object.entries(extra).filter(([key]) => key !== 'addresses' && key !== 'usualPlace'),
     );
     if (kept.length > 0) withBook['addresses'] = kept;
+    // An address taken away or emptied takes the choice with it.
+    if (kept.some(({ id }) => id === usual)) withBook['usualPlace'] = usual;
     // Thirty long texts pass the bag's bound: said here, where a save would only say it failed.
     if (!extraIsValid(withBook)) return setTooLong(true);
     codeBox.send();
@@ -316,6 +329,12 @@ export function CustomerForm({
                 tried={tried}
                 alone={placeAlone(place)}
               />
+              {usualPlaces && (
+                <TickList
+                  items={[{ key: place.id, label: t('places.usual'), ticked: usual === place.id }]}
+                  onChange={(id, ticked) => setUsual(ticked ? id : undefined)}
+                />
+              )}
               <ActionButton
                 meaning="quiet"
                 onClick={() => setBook(book.filter(({ id }) => id !== place.id))}
@@ -346,6 +365,9 @@ export function CustomerForm({
           {book.map((place) => (
             <Stack key={place.id} gap={0}>
               {text(place.address)}
+              {usualPlaces && place.id === usual && (
+                <Text {...TYPE.caption}>{t('places.usual')}</Text>
+              )}
               {linkTo(place.address, place.mapUrl, place.pin)}
             </Stack>
           ))}
@@ -428,7 +450,7 @@ export function CustomerForm({
           <SaveBar
             fields={changed}
             // the other places are one entry however many were changed: no number then
-            count={JSON.stringify(book) === JSON.stringify(firstBook)}
+            count={JSON.stringify(book) === JSON.stringify(firstBook) && usual === firstUsual}
             problem={null}
             busy={saving}
             onUndo={onUndo}

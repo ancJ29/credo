@@ -34,6 +34,12 @@
   font-size: var(--mantine-font-size-sm);
 }
 
+/* The card's one act, a line under the head. */
+.act {
+  display: flex;
+  padding: 0 var(--credo-px-14) var(--credo-px-6);
+}
+
 /* The close row: a link of at least 52 on a phone, inset in the card; a pill of 44 in the head from 1200, its words on one line. */
 .close {
   display: flex;

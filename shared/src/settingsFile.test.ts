@@ -225,6 +225,18 @@ describe('the settings file', () => {
     expect(Object.keys(written(config))).not.toContain('speakToType');
   });
 
+  it.each(['changeDriver', 'owedLate', 'repackOnCorrect', 'usualPlaces'] as const)(
+    'leaves the company’s %s where a file names none, and copies no key where it has none',
+    (field) => {
+      const held = { ...config, [field]: true };
+      expect(settingsAfterFile(config, held)).toEqual(held);
+      const off = { ...config, [field]: false };
+      expect(settingsAfterFile(off, held)).toEqual(off);
+      const written = JSON.parse(settingsFileOf({ settings: config }, 'minh-phat')) as Parsed;
+      expect(Object.keys(written.settings)).not.toContain(field);
+    },
+  );
+
   it('leaves the company’s ready numbers where a file names none, and copies no key where it has none', () => {
     const held = { ...config, quantityPicks: [10, 20] };
     expect(settingsAfterFile(config, held)).toEqual(held);

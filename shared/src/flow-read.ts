@@ -1,4 +1,5 @@
 import type { Language } from './config';
+import { type Order, sameGoods } from './orders';
 import { STAGE_LOOKS } from './status-colours';
 import type { FlowColour, FlowIcon, FlowConfig, FlowKinds, FlowRecord } from './flow-config';
 import { statusOf } from './flow';
@@ -7,6 +8,18 @@ import { listAsked, mayPass, mayStep, type Presses, type PressWho } from './pres
 
 /** Who moves a record: what the person holds, their own id where they are a person, and their department's. */
 export type FlowWho = PressWho;
+
+/** The rule a history line names for an order taken back because its goods changed (`repackTo`). */
+export const REPACK_RULE = 'repack-on-correct';
+
+/** Where a correction of a confirmed order's goods takes it, for a company that repacks (`repacksOnCorrect`): back to
+ * its stage's own status from any step past it, to be packed again; none where the goods are the same or it stands
+ * there. */
+export function repackTo(flow: FlowConfig, order: Order, lines: Parameters<typeof sameGoods>[1]) {
+  return sameGoods(order.lines, lines) || statusOf(FLOW_KINDS, flow, 'order', order) === order.state
+    ? undefined
+    : { status: order.state, rule: REPACK_RULE };
+}
 
 /** The company's word for a status of a kind, in a language; none where the company has not named it
  * (its stage's own status unlisted, or a key it no longer holds): the page then says today's word. */

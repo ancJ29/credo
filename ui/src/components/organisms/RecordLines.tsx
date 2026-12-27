@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Box, Stack, Text } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
@@ -35,7 +35,7 @@ export function RecordLines({
   more?: ReactNode;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
-  const acting = lines.some((line) => line.act);
+  const acting = lines.some((line) => line.act || atEnd(line.open));
   if (!phone && !rows) {
     const table = (
       <DataTable
@@ -48,14 +48,32 @@ export function RecordLines({
           ...(prices ? [{ heading: headings.amount, number: true, oneLine: true }] : []),
           ...(acting ? [{ heading: '' }] : []),
         ]}
-        rows={lines.map(({ key, name: words, to, unit, price, quantity, amount, note, act }) => {
+        rows={lines.map((line) => {
+          const { key, name: words, to, unit, price, quantity, amount, note, act, open } = line;
+          // Under the name: a note where no price column holds it, then the picks.
+          const under = (!prices && note) || line.picks;
           const plain = <PersonName quiet name={words} to={to} />;
-          const name = strong ? (
+          const named = strong ? (
             <Text span inherit {...TYPE.bodyStrong}>
               {plain}
             </Text>
           ) : (
             plain
+          );
+          const name = under ? (
+            <>
+              {named}
+              {!prices && note && (
+                <Text size="xs" c="var(--credo-warning-text)">
+                  {note}
+                </Text>
+              )}
+              {line.picks && (
+                <Picks inherit texts={line.picks} act={open?.beside ? open : undefined} />
+              )}
+            </>
+          ) : (
+            named
           );
           return {
             key,
@@ -84,7 +102,18 @@ export function RecordLines({
                 : []),
               quantity,
               ...(prices ? [amount] : []),
-              ...(acting ? [act && <Act act={act} />] : []),
+              ...(acting
+                ? [
+                    atEnd(open) ? (
+                      <Group gap="xs" wrap="nowrap" justify="flex-end">
+                        <Act act={atEnd(open)!} />
+                        {act && <Act act={act} />}
+                      </Group>
+                    ) : (
+                      act && <Act act={act} />
+                    ),
+                  ]
+                : []),
             ],
           };
         })}
@@ -117,7 +146,7 @@ export function RecordLines({
       data-under={underLine || undefined}
       style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}
     >
-      {lines.map(({ key, name, to, each, sum, note, act }) => (
+      {lines.map(({ key, name, to, each, sum, note, act, picks, open }) => (
         <li key={key} className={classes.row}>
           <div className={classes.name}>
             <Text {...(strong ? TYPE.bodyStrong : {})}>
@@ -129,9 +158,11 @@ export function RecordLines({
                 {note}
               </Text>
             )}
+            {picks && <Picks texts={picks} act={open?.beside ? open : undefined} />}
           </div>
           <div className={classes.end}>
             {prices && <Text className={classes.sum}>{sum}</Text>}
+            {atEnd(open) && <Act act={atEnd(open)!} />}
             {act && <Act act={act} />}
           </div>
         </li>
@@ -153,7 +184,7 @@ export function RecordLines({
 function Act({ act }: { act: LineAct }) {
   return (
     <span className={classes.act}>
-      <ActionButton meaning="quiet" label={act.label} onClick={act.onPress}>
+      <ActionButton meaning="quiet" label={act.label} disabled={act.disabled} onClick={act.onPress}>
         {act.words}
       </ActionButton>
     </span>
@@ -161,7 +192,36 @@ function Act({ act }: { act: LineAct }) {
 }
 
 /** A line’s act: the words it shows, the name it is pressed by and what a press does. */
-export type LineAct = { words: string; label: string; onPress: () => void };
+export type LineAct = {
+  words: string;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Stands beside the line's last pick text (“Chưa chọn …”), at every width, not at the row's end. */
+  beside?: boolean;
+};
+
+/** A line's picks as texts, one a line, with the act that stands beside the last of them. */
+function Picks({ texts, act, inherit }: { texts: string[]; act?: LineAct; inherit?: boolean }) {
+  return texts.map((text, at) => {
+    const said = (
+      <Text key={text} inherit={inherit}>
+        {text}
+      </Text>
+    );
+    return act && at === texts.length - 1 ? (
+      <Group key={text} gap="sm" wrap="wrap">
+        {said}
+        <Act act={act} />
+      </Group>
+    ) : (
+      said
+    );
+  });
+}
+
+/** The line's act at the row's end: none where it stands beside the picks. */
+const atEnd = (open: LineAct | undefined) => (open?.beside ? undefined : open);
 
 /** The table’s five headings. */
 export type Headings = {

@@ -24,11 +24,13 @@ import {
   returnProblem,
   returnRequestSchema,
   correctionStands,
+  sameGoods,
   confirmedAlone,
   RETURNS_MAX,
   withReturn,
   addDays,
   afterPart,
+  owedDayOf,
   asShown,
   correctable,
   awaitsOffice,
@@ -474,6 +476,17 @@ describe('an order as everyone is shown it', () => {
     expect(asShown(sent, live('delivered'))).toEqual({ ...sent, state: 'fulfilled' });
     expect(asShown(sent, live('cancelled'))).toEqual({ ...sent, request: null });
     expect(asShown(sent, undefined)).toEqual({ ...sent, request: null });
+  });
+
+  it('An order’s link shows the driver of its request, which a change of driver puts in place', () => {
+    const driver = { ...sent.request!.driver, id: 'x', name: 'Another' };
+    const link = { ...sent.request!, driver };
+    expect(asShown(sent, { ...live('waiting'), driver })).toEqual({ ...sent, request: link });
+    expect(asShown(sent, { ...live('delivered'), driver })).toEqual({
+      ...sent,
+      state: 'fulfilled',
+      request: link,
+    });
   });
 
   it('An order’s link shows the day of its request, which a move changes in place, while it waits or is delivered', () => {
@@ -1482,6 +1495,41 @@ describe('A customer’s return of a fulfilled order', () => {
     ).toBe(false);
   });
 
+  it('repack: the same goods are the same products in the same quantities, in whatever order', () => {
+    const lines = [
+      { productId: 'P1', quantity: 2 },
+      { productId: 'P2', quantity: 1 },
+    ];
+    expect(sameGoods(lines, [...lines].reverse())).toBe(true);
+    expect(sameGoods(lines, [lines[0], { productId: 'P2', quantity: 3 }])).toBe(false);
+    expect(sameGoods(lines, [...lines, { productId: 'P3', quantity: 1 }])).toBe(false);
+    expect(sameGoods(lines, [lines[0]])).toBe(false);
+  });
+
+  it('repack: a picked line’s goods are its cells too, asked or held, in whatever order of cells and keys', () => {
+    const black = { of: { size: 'L', colour: 'black' }, quantity: 20 };
+    const white = { of: { size: 'M', colour: 'white' }, quantity: 10 };
+    const held = [{ productId: 'P1', quantity: 30, picks: { cells: [black, white] } }];
+    const asked = (cells: (typeof black)[]) => [{ productId: 'P1', quantity: 30, cells }];
+    const turned = { of: { colour: 'black', size: 'L' }, quantity: 20 };
+    expect(sameGoods(held, asked([white, turned]))).toBe(true);
+    expect(sameGoods(held, held)).toBe(true);
+    expect(sameGoods(held, asked([{ ...black, of: { size: 'XL', colour: 'black' } }, white]))).toBe(
+      false,
+    );
+    expect(
+      sameGoods(
+        held,
+        asked([
+          { ...black, quantity: 10 },
+          { ...white, quantity: 20 },
+        ]),
+      ),
+    ).toBe(false);
+    // sizes said where none were, or taken off, are other goods
+    expect(sameGoods(held, [{ productId: 'P1', quantity: 30 }])).toBe(false);
+  });
+
   it('repeat-press: a confirm with no driver stands where the order is confirmed with no delivery', () => {
     expect(confirmedAlone({ state: 'confirmed', request: null })).toBe(true);
     expect(confirmedAlone({ state: 'draft', request: null })).toBe(false);
@@ -2026,5 +2074,43 @@ describe('a delivery’s memo for its driver', () => {
     for (const other of [null, undefined, 'x', DEMO_DELIVERIES[0]]) {
       expect(withoutDriverNote(other)).toBe(other);
     }
+  });
+});
+
+describe('the last day said to the customer', () => {
+  const request = {
+    id: 'r',
+    number: 'GH-1',
+    driver: { id: 'd', code: 'NV-1', name: 'Tùng' },
+    day: '2026-10-30',
+  };
+  const dropped = { number: 'GH-0', day: '2026-10-29' };
+  const deliverOn = '2026-10-28';
+
+  it.each([
+    ['a waiting note’s', { request, dropped, deliverOn }, '2026-10-30'],
+    ['with no note, the lost note’s', { request: null, dropped, deliverOn }, '2026-10-29'],
+    [
+      'for a note lost before its day was kept, the planned',
+      { request: null, dropped: { number: 'GH-0' }, deliverOn },
+      '2026-10-28',
+    ],
+    ['with neither note, the planned', { request: null, deliverOn }, '2026-10-28'],
+    ['with a lost note and nothing planned, the note’s', { request: null, dropped }, '2026-10-29'],
+    ['with nothing said, none', { request: null }, undefined],
+  ] as const)('is %s day', (_name, order, day) => {
+    expect(owedDayOf(order)).toBe(day);
+  });
+
+  it('is kept on an order where its lost note says it, and an older order without it still reads', () => {
+    const older = {
+      ...DEMO_ORDERS[0],
+      state: 'confirmed',
+      request: null,
+      dropped: { number: 'GH-00001' },
+    };
+    expect(orderSchema.parse(older).dropped).toEqual({ number: 'GH-00001' });
+    const kept = { ...older, dropped: { number: 'GH-00001', day: '2026-10-29' } };
+    expect(orderSchema.parse(kept).dropped?.day).toBe('2026-10-29');
   });
 });

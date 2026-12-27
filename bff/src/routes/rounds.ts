@@ -1,7 +1,9 @@
 import {
   addDays,
+  changeDayDriverRequestSchema,
   type DeliveryRequest,
   handedRound,
+  madeOn,
   mayArrange,
   orderRoundRequestSchema,
   roundRoutes,
@@ -9,15 +11,18 @@ import {
   type RoundWrite,
   serverDay,
   withRoundDay,
+  WRITES_PER_CALL,
 } from '@credo/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { entryOf, guarded, right, whoOf } from '../guard';
+import type { Change } from '../audit';
+import { entryOf, guarded, right, step, whoOf } from '../guard';
 import { forbidden, HttpError, parse } from '../errors';
 import { actorOf } from '../records/actor';
-import { deliveriesFor, latestMadeDay } from '../records/deliveries';
+import { deliveriesFor, deliveriesOf, latestMadeDay } from '../records/deliveries';
+import { mustChangeDriver, newDriver } from '../records/drivers';
 import { ROUND_LIST } from '../records/rounds';
 import { readSettings } from '../records/settings';
-import { change } from '../records/whole';
+import { change, changeAll, part } from '../records/whole';
 import { registerListCopy } from './copies';
 import { dayOf, type Deps } from './request';
 
@@ -25,7 +30,8 @@ const badRequest = (details: string) => new HttpError(400, 'Bad request', { deta
 const moved = () => new HttpError(409, 'Conflict');
 
 /** The drivers' stored orders: their copy, the same for everybody of the company, and one driver's day put in an order,
- * which writes the one list once. */
+ * which writes the one list once. A driver's whole day given to another stands beside it: it writes the notes and no
+ * stored order. */
 export function registerRoundRoutes(
   app: FastifyInstance,
   { now, dateNow }: Pick<Deps, 'now'> & { dateNow: () => number },
@@ -95,6 +101,58 @@ export function registerRoundRoutes(
       return await write(request, found, body.driver, (mine, held) =>
         handedRound(mine, found.shop, held, body.stops, body.seen),
       );
+    },
+  );
+
+  /** The notes the page named, each that still waits for that driver and day, given to another driver: the lists of
+   * their made-days in writes of `WRITES_PER_CALL`, over whatever version they stand at, one entry a note. What
+   * another act settled or moved meanwhile stays as that act left it and is left out of the answer. A named one
+   * the new driver has already (this press again) is answered with them and not written. */
+  app.post(
+    roundRoutes.driver(':day'),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'delivery.driver', target: ':day' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(changeDayDriverRequestSchema, request.body);
+      const day = dayOf(request);
+      await mustChangeDriver(request);
+      const driver = await newDriver(request.storage, body.to, day);
+      const named = new Set(body.notes);
+      const madeDays = [...new Set(body.notes.map((id) => madeOn(id)!))];
+      const moved: string[] = [];
+      const changes: Change[] = [];
+      for (let from = 0; from < madeDays.length; from += WRITES_PER_CALL) {
+        const done = await changeAll(
+          request,
+          madeDays.slice(from, from + WRITES_PER_CALL).map((madeDay) =>
+            part(deliveriesOf(madeDay), (list) => {
+              const put: DeliveryRequest[] = [];
+              const theirs: string[] = [];
+              const made: Change[] = [];
+              for (const { record } of list.records) {
+                if (!named.has(record.id) || record.state !== 'waiting' || record.day !== day) {
+                  continue;
+                }
+                if (record.driver.id === driver.id) theirs.push(record.id);
+                else if (record.driver.id === body.driver) {
+                  const after = { ...record, driver };
+                  put.push(after);
+                  made.push({ id: record.id, before: record, after });
+                }
+              }
+              return { put, answer: { theirs, made } };
+            }),
+          ),
+        );
+        for (const { answer } of done) {
+          changes.push(...answer.made);
+          moved.push(...answer.theirs, ...answer.made.map(({ id }) => id));
+        }
+        // said after each write: one that fails leaves the ones before it entered
+        if (changes.length > 0) entry.many(changes);
+      }
+      if (changes.length === 0) request.audit = [];
+      return { moved };
     },
   );
 }

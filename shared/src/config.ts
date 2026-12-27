@@ -39,6 +39,14 @@ export type TenantConfig = {
   shopPlace?: ShopPlace;
   /** Whether a driver on a phone may say the reason of a delivery not made, the box opening full screen (`true`); absent or `false`, the box is as any other. Read through `speaksToType`. */
   speakToType?: boolean;
+  /** Whether the driver of a delivery not delivered can be changed (`true`); absent or `false`, a note keeps the driver it was given to. Read through `changesDriver`. */
+  changeDriver?: boolean;
+  /** Whether an order past its planned delivery day with nobody delivering it is late (`true`); absent or `false`, an order is late as its delivery note's day says alone. Read through `owesLate`. */
+  owedLate?: boolean;
+  /** Whether a change of a confirmed order's products takes it back to the first step after confirming (`true`); absent or `false`, the order keeps its step. Read through `repacksOnCorrect`. */
+  repackOnCorrect?: boolean;
+  /** Whether a customer may have a usual delivery address (`true`). Read through `keepsUsualPlaces`. */
+  usualPlaces?: boolean;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
@@ -67,6 +75,24 @@ export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.r
 /** Whether words may be said in place of typed: on only where the company ticked it. The one reader of `speakToType`. */
 export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) =>
   config.speakToType === true;
+
+/** The mark of a change of driver refused in a company that has not turned it on. */
+export const CHANGE_DRIVER_OFF = 'change-driver-off';
+
+/** Whether a delivery not delivered may go to another driver: on only where the company ticked it. The one reader of `changeDriver`. */
+export const changesDriver = (config: Pick<TenantConfig, 'changeDriver'>) =>
+  config.changeDriver === true;
+
+/** Whether an order past its planned delivery day with no driver is late: on only where the company ticked it. The one reader of `owedLate`. */
+export const owesLate = (config: Pick<TenantConfig, 'owedLate'>) => config.owedLate === true;
+
+/** Whether changing an order's products takes it back to the first step after confirming: on only where the company ticked it. The one reader of `repackOnCorrect`. */
+export const repacksOnCorrect = (config: Pick<TenantConfig, 'repackOnCorrect'>) =>
+  config.repackOnCorrect === true;
+
+/** Whether a customer may have a usual delivery address: on only where the company ticked it. The one reader of `usualPlaces`. */
+export const keepsUsualPlaces = (config: Pick<TenantConfig, 'usualPlaces'>) =>
+  config.usualPlaces === true;
 
 /** The most reasons a company lists, and the longest one, once trimmed. */
 export const MAX_REASONS = 10;
@@ -201,6 +227,10 @@ const configShape = {
   quantityPicks: quantityPicksSchema.optional(),
   shopPlace: shopPlaceSchema.optional(),
   speakToType: z.boolean().optional(),
+  changeDriver: z.boolean().optional(),
+  owedLate: z.boolean().optional(),
+  repackOnCorrect: z.boolean().optional(),
+  usualPlaces: z.boolean().optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -305,6 +335,10 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   quantityPicks: 'orders',
   shopPlace: 'deliveries',
   speakToType: 'deliveries',
+  changeDriver: 'deliveries',
+  owedLate: 'orders',
+  repackOnCorrect: 'orders',
+  usualPlaces: 'orders',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

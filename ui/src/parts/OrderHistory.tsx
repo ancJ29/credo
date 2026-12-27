@@ -44,6 +44,7 @@ const WORD = {
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',
+  'delivery.driver': 'history.by.deliveryDriver',
   'delivery.driverNote': 'history.by.deliveryDriverNote',
   'delivery.first': 'history.by.deliveryFirst',
   'delivery.point': 'history.by.deliveryPoint',
@@ -60,6 +61,7 @@ const AFTER = {
   'delivery.deliver': 'delivered',
   'delivery.cancel': 'cancelled',
   'delivery.status': 'moved',
+  'order.correct': 'corrected',
 } as const;
 
 /** The icon of an act: the order's own, or its delivery's. */
@@ -80,7 +82,10 @@ function useLines(page: PageProps) {
   // On a phone the driver given stays words, as `Named` draws who did it.
   const phone = usePhone();
   /** A line that names the driver given: their name a link where the reader may open them. */
-  const given = (act: OrderAct, key: 'history.order.given' | 'history.order.givenAgain') => (
+  const given = (
+    act: OrderAct,
+    key: 'history.order.given' | 'history.order.givenAgain' | 'history.order.driver',
+  ) => (
     <NamedIn
       quiet
       sentence={t(key, { name: NAME_MARK })}
@@ -117,10 +122,12 @@ function useLines(page: PageProps) {
       const word = known[act.action];
       if (word === undefined) return [];
       // The line of a rule that moved the order is for a status the company gave a word: a status that is only
-      // credo's own state says nothing the press's own line has not said. A key that is neither (a step since
+      // credo's own state says nothing the press's own line has not said (but a correction's, whose line does not
+      // say the order went back). A key that is neither (a step since
       // removed) is said in words. The line of a delivery the order's rule moved is always drawn.
       if (
         act.ruled?.kind === 'order' &&
+        act.action !== 'order.correct' &&
         words.named('order', act.ruled.status) === undefined &&
         isState(act.ruled.status)
       ) {
@@ -158,24 +165,26 @@ function useLines(page: PageProps) {
                       ? 'history.order.givenAgain'
                       : 'history.order.given',
                   )
-                : act.action === 'order.confirm' && act.to === undefined
-                  ? // confirmed with nobody given: the step it reached, in the company's word
-                    t('history.order.movedTo', { word: said('order', 'confirmed') })
-                  : act.day !== undefined && act.action === 'delivery.day'
-                    ? t('history.order.moved', { day: shownDay(act.day, language) })
-                    : act.urgent !== undefined && act.action === 'order.urgent'
-                      ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
-                      : act.outside !== undefined && act.action === 'order.outside'
-                        ? act.outside.how === 'counter'
-                          ? t('history.order.outsideCounter')
-                          : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
-                        : act.action === 'order.outside-done'
-                          ? t('history.order.outsideDone')
-                          : act.action === 'order.delivered'
-                            ? t('history.order.officeDelivered')
-                            : act.mended !== undefined
-                              ? put(act.mended)
-                              : (cancel ?? t(word));
+                : act.to !== undefined && act.action === 'delivery.driver'
+                  ? given(act, 'history.order.driver')
+                  : act.action === 'order.confirm' && act.to === undefined
+                    ? // confirmed with nobody given: the step it reached, in the company's word
+                      t('history.order.movedTo', { word: said('order', 'confirmed') })
+                    : act.day !== undefined && act.action === 'delivery.day'
+                      ? t('history.order.moved', { day: shownDay(act.day, language) })
+                      : act.urgent !== undefined && act.action === 'order.urgent'
+                        ? t(act.urgent ? 'history.order.urgentOn' : 'history.order.urgentOff')
+                        : act.outside !== undefined && act.action === 'order.outside'
+                          ? act.outside.how === 'counter'
+                            ? t('history.order.outsideCounter')
+                            : t('history.order.outsideCarrier', { carrier: act.outside.carrier })
+                          : act.action === 'order.outside-done'
+                            ? t('history.order.outsideDone')
+                            : act.action === 'order.delivered'
+                              ? t('history.order.officeDelivered')
+                              : act.mended !== undefined
+                                ? put(act.mended)
+                                : (cancel ?? t(word));
       // a payment's line says how it was taken, and that a day's close recorded it
       const paid =
         act.action === 'order.payment'

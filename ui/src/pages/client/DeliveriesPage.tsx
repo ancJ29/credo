@@ -61,6 +61,8 @@ import {
 import { useNoteFields } from '../../parts/NoteOwn';
 import { useStops } from '../../stops';
 import { LeadingLine, RoundLine } from '../../parts/RoundLine';
+import { useDriverDayChange, useMayChangeDriver, waitingOf } from '../../parts/DriverChange';
+import { usePresses } from '../../presses';
 import { IconArrowsSort } from '@tabler/icons-react';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
@@ -292,6 +294,14 @@ export function DeliveriesPage(page: PageProps) {
     control
   );
 
+  const presses = usePresses(page);
+  const mayChangeDriver = useMayChangeDriver(page, presses);
+  const driverChange = useDriverDayChange(page, presses.page, {
+    day,
+    notes: rows,
+    sorts: sorts === true,
+  });
+
   /** A day's heading on a phone: its date, and how many notes it shows once every day is read; no count of none. */
   const headingOf = (one: string, count: number) =>
     made.whole && count > 0 ? `${shownDay(one, language)} · ${count}` : shownDay(one, language);
@@ -360,6 +370,12 @@ export function DeliveriesPage(page: PageProps) {
           return (
             <NotesCard
               key={driver.id}
+              // no count would be true until every day is read
+              acts={
+                mayChangeDriver && made.whole && waitingOf(rows, driver.id).length > 0
+                  ? [{ label: t('driverChange.day'), onClick: () => driverChange.ask(driver) }]
+                  : []
+              }
               user={page.user}
               driver={driver}
               slot={slotOfDriver(driver.id)}
@@ -436,6 +452,7 @@ export function DeliveriesPage(page: PageProps) {
         }}
       >
         <MadeDays {...made.line} />
+        {!inRange && driverChange.says}
         {phone && !inRange ? (
           // A phone has no day box in sight, so one day is headed as each day of a range is, over its notes or the words said in their place.
           <Stack gap="xs">
@@ -449,6 +466,7 @@ export function DeliveriesPage(page: PageProps) {
         )}
       </Loaded>
       {quick.sheet}
+      {mayChangeDriver && driverChange.window}
     </Stack>
   );
 }

@@ -11,6 +11,7 @@ import {
   type SavedDelivery,
   toCollectOf,
   type DeliveryRequest,
+  picksShown,
 } from '@credo/shared';
 import { Group, Stack } from '@mantine/core';
 import {
@@ -23,7 +24,7 @@ import {
   IconList,
   IconRefresh,
 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -42,7 +43,7 @@ import { CustomerCard, deliveredWords, NoteHead, StatusBox } from '../../parts/D
 import { myDeliveriesBack } from './MyDeliveriesPage';
 import { numberOf, useCollectWords } from '../../number';
 import { type PageProps, useLoad } from '../../page';
-import { useDelivery } from '../../sees';
+import { carries, useDelivery } from '../../sees';
 import { useSave } from '../../useSave';
 import { flowIconNode, ICON_SIZES, TYPE, WIDTHS } from '../../design-system/tokens';
 import { ActionButton } from '../../components/atoms/ActionButton';
@@ -83,8 +84,48 @@ export function MyDeliveryPage(page: PageProps) {
     <NotThere back={{ href: myDeliveriesBack(page.lists), children: t('myDeliveries.back') }}>
       {t('orders.requestNotThere')}
     </NotThere>
+  ) : page.changesDriver ? (
+    <OwnOrOther page={page} id={id} />
   ) : (
     <MyDeliveryOf page={page} id={id} />
+  );
+}
+
+/** Where the company changes drivers, the day's copy says whether the note is another driver's now: then the page says
+ * so, with the photos still on this device, and holds no press but the way back. */
+function OwnOrOther({ page, id }: { page: PageProps; id: string }) {
+  const { doc } = useDelivery(page, { id });
+  return doc && !carries(page.user, doc.record) ? (
+    <OtherDriver page={page} id={id} />
+  ) : (
+    <MyDeliveryOf page={page} id={id} />
+  );
+}
+
+function OtherDriver({ page, id }: { page: PageProps; id: string }) {
+  const { t } = useTranslation();
+  const [held, setHeld] = useState(0);
+  const store = page.held;
+  useEffect(() => {
+    let gone = false;
+    void store?.read(id).then((stored) => {
+      if (!gone) setHeld(stored.length);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [store, id]);
+  return (
+    <Stack gap="md">
+      <NotThere back={{ href: myDeliveriesBack(page.lists), children: t('myDeliveries.back') }}>
+        {t('driverChange.otherDriver')}
+      </NotThere>
+      {held > 0 && (
+        <FormMessage kind="info" standing>
+          {t(held === 1 ? 'driverChange.photosOne' : 'driverChange.photos', { count: held })}
+        </FormMessage>
+      )}
+    </Stack>
   );
 }
 
@@ -102,9 +143,19 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   /** The day the delivery was for when the page first showed it: a waiting delivery that is for another day now was
    * moved by the office, whether this phone met the move by its own minute's ask or a press was refused for it. */
   const [shownFor, setShownFor] = useState<string | null>(null);
-  const { busy, detail, outcome, run } = useSave<never>(page);
+  // Where drivers change, a press refused may be a note no longer theirs: the day's copy is read at once.
+  const acting = page.changesDriver
+    ? {
+        ...page,
+        onForbidden: () => {
+          page.onForbidden?.();
+          void copy.check();
+        },
+      }
+    : page;
+  const { busy, detail, outcome, run } = useSave<never>(acting);
   // "Không giao được": its own save, so the photo's message is not shared with it
-  const failing = useSave<DeliveryDoc>(page);
+  const failing = useSave<DeliveryDoc>(acting);
   /** Whether "Không giao được" is open with its reasons, and the one chosen or typed. */
   const [failOpen, setFailOpen] = useState(false);
   const why = useReason(deliveryReasons(t, page.failReasons), true, page.speaks);
@@ -231,7 +282,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const theirs = (current: DeliveryDoc) =>
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   const stepBack = useBackAct(
-    page,
+    acting,
     'request',
     doc,
     (status) => api.moveDeliveryStatus(id, { version: doc!.v, status }),
@@ -240,7 +291,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   );
   // the step the driver takes before the report, where the company's line has one and this reader may press it
   const start = useNextAct(
-    page,
+    acting,
     'request',
     doc,
     (status) => api.moveDeliveryStatus(id, { version: doc!.v, status }),
@@ -437,6 +488,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     name: line.name,
                     line: codes('products', { id: line.productId, code: line.code }),
                     figure: `${numberOf(line.quantity, language)} ${line.unit}`,
+                    picks: line.picks && picksShown(line.picks, language),
                   }))}
                 />
                 {startAtFoot ? (
@@ -455,7 +507,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                 ) : (
                   <DeliveryMoves
                     key={`moves:${doc!.v}`}
-                    page={page}
+                    page={acting}
                     doc={doc!}
                     busy={stepBack.busy || busy}
                     held={start.held}

@@ -12,6 +12,7 @@ import {
   type OrderHistoryReply,
   orderDayOf,
   phoneShown,
+  picksShown,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import { Group, Stack, Text } from '@mantine/core';
@@ -359,6 +360,7 @@ export function NoteInfo({
   day,
   onMoveDay,
   driver,
+  onChangeDriver,
   customer,
   driverNote,
   own,
@@ -370,6 +372,8 @@ export function NoteInfo({
   onMoveDay?: (() => void) | undefined;
   /** The driver's name, a link where `to` says the reader may open them. */
   driver: { name: string; to?: string | undefined };
+  /** The change of the driver, a pencil beside them: given to whom may change it. */
+  onChangeDriver?: (() => void) | undefined;
   /** The customer's card, with what the page puts under it. */
   customer: ReactNode;
   /** The delivery's memo for its driver, as the page draws it (`useDriverNote`'s `field`). */
@@ -393,6 +397,13 @@ export function NoteInfo({
         <DetailField
           label={t('orders.driver')}
           value={<PersonName name={driver.name} to={driver.to} />}
+          act={
+            onChangeDriver && {
+              words: t('driverChange.change'),
+              onPress: onChangeDriver,
+              pencil: true,
+            }
+          }
         />
       </div>
       {customer}
@@ -446,6 +457,7 @@ export function NoteLines({
           })
         : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
     figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
+    picks: line.picks && picksShown(line.picks, i18n.language as Language),
   }));
   const drawn = rows.slice(0, first.shown);
   return (

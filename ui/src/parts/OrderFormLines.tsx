@@ -97,16 +97,17 @@ export function OrderFormLines({
     const names = grid.names.join(', ');
     return {
       ...(line.picks ? {} : { picks: [t('orders.pickNone', { names })] }),
-      open: locked
-        ? undefined
-        : {
-            words: t(line.picks ? 'orders.pickEdit' : 'orders.pick'),
-            label: t(line.picks ? 'orders.pickEditLabel' : 'orders.pickLabel', {
-              names,
-              product: line.name,
-            }),
-            onPress: () => picking.start(line.productId),
-          },
+      open: {
+        words: t(line.picks ? 'orders.pickEdit' : 'orders.pick'),
+        label: t(line.picks ? 'orders.pickEditLabel' : 'orders.pickLabel', {
+          names,
+          product: line.name,
+        }),
+        disabled: locked,
+        // “Chọn” stands beside what it chooses; “Sửa” at the row's end, beside “Xóa”
+        beside: !line.picks,
+        onPress: () => picking.start(line.productId),
+      },
     };
   };
   const rows = [

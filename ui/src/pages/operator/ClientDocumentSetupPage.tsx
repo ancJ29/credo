@@ -18,6 +18,7 @@ import { ClientPage } from '../../parts/ClientPage';
 import { DriversForm } from '../../parts/DeliveryDrivers';
 import { OneSaveBar } from '../../parts/OneSaveBar';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
+import { DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from '../../parts/OrderRulesSettings';
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
@@ -183,6 +184,15 @@ function ClientDocumentSetupForm({
             onSignedOut={onSignedOut}
           />
         )}
+        {kind === 'orders' && (
+          <OrderRulesSettings
+            {...ORDER_RULES}
+            readKey={['client-order-rules', client.code]}
+            read={() => api.getClientSettings(client.code)}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
         {kind === 'deliveries' && maps && (
           <ShopPlaceSettings
             maps={maps}
@@ -195,6 +205,15 @@ function ClientDocumentSetupForm({
         {kind === 'deliveries' && (
           <SpeakSettings
             readKey={['client-speak', client.code]}
+            read={() => api.getClientSettings(client.code)}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <OrderRulesSettings
+            {...DRIVER_RULES}
+            readKey={['client-change-driver', client.code]}
             read={() => api.getClientSettings(client.code)}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}

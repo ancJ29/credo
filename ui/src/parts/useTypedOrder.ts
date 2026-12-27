@@ -21,6 +21,7 @@ import {
   type CopyStart,
   type FormBoxes,
   keptLines,
+  type Lines,
   linesOf,
   noteOf,
   walkInOf,
@@ -270,6 +271,18 @@ export const linesAndNoteAlone = ({ boxes, from }: TypedForm) => {
   );
 };
 
+/** The add row as it comes back: none where its product's line is picked and its grid is closed, since the quantity
+ * box never adds to a picked line. */
+export const restoredAddRow = (
+  addRow: TypedForm['addRow'],
+  lines: Lines,
+  grid: OpenGrid | undefined,
+) =>
+  grid?.productId !== addRow.productId &&
+  lines.some((line) => line.productId === addRow.productId && line.cells)
+    ? undefined
+    : addRow;
+
 /** What a new order's form starts from: what came back from the device, else the copy's original, else the
  * draft's own, else nothing. A customer or a product the lists no longer hold is left out, and said. */
 export function useFormStart({
@@ -324,12 +337,7 @@ export function useFormStart({
             texts: rewritten(found.grid.texts, found.language, i18n.language),
           }
         : undefined;
-    // the quantity box never adds to a picked line: with its grid closed, the product leaves the box that adds
-    const emptied =
-      found !== undefined &&
-      grid?.productId !== found.addRow.productId &&
-      lines.some((line) => line.productId === found.addRow.productId && line.cells);
-    const addRow = emptied ? undefined : found?.addRow;
+    const addRow = found && restoredAddRow(found.addRow, lines, grid);
     const typed = quantityOf(addRow?.quantityText ?? '', found?.language ?? i18n.language);
     return {
       customerId: source ? (listed(customerId) ? customerId : '') : choiceOf(doc?.record.customer),

@@ -29,8 +29,9 @@ import { NothingPicked } from './NothingPicked';
 import { PickingWindow } from './PickingWindow';
 import { usePicking } from './usePicking';
 import { OrderCorrectLines, type Row, rowsOf } from './OrderCorrectLines';
+import { RepackSays } from './RepackSays';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
-import { restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
+import { restoredAddRow, restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
 import { StepSays } from './StepSays';
@@ -155,15 +156,10 @@ export function OrderCorrect({
       setNote(back ? back.boxes.note : (doc.record.note ?? ''));
       const grid = back ? edit.kept?.grid : undefined;
       picking.set(grid && { ...grid, texts: rewritten(grid.texts, edit.kept!.language, language) });
-      // the quantity box never adds to a picked line: with its grid closed, the product leaves the box that adds
-      const added = back ? edit.kept!.addRow : undefined;
-      const emptied =
-        added !== undefined &&
-        grid?.productId !== added.productId &&
-        lines.some((line) => line.productId === added.productId && line.cells);
-      setProductId((!emptied && added?.productId) || '');
-      setProductText((!emptied && added?.productText) || '');
-      setQuantityText((!emptied && added?.quantityText) || '');
+      const added = back ? restoredAddRow(edit.kept!.addRow, lines, grid) : undefined;
+      setProductId(added?.productId ?? '');
+      setProductText(added?.productText ?? '');
+      setQuantityText(added?.quantityText ?? '');
       save.clear();
       inHandRows.clear();
       // a correction holds the lines and the note alone
@@ -368,6 +364,10 @@ export function OrderCorrect({
           value={note}
           onChange={(event) => setNote(event.currentTarget.value)}
         />
+        {/* nothing while a grid is open, whose figures are not the lines' yet */}
+        {!locked && !bad && !badProduct && !badQuantity && !picking.open && (
+          <RepackSays page={page} doc={doc} sent={sent} />
+        )}
         <ActionRow>
           <ActionButton
             meaning="main"

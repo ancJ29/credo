@@ -585,9 +585,13 @@ export const orderSchema = z
     copiedFrom: z
       .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
       .optional(),
-    /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
+    /** The delivery of a confirmed order that was cancelled, why, and the day it was for (none for one lost before the day was kept): cleared when the order is given again. */
     dropped: z
-      .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
+      .strictObject({
+        number: documentNumberSchema,
+        reason: cancelReasonSchema.optional(),
+        day: daySchema.optional(),
+      })
       .optional(),
     /** That the order was corrected while no delivery was live, until its next person has read it. Written by the corrections alone. */
     corrected: correctedSchema.optional(),
@@ -878,11 +882,12 @@ export function withoutRest(order: Order, reason?: string): Order {
  * request only while it waits or is delivered, and fulfilled once it is delivered, whether or not the
  * write that fulfils the order was made. An act writes an order and its request one after the other, so
  * this is how an order left between the two reads: the one function for the screen, the fake and the
- * server's own decisions. The link's `day` is a memo, laid over by the request's own while it is read. */
+ * server's own decisions. The link's `day` and `driver` are memos, laid over by the request's own while it is read. */
 export function asShown(order: Order, live: DeliveryRequest | undefined): Order {
   if (!order.request) return order;
-  // The link's day is a memo of the request's own, which a move changes in place: the request's day is shown.
-  const request = live ? { ...order.request, day: live.day } : order.request;
+  // The link's day and driver are memos of the request's own, which a move and a change of driver change in
+  // place: the request's are shown.
+  const request = live ? { ...order.request, day: live.day, driver: live.driver } : order.request;
   if (live?.state === 'waiting') return { ...order, request };
   if (live?.state === 'delivered') {
     if (order.state !== 'confirmed') return order;
@@ -892,6 +897,15 @@ export function asShown(order: Order, live: DeliveryRequest | undefined): Order 
   }
   return { ...order, request: null };
 }
+
+/** The last day said to the customer: its waiting note's; with no note, that of the note it last lost; else the planned
+ * one; none where no day was ever said. */
+export const owedDayOf = ({
+  request,
+  dropped,
+  deliverOn,
+}: Pick<Order, 'request' | 'dropped' | 'deliverOn'>): string | undefined =>
+  request?.day ?? dropped?.day ?? deliverOn;
 
 /** An order as its day's list keeps it. */
 export const orderDocSchema = recordDocOf(storedRecordOf(ORDER_KIND, orderSchema));
@@ -986,6 +1000,36 @@ export function correctionStands(
     ) &&
     (asked.note === undefined || asked.note === (order.note ?? ''))
   );
+}
+
+/** A line as its goods are compared: its cells are those it was asked with, or those its picks hold. */
+type Goods = {
+  productId: string;
+  quantity: number;
+  cells?: readonly PickCell[] | undefined;
+  picks?: { cells: readonly PickCell[] } | undefined;
+};
+
+/** Whether two sets of lines are the same goods: the same products in the same quantities, made up of the same cells,
+ * whatever the order of the lines, of the cells and of their keys. */
+export function sameGoods(one: readonly Goods[], other: readonly Goods[]): boolean {
+  const goods = (lines: readonly Goods[]) =>
+    JSON.stringify(
+      lines
+        .map(({ productId, quantity, cells, picks }) =>
+          JSON.stringify([
+            productId,
+            quantity,
+            (cells ?? picks?.cells ?? [])
+              .map(({ of, quantity: figure }) =>
+                JSON.stringify([Object.entries(of).sort(), figure]),
+              )
+              .sort(),
+          ]),
+        )
+        .sort(),
+    );
+  return goods(one) === goods(other);
 }
 
 /** Whether an order stands as a confirm with no driver leaves it: confirmed, with no delivery. */
@@ -1405,6 +1449,10 @@ export type MoveStatusRequest = z.infer<typeof moveStatusRequestSchema>;
 export const moveDeliveryRequestSchema = z.strictObject({ version: tagSchema, day: daySchema });
 export type MoveDeliveryRequest = z.infer<typeof moveDeliveryRequestSchema>;
 
+/** A waiting delivery given to another driver, over the version read: the one write of the delivery alone. */
+export const changeDriverRequestSchema = z.strictObject({ version: tagSchema, driverId: idSchema });
+export type ChangeDriverRequest = z.infer<typeof changeDriverRequestSchema>;
+
 /** A waiting delivery's memo for its driver changed, over the version read; `''` takes it off. */
 export const driverNoteRequestSchema = z.strictObject({
   version: tagSchema,
@@ -1415,6 +1463,9 @@ export type DriverNoteRequest = z.infer<typeof driverNoteRequestSchema>;
 /** The point of a waiting delivery's address pinned, over the version read. */
 export const pointRequestSchema = z.strictObject({ version: tagSchema, point: pointSchema });
 export type PointRequest = z.infer<typeof pointRequestSchema>;
+
+/** What a save or a correction says when a line's cells are by a field neither picked on orders nor held by the line. */
+export const PICKS_REFUSED = 'cells by fields picked on orders';
 
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =

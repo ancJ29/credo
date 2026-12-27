@@ -75,6 +75,8 @@ import {
   correctedLines,
   correctOrderRequestSchema,
   correctionStands,
+  PICKS_REFUSED,
+  type OrderLine,
   confirmedAlone,
   type CorrectOrderRequest,
   seenRequestSchema,
@@ -198,6 +200,8 @@ import {
   goneProduct,
   unpricedProduct,
   pricesOn,
+  repacksOnCorrect,
+  repackTo,
   totalOf,
   PARTS_MAX,
   partOf,
@@ -272,6 +276,13 @@ import {
   waitAfter,
   type StaffUnit,
   DAY_CLOSED,
+  CHANGE_DRIVER_OFF,
+  changesDriver,
+  changeDayDriverRequestSchema,
+  type ChangeDayDriverRequest,
+  changeDriverRequestSchema,
+  type ChangeDriverRequest,
+  type ChangeDayDriverReply,
   PHOTOS_FULL,
   isWrongDate,
   madeOn,
@@ -1698,16 +1709,19 @@ export function createFakeApi({
   });
   /** A save's customer and lines as the BFF prices them: a customer or a product the lists lack
    * is a 400. */
-  const priced = (
-    request: SaveOrderRequest,
-    held: readonly { productId: string; code: string }[] = [],
-  ) => {
+  const priced = (request: SaveOrderRequest, held: readonly OrderLine[] = []) => {
     const customer = request.walkIn
       ? walkInCopyOf(request.walkIn)
       : request.customerId === undefined
         ? undefined
         : customers.at(request.customerId)?.record;
-    const lines = priceLines(request.lines, products.records(), pricesOn(config));
+    const lines = priceLines(
+      request.lines,
+      products.records(),
+      pricesOn(config),
+      listFields.products,
+      held,
+    );
     if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
     if (lines.kind === 'unknown')
       throw new ApiError(
@@ -1727,12 +1741,14 @@ export function createFakeApi({
         ),
       );
     }
+    if (lines.kind === 'picks') throw new ApiError(400, false, null, PICKS_REFUSED);
     if (lines.kind !== 'priced') throw new ApiError(400);
     // The total is none, never a 0, where a line holds no price.
     const total = lines.total === undefined ? {} : { total: lines.total };
     if (isWalkIn(customer)) return { customer, lines: lines.lines, ...total };
-    // The customer's other addresses stay in their book: they do not travel in every order and delivery.
-    const { addresses: _book, ...extra } = structuredClone(customer.extra);
+    // The customer's other addresses stay in their book, the usual one's id with them: they do not travel in every order
+    // and delivery.
+    const { addresses: _book, usualPlace: _usual, ...extra } = structuredClone(customer.extra);
     return {
       customer: { ...structuredClone(customer), extra },
       lines: lines.lines,
@@ -2423,6 +2439,18 @@ export function createFakeApi({
     const saved = putIn(list, after);
     enter(action, id, record, after);
     return { kind: 'done', doc: { ...saved, order: null } };
+  };
+  /** A change of a note's driver: the company's setting, then whoever may give, as the BFF asks them. */
+  const mustChangeDriver = () => {
+    if (!changesDriver(config)) throw new ApiError(400, true, null, CHANGE_DRIVER_OFF);
+    mustPress({ press: 'send' });
+  };
+  /** The driver a note of `day` is changed to: one who may be named, whose day is open. */
+  const newDriver = (id: string, day: string) => {
+    const driver = driversNow().find((one) => one.id === id);
+    if (!driver) throw new ApiError(400);
+    if (closedFor(day, id)) throw new ApiError(400, true, null, DAY_CLOSED);
+    return driver;
   };
   /** The mark a correction leaves: the person signed in and the minute the act is entered at. */
   const correctedNow = () => ({
@@ -4456,6 +4484,7 @@ export function createFakeApi({
             request.lines,
             products.records(),
             pricesOn(config),
+            listFields.products,
           );
           if (priced.kind !== 'priced') {
             throw new ApiError(
@@ -4466,7 +4495,9 @@ export function createFakeApi({
                 ? goneProduct(priced.productId)
                 : priced.kind === 'unpriced'
                   ? unpricedProduct(priced.productId)
-                  : null,
+                  : priced.kind === 'picks'
+                    ? PICKS_REFUSED
+                    : null,
             );
           }
           const corrected = correctedNow();
@@ -4477,9 +4508,12 @@ export function createFakeApi({
             { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
             request.note,
           );
+          const to = repacksOnCorrect(config)
+            ? repackTo(flowOf(DEMO_CODE), found.record, lines)
+            : undefined;
           const { docs, moved, passed } = flowing(
             [
-              { kind: 'order', id, touch: next },
+              { kind: 'order', id, touch: next, to },
               ...(live
                 ? [
                     {
@@ -4960,6 +4994,50 @@ export function createFakeApi({
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),
+
+    changeDriver: (id, request: ChangeDriverRequest) =>
+      call<DeliveryResult>(
+        'changeDriver',
+        () => {
+          if (!changeDriverRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustChangeDriver();
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state !== 'waiting') return metIn(list, id);
+          // the driver it has already is answered as it stands, whatever the version
+          if (record.driver.id === request.driverId) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          const driver = newDriver(request.driverId, record.day);
+          if (found.v !== request.version) return metIn(list, id);
+          const after = { ...record, driver };
+          const saved = putIn(list, after);
+          enter('delivery.driver', id, record, after);
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+    changeDayDriver: (day, request: ChangeDayDriverRequest) =>
+      call<ChangeDayDriverReply>('changeDayDriver', () => {
+        const asked = changeDayDriverRequestSchema.safeParse(request);
+        if (!asked.success || !daySchema.safeParse(day).success) throw new ApiError(400);
+        mustChangeDriver();
+        const driver = newDriver(request.to, day);
+        const moved: string[] = [];
+        for (const id of request.notes) {
+          const list = dayAt(madeOn(id)!);
+          const record = list.at(id)?.record;
+          if (record?.state !== 'waiting' || record.day !== day) continue;
+          if (record.driver.id === request.driver) {
+            const after = { ...record, driver };
+            putIn(list, after);
+            enter('delivery.driver', id, record, after);
+          } else if (record.driver.id !== driver.id) continue;
+          moved.push(id);
+        }
+        return { moved };
+      }),
 
     saveDeliveryFields: (id, request: SaveDeliveryFieldsRequest) =>
       call<DeliveryResult>(
