@@ -63,7 +63,8 @@ import { useStops } from '../../stops';
 import { LeadingLine, RoundLine } from '../../parts/RoundLine';
 import { useDriverDayChange, useMayChangeDriver, waitingOf } from '../../parts/DriverChange';
 import { usePresses } from '../../presses';
-import { IconArrowsSort } from '@tabler/icons-react';
+import { IconArrowsSort, IconPrinter } from '@tabler/icons-react';
+import { useSlips } from '../../useSlips';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -302,6 +303,16 @@ export function DeliveriesPage(page: PageProps) {
     sorts: sorts === true,
   });
 
+  const slips = useSlips(page, codes);
+  /** Every note of a driver's day still waiting, in the order driven, whatever narrows the list: what their slips are printed of. */
+  const slipNotes = (id: string) => {
+    const byRank = sortedNotes(
+      notesOf(id).filter((note) => note.state === 'waiting'),
+      page.today(),
+    );
+    return stops ? stops.sort(byRank) : byRank;
+  };
+
   /** A day's heading on a phone: its date, and how many notes it shows once every day is read; no count of none. */
   const headingOf = (one: string, count: number) =>
     made.whole && count > 0 ? `${shownDay(one, language)} · ${count}` : shownDay(one, language);
@@ -367,15 +378,28 @@ export function DeliveriesPage(page: PageProps) {
           // The one rule for a driver's sum: some delivered note holds a total (`driverDay`).
           const driverCollects = seesSum && figures.collects;
           const closed = closedDays.find((one) => one.driver.id === driver.id);
+          const parcels = slips.may && made.whole ? slipNotes(driver.id) : [];
           return (
             <NotesCard
               key={driver.id}
               // no count would be true until every day is read
-              acts={
-                mayChangeDriver && made.whole && waitingOf(rows, driver.id).length > 0
+              acts={[
+                ...(mayChangeDriver && made.whole && waitingOf(rows, driver.id).length > 0
                   ? [{ label: t('driverChange.day'), onClick: () => driverChange.ask(driver) }]
-                  : []
-              }
+                  : []),
+                ...(parcels.length > 0
+                  ? [
+                      {
+                        label: t(parcels.length === 1 ? 'slip.printOne' : 'slip.printMany', {
+                          count: parcels.length,
+                        }),
+                        icon: <IconPrinter size={ICON_SIZES.field} />,
+                        disabled: slips.busy,
+                        onClick: () => slips.print(parcels),
+                      },
+                    ]
+                  : []),
+              ]}
               user={page.user}
               driver={driver}
               slot={slotOfDriver(driver.id)}
@@ -467,6 +491,7 @@ export function DeliveriesPage(page: PageProps) {
       </Loaded>
       {quick.sheet}
       {mayChangeDriver && driverChange.window}
+      {slips.paper}
     </Stack>
   );
 }

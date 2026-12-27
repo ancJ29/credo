@@ -14,6 +14,7 @@ import { DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from './OrderRulesSetti
 import { QuantityPicksSettings } from './QuantityPicksSettings';
 import { ReasonSettings } from './ReasonSettings';
 import { ShopPlaceSettings } from './ShopPlaceSettings';
+import { SlipSettings } from './SlipSettings';
 import { SpeakSettings } from './SpeakSettings';
 import { companyCalls } from './SavedSettings';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
@@ -152,6 +153,14 @@ export const DeliverySettings = (page: PageProps) => (
           onForbidden={page.onForbidden}
         />
       )}
+      <SlipSettings
+        readKey={['slip-doc']}
+        read={() => page.api.getConfig()}
+        save={companyCalls(page.api).save}
+        onSaved={page.readSettings}
+        onSignedOut={page.onSignedOut}
+        onForbidden={page.onForbidden}
+      />
       <SpeakSettings
         readKey={['speak-doc']}
         read={() => page.api.getConfig()}

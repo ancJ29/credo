@@ -48,7 +48,7 @@ import {
 } from './staff';
 import { type ConfigDoc, type PictureView, pictureAddress, pictureOfAddress } from './wire';
 
-/** The settings a file brings, laid over the company's own: a file that names no choice about prices, about stock, about reconciling, no reasons for a delivery not made or a cancelled order, no ready numbers of a quantity, no shop's place, no choice about speaking in place of typing, or no mark letters (one written before the
+/** The settings a file brings, laid over the company's own: a file that names no choice about prices, about stock, about reconciling, no reasons for a delivery not made or a cancelled order, no ready numbers of a quantity, no shop's place, no paper slip, no choice about speaking in place of typing, or no mark letters (one written before the
  * choice, or by a company that had made none) leaves the company's as it is. */
 export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): TenantConfig => {
   const kept: Partial<TenantConfig> = {
@@ -83,6 +83,9 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
       : {}),
     ...(file.usualPlaces === undefined && held.usualPlaces !== undefined
       ? { usualPlaces: held.usualPlaces }
+      : {}),
+    ...(file.deliverySlip === undefined && held.deliverySlip !== undefined
+      ? { deliverySlip: held.deliverySlip }
       : {}),
     ...(file.markLetters === undefined && held.markLetters !== undefined
       ? { markLetters: held.markLetters }

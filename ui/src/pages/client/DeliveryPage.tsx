@@ -9,7 +9,7 @@ import {
   madeOn,
 } from '@credo/shared';
 import { Box, Stack } from '@mantine/core';
-import { IconCopy, IconPhone } from '@tabler/icons-react';
+import { IconCopy, IconPhone, IconPrinter } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -60,6 +60,7 @@ import { useCodesNow } from '../../codeNow';
 import { useMatches } from '../../useMatches';
 import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
+import { useSlips } from '../../useSlips';
 import classes from './DeliveryPage.module.css';
 import { toCollectShown } from '../../number';
 
@@ -119,6 +120,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   });
   const codes = useCodesNow(page, ['products']);
   const words = useStatusWords(page);
+  const slips = useSlips(page, codes);
   const cancelAct = usePressActs(page)('request', 'cancel');
   const cancelColour = usePressColours(page)('request', 'cancel');
   // The way to the order is a link only for whoever may open orders; others read its number as words.
@@ -165,6 +167,16 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   function layout(note: DeliveryDoc, one: DeliveryRequest) {
     const back = deliveriesBack(page.lists, one.day);
     const menu: MenuAct[] = [
+      ...(slips.may && one.state !== 'cancelled'
+        ? [
+            {
+              label: t('slip.print'),
+              icon: <IconPrinter size={ICON_SIZES.field} />,
+              disabled: slips.busy,
+              onClick: () => slips.print([one]),
+            },
+          ]
+        : []),
       ...(driverCall === undefined
         ? []
         : [
@@ -391,6 +403,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {driverNote.window}
           {notePin.window}
           {ownWindow.window}
+          {slips.paper}
         </PageShell>
       )}
     </Loaded>

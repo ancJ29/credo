@@ -551,6 +551,10 @@ export const FRAME_VALUES = {
   'fw-600': '600',
   'fw-700': '700',
   'fw-800': '800',
+  /** The paper slip's three text sizes: in points, so that the paper does not follow the screen's "Cỡ chữ". */
+  'paper-text': '10.5pt',
+  'paper-name': '13pt',
+  'paper-title': '15pt',
   /** The day's close (the delivery notes memo, section 5): its inks, lines and grounds, and the back press of a full-screen dialog's bar. */
   'day-line': GREYS.line,
   'day-ink': GREYS.ink,
