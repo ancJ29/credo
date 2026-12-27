@@ -12,3 +12,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* On a narrow line the quantity’s box gives the room, never a press. */
+.box button {
+  flex-shrink: 0;
+}
