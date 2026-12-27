@@ -1,0 +1,29 @@
+info:
+  name: Mark a delivery to be delivered first
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/first"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "first": true }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Puts a waiting delivery first in its driver's round of the day; `false` takes the mark off. For whoever may edit orders, and for the delivery's own driver. Send "A made-day's copy" first: it keeps the delivery and its version. A delivery that no longer waits, or a version that moved, is a 409 holding it as it is now.
