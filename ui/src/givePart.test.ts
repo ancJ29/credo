@@ -92,18 +92,25 @@ describe('the give of a picked line', () => {
     line('b', 2.5),
   ];
 
-  it('is whole or none of it: a box under or over its rest is bad and says so', () => {
-    for (const typed of ['6', '11']) {
-      const give = giveOf(picked, { a: typed }, 'vi');
-      expect(give.ready).toBe(false);
-      expect(give.boxes.map(({ bad, says }) => [bad, says])).toEqual([
-        [true, 'orders.pickWhole'],
-        [false, undefined],
+  const cell = (size: string, quantity: number) => ({ of: { size }, quantity });
+
+  it('takes all that is left until cells are picked, then those, and none of the line where none is', () => {
+    const untouched = giveOf(picked, {}, 'vi');
+    expect(untouched).toMatchObject({ lines: undefined, ready: true });
+    expect(untouched.boxes[0].picked?.cells).toEqual([cell('M', 10)]);
+    expect(giveOf(picked, {}, 'vi', { a: [cell('M', 4)] }).lines).toEqual([
+      { productId: 'a', quantity: 4, cells: [cell('M', 4)] },
+      { productId: 'b', quantity: 2.5 },
+    ]);
+    expect(giveOf(picked, {}, 'vi', { a: [] }).lines).toEqual([{ productId: 'b', quantity: 2.5 }]);
+    expect(giveOf(picked, { b: '0' }, 'vi', { a: [] }).ready).toBe(false);
+  });
+
+  it('takes all that is left where the cells picked pass it now', () => {
+    for (const chosen of [[cell('M', 11)], [cell('L', 1)]]) {
+      expect(giveOf(picked, {}, 'vi', { a: chosen }).boxes[0].picked?.cells).toEqual([
+        cell('M', 10),
       ]);
     }
-    expect(giveOf(picked, {}, 'vi')).toMatchObject({ lines: undefined, ready: true });
-    expect(giveOf(picked, { a: '0' }, 'vi').lines).toEqual([{ productId: 'b', quantity: 2.5 }]);
-    // a text that is no quantity says what any box says
-    expect(giveOf(picked, { a: 'x' }, 'vi').boxes[0]).not.toHaveProperty('says');
   });
 });

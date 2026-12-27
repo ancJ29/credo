@@ -32,6 +32,7 @@ export function PickGrid({
   onTexts,
   picks,
   locked = false,
+  most,
   onDone,
   onCancel,
 }: {
@@ -48,6 +49,8 @@ export function PickGrid({
   picks: readonly number[] | undefined;
   /** The order can no longer be changed: the main waits. */
   locked?: boolean;
+  /** What is left in each box, by its id: a give's grid, where more is wrong and nothing at all is allowed. */
+  most?: Record<string, number> | undefined;
   onDone: (read: ReturnType<typeof readGrid>) => void;
   onCancel: () => void;
 }) {
@@ -57,7 +60,7 @@ export function PickGrid({
   /** The box last touched in each block. */
   const [hand, setHand] = useState<Record<string, string>>({});
   const inHand = useShownInHand();
-  const read = readGrid(grid, texts, language);
+  const read = readGrid(grid, texts, language, most);
   const letters = Math.min(
     LETTERS_MAX,
     Math.max(...grid.blocks.flatMap((block) => block.boxes.map((box) => box.name.length))),
@@ -101,6 +104,8 @@ export function PickGrid({
           texts={texts}
           onTexts={onTexts}
           bad={read.bad}
+          over={read.over}
+          most={most}
           picks={picks}
           hand={hand[block.id]}
           shown={inHand.shown.includes(block.id)}
@@ -123,6 +128,8 @@ function Block({
   texts,
   onTexts,
   bad,
+  over,
+  most,
   picks,
   hand,
   shown,
@@ -134,6 +141,9 @@ function Block({
   texts: Record<string, string>;
   onTexts: (texts: Record<string, string>) => void;
   bad: readonly string[];
+  /** The boxes holding more than is left of them. */
+  over: readonly string[];
+  most: Record<string, number> | undefined;
   picks: readonly number[] | undefined;
   hand: string | undefined;
   shown: boolean;
@@ -144,6 +154,10 @@ function Block({
   const head = useId();
   const says = useId();
   const wrong = block.boxes.some((box) => bad.includes(box.id));
+  // the box over what is left that is in hand, else the first such
+  const passed =
+    block.boxes.find((box) => box.id === hand && over.includes(box.id)) ??
+    block.boxes.find((box) => over.includes(box.id));
   const sum = block.boxes.reduce((total, box) => {
     const typed = quantityOf(texts[box.id] ?? '', i18n.language);
     return typed.kind === 'quantity' ? addQuantities(total, typed.value) : total;
@@ -192,8 +206,8 @@ function Block({
             enterKeyHint="next"
             data-hand={held?.id === box.id || undefined}
             value={texts[box.id] ?? ''}
-            error={bad.includes(box.id)}
-            aria-errormessage={bad.includes(box.id) ? says : undefined}
+            error={bad.includes(box.id) || over.includes(box.id)}
+            aria-errormessage={bad.includes(box.id) || over.includes(box.id) ? says : undefined}
             onChange={(event) => onTexts({ ...texts, [box.id]: event.currentTarget.value })}
             onFocus={(event) => onHand(box.id, event.currentTarget)}
             onKeyDown={onKey}
@@ -202,6 +216,10 @@ function Block({
       </div>
       {wrong ? (
         <Input.Error id={says}>{t('orders.quantityBad')}</Input.Error>
+      ) : passed ? (
+        <Input.Error id={says}>
+          {t('orders.pickOnly', { n: numberOf(most![passed.id] ?? 0, i18n.language) })}
+        </Input.Error>
       ) : (
         held &&
         picks &&

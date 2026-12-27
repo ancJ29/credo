@@ -1,6 +1,6 @@
 import type { CustomField, Picks } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
-import { pickGrid, readGrid, rewritten, textsOf } from './pickGrid';
+import { figuresOf, pickGrid, readGrid, rewritten, textsOf } from './pickGrid';
 
 const option = (value: string, vi: string) => ({ value, label: { vi, en: `${vi}!` } });
 const SIZE: CustomField = {
@@ -150,5 +150,35 @@ describe('the grid of a line', () => {
       b: 'x',
       c: '',
     });
+  });
+});
+
+describe('the grid of a give', () => {
+  const picks: Picks = {
+    fields: [
+      { key: 'f1', label: { vi: 'Size', en: 'Size' } },
+      { key: 'f2', label: { vi: 'Màu', en: 'Colour' } },
+    ],
+    cells: [
+      { of: { f1: 'm', f2: 'Đen' }, quantity: 4 },
+      { of: { f1: 'l', f2: 'Đen' }, quantity: 6 },
+    ],
+  };
+  const grid = pickGrid({}, FIELDS, 'vi', picks, picks.cells, true)!;
+  const most = figuresOf(grid, picks.cells);
+  const [medium, large] = grid.blocks[0].boxes.map((box) => box.id);
+
+  it('asks every field, a colour with one value too, and nothing the line does not hold', () => {
+    expect(names(grid)).toEqual([['Đen', ['m', 'l']]]);
+  });
+
+  it('refuses more than is left in a box, and takes every box empty', () => {
+    expect(readGrid(grid, { [medium]: '5', [large]: '6' }, 'vi', most)).toMatchObject({
+      over: [medium],
+      ready: false,
+    });
+    expect(readGrid(grid, { [medium]: '4' }, 'vi', most)).toMatchObject({ over: [], ready: true });
+    expect(readGrid(grid, {}, 'vi', most)).toMatchObject({ cells: [], ready: true });
+    expect(readGrid(grid, {}, 'vi').ready).toBe(false);
   });
 });

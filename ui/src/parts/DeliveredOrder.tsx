@@ -1,4 +1,4 @@
-import { type DeliveredPart, isWalkIn, type Language, type Order } from '@credo/shared';
+import { type DeliveredPart, isWalkIn, type Language, type Order, picksShown } from '@credo/shared';
 import { numberOf } from '../number';
 import { Stack, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
@@ -154,7 +154,10 @@ export function DeliveredParts({
     <Stack gap="sm">
       {parts.map((part) => {
         const goods = part.lines
-          .map((line) => `${line.name} ${numberOf(line.quantity, language)} ${line.unit}`)
+          .map((line) => {
+            const said = `${line.name} ${numberOf(line.quantity, language)} ${line.unit}`;
+            return line.picks ? `${said} (${picksShown(line.picks, language).join(' · ')})` : said;
+          })
           .join(', ');
         const day = shownDay(part.day, language);
         if (!mayOpen) return <Text key={part.id}>{`${part.number} · ${day} · ${goods}`}</Text>;

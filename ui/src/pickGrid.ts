@@ -36,7 +36,8 @@ const idOf = (of: Record<string, string>, keys: readonly string[]) =>
 /**
  * The grid of a product's line, from the product's own values (`extra`), the products' own fields, the picks the saved
  * line holds (`held`) and the cells the form holds: the values the product has and the ones the line holds that it
- * lost. None where nothing is to choose. Its fields are the ones ticked now and the ones the line holds.
+ * lost. None where nothing is to choose. Its fields are the ones ticked now and the ones the line holds. With `every`
+ * each field that has a value is asked (a give, where a colour with one value left is still shown).
  */
 export function pickGrid(
   extra: Record<string, unknown>,
@@ -44,6 +45,7 @@ export function pickGrid(
   language: Language,
   held?: Picks,
   cells: readonly PickCell[] = [],
+  every = false,
 ): Grid | null {
   const heldKeys = held?.fields.map((field) => field.key) ?? [];
   const ticked = fields.filter((field) => field.pickedOnOrder).map((field) => field.key);
@@ -82,7 +84,7 @@ export function pickGrid(
     return { key, label, values, name };
   });
   const present = found.filter((one) => one.values.length > 0);
-  let asked = present.filter((one) => one.values.length > 1);
+  let asked = present.filter((one) => every || one.values.length > 1);
   // a line already picked is changed in the grid, though one value alone is left of each field
   if (asked.length === 0)
     asked = present.filter((one) => cells.some((cell) => cell.of[one.key] !== undefined));
@@ -123,18 +125,25 @@ export function pickGrid(
   };
 }
 
+/** The figure of each box for a line's cells, by the box's id. */
+export function figuresOf(grid: Grid, cells: readonly PickCell[]): Record<string, number> {
+  const sums = new Map<string, number>();
+  for (const cell of cells) {
+    const id = idOf(cell.of, grid.keys);
+    sums.set(id, addQuantities(sums.get(id) ?? 0, cell.quantity));
+  }
+  return Object.fromEntries(sums);
+}
+
 /** The boxes' texts for a line's cells, written the way the language writes a number. */
 export function textsOf(
   grid: Grid,
   cells: readonly PickCell[],
   language: string,
 ): Record<string, string> {
-  const sums = new Map<string, number>();
-  for (const cell of cells) {
-    const id = idOf(cell.of, grid.keys);
-    sums.set(id, addQuantities(sums.get(id) ?? 0, cell.quantity));
-  }
-  return Object.fromEntries([...sums].map(([id, sum]) => [id, plainNumberOf(sum, language)]));
+  return Object.fromEntries(
+    Object.entries(figuresOf(grid, cells)).map(([id, sum]) => [id, plainNumberOf(sum, language)]),
+  );
 }
 
 /** Texts typed in one language, written the way another writes them; one that is no quantity stays as typed. */
@@ -148,16 +157,24 @@ export const rewritten = (texts: Record<string, string>, from: string, to: strin
 
 /**
  * What the boxes make: the cells in the grid's order and their sum, the boxes whose text is no quantity, and whether
- * the line may take them (a figure somewhere, no wrong box, no more than a line holds).
+ * the line may take them (a figure somewhere, no wrong box, no more than a line holds). With `most` (a give: what is
+ * left in each box) a box over it is wrong too, and every box may be empty.
  */
-export function readGrid(grid: Grid, texts: Record<string, string>, language: string) {
+export function readGrid(
+  grid: Grid,
+  texts: Record<string, string>,
+  language: string,
+  most?: Record<string, number>,
+) {
   const cells: PickCell[] = [];
   const bad: string[] = [];
+  const over: string[] = [];
   let sum = 0;
   for (const box of grid.blocks.flatMap((block) => block.boxes)) {
     const typed = quantityOf(texts[box.id] ?? '', language);
     if (typed.kind === 'bad') bad.push(box.id);
     if (typed.kind !== 'quantity') continue;
+    if (most && typed.value > (most[box.id] ?? 0)) over.push(box.id);
     cells.push({ of: { ...grid.fixed, ...box.of }, quantity: typed.value });
     sum = addQuantities(sum, typed.value);
   }
@@ -167,8 +184,14 @@ export function readGrid(grid: Grid, texts: Record<string, string>, language: st
     cells,
     sum,
     bad,
+    over,
     tooMany,
     tooMuch,
-    ready: cells.length > 0 && bad.length === 0 && !tooMany && !tooMuch,
+    ready:
+      (cells.length > 0 || most !== undefined) &&
+      bad.length === 0 &&
+      over.length === 0 &&
+      !tooMany &&
+      !tooMuch,
   };
 }

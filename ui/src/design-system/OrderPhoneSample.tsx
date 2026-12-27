@@ -169,6 +169,7 @@ export function OrderSample({ confirming, draft }: { confirming?: boolean; draft
                   boxes: [
                     {
                       productId: lines[0].productId,
+                      code: lines[0].code,
                       name: lines[0].name,
                       unit: lines[0].unit,
                       rest: lines[0].quantity,

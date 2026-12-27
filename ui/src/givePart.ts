@@ -1,4 +1,14 @@
-import { addQuantities, type Order, type OrderLine, restOf, thousandthsOf } from '@credo/shared';
+import {
+  addQuantities,
+  type AskedLine,
+  cellsWithin,
+  type Order,
+  type OrderLine,
+  type PickCell,
+  type Picks,
+  restOf,
+  thousandthsOf,
+} from '@credo/shared';
 import { plainNumberOf, quantityOf } from './number';
 
 /** One line's box in the give: what the box holds as typed, and whether it is no quantity of this line. */
@@ -9,8 +19,10 @@ type PartBox = {
   rest: number;
   text: string;
   bad: boolean;
-  /** What a bad box says where it is not "no quantity": a picked line's part, which is given whole or not at all. */
-  says?: 'orders.pickWhole';
+  code: string;
+  /** A picked line's: what is left of it (`of`) and the cells this delivery takes, none to leave the product for later.
+   * It has no box of its own: the cells are picked in the grid. */
+  picked?: { of: Picks; cells: PickCell[] };
 };
 
 /** What the give's boxes say: each line's box, the lines to send (none where every box holds its line's whole rest,
@@ -18,37 +30,38 @@ type PartBox = {
  * left at nothing, and something given. */
 export type Give = {
   boxes: PartBox[];
-  lines: { productId: string; quantity: number }[] | undefined;
+  lines: AskedLine[] | undefined;
   ready: boolean;
 };
 
 /** The give of the rest of an order, each line's box holding what a person typed (`typed`, by product) or, untouched,
- * the line's whole rest. A box left empty or at 0 gives none of its line. The one function for the dialog, the card
+ * the line's whole rest. A box left empty or at 0 gives none of its line. A picked line takes the cells picked for it
+ * (`chosen`, by product), or all that is left while none are or they pass it. The one function for the dialog, the card
  * and the tests. */
 export function giveOf(
   rest: readonly OrderLine[],
   typed: Readonly<Record<string, string>>,
   language: string,
+  chosen: Readonly<Record<string, PickCell[]>> = {},
 ): Give {
-  const asked: { productId: string; quantity: number }[] = [];
-  const boxes = rest.map(({ productId, name, unit, quantity: left, picks }) => {
+  const asked: AskedLine[] = [];
+  const boxes = rest.map(({ productId, code, name, unit, quantity: left, picks }) => {
+    if (picks) {
+      const wanted = chosen[productId];
+      const cells = (wanted && cellsWithin(picks.cells, wanted)) ?? picks.cells;
+      const sum = cells.reduce((all, cell) => addQuantities(all, cell.quantity), 0);
+      if (cells.length > 0) asked.push({ productId, quantity: sum, cells });
+      const box = { productId, code, name, unit, rest: left, text: '', bad: false };
+      return { ...box, picked: { of: picks, cells } };
+    }
     const text = typed[productId] ?? plainNumberOf(left, language);
     const none = ['', '0'].includes(text.trim());
     const read = quantityOf(text, language);
     const quantity = read.kind === 'quantity' ? read.value : 0;
-    const over = thousandthsOf(quantity) - thousandthsOf(left);
-    const part = picks !== undefined && read.kind === 'quantity' && over !== 0;
-    const bad = !none && (read.kind !== 'quantity' || over > 0 || part);
+    const bad =
+      !none && (read.kind !== 'quantity' || thousandthsOf(quantity) > thousandthsOf(left));
     if (!bad && !none) asked.push({ productId, quantity });
-    return {
-      productId,
-      name,
-      unit,
-      rest: left,
-      text,
-      bad,
-      ...(bad && part ? { says: 'orders.pickWhole' as const } : {}),
-    };
+    return { productId, code, name, unit, rest: left, text, bad };
   });
   const whole =
     asked.length === rest.length &&

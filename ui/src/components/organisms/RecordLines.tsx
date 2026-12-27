@@ -64,7 +64,7 @@ export function RecordLines({
             <>
               {named}
               {!prices && note && (
-                <Text size="xs" c="var(--credo-warning-text)">
+                <Text size="xs" c="var(--credo-warning-text)" style={lined(note)}>
                   {note}
                 </Text>
               )}
@@ -91,7 +91,7 @@ export function RecordLines({
                     note ? (
                       <>
                         {price}
-                        <Text size="xs" c="var(--credo-warning-text)">
+                        <Text size="xs" c="var(--credo-warning-text)" style={lined(note)}>
                           {note}
                         </Text>
                       </>
@@ -154,7 +154,7 @@ export function RecordLines({
             </Text>
             <Text {...TYPE.caption}>{each}</Text>
             {note && (
-              <Text size="sm" c="var(--credo-warning-text)">
+              <Text size="sm" c="var(--credo-warning-text)" style={lined(note)}>
                 {note}
               </Text>
             )}
@@ -190,6 +190,10 @@ function Act({ act }: { act: LineAct }) {
     </span>
   );
 }
+
+/** A note of more than one line keeps its lines; one of a single line is drawn as ever. */
+const lined = (note: string) =>
+  note.includes('\n') ? ({ whiteSpace: 'pre-line' } as const) : undefined;
 
 /** A line’s act: the words it shows, the name it is pressed by and what a press does. */
 export type LineAct = {

@@ -1,4 +1,4 @@
-import { DEMO_CUSTOMERS, DEMO_ORDERS, DEMO_PRODUCTS } from '@credo/shared/demo';
+import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, DEMO_ORDERS, DEMO_PRODUCTS } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -148,6 +148,71 @@ describe('a size and a colour picked on an order’s line', () => {
     await waitFor(() => expect(drawn.api.correctOrder).toHaveBeenCalledOnce());
     expect(drawn.api.correctOrder.mock.calls[0][1].lines[0].cells).toEqual([
       { of: { size: 'M', colour: 'Đen' }, quantity: 3 },
+    ]);
+  });
+
+  it('a give takes a part by its cells, never more than is left', async () => {
+    const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    const cells = [{ of: { size: 'M', colour: 'Đen' }, quantity: 3 }];
+    /** The order's first line picked, as a correction would leave it. */
+    const picked = (api: Spied, original: Api) => {
+      ticked(api, original);
+      api.ordersCopy.mockImplementation(async (day, version) => {
+        const read = await original.ordersCopy(day, version);
+        if (read.changed)
+          for (const { record } of read.data.records)
+            if (record.id === order.id)
+              record.lines = [
+                {
+                  ...record.lines[0],
+                  quantity: 3,
+                  amount: record.lines[0].price! * 3,
+                  picks: {
+                    fields: [field('size', 'Size'), field('colour', 'Màu')].map(
+                      ({ key, label }) => ({ key, label }),
+                    ),
+                    cells,
+                  },
+                },
+              ];
+        return read;
+      });
+    };
+    atWidth('wide');
+    const drawn = openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      override: picked,
+      heldStore: memory(),
+    });
+    await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
+    await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+    await user.click(await screen.findByRole('button', { name: /^Sửa size, màu: / }));
+    // the grid stands over the give's window
+    const grid = () => screen.getAllByRole('dialog').at(-1)!;
+    const box = () => within(grid()).getByLabelText<HTMLInputElement>('Đen, M');
+    await waitFor(() => expect(box().value).toBe('3'));
+    await user.clear(box());
+    await user.type(box(), '4');
+    expect(within(grid()).getByText('Chỉ còn 3')).toBeTruthy();
+    const done = () => within(grid()).getByRole('button', { name: /^Xong/ });
+    expect(done().hasAttribute('disabled')).toBe(true);
+    await user.clear(box());
+    await user.type(box(), '2');
+    await user.click(done());
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    const driver = DEMO_EMPLOYEES.find((one) => one.code === 'EMP-0005')!;
+    await choose(
+      user,
+      within(await window_()).getByRole('combobox', { name: new RegExp(words.orders.driver) }),
+      named(driver.name),
+    );
+    await user.click(
+      within(await window_()).getByRole('button', { name: words.orders.sendAgainSubmit }),
+    );
+    await waitFor(() => expect(drawn.api.sendOrder).toHaveBeenCalledOnce());
+    expect(drawn.api.sendOrder.mock.calls[0][1].lines).toEqual([
+      { productId: order.lines[0].productId, quantity: 2, cells: [{ ...cells[0], quantity: 2 }] },
     ]);
   });
 });
