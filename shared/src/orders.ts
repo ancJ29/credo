@@ -1002,13 +1002,33 @@ export function correctionStands(
   );
 }
 
-/** Whether two sets of lines are the same goods: the same products in the same quantities, in whatever order. */
-export function sameGoods(
-  one: readonly { productId: string; quantity: number }[],
-  other: readonly { productId: string; quantity: number }[],
-): boolean {
-  const goods = (lines: typeof one) =>
-    JSON.stringify(lines.map(({ productId, quantity }) => `${productId} ${quantity}`).sort());
+/** A line as its goods are compared: its cells are those it was asked with, or those its picks hold. */
+type Goods = {
+  productId: string;
+  quantity: number;
+  cells?: readonly PickCell[] | undefined;
+  picks?: { cells: readonly PickCell[] } | undefined;
+};
+
+/** Whether two sets of lines are the same goods: the same products in the same quantities, made up of the same cells,
+ * whatever the order of the lines, of the cells and of their keys. */
+export function sameGoods(one: readonly Goods[], other: readonly Goods[]): boolean {
+  const goods = (lines: readonly Goods[]) =>
+    JSON.stringify(
+      lines
+        .map(({ productId, quantity, cells, picks }) =>
+          JSON.stringify([
+            productId,
+            quantity,
+            (cells ?? picks?.cells ?? [])
+              .map(({ of, quantity: figure }) =>
+                JSON.stringify([Object.entries(of).sort(), figure]),
+              )
+              .sort(),
+          ]),
+        )
+        .sort(),
+    );
   return goods(one) === goods(other);
 }
 
@@ -1443,6 +1463,9 @@ export type DriverNoteRequest = z.infer<typeof driverNoteRequestSchema>;
 /** The point of a waiting delivery's address pinned, over the version read. */
 export const pointRequestSchema = z.strictObject({ version: tagSchema, point: pointSchema });
 export type PointRequest = z.infer<typeof pointRequestSchema>;
+
+/** What a save or a correction says when a line's cells are by a field neither picked on orders nor held by the line. */
+export const PICKS_REFUSED = 'cells by fields picked on orders';
 
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =

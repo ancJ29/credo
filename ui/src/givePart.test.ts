@@ -79,3 +79,31 @@ describe('what a part of an order has delivered', () => {
     expect(deliveredOf(order('fulfilled', [part([line('a', 10)])])).size).toBe(0);
   });
 });
+
+describe('the give of a picked line', () => {
+  const picked = [
+    {
+      ...line('a', 10),
+      picks: {
+        fields: [{ key: 'size', label: { vi: 'Size', en: 'Size' } }],
+        cells: [{ of: { size: 'M' }, quantity: 10 }],
+      },
+    },
+    line('b', 2.5),
+  ];
+
+  it('is whole or none of it: a box under or over its rest is bad and says so', () => {
+    for (const typed of ['6', '11']) {
+      const give = giveOf(picked, { a: typed }, 'vi');
+      expect(give.ready).toBe(false);
+      expect(give.boxes.map(({ bad, says }) => [bad, says])).toEqual([
+        [true, 'orders.pickWhole'],
+        [false, undefined],
+      ]);
+    }
+    expect(giveOf(picked, {}, 'vi')).toMatchObject({ lines: undefined, ready: true });
+    expect(giveOf(picked, { a: '0' }, 'vi').lines).toEqual([{ productId: 'b', quantity: 2.5 }]);
+    // a text that is no quantity says what any box says
+    expect(giveOf(picked, { a: 'x' }, 'vi').boxes[0]).not.toHaveProperty('says');
+  });
+});

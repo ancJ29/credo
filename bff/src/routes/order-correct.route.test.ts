@@ -7,6 +7,7 @@ import {
   listImportRoute,
   orderRoutes,
   reconciliationRoutes,
+  ROUTES,
   savedOrderSchema,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -331,6 +332,46 @@ describe('A packed order whose goods are changed goes back to be packed (repack)
     const off = await packed(false);
     const reply = await off.d.correct(off.id, await off.d.orderV(off.id), changed(off.order.lines));
     expect(savedOrderSchema.parse(reply.json()).record).toMatchObject({ status: 'ready' });
+  });
+
+  it('takes it back for another size at the same quantity, and not for the same sizes', async () => {
+    const { d, id, order } = await packed(true);
+    const { version } = (await d.w.t.rootCall.get(ROUTES.productSetup)).json<{ version: string }>();
+    await d.w.t.rootCall.send('PUT', ROUTES.productSetup, {
+      setup: {
+        customFields: [
+          {
+            key: 'size',
+            label: { vi: 'Size', en: 'Size' },
+            kind: 'words',
+            options: [],
+            inList: false,
+            pickedOnOrder: true,
+          },
+        ],
+      },
+      version,
+    });
+    /** The order's own lines, the first picked in a size. */
+    const sized = (size: string) => ({
+      lines: order.lines.map(({ productId, quantity }, at) => ({
+        productId,
+        quantity,
+        ...(at === 0 ? { cells: [{ of: { size }, quantity }] } : {}),
+      })),
+    });
+    const corrected = async (size: string) =>
+      savedOrderSchema.parse((await d.correct(id, await d.orderV(id), sized(size))).json()).record;
+    // sizes said on a line that had none: the packer has not seen them
+    expect(await corrected('L')).not.toHaveProperty('status');
+    for (const status of ['accepted', 'ready']) {
+      await d.w.office.call.send('POST', orderRoutes.status(id), {
+        version: await d.orderV(id),
+        status,
+      });
+    }
+    expect(await corrected('L')).toMatchObject({ status: 'ready' });
+    expect(await corrected('XL')).not.toHaveProperty('status');
   });
 
   it('refuses a correction of goods set aside as before', async () => {

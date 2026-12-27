@@ -44,6 +44,7 @@ function ListSetupPage({ list, ...page }: PageProps & { list: SetupList }) {
       <Loaded status={doc ? 'ready' : loaded.status} onRetry={loaded.reload}>
         {doc && (
           <ListSettings
+            picking={list === 'products'}
             key={doc.version}
             head={head}
             setup={doc.setup}

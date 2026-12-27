@@ -1,8 +1,10 @@
-import type { OrderDoc, Product } from '@credo/shared';
+import type { CustomField, OrderDoc, Product } from '@credo/shared';
 import { describe, expect, it } from 'vitest';
 import {
   heldBy,
   joined,
+  keptLines,
+  linesOf,
   pricedLines,
   saveOf,
   stepOf,
@@ -147,5 +149,66 @@ describe('the order form state', () => {
     });
     expect(cleared.request).toMatchObject({ deliverOn: '' });
     expect(cleared.changed).toEqual(['details', 'lines']);
+  });
+});
+
+describe('a picked line in the form', () => {
+  const SIZE: CustomField = {
+    key: 'f1',
+    label: { vi: 'Size', en: 'Size' },
+    kind: 'words',
+    options: [],
+    inList: false,
+    pickedOnOrder: true,
+  };
+  const cells = [{ of: { f1: 'M' }, quantity: 3 }];
+  const picks = { fields: [{ key: 'f1', label: { vi: 'Cỡ', en: 'Size' } }], cells };
+  const picked = { productId: 'a', quantity: 3, cells };
+  const saved = doc({ day: '2026-12-20', lines: [{ productId: 'a', quantity: 3, picks }] });
+
+  it('is replaced by the grid’s figures, and never added to by the quantity box', () => {
+    const grown = [{ of: { f1: 'L' }, quantity: 5 }];
+    expect(joined([picked], 'a', 5, grown)).toEqual([
+      { productId: 'a', quantity: 5, cells: grown },
+    ]);
+    expect(joined([{ productId: 'a', quantity: 9 }], 'a', 3, cells)).toEqual([picked]);
+    expect(joined([], 'a', 3, cells)).toEqual([picked]);
+    expect(joined([picked], 'a', 2)).toEqual([picked]);
+  });
+
+  it('comes from a saved line with its cells', () => {
+    expect(linesOf(saved)).toEqual([picked]);
+  });
+
+  it('keeps its cells from the device only where the save would take them', () => {
+    const plain = { productId: 'a', quantity: 3 };
+    expect(keptLines([picked], [SIZE], null)).toEqual([picked]);
+    expect(keptLines([picked], [], saved)).toEqual([picked]);
+    expect(keptLines([picked, plain], [], null)).toEqual([plain, plain]);
+  });
+
+  it('is drawn with its picks, in the saved line’s words over today’s', () => {
+    expect(pricedLines([picked], [product('a')], null, [SIZE])[0]?.picks?.fields[0]?.label.vi).toBe(
+      'Size',
+    );
+    expect(pricedLines([picked], [product('a')], saved, [SIZE])[0]?.picks).toEqual(picks);
+    expect(pricedLines([picked], [product('a')], null)[0]).not.toHaveProperty('picks');
+  });
+
+  it('is sent with its cells, and is a change only where they differ', () => {
+    const context = {
+      doc: saved,
+      madeDay: '2026-12-20',
+      copyFrom: undefined,
+      urgent: false,
+      repriced: false,
+    };
+    const held = { ...boxes, lines: [{ cells, quantity: 3, productId: 'a' }] };
+    expect(heldBy(held, '2026-12-20').lines(saved)).toBe(true);
+    expect(saveOf(held, held.lines, context).changed).not.toContain('lines');
+    const moved = [{ productId: 'a', quantity: 3, cells: [{ of: { f1: 'L' }, quantity: 3 }] }];
+    const sent = saveOf({ ...boxes, lines: moved }, moved, context);
+    expect(sent.request.lines).toEqual(moved);
+    expect(sent.changed).toContain('lines');
   });
 });

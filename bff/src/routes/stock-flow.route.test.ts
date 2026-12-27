@@ -10,6 +10,7 @@ import {
   copiesReplySchema,
   copyRoute,
   productRoutes,
+  ROUTES,
   stockCopySchema,
   startingConfig,
   stockReplySchema,
@@ -107,6 +108,46 @@ async function stockTenant(
 }
 
 describe('An order’s goods under a company’s table', () => {
+  it('keeps the same stock for a line picked by size as for the same order without picks', async () => {
+    const kept = [];
+    for (const picked of [false, true]) {
+      const s = await stockTenant(DEMO_WAREHOUSE_LINE);
+      const { version } = (await s.w.t.rootCall.get(ROUTES.productSetup)).json<{
+        version: string;
+      }>();
+      const size = { key: 'size', label: { vi: 'Size', en: 'Size' }, kind: 'words', options: [] };
+      await s.w.t.rootCall.send('PUT', ROUTES.productSetup, {
+        setup: { customFields: [{ ...size, inList: false, pickedOnOrder: true }] },
+        version,
+      });
+      const cells = [
+        { of: { size: 'M' }, quantity: 1 },
+        { of: { size: 'L' }, quantity: OWN_STOCK_QUANTITY - 1 },
+      ];
+      const draft = await s.w.made({
+        lines: [
+          {
+            productId: s.w.ids.cement,
+            quantity: OWN_STOCK_QUANTITY,
+            ...(picked ? { cells } : {}),
+          },
+        ],
+      });
+      expect(draft.record.lines[0].picks !== undefined).toBe(picked);
+      await s.w.office.call.send('POST', orderRoutes.confirm(draft.record.id), {
+        version: draft.v,
+      });
+      const held = await s.figures();
+      await s.w.office.call.send('POST', orderRoutes.outside(draft.record.id), {
+        version: await s.orderV(draft.record.id),
+        outside: { how: 'counter' },
+      });
+      kept.push([held, await s.figures()]);
+    }
+    expect(kept[0][0]).toEqual([10, 3]);
+    expect(kept[1]).toEqual(kept[0]);
+  });
+
   it('outside#8: a carrier’s send of a prepared order takes its goods out of the warehouse where the company names the carrier’s step, and keeps the step where it names none', async () => {
     const keeps = {
       ...DEMO_WAREHOUSE_LINE,

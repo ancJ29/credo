@@ -1,4 +1,12 @@
-import type { Customer, CustomField, Language, OrderDoc, Product } from '@credo/shared';
+import {
+  type Customer,
+  type CustomField,
+  type Language,
+  type OrderDoc,
+  picksOf,
+  picksShown,
+  type Product,
+} from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +14,14 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { shownDay } from '../day';
 import { numberOf } from '../number';
-import { boxesOf, type CustomerPart, followOrder, gather, type Moved } from '../orderFollow';
+import {
+  boxesOf,
+  type CustomerPart,
+  followOrder,
+  gather,
+  type LineValue,
+  type Moved,
+} from '../orderFollow';
 import { ownTextsOf } from '../ownTexts';
 import { ownValueShown } from '../ownValue';
 import type { FormBoxes } from './orderFormState';
@@ -61,6 +76,7 @@ export function OrderMoved({
   products,
   customers = [],
   fields = [],
+  productFields = [],
   locked = false,
   correct = false,
   onClose,
@@ -71,6 +87,8 @@ export function OrderMoved({
   products: readonly Product[];
   customers?: readonly Customer[];
   fields?: readonly CustomField[];
+  /** The products' own fields, whose words say a picked line's figures. */
+  productFields?: readonly CustomField[];
   locked?: boolean;
   /** The order, locked here, is put right with "Sửa đơn" by this person. */
   correct?: boolean;
@@ -88,6 +106,18 @@ export function OrderMoved({
     docs.flatMap((doc) => doc?.record.lines ?? []).find((line) => line.productId === id)?.name ??
     products.find((one) => one.id === id)?.name ??
     none;
+  /** A line's value as it is said: its figures by their values where it was picked, else its quantity. */
+  const lineShown = (id: string, value: LineValue | undefined) => {
+    if (typeof value === 'object') {
+      const held = docs
+        .flatMap((doc) => doc?.record.lines ?? [])
+        .find((line) => line.productId === id && line.picks)?.picks;
+      const picks = picksOf(value.cells, productFields, held);
+      if (picks) return picksShown(picks, language).join(' · ');
+    }
+    const quantity = typeof value === 'object' ? value.quantity : value;
+    return quantity === undefined || Number.isNaN(quantity) ? none : numberOf(quantity, language);
+  };
   const said = changes.flatMap((one) => {
     const part = (name: string, shown: (value: never) => string) => [
       {
@@ -106,9 +136,7 @@ export function OrderMoved({
       case 'customer':
         return part(t('orders.customer'), customer);
       case 'line':
-        return part(product(one.id), (value: number | undefined) =>
-          value === undefined || Number.isNaN(value) ? none : numberOf(value, language),
-        );
+        return part(product(one.id), (value: LineValue | undefined) => lineShown(one.id, value));
       case 'note':
         return part(t('orders.note'), (value: string) => (value.trim() ? `“${value}”` : none));
       case 'orderedOn':

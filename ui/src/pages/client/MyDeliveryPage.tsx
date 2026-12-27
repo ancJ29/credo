@@ -11,6 +11,7 @@ import {
   type SavedDelivery,
   toCollectOf,
   type DeliveryRequest,
+  picksShown,
 } from '@credo/shared';
 import { Group, Stack } from '@mantine/core';
 import {
@@ -487,6 +488,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                     name: line.name,
                     line: codes('products', { id: line.productId, code: line.code }),
                     figure: `${numberOf(line.quantity, language)} ${line.unit}`,
+                    picks: line.picks && picksShown(line.picks, language),
                   }))}
                 />
                 {startAtFoot ? (

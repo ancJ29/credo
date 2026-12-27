@@ -14,6 +14,7 @@ export function AddLineBox({
   product,
   disabled,
   onAdd,
+  unpicked,
   ...quantity
 }: Pick<
   ComponentProps<typeof QuantityBox>,
@@ -22,6 +23,9 @@ export function AddLineBox({
   product: ReactNode;
   disabled: boolean;
   onAdd: () => void;
+  /** The chosen product has something to choose and nothing picked: said with its press, under the product on a phone,
+   * else under the line. */
+  unpicked?: ReactNode;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
@@ -47,6 +51,7 @@ export function AddLineBox({
             // a phone's product box has a line to itself, its long names room in its list
             <Box w={phone ? '100%' : undefined} className={classes.product}>
               {product}
+              {phone && unpicked}
             </Box>
           }
           act={
@@ -60,6 +65,7 @@ export function AddLineBox({
             </ActionButton>
           }
         />
+        {!phone && unpicked}
       </Stack>
     </Paper>
   );
