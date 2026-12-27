@@ -2044,7 +2044,7 @@ export const en = {
       noNotes: 'cannot see delivery notes yet',
       steps: 'Steps they may press: {{steps}}',
       setAt: 'Change at “Order steps”',
-      byStep: 'A step with people chosen can be pressed only by them.',
+      byStep: 'A step with people chosen goes by who is chosen.',
     },
     button: {
       order: { reopen: 'Back to draft', cancel: 'Cancel order' },

@@ -2028,7 +2028,7 @@ export const vi: Dictionary = {
       noNotes: 'chưa xem được phiếu giao hàng',
       steps: 'Bấm được các bước: {{steps}}',
       setAt: 'Sửa ở “Quy trình đơn hàng”',
-      byStep: 'Bước nào đã chọn người bấm thì chỉ người đó bấm được.',
+      byStep: 'Bước nào đã chọn người bấm thì theo người đã chọn.',
     },
     button: {
       order: { reopen: 'Chuyển về nháp', cancel: 'Hủy đơn hàng' },
