@@ -52,6 +52,7 @@ import { usePhone } from '../../usePhone';
 import { usePullMark } from '../../usePull';
 import { type Before, useBefore } from '../../useBefore';
 import { useRecordEdit } from '../../useRecordEdit';
+import { withoutRights } from '../../parts/PermissionEditor';
 import { PersonPermissions } from '../../parts/PersonPermissions';
 import { PersonSteps } from '../../parts/PersonSteps';
 import { HistoryView } from '../../parts/PersonHistory';
@@ -449,6 +450,7 @@ function PersonForm({
                   onSave={savePermissions}
                   editing={editing}
                   againstBase={bare}
+                  without={withoutRights(page)}
                 />
               </>
             ),

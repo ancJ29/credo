@@ -160,7 +160,7 @@ describe('a person’s permissions tab', () => {
     expect(
       screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent),
     ).toEqual(PERMISSION_AREAS.map((area) => words.permissions.area[area]));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS - 1);
     expect(screen.queryByRole('table')).toBeNull();
     const tick = () =>
       screen.getByRole<HTMLInputElement>('checkbox', { name: words.permissions.staff_canDelete });

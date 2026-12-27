@@ -19,7 +19,16 @@ type Props = {
   reading?: boolean;
   /** Each box is a closed fold on a phone (a person's tab while read). */
   fold?: boolean;
+  /** Rights with no tick here, because the company has nothing they act on: the layer keeps what it holds of them. */
+  without?: readonly PermissionId[];
 };
+
+const NO_PLACE: readonly PermissionId[] = ['deliveries.canArrange'];
+const NONE: readonly PermissionId[] = [];
+
+/** The rights a company has nothing to act on: with no shop's place no day is arranged. */
+export const withoutRights = (company: { shop?: unknown }) =>
+  company.shop === undefined ? NO_PLACE : NONE;
 
 const withValue = (layer: PermissionLayer, id: PermissionId, value: boolean | undefined) => {
   const { [id]: _was, ...rest } = layer;
@@ -36,11 +45,17 @@ export function PermissionEditor({
   label,
   reading,
   fold,
+  without,
 }: Props) {
   const { t } = useTranslation();
   const above = parent;
   const given = (id: PermissionId) => shownOf(layer[id], above?.(id));
-  const boxes = rightsBoxes(t);
+  const drawn = ({ id }: { id: PermissionId }) => !without?.includes(id);
+  const boxes = rightsBoxes(t).map((box) => ({
+    ...box,
+    first: box.first.filter(drawn),
+    second: box.second.filter(drawn),
+  }));
   /** What a permission that is granted while the one it needs is refused misses, by the box's own word; from another box, with that box's name. */
   const needs = (id: PermissionId) => {
     const need = NEEDS[id];

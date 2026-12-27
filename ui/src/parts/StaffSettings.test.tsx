@@ -454,7 +454,6 @@ describe('Settings › Staff', () => {
       words.permissions.deliveries_canDelete,
       words.permissions.deliveries_canEdit,
       words.permissions.deliveries_canDeliver,
-      words.permissions.deliveries_canArrange,
       words.permissions.prices_canView,
       words.permissions.payments_canEdit,
     ];
@@ -469,13 +468,13 @@ describe('Settings › Staff', () => {
       ...[true, true, true, false],
       ...[true, true, true, false],
       ...[true, true, true, true],
-      ...[true, true, true, false, false],
+      ...[true, true, true, false],
       true,
       true,
     ]);
     // a position takes each as a tick too: its own value, else what its departments give, a dot where it differs
     const trainee = await opened('Thực tập');
-    expect(rightsIn(trainee)).toHaveLength(PERMISSIONS.length);
+    expect(rightsIn(trainee)).toHaveLength(PERMISSIONS.length - 1);
     const editing = trainee.getByRole<HTMLInputElement>('checkbox', {
       name: words.permissions.staff_canEdit,
     });

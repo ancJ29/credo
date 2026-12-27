@@ -4,6 +4,7 @@ import {
   type EmployeeDoc,
   namesHeldTwice,
   nextCode,
+  type PermissionId,
   type PermissionLayer,
   type SaveStaffSetupRequest,
   type StaffSetup,
@@ -35,7 +36,7 @@ import {
   positionGives,
   sameWhateverTheKeyOrder,
 } from '../rightsParent';
-import { PermissionEditor } from './PermissionEditor';
+import { PermissionEditor, withoutRights } from './PermissionEditor';
 import { SaveBar } from '../components/organisms/SaveBar';
 import { SettingsSection } from '../components/molecules/SettingsSection';
 import { NumberingFields, numberingTyped } from '../components/molecules/NumberingFields';
@@ -97,6 +98,8 @@ type ListProps = {
   onOpen: (row: string | null) => void;
   /** The company has said who presses some step: a department's rights say that such a step follows that. */
   stepsSet?: boolean;
+  /** Rights the editors draw no tick for. */
+  without?: readonly PermissionId[];
 };
 
 function UnitList({
@@ -110,6 +113,7 @@ function UnitList({
   open,
   onOpen,
   stepsSet,
+  without,
 }: ListProps) {
   const { t } = useTranslation();
   /** For a row not saved yet: the row whose rights were copied into it, and the rights as they were copied. */
@@ -202,6 +206,7 @@ function UnitList({
             againstBase={base !== undefined && (kind === 'departments' || departments.length === 0)}
             label={draft.name || title}
             fold
+            without={without}
             layer={draft.permissions}
             onChange={(permissions) => change(draft.key, { permissions })}
           />
@@ -262,6 +267,9 @@ type FormProps = {
   onSave: (setup: SaveStaffSetupRequest['setup']) => void;
   /** The company has said who presses some step (`ListProps`). */
   stepsSet?: boolean;
+  /** Rights with no tick in the editors: by default those of a company with no shop's place, which credo's console
+   * draws whatever the company set. */
+  without?: readonly PermissionId[];
   /** The fields or the numbering are not ones the BFF would take: nothing is sent. */
   onRefused: (outcome: 'invalidFields' | 'invalidNumbering') => void;
   onReload: () => void;
@@ -280,6 +288,7 @@ export function StaffForm({
   onRefused,
   onReload,
   stepsSet,
+  without = withoutRights({}),
 }: FormProps) {
   const { t } = useTranslation();
   const sectionBack = useSectionBack();
@@ -406,6 +415,7 @@ export function StaffForm({
                       label={t('setup.baseRow')}
                       fold
                       layer={base}
+                      without={without}
                       onChange={setBase}
                     />
                   </OpenableRow>,
@@ -453,6 +463,7 @@ export function StaffForm({
               countOf={countOf}
               open={open}
               onOpen={setOpen}
+              without={without}
             />
           </SettingsSection>
           <SettingsSection
@@ -478,6 +489,7 @@ export function StaffForm({
               countOf={countOf}
               open={open}
               onOpen={setOpen}
+              without={without}
             />
           </SettingsSection>
           <SettingsSection
@@ -598,6 +610,7 @@ export function StaffSettings(page: PageProps) {
             countOf={countOfPeople(copy.data?.people ?? null)}
             stale={loaded.checkFailed}
             stepsSet={stepsSet}
+            without={withoutRights(page)}
             saving={write.busy}
             outcome={outcome}
             onSave={(setup) => void save(setup, doc.version)}

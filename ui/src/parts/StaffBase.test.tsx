@@ -21,7 +21,6 @@ const CUSTOMERS = words.permissions.customers_canView;
 const STAFF = words.permissions.staff_canView;
 const PAYMENTS = words.permissions.payments_canEdit;
 const PERSONAL = words.permissions.staff_canSeePersonal;
-const ARRANGE = words.permissions.deliveries_canArrange;
 /** The boxes of a form left unticked. */
 const unticked = (boxes: HTMLInputElement[]) => boxes.filter((box) => !box.checked);
 
@@ -59,10 +58,9 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     const base = await opened(words.setup.baseRow);
     const ticks = base.getAllByRole<HTMLInputElement>('checkbox');
     // every right of the catalogue, and the tick before each box of more than one right
-    expect(ticks).toHaveLength(RIGHT_TICKS);
-    // the three rights, and the ticks before the staff's and the deliveries' groups, mixed and so read as unticked
-    expect(unticked(ticks)).toHaveLength(5);
-    expect(unticked(ticks)).toContain(tick(base, ARRANGE));
+    expect(ticks).toHaveLength(RIGHT_TICKS - 1);
+    // the two rights, and the tick before the staff's group, mixed and so read as unticked
+    expect(unticked(ticks)).toHaveLength(3);
     expect(unticked(ticks)).toContain(tick(base, PAYMENTS));
     expect(unticked(ticks)).toContain(tick(base, PERSONAL));
     // the layer has nothing above it: no dot, no key
@@ -173,8 +171,7 @@ describe('Settings › Staff, where the company holds the layer everybody has', 
     await user.click(screen.getByRole('button', { name: words.setup.add }));
     const fresh = within(screen.getByRole('group', { name: edit(words.setup.newDepartment) }));
     const off = unticked(fresh.getAllByRole<HTMLInputElement>('checkbox'));
-    expect(off).toHaveLength(5);
-    expect(off).toContain(tick(fresh, ARRANGE));
+    expect(off).toHaveLength(3);
     expect(off).toContain(tick(fresh, PAYMENTS));
     expect(off).toContain(tick(fresh, PERSONAL));
     await user.click(tick(await opened(words.setup.baseRow), STAFF));
