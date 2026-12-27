@@ -67,6 +67,15 @@ export const WIDTHS = {
 /** The variables of a bottom sheet's drawer: Mantine reads `size="auto"` as no size and falls back to the screen's full height, so the height it reads is given as `auto`, as tall as what the sheet holds. */
 export const SHEET_VARS = () => ({ root: { '--drawer-height': 'auto' } });
 
+/** A phone's full-screen window that may ask a sheet. Mantine's own transition of a window (`fade-down`) leaves a
+ * `transform` on it once open, and a sheet drawn inside is then measured against the window, scrolling with it: `fade`
+ * moves nothing and leaves none. */
+export const UNMOVED_WINDOW = { transition: 'fade', duration: 200 } as const;
+
+/** That window's sticky title stands over what scrolls under it, and under the sheet's dimming (Mantine draws both in
+ * one layer: the title at 1000, the sheet at 200). */
+export const WINDOW_TITLE_LAYER = 100;
+
 /** The phone's width as a media query: below the `sm` break the frame and the stylesheets use. Its one home, read by `usePhone` and by the dialog. */
 export const PHONE_QUERY = BREAK_QUERIES.phone;
 
