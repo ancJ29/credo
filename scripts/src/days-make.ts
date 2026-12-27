@@ -237,7 +237,7 @@ export async function makeDays({
                 productId: products.find((one) => one.code === of)!.id,
                 quantity,
               })),
-              extra: {},
+              extra: order.extra ?? {},
               note: order.note,
               ...(order.urgent ? { urgent: true } : {}),
             });
@@ -276,6 +276,20 @@ export async function makeDays({
           },
         ];
       }
+      const { carrier } = order;
+      if (carrier) {
+        return [
+          ...acts,
+          {
+            at: order.given,
+            run: () =>
+              call('POST', orderRoutes.outside(id()), root, {
+                version: saved.v,
+                outside: { how: 'carrier', carrier: carrier.name, code: carrier.code },
+              }),
+          },
+        ];
+      }
       /** Given to its driver at the instant, for the day. */
       const give = (at: number, day: string): Act => ({
         at,
@@ -289,6 +303,8 @@ export async function makeDays({
             ...(depot
               ? { place: { address: depot.address, mapUrl: depot.mapUrl, ...pointOf(depot) } }
               : {}),
+            ...(order.driverNote === undefined ? {} : { driverNote: order.driverNote }),
+            ...(order.noteExtra ? { extra: order.noteExtra } : {}),
           });
           note = { id: saved.request!.record.id, v: saved.request!.v };
         },

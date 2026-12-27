@@ -37,6 +37,12 @@ export type PlannedOrder = {
   writer: number;
   helper: number;
   driver: number;
+  /** A ready order alone (`readyOrders`): the values of the company's own fields on it and on its note, the note left for
+   * its driver, and the carrier it is sent with in place of a driver. */
+  extra?: Record<string, unknown>;
+  noteExtra?: Record<string, unknown>;
+  driverNote?: string;
+  carrier?: { name: string; code: string };
 };
 
 /** The working day, in Vietnam: its first minute and its length. */
@@ -252,7 +258,8 @@ const READY_CONFIRMED = 15;
 /**
  * The orders a kind's `ready` says, beside the planned ones, which they leave as they are: all written yesterday after the
  * day's last and given after every give, never set off. The notes of today and of the next day each go to the one of
- * `drivers` people who holds the fewest planned notes of that day. None for a kind that says nothing of them.
+ * `drivers` people who holds the fewest planned notes of that day; the carried order leaves with its carrier in place of a
+ * driver. None for a kind that says nothing of them.
  */
 export function readyOrders(
   today: string,
@@ -276,13 +283,24 @@ export function readyOrders(
     }
     return (held.indexOf(Math.min(...held)) + 0.5) / drivers;
   };
-  const asked: (ReadyOrder & { sentFor: string; driver: number })[] = [
-    today,
-    addDays(today, 1),
-  ].flatMap((sentFor, at) => {
+  const asked: (ReadyOrder & {
+    sentFor: string;
+    driver: number;
+    carrier?: PlannedOrder['carrier'];
+  })[] = [today, addDays(today, 1)].flatMap((sentFor, at) => {
     const driver = fewest(sentFor);
     return ready[at === 0 ? 'today' : 'next'].map((one) => ({ ...one, sentFor, driver }));
   });
+  if (ready.carried) {
+    const { customer, carrier, code, order } = ready.carried;
+    asked.push({
+      customer,
+      sentFor: today,
+      driver: 0,
+      carrier: { name: carrier, code },
+      ...(order ? { order } : {}),
+    });
+  }
   return asked.map((one, at) => {
     const lines = some(next, products, whole(next, 1, 3)).map((product) => {
       const quantity = whole(next, 6, 24);
@@ -310,6 +328,10 @@ export function readyOrders(
       writer: next(),
       helper: next(),
       driver: one.driver,
+      ...(one.order ? { extra: one.order } : {}),
+      ...(one.delivery ? { noteExtra: one.delivery } : {}),
+      ...(one.driverNote === undefined ? {} : { driverNote: one.driverNote }),
+      ...(one.carrier ? { carrier: one.carrier } : {}),
     };
   });
 }

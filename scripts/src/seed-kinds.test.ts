@@ -101,6 +101,26 @@ describe('seed: the settings area', () => {
     );
   });
 
+  it('lays a kind’s own fields of orders and delivery notes down where the company holds none, leaves a company’s own, and says so', async () => {
+    const [sportswear] = DEMO_KINDS.filter((kind) => kind.documents !== undefined);
+    const argv = ['--kind', sportswear.key, '--areas', 'settings'];
+    const state = app();
+    const { out } = await run(state, {}, argv);
+    expect(out).toContain('orders: added the own field Kênh đặt hàng');
+    expect(out).toContain('deliveries: added the own field Số kiện');
+    expect(state.orderFields).toEqual(sportswear.documents!.orders);
+    expect(state.deliveryFields).toEqual(sportswear.documents!.deliveries);
+    expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+    const theirs = [{ ...sportswear.documents!.deliveries![0], key: 'own' }];
+    const own = app({ deliveryFields: theirs });
+    expect((await run(own, {}, argv)).out).toContain(
+      "deliveries: the company has its own fields; the kind's are not added",
+    );
+    expect(own.deliveryFields).toEqual(theirs);
+    expect(own.orderFields).toEqual(sportswear.documents!.orders);
+  });
+
   it('sets the lists of reasons a kind names where the company saved none, leaves its own, and says where its root may not', async () => {
     const reasoned = DEMO_KINDS.filter((kind) => kind.settings.failReasons !== undefined);
     expect(reasoned.length).toBeGreaterThan(0);

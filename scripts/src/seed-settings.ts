@@ -7,6 +7,7 @@ import {
   settingsShownOf,
   type TenantConfig,
 } from '@credo/shared';
+import { seedFields } from './seed-fields';
 import { type SeedCtx, Stop } from './seed-prompt';
 
 /** The settings a kind may name beside the colour and the prices: each field, the section of the company's Settings it is
@@ -48,18 +49,16 @@ const NAMED = [
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
  * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
  * days where the root may set that section (else one line says it stays off). A list of reasons, the shop's place or speaking in place of typing, where the kind names it, is set where
- * the company saved none and its root may set that section. What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
+ * the company saved none and its root may set that section. The kind's own fields of orders and of delivery notes are laid down first,
+ * where the company holds none of its own (`seedFields`). What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
  */
-export async function seedSettings({
-  call,
-  read,
-  auth,
-  out,
-  check,
-  kind,
-  tally,
-}: SeedCtx): Promise<void> {
+export async function seedSettings(ctx: SeedCtx): Promise<void> {
+  const { call, read, auth, out, check, kind, tally } = ctx;
+  for (const document of ['orders', 'deliveries'] as const) {
+    const fields = kind.documents?.[document];
+    if (fields) await seedFields(ctx, document, fields, { onlyWhereNone: true });
+  }
   const doc = read(configDocSchema, await call('GET', ROUTES.config, auth), 'the settings');
   const { colour, prices } = kind.settings;
   const sets: Partial<TenantConfig> = {};

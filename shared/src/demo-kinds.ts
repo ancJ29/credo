@@ -112,6 +112,9 @@ export type DemoKind = {
     /** The first "Nhập hàng" of a stocked product, by its code: whole units in the product's own unit. A product not named holds no figures. */
     start: Record<string, number>;
   };
+  /** The company's own fields of its orders and of its delivery notes, laid down where the company holds none; left out for a
+   * kind with none. */
+  documents?: { orders?: CustomField[]; deliveries?: CustomField[] };
   /** Its own steps; none, a kind that keeps credo's. */
   flow: DemoFlow | null;
   /** The office closes its drivers' days (Cài đặt › Đối soát): a company made from now on starts with it off, and the seed turns it on for a kind that says so. */
@@ -140,12 +143,26 @@ export type DemoKind = {
       /** The notes for today and for the next day: each list to one driver. */
       today: ReadyOrder[];
       next: ReadyOrder[];
+      /** One order sent with a carrier by the owner and not delivered. */
+      carried?: {
+        customer: string;
+        carrier: string;
+        code: string;
+        order?: Record<string, unknown>;
+      };
     };
   };
 };
 
-/** One ready order: its customer by code, and whether it is urgent. */
-export type ReadyOrder = { customer: string; urgent?: true };
+/** One ready order: its customer by code, whether it is urgent, the values of the company's own fields on it (`order`) and
+ * on its delivery note (`delivery`), and the note left for its driver. */
+export type ReadyOrder = {
+  customer: string;
+  urgent?: true;
+  order?: Record<string, unknown>;
+  delivery?: Record<string, unknown>;
+  driverNote?: string;
+};
 
 /** Every right named off that a new company's layer ticks and a department may not need: the company's
  * layer gives the price right on unless it names it off (`commonLayer`), so each kind names it. */
@@ -2358,6 +2375,14 @@ const SPORTSWEAR_MORE: [string, string, { lat: number; lng: number } | number][]
   ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', 3],
 ];
 
+/** A ready order of the sportswear shop, by its customer's code, with what it carries of the shop's own fields. */
+const ready = (
+  customer: string,
+  channel: string,
+  parcels: number,
+  more: Partial<ReadyOrder> = {},
+): ReadyOrder => ({ customer, order: { channel }, delivery: { parcels }, ...more });
+
 const SPORTSWEAR_DAYS: DemoKind['days'] = {
   back: 30,
   perDay: [18, 22],
@@ -2399,22 +2424,55 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
       },
     },
     today: [
-      { customer: 'KH-012' },
-      { customer: 'KH-014' },
-      { customer: 'KH-017', urgent: true },
+      ready('KH-012', 'zalo', 2, { driverNote: 'Gọi trước 15 phút' }),
+      ready('KH-014', 'phone', 1, { driverNote: 'Giao cửa sau' }),
+      ready('KH-017', 'zalo', 3, { urgent: true }),
       // goes to its nhà xe at Miền Tây: the one to move to the first place by hand
-      { customer: 'KH-005' },
-      { customer: 'KH-041' },
+      ready('KH-005', 'phone', 4),
+      ready('KH-041', 'counter', 1),
     ],
     next: [
-      { customer: 'KH-010' },
-      { customer: 'KH-013', urgent: true },
-      { customer: 'KH-018' },
+      ready('KH-010', 'zalo', 2),
+      ready('KH-013', 'phone', 1, { urgent: true }),
+      ready('KH-018', 'zalo', 2),
       // goes to its nhà xe at An Sương
-      { customer: 'KH-007' },
-      { customer: 'KH-041' },
+      ready('KH-007', 'counter', 5),
+      ready('KH-041', 'zalo', 1),
     ],
+    carried: {
+      customer: 'KH-033',
+      carrier: 'Viettel Post',
+      code: 'VTP0012604851',
+      order: { channel: 'zalo' },
+    },
   },
+};
+
+/** The sportswear shop's own fields: how an order came, read on its delivery notes too, and how many parcels a note has. */
+const SPORTSWEAR_DOCUMENTS: DemoKind['documents'] = {
+  orders: [
+    {
+      key: 'channel',
+      label: { vi: 'Kênh đặt hàng', en: 'Order channel' },
+      kind: 'choice',
+      options: [
+        { value: 'zalo', label: { vi: 'Zalo', en: 'Zalo' } },
+        { value: 'phone', label: { vi: 'Điện thoại', en: 'Phone' } },
+        { value: 'counter', label: { vi: 'Tại cửa hàng', en: 'At the shop' } },
+      ],
+      inList: false,
+      onNote: true,
+    },
+  ],
+  deliveries: [
+    {
+      key: 'parcels',
+      label: { vi: 'Số kiện', en: 'Parcels' },
+      kind: 'number',
+      options: [],
+      inList: false,
+    },
+  ],
 };
 
 /** The sportswear shop's steps, for wholesale to other shops: an order is a draft, confirmed ("Xác nhận") into "Chờ soạn hàng",
@@ -2770,6 +2828,7 @@ const SPORTSWEAR: DemoKind = {
     ],
     start: {},
   },
+  documents: SPORTSWEAR_DOCUMENTS,
   flow: SPORTSWEAR_FLOW,
   days: SPORTSWEAR_DAYS,
 };

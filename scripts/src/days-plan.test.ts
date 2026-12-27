@@ -149,10 +149,10 @@ describe('the ready orders of a shop', () => {
       const ready = readyOrders(today, DAYS, plan, PRODUCTS, DRIVERS);
       const yesterday = addDays(today, -1);
 
-      expect(ready).toHaveLength(10);
+      expect(ready).toHaveLength(11);
       expect(readyOrders(today, DAYS, plan, PRODUCTS, DRIVERS)).toEqual(ready);
       for (const day of [today, addDays(today, 1)]) {
-        const notes = ready.filter((one) => one.sentFor === day);
+        const notes = ready.filter((one) => one.sentFor === day && !one.carrier);
         expect(notes).toHaveLength(5);
         expect(new Set(notes.map((one) => one.driver)).size).toBe(1);
         expect(notes.filter((one) => one.urgent)).toHaveLength(1);
@@ -191,6 +191,18 @@ describe('the ready orders of a shop', () => {
 
     expect(held[Math.floor(first.driver * DRIVERS)]).toBe(Math.min(...held));
     expect(readyOrders(today, { ...DAYS, ready: undefined }, plan, PRODUCTS, DRIVERS)).toEqual([]);
+    const bare = { ...DAYS.ready!, carried: undefined };
+    expect(readyOrders(today, { ...DAYS, ready: bare }, plan, PRODUCTS, DRIVERS)).toHaveLength(10);
+    // an entry that says no value of the shop's own fields and no note gives orders that carry none
+    const plain = {
+      ...DAYS.ready!,
+      today: [{ customer: 'KH-001' }],
+      next: [],
+      carried: { customer: 'KH-002', carrier: 'Viettel Post', code: 'VTP1' },
+    };
+    for (const one of readyOrders(today, { ...DAYS, ready: plain }, plan, PRODUCTS, DRIVERS)) {
+      expect([one.extra, one.noteExtra, one.driverNote]).toEqual([undefined, undefined, undefined]);
+    }
   });
 });
 

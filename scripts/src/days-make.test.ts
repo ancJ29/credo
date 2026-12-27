@@ -171,8 +171,8 @@ describe('the days of a shop, made through the product’s own back end', () => 
     const { call, orders, notes, history } = await read();
     expect(orders).toHaveLength(made);
     // ten planned a day, and the entry's ready orders beside them
-    expect(made).toBeGreaterThan(80);
-    expect(made).toBeLessThanOrEqual(90);
+    expect(made).toBeGreaterThan(81);
+    expect(made).toBeLessThanOrEqual(91);
     const states = new Set(orders.map((order) => order.state));
     expect([...states]).toEqual(expect.arrayContaining(['cancelled', 'confirmed', 'fulfilled']));
     expect(orders.some((order) => order.urgent)).toBe(true);
@@ -284,21 +284,17 @@ describe('the days of a shop, made through the product’s own back end', () => 
     ).toBe(true);
   }, 60_000);
 
-  it('adds the ready orders after yesterday’s planned ones, given and waiting, the planned ones’ numbers as they were', async () => {
+  it('adds the ready orders after yesterday’s planned ones, given and waiting, one sent with its carrier, with the shop’s own fields and notes for the driver', async () => {
     await up(false);
 
     await make(DAYS);
 
-    const { orders, notes } = await read();
+    const { orders, notes, history } = await read();
     const yesterday = addDays(TODAY, -1);
     const code = (one: { customer: unknown }) => (one.customer as { code: string }).code;
-    const numbers = (of: { number: string }[]) => of.map((one) => one.number).sort();
-    const { today, next } = WHOLE.ready!;
-    const given = notes.filter((one) => madeOn(one.id) === yesterday);
-    // the last ten notes made yesterday, by their numbers, are the ready ones
-    const ready = [...given]
-      .sort((a, b) => a.number.localeCompare(b.number))
-      .slice(-(today.length + next.length));
+    const ready = notes.filter((one) => (one.extra ?? {})['parcels'] !== undefined);
+    const { today, next, carried } = WHOLE.ready!;
+    expect(ready.map(code).sort()).toEqual([...today, ...next].map((one) => one.customer).sort());
     expect(ready.every((one) => one.state === 'waiting')).toBe(true);
     for (const [list, day] of [
       [today, TODAY],
@@ -308,11 +304,40 @@ describe('the days of a shop, made through the product’s own back end', () => 
       expect(mine.map(code).sort()).toEqual(list.map((one) => one.customer).sort());
       expect(new Set(mine.map((one) => one.driver.id)).size).toBe(1);
     }
-    const ofYesterday = orders.filter((one) => one.day === yesterday);
+    expect(ready.map((one) => one.driverNote).filter(Boolean)).toEqual(
+      today.flatMap((one) => one.driverNote ?? []),
+    );
+    // "Kênh đặt hàng" is ticked for the note: read on it from its order
+    expect(ready.every((one) => typeof one.order.extra!['channel'] === 'string')).toBe(true);
+
+    // the accepted orders and notes of the day keep their numbers: every ready one comes after them
     const readyIds = new Set(ready.map((one) => one.order.id));
+    const sent = orders.find(
+      (one) => one.outside?.how === 'carrier' && code(one) === carried!.customer,
+    )!;
+    expect(sent).toMatchObject({
+      state: 'confirmed',
+      request: null,
+      outside: { how: 'carrier', carrier: carried!.carrier, code: carried!.code },
+      extra: carried!.order,
+    });
+    readyIds.add(sent.id);
+    const numbers = (of: { number: string }[]) => of.map((one) => one.number).sort();
+    const ofYesterday = orders.filter((one) => one.day === yesterday);
     expect(numbers(ofYesterday.filter((one) => readyIds.has(one.id)))).toEqual(
       numbers(ofYesterday).slice(-readyIds.size),
     );
+    const given = notes.filter((one) => madeOn(one.id) === yesterday);
+    expect(numbers(given.filter((one) => ready.includes(one)))).toEqual(
+      numbers(given).slice(-ready.length),
+    );
+    const lines = await history(sent);
+    expect(lines.map((line) => line.action)).toEqual([
+      'order.create',
+      'order.confirm',
+      'order.status',
+      'order.outside',
+    ]);
   }, 60_000);
 
   it('goes through a company’s own steps, of the order and of the note', async () => {
