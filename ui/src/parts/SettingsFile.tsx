@@ -83,6 +83,7 @@ const RULES = {
   owedLate: { word: 'settings.file.switch' },
   repackOnCorrect: { word: 'settings.file.switch' },
   usualPlaces: { word: 'settings.file.switch' },
+  deliverySlip: { word: 'settings.file.slip' },
 } as const satisfies Record<
   keyof TenantConfig,
   { word: `settings.file.${string}`; max?: number; length?: number }
@@ -153,7 +154,7 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
 const isReasons = (item: string): item is 'failReasons' | 'cancelReasons' =>
   item === 'failReasons' || item === 'cancelReasons';
 
-/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, ready numbers and rules, the delivery notes' reasons, the shop's place, the change of driver and speaking in place of typing, else Branding. */
+/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, ready numbers and rules, the delivery notes' reasons, the shop's place, the change of driver, speaking in place of typing and the paper slip, else Branding. */
 const settingsGroupWord = (
   setting: string,
 ):
@@ -166,7 +167,8 @@ const settingsGroupWord = (
     : setting === 'failReasons' ||
         setting === 'shopPlace' ||
         setting === 'speakToType' ||
-        setting === 'changeDriver'
+        setting === 'changeDriver' ||
+        setting === 'deliverySlip'
       ? 'settings.group.deliveries.name'
       : setting === 'cancelReasons' ||
           setting === 'quantityPicks' ||

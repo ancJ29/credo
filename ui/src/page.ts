@@ -27,6 +27,15 @@ export type Maps = {
   ) => Promise<{ stop: () => void }>;
 };
 
+/** What the paper says of the shop, as the settings and the branding hold it, and the language the paper is written in: the company's default one, since the customer reads it. */
+export type SlipShop = {
+  name: string;
+  logo: string | null;
+  address?: string | undefined;
+  phone?: string | undefined;
+  language: Language;
+};
+
 /** What every page of the staff area is given. */
 export type PageProps = {
   api: Api;
@@ -64,6 +73,8 @@ export type PageProps = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`keepsUsualPlaces` of the settings); none as off. */
   usualPlaces?: boolean;
+  /** What the paper slip says of the shop, where the company prints one (`slipOn` of the settings); none while off, or where the page is shown without the app. */
+  slip?: SlipShop | undefined;
   /** The shop's own point (`shopPlace` of the settings), where a driver's round starts: none where the company saved none, and then no note is put in order or numbered. */
   shop?: Point | undefined;
   /** The way to the map of this device; none where the page is shown without one (no pin is offered). */

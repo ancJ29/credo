@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { QUANTITY_MAX } from './numberText';
+import { phoneIsValid } from './phone';
 import { ADDRESS_MAX, pointSchema } from './point';
 
 export const LANGUAGES = ['vi', 'en'] as const;
@@ -47,6 +48,8 @@ export type TenantConfig = {
   repackOnCorrect?: boolean;
   /** Whether a customer may have a usual delivery address (`true`). Read through `keepsUsualPlaces`. */
   usualPlaces?: boolean;
+  /** Whether a delivery note can be printed as the slip that goes with the goods (`on`), with the phone printed on it, kept while the tick is off; absent, no slip anywhere. Read through `slipOn`. */
+  deliverySlip?: DeliverySlip;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
@@ -57,6 +60,13 @@ export const shopPlaceSchema = z.strictObject({
   ...pointSchema.shape,
 });
 export type ShopPlace = z.infer<typeof shopPlaceSchema>;
+
+/** The paper slip's setting: whether it can be printed, and the shop's phone on it. */
+export const deliverySlipSchema = z.strictObject({
+  on: z.boolean(),
+  phone: z.string().refine(phoneIsValid, 'a phone').optional(),
+});
+export type DeliverySlip = z.infer<typeof deliverySlipSchema>;
 
 /** Whether a company's mark letters are one or two characters, each one the icon drawer holds (`ICON_LETTERS` of `icons.ts`: capitals A to Z, `Đ` and digits, as stored; a test holds the two together). Written here, not read from the drawer, since the drawer's module reads this one. */
 export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,2}$/u.test(letters);
@@ -93,6 +103,10 @@ export const repacksOnCorrect = (config: Pick<TenantConfig, 'repackOnCorrect'>) 
 /** Whether a customer may have a usual delivery address: on only where the company ticked it. The one reader of `usualPlaces`. */
 export const keepsUsualPlaces = (config: Pick<TenantConfig, 'usualPlaces'>) =>
   config.usualPlaces === true;
+
+/** Whether delivery slips can be printed: on only where the company ticked it. The one reader of `deliverySlip.on`. */
+export const slipOn = (config: Pick<TenantConfig, 'deliverySlip'>) =>
+  config.deliverySlip?.on === true;
 
 /** The most reasons a company lists, and the longest one, once trimmed. */
 export const MAX_REASONS = 10;
@@ -231,6 +245,7 @@ const configShape = {
   owedLate: z.boolean().optional(),
   repackOnCorrect: z.boolean().optional(),
   usualPlaces: z.boolean().optional(),
+  deliverySlip: deliverySlipSchema.optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -339,6 +354,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   owedLate: 'orders',
   repackOnCorrect: 'orders',
   usualPlaces: 'orders',
+  deliverySlip: 'deliveries',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

@@ -246,6 +246,33 @@ describe('seed: the settings area', () => {
     },
   );
 
+  it('turns on the paper slip where a kind names it and the company never chose, leaves its choice, and says where its root may not', async () => {
+    const printing = DEMO_KINDS.filter((kind) => kind.settings.deliverySlip !== undefined);
+    expect(printing.length).toBeGreaterThan(0);
+    for (const { key, settings } of printing) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      expect((await run(state, {}, argv)).out).toContain('settings: set the paper slip');
+      expect(state.config.deliverySlip).toEqual(settings.deliverySlip);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      const own = app({ config: { ...startingConfig('Acme'), deliverySlip: { on: false } } });
+      expect((await run(own, {}, argv)).out).toContain(
+        'settings: the paper slip left as the company chose it',
+      );
+      expect(own.config.deliverySlip).toEqual({ on: false });
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, deliveries: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        'settings: the paper slip left off: the root may not set it (tick the section in the console, then run again)',
+      );
+      expect(closed.config).not.toHaveProperty('deliverySlip');
+    }
+  });
+
   it('turns on speaking in place of typing where a kind names it and the company never chose, leaves its choice, and says where its root may not', async () => {
     const speaking = DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined);
     expect(speaking.length).toBeGreaterThan(0);

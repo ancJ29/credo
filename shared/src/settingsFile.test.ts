@@ -237,6 +237,15 @@ describe('the settings file', () => {
     },
   );
 
+  it('leaves the company’s paper slip where a file names none, and copies no key where it has none', () => {
+    const held = { ...config, deliverySlip: { on: true, phone: '0907500001' } };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    const off = { ...config, deliverySlip: { on: false } };
+    expect(settingsAfterFile(off, held)).toEqual(off);
+    const written = JSON.parse(settingsFileOf({ settings: config }, 'minh-phat')) as Parsed;
+    expect(Object.keys(written.settings)).not.toContain('deliverySlip');
+  });
+
   it('leaves the company’s ready numbers where a file names none, and copies no key where it has none', () => {
     const held = { ...config, quantityPicks: [10, 20] };
     expect(settingsAfterFile(config, held)).toEqual(held);

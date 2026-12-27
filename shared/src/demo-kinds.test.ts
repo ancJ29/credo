@@ -584,6 +584,7 @@ describe('the kinds of company a seed fills', () => {
         owedLate: true,
         repackOnCorrect: true,
         usualPlaces: true,
+        deliverySlip: { on: true, phone: '0907500001' },
       });
       // no other kind turns on a rule of orders
       for (const rule of ['owedLate', 'repackOnCorrect', 'usualPlaces'] as const) {
@@ -591,6 +592,10 @@ describe('the kinds of company a seed fills', () => {
           sportswear,
         ]);
       }
+      // no other kind prints a paper slip
+      expect(DEMO_KINDS.filter((kind) => kind.settings.deliverySlip !== undefined)).toEqual([
+        sportswear,
+      ]);
       // no other kind offers ready numbers
       expect(DEMO_KINDS.filter((kind) => kind.settings.quantityPicks !== undefined)).toEqual([
         sportswear,
