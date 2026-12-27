@@ -10,6 +10,8 @@ import classes from './HomeBlock.module.css';
 /** One row of a home block: what it names, a grey line under it, a figure or a mark at its end, and the page it opens. */
 export type HomeRow = {
   key: string;
+  /** What stands before the name (a stop's number); none draws the row as it is without. */
+  lead?: ReactNode;
   name: string;
   line?: ReactNode;
   side?: ReactNode;
@@ -37,15 +39,27 @@ export function HomeBlock({
         <Stack gap="sm">
           {children}
           <div>
-            {rows.map(({ key, name, line, side, to }) => (
-              <Link key={key} to={to} className={classes.row}>
+            {rows.map(({ key, lead, name, line, side, to }) => {
+              const who = (
                 <span className={classes.who}>
                   <span>{name}</span>
                   {line !== undefined && <span className={classes.line}>{line}</span>}
                 </span>
-                <span className={classes.side}>{side}</span>
-              </Link>
-            ))}
+              );
+              return (
+                <Link key={key} to={to} className={classes.row}>
+                  {lead === undefined ? (
+                    who
+                  ) : (
+                    <span className={classes.led}>
+                      {lead}
+                      {who}
+                    </span>
+                  )}
+                  <span className={classes.side}>{side}</span>
+                </Link>
+              );
+            })}
           </div>
         </Stack>
       </SectionCard>
@@ -62,8 +76,10 @@ export function HomeBlock({
           groups={[
             {
               key: title,
-              rows: rows.map(({ key, name, line, side, to }) => ({
+              rows: rows.map(({ key, lead, name, line, side, to }) => ({
                 key,
+                lead,
+                leadFirst: lead !== undefined,
                 name,
                 line,
                 tag: side,

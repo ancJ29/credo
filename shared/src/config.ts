@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ADDRESS_MAX, pointSchema } from './point';
 
 export const LANGUAGES = ['vi', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -31,9 +32,18 @@ export type TenantConfig = {
   failReasons?: string[];
   /** The reasons the company offers where an order is cancelled, as `failReasons`. */
   cancelReasons?: string[];
+  /** The shop's own place, its address with the point confirmed on the map: where a driver's round starts. None until it saved one, and then no note is put in order. */
+  shopPlace?: ShopPlace;
   /** The one or two letters the company's drawn mark shows where it has no logo of its own (`TH`), set by the operator; absent until given, and the name's first letter is drawn. */
   markLetters?: string;
 };
+
+/** The shop's place as the settings hold it. */
+export const shopPlaceSchema = z.strictObject({
+  address: z.string().trim().min(1).max(ADDRESS_MAX),
+  ...pointSchema.shape,
+});
+export type ShopPlace = z.infer<typeof shopPlaceSchema>;
 
 /** Whether a company's mark letters are one or two characters, each one the icon drawer holds (`ICON_LETTERS` of `icons.ts`: capitals A to Z, `Đ` and digits, as stored; a test holds the two together). Written here, not read from the drawer, since the drawer's module reads this one. */
 export const markLettersAreDrawn = (letters: string): boolean => /^[A-ZĐ0-9]{1,2}$/u.test(letters);
@@ -166,6 +176,7 @@ const configShape = {
   reconcile: z.boolean().optional(),
   failReasons: reasonsSchema.optional(),
   cancelReasons: reasonsSchema.optional(),
+  shopPlace: shopPlaceSchema.optional(),
 };
 const languagesRule = {
   path: ['languages'],
@@ -267,6 +278,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   reconcile: 'reconcile',
   failReasons: 'deliveries',
   cancelReasons: 'orders',
+  shopPlace: 'deliveries',
 };
 
 const fieldsOf = (group: ShownGroup) => SETTINGS.filter((field) => SETTING_GROUP[field] === group);

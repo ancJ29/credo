@@ -345,7 +345,9 @@ export function useFormStart({
 const isBlank = ({ boxes, addRow, urgent }: Omit<TypedDraft, 'language'>) =>
   boxes.customerId === '' &&
   !boxes.walkInOn &&
-  Object.values(boxes.buyer).every((text) => text === '') &&
+  [boxes.buyer.name, boxes.buyer.phone, boxes.buyer.address, boxes.buyer.mapUrl].every(
+    (text) => text === '',
+  ) &&
   boxes.lines.length === 0 &&
   boxes.note === '' &&
   boxes.orderedOn === null &&

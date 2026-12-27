@@ -3,6 +3,7 @@ import {
   type DeliveryRequest,
   reasonsOf,
   mapUrlIsValid,
+  pointOf,
   type Order,
   type OrderDoc,
   type OrderLine,
@@ -34,18 +35,23 @@ export const mapUrlOf = ({ customer }: { customer: { extra: Record<string, unkno
   return mapUrlIsValid(url) ? url : '';
 };
 
-/** The map a driver is sent to: the customer's own link where there is one, else a Google Maps search for the address; none where there is no address. */
-export const mapTarget = (url: string, address: string) =>
-  url !== ''
-    ? url
-    : address.trim() === ''
-      ? ''
-      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+/** The map a driver is sent to for a place as `extra` keeps it: at its point where one is pinned, else its own link,
+ * else a Google Maps search for the address; none where there is none of the three. */
+export const mapOf = (extra: Record<string, unknown>) => {
+  const point = pointOf(extra);
+  if (point) return `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}`;
+  const url = mapUrlOf({ customer: { extra } });
+  const address = textIn(extra['address']);
+  if (url !== '') return url;
+  return address.trim() === ''
+    ? ''
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+};
 
 /** A customer's address as a quick view says it: the words with the way to the map under them; nothing where there is neither. */
 export function addressWithMap(customer: { extra: Record<string, unknown> }) {
   const address = textIn(customer.extra['address']);
-  const map = mapTarget(mapUrlOf({ customer }), address);
+  const map = mapOf(customer.extra);
   return map === '' ? undefined : (
     <>
       {address}
@@ -53,6 +59,11 @@ export function addressWithMap(customer: { extra: Record<string, unknown> }) {
     </>
   );
 }
+
+/** `mapOf` of a place that has a map of its own, a point or a link: none for an address in words alone, which a page
+ * that shows the words draws no link beside. */
+export const ownMapOf = (extra: Record<string, unknown>) =>
+  pointOf(extra) || mapUrlOf({ customer: { extra } }) !== '' ? mapOf(extra) : '';
 
 /** The five headings of a record's goods, in the language drawn. */
 export function useLineHeadings() {

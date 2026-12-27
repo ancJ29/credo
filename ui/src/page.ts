@@ -1,4 +1,10 @@
-import { type ClientListItem, type Language, PAGE_BEHIND, type UserView } from '@credo/shared';
+import {
+  type ClientListItem,
+  type Language,
+  PAGE_BEHIND,
+  type Point,
+  type UserView,
+} from '@credo/shared';
 import { hashKey, type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { type Api, ApiError } from './api';
@@ -7,6 +13,19 @@ import type { HeldPhotoStore } from './heldPhotos';
 import type { ListKeep } from './listKeep';
 import type { TypedOrderStore } from './typedOrders';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
+
+/** The device's map, handed down as the lookup of a place's words is. */
+export type Maps = {
+  /** The point of a written address, or none: one press, never while typing. */
+  find: (address: string, near: Point | undefined, language: Language) => Promise<Point | null>;
+  /** Draws the map in `box`; `moved` is told the middle after each move. Rejects where it cannot be drawn. */
+  draw: (
+    box: HTMLElement,
+    at: Point,
+    zoom: number,
+    moved: (at: Point, zoom: number) => void,
+  ) => Promise<{ stop: () => void }>;
+};
 
 /** What every page of the staff area is given. */
 export type PageProps = {
@@ -33,6 +52,10 @@ export type PageProps = {
   failReasons?: readonly string[] | undefined;
   /** The company's saved reasons for an order's cancel, as `failReasons`. */
   cancelReasons?: readonly string[] | undefined;
+  /** The shop's own point (`shopPlace` of the settings), where a driver's round starts: none where the company saved none, and then no note is put in order or numbered. */
+  shop?: Point | undefined;
+  /** The way to the map of this device; none where the page is shown without one (no pin is offered). */
+  maps?: Maps;
   /** Reads the settings again, where a refusal says they moved under the open app; none where the page is shown without the app. */
   readSettings?: () => Promise<void>;
   /** Saves the company's answer to whether it manages selling prices, true when it was kept; present only while no choice is made and the person may change the settings, none otherwise (nothing is asked). */
@@ -67,6 +90,8 @@ export type PageProps = {
 export type OperatorPageProps = {
   api: Api;
   onSignedOut: () => void;
+  /** The way to the map of this device, as `PageProps` has it. */
+  maps?: Maps;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
   columnWidths?: (table: string) => ColumnWidths;
 };

@@ -20,6 +20,7 @@ import { useLoad } from '../page';
 import { useSave } from '../useSave';
 import { deliveryReasons, orderReasons } from './OrderParts';
 import type { SettingsCalls } from './SavedSettings';
+import { saveSetting } from '../saveSetting';
 
 /** The reasons as typed, those of an empty box left out. */
 const listOf = (rows: readonly { text: string }[]) =>
@@ -167,7 +168,9 @@ export function ReasonSettings({
   async function send(reasons: string[]) {
     if (!doc) return;
     setSaved(false);
-    const result = await write.run(() => save({ ...doc.config, [kind]: reasons }, doc.version));
+    const result = await write.run(() =>
+      saveSetting({ read, save }, kind, doc.config[kind], reasons),
+    );
     if (result) {
       loaded.put(result.doc);
       setSaved(true);

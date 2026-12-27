@@ -6,7 +6,6 @@ import { flowKeySchema } from './flow-config';
 import { DAY_MS, filedIdSchema, idSchema } from './ids';
 import {
   type Customer,
-  ADDRESS_MAX,
   CUSTOMER_KIND,
   customerSchema,
   mapUrlIsValid,
@@ -15,6 +14,15 @@ import {
   unitSchema,
 } from './lists';
 import { phoneIsValid } from './phone';
+import {
+  ADDRESS_MAX,
+  bothOrNeither,
+  type Point,
+  POINT_RULE,
+  pointFields,
+  pointOf,
+  pointSchema,
+} from './point';
 import { can, layersOf, resolvePermissions } from './permissions';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
@@ -371,6 +379,23 @@ export function driverNotedAs<T extends { driverNote?: string }>(held: T, memo: 
   return (memo === '' ? rest : { ...rest, driverNote: memo }) as T;
 }
 
+/** A delivery marked "Giao trước" or not; the delivery itself where it says that already. */
+export function firstAs<T extends { first?: true }>(held: T, first: boolean): T {
+  if ((held.first === true) === first) return held;
+  const { first: _was, ...rest } = held;
+  return (first ? { ...rest, first } : rest) as T;
+}
+
+/** A delivery with the point of its address set; the delivery itself where it holds that point already. */
+export function pointedAs<T extends { customer: OrderCustomer }>(held: T, point: Point): T {
+  const now = pointOf(held.customer.extra);
+  if (now?.lat === point.lat && now.lng === point.lng) return held;
+  return {
+    ...held,
+    customer: { ...held.customer, extra: { ...held.customer.extra, ...point } },
+  };
+}
+
 /** A record as the log may hold it: without the driver's memo, whose words are in no log. */
 export function withoutDriverNote(record: unknown): unknown {
   if (typeof record !== 'object' || record === null || !('driverNote' in record)) return record;
@@ -458,26 +483,34 @@ export const isWalkIn = (customer: OrderCustomer): customer is WalkIn => 'walkIn
 export const customerIdOf = (customer: OrderCustomer): string | null =>
   isWalkIn(customer) ? null : customer.id;
 
-/** The delivery's copy of an order's customer or buyer, with the address and the map link chosen at the send; a place with no link takes the copy's link away. The order's own copy is not changed. */
+/** The delivery's copy of an order's customer or buyer, with the address, the map link and the point chosen at the send; a place with no link or no point takes the copy's away. The order's own copy is not changed. */
 export const withPlace = (
   customer: OrderCustomer,
-  place: { address: string; mapUrl?: string } | undefined,
+  place: { address: string; mapUrl?: string | undefined; lat?: number; lng?: number } | undefined,
 ): OrderCustomer => {
   if (place === undefined) return customer;
-  const { mapUrl: _gone, ...extra } = customer.extra;
+  const { mapUrl: _gone, lat: _lat, lng: _lng, ...extra } = customer.extra;
   return {
     ...customer,
-    extra: { ...extra, address: place.address, ...(place.mapUrl ? { mapUrl: place.mapUrl } : {}) },
+    extra: {
+      ...extra,
+      address: place.address,
+      ...(place.mapUrl ? { mapUrl: place.mapUrl } : {}),
+      ...pointOf(place),
+    },
   };
 };
 
-/** A walk-in buyer as a save names them: the name, and the phone, the address and its map link when typed (a phone typed is checked). */
-export const walkInRequestSchema = z.strictObject({
-  name: nameSchema,
-  phone: z.string().refine(phoneIsValid, 'a phone').optional(),
-  address: z.string().trim().max(ADDRESS_MAX).optional(),
-  mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
-});
+/** A walk-in buyer as a save names them: the name, and the phone, the address, its map link and its point when typed (a phone typed is checked). */
+export const walkInRequestSchema = z
+  .strictObject({
+    name: nameSchema,
+    phone: z.string().refine(phoneIsValid, 'a phone').optional(),
+    address: z.string().trim().max(ADDRESS_MAX).optional(),
+    mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+    ...pointFields,
+  })
+  .refine(bothOrNeither, POINT_RULE);
 export type WalkInRequest = z.infer<typeof walkInRequestSchema>;
 
 /** The copy an order keeps of a walk-in buyer: the one function for the server and the fake. */
@@ -486,6 +519,7 @@ export function walkInCopyOf(request: WalkInRequest): WalkIn {
   if (request.phone) extra['phone'] = request.phone;
   if (request.address) extra['address'] = request.address;
   if (request.address && request.mapUrl) extra['mapUrl'] = request.mapUrl;
+  if (request.address) Object.assign(extra, pointOf(request));
   return { walkIn: true, name: request.name, extra };
 }
 
@@ -612,6 +646,8 @@ export const deliveryRequestSchema = z
     cancelReason: cancelReasonSchema.optional(),
     /** Its own driver could not make it: written by the driver's report alone, none on a delivery cancelled in any other way. */
     failed: z.literal(true).optional(),
+    /** Marked "Giao trước": first in its driver's round of the day; none is not marked. */
+    first: z.literal(true).optional(),
     /** The order's note as it was when the order was given. */
     note: noteSchema.optional(),
     /** The office's memo for this delivery's driver, its own: a correction of the order never touches it. */
@@ -644,11 +680,14 @@ export function filledFrom<C extends OrderCustomer>(
     const now = record.extra[place];
     if ((typeof held !== 'string' || held === '') && typeof now === 'string' && now !== '') {
       extra[place] = now;
-      // The map link comes with the address it fills, never beside another address.
+      // The map link and the point come with the address they fill, never beside another address.
       if (place === 'address') {
         const { mapUrl } = record.extra;
         if (typeof mapUrl === 'string' && mapUrl !== '') extra['mapUrl'] = mapUrl;
         else delete extra['mapUrl'];
+        delete extra['lat'];
+        delete extra['lng'];
+        Object.assign(extra, pointOf(record.extra));
       }
     }
   }
@@ -1025,12 +1064,14 @@ export const sendOrderRequestSchema = z.strictObject({
       'a product once',
     )
     .optional(),
-  /** The address this delivery goes to, chosen or typed at the send (with its map link, where it has one); left out, the order's own. It is the delivery's alone. */
+  /** The address this delivery goes to, chosen or typed at the send (with its map link and its point, where it has them); left out, the order's own. It is the delivery's alone. */
   place: z
     .strictObject({
       address: z.string().trim().min(1).max(ADDRESS_MAX),
       mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+      ...pointFields,
     })
+    .refine(bothOrNeither, POINT_RULE)
     .optional(),
   /** The memo for this delivery's driver; left out, it has none. */
   driverNote: noteSchema.optional(),
@@ -1350,6 +1391,14 @@ export const driverNoteRequestSchema = z.strictObject({
   driverNote: z.string().trim().max(NOTE_MAX),
 });
 export type DriverNoteRequest = z.infer<typeof driverNoteRequestSchema>;
+
+/** A waiting delivery marked "Giao trước" or not, over the version read. */
+export const firstRequestSchema = z.strictObject({ version: tagSchema, first: z.boolean() });
+export type FirstRequest = z.infer<typeof firstRequestSchema>;
+
+/** The point of a waiting delivery's address pinned, over the version read. */
+export const pointRequestSchema = z.strictObject({ version: tagSchema, point: pointSchema });
+export type PointRequest = z.infer<typeof pointRequestSchema>;
 
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =

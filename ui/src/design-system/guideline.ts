@@ -2713,7 +2713,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) or `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device) or `first` (“Giao trước”, dark ink with white words, an arrow to a bar: delivered before the others). Its words are the dictionary’s.',
         },
         {
           prop: 'words',
@@ -2742,6 +2742,28 @@ export const GUIDELINE: {
           name: 'A count in place of the word',
           line: 'The home’s counts in the two marks’ pills.',
         },
+      ],
+      serves: 'A screen picks parts, never a style',
+      heldBy: 'review',
+      followed: 'yes',
+    },
+    {
+      part: 'StopNumber',
+      takes: [
+        {
+          prop: 'n',
+          is: 'content',
+          line: 'The note’s number on the road; left out, a quiet dot in the same room.',
+        },
+      ],
+      decides: [],
+      fixes: [
+        'Its look: a circle of 24, dark ink on grey, its figure at weight 700; it grows with a phone’s text size.',
+        'Its place: before the customer’s name or the note’s number, on the first line; it never shrinks.',
+      ],
+      states: [
+        { name: 'A stop', line: 'The number, read “Điểm giao 2”.' },
+        { name: 'No number', line: 'A dot, said to no reader: the address has no point.' },
       ],
       serves: 'A screen picks parts, never a style',
       heldBy: 'review',
@@ -6385,6 +6407,11 @@ export const GUIDELINE: {
       part: 'ListRow',
       takes: [
         { prop: 'lead', is: 'content', line: 'The row’s picture (the avatar); none draws none.' },
+        {
+          prop: 'leadFirst',
+          is: 'meaning',
+          line: 'That `lead` is part of what the row says (a stop’s number), not its picture: it stands on the name’s first line and is heard before the name.',
+        },
         {
           prop: 'name',
           is: 'content',

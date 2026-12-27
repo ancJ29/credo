@@ -64,6 +64,8 @@ import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox } from './QuantityBox';
 import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
+import { PinPlace } from './PinPlace';
+import { pinOn } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
@@ -445,6 +447,12 @@ function FormFields({
             maxLength={ADDRESS_MAX}
             value={buyer.address}
             onChange={(event) => setBuyer({ ...buyer, address: event.currentTarget.value })}
+          />
+          <PinPlace
+            on={pinOn(page)}
+            address={buyer.address}
+            pin={buyer.pin}
+            onPin={(pin) => setBuyer({ ...buyer, pin })}
           />
           <MapBox
             value={buyer.mapUrl}

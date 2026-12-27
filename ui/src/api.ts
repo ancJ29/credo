@@ -80,6 +80,8 @@ import {
   type ReturnRequest,
   type MoveDeliveryRequest,
   type DriverNoteRequest,
+  type FirstRequest,
+  type PointRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
   type CreateClientReply,
@@ -1886,6 +1888,16 @@ export function createApi({
     /** A waiting delivery's memo for its driver changed or, with `''`, taken off, over the version read; a 409 carries it as it is now. */
     async setDriverNote(id: string, request: DriverNoteRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.driverNote(id), request);
+    },
+
+    /** A waiting delivery marked "Giao trước", or not, over the version read. */
+    async setFirst(id: string, request: FirstRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.first(id), request);
+    },
+
+    /** The point of a waiting delivery's address, over the version read. */
+    async setPoint(id: string, request: PointRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.point(id), request);
     },
 
     /** A delivery note's own values changed, over the version read; a 409 carries it as it is now. */

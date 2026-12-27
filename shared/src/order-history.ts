@@ -45,6 +45,8 @@ export const ORDER_ACTIONS = [
   'delivery.cancel',
   'delivery.day',
   'delivery.driverNote',
+  'delivery.first',
+  'delivery.point',
   'delivery.fields',
   'delivery.status',
 ] as const;

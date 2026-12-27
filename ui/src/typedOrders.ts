@@ -1,4 +1,5 @@
 import type { KeyValue } from './copies';
+import { pointOf } from '@credo/shared';
 import { type HeldScope, queued, scopeKey } from './heldPhotos';
 import type { OwnTexts } from './ownTexts';
 import type { FormBoxes } from './parts/orderFormState';
@@ -64,12 +65,18 @@ const isObject = (one: unknown): one is Record<string, unknown> =>
 const areStrings = (one: unknown, keys: readonly string[]) =>
   isObject(one) && keys.every((key) => typeof one[key] === 'string');
 
+/** A buyer's pin as kept: none, or a whole one. */
+const isPin = (one: unknown) =>
+  one === undefined ||
+  (isObject(one) && typeof one['address'] === 'string' && pointOf(one) !== undefined);
+
 const isBoxes = (one: unknown) =>
   isObject(one) &&
   areStrings(one, ['customerId', 'note', 'deliverOn']) &&
   typeof one['walkInOn'] === 'boolean' &&
   (one['orderedOn'] === null || typeof one['orderedOn'] === 'string') &&
   areStrings(one['buyer'], ['name', 'phone', 'address', 'mapUrl']) &&
+  isPin((one['buyer'] as Record<string, unknown>)['pin']) &&
   isObject(one['own']) &&
   Object.values(one['own']).every((text) => typeof text === 'string') &&
   Array.isArray(one['lines']) &&

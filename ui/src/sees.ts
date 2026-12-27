@@ -24,6 +24,7 @@ import {
 } from '@credo/shared';
 import type { ParseKeys, TFunction } from 'i18next';
 import { useMemo } from 'react';
+import { useSteady } from './useSteady';
 import type { CodesNow } from './codeNow';
 import { type CopyData, useCopy, useMadeDays, useSought } from './copies';
 import { shownDay } from './day';
@@ -154,20 +155,29 @@ export function useCarried(page: PageProps, { enabled = true }: { enabled?: bool
   const { user } = page;
   const day = page.today();
   const made = useMadeDays('deliveries', day, page, day, { enabled });
-  const mine = made.docs.map(({ record }) => record).filter((one) => carries(user, one));
-  const waiting = (one: DeliveryRequest) => one.state === 'waiting';
-  const now = mine.filter((one) => one.day === day).sort((a, b) => numberOrder(a.number, b.number));
+  const records = useSteady(made.docs.map(({ record }) => record));
+  // Worked out again only when a note, the person or the day changes, so what reads them does not at each draw.
+  const carried = useMemo(() => {
+    const mine = records.filter((one) => carries(user, one));
+    const waiting = (one: DeliveryRequest) => one.state === 'waiting';
+    const now = mine
+      .filter((one) => one.day === day)
+      .sort((a, b) => numberOrder(a.number, b.number));
+    return {
+      /** Every request this person carries, of any day and any state, by number. */
+      all: [...mine].sort((a, b) => numberOrder(a.number, b.number)),
+      earlier: mine
+        .filter((one) => one.day < day && waiting(one))
+        .sort((a, b) => a.day.localeCompare(b.day) || numberOrder(a.number, b.number)),
+      today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
+    };
+  }, [records, user, day]);
   return {
     made,
     status: made.status,
     checkFailed: made.checkFailed && made.status === 'ready',
     reload: made.retry,
-    /** Every request this person carries, of any day and any state, by number. */
-    all: [...mine].sort((a, b) => numberOrder(a.number, b.number)),
-    earlier: mine
-      .filter((one) => one.day < day && waiting(one))
-      .sort((a, b) => a.day.localeCompare(b.day) || numberOrder(a.number, b.number)),
-    today: [...now.filter(waiting), ...now.filter((one) => one.state === 'delivered')],
+    ...carried,
   };
 }
 

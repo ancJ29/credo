@@ -48,6 +48,7 @@ import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
@@ -1997,10 +1998,10 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"), or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
-    props: "kind: 'late' | 'urgent' | 'unsent' · words?: string",
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"), holds a photo not sent yet (`unsent`, "Chưa gửi ảnh") or is to be delivered before the others (`first`, "Giao trước"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white, first dark ink with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent`, `myDeliveries.notSentMark` and `stops.mark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: "kind: 'late' | 'urgent' | 'unsent' | 'first' · words?: string",
     useWhen: [
-      'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
+      'A delivery note is late, urgent or to be delivered first, or holds a photo not sent: beside its number or its status.',
     ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -2033,11 +2034,45 @@ export const ENTRIES: Entry[] = [
         ),
       },
       {
+        name: 'Deliver first',
+        node: (
+          <Group>
+            <NoteMark kind="first" />
+          </Group>
+        ),
+      },
+      {
         name: 'A count in place of the word',
         node: (
           <Group>
             <NoteMark kind="urgent" words="5" />
             <NoteMark kind="late" words="2" />
+          </Group>
+        ),
+      },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'StopNumber',
+    kind: 'Marks',
+    description:
+      "A delivery note's number on its driver's round: a circle of 24, dark ink on grey, read \"Điểm giao 2\" (`stops.number`), grown by a phone's text size and never shrunk by its row. With no number (`n` left out) it is a quiet dot in the same room, said to no reader, so the rows of one list stay in line.",
+    props: 'n?: number | undefined',
+    useWhen: ["A list of one driver's waiting notes is in the order to drive: before each name."],
+    dontUseWhen: [
+      'A count of records: that is text.',
+      "A state or a flag of a note: that is StatusBadge's or NoteMark's.",
+    ],
+    instead: 'NoteMark',
+    states: [
+      {
+        name: 'A stop, two figures, none',
+        node: (
+          <Group>
+            <StopNumber n={2} />
+            <StopNumber n={14} />
+            <StopNumber />
           </Group>
         ),
       },
@@ -3262,9 +3297,9 @@ export const ENTRIES: Entry[] = [
     name: 'ListRow',
     kind: 'Lists',
     description:
-      'One record of a phone’s list: 66 px on a white ground, its picture (`lead`), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), the words wrapping, never cut, and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 48 px press 4 px from the edge, beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change.',
+      'One record of a phone’s list: 66 px on a white ground, its picture (`lead`; with `leadFirst` what stands there is part of what the row says, as a stop’s number: on the name’s first line and heard before the name), its name (grey where `dim` says the record is locked) and under it one muted line (or, where that is empty, the `placeholder` it is given: a `Placeholder`), a tag after the line (never shrunk or cut: the line’s words give way to it), the words wrapping, never cut, and a hairline across the full width between rows (none above a group’s first row). It is one press that opens the record, named by the name alone, the line its description. The acts it is given wait behind it: a drag to the left, more across than down, slides the row over them (a vertical drag still scrolls the page) and a press on the open row closes it; the acts follow the row in the tab order and the row slides open while one holds the keyboard’s focus (not a tap’s, nor a focus returned after a dialog closed), so a keyboard and a reader reach them. At its end sits an action icon (three dots, a 48 px press 4 px from the edge, beside the row’s press, never inside it) named for a reader of the screen by the name, that calls `onMenu` (the list draws the sheet it opens; none given draws no icon). It holds no state: the screen says whether the swipe is open (`swiped`) and hears each change.',
     props:
-      'lead?: ReactNode · name: string · line?: ReactNode · placeholder?: ReactNode · tag?: ReactNode · dim?: boolean · first?: boolean · acts?: RowAct[] · onMenu?: () => void · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
+      'lead?: ReactNode · leadFirst?: boolean · name: string · line?: ReactNode · placeholder?: ReactNode · tag?: ReactNode · dim?: boolean · first?: boolean · acts?: RowAct[] · onMenu?: () => void · swiped: boolean · onSwiped: (open: boolean) => void · onOpen: () => void',
     useWhen: [
       'A phone’s list of people or records, each opening its page and having one or two other acts.',
     ],

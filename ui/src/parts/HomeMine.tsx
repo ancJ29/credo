@@ -3,6 +3,7 @@ import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { TYPE } from '../design-system/tokens';
 import { useCopy } from '../copies';
 import { textIn } from '../listSheet';
@@ -12,6 +13,7 @@ import { carriedToday } from '../home';
 import { useCollectWords, useMoney } from '../number';
 import type { PageProps } from '../page';
 import { carries, useCarried } from '../sees';
+import { type Stops, useStops } from '../stops';
 import { CallAndMap } from './CallAndMap';
 import { CopyFailed } from './CopyAge';
 import { deliveryPath } from './DayDeliveries';
@@ -34,7 +36,8 @@ export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undef
     every: true,
     enabled: shown && reconciles,
   });
-  const figures = carriedToday(carried, day);
+  const stops = useStops(page, carried.all, carried.made.whole);
+  const figures = carriedToday(carried, day, stops?.sort);
   const closed = reconciles
     ? closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record
     : undefined;
@@ -44,6 +47,7 @@ export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undef
         carried,
         day,
         figures,
+        stops,
         closed,
         nothing,
         empty: carried.made.whole && nothing,
@@ -55,6 +59,8 @@ export type HomeMineRead = {
   carried: ReturnType<typeof useCarried>;
   day: string;
   figures: ReturnType<typeof carriedToday>;
+  /** The driver's round, null where the company has none. */
+  stops: Stops | null;
   closed: Reconciliation | undefined;
   nothing: boolean;
   empty: boolean;
@@ -93,7 +99,7 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const collectWords = useCollectWords();
-  const { carried, day, figures, closed } = mine;
+  const { carried, day, figures, stops, closed } = mine;
   const { made } = carried;
   const language = i18n.language as Language;
   const { next, rest, left, delivered } = figures;
@@ -101,22 +107,34 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
   const fix = useContactFix(page, next?.customer, true);
   const failure = <CopyFailed failed={carried.checkFailed} />;
   const reading = !made.stopped && <MadeDays {...made.line} />;
+  const nextSlot = next && stops?.slot(next);
+  const nextFirst = next !== undefined && stops?.first(next) === true;
+  const nextLost = next !== undefined && stops?.noPlace(next) === true;
   const rows: HomeRow[] = [
-    ...rest.map((one) => ({
-      key: one.id,
-      name: one.customer.name,
-      // Every late one is marked, not only the card's: the number, then "Quá hạn".
-      line: isLate(one, day) ? (
-        <span className={classes.marks}>
-          <span>{one.number}</span>
-          <NoteMark kind="late" />
-        </span>
-      ) : (
-        one.number
-      ),
-      side: collectWords(toCollectOf(one)),
-      to: deliveryPath(one, true),
-    })),
+    ...rest.map((one) => {
+      const slot = stops?.slot(one);
+      const late = isLate(one, day);
+      const first = stops?.first(one) === true;
+      const number = stops?.noPlace(one) ? `${one.number} · ${t('stops.noPlace')}` : one.number;
+      return {
+        key: one.id,
+        ...(slot ? { lead: <StopNumber n={slot.n} /> } : {}),
+        name: one.customer.name,
+        // Every late one is marked, not only the card's: the number, then "Quá hạn".
+        line:
+          late || first ? (
+            <span className={classes.marks}>
+              <span>{number}</span>
+              {late && <NoteMark kind="late" />}
+              {first && <NoteMark kind="first" />}
+            </span>
+          ) : (
+            number
+          ),
+        side: collectWords(toCollectOf(one)),
+        to: deliveryPath(one, true),
+      };
+    }),
     ...(delivered > 0 && left > 0
       ? [
           {
@@ -152,10 +170,13 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
                 </>
               )}
             </FilledCustomer>
-            {(isLate(next, day) || isUrgent(next)) && (
-              <div className={classes.marks}>
+            {(isLate(next, day) || isUrgent(next) || nextSlot || nextFirst) && (
+              <div className={nextSlot ? `${classes.marks} ${classes.round}` : classes.marks}>
+                {nextSlot && <StopNumber n={nextSlot.n} />}
                 {isLate(next, day) && <NoteMark kind="late" />}
                 {isUrgent(next) && <NoteMark kind="urgent" />}
+                {nextFirst && <NoteMark kind="first" />}
+                {nextLost && <span className={classes.line}>{t('stops.noPlace')}</span>}
               </div>
             )}
             {next.total !== undefined && (

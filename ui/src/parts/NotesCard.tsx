@@ -12,6 +12,7 @@ import { IconChevronRight, IconLock, IconSquarePlus } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { StatusBadge } from '../components/atoms/StatusBadge';
 import { CardFrame } from '../components/atoms/CardFrame';
 import { flowTone, STATUS_BUTTON } from '../design-system/tokens';
@@ -25,6 +26,7 @@ import classes from './NotesCard.module.css';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { staffPathFor } from './personPaths';
+import type { Stops } from '../stops';
 
 /** The notes of a day in the order a driver's card draws them: late first, then urgent, then the rest by number. */
 export function sortedNotes(notes: readonly DeliveryRequest[], today: string): DeliveryRequest[] {
@@ -59,7 +61,10 @@ export function NotesCard({
   icon,
   onQuick,
   user,
+  stops,
 }: {
+  /** The driver's round, where the company has one; the notes come in its order. */
+  stops?: Stops | null | undefined;
   /** Who reads: the driver and, in the table, the customer and the order are links for whoever may open them. */
   user?: PageProps['user'];
   driver: { id: string; name: string };
@@ -176,31 +181,47 @@ export function NotesCard({
             cells={cells}
             label={driver.name}
             onQuick={onQuick}
+            stops={stops}
           />
         </div>
       ) : (
-        notes.map((note) => (
-          <Link key={note.id} to={deliveryPath(note)} className={classes.row}>
-            <span className={classes.customer}>{note.customer.name}</span>
-            <span className={classes.number}>
-              {isLate(note, today) && <NoteMark kind="late" />}
-              {isUrgent(note) && <NoteMark kind="urgent" />}
-              <span className={classes.code}>{note.number}</span>
-            </span>
-            {collects && toCollectShown(note) !== undefined && (
-              <span className={classes.total}>{collectWords(toCollectShown(note))}</span>
-            )}
-            <span className={classes.state}>
-              <StatusBadge
-                size="sm"
-                status={note.state}
-                word={word(note)}
-                stepColour={colour(note)}
-                stepIcon={icon(note)}
-              />
-            </span>
-          </Link>
-        ))
+        notes.map((note) => {
+          const slot = stops?.slot(note);
+          return (
+            <Link
+              key={note.id}
+              to={deliveryPath(note)}
+              className={classes.row}
+              data-stop={slot ? '' : undefined}
+            >
+              {slot && (
+                <span className={classes.stop}>
+                  <StopNumber n={slot.n} />
+                </span>
+              )}
+              <span className={classes.customer}>{note.customer.name}</span>
+              <span className={classes.number}>
+                {isLate(note, today) && <NoteMark kind="late" />}
+                {isUrgent(note) && <NoteMark kind="urgent" />}
+                {stops?.first(note) && <NoteMark kind="first" />}
+                <span className={classes.code}>{note.number}</span>
+                {stops?.noPlace(note) && <span className={classes.code}>{t('stops.noPlace')}</span>}
+              </span>
+              {collects && toCollectShown(note) !== undefined && (
+                <span className={classes.total}>{collectWords(toCollectShown(note))}</span>
+              )}
+              <span className={classes.state}>
+                <StatusBadge
+                  size="sm"
+                  status={note.state}
+                  word={word(note)}
+                  stepColour={colour(note)}
+                  stepIcon={icon(note)}
+                />
+              </span>
+            </Link>
+          );
+        })
       )}
     </CardFrame>
   );

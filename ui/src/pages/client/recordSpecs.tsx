@@ -14,6 +14,7 @@ import type { ListKind } from '../../listSheet';
 import { textIn } from '../../listSheet';
 import { sameValue } from '../../settingsGroups';
 import type { PageProps } from '../../page';
+import type { PinOn } from '../../pin';
 import { CustomerForm } from '../../parts/CustomerForm';
 import { ProductForm } from '../../parts/ProductForm';
 import { ProductStockOf } from '../../parts/ProductStock';
@@ -60,6 +61,8 @@ export type Spec<D, V> = {
     pricesRequired: boolean;
     /** Whether the company manages inventory: a product's stock card is drawn only then. */
     stockKept: boolean;
+    /** What a customer's address is pinned with; none draws no press. */
+    pinOn: PinOn | undefined;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -76,7 +79,7 @@ const ownChanged = (
     (key) => !built.includes(key) && JSON.stringify(was[key]) !== JSON.stringify(now?.[key]),
   );
 /** The keys of a customer's bag its address section draws. */
-const ADDRESS_KEYS = ['address', 'mapUrl', 'addresses'];
+const ADDRESS_KEYS = ['address', 'mapUrl', 'lat', 'lng', 'addresses'];
 
 type CustomerValues = { code: string; name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;
@@ -110,9 +113,22 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
   refusedOn400: false,
   refusedWords: 'lists.customers.saveFailed', // never shown: a customer has no refused outcome
   stock: () => null,
-  form: ({ formKey, doc, fields, editing, saving, taken, holderOf, danger, onUndo, onSave }) => (
+  form: ({
+    formKey,
+    doc,
+    fields,
+    editing,
+    saving,
+    taken,
+    holderOf,
+    danger,
+    onUndo,
+    onSave,
+    pinOn,
+  }) => (
     <CustomerForm
       key={formKey}
+      pinOn={pinOn}
       doc={doc}
       fields={fields}
       editing={editing}

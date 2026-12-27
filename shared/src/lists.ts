@@ -4,6 +4,7 @@ import { extraInputSchema, extraSchema } from './extra';
 import { type Numbering } from './fields';
 import { idSchema } from './ids';
 import { importRefusedSchema } from './import';
+import { ADDRESS_MAX, bothOrNeither, POINT_RULE, pointFields, pointOf } from './point';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { nameSchema } from './records';
 import { codeSchema, employeeCodeIsValid, normaliseEmployeeCode } from './staff';
@@ -37,8 +38,7 @@ export const customerSchema = z.strictObject({
 });
 export type Customer = z.infer<typeof customerSchema>;
 
-/** The most letters of an address, and the most delivery addresses a customer's book holds besides the main one. */
-export const ADDRESS_MAX = 500;
+/** The most delivery addresses a customer's book holds besides the main one. */
 export const ADDRESSES_MAX = 10;
 
 /** The country part of a Google domain: `com`, a two-letter country (`de`), or `com`/`co` and a country (`com.vn`, `co.uk`). */
@@ -63,37 +63,42 @@ export const mapUrlIsValid = (url: string) => {
   );
 };
 
-/** One delivery address of a customer's book: an id made on the page, the address and, where it has one, its map link. */
-export const deliveryPlaceSchema = z.strictObject({
-  id: idSchema,
-  address: z.string().trim().min(1).max(ADDRESS_MAX),
-  mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
-});
+/** One delivery address of a customer's book: an id made on the page, the address and, where it has them, its map link
+ * and its point. */
+export const deliveryPlaceSchema = z
+  .strictObject({
+    id: idSchema,
+    address: z.string().trim().min(1).max(ADDRESS_MAX),
+    mapUrl: z.string().refine(mapUrlIsValid, 'a Google Maps link').optional(),
+    ...pointFields,
+  })
+  .refine(bothOrNeither, POINT_RULE);
 export type DeliveryPlace = z.infer<typeof deliveryPlaceSchema>;
 
-/** A customer's addresses, the main one first (`extra.address`, with `extra.mapUrl`), then its book (`extra.addresses`), a
- * malformed entry skipped. */
+/** A customer's addresses, the main one first (`extra.address`, with `extra.mapUrl`, `extra.lat` and `extra.lng`), then
+ * its book (`extra.addresses`), a malformed entry skipped; a point that does not read is none, its address kept. */
 export const customerPlaces = (customer: {
   extra: Record<string, unknown>;
-}): { address: string; mapUrl?: string; id?: string }[] => {
+}): { address: string; mapUrl?: string; lat?: number; lng?: number; id?: string }[] => {
   const { address, mapUrl, addresses } = customer.extra;
   const main =
     typeof address === 'string' && address.trim() !== ''
-      ? [{ address: address.trim(), ...(typeof mapUrl === 'string' && mapUrl ? { mapUrl } : {}) }]
+      ? [
+          {
+            address: address.trim(),
+            ...(typeof mapUrl === 'string' && mapUrl ? { mapUrl } : {}),
+            ...pointOf(customer.extra),
+          },
+        ]
       : [];
   const book = Array.isArray(addresses)
-    ? addresses.flatMap((entry) => {
-        const read = deliveryPlaceSchema.safeParse(entry);
-        return read.success ? [read.data] : [];
+    ? addresses.flatMap((entry: unknown) => {
+        const { lat, lng, ...rest } = Object(entry) as Record<string, unknown>;
+        const read = deliveryPlaceSchema.safeParse(rest);
+        return read.success ? [{ ...read.data, ...pointOf({ lat, lng }) }] : [];
       })
     : [];
   return [...main, ...book.slice(0, ADDRESSES_MAX)];
-};
-
-/** Whether two addresses are the same place: trimmed, runs of spaces as one, letter case ignored; the map link is not compared. */
-export const samePlace = (a: { address: string }, b: { address: string }) => {
-  const norm = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
-  return norm(a.address) === norm(b.address);
 };
 
 /** The most a unit is: a bag, a tonne, a thousand bricks. */

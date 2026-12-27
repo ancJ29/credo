@@ -7,14 +7,13 @@ import {
   DEMO_PRODUCTS,
   demoId,
 } from './demo';
+import { ADDRESS_MAX } from './point';
 import {
-  ADDRESS_MAX,
   ADDRESSES_MAX,
   addCustomerRequestSchema,
   customerPlaces,
   deliveryPlaceSchema,
   mapUrlIsValid,
-  samePlace,
   addProductRequestSchema,
   CUSTOMER_NUMBERING,
   customerAddedAs,
@@ -589,10 +588,5 @@ describe('a customer’s addresses', () => {
       deliveryPlaceSchema.safeParse({ ...place(1), address: 'x'.repeat(ADDRESS_MAX + 1) }).success,
     ).toBe(false);
     expect(deliveryPlaceSchema.safeParse({ address: 'A' }).success).toBe(false);
-  });
-
-  it('is the same place when the letters match once trimmed, runs of spaces as one and case ignored, the link not compared', () => {
-    expect(samePlace({ address: ' 12  Nguyễn   Trãi ' }, { address: '12 nguyễn trãi' })).toBe(true);
-    expect(samePlace({ address: '12 Nguyễn Trãi' }, { address: '14 Nguyễn Trãi' })).toBe(false);
   });
 });
