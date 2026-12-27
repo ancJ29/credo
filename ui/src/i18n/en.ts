@@ -2054,7 +2054,7 @@ export const en = {
       driver: 'The note’s driver may always press',
       outside: 'For goods sent another way or taken at the shop',
       title: 'Who may press “{{button}}”',
-      titleOutside: 'Who may press “{{button}}” for goods sent outside or taken at the shop',
+      titleOutside: 'Who may press “{{button}}” for goods sent another way or taken at the shop',
       departments: 'Departments',
       people: 'One by one',
       always: 'the owner · may always press',
