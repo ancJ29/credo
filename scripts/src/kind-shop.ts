@@ -9,6 +9,7 @@ import {
 } from '@credo/shared';
 import type { DemoKind } from '@credo/shared/demo-kinds';
 import { companyCalls } from './days-make';
+import { daysPace } from './days-pace';
 import { makeLimits, type ShopLimits } from './kind-shop-limits';
 import { daysOfShop, fillShop, LOCAL_ROOT_PASSWORD, makeShop, type Shop } from './local-companies';
 import type { PhotoSink } from './running/photo-store';
@@ -100,14 +101,19 @@ async function peopleOf({ storage }: ShopStack, code: string): Promise<KindShop[
 /**
  * The two companies of `DEMO_FILL=kind:<key>`: a shop filled with the kind, the days of its kind and the records at the
  * app's limits (`makeLimits`), and an empty one with the kind's settings and its first setup open. A step that fails
- * throws with its reason: nobody is handed half a shop. The kind's key is only the parameter; every pick is read from
+ * throws with its reason: nobody is handed half a shop. `say` is told how far the days have got as they are made, and
+ * days too slow to end within their limit are stopped (`daysPace`). The kind's key is only the parameter; every pick is read from
  * what the companies hold.
  */
-export async function makeKindShop(stack: ShopStack, kind: DemoKind): Promise<KindShop> {
+export async function makeKindShop(
+  stack: ShopStack,
+  kind: DemoKind,
+  say: (line: string) => void,
+): Promise<KindShop> {
   const { key } = kind;
   const shop = companyOf(`shop-${key}`, `Cửa hàng mẫu (${key})`);
   await made(stack, shop, key, { firstSetup: false });
-  const days = await daysOfShop(stack.storage, shop, key, stack);
+  const days = await daysOfShop(stack.storage, shop, key, { ...stack, watch: daysPace(say) });
   if (days.failed !== undefined) throw new Error(days.failed);
   const people = await peopleOf(stack, shop.code);
   const limits = await makeLimits({ ...stack, code: shop.code, password: LOCAL_ROOT_PASSWORD });

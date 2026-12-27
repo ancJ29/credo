@@ -37,6 +37,7 @@ import {
   vietnamAt,
   vietnamDay,
 } from '@credo/shared';
+import type { DaysAt } from './days-pace';
 import { between, type DemoDays, type PlannedOrder, planDays } from './days-plan';
 import { type PhotoSink, sendPicture } from './running/photo-store';
 
@@ -105,7 +106,8 @@ type Act = { at: number; run: () => Promise<unknown> };
  * A shop just made and filled, given the orders of its last days (`planDays`): the product's own back end in this
  * process, its clock at each act's time, each act made by the person who would do it, signed in, so every id, number,
  * rule and line of the log is the product's own. An act later than `now` is left undone, so the newest orders stand
- * where their day has got to. Answers how many orders were written; a failure says how far it got.
+ * where their day has got to. Answers how many orders were written; a failure says how far it got. `watch`, where
+ * given, is told after each act where the days stand, and stops them by throwing (`daysPace`).
  */
 export async function makeDays({
   storage,
@@ -115,6 +117,7 @@ export async function makeDays({
   now,
   activity,
   photos,
+  watch,
 }: {
   storage: CStorageClient;
   code: string;
@@ -124,6 +127,7 @@ export async function makeDays({
   now: number;
   activity: ActivityClient;
   photos: PhotoSink;
+  watch?: ((at: DaysAt) => void) | undefined;
 }): Promise<number> {
   let clock = now;
   const app = buildApp({
@@ -342,9 +346,10 @@ export async function makeDays({
       .flatMap(actsOf)
       .filter((act) => act.at <= now)
       .sort((a, b) => a.at - b.at);
-    for (const act of acts) {
+    for (const [at, act] of acts.entries()) {
       clock = act.at;
       await act.run();
+      watch?.({ done: at + 1, acts: acts.length, written, planned });
     }
     return written;
   } catch (error) {

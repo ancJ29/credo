@@ -29,6 +29,7 @@ import {
 import { DEMO_KINDS, demoKindOf } from '@credo/shared/demo-kinds';
 import { z } from 'zod';
 import { makeDays } from './days-make';
+import type { daysPace } from './days-pace';
 import type { PhotoSink } from './running/photo-store';
 import { runSeed } from './seed';
 
@@ -241,7 +242,12 @@ export async function fillShop(
 }
 
 /** What the days of a shop's kind are made with: the audit service the product writes its log to, and where the pictures go. */
-export type DaysSink = { activity: ActivityClient; photos: PhotoSink };
+export type DaysSink = {
+  activity: ActivityClient;
+  photos: PhotoSink;
+  /** Told where the days stand after each act (`makeDays`); the local copy's own start gives none. */
+  watch?: ReturnType<typeof daysPace>;
+};
 
 /**
  * Gives a shop just filled the days of its kind (`makeDays`), where the kind has any. Returns what its line says of them, or

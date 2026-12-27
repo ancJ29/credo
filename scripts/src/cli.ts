@@ -159,7 +159,7 @@ const demoTodayAtTen = () => {
  * `fill` is the `DEMO_FILL` of the environment: `around-today` fills the demo company as `StartOptions.demoFill`
  * says; `kind:<key>`, a kind of `pnpm seed`, keeps the demo company as it is and makes beside it, before the command
  * starts, a shop filled with that kind and an empty one (`makeKindShop`), told to the command as `CREDO_SHOP`; a making
- * that fails says why and ends the stack (1), the command not started. Any other word is refused by name (2).
+ * that fails says why and ends the stack (1), the command not started; the days say how far they are as they are made. Any other word is refused by name (2).
  */
 export async function runStack(
   argv: string[],
@@ -224,6 +224,7 @@ export async function runStack(
                     }),
                   },
                   kind,
+                  out,
                 );
               } catch (error) {
                 out(`error: the shop was not made: ${(error as Error).message}`);
