@@ -9,6 +9,8 @@ type PartBox = {
   rest: number;
   text: string;
   bad: boolean;
+  /** What a bad box says where it is not "no quantity": a picked line's part, which is given whole or not at all. */
+  says?: 'orders.pickWhole';
 };
 
 /** What the give's boxes say: each line's box, the lines to send (none where every box holds its line's whole rest,
@@ -29,15 +31,24 @@ export function giveOf(
   language: string,
 ): Give {
   const asked: { productId: string; quantity: number }[] = [];
-  const boxes = rest.map(({ productId, name, unit, quantity: left }) => {
+  const boxes = rest.map(({ productId, name, unit, quantity: left, picks }) => {
     const text = typed[productId] ?? plainNumberOf(left, language);
     const none = ['', '0'].includes(text.trim());
     const read = quantityOf(text, language);
     const quantity = read.kind === 'quantity' ? read.value : 0;
-    const bad =
-      !none && (read.kind !== 'quantity' || thousandthsOf(quantity) > thousandthsOf(left));
+    const over = thousandthsOf(quantity) - thousandthsOf(left);
+    const part = picks !== undefined && read.kind === 'quantity' && over !== 0;
+    const bad = !none && (read.kind !== 'quantity' || over > 0 || part);
     if (!bad && !none) asked.push({ productId, quantity });
-    return { productId, name, unit, rest: left, text, bad };
+    return {
+      productId,
+      name,
+      unit,
+      rest: left,
+      text,
+      bad,
+      ...(bad && part ? { says: 'orders.pickWhole' as const } : {}),
+    };
   });
   const whole =
     asked.length === rest.length &&

@@ -16,6 +16,8 @@ import {
   customerIdOf,
   isWalkIn,
   orderAddedAs,
+  PICKS_REFUSED,
+  type OrderLine,
   walkInCopyOf,
   type Order,
   orderRoutes,
@@ -62,7 +64,6 @@ import { type Asked, mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
-import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
@@ -84,6 +85,7 @@ import {
   type Step,
   type Whole,
 } from '../records/whole';
+import { readListSetup } from '../records/list-setup';
 import { registerListCopy } from './copies';
 import { pressOrder } from './press-order';
 import { dayOf, filedIdOf, type Deps } from './request';
@@ -104,18 +106,21 @@ async function productsOf(storage: TenantStorage) {
 async function priced(
   storage: TenantStorage,
   body: z.infer<typeof saveOrderRequestSchema>,
-  held: readonly { productId: string; code: string }[] = [],
+  held: readonly OrderLine[] = [],
 ) {
   // A walk-in buyer is no record: the copy is made from the save alone, and no customer is read.
-  const [customer, products, pricesRequired] = await Promise.all([
+  // The products' fields are read for a save that sends cells alone.
+  const picked = body.lines.some((line) => line.cells !== undefined);
+  const [customer, products, pricesRequired, fields] = await Promise.all([
     body.walkIn
       ? walkInCopyOf(body.walkIn)
       : // Both callers parse with a schema that names a customer or a walk-in buyer, one of the two.
         customerOf(storage, body.customerId as string),
     productsOf(storage),
     readSettingOn(storage, pricesOn),
+    picked ? readListSetup(storage, 'products').then(({ setup }) => setup.customFields) : [],
   ]);
-  const lines = priceLines(body.lines, products, pricesRequired);
+  const lines = priceLines(body.lines, products, pricesRequired, fields, held);
   // A customer or a product the lists lack (deleted, or never there) is named, so the page can say which is gone.
   if (!customer) throw new HttpError(400, 'Bad request', { details: GONE_CUSTOMER });
   if (lines.kind === 'unknown') {
@@ -134,6 +139,9 @@ async function priced(
         held.find((line) => line.productId === lines.productId)?.code,
       ),
     });
+  }
+  if (lines.kind === 'picks') {
+    throw new HttpError(400, 'Bad request', { details: PICKS_REFUSED });
   }
   if (lines.kind !== 'priced') {
     throw new HttpError(400, 'Bad request', { details: 'a customer and products of the lists' });

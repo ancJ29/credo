@@ -5,9 +5,11 @@ import {
   fieldKeyIsReserved,
   fieldKeyIsValid,
   FIELD_KINDS,
+  PICKED_FIELDS_MAX,
 } from '@credo/shared';
 import {
   Box,
+  Checkbox,
   Divider,
   Group,
   Input,
@@ -40,6 +42,8 @@ export type OwnDraft = {
   inList: boolean;
   /** An order's field read on its delivery notes too. */
   onNote: boolean;
+  /** A product's field whose values are picked on an order's line. */
+  pickedOnOrder: boolean;
   options: OptionDraft[];
   /** The values of saved options removed in this edit: not given again to a new option, since a record may hold one. */
   gone: string[];
@@ -57,6 +61,7 @@ export function ownDraftsOf(customFields: readonly CustomField[]): OwnDraft[] {
     kind: field.kind,
     inList: field.inList,
     onNote: field.onNote === true,
+    pickedOnOrder: field.pickedOnOrder === true,
     gone: [],
     options: field.options.map((option) => ({
       key: key++,
@@ -117,6 +122,7 @@ export function ownFieldsFrom(own: readonly OwnDraft[]) {
           : [],
         inList: field.inList,
         ...(field.onNote ? { onNote: true as const } : {}),
+        ...(isPicked(field) ? { pickedOnOrder: true as const } : {}),
       };
     }),
   );
@@ -164,6 +170,8 @@ type InputsProps = {
   kinds: readonly FieldKind[];
   onChange: (next: Partial<OwnDraft>) => void;
   nextKey: () => number;
+  /** The tick "picked on orders", where the caller offers it; `full` once two other fields hold it. */
+  picking?: { full: boolean } | undefined;
 };
 
 /** The word of each own field's kind. */
@@ -179,6 +187,12 @@ export const KIND_WORDS = {
 /** Whether a kind holds options the company lists. */
 const hasOptions = (kind: FieldKind) => kind === 'choice' || kind === 'choices';
 
+/** Whether a kind holds many values: the two that may be picked on an order. */
+const manyValues = (kind: FieldKind) => kind === 'choices' || kind === 'words';
+
+/** Whether a field is ticked and still of a kind that may be. */
+const isPicked = (field: OwnDraft) => field.pickedOnOrder && manyValues(field.kind);
+
 /** The word that names a kind of own field. */
 const kindWord = (kind: CustomField['kind']) => KIND_WORDS[kind];
 
@@ -190,6 +204,7 @@ function OwnFieldInputs({
   kinds,
   onChange: changeField,
   nextKey,
+  picking,
 }: InputsProps) {
   const { t } = useTranslation();
   const nameless = (name: string) =>
@@ -294,6 +309,15 @@ function OwnFieldInputs({
           </ActionButton>
         </Stack>
       )}
+      {picking && manyValues(field.kind) && (
+        <Checkbox
+          label={t('setup.ownPicked')}
+          description={picking.full ? t('setup.ownPickedMost') : undefined}
+          checked={field.pickedOnOrder}
+          disabled={picking.full}
+          onChange={(event) => changeField({ pickedOnOrder: event.currentTarget.checked })}
+        />
+      )}
     </Stack>
   );
 }
@@ -317,7 +341,10 @@ export function OwnFieldsEditor({
   kinds = FIELD_KINDS,
   tick = 'inList',
   refused = false,
+  picking = false,
 }: {
+  /** A product's fields: a field of many values may be ticked "picked on orders", two at most. */
+  picking?: boolean;
   /** A save was refused: the first wrong row opens and each wrong box says what is wrong. */
   refused?: boolean;
   fields: readonly OwnDraft[];
@@ -379,6 +406,15 @@ export function OwnFieldsEditor({
                   kinds={kinds}
                   onChange={(next) => change(field.key, next)}
                   nextKey={nextKey}
+                  picking={
+                    picking
+                      ? {
+                          full:
+                            !field.pickedOnOrder &&
+                            fields.filter(isPicked).length >= PICKED_FIELDS_MAX,
+                        }
+                      : undefined
+                  }
                 />
                 <DeleteButton
                   name={name}
@@ -405,6 +441,7 @@ export function OwnFieldsEditor({
               kind: 'text',
               inList: false,
               onNote: false,
+              pickedOnOrder: false,
               options: [],
               gone: [],
             },

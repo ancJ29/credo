@@ -211,7 +211,8 @@ describe('RecordLines', () => {
 
     const rows = within(screen.getByRole('table')).getAllByRole('row');
     expect([...rows[1].querySelectorAll('td')].map((cell) => cell.textContent)).toEqual([
-      'Sticky rice',
+      // with no price column the line's note stands under the name
+      `Sticky rice${NOTE}`,
       'box',
       '12',
       'Remove',
@@ -271,7 +272,9 @@ describe('RecordLines', () => {
 
       expect(screen.getAllByRole('columnheader').map((one) => one.textContent)).toEqual(headed);
       const [first, , foot] = screen.getAllByRole('row').slice(1);
-      expect(within(first).getAllByRole('cell')[0].textContent).toBe('Sticky ricebox');
+      expect(within(first).getAllByRole('cell')[0].textContent).toBe(
+        prices ? 'Sticky ricebox' : `Sticky rice${NOTE}box`,
+      );
       const cells = within(foot)
         .getAllByRole('cell')
         .map((one) => one.textContent);
@@ -300,4 +303,41 @@ describe('RecordLines with a page for a name', () => {
       expect(screen.getByText(LONG)).toBeTruthy();
     },
   );
+});
+
+describe('RecordLines with picks', () => {
+  const picked = [
+    {
+      ...lines[0],
+      note: NOTE,
+      picks: ['Black: M 10'],
+      open: { words: 'Edit', label: 'Edit the sizes', onPress: () => {} },
+    },
+    lines[1],
+  ];
+
+  it('on a phone draws them under the name, and their press at the row’s end', () => {
+    atWidth('phone');
+    draw(<RecordLines headings={headings} lines={picked} total={total} />);
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(within(first).getByText('Black: M 10')).toBeDefined();
+    expect(within(first).getByRole('button', { name: 'Edit the sizes' })).toBeDefined();
+    expect(within(second).queryByRole('button')).toBeNull();
+  });
+
+  it('from 768 draws them in the name’s cell, the press in the last, and a line’s note under the name where there is no price column', () => {
+    atWidth('wide');
+    const remove = { words: 'Remove', label: 'Remove it', onPress: () => {} };
+    draw(
+      <RecordLines
+        headings={headings}
+        lines={[{ ...picked[0], act: remove }, picked[1]]}
+        total={total}
+        prices={false}
+      />,
+    );
+    const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell');
+    expect(cells[0].textContent).toBe(`Sticky rice${NOTE}Black: M 10`);
+    expect(within(cells[cells.length - 1]).getAllByRole('button')).toHaveLength(2);
+  });
 });

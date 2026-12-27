@@ -12,6 +12,7 @@ import {
   type OrderHistoryReply,
   orderDayOf,
   phoneShown,
+  picksShown,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import { Group, Stack, Text } from '@mantine/core';
@@ -446,6 +447,7 @@ export function NoteLines({
           })
         : `${numberOf(line.quantity, i18n.language)} ${line.unit}`,
     figure: prices && line.amount !== undefined ? money(line.amount) : undefined,
+    picks: line.picks && picksShown(line.picks, i18n.language as Language),
   }));
   const drawn = rows.slice(0, first.shown);
   return (

@@ -1416,6 +1416,9 @@ export type DriverNoteRequest = z.infer<typeof driverNoteRequestSchema>;
 export const pointRequestSchema = z.strictObject({ version: tagSchema, point: pointSchema });
 export type PointRequest = z.infer<typeof pointRequestSchema>;
 
+/** What a save or a correction says when a line's cells are by a field neither picked on orders nor held by the line. */
+export const PICKS_REFUSED = 'cells by fields picked on orders';
+
 /** A line's amount, and why an order cannot be priced. */
 export type Priced =
   | { kind: 'priced'; lines: OrderLine[]; total?: number }

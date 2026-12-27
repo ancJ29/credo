@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Box, Stack, Text } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
 import { PHONE_QUERY, TYPE } from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
@@ -35,7 +35,7 @@ export function RecordLines({
   more?: ReactNode;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
-  const acting = lines.some((line) => line.act);
+  const acting = lines.some((line) => line.act || line.open);
   if (!phone && !rows) {
     const table = (
       <DataTable
@@ -48,14 +48,34 @@ export function RecordLines({
           ...(prices ? [{ heading: headings.amount, number: true, oneLine: true }] : []),
           ...(acting ? [{ heading: '' }] : []),
         ]}
-        rows={lines.map(({ key, name: words, to, unit, price, quantity, amount, note, act }) => {
+        rows={lines.map((line) => {
+          const { key, name: words, to, unit, price, quantity, amount, note, act, open } = line;
+          // Under the name: a note where no price column holds it, then the picks.
+          const under = (!prices && note) || line.picks;
           const plain = <PersonName quiet name={words} to={to} />;
-          const name = strong ? (
+          const named = strong ? (
             <Text span inherit {...TYPE.bodyStrong}>
               {plain}
             </Text>
           ) : (
             plain
+          );
+          const name = under ? (
+            <>
+              {named}
+              {!prices && note && (
+                <Text size="xs" c="var(--credo-warning-text)">
+                  {note}
+                </Text>
+              )}
+              {line.picks?.map((text) => (
+                <Text key={text} inherit>
+                  {text}
+                </Text>
+              ))}
+            </>
+          ) : (
+            named
           );
           return {
             key,
@@ -84,7 +104,18 @@ export function RecordLines({
                 : []),
               quantity,
               ...(prices ? [amount] : []),
-              ...(acting ? [act && <Act act={act} />] : []),
+              ...(acting
+                ? [
+                    open ? (
+                      <Group gap="xs" wrap="nowrap" justify="flex-end">
+                        <Act act={open} />
+                        {act && <Act act={act} />}
+                      </Group>
+                    ) : (
+                      act && <Act act={act} />
+                    ),
+                  ]
+                : []),
             ],
           };
         })}
@@ -117,7 +148,7 @@ export function RecordLines({
       data-under={underLine || undefined}
       style={{ listStyle: 'none', padding: 0, marginBlock: 0 }}
     >
-      {lines.map(({ key, name, to, each, sum, note, act }) => (
+      {lines.map(({ key, name, to, each, sum, note, act, picks, open }) => (
         <li key={key} className={classes.row}>
           <div className={classes.name}>
             <Text {...(strong ? TYPE.bodyStrong : {})}>
@@ -129,9 +160,13 @@ export function RecordLines({
                 {note}
               </Text>
             )}
+            {picks?.map((text) => (
+              <Text key={text}>{text}</Text>
+            ))}
           </div>
           <div className={classes.end}>
             {prices && <Text className={classes.sum}>{sum}</Text>}
+            {open && <Act act={open} />}
             {act && <Act act={act} />}
           </div>
         </li>

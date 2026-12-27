@@ -22,3 +22,18 @@
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
+
+/* A row with its picks: they take a line of their own, and the name keeps the figure beside it. */
+.row[data-picks] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.row[data-picks] > .name {
+  flex: 1 1 0;
+}
+
+.picks {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}

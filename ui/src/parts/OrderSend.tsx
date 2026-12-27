@@ -613,7 +613,7 @@ export function SendForm({
                   {line.unit}
                 </Text>
               </Group>
-              {line.bad && <QuantitySays />}
+              {line.bad && (line.says ? <Input.Wrapper error={t(line.says)} /> : <QuantitySays />)}
             </Stack>
           ))}
         </Stack>
