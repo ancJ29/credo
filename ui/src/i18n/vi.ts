@@ -491,6 +491,7 @@ export const vi: Dictionary = {
     replaceLink: 'Đường dẫn thay thế',
     delete: 'Xóa',
     linkTitle: 'Đường dẫn mời mới cho {{name}}',
+    replaceTitle: 'Đường dẫn thay thế cho {{name}}',
     linkIntroActive:
       'Đường dẫn cũ hết hiệu lực ngay. Khi {{name}} đăng ký, khóa truy cập cũ bị hủy.',
     linkIntroInvited: 'Các đường dẫn mời trước đó sẽ hết hiệu lực ngay.',

@@ -492,6 +492,7 @@ export const en = {
     replaceLink: 'Replacement link',
     delete: 'Remove',
     linkTitle: 'New invite link for {{name}}',
+    replaceTitle: 'Replacement link for {{name}}',
     linkIntroActive:
       'Earlier links stop working at once. When {{name}} enrolls, the old passkeys are removed.',
     linkIntroInvited: 'Earlier invite links stop working at once.',
