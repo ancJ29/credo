@@ -347,7 +347,10 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   )}
                   thumb={(n) => t('myDeliveries.photoThumb', { n })}
                   remove={t('myDeliveries.removePhoto')}
-                  caption={t('myDeliveries.photoCount', { count: photos.length, max: PROOF_MAX })}
+                  caption={t('myDeliveries.photoCount', {
+                    count: keptCount + photos.length,
+                    max: PROOF_MAX,
+                  })}
                 />
               )}
               {movedTo !== null && (
@@ -558,7 +561,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               </>
             ) : (
               <>
-                {photos.length < PROOF_MAX && (
+                {keptCount + photos.length < PROOF_MAX && (
                   <BarPress
                     tone="plain"
                     icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
