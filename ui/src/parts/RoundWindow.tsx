@@ -48,9 +48,18 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
   const icons = useIconSizes();
   const phone = usePhone();
   const today = page.today();
-  // What it opened on: a newer copy of the order never moves the draft, and its time is what the save says was seen.
+  // What it opened on: a newer copy of the order never moves the draft.
   const [opened] = useState(order);
   const held = opened?.stops ?? [];
+  // What the save says was seen: the time of the order opened on, and once a save was refused as changed by another,
+  // that of the order which came instead, so a person who was told may save theirs.
+  const openedAt = opened?.at ?? null;
+  const [seen, setSeen] = useState(openedAt);
+  const [refused, setRefused] = useState(false);
+  if (refused && (order?.at ?? null) !== seen) {
+    setSeen(order?.at ?? null);
+    setRefused(false);
+  }
   const [draft, setDraft] = useState<readonly string[]>(held);
   const [picking, setPicking] = useState<{ id: string; open: boolean }>();
   /** The stop last moved by a choice, and its number: the focus follows it and the live line says it. */
@@ -80,6 +89,17 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
     ...unplaced.map((note) => ({ note })),
   ];
 
+  const namesakes = new Set<string>();
+  const twice = new Set<string>();
+  for (const { note } of rows) {
+    const { name } = note.customer;
+    if (namesakes.has(name)) twice.add(name);
+    namesakes.add(name);
+  }
+  /** A stop as it is named: by its customer, and by its note's number too where the name stands on more rows than one. */
+  const called = ({ number, customer }: DeliveryRequest) =>
+    twice.has(customer.name) ? `${customer.name} · ${number}` : customer.name;
+
   /** The places a stop may take: those of the placed ones, and for an unplaced one the place after the last. */
   const choicesOf = (n: number | undefined) =>
     Array.from({ length: placed.length + (n === undefined ? 1 : 0) }, (_, index) => {
@@ -87,7 +107,7 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
       const there = placed[index];
       return {
         value: place,
-        label: there ? `${place} · ${waiting.get(there)!.customer.name}` : place,
+        label: there ? `${place} · ${called(waiting.get(there)!)}` : place,
       };
     });
   const put = (id: string, n: number) => {
@@ -98,13 +118,16 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
   };
 
   async function save() {
-    // The numbers drawn are the ones stored already: there is nothing to write.
+    // The numbers drawn are the ones stored already: there is nothing to write. Not so once another's order took
+    // the place of the one opened on.
     const same =
+      seen === openedAt &&
       placed.length === kept(held).length &&
       placed.every((id, index) => held[front + index] === id);
     if (same) return onClose();
-    const done = await write.run(() =>
-      page.api.orderRound(day, { driver: driver.id, stops: placed, seen: opened?.at ?? null }),
+    const done = await write.run(
+      () => page.api.orderRound(day, { driver: driver.id, stops: placed, seen }),
+      () => setRefused(true),
     );
     if (done) onClose();
   }
@@ -153,7 +176,7 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
         <Caption>{t('stops.hint')}</Caption>
         <Stack gap="xs" ref={list}>
           {rows.map(({ note, n }) => {
-            const name = note.customer.name;
+            const name = called(note);
             const words =
               n === undefined ? t('stops.placeOfNone', { name }) : t('stops.placeOf', { name, n });
             const number = (expanded: boolean) => (
@@ -194,8 +217,11 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
                 )}
                 <div className={classes.who}>
                   <span className={classes.name}>
-                    {isUrgent(note) && <NoteMark kind="urgent" />} {name}
+                    {isUrgent(note) && <NoteMark kind="urgent" />} {note.customer.name}
                   </span>
+                  {twice.has(note.customer.name) && (
+                    <span className={classes.code}>{note.number}</span>
+                  )}
                   {lost(note) ? (
                     <Caption>{t('stops.noPlace')}</Caption>
                   ) : n === undefined ? (
@@ -211,14 +237,14 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
         <VisuallyHidden role="status" aria-live="polite">
           {moved &&
             waiting.has(moved.id) &&
-            t('stops.moved', { name: waiting.get(moved.id)!.customer.name, n: moved.n })}
+            t('stops.moved', { name: called(waiting.get(moved.id)!), n: moved.n })}
         </VisuallyHidden>
       </Dialog>
       {phone && picked && (
         <PickerSheet
           opened={picking.open}
           onClose={() => setPicking({ ...picking, open: false })}
-          title={t('stops.putAt', { name: picked.note.customer.name })}
+          title={t('stops.putAt', { name: called(picked.note) })}
           choices={choicesOf(picked.n)}
           chosen={String(picked.n)}
           onPick={(value) => {

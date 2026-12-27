@@ -37,6 +37,13 @@
   font-weight: var(--credo-fw-600);
 }
 
+/* A note's number, never broken across two lines. */
+.code {
+  color: var(--credo-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+}
+
 .address {
   overflow: hidden;
   color: var(--credo-text-muted);
