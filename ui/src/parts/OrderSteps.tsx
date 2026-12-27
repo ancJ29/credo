@@ -31,7 +31,7 @@ import { ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { type useOutside } from './OrderOutside';
-import { IconArrowBackUp, IconSend } from '@tabler/icons-react';
+import { IconFileArrowLeft, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
@@ -188,7 +188,8 @@ export function useReopenAct(
   return {
     word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
     // A way back wears the arrow back, never the draft's pencil: the pencil is "Sửa đơn".
-    icon: <IconArrowBackUp size={ICON_SIZES.button} />,
+    // its own, not the arrow of "Trở lại" beside it in the menu
+    icon: <IconFileArrowLeft size={ICON_SIZES.button} />,
   };
 }
 
@@ -458,6 +459,7 @@ export function OrderStatusRow({
       {reopens && (
         <CancelAsk
           calm
+          icon={<IconFileArrowLeft size={ICON_SIZES.mark} />}
           asking={asking === 'reopen'}
           title={reopenWord}
           subject={named}

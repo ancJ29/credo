@@ -13,7 +13,7 @@ import { useFirstRows } from '../useFirstRows';
 import type { TFunction } from 'i18next';
 import { Radio, Stack, TextInput } from '@mantine/core';
 import { IconCircleX } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES } from '../design-system/tokens';
 import { MapLink } from '../components/atoms/MapLink';
@@ -378,6 +378,7 @@ export function CancelAsk({
   reasons,
   keep,
   calm = false,
+  icon,
   onCancel,
   onClose,
 }: {
@@ -395,6 +396,8 @@ export function CancelAsk({
   keep?: string;
   /** A step that is not a cancel (back to draft): the question in the warning tone, its main not red. */
   calm?: boolean;
+  /** The question's own icon, where the act is not a cancel. */
+  icon?: ReactNode;
   onCancel: (reason?: string) => void;
   onClose: () => void;
 }) {
@@ -416,7 +419,7 @@ export function CancelAsk({
       sheet
       confirm={{
         tone: calm ? 'warning' : 'danger',
-        icon: <IconCircleX size={ICON_SIZES.mark} />,
+        icon: icon ?? <IconCircleX size={ICON_SIZES.mark} />,
         lines: more === undefined ? [text] : [text, more],
       }}
       acts={{
