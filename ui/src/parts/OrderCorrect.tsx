@@ -17,7 +17,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { TYPE } from '../design-system/tokens';
 import { againOver, boxesOf } from '../orderFollow';
-import { useListFields } from '../listFields';
+import { useListFields, useRereadOnRefused } from '../listFields';
 import { rewritten } from '../pickGrid';
 import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf } from '../number';
@@ -74,6 +74,7 @@ export function OrderCorrect({
   const products = useCopy('products', page, { every: true });
   const ofProducts = useListFields('products', page);
   const save = useSave<OrderDoc>(page);
+  useRereadOnRefused(save.detail);
   const [open, setOpen] = useState(false);
   // Each press of the menu's item opens the form, once.
   const [seen, setSeen] = useState(pressed);
@@ -103,6 +104,16 @@ export function OrderCorrect({
     })),
     note,
   };
+  // As the new order's form: cells by a field unticked under the open form go, the figure stays.
+  if (open && ofProducts.version !== '') {
+    const stillTaken = keptLines(boxes.lines, ofProducts.fields, drawn);
+    if (stillTaken.some((line, at) => line !== boxes.lines[at]))
+      setRows(
+        rows.map((row, at) =>
+          stillTaken[at] === boxes.lines[at] ? row : { productId: row.productId, text: row.text },
+        ),
+      );
+  }
   const followed = useOrderFollow({
     drawn: open ? drawn : null,
     latest: doc,
@@ -142,16 +153,21 @@ export function OrderCorrect({
       },
     },
   });
-  // a kept edit with cells waits for what says which of them the save would still take
+  // a kept edit with cells waits, while they are read, for what says which of them the save would still take
   const waits =
     (edit.kept?.grid !== undefined || edit.kept?.boxes.lines.some((line) => line.cells) === true) &&
-    !(ofProducts.answered && products.data);
+    !(ofProducts.answered && (products.status !== 'loading' || products.paused));
   // A closed form is filled from the order as it opens: what was typed before a cancel, and the last failure, are gone.
   if (seen !== pressed && !waits) {
     setSeen(pressed);
     if (!open) {
       const back = edit.kept?.from ? restoredEdit(edit.kept, doc, [], language) : null;
-      const lines = back ? keptLines(back.boxes.lines, ofProducts.fields, doc) : linesOf(doc);
+      // fields that could not be read say nothing against a cell
+      const lines = !back
+        ? linesOf(doc)
+        : ofProducts.version === ''
+          ? back.boxes.lines
+          : keptLines(back.boxes.lines, ofProducts.fields, doc);
       setRows(rowsOf(lines, language));
       setNote(back ? back.boxes.note : (doc.record.note ?? ''));
       const grid = back ? edit.kept?.grid : undefined;
@@ -206,6 +222,9 @@ export function OrderCorrect({
       : [...asked, { productId, quantity: held }];
   const noteText = note.trim();
   const changed = noteText !== (drawn.record.note ?? '') || !sameValue(sent, linesOf(drawn));
+  /** A product picked meanwhile (a colleague's save) takes no quantity from the box: its grid opens instead. */
+  const picked = () =>
+    rows.some((row) => row.productId === productId && row.cells) && picking.start(productId);
   const addRow = () => {
     const text = plainNumberOf(held, language);
     setRows(
@@ -243,6 +262,7 @@ export function OrderCorrect({
   /** The save takes the row in hand first, so that a save that fails keeps it as a line. Refused because the order
    * moved, it goes again by itself where nothing of the form changed; else what changed is said. */
   const press = () => {
+    if (inHand && picked()) return;
     if (inHand) addRow();
     const request = {
       version: drawn.v,
@@ -355,7 +375,9 @@ export function OrderCorrect({
           bad={badQuantity}
           picks={page.quantityPicks}
           disabled={!inHand || badQuantity}
-          onAdd={addRow}
+          onAdd={() => {
+            if (!picked()) addRow();
+          }}
         />
         <Textarea
           label={t('orders.note')}

@@ -26,6 +26,7 @@ import {
   type Lines,
   heldBy,
   joined,
+  keptLines,
   rowInHand,
   dayRange,
   pricedLines,
@@ -202,6 +203,9 @@ function FormFields({
     window.setTimeout(() => box.current?.focus(), 60);
 
   const moved = movedOf(doc, products);
+  // A field unticked under the open form takes its cells off the lines, whose save would be refused for ever.
+  const stillTaken = keptLines(lines, productFields, doc);
+  if (stillTaken.some((line, at) => line !== lines[at])) setLines(stillTaken);
   const priced = pricedLines(lines, products, doc, productFields);
   // a line the form dropped no longer asks to be saved at its new price
   const repriced = priced.some((line) => moved.has(line.productId));
@@ -315,6 +319,10 @@ function FormFields({
       setQuantityText(plainNumberOf(typedQuantity.value, language));
   };
 
+  /** A product picked meanwhile (a colleague's save) takes no quantity from the box: its grid opens instead. */
+  const picked = () =>
+    lines.some((line) => line.productId === productId && line.cells) && picking.start(productId);
+
   const addLine = () => {
     setLines(joined(lines, productId, quantity));
     setProductId('');
@@ -326,6 +334,7 @@ function FormFields({
   const save = (confirmNow?: true) => {
     // a refused box, or values too long together, holds the save and is said at the boxes
     if (own.take() === null) return;
+    if (inHand && picked()) return;
     const sent = inHand ? joined(lines, productId, quantity) : lines;
     if (inHand) addLine();
     const { request, changed } = saveOf(boxes, sent, {
@@ -436,7 +445,9 @@ function FormFields({
       onQuantityLeave={leaveQuantity}
       quantityBad={badQuantity && boxLeft}
       addDisabled={productId === '' || badQuantity}
-      onAdd={addLine}
+      onAdd={() => {
+        if (!picked()) addLine();
+      }}
       inHand={inHand}
     />
   );

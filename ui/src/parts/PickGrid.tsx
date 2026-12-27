@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { IconAction } from '../components/atoms/IconAction';
 import { Dialog } from '../components/organisms/Dialog';
 import { ICON_SIZES, PHONE_QUERY, PRESS, TYPE } from '../design-system/tokens';
-import { numberOf, plainNumberOf, quantityOf, steppedCell } from '../number';
+import { cellOf, numberOf, plainNumberOf, quantityOf, steppedCell } from '../number';
 import { type Grid, type GridBlock, readGrid } from '../pickGrid';
 import { useMatches } from '../useMatches';
 import { useShownInHand } from '../useShownInHand';
@@ -163,7 +163,7 @@ function Block({
     return typed.kind === 'quantity' ? addQuantities(total, typed.value) : total;
   }, 0);
   const held = shown ? block.boxes.find((box) => box.id === hand) : undefined;
-  const typed = quantityOf((held && texts[held.id]) ?? '', i18n.language);
+  const typed = cellOf((held && texts[held.id]) ?? '', i18n.language);
   const write = (id: string, value: number | '') =>
     onTexts({ ...texts, [id]: value === '' ? '' : plainNumberOf(value, i18n.language) });
   const step = (by: 1 | -1, icon: ReactNode) => {

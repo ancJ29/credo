@@ -84,6 +84,14 @@ export function quantityOf(text: string, language: string): TypedQuantity {
   return { kind: 'quantity', value: read.value };
 }
 
+/** A box of the size grid, read: a 0 there is an empty box, as a person leaves a size out. */
+export const cellOf = (text: string, language: string): TypedQuantity => {
+  const read = readNumberText(text, language, { minus: false, decimals: 3 });
+  return read.kind !== 'bad' && read.kind !== 'none' && read.value === 0
+    ? { kind: 'none' }
+    : quantityOf(text, language);
+};
+
 /** A quantity one press away: what the box holds one more (`by` 1) or one less (-1), in thousandths, so that 2,5
  * becomes 3,5; an empty box counts as 1. None where the box holds no quantity, where one less would be under 1 (a
  * line is taken away by its own press) and where one more passes `QUANTITY_MAX`. */

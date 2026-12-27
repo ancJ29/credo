@@ -1,4 +1,6 @@
-import type { CustomField, SetupList } from '@credo/shared';
+import { type CustomField, PICKS_REFUSED, type SetupList } from '@credo/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useCopy } from './copies';
 import type { PageProps } from './page';
 
@@ -20,4 +22,12 @@ export function useListFields(list: SetupList, page: PageProps) {
     answered: copy.status !== 'loading' || copy.paused,
     version: copy.data?.version ?? '',
   };
+}
+
+/** A save refused for cells by a field no longer picked on orders reads the fields again, so the form drops them. */
+export function useRereadOnRefused(detail: string | null) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (detail === PICKS_REFUSED) void client.invalidateQueries({ queryKey: ['list-fields'] });
+  }, [client, detail]);
 }

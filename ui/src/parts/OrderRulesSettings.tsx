@@ -15,7 +15,7 @@ import { SettingsSection } from '../components/molecules/SettingsSection';
 import { type RecordOutcome, SaveMessage } from '../components/organisms/SaveMessage';
 import { Loaded } from '../frame/Loaded';
 import { useLoad } from '../page';
-import { saveSetting } from '../saveSetting';
+import { saveSettings } from '../saveSetting';
 import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
 import type { SettingsCalls } from './SavedSettings';
@@ -106,7 +106,7 @@ function RulesForm({ title, rules, saved, saving, outcome, onSave, onReload }: F
   );
 }
 
-/** A section of the company's rules, saved with the company's settings (`saveSetting`, one changed tick after another): the root's own, and the console's over a client's. */
+/** A section of the company's rules, saved with the company's settings (`saveSettings`, the changed ticks in one write): the root's own, and the console's over a client's. */
 export function OrderRulesSettings({
   title,
   rules,
@@ -136,15 +136,10 @@ export function OrderRulesSettings({
     if (!doc) return;
     setSaved(false);
     const was = ticksOf(doc.config, rules);
-    const result = await write.run(async () => {
-      let done: Awaited<ReturnType<typeof saveSetting>> | undefined;
-      for (const { key } of rules.filter((each) => ticks[each.key] !== was[each.key])) {
-        done = await saveSetting({ read, save }, key, doc.config[key], ticks[key]);
-        if (done.kind !== 'saved') break;
-      }
-      // the bar saves a section only while it holds a change
-      return done!;
-    });
+    const changes = rules
+      .filter((each) => ticks[each.key] !== was[each.key])
+      .map(({ key }) => ({ key, from: doc.config[key], value: ticks[key] }));
+    const result = await write.run(() => saveSettings({ read, save }, changes));
     if (result) {
       loaded.put(result.doc);
       setSaved(true);

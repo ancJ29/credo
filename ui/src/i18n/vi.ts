@@ -794,6 +794,7 @@ export const vi: Dictionary = {
     leftOut: '{{count}} phiếu vừa được người khác đổi.',
     leftOutOne: '{{count}} phiếu vừa được người khác đổi.',
     nobody: 'Chưa có tài xế khác.',
+    gone: 'Ngày này không còn phiếu chưa giao nào của {{name}}.',
     closed: 'Ngày này đã chốt sổ cho tài xế đó. Hãy chọn người khác.',
     failed: 'Chưa đổi được tài xế. Hãy thử lại.',
     forbidden: 'Bạn không được đổi tài xế.',
@@ -1766,6 +1767,8 @@ export const vi: Dictionary = {
     },
   },
   orders: {
+    picksRefused: 'Trường chọn trên đơn hàng vừa đổi. Xem lại các dòng rồi lưu.',
+    giveShort: '{{name}}: chỉ còn {{n}}',
     pickNone: 'Chưa chọn {{names}}',
     pick: 'Chọn',
     pickEdit: 'Sửa',

@@ -176,10 +176,14 @@ const driverAfter = (memo: z.infer<typeof memoSchema>) => {
 
 const drivenSchema = z.looseObject({ driver: z.looseObject({ id: z.string() }) });
 
-/** Which delivery an entry of one is about, and whether its own driver, the memo's record's, did it. */
+/** Which delivery an entry of one is about, and whether its own driver, the memo's record's, did it: never for a
+ * change of driver, whose record after holds the new one. */
 const deliveryOf = (entry: ReadEntry, memo: z.infer<typeof memoSchema>) => {
   const after = drivenSchema.safeParse(memo.after);
-  const byDriver = after.success && entry.actorId === personActorId(after.data.driver.id);
+  const byDriver =
+    entry.action !== 'delivery.driver' &&
+    after.success &&
+    entry.actorId === personActorId(after.data.driver.id);
   return {
     ...(entry.targetId === null ? {} : { delivery: entry.targetId }),
     ...(byDriver ? { byDriver: true as const } : {}),

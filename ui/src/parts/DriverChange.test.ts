@@ -1,6 +1,9 @@
 import { DEMO_DELIVERIES } from '@credo/shared/demo';
 import { describe, expect, it } from 'vitest';
-import { waitingOf } from './DriverChange';
+import { renderHook } from '@testing-library/react';
+import type { PageProps } from '../page';
+import type { usePresses } from '../presses';
+import { useMayChangeDriver, waitingOf } from './DriverChange';
 
 const [one] = DEMO_DELIVERIES;
 
@@ -20,5 +23,22 @@ describe('the notes a driver’s whole day names', () => {
       note('e', 'waiting'),
     ];
     expect(waitingOf(notes, 'd-1')).toEqual(['a', 'e']);
+  });
+});
+
+describe('who may change a delivery’s driver', () => {
+  const asked = (may: boolean, rights: string[]) => {
+    const page = {
+      changesDriver: true,
+      user: { root: false, permissions: Object.fromEntries(rights.map((one) => [one, true])) },
+    } as unknown as PageProps;
+    const presses = { may: () => may } as unknown as ReturnType<typeof usePresses>;
+    return renderHook(() => useMayChangeDriver(page, presses)).result.current;
+  };
+
+  it('is whoever may give, the right to edit orders or not', () => {
+    expect(asked(true, ['orders.canView'])).toBe(true);
+    expect(asked(false, ['orders.canView', 'orders.canEdit'])).toBe(false);
+    expect(asked(true, [])).toBe(false);
   });
 });

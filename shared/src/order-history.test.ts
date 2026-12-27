@@ -292,6 +292,24 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(order).not.toHaveProperty('byDriver');
   });
 
+  it('a change of driver to oneself is not the driver’s own act', () => {
+    const line = orderActOf(
+      entry({
+        actorId: 'employee.p1',
+        action: 'delivery.driver',
+        targetId: 'd1',
+        memo: {
+          by: 'Tuấn',
+          before: null,
+          after: { driver: { id: 'p1', name: 'Tuấn' } },
+          outcome: 'saved',
+        },
+      }),
+    );
+    expect(line).toMatchObject({ delivery: 'd1', toId: 'p1' });
+    expect(line).not.toHaveProperty('byDriver');
+  });
+
   it('a cancel of an order or a delivery says why, as the record after the act holds it, and one with none says none', () => {
     const cancel = (action: string, after: object) =>
       entry({

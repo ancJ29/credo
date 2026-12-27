@@ -40,8 +40,9 @@ const titleOf = ([first, ...rest]: readonly Slip[]) =>
 /**
  * The paper slips of a page's delivery notes, printed by the browser. A press draws them as a child of `body`, hidden on
  * the screen, marks `body` so that nothing else is printed, and opens the print window once the logo and the typeface are
- * in. The paper stays until the page is left: a phone's print window returns at once, and a paper taken away early prints
- * blank. Where the company prints no slip, `may` is false and nothing is read or drawn.
+ * in. A phone's print window returns at once, and a paper taken away early prints blank, so the paper stays until the
+ * page is touched again (a key or a pointer pressed, which a print window or a phone's sheet does not give it) or left:
+ * it is that press's picture, and the browser's own print would give it later in place of the page. Where the company prints no slip, `may` is false and nothing is read or drawn.
  */
 export function useSlips(page: PageProps, codes: CodesNow) {
   const { slip: shop, user } = page;
@@ -54,6 +55,8 @@ export function useSlips(page: PageProps, codes: CodesNow) {
     every: true,
     enabled: shop !== undefined && fills,
   });
+  // A slip pressed while they are read would leave out the phone and the address the page fills a moment later.
+  const waits = fills && customers.status === 'loading' && !customers.paused;
   const { pathname, search } = useLocation();
   const here = `${pathname}${search}`;
   const [job, setJob] = useState<{ at: string; slips: readonly Slip[] } | null>(null);
@@ -69,6 +72,12 @@ export function useSlips(page: PageProps, codes: CodesNow) {
     const putBack = () => {
       if (was !== undefined && document.title === title) document.title = was;
     };
+    const drop = () => {
+      document.body.removeAttribute('data-slips');
+      setJob(null);
+    };
+    // heard before the page's own parts, which may stop the event
+    const touches = ['keydown', 'pointerdown'] as const;
     document.body.setAttribute('data-slips', '');
     void ready(paper.current!).then(() => {
       setBusy(false);
@@ -77,9 +86,11 @@ export function useSlips(page: PageProps, codes: CodesNow) {
       document.title = title;
       window.addEventListener('afterprint', putBack, { once: true });
       window.print();
+      for (const touch of touches) window.addEventListener(touch, drop, true);
     });
     return () => {
       left = true;
+      for (const touch of touches) window.removeEventListener(touch, drop, true);
       window.removeEventListener('afterprint', putBack);
       putBack();
       document.body.removeAttribute('data-slips');
@@ -107,7 +118,7 @@ export function useSlips(page: PageProps, codes: CodesNow) {
   }
 
   return {
-    may: shop !== undefined && held,
+    may: shop !== undefined && held && !waits,
     busy,
     print,
     paper:
