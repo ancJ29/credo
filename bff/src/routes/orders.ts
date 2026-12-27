@@ -138,9 +138,10 @@ async function priced(
   if (lines.kind !== 'priced') {
     throw new HttpError(400, 'Bad request', { details: 'a customer and products of the lists' });
   }
-  // The customer's other addresses stay in their book: they do not travel in every order and delivery.
+  // The customer's other addresses stay in their book, the usual one's id with them: they do not travel in every order and
+  // delivery.
   if (isWalkIn(customer)) return { customer, lines: lines.lines, total: lines.total };
-  const { addresses: _book, ...extra } = customer.extra;
+  const { addresses: _book, usualPlace: _usual, ...extra } = customer.extra;
   return { customer: { ...customer, extra }, lines: lines.lines, total: lines.total };
 }
 

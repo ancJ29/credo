@@ -101,6 +101,15 @@ export const customerPlaces = (customer: {
   return [...main, ...book.slice(0, ADDRESSES_MAX)];
 };
 
+/** The entry of a customer's book that `extra.usualPlace` names (their usual delivery address); none where it names
+ * none. The main address has no id and is never one. Read it only where `keepsUsualPlaces`. */
+export const usualPlaceOf = (customer: { extra: Record<string, unknown> }) => {
+  const { usualPlace } = customer.extra;
+  return typeof usualPlace === 'string'
+    ? customerPlaces(customer).find((place) => place.id === usualPlace)
+    : undefined;
+};
+
 /** The most a unit is: a bag, a tonne, a thousand bricks. */
 export const UNIT_MAX = 20;
 /** A price in whole đồng, above zero and no more than 10¹². None is none, never 0. */
