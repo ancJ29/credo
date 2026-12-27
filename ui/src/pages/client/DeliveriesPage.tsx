@@ -231,9 +231,9 @@ export function DeliveriesPage(page: PageProps) {
     />
   );
 
-  /** A day's heading on a phone: its date, and how many notes it shows once every day is read. */
+  /** A day's heading on a phone: its date, and how many notes it shows once every day is read; no count of none. */
   const headingOf = (one: string, count: number) =>
-    made.whole ? `${shownDay(one, language)} · ${count}` : shownDay(one, language);
+    made.whole && count > 0 ? `${shownDay(one, language)} · ${count}` : shownDay(one, language);
   const notes =
     rows.length === 0 ? (
       // Until every day is read the day may hold requests made earlier: no "there is none" before.
