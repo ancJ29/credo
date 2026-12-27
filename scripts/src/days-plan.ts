@@ -31,8 +31,6 @@ export type PlannedOrder = {
   failed?: { at: number; reason: string; again: number; sentFor: string };
   /** The delivery day moved, once, to the day it is delivered. */
   moved?: number;
-  /** To the customer's own address, though their book holds another place. */
-  ownAddress: boolean;
   /** Whether a second picture, of the packed goods, goes with the delivery's slip. */
   packs: boolean;
   /** Who writes it, who does the steps after, and who drives it: each a share of the people there are, from 0 to 1. */
@@ -184,6 +182,9 @@ function plannedOrder(
       : undefined;
   const moved = again && next() < 0.03 && why === undefined;
   const nextDay = deliveredOn(lead + 1);
+  const urgent = next() < 0.05;
+  // the draw of a choice no order makes any more, kept so that every order after it stays as it was accepted
+  next();
   return {
     day,
     customer,
@@ -192,7 +193,7 @@ function plannedOrder(
       .map((line) => line.note)
       .join('. ')
       .slice(0, NOTE_MAX),
-    urgent: next() < 0.05,
+    urgent,
     made,
     confirmed,
     given,
@@ -211,7 +212,6 @@ function plannedOrder(
           },
         }),
     ...(moved ? { moved: between(given, delivered, 0.5) } : {}),
-    ownAddress: next() < 0.2,
     packs: next() < 1 / 3,
     writer: next(),
     helper: next(),

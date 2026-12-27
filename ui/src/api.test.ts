@@ -2899,6 +2899,30 @@ describe('the API client', () => {
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version, day: request.day }));
     });
 
+    it('marks a waiting request "Giao trước" and pins it, each over the version read, a 409 being a conflict', async () => {
+      const { calls, api } = fake(
+        json(cancelled),
+        json(cancelled),
+        json({ error: 'moved', current: requestDoc }, 409),
+      );
+      const mark = { version, first: true };
+      const pin = { version, point: { lat: 10.86, lng: 106.63 } };
+
+      expect(await api.setFirst(request.id, mark)).toEqual({ kind: 'done', doc: cancelled });
+      expect(await api.setPoint(request.id, pin)).toEqual({ kind: 'done', doc: cancelled });
+      expect(await api.setFirst(request.id, mark)).toEqual({
+        kind: 'conflict',
+        current: requestDoc,
+      });
+      expect(calls.map(({ path }) => path).slice(0, 2)).toEqual([
+        `/api/deliveries/${request.id}/first`,
+        `/api/deliveries/${request.id}/point`,
+      ]);
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0]?.init.body).toBe(JSON.stringify(mark));
+      expect(calls[1]?.init.body).toBe(JSON.stringify(pin));
+    });
+
     it('changes a waiting request’s memo for its driver over the version read, a 409 being a conflict', async () => {
       const { calls, api } = fake(
         json(cancelled),

@@ -5,14 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import { textIn } from '../listSheet';
-import { mapTarget, mapUrlOf } from './OrderParts';
+import { mapOf } from './OrderParts';
 import { usePhone } from '../usePhone';
 import classes from './CallAndMap.module.css';
 
-/** How a customer is reached: "Gọi khách" to their phone and "Bản đồ" to their saved map link, else to their address, side
- * by side, one alone where there is one; where they hold neither, one line says so, with "Thêm" beside it for whoever may
- * add them (`onAdd` opens the page's window). Given `callOnPhoneAlone` the call is drawn on a phone only, since a computer
- * does not ring. The one home of the two presses, on a delivery's pages and on the driver's home. */
+/** How a customer is reached: "Gọi khách" to their phone and "Bản đồ" to their pinned point, else their saved map link,
+ * else their address (`mapOf`), side by side, one alone where there is one; where they hold neither, one line says so,
+ * with "Thêm" beside it for whoever may add them (`onAdd` opens the page's window). Given `callOnPhoneAlone` the call is
+ * drawn on a phone only, since a computer does not ring. The one home of the two presses, on a delivery's pages and on
+ * the driver's home. */
 export function CallAndMap({
   customer,
   onAdd,
@@ -25,7 +26,7 @@ export function CallAndMap({
   const { t } = useTranslation();
   const phone = usePhone();
   const number = textIn(customer.extra['phone']);
-  const target = mapTarget(mapUrlOf({ customer }), textIn(customer.extra['address']));
+  const target = mapOf(customer.extra);
   if (number === '' && target === '')
     return (
       <div className={classes.none}>

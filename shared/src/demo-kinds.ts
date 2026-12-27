@@ -87,10 +87,11 @@ export type DemoKind = {
   key: string;
   /** The question's words, one line. */
   words: string;
-  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, and its
-   * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's. */
+  /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, its
+   * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's, and the shop's place,
+   * left out for a kind that puts no delivery note in order. */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
-    Pick<TenantConfig, 'failReasons' | 'cancelReasons'>;
+    Pick<TenantConfig, 'failReasons' | 'cancelReasons' | 'shopPlace'>;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
     base: PermissionLayer;
@@ -2197,48 +2198,150 @@ const SPORTSWEAR_NHAN_VIEN: PermissionLayer = {
 /** The map link of every address of the sportswear shop, its customers' and their nhà xe's. */
 const SPORTSWEAR_MAP = 'https://maps.app.goo.gl/GwqtFBjJw6jmtRHLA';
 
-/** The carriers' depots the sportswear shop's far customers take their goods at, as the first four customers' books name them. */
+/** The carriers' depots the sportswear shop's far customers take their goods at, each with its point, as the first four customers' books name them. */
 const SPORTSWEAR_DEPOTS = [
-  'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
-  'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
-  'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
-  'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+  {
+    address: 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+    lat: 10.74008,
+    lng: 106.61918,
+  },
+  {
+    address: 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh',
+    lat: 10.81494,
+    lng: 106.7107,
+  },
+  {
+    address: 'Nhà xe Kim Long, Bến xe An Sương, 16 Lê Quang Đạo (Quốc lộ 22), Bà Điểm, Hóc Môn',
+    lat: 10.84365,
+    lng: 106.61327,
+  },
+  {
+    address: 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân',
+    lat: 10.74008,
+    lng: 106.61918,
+  },
+  {
+    address: 'Nhà xe Đông Hải, Bến xe Miền Đông mới, Xa lộ Hà Nội, Dĩ An, Bình Dương',
+    lat: 10.87955,
+    lng: 106.81619,
+  },
 ];
 
-/** KH-009 on, for the month of orders: name, address and, outside the city, the depot (1 to 4) its goods also go to. */
-const SPORTSWEAR_MORE: [string, string, number?][] = [
-  ['Shop Thể Thao Nhật Tân', '45 Nguyễn Trãi, Quận 5, TP. Hồ Chí Minh'],
-  ['Thể Thao Đại Phát', '312 Cách Mạng Tháng Tám, Quận 3, TP. Hồ Chí Minh'],
-  ['Shop Đồ Chạy Bộ Thanh Trúc', '78 Phan Đăng Lưu, Phú Nhuận, TP. Hồ Chí Minh'],
-  ['Thể Thao Vạn Lộc', '154 Lý Thường Kiệt, Quận 10, TP. Hồ Chí Minh'],
-  ['Shop Bóng Đá Kim Ngân', '23 Nguyễn Sơn, Tân Phú, TP. Hồ Chí Minh'],
-  ['Thể Thao Khải Hoàn', '401 Lê Đức Thọ, Gò Vấp, TP. Hồ Chí Minh'],
-  ['Shop Đồ Tập Mỹ Duyên', '92 Xô Viết Nghệ Tĩnh, Bình Thạnh, TP. Hồ Chí Minh'],
-  ['Thể Thao Trường An', '267 Kha Vạn Cân, Thủ Đức, TP. Hồ Chí Minh'],
-  ['Shop Thể Thao Việt Hùng', '18 Tân Sơn Nhì, Tân Phú, TP. Hồ Chí Minh'],
-  ['Thể Thao Ngọc Lan', '530 Huỳnh Tấn Phát, Quận 7, TP. Hồ Chí Minh'],
-  ['Shop Cầu Lông Đức Trí', '61 Hòa Bình, Quận 11, TP. Hồ Chí Minh'],
-  ['Thể Thao Phương Nam', '149 Âu Cơ, Tân Bình, TP. Hồ Chí Minh'],
-  ['Shop Đồ Gym Tuấn Kiệt', '205 Phạm Văn Đồng, Thủ Đức, TP. Hồ Chí Minh'],
-  ['Thể Thao Hải Yến', '34 Bình Long, Bình Tân, TP. Hồ Chí Minh'],
-  ['Shop Thể Thao An Khang', '117 Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh'],
-  ['Thể Thao Quốc Dũng', '82 Lê Văn Việt, TP. Thủ Đức, TP. Hồ Chí Minh'],
-  ['Shop Đồ Bơi Cẩm Tú', '256 Nơ Trang Long, Bình Thạnh, TP. Hồ Chí Minh'],
-  ['Thể Thao Thiên Ân', '71 Tỉnh Lộ 10, Bình Chánh, TP. Hồ Chí Minh'],
-  ['Shop Bóng Rổ Gia Bảo', '190 Hậu Giang, Quận 6, TP. Hồ Chí Minh'],
-  ['Thể Thao Mạnh Cường', '39 Trần Não, TP. Thủ Đức, TP. Hồ Chí Minh'],
-  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', 1],
-  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', 2],
+/** KH-009 on, for the month of orders: name, address and either the address's point (in and around the city) or, far away,
+ * the depot (1 to 5) its goods go to. The points and the real addresses, here and above: © OpenStreetMap contributors, ODbL. */
+const SPORTSWEAR_MORE: [string, string, { lat: number; lng: number } | number][] = [
+  [
+    'Shop Thể Thao Nhật Tân',
+    '519A Lê Văn Khương, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.887678, lng: 106.647547 },
+  ],
+  [
+    'Thể Thao Đại Phát',
+    '32 Lê Văn Khương, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.863238, lng: 106.649716 },
+  ],
+  [
+    'Shop Đồ Chạy Bộ Thanh Trúc',
+    '586 Nguyễn Văn Quá, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.841914, lng: 106.630655 },
+  ],
+  [
+    'Thể Thao Vạn Lộc',
+    '163 Nguyễn Văn Quá, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.830991, lng: 106.627488 },
+  ],
+  [
+    'Shop Bóng Đá Kim Ngân',
+    '948 Nguyễn Văn Quá, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.849152, lng: 106.636574 },
+  ],
+  [
+    'Thể Thao Khải Hoàn',
+    '1034 Nguyễn Ảnh Thủ, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.870201, lng: 106.61866 },
+  ],
+  [
+    'Shop Đồ Tập Mỹ Duyên',
+    '469 Tô Ký, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.857384, lng: 106.619633 },
+  ],
+  [
+    'Thể Thao Trường An',
+    '29/4 Trường Chinh, Quận 12, TP. Hồ Chí Minh',
+    { lat: 10.830443, lng: 106.621624 },
+  ],
+  [
+    'Shop Thể Thao Việt Hùng',
+    '100 Gia Long, Lái Thiêu, Thuận An, Bình Dương',
+    { lat: 10.903084, lng: 106.695607 },
+  ],
+  [
+    'Thể Thao Ngọc Lan',
+    '125 Nguyễn Văn Tiết, Lái Thiêu, Thuận An, Bình Dương',
+    { lat: 10.911468, lng: 106.703856 },
+  ],
+  [
+    'Shop Cầu Lông Đức Trí',
+    '1283 Tỉnh lộ 43, Bình Hòa, Thuận An, Bình Dương',
+    { lat: 10.892366, lng: 106.723749 },
+  ],
+  [
+    'Thể Thao Phương Nam',
+    '186 Cách Mạng Tháng Tám, Thuận An, Bình Dương',
+    { lat: 10.934017, lng: 106.687577 },
+  ],
+  [
+    'Shop Đồ Gym Tuấn Kiệt',
+    '2/14A ĐT 743, Bình Hòa, Thuận An, Bình Dương',
+    { lat: 10.905374, lng: 106.727719 },
+  ],
+  [
+    'Thể Thao Hải Yến',
+    '119 Nguyễn An Ninh, Dĩ An, Bình Dương',
+    { lat: 10.900339, lng: 106.767796 },
+  ],
+  [
+    'Shop Thể Thao An Khang',
+    '109 Nguyễn Hữu Cảnh, Dĩ An, Bình Dương',
+    { lat: 10.900308, lng: 106.782303 },
+  ],
+  [
+    'Thể Thao Quốc Dũng',
+    '95 Huỳnh Thị Tươi, Tân Đông Hiệp, Dĩ An, Bình Dương',
+    { lat: 10.932824, lng: 106.772689 },
+  ],
+  [
+    'Shop Đồ Bơi Cẩm Tú',
+    '202 Trần Văn Ơn, Phú Lợi, Thủ Dầu Một, Bình Dương',
+    { lat: 10.981018, lng: 106.675561 },
+  ],
+  [
+    'Thể Thao Thiên Ân',
+    '297 Thích Quảng Đức, Thủ Dầu Một, Bình Dương',
+    { lat: 10.978185, lng: 106.658389 },
+  ],
+  [
+    'Shop Bóng Rổ Gia Bảo',
+    '272 Huỳnh Văn Lũy, Phú Lợi, Thủ Dầu Một, Bình Dương',
+    { lat: 10.996249, lng: 106.674884 },
+  ],
+  [
+    'Thể Thao Mạnh Cường',
+    '499 Lê Hồng Phong, Phú Lợi, Thủ Dầu Một, Bình Dương',
+    { lat: 10.973559, lng: 106.681854 },
+  ],
+  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', 5],
+  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', 5],
   ['Shop Đồ Tập Bích Phượng', '204 Hai Bà Trưng, Buôn Ma Thuột, Đắk Lắk', 3],
-  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', 4],
-  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', 1],
-  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', 2],
-  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', 3],
-  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', 4],
-  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', 1],
-  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', 2],
-  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', 3],
-  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', 4],
+  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', 1],
+  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', 4],
+  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', 1],
+  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', 5],
+  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', 3],
+  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', 4],
+  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', 1],
+  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', 4],
+  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', 3],
 ];
 
 const SPORTSWEAR_DAYS: DemoKind['days'] = {
@@ -2248,18 +2351,25 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
   writers: 'Nhân viên',
   drivers: 'Giao hàng',
   note: { sizes: 'size', colours: 'colour' },
-  customers: SPORTSWEAR_MORE.map(([name, address, depot], at) => ({
+  customers: SPORTSWEAR_MORE.map(([name, address, where], at) => ({
     code: `KH-${String(at + 9).padStart(3, '0')}`,
     name,
     extra: {
       phone: `09085000${String(at + 9).padStart(2, '0')}`,
       address,
       mapUrl: SPORTSWEAR_MAP,
-      ...(depot === undefined
-        ? {}
-        : {
-            addresses: [{ ...nhaXe(at + 9, SPORTSWEAR_DEPOTS[depot - 1]), mapUrl: SPORTSWEAR_MAP }],
-          }),
+      ...(typeof where === 'number'
+        ? {
+            addresses: [
+              {
+                ...nhaXe(at + 9, SPORTSWEAR_DEPOTS[where - 1].address),
+                lat: SPORTSWEAR_DEPOTS[where - 1].lat,
+                lng: SPORTSWEAR_DEPOTS[where - 1].lng,
+                mapUrl: SPORTSWEAR_MAP,
+              },
+            ],
+          }
+        : where),
     },
   })),
 };
@@ -2328,6 +2438,12 @@ const SPORTSWEAR: DemoKind = {
       'Khách hết vốn, hẹn đợt sau',
       'Hết mẫu khách cần',
     ],
+    // where a driver's round starts (© OpenStreetMap contributors, ODbL)
+    shopPlace: {
+      address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
+      lat: 10.86878,
+      lng: 106.633831,
+    },
   },
   staff: {
     base: NO_COMMON,
@@ -2354,7 +2470,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Shop Thể Thao Minh Quân',
         extra: {
           phone: '0908500001',
-          address: '128 Lê Văn Sỹ, Phú Nhuận, TP. Hồ Chí Minh',
+          address: '327A Hà Huy Giáp, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.866838,
+          lng: 106.679858,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2363,7 +2481,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Thể Thao Gia Huy',
         extra: {
           phone: '0908500002',
-          address: '56 Quang Trung, Gò Vấp, TP. Hồ Chí Minh',
+          address: '196 Hà Huy Giáp, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.852644,
+          lng: 106.678988,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2372,7 +2492,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Shop Đồ Tập Hương Giang',
         extra: {
           phone: '0908500003',
-          address: '214 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh',
+          address: '125A Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.861381,
+          lng: 106.631904,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2381,7 +2503,9 @@ const SPORTSWEAR: DemoKind = {
         name: 'Thể Thao Tân Tiến',
         extra: {
           phone: '0908500004',
-          address: '89 Võ Văn Ngân, Thủ Đức, TP. Hồ Chí Minh',
+          address: '187 Hiệp Thành 13, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.87719,
+          lng: 106.637164,
           mapUrl: SPORTSWEAR_MAP,
         },
       },
@@ -2395,6 +2519,8 @@ const SPORTSWEAR: DemoKind = {
           addresses: [
             {
               ...nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              lat: 10.74008,
+              lng: 106.61918,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],
@@ -2410,6 +2536,8 @@ const SPORTSWEAR: DemoKind = {
           addresses: [
             {
               ...nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              lat: 10.81494,
+              lng: 106.7107,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],
@@ -2424,7 +2552,12 @@ const SPORTSWEAR: DemoKind = {
           mapUrl: SPORTSWEAR_MAP,
           addresses: [
             {
-              ...nhaXe(3, 'Nhà xe Kim Long, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              ...nhaXe(
+                3,
+                'Nhà xe Kim Long, Bến xe An Sương, 16 Lê Quang Đạo (Quốc lộ 22), Bà Điểm, Hóc Môn',
+              ),
+              lat: 10.84365,
+              lng: 106.61327,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],
@@ -2440,6 +2573,8 @@ const SPORTSWEAR: DemoKind = {
           addresses: [
             {
               ...nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              lat: 10.74008,
+              lng: 106.61918,
               mapUrl: SPORTSWEAR_MAP,
             },
           ],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CREDO_COLOUR, startingConfig, tenantConfigSchema } from './config';
+import { CREDO_COLOUR, shopPlaceSchema, startingConfig, tenantConfigSchema } from './config';
 import { DEMO_KINDS, demoKindOf, demoSteps } from './demo-kinds';
 import { demoId } from './demo';
 import { fieldValueIsValid, fieldValueToText } from './fields';
@@ -19,6 +19,7 @@ import { saveListSetupRequestSchema } from './list-setup';
 import { receiveRequestSchema } from './stock';
 import { layersOf, PERMISSIONS, resolvePermissions } from './permissions';
 import { normalisePhone, phoneIsValid } from './phone';
+import { pointOf } from './point';
 import { addEmployeeRequestSchema, assignColourSlot, saveStaffSetupRequestSchema } from './staff';
 
 describe('the kinds of company a seed fills', () => {
@@ -89,7 +90,16 @@ describe('the kinds of company a seed fills', () => {
             list,
           ).toBe(true);
           const keys = kind[list].fields.map((field) => field.key);
-          const own = new Set([...keys, 'phone', 'address', 'addresses', 'mapUrl', 'note']);
+          const own = new Set([
+            ...keys,
+            'phone',
+            'address',
+            'lat',
+            'lng',
+            'addresses',
+            'mapUrl',
+            'note',
+          ]);
           for (const record of kind[list].records) {
             for (const [key, value] of Object.entries(record.extra)) {
               expect(own.has(key), `${record.code} ${key}`).toBe(true);
@@ -554,7 +564,13 @@ describe('the kinds of company a seed fills', () => {
           'Khách hết vốn, hẹn đợt sau',
           'Hết mẫu khách cần',
         ],
+        shopPlace: {
+          address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
+          lat: 10.86878,
+          lng: 106.633831,
+        },
       });
+      expect(shopPlaceSchema.safeParse(sportswear.settings.shopPlace).success).toBe(true);
       expect(sportswear).not.toHaveProperty('reconcile');
     });
 
@@ -717,6 +733,37 @@ describe('the kinds of company a seed fills', () => {
         ['KH-007', 'Nhà xe Kim Long'],
         ['KH-008', 'Nhà xe Tiến Phát'],
       ]);
+    });
+
+    it('stands its shops near at real addresses with their point, and sends every far one’s goods to a nhà xe that suits its road', () => {
+      const all = [...sportswear.customers.records, ...sportswear.days!.customers];
+      const near = all.filter((one) => pointOf(one.extra) !== undefined);
+      const far = all.filter((one) => pointOf(one.extra) === undefined);
+      expect([near.length, far.length]).toEqual([24, all.length - 24]);
+      for (const { code, extra } of near) {
+        expect(extra.address, code).toMatch(/Quận 12|Bình Dương/);
+        expect(extra, code).not.toHaveProperty('addresses');
+      }
+      const depots = new Map<string, string[]>();
+      for (const { code, extra } of far) {
+        const [, depot, ...more] = customerPlaces({ extra });
+        expect(more, code).toEqual([]);
+        expect(pointOf(depot), code).toBeDefined();
+        const [name] = depot.address.split(',');
+        depots.set(name, [...(depots.get(name) ?? []), extra.address as string]);
+      }
+      const towns = (name: string) =>
+        depots.get(name)!.map((address) =>
+          address
+            .split(', ')
+            .filter((part) => !part.startsWith('TP. Hồ'))
+            .at(-1),
+        );
+      expect(towns('Nhà xe Đông Hải')).toEqual(['Khánh Hòa', 'Bình Định', 'Bình Thuận']);
+      expect(towns('Nhà xe Kim Long')).toEqual(['Lâm Đồng', 'Đắk Lắk', 'Gia Lai', 'Đắk Nông']);
+      expect(towns('Nhà xe Thành Đạt')).toEqual(['Vũng Tàu']);
+      expect([...towns('Nhà xe An Phú'), ...towns('Nhà xe Tiến Phát')]).toHaveLength(8);
+      expect(depots.size).toBe(5);
     });
 
     it('holds twenty products with their sizes and colours, both fields in the list, no stock kept', () => {

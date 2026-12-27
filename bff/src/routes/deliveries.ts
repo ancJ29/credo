@@ -9,6 +9,10 @@ import {
   deliveryRoutes,
   driverNotedAs,
   driverNoteRequestSchema,
+  firstAs,
+  firstRequestSchema,
+  pointedAs,
+  pointRequestSchema,
   customerIdOf,
   filledFrom,
   limitsPresses,
@@ -214,6 +218,53 @@ export function registerDeliveryRoutes(
         return saveOver(list, id, body.version, (was) => driverNotedAs(was, body.driverNote));
       });
       return { ...saved, order: null };
+    },
+  );
+
+  /** A waiting delivery changed by an act on its stop, as its memo is: one write of the delivery alone over the
+   * version read, none where it holds the value already, and one that no longer waits is a 409 as it is now.
+   * `driver`, where given, is who the delivery must be carried by, else a 403. */
+  const stopSet = async (
+    request: FastifyRequest,
+    version: string,
+    next: (was: DeliveryRequest) => DeliveryRequest,
+    driver?: string,
+  ) => {
+    const id = filedIdOf(request, 'deliveries');
+    const saved = await settle(request, entryOf(request), (list) => {
+      const found = mustFind(list, id);
+      if (driver !== undefined && found.record.driver.id !== driver) throw forbidden();
+      if (found.record.state !== 'waiting') throw conflict(found);
+      if (next(found.record) === found.record) return { answer: found };
+      return saveOver(list, id, version, next);
+    });
+    return { ...saved, order: null };
+  };
+
+  /** A waiting delivery marked "Giao trước", or not: by the office, or by its own driver. */
+  app.post(
+    deliveryRoutes.first(':id'),
+    guarded(right('orders.canEdit', 'deliveries.canDeliver'), {
+      audit: 'delivery.first',
+      target: ':id',
+    }),
+    async (request) => {
+      // whoever may not edit orders marks their own delivery alone
+      const own = can(whoOf(request), 'orders.canEdit')
+        ? undefined
+        : mustBeDriver(request).driverId;
+      const body = parse(firstRequestSchema, request.body);
+      return await stopSet(request, body.version, (was) => firstAs(was, body.first), own);
+    },
+  );
+
+  /** The point of a waiting delivery's address pinned: the delivery's copy alone, never the customer's record. */
+  app.post(
+    deliveryRoutes.point(':id'),
+    guarded(right('orders.canEdit'), { audit: 'delivery.point', target: ':id' }),
+    async (request) => {
+      const body = parse(pointRequestSchema, request.body);
+      return await stopSet(request, body.version, (was) => pointedAs(was, body.point));
     },
   );
 
