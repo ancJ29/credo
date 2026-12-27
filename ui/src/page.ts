@@ -90,6 +90,8 @@ export type PageProps = {
 export type OperatorPageProps = {
   api: Api;
   onSignedOut: () => void;
+  /** The way to the map of this device, as `PageProps` has it. */
+  maps?: Maps;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */
   columnWidths?: (table: string) => ColumnWidths;
 };

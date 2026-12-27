@@ -39,13 +39,14 @@ import { FirstSetupPage } from './pages/client/FirstSetupPage';
 import { StaffNamesPage } from './pages/client/StaffNamesPage';
 import { ListPage } from './pages/client/ListPage';
 import { lazyPage } from './lazyPage';
-import { type PageProps, refusal } from './page';
+import { type PageProps, refusal, type Maps } from './page';
 import { makeQueryClient } from './queries';
 import { heldPhotos, sweepHeld } from './heldPhotos';
 import { sweepTyped, typedOrders } from './typedOrders';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
 import { openCamera, readPlace, shrinkToProof } from './photo';
 import { lookUpPlace } from './placeWords';
+import { deviceMaps } from './maps';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 import { PersonPage } from './pages/client/PersonPage';
 import { ProfilePage } from './pages/client/ProfilePage';
@@ -103,6 +104,8 @@ type Props = {
   place?: PlaceReader;
   /** The way to the words of a place for a delivery's photo; OpenStreetMap's own lookup when none is given. */
   placeWords?: PlaceWords;
+  /** This device's map; OpenStreetMap's lookup and the map drawn over it when none is given. */
+  maps?: Maps;
   /** Where the staff copy is kept between visits: the browser's IndexedDB in the real build. Given
    * none, as the fake, the walks page and every test draw the app, the copy stays in memory. */
   copyStore?: KeyValue;
@@ -262,6 +265,7 @@ function ClientAppBody({
   camera = openCamera,
   place = readPlace,
   placeWords = lookUpPlace,
+  maps = deviceMaps,
   copyStore,
   heldStore,
   build,
@@ -487,6 +491,7 @@ function ClientAppBody({
     camera,
     place,
     placeWords,
+    maps,
     held: heldBy(who),
     typed: typedBy(who),
     lists: device.listKeep(keptBy(who)),
