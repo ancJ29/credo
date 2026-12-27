@@ -63,6 +63,40 @@ export const cellsAddUp = (cells: readonly PickCell[] | undefined, quantity: num
 export const sameCells = (a: readonly PickCell[] | undefined, b: readonly PickCell[] | undefined) =>
   sameValue(a, b);
 
+/** The figures of cells in thousandths, by combination. */
+function byCombination(cells: readonly PickCell[]) {
+  const figures = new Map<string, number>();
+  for (const cell of cells) {
+    const key = combinationOf(cell);
+    figures.set(key, (figures.get(key) ?? 0) + thousandthsOf(cell.quantity));
+  }
+  return figures;
+}
+
+/** A line's cells less those taken: what is left of each combination, one used up left out, in the line's order. */
+export function cellsLess(cells: readonly PickCell[], taken: readonly PickCell[]): PickCell[] {
+  const used = byCombination(taken);
+  return cells.flatMap((cell) => {
+    const left = thousandthsOf(cell.quantity) - (used.get(combinationOf(cell)) ?? 0);
+    return left > 0 ? [{ of: cell.of, quantity: left / 1000 }] : [];
+  });
+}
+
+/** The cells asked, taken from these and in their order; null where one is not among them or passes what is there. */
+export function cellsWithin(
+  cells: readonly PickCell[],
+  asked: readonly PickCell[],
+): PickCell[] | null {
+  const wanted = byCombination(asked);
+  const found = cells.flatMap((cell) => {
+    const figure = wanted.get(combinationOf(cell));
+    return figure !== undefined && figure <= thousandthsOf(cell.quantity)
+      ? [{ of: cell.of, quantity: figure / 1000 }]
+      : [];
+  });
+  return found.length === wanted.size ? found : null;
+}
+
 /**
  * The stored form of a line's cells, with the words from the products' fields (`fields`, all of them) or from what
  * that line already holds (`held`): a field or a value the line held keeps its words, a new one takes today's.

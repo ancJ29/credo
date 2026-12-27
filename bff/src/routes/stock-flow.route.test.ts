@@ -108,6 +108,38 @@ async function stockTenant(
 }
 
 describe('An order’s goods under a company’s table', () => {
+  it('counts a part of a picked line by product, as a part of a line with no picks', async () => {
+    const kept = [];
+    for (const picked of [false, true]) {
+      const s = await stockTenant(DEMO_WAREHOUSE_LINE);
+      const { version } = (await s.w.t.rootCall.get(ROUTES.productSetup)).json<{
+        version: string;
+      }>();
+      const size = { key: 'size', label: { vi: 'Size', en: 'Size' }, kind: 'words', options: [] };
+      await s.w.t.rootCall.send('PUT', ROUTES.productSetup, {
+        setup: { customFields: [{ ...size, inList: false, pickedOnOrder: true }] },
+        version,
+      });
+      const cells = (quantity: number) =>
+        picked ? { cells: [{ of: { size: 'M' }, quantity }] } : {};
+      const draft = await s.w.made({
+        lines: [
+          {
+            productId: s.w.ids.cement,
+            quantity: OWN_STOCK_QUANTITY,
+            ...cells(OWN_STOCK_QUANTITY),
+          },
+        ],
+      });
+      const given = await s.w.give(draft, {
+        lines: [{ productId: s.w.ids.cement, quantity: 1, ...cells(1) }],
+      });
+      expect(given.statusCode).toBeLessThan(300);
+      kept.push(await s.figures());
+    }
+    expect(kept[1]).toEqual(kept[0]);
+  });
+
   it('keeps the same stock for a line picked by size as for the same order without picks', async () => {
     const kept = [];
     for (const picked of [false, true]) {

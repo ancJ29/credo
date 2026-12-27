@@ -250,6 +250,24 @@ describe('the fake Api’s lines picked by size', () => {
       }),
     );
 
+  it('gives a part of a picked line by its cells, within what is left', async () => {
+    await fields(true);
+    const made = await draft(3);
+    const confirmed = await api.confirmOrder(made.record.id, { version: made.v });
+    if (confirmed.kind !== 'done') throw new Error('confirmed');
+    const give = (quantity: number) => ({
+      id: newFiledId('deliveries', DEMO_TODAY, newId()),
+      version: confirmed.doc.v,
+      driverId: tung.id,
+      day: DEMO_TODAY,
+      lines: [line(quantity)],
+    });
+    await expect(api.sendOrder(made.record.id, give(4))).rejects.toMatchObject({ status: 400 });
+    const sent = await api.sendOrder(made.record.id, give(1));
+    if (sent.kind !== 'done') throw new Error('sent');
+    expect(sent.doc.request?.record.lines[0].picks?.cells).toEqual(cells(1));
+  });
+
   it('refuses a field not ticked, and stores and keeps the words where it is', async () => {
     await fields();
     await expect(draft(2)).rejects.toMatchObject({
