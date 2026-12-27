@@ -22,6 +22,8 @@ import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
 import { useBefore } from '../useBefore';
 import { useRecordEdit } from '../useRecordEdit';
+import { useListFields } from '../listFields';
+import { againOver, boxesOfRequest } from '../orderFollow';
 import { useMoney } from '../number';
 import { useMatches } from '../useMatches';
 import { TABLET_QUERY } from '../design-system/tokens';
@@ -109,13 +111,28 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     setAsking(null);
     choice.reset();
     record.clear();
-    record.restart();
+    // a form with something typed follows the newer order itself
+    if (!typed) record.restart();
   };
   const urgent = useUrgent(page, doc, typed, (saved) => putOrder(client, saved), onTheirs);
   const outside = useOutside(page, doc, (saved) => putOrder(client, saved), onTheirs);
-  const save = (request: SaveOrderRequest, changed: string[]) =>
+  const ownFields = useListFields('orders', page).fields;
+  /** The draft's save. Refused because the order moved, it goes again by itself where nothing of the form changed;
+   * else the copy takes theirs, and the form says what changed and waits for the press. */
+  const save = (request: SaveOrderRequest, changed: string[]) => {
+    const drawn = doc?.v === request.version ? doc : null;
+    const again = (theirs: OrderDoc) =>
+      drawn && theirs.record.state === 'draft'
+        ? againOver(drawn, theirs, boxesOfRequest(request, drawn), (one) =>
+            one.part === 'own' ? ownFields.some(({ key }) => key === one.id) : true,
+          )
+        : null;
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
-      () => page.api.saveOrder(id, request),
+      async () => {
+        const first = await page.api.saveOrder(id, request);
+        const over = first.kind === 'conflict' && first.current ? again(first.current) : null;
+        return over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
+      },
       // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
       {
         put: (_order, { doc: saved }) => {
@@ -124,8 +141,15 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
           drop();
         },
         sections: changed,
+        onConflict: (theirs) => {
+          putDoc(client, dayCopy('orders', day), theirs);
+          void copy.check();
+          // said by the form, line by line, in place of the refusal
+          if (drawn && !again(theirs)) record.clear();
+        },
       },
     );
+  };
 
   return {
     client,

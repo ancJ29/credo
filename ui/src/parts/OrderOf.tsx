@@ -162,6 +162,14 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       ]
     : [];
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
+  // An open correction goes when the order can no longer be changed: a delivery not read yet locks nothing.
+  const correctLocked = !(
+    doc !== null &&
+    editor &&
+    correctable(doc.record, copy.live?.record ?? { state: 'waiting' })
+  );
+  // A draft's form, kept while something typed stands in it, even once the order is no draft any more.
+  const keptForm = !correcting && (drafting ? !phone || editing : typed);
   const mayMoveDay = editor && !!copy.live;
   const reopen = useReopenAct(page, doc);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -185,15 +193,16 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       ]
     : [];
   // "Sửa đơn" leads the menu; then, at every width, the copy, the move back and the reopen.
-  const correctActs = mayCorrect
-    ? [
-        {
-          label: t('orders.correct'),
-          icon: <IconPencil size={ICON_SIZES.button} />,
-          onClick: () => setAskedCorrect((was) => was + 1),
-        },
-      ]
-    : [];
+  const correctActs =
+    mayCorrect && !(typed && !drafting)
+      ? [
+          {
+            label: t('orders.correct'),
+            icon: <IconPencil size={ICON_SIZES.button} />,
+            onClick: () => setAskedCorrect((was) => was + 1),
+          },
+        ]
+      : [];
   const orderActs = [...copyAct, ...back.acts, ...reopenActs];
   const edit: EditAct | undefined = drafting
     ? {
@@ -252,7 +261,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       doc={doc}
       steps={steps}
       choice={choice}
-      unsaved={typed}
+      unsaved={typed && drafting}
       filled={!otherMain && !backMain}
       urgent={phone ? undefined : urgent.act}
       outside={outside}
@@ -274,7 +283,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       doc={doc}
       steps={steps}
       choice={choice}
-      unsaved={typed}
+      unsaved={typed && drafting}
       filled={false}
       asking={asking}
       onAsk={setAsking}
@@ -424,9 +433,10 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 />
               </>
             )}
-            {mayCorrect && (
+            {(mayCorrect || correcting) && (
               <OrderCorrect
-                key={`correct:${doc.v}`}
+                key={`correct:${doc.record.id}`}
+                locked={correctLocked}
                 page={page}
                 doc={doc}
                 onDone={(saved) => putOrder(client, saved)}
@@ -437,7 +447,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             )}
             {mayMoveDay && dayMove.window}
             {ownWindow.window}
-            {drafting && (!phone || editing) ? (
+            {keptForm ? (
               <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
                 <Editor
                   key={`${doc.record.id}:${record.formKey}`}

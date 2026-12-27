@@ -1,8 +1,8 @@
 import {
+  type Customer,
   type Language,
   NOTE_MAX,
   type OrderDoc,
-  type Product,
   QUANTITY_MAX,
   type SavedOrder,
 } from '@credo/shared';
@@ -13,15 +13,20 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
+import { againOver, boxesOf } from '../orderFollow';
 import { seesPrices } from '../sees';
-import { plainNumberOf, quantityOf, useMoney } from '../number';
+import { plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
-import { rowInHand } from './orderFormState';
+import { type FormBoxes, rowInHand } from './orderFormState';
+import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { QuantityBox, QuantitySays } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
-import { type Pickable, RecordPicker } from './RecordPicker';
+import { RecordPicker } from './RecordPicker';
+import { usePickables } from './orderPickables';
 import { StepSays } from './StepSays';
+
+const NO_CUSTOMERS: Customer[] = [];
 
 /** A line the correction holds: the product and the quantity as typed. */
 type Row = { productId: string; text: string };
@@ -35,8 +40,9 @@ const rowsOf = (doc: OrderDoc, language: string): Row[] =>
 /**
  * "Sửa đơn" on a confirmed order whose goods are not yet set aside (`correctable`): one press opens the order's lines, each with
  * its quantity to change or its line to remove, a row to add a product (one the order holds takes the new quantity), and the
- * note. The save puts the order and its waiting delivery right together, and the one who acts next is told. Given a newer
- * order the page keeps its own (`onTheirs`).
+ * note. The save puts the order and its waiting delivery right together, and the one who acts next is told. A newer order
+ * that lands under the open form is followed part by part (`useOrderFollow`): what was typed stays and what changed is
+ * said. Once it can no longer be changed (`locked`) the form stays, its save closed.
  */
 export function OrderCorrect({
   page,
@@ -45,6 +51,7 @@ export function OrderCorrect({
   onTheirs,
   onOpen,
   pressed,
+  locked,
 }: {
   page: PageProps;
   doc: OrderDoc;
@@ -54,10 +61,11 @@ export function OrderCorrect({
   onOpen: (open: boolean) => void;
   /** The head's menu item "Sửa đơn" pressed: each press opens the form (no button is drawn here). */
   pressed: number;
+  /** The order can no longer be changed. */
+  locked: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
-  const money = useMoney();
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
   const save = useSave<OrderDoc>(page);
@@ -73,6 +81,35 @@ export function OrderCorrect({
   const [productId, setProductId] = useState('');
   const [productText, setProductText] = useState('');
   const [quantityText, setQuantityText] = useState('');
+  // The order the form was filled from: a save goes out over its version.
+  const [drawn, setDrawn] = useState(doc);
+  const quantityIn = (row: Row) => {
+    const one = quantityOf(row.text, language);
+    return one.kind === 'quantity' ? one.value : Number.NaN;
+  };
+  const boxes: FormBoxes = {
+    ...boxesOf(drawn),
+    lines: rows.map((row) => ({ productId: row.productId, quantity: quantityIn(row) })),
+    note,
+  };
+  const followed = useOrderFollow({
+    drawn: open ? drawn : null,
+    latest: doc,
+    boxes,
+    draw: (next, newer) => {
+      setDrawn(newer);
+      setNote(next.note);
+      setRows(
+        next.lines.map(
+          ({ productId: id, quantity: number }) =>
+            rows.find((row) => row.productId === id && Object.is(quantityIn(row), number)) ?? {
+              productId: id,
+              text: plainNumberOf(number, language),
+            },
+        ),
+      );
+    },
+  });
   // A closed form is filled from the order as it opens: what was typed before a cancel, and the last failure, are gone.
   if (seen !== pressed) {
     setSeen(pressed);
@@ -83,6 +120,8 @@ export function OrderCorrect({
       setProductText('');
       setQuantityText('');
       save.clear();
+      followed.clear();
+      setDrawn(doc);
       setOpen(true);
     }
   }
@@ -90,21 +129,12 @@ export function OrderCorrect({
     () => products.data?.records.map(({ record }) => record) ?? [],
     [products.data],
   );
-  const pickable = useMemo(
-    () =>
-      list.map((one: Product): Pickable => ({
-        id: one.id,
-        name: one.name,
-        line: `${prices && one.price !== undefined ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
-        words: [one.name, one.code, one.unit],
-        phone: '',
-      })),
-    [list, t, money, prices],
-  );
+  const { pickableProducts } = usePickables(NO_CUSTOMERS, list, prices);
   const named = (id: string) => {
     const one =
-      doc.record.lines.find((line) => line.productId === id) ?? list.find((one) => one.id === id)!;
-    return `${one.code} · ${one.name}`;
+      drawn.record.lines.find((line) => line.productId === id) ?? list.find((one) => one.id === id);
+    // a line they removed, kept because it was typed in, of a product since deleted
+    return one ? `${one.code} · ${one.name}` : t('orders.movedNone');
   };
   const typed = rows.map((row) => quantityOf(row.text, language));
   const bad = typed.some((one) => one.kind !== 'quantity');
@@ -126,10 +156,10 @@ export function OrderCorrect({
       : [...asked, { productId, quantity: held }];
   const noteText = note.trim();
   const changed =
-    noteText !== (doc.record.note ?? '') ||
+    noteText !== (drawn.record.note ?? '') ||
     JSON.stringify(sent) !==
       JSON.stringify(
-        doc.record.lines.map(({ productId: id, quantity }) => ({ productId: id, quantity })),
+        drawn.record.lines.map(({ productId: id, quantity }) => ({ productId: id, quantity })),
       );
   const addRow = () => {
     const text = plainNumberOf(held, language);
@@ -142,18 +172,45 @@ export function OrderCorrect({
     setProductText('');
     setQuantityText('');
   };
-  /** The save takes the row in hand first, so that a save that fails keeps it as a line. */
+  const close = () => {
+    setOpen(false);
+    save.clear();
+  };
+  /** The save takes the row in hand first, so that a save that fails keeps it as a line. Refused because the order
+   * moved, it goes again by itself where nothing of the form changed; else what changed is said. */
   const press = () => {
     if (inHand) addRow();
+    const request = {
+      version: drawn.v,
+      lines: sent,
+      ...(noteText === (drawn.record.note ?? '') ? {} : { note: noteText }),
+    };
+    const mine: FormBoxes = { ...boxesOf(drawn), lines: sent, note: noteText };
+    const again = (theirs: OrderDoc) =>
+      theirs.record.state === 'confirmed'
+        ? againOver(drawn, theirs, mine, (one) => one.part === 'line' || one.part === 'note')
+        : null;
     void save
-      .run(() =>
-        page.api.correctOrder(doc.record.id, {
-          version: doc.v,
-          lines: sent,
-          ...(noteText === (doc.record.note ?? '') ? {} : { note: noteText }),
-        }),
+      .run(
+        async () => {
+          const first = await page.api.correctOrder(doc.record.id, request);
+          const over = first.kind === 'conflict' && first.current ? again(first.current) : null;
+          return over
+            ? await page.api.correctOrder(doc.record.id, { ...request, version: over.version })
+            : first;
+        },
+        (theirs) => {
+          if (!theirs) return;
+          // said by the form, line by line, in place of the refusal
+          if (!again(theirs)) save.clear();
+          onTheirs(theirs);
+        },
       )
-      .then((done) => done && onDone(done.doc));
+      .then((done) => {
+        if (!done) return;
+        close();
+        onDone(done.doc);
+      });
   };
   const says = (
     <StepSays
@@ -170,6 +227,12 @@ export function OrderCorrect({
     <SectionCard record title={t('orders.correct')}>
       <Stack gap="md" data-open-form>
         {says}
+        <OrderMoved
+          changes={followed.changes}
+          docs={[doc, drawn]}
+          products={list}
+          locked={locked}
+        />
         {rows.map((row, at) => (
           <Stack key={row.productId} gap={4}>
             <Group align="flex-end" wrap="wrap">
@@ -204,7 +267,7 @@ export function OrderCorrect({
               label={t('orders.product')}
               placeholder={t('orders.chooseProduct')}
               clearable
-              records={pickable}
+              records={pickableProducts}
               value={productId}
               onChange={setProductId}
               onText={setProductText}
@@ -235,18 +298,12 @@ export function OrderCorrect({
           <ActionButton
             meaning="main"
             busy={save.busy}
-            disabled={bad || badProduct || badQuantity || !changed || rows.length === 0}
+            disabled={locked || bad || badProduct || badQuantity || !changed || rows.length === 0}
             onClick={press}
           >
             {t('orders.correctSave')}
           </ActionButton>
-          <ActionButton
-            meaning="other"
-            onClick={() => {
-              setOpen(false);
-              save.clear();
-            }}
-          >
+          <ActionButton meaning="other" onClick={close}>
             {t('person.stopEdit')}
           </ActionButton>
         </ActionRow>

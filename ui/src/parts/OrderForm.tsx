@@ -6,7 +6,6 @@ import {
   type Language,
   type OrderDoc,
   phoneIsValid,
-  phoneShown,
   NAME_MAX,
   NOTE_MAX,
   type Product,
@@ -55,7 +54,6 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
-import { textIn } from '../listSheet';
 import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
@@ -63,6 +61,7 @@ import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
 import { useConfirmsAlone } from './OrderSteps';
+import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
@@ -70,7 +69,8 @@ import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox, QuantitySays } from './QuantityBox';
 import { MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
-import { type Pickable, RecordPicker } from './RecordPicker';
+import { RecordPicker } from './RecordPicker';
+import { usePickables } from './orderPickables';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
  * newer record is asked for. */
@@ -233,33 +233,7 @@ function FormFields({
       }),
     ),
   ];
-  // Each list's lines are made once for the list, never at a key typed: a company may hold ten thousand of each.
-  const pickableCustomers = useMemo(
-    () => [
-      ...customers.map((one): Pickable => {
-        const phoneText = phoneShown(textIn(one.extra['phone']));
-        return {
-          id: one.id,
-          name: one.name,
-          line: [phoneText, one.code].filter(Boolean).join(' · '),
-          words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
-          phone: phoneText,
-        };
-      }),
-    ],
-    [customers],
-  );
-  const pickableProducts = useMemo(
-    () =>
-      products.map((one): Pickable => ({
-        id: one.id,
-        name: one.name,
-        line: `${prices && one.price !== undefined ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
-        words: [one.name, one.code, one.unit],
-        phone: '',
-      })),
-    [products, t, money, prices],
-  );
+  const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
   const lastLine = lines.at(-1);
   const startUnit =
@@ -290,19 +264,25 @@ function FormFields({
     onDirty?.(holding);
     return () => onDirty?.(false);
   }, [holding, onDirty]);
-  // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
-  // save just made): then the form follows it.
-  if (latest && doc && latest.v !== doc.v && (!dirty || (held.all(latest) && !own.invalid))) {
-    setDoc(latest);
-    setCustomerId(choiceOf(latest.record.customer));
-    setWalkInOn(walkInOf(latest.record.customer));
-    setBuyer(buyerOf(latest.record.customer));
-    setLines(linesOf(latest));
-    setNote(noteOf(latest));
-    setOrderedOn(orderDayOf(latest.record));
-    setDeliverOn(latest.record.deliverOn ?? '');
-    own.reset();
-  }
+  // A newer order is followed part by part: what was typed stays, what changed is said.
+  const { changes } = useOrderFollow({
+    drawn: doc,
+    latest,
+    boxes,
+    own,
+    draw: (next, newer) => {
+      setDoc(newer);
+      setCustomerId(next.customerId);
+      setWalkInOn(next.walkInOn);
+      setBuyer(next.buyer);
+      setLines(next.lines);
+      setNote(next.note);
+      setOrderedOn(next.orderedOn);
+      setDeliverOn(next.deliverOn);
+    },
+  });
+  /** A draft confirmed or set aside meanwhile: what was typed stays, and nothing is saved. */
+  const locked = latest !== null && latest.record.state !== 'draft';
   const buyerReady =
     buyer.name.trim() !== '' &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
@@ -611,7 +591,8 @@ function FormFields({
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
-  const cannotSave = !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
+  const cannotSave =
+    locked || !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
   // A new order's way out, what was typed dropped; a draft's form has the page's own.
   const cancel = existing ? null : (
     <ActionButton meaning="other" wide={phone} to="/orders">
@@ -756,6 +737,17 @@ function FormFields({
       )}
       {savedBefore !== null && (
         <FormMessage kind="warning">{t('orders.savedBefore', { name: savedBefore })}</FormMessage>
+      )}
+      {existing && (
+        <OrderMoved
+          changes={changes}
+          docs={[latest]}
+          products={products}
+          customers={customers}
+          fields={fields}
+          locked={locked}
+          onClose={() => existing.onDirty(false)}
+        />
       )}
       {staged ? (
         stages
