@@ -1,0 +1,128 @@
+import { madeOn } from '@credo/shared';
+import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { pressMenuAct } from '../../../tests/orderMenu';
+import { openApp } from '../../../tests/open';
+import { SLOW } from '../../../tests/wait';
+import { atWidth } from '../../../tests/width';
+import type { Api } from '../../api';
+import type { KeyValue } from '../../copies';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const order = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+const user = userEvent.setup({ delay: null });
+const heading = () =>
+  screen.findByRole(
+    'heading',
+    { level: 2, name: words.orders.orderTitle.replace('{{number}}', order.number) },
+    SLOW,
+  );
+
+function memory(): KeyValue & { held: Map<string, string> } {
+  const held = new Map<string, string>();
+  return {
+    held,
+    get: (key) => Promise.resolve(held.get(key)),
+    set: (key, value) => Promise.resolve(held.set(key, value)),
+    del: (key) => Promise.resolve(held.delete(key)),
+    keys: () => Promise.resolve([...held.keys()]),
+  };
+}
+
+const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+const noteBox = () =>
+  screen.findByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note }, SLOW);
+
+describe('a draft’s edit typed at a computer’s width, the page loaded again', () => {
+  it('comes back filled, and “Bỏ” asks and then lets it go', async () => {
+    atWidth('wide');
+    const kv = memory();
+    const open = () =>
+      openApp(`/orders/${draft.id}`, {
+        as: 'EMP-0001',
+        language: 'vi',
+        plain: true,
+        heldStore: kv,
+      });
+    const first = open();
+    await user.type(await noteBox(), 'của tôi');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    first.unmount();
+
+    open();
+    await waitFor(async () => expect((await noteBox()).value).toBe('của tôi'), SLOW);
+    await user.click(await screen.findByRole('button', { name: words.orders.letGo }, SLOW));
+    expect(screen.queryByRole('button', { name: words.orders.editGoOn })).toBeNull();
+    const asked = await screen.findByRole(
+      'dialog',
+      {
+        name: new RegExp(`^${words.orders.letGoEditAsk.replace('?', '\\?')}`),
+      },
+      SLOW,
+    );
+    await user.click(within(asked).getByRole('button', { name: words.orders.letGo }));
+    await waitFor(async () => expect((await noteBox()).value).toBe(draft.note ?? ''), SLOW);
+    expect(kv.held.size).toBe(0);
+  });
+});
+
+const quantity = async () =>
+  (await screen.findAllByLabelText<HTMLInputElement>(words.orders.quantity, {}, SLOW))[0];
+
+describe('a correction typed, the page loaded again over a newer order', () => {
+  it('keeps the person’s line, says theirs, and is let go by the save', async () => {
+    atWidth('wide');
+    const kv = memory();
+    let real!: Api;
+    const first = openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+      override: (_api, original) => {
+        real = original;
+      },
+    });
+    await heading();
+    await pressMenuAct(user, words.orders.correct);
+    await user.clear(await quantity());
+    await user.type(await quantity(), '7');
+    await waitFor(() => expect(kv.held.size).toBe(1), SLOW);
+    first.unmount();
+
+    // another changes the same line meanwhile
+    const read = await real.ordersCopy(madeOn(order.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === order.id);
+    if (!held) throw new Error('the order is not on its day');
+    const [line, ...rest] = held.record.lines.map(({ productId, quantity: number }) => ({
+      productId,
+      quantity: number,
+    }));
+    await real.correctOrder(order.id, {
+      version: held.v,
+      lines: [{ ...line, quantity: line.quantity + 3 }, ...rest],
+    });
+
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      plain: true,
+      heldStore: kv,
+      // the same back end as before
+      override: (api) => {
+        for (const name of Object.keys(api) as (keyof Api)[]) {
+          const call = real[name].bind(real) as (...sent: unknown[]) => never;
+          api[name].mockImplementation(call);
+        }
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }, SLOW));
+    expect((await quantity()).value).toBe('7');
+    await screen.findByText(words.orders.moved, {}, SLOW);
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    await waitFor(() => expect(kv.held.size).toBe(0), SLOW);
+  });
+});

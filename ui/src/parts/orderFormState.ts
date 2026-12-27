@@ -1,5 +1,10 @@
 import {
+  addDays,
   addQuantities,
+  type Language,
+  ORDER_AHEAD_DAYS,
+  ORDER_BEHIND_DAYS,
+  SEND_AHEAD_DAYS,
   amountOf,
   isWalkIn,
   normalisePhone,
@@ -13,6 +18,7 @@ import {
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
+import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import type { TypedQuantity } from '../number';
 
@@ -144,6 +150,21 @@ export function pricedLines(lines: Lines, products: Product[], doc: OrderDoc | n
       } satisfies OrderLine,
     ];
   });
+}
+
+/** The first and the last day a day box takes, as they are shown: the order's own day around the day typed in, the
+ * planned delivery from the order's day on. */
+export function dayRange(
+  of: 'orders.orderDateRange' | 'orders.deliverDateRange',
+  madeDay: string,
+  orderedOn: string,
+  language: Language,
+) {
+  const [first, last] =
+    of === 'orders.orderDateRange'
+      ? [addDays(madeDay, -ORDER_BEHIND_DAYS), addDays(madeDay, ORDER_AHEAD_DAYS)]
+      : [orderedOn || madeDay, addDays(madeDay, SEND_AHEAD_DAYS)];
+  return { first: shownDay(first, language), last: shownDay(last, language) };
 }
 
 /** The stage a phone's new order shows: the one asked for (`?step=N`), or the first unfinished one if an earlier one is not valid. */

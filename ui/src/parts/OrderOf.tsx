@@ -30,6 +30,8 @@ import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
+import { UnsavedEdit } from './UnsavedOrders';
+import { linesAndNoteAlone } from './useTypedOrder';
 import { PaymentTag } from './OrderPayments';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { NotThere } from './NotThere';
@@ -132,6 +134,8 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     onTheirs,
     urgent,
     outside,
+    rowsAt,
+    kept,
     save,
   } = useOrderOf(page, id, day);
   // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
@@ -162,6 +166,38 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       ]
     : [];
   const mayCorrect = doc !== null && editor && correctable(doc.record, copy.live?.record);
+  // An open correction goes when the order can no longer be changed: a delivery not read yet locks nothing.
+  const correctLocked = !(
+    doc !== null &&
+    editor &&
+    correctable(doc.record, copy.live?.record ?? { state: 'waiting' })
+  );
+  // A draft's form, kept while something typed stands in it, even once the order is no draft any more.
+  const keptForm = !correcting && (drafting ? !phone || editing : typed);
+  // An edit that came back: a draft's form takes it, a confirmed order's correction its lines and note.
+  const mayGoOn = drafting || (!correctLocked && !!kept.kept && linesAndNoteAlone(kept.kept));
+  const unsavedEdit = doc && kept.came && kept.kept && !correcting && !(phone && keptForm) && (
+    <UnsavedEdit
+      page={page}
+      at={kept.kept.at}
+      subject={t('orders.sendSubject', {
+        number: doc.record.number,
+        name: doc.record.customer.name,
+      })}
+      locked={!mayGoOn && !keptForm}
+      onGoOn={
+        !mayGoOn || keptForm
+          ? undefined
+          : drafting
+            ? () => record.edit(true)
+            : () => setAskedCorrect((was) => was + 1)
+      }
+      onLetGo={() => {
+        kept.drop();
+        record.restart();
+      }}
+    />
+  );
   const mayMoveDay = editor && !!copy.live;
   const reopen = useReopenAct(page, doc);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -185,15 +221,16 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       ]
     : [];
   // "Sửa đơn" leads the menu; then, at every width, the copy, the move back and the reopen.
-  const correctActs = mayCorrect
-    ? [
-        {
-          label: t('orders.correct'),
-          icon: <IconPencil size={ICON_SIZES.button} />,
-          onClick: () => setAskedCorrect((was) => was + 1),
-        },
-      ]
-    : [];
+  const correctActs =
+    mayCorrect && !(typed && !drafting)
+      ? [
+          {
+            label: t('orders.correct'),
+            icon: <IconPencil size={ICON_SIZES.button} />,
+            onClick: () => setAskedCorrect((was) => was + 1),
+          },
+        ]
+      : [];
   const orderActs = [...copyAct, ...back.acts, ...reopenActs];
   const edit: EditAct | undefined = drafting
     ? {
@@ -247,12 +284,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
     <OrderStatusRow
-      key={`moves:${doc.v}`}
+      key={`moves:${rowsAt}`}
       page={page}
       doc={doc}
       steps={steps}
       choice={choice}
-      unsaved={typed}
+      unsaved={typed && drafting}
       filled={!otherMain && !backMain}
       urgent={phone ? undefined : urgent.act}
       outside={outside}
@@ -268,13 +305,13 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // The take-away ("Hủy") is the page's last part, after the tabs and their open panel, at every width.
   const cancelRow = doc && (
     <OrderStatusRow
-      key={`cancel:${doc.v}`}
+      key={`cancel:${rowsAt}`}
       part="cancel"
       page={page}
       doc={doc}
       steps={steps}
       choice={choice}
-      unsaved={typed}
+      unsaved={typed && drafting}
       filled={false}
       asking={asking}
       onAsk={setAsking}
@@ -332,7 +369,13 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 }}
                 stopEdit={
                   phone && editing && drafting ? (
-                    <ActionButton meaning="quiet" onClick={() => record.edit(false)}>
+                    <ActionButton
+                      meaning="quiet"
+                      onClick={() => {
+                        kept.drop();
+                        record.edit(false);
+                      }}
+                    >
                       {t('person.stopEdit')}
                     </ActionButton>
                   ) : undefined
@@ -397,6 +440,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 {t(presses.on ? 'orders.pressForbidden' : steps.refusal)}
               </FormMessage>
             )}
+            {unsavedEdit}
             {dayMove.says}
             {ownWindow.says}
             {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
@@ -424,9 +468,11 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 />
               </>
             )}
-            {mayCorrect && (
+            {(mayCorrect || correcting) && (
               <OrderCorrect
-                key={`correct:${doc.v}`}
+                key={`correct:${doc.record.id}`}
+                locked={correctLocked}
+                edit={kept}
                 page={page}
                 doc={doc}
                 onDone={(saved) => putOrder(client, saved)}
@@ -437,12 +483,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             )}
             {mayMoveDay && dayMove.window}
             {ownWindow.window}
-            {drafting && (!phone || editing) ? (
+            {keptForm && !kept.ready ? null : keptForm ? (
               <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
                 <Editor
                   key={`${doc.record.id}:${record.formKey}`}
                   page={page}
-                  existing={{ doc, onDirty: setTyped }}
+                  existing={{ doc, onDirty: setTyped, edit: kept }}
                   saving={record.saving}
                   onSave={save}
                 />

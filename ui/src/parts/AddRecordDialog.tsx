@@ -35,7 +35,7 @@ import { beforeState } from '../useBefore';
 import { PHONE_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { useSave } from '../useSave';
-import { MapBox, mapUrlTyped } from './MapBox';
+import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { OwnFieldInput } from './ownFields';
 
 /** Every box of either kind's add, as the window holds them. */
@@ -139,7 +139,12 @@ function CustomerBoxes({ form, change, tried }: KindBoxes) {
         value={form.address}
         onChange={(event) => change({ address: event.currentTarget.value })}
       />
-      <MapBox value={form.mapUrl} onChange={(mapUrl) => change({ mapUrl })} tried={tried} />
+      <MapBox
+        value={form.mapUrl}
+        onChange={(mapUrl) => change({ mapUrl })}
+        tried={tried}
+        alone={linkAlone(form.address, form.mapUrl)}
+      />
     </>
   );
 }
@@ -162,7 +167,7 @@ const KINDS: Record<
       wrong: {
         name: !form.name.trim(),
         phone: form.phone !== '' && !phoneIsValid(form.phone),
-        map: !mapUrlTyped(form.mapUrl),
+        map: !mapUrlTyped(form.mapUrl) || linkAlone(form.address, form.mapUrl),
       },
       extra: {
         phone: phoneKept(form.phone, '').trim() || undefined,

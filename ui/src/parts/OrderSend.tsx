@@ -30,7 +30,7 @@ import type { PageProps } from '../page';
 import { useDrivers } from '../sees';
 import { codeOrNotNamed } from '../staffNames';
 import { DayBox } from './DayBox';
-import { MapBox, mapUrlTyped } from './MapBox';
+import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import classes from './OrderParts.module.css';
 import { RecordPicker } from './RecordPicker';
 import { useListFields } from '../listFields';
@@ -199,7 +199,8 @@ export function useSendBoxes(
   // Typed text may be empty only where no address is known (the delivery then has none).
   const typedOk =
     (typedPlace === '' ? options.length === 0 : typedPlace.length <= ADDRESS_MAX) &&
-    mapUrlTyped(choice.placeMap);
+    mapUrlTyped(choice.placeMap) &&
+    !linkAlone(typedPlace, choice.placeMap);
   const chosen = options.find((one) => one.key === key && key.startsWith('p'));
   const place =
     key === 'other'
@@ -291,6 +292,7 @@ function PlaceBoxes({
         value={places.map}
         onChange={places.onMap}
         tried
+        alone={linkAlone(places.text, places.map)}
         shown={{ label: t('orders.placeLink'), placeholder: t('orders.placeLinkHint') }}
       />
     </Stack>

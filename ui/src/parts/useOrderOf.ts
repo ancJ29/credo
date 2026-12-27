@@ -22,6 +22,9 @@ import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
 import { useBefore } from '../useBefore';
 import { useRecordEdit } from '../useRecordEdit';
+import { useListFields } from '../listFields';
+import { useTypedEdit } from './useTypedOrder';
+import { againOver, boxesOfRequest } from '../orderFollow';
 import { useMoney } from '../number';
 import { useMatches } from '../useMatches';
 import { TABLET_QUERY } from '../design-system/tokens';
@@ -89,15 +92,20 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   };
   // What the steps hold (the driver and the day chosen, a step's busy and its message) is the page's,
   // since the card or dialog that shows it is drawn by the window's width, which can change under a
-  // person's hand; it starts fresh when the order does (a new version, a write's answer or a newer one).
+  // person's hand. A step's message goes when the order does (a new version with no window open); what a
+  // person chose and typed goes only when its window closes or its give goes through, never by a version.
   const steps = useSteps(presses.page, onDoc);
   const choice = useSendChoice(page, doc ? orderDayOf(doc.record) : '', doc?.record.deliverOn);
-  const stepsOf = doc ? `${doc.record.id}:${doc.v}` : '';
+  const stepsOf = doc && asking === null ? `${doc.record.id}:${doc.v}` : '';
   const [stepsFor, setStepsFor] = useState(stepsOf);
-  if (stepsFor !== stepsOf) {
+  if (stepsOf !== '' && stepsFor !== stepsOf) {
     setStepsFor(stepsOf);
     steps.clear();
-    choice.reset();
+  }
+  const [chosenIn, setChosenIn] = useState({ id, asking });
+  if (chosenIn.id !== id || chosenIn.asking !== asking) {
+    setChosenIn({ id, asking });
+    if (chosenIn.id !== id || chosenIn.asking === 'give') choice.reset();
   }
   /** Their newer order, as the refusal carried it, is shown and the form drawn again from it. Its request may
    * have moved with it, so both are checked. */
@@ -105,27 +113,53 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     putDoc(client, dayCopy('orders', day), current);
     void copy.check();
     setDone(null);
+    // a window open stays, with its words, while its act is still offered
     steps.clear();
-    setAsking(null);
-    choice.reset();
     record.clear();
-    record.restart();
+    // a form with something typed follows the newer order itself
+    if (!typed) record.restart();
   };
   const urgent = useUrgent(page, doc, typed, (saved) => putOrder(client, saved), onTheirs);
   const outside = useOutside(page, doc, (saved) => putOrder(client, saved), onTheirs);
-  const save = (request: SaveOrderRequest, changed: string[]) =>
+  // The status rows are drawn again with each version, but never under an open window, whose words would go.
+  const [rowsAt, setRowsAt] = useState(doc?.v ?? '');
+  if (asking === null && !outside.open && rowsAt !== (doc?.v ?? '')) setRowsAt(doc?.v ?? '');
+  const ownFields = useListFields('orders', page).fields;
+  const kept = useTypedEdit(page, id, editor);
+  /** The draft's save. Refused because the order moved, it goes again by itself where nothing of the form changed;
+   * else the copy takes theirs, and the form says what changed and waits for the press. */
+  const save = (request: SaveOrderRequest, changed: string[]) => {
+    const drawn = doc?.v === request.version ? doc : null;
+    const again = (theirs: OrderDoc) =>
+      drawn && theirs.record.state === 'draft'
+        ? againOver(drawn, theirs, boxesOfRequest(request, drawn), (one) =>
+            one.part === 'own' ? ownFields.some(({ key }) => key === one.id) : true,
+          )
+        : null;
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
-      () => page.api.saveOrder(id, request),
+      async () => {
+        const first = await page.api.saveOrder(id, request);
+        const over = first.kind === 'conflict' && first.current ? again(first.current) : null;
+        return over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
+      },
       // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
       {
         put: (_order, { doc: saved }) => {
           setTyped(false);
+          kept.drop();
           putOrder(client, saved);
           drop();
         },
         sections: changed,
+        onConflict: (theirs) => {
+          putDoc(client, dayCopy('orders', day), theirs);
+          void copy.check();
+          // said by the form, line by line, in place of the refusal
+          if (drawn && !again(theirs)) record.clear();
+        },
       },
     );
+  };
 
   return {
     client,
@@ -161,6 +195,8 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     onTheirs,
     urgent,
     outside,
+    rowsAt,
+    kept,
     save,
   };
 }

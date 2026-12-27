@@ -71,7 +71,7 @@ const kept = (database: string, name: string): KeyValue | undefined => {
   return encoded ? scrambledStore(indexedDb) : indexedDb;
 };
 const copyStore = kept('credo', 'copies');
-/** A driver's photos not sent yet: apart from the copies, which a new session empties. */
+/** A driver's photos not sent yet, and the orders typed and not saved: apart from the copies, which a new session empties. */
 const heldStore = kept('credo-held', 'photos');
 
 /** The address names a company only on the real build: the fake build is served at names of its own. */

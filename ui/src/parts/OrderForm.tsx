@@ -6,7 +6,6 @@ import {
   type Language,
   type OrderDoc,
   phoneIsValid,
-  phoneShown,
   NAME_MAX,
   NOTE_MAX,
   type Product,
@@ -15,7 +14,6 @@ import {
   ORDER_AHEAD_DAYS,
   ORDER_BEHIND_DAYS,
   orderableOn,
-  orderDayOf,
   SEND_AHEAD_DAYS,
   plannableOn,
   totalOf,
@@ -29,10 +27,7 @@ import {
   heldBy,
   joined,
   rowInHand,
-  linesOf,
-  noteOf,
-  choiceOf,
-  walkInOf,
+  dayRange,
   pricedLines,
   saveOf,
   STAGES,
@@ -55,7 +50,6 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
 import { shownDay } from '../day';
 import { Loaded } from '../frame/Loaded';
-import { textIn } from '../listSheet';
 import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf, useMoney } from '../number';
 import type { PageProps } from '../page';
@@ -63,14 +57,24 @@ import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { linesLine, movedOf, useLineHeadings, useLineRow } from './OrderParts';
 import { useConfirmsAlone } from './OrderSteps';
+import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox, QuantitySays } from './QuantityBox';
-import { MapBox, mapUrlTyped } from './MapBox';
+import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
-import { type Pickable, RecordPicker } from './RecordPicker';
+import { RecordPicker } from './RecordPicker';
+import { usePickables } from './orderPickables';
+import {
+  type TypedHandle,
+  useFormStart,
+  useKeepEdit,
+  useKeepTyped,
+  type useTypedEdit,
+} from './useTypedOrder';
+import { StartSays } from './UnsavedOrders';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
  * newer record is asked for. */
@@ -78,6 +82,8 @@ type Existing = {
   doc: OrderDoc;
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
   onDirty: (dirty: boolean) => void;
+  /** The edit kept on the device (`useTypedEdit`): what the form starts from, and what keeps and lets go of it. */
+  edit?: ReturnType<typeof useTypedEdit>;
 };
 
 export { buyerOf, type CopyStart };
@@ -100,10 +106,13 @@ function FormFields({
   saving,
   onSave,
   copy,
+  typed: kept,
 }: {
   page: PageProps;
   /** A new order started as a copy of another. */
   copy?: CopyStart;
+  /** A new order's place on the device. */
+  typed?: TypedHandle | undefined;
   /** The draft being changed and what its page does with a step; none for a new order. */
   existing: Existing | null;
   customers: Customer[];
@@ -136,45 +145,31 @@ function FormFields({
   const lineRow = useLineRow(prices);
   /** The day the order is typed in: it files, numbers and lists the order. */
   const madeDay = doc?.record.day ?? page.today();
-  /** The order's own date as the box holds it: a day, or none while the box is cleared. */
-  const [orderedOn, setOrderedOn] = useState(doc ? orderDayOf(doc.record) : madeDay);
+  const found = kept?.found ?? existing?.edit?.kept;
+  const start = useFormStart({ doc, found, copy, customers, products, fields });
+  /** The order's own date as chosen, none while untouched (it is then the day typed in); '' while the box is cleared. */
+  const [orderedPick, setOrderedOn] = useState(start.orderedPick);
+  const orderedOn = orderedPick ?? madeDay;
   /** The planned delivery day as the box holds it: '' for none. */
-  const [deliverOn, setDeliverOn] = useState(doc?.record.deliverOn ?? '');
+  const [deliverOn, setDeliverOn] = useState(start.deliverOn);
   /** A new order's "Đơn gấp" switch: known as the order is taken; a draft's flag is the order page's press, never this form's. */
-  const [urgent, setUrgent] = useState(false);
+  const [urgent, setUrgent] = useState(start.urgent);
   const day = orderedOn;
-  // A copy keeps the lines whose product still exists and the customer if it still does; the page says how many lines were left out.
-  const copied = useMemo(
-    () =>
-      copy
-        ? {
-            customerId: customers.some((one) => one.id === copy.customerId) ? copy.customerId : '',
-            lines: copy.lines.filter((line) => products.some((one) => one.id === line.productId)),
-          }
-        : null,
-    // The start is read once: the form is the person's from then on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-  const [customerId, setCustomerId] = useState(
-    copied?.customerId ?? choiceOf(doc?.record.customer),
-  );
+  const [customerId, setCustomerId] = useState(start.customerId);
   /** The "Khách lẻ" switch: on, the buyer's boxes stand in place of the customer box. */
-  const [walkInOn, setWalkInOn] = useState(
-    copy?.walkIn !== undefined || walkInOf(doc?.record.customer),
-  );
+  const [walkInOn, setWalkInOn] = useState(start.walkInOn);
   /** The walk-in buyer's boxes: kept while the switch is off, never sent then. */
-  const [buyer, setBuyer] = useState<Buyer>(copy?.walkIn ?? buyerOf(doc?.record.customer));
+  const [buyer, setBuyer] = useState<Buyer>(start.buyer);
   const nameBox = useRef<HTMLInputElement>(null);
-  const [lines, setLines] = useState<Lines>(() => copied?.lines ?? linesOf(doc));
-  const [note, setNote] = useState(noteOf(doc));
-  const [productId, setProductId] = useState('');
+  const [lines, setLines] = useState<Lines>(start.lines);
+  const [note, setNote] = useState(start.note);
+  const [productId, setProductId] = useState(start.productId);
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
-  const [quantityText, setQuantityText] = useState('');
+  const [quantityText, setQuantityText] = useState(start.quantityText);
   const typedQuantity = quantityOf(quantityText, language);
   const [boxLeft, setBoxLeft] = useState(false);
   /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
-  const [productText, setProductText] = useState('');
+  const [productText, setProductText] = useState(start.productText);
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
     productText,
@@ -233,40 +228,14 @@ function FormFields({
       }),
     ),
   ];
-  // Each list's lines are made once for the list, never at a key typed: a company may hold ten thousand of each.
-  const pickableCustomers = useMemo(
-    () => [
-      ...customers.map((one): Pickable => {
-        const phoneText = phoneShown(textIn(one.extra['phone']));
-        return {
-          id: one.id,
-          name: one.name,
-          line: [phoneText, one.code].filter(Boolean).join(' · '),
-          words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
-          phone: phoneText,
-        };
-      }),
-    ],
-    [customers],
-  );
-  const pickableProducts = useMemo(
-    () =>
-      products.map((one): Pickable => ({
-        id: one.id,
-        name: one.name,
-        line: `${prices && one.price !== undefined ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
-        words: [one.name, one.code, one.unit],
-        phone: '',
-      })),
-    [products, t, money, prices],
-  );
+  const { pickableCustomers, pickableProducts } = usePickables(customers, products, prices);
   /** The unit a new product starts with: the last line's, else the last product's by code, else the first word. */
   const lastLine = lines.at(-1);
   const startUnit =
     products.find((one) => one.id === lastLine?.productId)?.unit ??
     products.at(-1)?.unit ??
     t('lists.products.firstUnit');
-  const own = useOwnBoxes(fields, doc?.record.extra ?? {});
+  const own = useOwnBoxes(fields, doc?.record.extra ?? {}, start.own);
   const boxes: FormBoxes = {
     customerId,
     walkInOn,
@@ -277,8 +246,11 @@ function FormFields({
     deliverOn,
     extra: own.stored,
   };
+  const addRowTyped = { productId, productText, quantityText };
+  const notInBoxes = { orderedPick, own: own.typedChanges, urgent, copy: start.from };
+  const differs = useKeepTyped(kept, boxes, addRowTyped, notInBoxes);
   const held = heldBy(boxes, madeDay);
-  const dirty = !held.all(doc) || copy !== undefined || own.invalid;
+  const dirty = !held.all(doc) || start.from !== undefined || own.invalid;
   // What the page is told also counts the add row (a product chosen, a quantity typed, not added yet):
   // a person typed it, and a narrowing window must not let it go. The newer-order line below keeps
   // reading `dirty` alone; the steps beside the form also count a product in hand (`inHand`), which a
@@ -290,23 +262,34 @@ function FormFields({
     onDirty?.(holding);
     return () => onDirty?.(false);
   }, [holding, onDirty]);
-  // A newer order is drawn when nothing was typed, or when what was typed is that order itself (a
-  // save just made): then the form follows it.
-  if (latest && doc && latest.v !== doc.v && (!dirty || (held.all(latest) && !own.invalid))) {
-    setDoc(latest);
-    setCustomerId(choiceOf(latest.record.customer));
-    setWalkInOn(walkInOf(latest.record.customer));
-    setBuyer(buyerOf(latest.record.customer));
-    setLines(linesOf(latest));
-    setNote(noteOf(latest));
-    setOrderedOn(orderDayOf(latest.record));
-    setDeliverOn(latest.record.deliverOn ?? '');
-    own.reset();
-  }
+  // A newer order is followed part by part: what was typed stays, what changed is said.
+  const { changes } = useOrderFollow({
+    drawn: doc,
+    latest,
+    boxes,
+    own,
+    initial: start.changes,
+    draw: (next, newer) => {
+      setDoc(newer);
+      setCustomerId(next.customerId);
+      setWalkInOn(next.walkInOn);
+      setBuyer(next.buyer);
+      setLines(next.lines);
+      setNote(next.note);
+      setOrderedOn(next.orderedOn);
+      setDeliverOn(next.deliverOn);
+    },
+  });
+  const edited = { drawn: doc, boxes, own: own.typedChanges, addRow: addRowTyped, fields };
+  useKeepEdit({ keep: existing?.edit?.keep, differs: holding, ...edited });
+  /** A draft confirmed or set aside meanwhile: what was typed stays, and nothing is saved. */
+  const locked = latest !== null && latest.record.state !== 'draft';
+  const urlAlone = linkAlone(buyer.address, buyer.mapUrl, buyerOf(doc?.record.customer).mapUrl);
   const buyerReady =
     buyer.name.trim() !== '' &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
-    mapUrlTyped(buyer.mapUrl);
+    mapUrlTyped(buyer.mapUrl) &&
+    !urlAlone;
   const orderedReady = orderableOn(madeDay, orderedOn);
   const deliverReady = deliverOn === '' || plannableOn(madeDay, orderedOn || madeDay, deliverOn);
   const complete =
@@ -339,7 +322,7 @@ function FormFields({
     const { request, changed } = saveOf(boxes, sent, {
       doc,
       madeDay,
-      copyFrom: copy?.from.id,
+      copyFrom: start.from?.id,
       urgent: !existing && urgent,
       repriced,
     });
@@ -463,6 +446,7 @@ function FormFields({
             value={buyer.mapUrl}
             onChange={(mapUrl) => setBuyer({ ...buyer, mapUrl })}
             tried
+            alone={urlAlone}
           />
         </>
       )}
@@ -492,6 +476,9 @@ function FormFields({
       )}
     </>
   );
+  /** A day box's refusal, with the first and the last day it takes. */
+  const range = (key: 'orders.orderDateRange' | 'orders.deliverDateRange') =>
+    t(key, dayRange(key, madeDay, orderedOn, language));
   const orderedBox = (
     <DayBox
       label={t('orders.day')}
@@ -501,7 +488,7 @@ function FormFields({
       maxDate={addDays(madeDay, ORDER_AHEAD_DAYS)}
       value={orderedOn || null}
       onChange={(next) => setOrderedOn(next ?? '')}
-      error={orderedOn !== '' && !orderedReady ? t('orders.orderDateRefused') : undefined}
+      error={orderedOn !== '' && !orderedReady ? range('orders.orderDateRange') : undefined}
     />
   );
   const deliverBox = (
@@ -514,7 +501,7 @@ function FormFields({
       maxDate={addDays(madeDay, SEND_AHEAD_DAYS)}
       value={deliverOn || null}
       onChange={(next) => setDeliverOn(next ?? '')}
-      error={!deliverReady ? t('orders.deliverDateRefused') : undefined}
+      error={deliverReady ? undefined : range('orders.deliverDateRange')}
     />
   );
   const urgentSwitch = !existing && (
@@ -611,10 +598,16 @@ function FormFields({
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.
   const confirmsAlone = useConfirmsAlone(page);
   const confirmNow = !existing && confirmsAlone;
-  const cannotSave = !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
+  const cannotSave =
+    locked || !complete || badQuantity || badProduct || (doc !== null && !worthSaving);
   // A new order's way out, what was typed dropped; a draft's form has the page's own.
   const cancel = existing ? null : (
-    <ActionButton meaning="other" wide={phone} to="/orders">
+    <ActionButton
+      meaning="other"
+      wide={phone}
+      // With something typed the press also keeps it for "Nhập lại".
+      {...(kept && differs ? { onClick: kept.cancel } : { to: '/orders' })}
+    >
       {t('parts.cancel')}
     </ActionButton>
   );
@@ -744,18 +737,23 @@ function FormFields({
   );
   const main = (
     <Stack gap="lg" data-open-form>
-      {copy && (
-        <Stack gap={4}>
-          <Text>{t('orders.copiedFrom', { number: copy.from.number })}</Text>
-          {copied && copied.lines.length < copy.lines.length && (
-            <FormMessage kind="info">
-              {t('orders.copyLeftOut', { count: copy.lines.length - copied.lines.length })}
-            </FormMessage>
-          )}
-        </Stack>
-      )}
+      <StartSays from={start.from} left={start.left} customerGone={start.customerGone} />
       {savedBefore !== null && (
         <FormMessage kind="warning">{t('orders.savedBefore', { name: savedBefore })}</FormMessage>
+      )}
+      {existing && (
+        <OrderMoved
+          changes={changes}
+          docs={[latest]}
+          products={products}
+          customers={customers}
+          fields={fields}
+          locked={locked}
+          onClose={() => {
+            existing.edit?.drop();
+            existing.onDirty(false);
+          }}
+        />
       )}
       {staged ? (
         stages
@@ -814,6 +812,7 @@ export function Editor(props: {
     confirmNow?: true,
   ) => void;
   copy?: CopyStart;
+  typed?: TypedHandle | undefined;
 }) {
   const customers = useCopy('customers', props.page, { every: true });
   const products = useCopy('products', props.page, { every: true });
