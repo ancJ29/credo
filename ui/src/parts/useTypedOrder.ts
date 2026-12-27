@@ -13,12 +13,14 @@ import { plainNumberOf, quantityOf } from '../number';
 import { boxesOf, followOrder, type Moved } from '../orderFollow';
 import { mergeExtra, ownStored, type OwnTexts, ownTextsOf } from '../ownTexts';
 import type { PageProps } from '../page';
-import type { TypedBoxes, TypedDraft, TypedForm, TypedKey } from '../typedOrders';
+import { rewritten } from '../pickGrid';
+import type { OpenGrid, TypedBoxes, TypedDraft, TypedForm, TypedKey } from '../typedOrders';
 import {
   buyerOf,
   choiceOf,
   type CopyStart,
   type FormBoxes,
+  keptLines,
   linesOf,
   noteOf,
   walkInOf,
@@ -188,6 +190,7 @@ export function useKeepEdit({
   boxes,
   own,
   addRow,
+  grid,
   fields,
   differs,
 }: {
@@ -197,6 +200,8 @@ export function useKeepEdit({
   /** The own fields typed, the changed ones alone. */
   own: OwnTexts;
   addRow: TypedForm['addRow'];
+  /** The grid open on a product's line. */
+  grid?: OpenGrid | undefined;
   fields: readonly CustomField[];
   differs: boolean;
 }) {
@@ -207,7 +212,7 @@ export function useKeepEdit({
     Number.isNaN(line.quantity) ? { ...line, quantity: 0 } : line,
   );
   const typed = { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn, own };
-  const text = drawn && JSON.stringify([typed, addRow, differs]);
+  const text = drawn && JSON.stringify([typed, addRow, differs, grid]);
   const last = useRef(text);
   useEffect(() => {
     const was = last.current;
@@ -218,6 +223,7 @@ export function useKeepEdit({
         boxes: typed,
         addRow,
         urgent: false,
+        ...(grid ? { grid } : {}),
         language: i18n.language,
         from: { v: drawn.v, boxes: typedBoxesOf(drawn, fields, i18n.language) },
       },
@@ -273,6 +279,7 @@ export function useFormStart({
   customers,
   products,
   fields,
+  productFields,
 }: {
   doc: OrderDoc | null;
   found: TypedForm | undefined;
@@ -280,6 +287,8 @@ export function useFormStart({
   customers: Customer[];
   products: Product[];
   fields: readonly CustomField[];
+  /** The products' own fields: a kept or copied line's cells come back only where the save would take them. */
+  productFields: readonly CustomField[];
 }) {
   const { i18n } = useTranslation();
   // Read once: the form is the person's from then on.
@@ -303,8 +312,24 @@ export function useFormStart({
     const source = boxes ?? copy;
     const customerId = source?.customerId ?? '';
     const walkInOn = boxes ? boxes.walkInOn : copy ? copy.walkIn !== undefined : false;
-    const lines = source?.lines.filter((line) => sold(line.productId)) ?? linesOf(doc);
-    const addRow = found?.addRow;
+    const lines = keptLines(
+      source?.lines.filter((line) => sold(line.productId)) ?? linesOf(doc),
+      productFields,
+      doc,
+    );
+    const grid =
+      found?.grid && sold(found.grid.productId)
+        ? {
+            productId: found.grid.productId,
+            texts: rewritten(found.grid.texts, found.language, i18n.language),
+          }
+        : undefined;
+    // the quantity box never adds to a picked line: with its grid closed, the product leaves the box that adds
+    const emptied =
+      found !== undefined &&
+      grid?.productId !== found.addRow.productId &&
+      lines.some((line) => line.productId === found.addRow.productId && line.cells);
+    const addRow = emptied ? undefined : found?.addRow;
     const typed = quantityOf(addRow?.quantityText ?? '', found?.language ?? i18n.language);
     return {
       customerId: source ? (listed(customerId) ? customerId : '') : choiceOf(doc?.record.customer),
@@ -317,6 +342,7 @@ export function useFormStart({
       deliverOn: boxes?.deliverOn ?? doc?.record.deliverOn ?? '',
       urgent: found?.urgent ?? false,
       own: found && { texts: found.boxes.own, language: found.language },
+      grid,
       productId: addRow && sold(addRow.productId) ? addRow.productId : '',
       productText:
         addRow && (addRow.productId === '' || sold(addRow.productId)) ? addRow.productText : '',
@@ -367,19 +393,21 @@ export function useKeepTyped(
     own: OwnTexts;
     urgent: boolean;
     copy: CopyStart['from'] | undefined;
+    grid?: OpenGrid | undefined;
   },
 ): boolean {
   const { i18n } = useTranslation();
   const { customerId, walkInOn, buyer, lines, note, deliverOn } = boxes;
-  const { orderedPick: orderedOn, own, urgent, copy } = more;
+  const { orderedPick: orderedOn, own, urgent, copy, grid } = more;
   const draft: TypedDraft = {
     boxes: { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn, own },
     addRow,
     urgent,
     language: i18n.language,
     ...(copy ? { copy } : {}),
+    ...(grid ? { grid } : {}),
   };
-  const text = JSON.stringify({ boxes: draft.boxes, addRow, urgent });
+  const text = JSON.stringify({ boxes: draft.boxes, addRow, urgent, grid });
   const [first] = useState(text);
   const last = useRef(first);
   const differs = typed?.found ? copy !== undefined || !isBlank(draft) : text !== first;

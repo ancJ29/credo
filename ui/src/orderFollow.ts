@@ -2,6 +2,7 @@ import {
   orderDayOf,
   type OrderDoc,
   pinnedAt,
+  type PickCell,
   sameValue,
   type SaveOrderRequest,
 } from '@credo/shared';
@@ -34,9 +35,12 @@ type Change<Part, Value> = {
   same: boolean;
 };
 
+/** A line's value is one part: its quantity alone, or with its cells where it was picked. */
+export type LineValue = number | { quantity: number; cells: PickCell[] };
+
 export type Moved =
   | Change<'customer', CustomerPart>
-  | Change<'line', number | undefined>
+  | Change<'line', LineValue | undefined>
   | Change<'note' | 'orderedOn' | 'deliverOn', string>
   | Change<'own', unknown>;
 
@@ -88,10 +92,19 @@ function change<Part extends Moved['part'], Value>(
 /** Whether the box takes their value: they changed it and the person did not. */
 const taken = (changes: readonly Moved[]) => changes.length > 0 && !changes[0].typed;
 
-const quantities = (lines: Lines) => new Map(lines.map((line) => [line.productId, line.quantity]));
+const values = (lines: Lines) =>
+  new Map(
+    lines.map(({ productId, quantity, cells }) => [
+      productId,
+      (cells ? { quantity, cells } : quantity) as LineValue,
+    ]),
+  );
+
+const lineOf = (productId: string, value: LineValue) =>
+  typeof value === 'number' ? { productId, quantity: value } : { productId, ...value };
 
 function followLines(was: Lines, now: Lines, mine: Lines) {
-  const [before, after, held] = [quantities(was), quantities(now), quantities(mine)];
+  const [before, after, held] = [values(was), values(now), values(mine)];
   const ids = [...new Set([...held.keys(), ...after.keys(), ...before.keys()])];
   const changes = ids.flatMap((id) =>
     change('line', id, before.get(id), after.get(id), held.get(id)),
@@ -103,8 +116,8 @@ function followLines(was: Lines, now: Lines, mine: Lines) {
   const lines = [
     ...mine.flatMap((line) => {
       if (!theirs.has(line.productId)) return [line];
-      const quantity = after.get(line.productId);
-      return quantity === undefined ? [] : [{ productId: line.productId, quantity }];
+      const value = after.get(line.productId);
+      return value === undefined ? [] : [lineOf(line.productId, value)];
     }),
     ...now.filter((line) => theirs.has(line.productId) && !held.has(line.productId)),
   ];

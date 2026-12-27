@@ -16,6 +16,8 @@ import {
   type OrderDoc,
   type OrderLine,
   type PickCell,
+  picksOf,
+  type CustomField,
   type Pin,
   pinnedAt,
   type Product,
@@ -75,9 +77,20 @@ export type CopyStart = {
   from: { id: string; number: string };
 };
 
-/** A product added twice is one line: its quantity grows, up to the most a line holds. */
-export function joined(lines: Lines, productId: string, quantity: number): Lines {
+/** A product added twice is one line: its quantity grows, up to the most a line holds. Given `cells` (the grid's),
+ * they are the line's figures, in place of what it held; the quantity box never adds to a line that is picked. */
+export function joined(
+  lines: Lines,
+  productId: string,
+  quantity: number,
+  cells?: PickCell[],
+): Lines {
   const kept = lines.find((line) => line.productId === productId);
+  if (cells) {
+    const line = { productId, quantity, cells };
+    return kept ? lines.map((one) => (one === kept ? line : one)) : [...lines, line];
+  }
+  if (kept?.cells) return lines;
   const grown = Math.min(addQuantities(kept?.quantity ?? 0, quantity), QUANTITY_MAX);
   return kept
     ? lines.map((line) => (line === kept ? { ...line, quantity: grown } : line))
@@ -101,6 +114,21 @@ export const linesOf = (doc: OrderDoc | null): Lines =>
     quantity,
     ...(picks ? { cells: picks.cells } : {}),
   })) ?? [];
+
+/** Lines taken from the device or from another order, their cells kept only where the save would take them: every
+ * field still ticked, or held by the saved order's own line. Else the line keeps its quantity alone. */
+export const keptLines = (
+  lines: Lines,
+  fields: readonly CustomField[],
+  doc: OrderDoc | null,
+): Lines =>
+  lines.map((line) => {
+    if (!line.cells) return line;
+    const held = doc?.record.lines.find((one) => one.productId === line.productId)?.picks;
+    return picksOf(line.cells, fields, held)
+      ? line
+      : { productId: line.productId, quantity: line.quantity };
+  });
 
 /** What the boxes of the form hold. */
 export type FormBoxes = {
@@ -130,8 +158,7 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
   const customer = (order: OrderDoc | null) =>
     boxes.walkInOn === walkInOf(order?.record.customer) &&
     (boxes.walkInOn ? buyerHeld(order) : boxes.customerId === choiceOf(order?.record.customer));
-  const lines = (order: OrderDoc | null) =>
-    JSON.stringify(boxes.lines) === JSON.stringify(linesOf(order));
+  const lines = (order: OrderDoc | null) => sameValue(boxes.lines, linesOf(order));
   const note = (order: OrderDoc | null) => boxes.note.trim() === noteOf(order);
   const ordered = (order: OrderDoc | null) =>
     boxes.orderedOn === (order ? orderDayOf(order.record) : madeDay);
@@ -150,13 +177,20 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
 
 /** The order's lines as drawn: a line already saved at the price it was saved at, a line added now at
  * the list's price; a line holds a price and its amount, or neither (a product with no price). A line
- * whose product the list no longer holds is left out. */
-export function pricedLines(lines: Lines, products: Product[], doc: OrderDoc | null) {
+ * whose product the list no longer holds is left out. A picked line says how its quantity is made up, in the words of
+ * the products' fields (`fields`) or of the saved line. */
+export function pricedLines(
+  lines: Lines,
+  products: Product[],
+  doc: OrderDoc | null,
+  fields: readonly CustomField[] = [],
+) {
   return lines.flatMap((line) => {
     const product = products.find((one) => one.id === line.productId);
     if (!product) return [];
-    const price = doc?.record.lines.find((one) => one.productId === line.productId)?.price;
-    const saved = price ?? product.price;
+    const was = doc?.record.lines.find((one) => one.productId === line.productId);
+    const saved = was?.price ?? product.price;
+    const picks = line.cells && picksOf(line.cells, fields, was?.picks);
     return [
       {
         productId: product.id,
@@ -165,6 +199,7 @@ export function pricedLines(lines: Lines, products: Product[], doc: OrderDoc | n
         unit: product.unit,
         quantity: line.quantity,
         ...(saved === undefined ? {} : { price: saved, amount: amountOf(saved, line.quantity) }),
+        ...(picks ? { picks } : {}),
       } satisfies OrderLine,
     ];
   });
@@ -236,9 +271,7 @@ export function saveOf(
     changed: [
       ...(held.customer(doc) && held.ordered(doc) && held.deliver(doc) ? [] : ['details']),
       ...(held.own(doc) ? [] : ['own']),
-      ...(JSON.stringify(sent) === JSON.stringify(linesOf(doc)) && !context.repriced
-        ? []
-        : ['lines']),
+      ...(sameValue(sent, linesOf(doc)) && !context.repriced ? [] : ['lines']),
     ],
   };
 }

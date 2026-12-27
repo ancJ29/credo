@@ -13,3 +13,13 @@
   padding-block: var(--mantine-spacing-sm);
   border-bottom: var(--credo-px-1) solid var(--credo-border);
 }
+
+/* A picked line: its name, sum and figures a text each, beside its presses. */
+.picked {
+  flex: 1;
+  min-width: 0;
+}
+
+.picked .name {
+  min-width: 0;
+}

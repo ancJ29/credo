@@ -158,3 +158,48 @@ describe('againOver', () => {
     ).toMatchObject({ walkInOn: true, customerId: '', buyer: { ...NOBODY, name: 'An' } });
   });
 });
+
+describe('a picked line followed', () => {
+  const cells = (size: string, quantity: number) => [{ of: { f1: size }, quantity }];
+  const picked = (size: string, quantity = 5) => ({
+    productId: 'p1',
+    quantity,
+    cells: cells(size, quantity),
+  });
+  const was = boxes({ lines: [picked('M')] });
+
+  it('takes their cells where only they changed them, though the quantity stayed', () => {
+    const now = boxes({ lines: [picked('L')] });
+    const step = followOrder(was, now, was);
+    expect(step.boxes.lines).toEqual([picked('L')]);
+    expect(step.changes).toMatchObject([
+      {
+        part: 'line',
+        was: { quantity: 5, cells: cells('M', 5) },
+        now: { quantity: 5, cells: cells('L', 5) },
+        typed: false,
+      },
+    ]);
+  });
+
+  it('keeps the person’s where both changed one line, quantity and cells together', () => {
+    const mine = boxes({ lines: [picked('S', 2)] });
+    const step = followOrder(was, boxes({ lines: [picked('L')] }), mine);
+    expect(step.boxes.lines).toEqual([picked('S', 2)]);
+    expect(step.changes).toMatchObject([{ typed: true, same: false }]);
+    const same = followOrder(was, boxes({ lines: [picked('S', 2)] }), mine);
+    expect(gather([], same.changes)).toEqual([]);
+  });
+
+  it('takes a line they unpicked, or added picked beside the person’s own', () => {
+    const plain = { productId: 'p1', quantity: 5 };
+    expect(followOrder(was, boxes({ lines: [plain] }), was).boxes.lines).toEqual([plain]);
+    const mine = boxes({ lines: [picked('M'), line('p2', 1)] });
+    const added = { ...picked('L'), productId: 'p3' };
+    expect(followOrder(was, boxes({ lines: [picked('L'), added] }), mine).boxes.lines).toEqual([
+      picked('L'),
+      line('p2', 1),
+      added,
+    ]);
+  });
+});
