@@ -9,6 +9,8 @@ import {
   type OrderLine,
   type Product,
   LANGUAGES,
+  type Language,
+  picksShown,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import type { TFunction } from 'i18next';
@@ -21,7 +23,7 @@ import { MapLink } from '../components/atoms/MapLink';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { deliveredOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
-import { RecordLines, type RecordLine } from '../components/organisms/RecordLines';
+import { RecordLines, type LineAct, type RecordLine } from '../components/organisms/RecordLines';
 import { Dialog } from '../components/organisms/Dialog';
 import { textIn } from '../listSheet';
 import type { CodesNow } from '../codeNow';
@@ -99,6 +101,9 @@ export function useLineRow(prices = true) {
       act?: () => void;
       code?: string;
       to?: string | undefined;
+      /** Said in place of the line's own picks (a form's "nothing picked yet"). */
+      picks?: string[] | undefined;
+      open?: LineAct | undefined;
     } = {},
   ): RecordLine => ({
     key: line.productId,
@@ -128,6 +133,8 @@ export function useLineRow(prices = true) {
       label: t('orders.removeLine', { name: line.name }),
       onPress: more.act,
     },
+    picks: more.picks ?? (line.picks && picksShown(line.picks, i18n.language as Language)),
+    open: more.open,
   });
 }
 

@@ -10,6 +10,8 @@ export type LineRow = {
   name: ReactNode;
   line?: string | undefined;
   figure?: string | undefined;
+  /** How the figure is made up, one text a line under the row's texts (`picksShown`). */
+  picks?: string[] | undefined;
 };
 
 /** See its gallery entry. */

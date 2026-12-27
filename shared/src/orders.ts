@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { sameValue } from './equal';
 import { extraInputSchema, extraSchema } from './extra';
-import { dayIsValid, type Numbering } from './fields';
+import { type CustomField, dayIsValid, type Numbering } from './fields';
 import { flowKeySchema } from './flow-config';
 import { DAY_MS, filedIdSchema, idSchema } from './ids';
 import {
@@ -28,6 +28,16 @@ import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-f
 import { storedOf } from './stored';
 import { nameSchema } from './records';
 import { QUANTITY_MAX } from './numberText';
+import {
+  cellsAddUp,
+  type PickCell,
+  pickCellsSchema,
+  type Picks,
+  picksOf,
+  picksSchema,
+  sameCells,
+} from './picks';
+import { quantitySchema, thousandthsOf, wholeThousandths } from './quantity';
 import { byCode, codeSchema, type Employee, type StaffSetup } from './staff';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
@@ -159,21 +169,6 @@ export const driversOf = (
     .sort(byCode);
 };
 
-/** A quantity in thousandths: 2,5 is 2500. A number finer than a thousandth is no quantity. */
-export const thousandthsOf = (quantity: number) => Math.round(quantity * 1000);
-const wholeThousandths = (quantity: number) =>
-  Math.abs(quantity * 1000 - thousandthsOf(quantity)) < 1e-6;
-
-/** A quantity: from a thousandth (a kilo of a tonne) to `QUANTITY_MAX`, whole in thousandths. */
-const quantitySchema = z
-  .number()
-  .min(0.001)
-  .max(QUANTITY_MAX)
-  .refine(wholeThousandths, 'at most three figures after the comma');
-
-/** Two quantities added in thousandths, so that 0,1 and 0,2 are 0,3. */
-export const addQuantities = (a: number, b: number) => (thousandthsOf(a) + thousandthsOf(b)) / 1000;
-
 /** The amount of a line in whole đồng: the whole part of the quantity times the price, plus the
  * thousandths' share of the price rounded half up, never under 1. The two are counted apart so that
  * no large sum passes what a number holds exactly. */
@@ -196,6 +191,8 @@ export const ORDER_KIND: RecordKind = {
     { version: '20261219-1612-d4a9', migrate: null },
     // A price optional: a line's `price` and `amount` both or neither, the total held where every line holds one.
     { version: '20261220-1630-3b7d', migrate: null },
+    // A line may say how its quantity is made up (`picks`): a page of before would save the order without them.
+    { version: '20261228-0004-3165', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -204,6 +201,7 @@ export const REQUEST_KIND: RecordKind = {
     { version: '20261215-1552-a7e1', migrate: null },
     { version: '20261219-1612-e6b3', migrate: null },
     { version: '20261220-1630-8e2a', migrate: null },
+    { version: '20261228-0004-f426', migrate: null },
   ],
   holds: { customer: CUSTOMER_KIND },
 };
@@ -219,10 +217,16 @@ export const orderLineSchema = z
     price: priceSchema.optional(),
     quantity: quantitySchema,
     amount: z.number().int().min(1).max(TOTAL_MAX).optional(),
+    /** How the quantity is made up, where it was picked by the product's own fields; none for any other line. */
+    picks: picksSchema.optional(),
   })
   .refine((line) => (line.price === undefined) === (line.amount === undefined), {
     path: ['amount'],
     error: 'a price and its amount, both or neither',
+  })
+  .refine((line) => cellsAddUp(line.picks?.cells, line.quantity), {
+    path: ['picks'],
+    error: 'cells that add up to the quantity',
   });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 
@@ -241,10 +245,16 @@ const totalMatchesLines = (one: { lines: readonly OrderLine[]; total?: number | 
   (one.total === undefined) === (totalOf(one.lines) === undefined);
 const TOTAL_RULE = { path: ['total'], error: 'a total exactly when every line is priced' };
 
-/** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. */
+/** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. Its picks
+ * stay only where the quantity stays: never cells that do not add up. */
 const requantified = (line: OrderLine, quantity: number, amount: number | undefined): OrderLine => {
-  const { amount: _was, ...rest } = line;
-  return { ...rest, quantity, ...(amount === undefined ? {} : { amount }) };
+  const { amount: _was, picks, ...rest } = line;
+  return {
+    ...rest,
+    quantity,
+    ...(amount === undefined ? {} : { amount }),
+    ...(picks && quantity === line.quantity ? { picks } : {}),
+  };
 };
 
 export const ORDER_STATES = ['draft', 'confirmed', 'fulfilled', 'cancelled'] as const;
@@ -766,7 +776,7 @@ export const isWhole = (order: Pick<Order, 'lines' | 'delivered'>) => restOf(ord
 /** The lines of a part of an order, priced: the part's own quantities at the line's price (`amountOf`), and the part
  * that ends a line takes the line's amount less what earlier parts took, so that the parts add to the order's total
  * exactly. `asked` left out is the whole rest. Null where a product is not one of the rest, a quantity passes its line's
- * rest, nothing is asked, or a part would leave a line less than an amount of 1. */
+ * rest, nothing is asked, a picked line is asked less than whole, or a part would leave a line less than an amount of 1. */
 export function partOf(
   order: Pick<Order, 'lines' | 'delivered'>,
   asked: readonly { productId: string; quantity: number }[] | undefined,
@@ -781,6 +791,7 @@ export function partOf(
       lines.push(left);
       continue;
     }
+    if (left.picks) return null;
     if (left.price === undefined || left.amount === undefined) {
       lines.push(requantified(left, quantity, undefined));
       continue;
@@ -928,12 +939,26 @@ export function correctable(
   return live?.state === 'waiting' && live.status === undefined;
 }
 
+/** A line as a save or a correction asks it: the product and the quantity, and where it was picked, its cells, which
+ * add up to it. The words of the cells are the server's, from the settings. */
+const askedLineSchema = z
+  .strictObject({
+    productId: idSchema,
+    quantity: quantitySchema,
+    cells: pickCellsSchema.optional(),
+  })
+  .refine((line) => cellsAddUp(line.cells, line.quantity), {
+    path: ['cells'],
+    error: 'cells that add up to the quantity',
+  });
+export type AskedLine = z.infer<typeof askedLineSchema>;
+
 /** A confirmed order's correction over the version read: its lines by id and quantity, and the note as a save
  * takes it (left out, the stored one stays; `''` removes it). */
 export const correctOrderRequestSchema = z.strictObject({
   version: tagSchema,
   lines: z
-    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .array(askedLineSchema)
     .min(1)
     .max(LINES_MAX)
     .refine(
@@ -954,8 +979,10 @@ export function correctionStands(
     order.state === 'confirmed' &&
     order.lines.length === asked.lines.length &&
     asked.lines.every(
-      ({ productId, quantity }, at) =>
-        order.lines[at].productId === productId && order.lines[at].quantity === quantity,
+      ({ productId, quantity, cells }, at) =>
+        order.lines[at].productId === productId &&
+        order.lines[at].quantity === quantity &&
+        sameCells(order.lines[at].picks?.cells, cells),
     ) &&
     (asked.note === undefined || asked.note === (order.note ?? ''))
   );
@@ -999,7 +1026,7 @@ export const saveOrderRequestSchema = z.strictObject({
   customerId: idSchema.optional(),
   walkIn: walkInRequestSchema.optional(),
   lines: z
-    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .array(askedLineSchema)
     .min(1)
     .max(LINES_MAX)
     .refine(
@@ -1395,6 +1422,8 @@ export type Priced =
   | { kind: 'unknown'; productId: string }
   /** With prices required, a product that holds none. */
   | { kind: 'unpriced'; productId: string }
+  /** Cells by a field neither picked on orders now nor held by the line. */
+  | { kind: 'picks'; productId: string }
   | { kind: 'too-large' };
 
 /** What a save or a confirm of a draft says when the customer or a product it names has been deleted: the
@@ -1435,6 +1464,7 @@ const lineOf = (
   productId: string,
   { code, name, unit, price }: Pick<OrderLine, 'code' | 'name' | 'unit' | 'price'>,
   quantity: number,
+  picks?: Picks,
 ): OrderLine => ({
   productId,
   code,
@@ -1442,7 +1472,17 @@ const lineOf = (
   unit,
   quantity,
   ...(price === undefined ? {} : { price, amount: amountOf(price, quantity) }),
+  ...(picks ? { picks } : {}),
 });
+
+/** The picks of an asked line: none asked makes none; null where its cells are refused (`picksOf`). */
+function askedPicks(
+  cells: PickCell[] | undefined,
+  fields: readonly CustomField[],
+  held: OrderLine | undefined,
+): Picks | null | undefined {
+  return cells === undefined ? undefined : (picksOf(cells, fields, held?.picks) ?? null);
+}
 
 /** What priced lines come to: the lines and, where every one is priced, their total; none past `TOTAL_MAX`. */
 function pricedAs(lines: OrderLine[]): Priced {
@@ -1454,33 +1494,44 @@ function pricedAs(lines: OrderLine[]): Priced {
 /** The lines priced at the products' prices: each line takes the product's code, name, unit and
  * price as they are now, and the amount is `amountOf` the price and the quantity; the total is their sum where every line
  * is priced, none otherwise. An id the list lacks, a product with no price while `pricesRequired`, or a total past
- * `TOTAL_MAX`, prices nothing. */
+ * `TOTAL_MAX`, prices nothing. A line asked with cells takes its picks from the products' `fields` and what the
+ * `held` line of that product says (`picksOf`). */
 export function priceLines(
-  asked: readonly { productId: string; quantity: number }[],
+  asked: readonly AskedLine[],
   products: readonly Product[],
   pricesRequired: boolean,
+  fields: readonly CustomField[] = [],
+  held: readonly OrderLine[] = [],
 ): Priced {
   const lines: OrderLine[] = [];
-  for (const { productId, quantity } of asked) {
+  for (const { productId, quantity, cells } of asked) {
     const product = products.find((candidate) => candidate.id === productId);
     if (!product) return { kind: 'unknown', productId };
     if (pricesRequired && product.price === undefined) return { kind: 'unpriced', productId };
-    lines.push(lineOf(product.id, product, quantity));
+    const picks = askedPicks(
+      cells,
+      fields,
+      held.find((line) => line.productId === productId),
+    );
+    if (picks === null) return { kind: 'picks', productId };
+    lines.push(lineOf(product.id, product, quantity, picks));
   }
   return pricedAs(lines);
 }
 
 /** The lines of a correction: a line the order held keeps its code, name, unit and price, or none (only its quantity and so its
  * amount change), a line added takes the product's as they are today. An id the list lacks and the order never held, a
- * line added of a product with no price while `pricesRequired`, or a total past `TOTAL_MAX`, prices nothing. */
+ * line added of a product with no price while `pricesRequired`, or a total past `TOTAL_MAX`, prices nothing. A line's
+ * picks are those of the cells asked, as `priceLines` makes them. */
 export function correctedLines(
   held: readonly OrderLine[],
-  asked: readonly { productId: string; quantity: number }[],
+  asked: readonly AskedLine[],
   products: readonly Product[],
   pricesRequired: boolean,
+  fields: readonly CustomField[] = [],
 ): Priced {
   const lines: OrderLine[] = [];
-  for (const { productId, quantity } of asked) {
+  for (const { productId, quantity, cells } of asked) {
     const kept = held.find((line) => line.productId === productId);
     const product = products.find((candidate) => candidate.id === productId);
     const source = kept ?? product;
@@ -1488,7 +1539,9 @@ export function correctedLines(
     if (!kept && pricesRequired && source.price === undefined) {
       return { kind: 'unpriced', productId };
     }
-    lines.push(lineOf(productId, source, quantity));
+    const picks = askedPicks(cells, fields, kept);
+    if (picks === null) return { kind: 'picks', productId };
+    lines.push(lineOf(productId, source, quantity, picks));
   }
   return pricedAs(lines);
 }
@@ -1554,7 +1607,9 @@ export const orderAddedAs = (
   row.lines.length === record.lines.length &&
   row.lines.every(
     (line, at) =>
-      line.productId === record.lines[at].productId && line.quantity === record.lines[at].quantity,
+      line.productId === record.lines[at].productId &&
+      line.quantity === record.lines[at].quantity &&
+      sameCells(line.cells, record.lines[at].picks?.cells),
   ) &&
   sameValue(row.extra, record.extra) &&
   (row.note ?? '') === (record.note ?? '') &&
