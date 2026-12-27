@@ -15,6 +15,7 @@ import {
   PICTURE_KINDS,
   pictureKindSchema,
   pricesOn,
+  quantityPicksOf,
   reasonsOf,
   reconcileOn,
   SETTING_GROUP,
@@ -30,6 +31,7 @@ import {
   storedPictureSchema,
   tenantConfigSchema,
 } from './config';
+import { QUANTITY_MAX } from './numberText';
 import { storedOf } from './stored';
 
 describe('isHexColour', () => {
@@ -283,7 +285,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.languages).toEqual(['languages', 'defaultLanguage']);
     expect(GROUP_FIELDS.staff).toEqual([]);
     expect(GROUP_FIELDS.customers).toEqual([]);
-    expect(GROUP_FIELDS.orders).toEqual(['cancelReasons']);
+    expect(GROUP_FIELDS.orders).toEqual(['cancelReasons', 'quantityPicks']);
     expect(GROUP_FIELDS.deliveries).toEqual(['failReasons', 'shopPlace', 'speakToType']);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
@@ -310,6 +312,7 @@ describe('A save that changes a group the company is not shown', () => {
       'reconcile',
       'failReasons',
       'cancelReasons',
+      'quantityPicks',
       'shopPlace',
       'speakToType',
     ]);
@@ -470,5 +473,36 @@ describe.each(['failReasons', 'cancelReasons'] as const)('the company’s own li
     expect(reasonsOf(undefined, ['Khách vắng'])).toEqual(['Khách vắng']);
     expect(reasonsOf(['Sai hàng'], ['Khách vắng'])).toEqual(['Sai hàng']);
     expect(reasonsOf([], ['Khách vắng'])).toEqual([]);
+  });
+});
+
+describe('the company’s ready numbers of a quantity', () => {
+  const base = startingConfig('Acme');
+  const taken = (quantityPicks: unknown) =>
+    tenantConfigSchema.safeParse({ ...base, quantityPicks });
+
+  it('offers none by default, and a settings record stored before the setting is still read', () => {
+    expect(base).not.toHaveProperty('quantityPicks');
+    const read = tenantConfigSchema.parse(base);
+    expect(Object.keys(read)).not.toContain('quantityPicks');
+    expect(quantityPicksOf(read)).toEqual([]);
+    expect(storedOf(tenantConfigSchema).parse(base)).not.toHaveProperty('quantityPicks');
+  });
+
+  it('reads them from the smallest, at most six, an empty list too', () => {
+    expect(quantityPicksOf(taken([1000, 10, 100, 20, 50, QUANTITY_MAX]).data!)).toEqual([
+      10,
+      20,
+      50,
+      100,
+      1000,
+      QUANTITY_MAX,
+    ]);
+    expect(taken([]).success).toBe(true);
+  });
+
+  it('refuses a seventh, one twice, a part, one under 1 or above the most, and a word', () => {
+    for (const bad of [[1, 2, 3, 4, 5, 6, 7], [10, 10], [2.5], [0], [QUANTITY_MAX + 1], ['10']])
+      expect(taken(bad).success).toBe(false);
   });
 });

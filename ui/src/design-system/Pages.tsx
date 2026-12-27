@@ -1,14 +1,4 @@
-import {
-  FileInput,
-  Group,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-  Box,
-} from '@mantine/core';
+import { FileInput, Paper, Select, Stack, Text, Textarea, TextInput, Box } from '@mantine/core';
 import { PasswordBox } from '../components/atoms/PasswordBox';
 import {
   IconBuildingStore,
@@ -1602,18 +1592,18 @@ function DraftEditingSample() {
                 onAdd: NOTHING,
               }}
             />
-            <Group align="flex-end" wrap="nowrap">
-              <QuantityBox
-                text=""
-                onText={NOTHING}
-                onEnter={NOTHING}
-                onLeave={NOTHING}
-                bad={false}
-              />
-              <ActionButton meaning="other" disabled>
-                {t('orders.addLine')}
-              </ActionButton>
-            </Group>
+            <QuantityBox
+              text=""
+              onText={NOTHING}
+              onEnter={NOTHING}
+              onLeave={NOTHING}
+              bad={false}
+              act={
+                <ActionButton meaning="other" label={t('orders.addLine')} disabled>
+                  {t('orders.addShort')}
+                </ActionButton>
+              }
+            />
             <RecordLines
               headings={{
                 product: t('orders.product'),

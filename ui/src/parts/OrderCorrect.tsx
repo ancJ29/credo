@@ -6,8 +6,9 @@ import {
   QUANTITY_MAX,
   type SavedOrder,
 } from '@credo/shared';
-import { Box, Group, Stack, Text, Textarea } from '@mantine/core';
+import { Box, Stack, Text, Textarea } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
@@ -87,6 +88,20 @@ export function OrderCorrect({
   const [productId, setProductId] = useState('');
   const [productText, setProductText] = useState('');
   const [quantityText, setQuantityText] = useState('');
+  /** The lines whose ready numbers show: the one last used. */
+  const [used, setUsed] = useState<string[]>([]);
+  /** A line's box, plus or minus was used. The numbers of the line used before go, and the page scrolls by what they
+   * held so that what was pressed stays where it is; where it cannot scroll that far (the page's top), they stay. */
+  const use = (id: string, from: Element) => {
+    if (used.length === 1 && used[0] === id) return;
+    const top = from.getBoundingClientRect().top;
+    flushSync(() => setUsed([id]));
+    const moved = from.getBoundingClientRect().top - top;
+    if (moved === 0) return;
+    const view = from.ownerDocument.defaultView!;
+    if (view.scrollY + moved >= 0) view.scrollBy(0, moved);
+    else setUsed([...used, id]);
+  };
   // The order the form was filled from: a save goes out over its version.
   const [drawn, setDrawn] = useState(doc);
   const quantityIn = (row: Row) => {
@@ -134,6 +149,7 @@ export function OrderCorrect({
       setProductText((back && edit.kept?.addRow.productText) || '');
       setQuantityText((back && edit.kept?.addRow.quantityText) || '');
       save.clear();
+      setUsed([]);
       // a correction holds the lines and the note alone
       followed.start(back?.changes.filter(({ part }) => part === 'line' || part === 'note'));
       setDrawn(doc);
@@ -261,20 +277,21 @@ export function OrderCorrect({
           locked={locked}
         />
         {rows.map((row, at) => (
-          <Box key={row.productId} pb={typed[at].kind !== 'quantity' ? 'lg' : 0}>
-            <Group align="flex-end" wrap="wrap">
-              <Text className={classes.name}>{named(row.productId)}</Text>
-              {/* The box and its line's "Xóa" wrap together, so a phone has them on one row under the name. */}
-              <Group align="flex-end" wrap="nowrap">
-                <QuantityBox
-                  text={row.text}
-                  onText={(text) =>
-                    setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
-                  }
-                  onEnter={() => undefined}
-                  onLeave={() => undefined}
-                  bad={typed[at].kind !== 'quantity'}
-                />
+          <Box key={row.productId}>
+            <QuantityBox
+              before={<Text className={classes.name}>{named(row.productId)}</Text>}
+              text={row.text}
+              onText={(text) =>
+                setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
+              }
+              onEnter={() => undefined}
+              onLeave={() => undefined}
+              onUse={(from) => use(row.productId, from)}
+              bad={typed[at].kind !== 'quantity'}
+              picks={page.quantityPicks}
+              picksShown={used.includes(row.productId)}
+              end
+              act={
                 <ActionButton
                   meaning="quiet"
                   label={t('orders.removeLine', { name: named(row.productId) })}
@@ -283,13 +300,13 @@ export function OrderCorrect({
                 >
                   {t('orders.remove')}
                 </ActionButton>
-              </Group>
-            </Group>
+              }
+            />
           </Box>
         ))}
-        <Box pb={badQuantity ? 'lg' : 0}>
-          <Group align="flex-end" wrap="wrap">
-            {/* a phone's product box has a line to itself, its long names room in its list */}
+        <QuantityBox
+          before={
+            // a phone's product box has a line to itself, its long names room in its list
             <Box w={phone ? '100%' : undefined}>
               <RecordPicker
                 label={t('orders.product')}
@@ -303,20 +320,24 @@ export function OrderCorrect({
                 noMatch={t('lists.products.noMatch')}
               />
             </Box>
-            <Group align="flex-end" wrap="nowrap">
-              <QuantityBox
-                text={quantityText}
-                onText={setQuantityText}
-                onEnter={() => undefined}
-                onLeave={() => undefined}
-                bad={badQuantity}
-              />
-              <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
-                {t('orders.addLine')}
-              </ActionButton>
-            </Group>
-          </Group>
-        </Box>
+          }
+          text={quantityText}
+          onText={setQuantityText}
+          onEnter={() => undefined}
+          onLeave={() => undefined}
+          bad={badQuantity}
+          picks={page.quantityPicks}
+          act={
+            <ActionButton
+              meaning="other"
+              label={phone ? t('orders.addLine') : undefined}
+              disabled={!inHand || badQuantity}
+              onClick={addRow}
+            >
+              {phone ? t('orders.addShort') : t('orders.addLine')}
+            </ActionButton>
+          }
+        />
         <Textarea
           label={t('orders.note')}
           rows={3}

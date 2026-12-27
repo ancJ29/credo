@@ -225,6 +225,14 @@ describe('the settings file', () => {
     expect(Object.keys(written(config))).not.toContain('speakToType');
   });
 
+  it('leaves the company’s ready numbers where a file names none, and copies no key where it has none', () => {
+    const held = { ...config, quantityPicks: [10, 20] };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    expect(settingsAfterFile({ ...config, quantityPicks: [] }, held).quantityPicks).toEqual([]);
+    const written = JSON.parse(settingsFileOf({ settings: config }, 'minh-phat')) as Parsed;
+    expect(Object.keys(written.settings)).not.toContain('quantityPicks');
+  });
+
   it('a copy holds the settings alone, whatever else the record given to it holds', () => {
     const held = { ...config, version: 'v7', id: 'tenant.x.config', at: 12345, logo: null };
 

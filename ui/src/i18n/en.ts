@@ -238,6 +238,7 @@ export const en = {
         "The file holds no person's name. A step given to people alone is then the owner's alone.",
       reasons:
         '{{setting}}: must be a list of at most {{max}} different reasons, each 1 to {{length}} characters.',
+      picks: '{{setting}}: must be at most {{max}} different whole numbers, from 1.',
       place: '{{setting}}: must be an address with its location on the map.',
       methodsNone: 'Sign-in methods: at least one method must be on.',
       flow: 'Order steps: {{why}} (at {{at}}).',
@@ -764,6 +765,11 @@ export const en = {
     remove: 'Remove reason {{n}}',
     twice: 'The same as a reason above.',
     save: 'Save reasons',
+  },
+  quantityPicks: {
+    title: 'Suggested quantities',
+    hint: 'Up to 6 numbers, separated by commas. Leave empty for none.',
+    bad: 'These numbers are not right. Example: 10, 20, 50',
   },
   speakSetting: {
     title: 'Speak instead of typing',
@@ -1850,6 +1856,9 @@ export const en = {
     quantityBad: 'Not a quantity. For example: 2.5',
     amount: 'Subtotal (VND)',
     addLine: 'Add to the order',
+    addShort: 'Add',
+    less: 'One less',
+    more: 'One more',
     noLines: 'No products yet.',
     historyNone: 'No history yet.',
     remove: 'Remove',

@@ -44,6 +44,8 @@ export const WIDTHS = {
   date: 240,
   /** The box of a quantity (the order's lines). */
   quantity: 140,
+  /** The same between its two presses on a phone; it narrows where the line would not fit. */
+  quantityPhone: 96,
   /** A box for a few digits (the staff code's number of digits). */
   digits: 120,
   /** The colour box of the logo maker: a hex code and its swatch. */

@@ -7,6 +7,7 @@ import {
   type Language,
   pointOf,
   pricesOn,
+  quantityPicksOf,
   reconcileOn,
   speaksToType,
   stockOn,
@@ -481,6 +482,7 @@ function ClientAppBody({
     reconciles: reconcileOn(config),
     failReasons: config.failReasons,
     cancelReasons: config.cancelReasons,
+    quantityPicks: quantityPicksOf(config),
     shop: config.shopPlace && pointOf(config.shopPlace),
     speaks: speaksToType(config),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.

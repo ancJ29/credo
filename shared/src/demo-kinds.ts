@@ -90,9 +90,13 @@ export type DemoKind = {
   /** The company's own settings a kind sets where the company has not chosen: its colour, whether a price is required, its
    * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's, and the shop's place,
    * left out for a kind that puts no delivery note in order, and whether a driver may say a reason in place of typing it,
-   * left out for a kind that does not. */
+   * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
+   * offers none. */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
-    Pick<TenantConfig, 'failReasons' | 'cancelReasons' | 'shopPlace' | 'speakToType'>;
+    Pick<
+      TenantConfig,
+      'failReasons' | 'cancelReasons' | 'shopPlace' | 'speakToType' | 'quantityPicks'
+    >;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
     base: PermissionLayer;
@@ -2539,6 +2543,8 @@ const SPORTSWEAR: DemoKind = {
       'Khách hết vốn, hẹn đợt sau',
       'Hết mẫu khách cần',
     ],
+    // a wholesale order's usual quantities
+    quantityPicks: [10, 20, 50, 100, 1000],
     // where a driver's round starts (© OpenStreetMap contributors, ODbL)
     speakToType: true,
     shopPlace: {

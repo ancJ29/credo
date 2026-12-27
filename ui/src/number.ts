@@ -83,3 +83,13 @@ export function quantityOf(text: string, language: string): TypedQuantity {
   if (read.kind === 'bad' || read.value < 0.001 || read.value > QUANTITY_MAX) return NO_QUANTITY;
   return { kind: 'quantity', value: read.value };
 }
+
+/** A quantity one press away: what the box holds one more (`by` 1) or one less (-1), in thousandths, so that 2,5
+ * becomes 3,5; an empty box counts as 1. None where the box holds no quantity, where one less would be under 1 (a
+ * line is taken away by its own press) and where one more passes `QUANTITY_MAX`. */
+export function steppedQuantity(typed: TypedQuantity, by: 1 | -1): number | null {
+  if (typed.kind === 'bad') return null;
+  const thousandths = Math.round((typed.kind === 'none' ? 1 : typed.value) * 1000) + by * 1000;
+  const next = thousandths / 1000;
+  return (by < 0 && next < 1) || next > QUANTITY_MAX ? null : next;
+}

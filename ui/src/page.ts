@@ -52,6 +52,8 @@ export type PageProps = {
   failReasons?: readonly string[] | undefined;
   /** The company's saved reasons for an order's cancel, as `failReasons`. */
   cancelReasons?: readonly string[] | undefined;
+  /** The company's ready numbers of a quantity, from the smallest (`quantityPicksOf` of the settings): none where it saved none, or the page is shown without the app. */
+  quantityPicks?: readonly number[] | undefined;
   /** Whether a person on a phone may say words in place of typing them (`speaksToType` of the settings); none where the page is shown without the app (as off). */
   speaks?: boolean;
   /** The shop's own point (`shopPlace` of the settings), where a driver's round starts: none where the company saved none, and then no note is put in order or numbered. */
