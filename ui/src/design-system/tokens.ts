@@ -423,8 +423,12 @@ export const NOTE_MARKS = {
   late: { ground: '#f5a623', ink: GREYS.ink },
   urgent: { colour: 'danger', ink: '#ffffff' },
   unsent: { ground: '#f5a623', ink: GREYS.ink },
+  first: { ground: GREYS.ink, ink: '#ffffff' },
   size: { height: 20, radius: 10, before: 5, after: 7, text: 11, icon: 12, gap: 3 },
 } as const;
+
+/** A stop's number on a driver's round (`StopNumber`): a circle of `size`, dark ink on grey, grown by the text size. */
+export const STOP_NUMBER = { size: 24, ground: GREYS.line, ink: GREYS.ink, text: 13 } as const;
 
 /** The fixed bottom bar of a page with a main action (the memo, section 0): its ground, its top line and its padding. */
 export const BOTTOM_BAR = {

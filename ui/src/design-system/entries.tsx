@@ -48,6 +48,7 @@ import { LogoTile } from '../components/atoms/LogoTile';
 import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { BrandBand } from '../components/molecules/BrandBand';
 import { ActList } from '../components/atoms/ActList';
 import { RecordCode } from '../components/atoms/RecordCode';
@@ -1997,10 +1998,10 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"), or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
-    props: "kind: 'late' | 'urgent' | 'unsent' · words?: string",
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"), holds a photo not sent yet (`unsent`, "Chưa gửi ảnh") or is to be delivered before the others (`first`, "Giao trước"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white, first dark ink with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent`, `myDeliveries.notSentMark` and `stops.mark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: "kind: 'late' | 'urgent' | 'unsent' | 'first' · words?: string",
     useWhen: [
-      'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
+      'A delivery note is late, urgent or to be delivered first, or holds a photo not sent: beside its number or its status.',
     ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -2033,11 +2034,45 @@ export const ENTRIES: Entry[] = [
         ),
       },
       {
+        name: 'Deliver first',
+        node: (
+          <Group>
+            <NoteMark kind="first" />
+          </Group>
+        ),
+      },
+      {
         name: 'A count in place of the word',
         node: (
           <Group>
             <NoteMark kind="urgent" words="5" />
             <NoteMark kind="late" words="2" />
+          </Group>
+        ),
+      },
+    ],
+  },
+  {
+    group: 'Atoms',
+    name: 'StopNumber',
+    kind: 'Marks',
+    description:
+      "A delivery note's number on its driver's round: a circle of 24, dark ink on grey, read \"Điểm giao 2\" (`stops.number`), grown by a phone's text size and never shrunk by its row. With no number (`n` left out) it is a quiet dot in the same room, said to no reader, so the rows of one list stay in line.",
+    props: 'n?: number | undefined',
+    useWhen: ["A list of one driver's waiting notes is in the order to drive: before each name."],
+    dontUseWhen: [
+      'A count of records: that is text.',
+      "A state or a flag of a note: that is StatusBadge's or NoteMark's.",
+    ],
+    instead: 'NoteMark',
+    states: [
+      {
+        name: 'A stop, two figures, none',
+        node: (
+          <Group>
+            <StopNumber n={2} />
+            <StopNumber n={14} />
+            <StopNumber />
           </Group>
         ),
       },
