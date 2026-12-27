@@ -200,6 +200,7 @@ export function DeliveryTable({
       <>
         {addressOf(request)}
         {stops?.noPlace(request) && <Text {...TYPE.caption}>{t('stops.noPlace')}</Text>}
+        {stops?.notYet(request) && <Text {...TYPE.caption}>{t('stops.notYet')}</Text>}
         {/* a link where the note holds one or a pinned point, never a search made up from the words */}
         {addressOf(request) !== '' &&
           (mapUrlOf(request) !== '' || pointOf(request.customer.extra) !== undefined) && (
@@ -247,6 +248,7 @@ export function DeliveryTable({
             to={deliveryPath(request)}
             underline="never"
             className={classes.number}
+            data-note={stops ? request.id : undefined}
             onClick={plainPress(() => onQuick(request.id))}
           >
             {request.number}

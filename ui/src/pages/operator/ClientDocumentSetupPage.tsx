@@ -41,6 +41,10 @@ function ClientDrivers({
   const loaded = useLoad(['client-drivers', code], () => api.getClientStaffSetup(code), {
     onSignedOut,
   });
+  // the shop's place section's own read, under its key: a place just saved there shows here at once
+  const settings = useLoad(['client-shop-place', code], () => api.getClientSettings(code), {
+    onSignedOut,
+  });
   const write = useSave<ClientStaffSetupReply>({ onSignedOut }, { refusedOn400: true });
   const [saved, setSaved] = useState(false);
   const doc = loaded.data;
@@ -70,6 +74,7 @@ function ClientDrivers({
           setup={doc.setup}
           saving={write.busy}
           outcome={outcome}
+          arranging={settings.data?.config.shopPlace !== undefined}
           onSave={(setup) => save(setup, doc.version)}
           onReload={() => {
             write.clear();

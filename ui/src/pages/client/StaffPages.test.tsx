@@ -1427,7 +1427,7 @@ describe('a person’s page', () => {
     expect(ticked()).toHaveLength(
       Object.values(DEMO_STAFF_SETUP.departments[0].permissions).filter(Boolean).length,
     );
-    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(RIGHT_TICKS - 1);
     expect(dots()).toHaveLength(0);
 
     // the person's own: allow archiving, which nothing above allows; seeing refused and then pressed back to what the department gives, which stores nothing

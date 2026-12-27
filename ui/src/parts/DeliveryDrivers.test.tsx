@@ -1,8 +1,8 @@
 import { ALL_SHOWN, type StaffSetupDoc } from '@credo/shared';
 import { DEMO_STAFF_SETUP } from '@credo/shared/demo';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
@@ -13,10 +13,11 @@ const words = DICTIONARIES.vi;
 const user = userEvent.setup({ delay: null });
 const PATH = '/settings/deliveries';
 const RIGHT = 'deliveries.canDeliver';
+const ARRANGE = 'deliveries.canArrange';
 const company = { language: 'vi' } as const;
 
 const box = (name: string) => screen.findByRole<HTMLInputElement>('checkbox', { name });
-const save = () => screen.getByRole('button', { name: words.drivers.save });
+const save = () => screen.getByRole('button', { name: words.settings.save });
 /** The page once the setup and the people are read. */
 async function ready() {
   await screen.findByRole('heading', { level: 3, name: words.drivers.title });
@@ -386,5 +387,64 @@ describe('withTicks', () => {
     expect(sent.customFields).toEqual(DEMO_STAFF_SETUP.customFields);
     const bare = withTicks({ departments: [], positions: [], extra: {} }, {});
     expect(bare).toEqual({ departments: [], positions: [], extra: {} });
+  });
+
+  it('lays who drives and who arranges each on its own, the other right and every other unit as read', () => {
+    const [kho, office] = DEMO_STAFF_SETUP.departments;
+    const driving = withTicks(DEMO_STAFF_SETUP, { [kho.id]: true });
+    const arranging = withTicks(DEMO_STAFF_SETUP, {}, { [kho.id]: true });
+    expect(driving.departments[0]?.permissions).toEqual({ ...kho.permissions, [RIGHT]: true });
+    expect(arranging.departments[0]?.permissions).toEqual({ ...kho.permissions, [ARRANGE]: true });
+    expect(arranging.departments[1]?.permissions).toEqual(office.permissions);
+    expect(arranging.positions).toEqual(driving.positions);
+  });
+
+  it('stores a tick equal to the company layer as none', () => {
+    const [kho] = DEMO_STAFF_SETUP.departments;
+    const layered = {
+      ...DEMO_STAFF_SETUP,
+      base: { [ARRANGE]: true },
+      departments: [{ ...kho, permissions: { ...kho.permissions, [ARRANGE]: false } }],
+    };
+    const sent = withTicks(layered, {}, { [kho.id]: true });
+    expect(sent.departments[0]?.permissions).toEqual(kho.permissions);
+  });
+});
+
+describe('Settings › Delivery requests, who may arrange', () => {
+  const shop = { address: '1 Lê Lợi', lat: 10.77, lng: 106.7 };
+
+  it('is not asked where the company set no shop’s place', SLOW, async () => {
+    openApp(PATH, company);
+    await ready();
+    expect(screen.queryByRole('heading', { name: words.drivers.arrangeTitle })).toBeNull();
+  });
+
+  it('saves a driver tick and an arranger tick in one save', SLOW, async () => {
+    const { api } = openApp(PATH, {
+      ...company,
+      override: (spied, original) =>
+        spied.getConfig.mockImplementation(async () => {
+          const doc = await original.getConfig();
+          return { ...doc, config: { ...doc.config, shopPlace: shop } };
+        }),
+    });
+    const title = await screen.findByRole('heading', {
+      level: 3,
+      name: words.drivers.arrangeTitle,
+    });
+    const section = within(title.closest('section')!);
+    const before = (await api.getStaffSetup()).setup;
+    await user.click(section.getByRole('checkbox', { name: 'Kho' }));
+    await user.click(screen.getAllByRole('checkbox', { name: 'Văn phòng' })[0]);
+    await user.click(save());
+
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    expect(api.saveStaffSetup).toHaveBeenCalledTimes(1);
+    const sent = vi.mocked(api.saveStaffSetup).mock.calls[0][0];
+    const layer = (name: string) => sent.departments.find((one) => one.name === name)!.permissions;
+    const was = (name: string) => before.departments.find((one) => one.name === name)!.permissions;
+    expect(layer('Kho')).toEqual({ ...was('Kho'), [ARRANGE]: true });
+    expect(layer('Văn phòng')).toEqual({ ...was('Văn phòng'), [RIGHT]: true });
   });
 });
