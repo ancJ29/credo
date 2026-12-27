@@ -291,7 +291,13 @@ export function BrandingPage({
             </SettingsSection>
           </Stack>
         </div>
-        {folded ? preview : <div className={classes.preview}>{preview}</div>}
+        {folded ? (
+          preview
+        ) : (
+          <div className={classes.preview} data-bar={changed.length > 0 ? 'true' : undefined}>
+            {preview}
+          </div>
+        )}
       </div>
     </div>
   );

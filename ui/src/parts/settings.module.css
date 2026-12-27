@@ -46,6 +46,19 @@
     position: sticky;
     /* under the app's fixed header, not behind it */
     top: calc(var(--app-shell-header-height, var(--credo-px-56)) + var(--mantine-spacing-md));
+    /* never past the screen's foot: a taller preview scrolls inside itself */
+    max-height: calc(
+      100dvh - var(--app-shell-header-height, var(--credo-px-56)) - 2 * var(--mantine-spacing-md)
+    );
+    overflow-y: auto;
+  }
+
+  /* With a change unsaved the save bar stands at the foot, 4rem at its most here (a computer's presses). */
+  .preview[data-bar='true'] {
+    max-height: calc(
+      100dvh - var(--app-shell-header-height, var(--credo-px-56)) - 2 * var(--mantine-spacing-md) -
+        4rem
+    );
   }
 }
 
