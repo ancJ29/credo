@@ -2,7 +2,7 @@
 .boxes {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--mantine-spacing-md);
 }
 
 .slot {

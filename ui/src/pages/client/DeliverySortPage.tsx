@@ -1,7 +1,7 @@
 import { arranged, type Language, mayArrange, pointOf, type RoundDay } from '@credo/shared';
 import { Box, Stack, Text, UnstyledButton } from '@mantine/core';
 import { IconArrowsSort, IconChevronDown } from '@tabler/icons-react';
-import { type FunctionComponent, useEffect, useState } from 'react';
+import { type FunctionComponent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useSearchParams } from 'react-router';
 import { useCodesNow } from '../../codeNow';
@@ -140,6 +140,16 @@ function Sort(page: PageProps) {
   const made = useMadeDays('deliveries', today, page, today, { enabled: may });
   const rounds = useCopy('rounds', page, { every: true, enabled: may });
   const write = useSave<undefined>(page);
+  // A reload draws the orders the device keeps, unchecked where they are under a minute old: they are checked once, so
+  // that another's save is said.
+  const [opened] = useState(() => Date.now());
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current || rounds.checking || rounds.checkedAt === null) return;
+    if (rounds.checkedAt >= opened) return;
+    checked.current = true;
+    rounds.refresh();
+  }, [opened, rounds]);
   const [drafts, setDrafts] = useState(() => readDrafts(page.lists?.read('roundDrafts') ?? null));
   /** What each act took the place of, a driver's day each, for "Hoàn tác". */
   const [history, setHistory] = useState<Record<string, (RoundDraft | undefined)[]>>({});
@@ -374,6 +384,8 @@ function Sort(page: PageProps) {
           )}
           <SortStops key={key} view={view} busy={write.busy} onOrder={sortedAs} />
           <PageFoot
+            pinned
+            oneRow
             message={problem}
             main={
               <ActionButton
@@ -403,7 +415,7 @@ function Sort(page: PageProps) {
             title={t('stops.chooseDriver')}
             choices={driverChoices}
             chosen={driver?.id}
-            words={driverChoices.find(({ value }) => value === driver?.id)?.label ?? ''}
+            words={driver?.name ?? ''}
             onPick={(value) => choose(DRIVER_KEY, value)}
           />
           {driver && (
@@ -411,7 +423,7 @@ function Sort(page: PageProps) {
               title={t('stops.chooseDay')}
               choices={dayChoices}
               chosen={day}
-              words={dayChoices.find(({ value }) => value === day)?.label ?? ''}
+              words={day === undefined ? '' : namedDay(t, day, today, language)}
               onPick={(value) => choose(DAY_KEY, value)}
             />
           )}
