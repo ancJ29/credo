@@ -81,6 +81,10 @@ export function DeliverySheet({
       }
       acts={[]}
       sections={[
+        // why a cancelled note was cancelled comes first, as its page's box does
+        ...(request.state === 'cancelled' && request.cancelReason !== undefined
+          ? [{ title: t('orders.whyTitle'), body: request.cancelReason }]
+          : []),
         {
           title: t('orders.tabInfo'),
           fields: [

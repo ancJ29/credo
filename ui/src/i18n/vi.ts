@@ -1866,6 +1866,7 @@ export const vi: Dictionary = {
     markedDelivered: '{{name}} báo đã giao lúc {{time}} · {{day}}',
     boxCancelled: 'Lý do: {{reason}}',
     boxCancelledNone: 'Không ghi lý do',
+    whyTitle: 'Lý do',
     noteOfDay: 'Phiếu ngày {{day}}',
     cancelByDriver: 'Tài xế {{name}} báo lúc {{time}}.',
     cancelByOffice: '{{name}} hủy lúc {{time}}.',

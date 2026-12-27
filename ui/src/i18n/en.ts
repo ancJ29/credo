@@ -1879,6 +1879,7 @@ export const en = {
     markedDelivered: '{{name}} reported it delivered at {{time}} · {{day}}',
     boxCancelled: 'Reason: {{reason}}',
     boxCancelledNone: 'No reason given',
+    whyTitle: 'Reason',
     noteOfDay: 'Note for {{day}}',
     cancelByDriver: 'Driver {{name}} reported it at {{time}}.',
     cancelByOffice: '{{name}} cancelled it at {{time}}.',
