@@ -389,7 +389,14 @@ export function CustomerForm({
           />
         )}
         {editing && changed.length > 0 && (
-          <SaveBar fields={changed} problem={null} busy={saving} onUndo={onUndo} />
+          <SaveBar
+            fields={changed}
+            // the other places are one entry however many were changed: no number then
+            count={JSON.stringify(book) === JSON.stringify(firstBook)}
+            problem={null}
+            busy={saving}
+            onUndo={onUndo}
+          />
         )}
       </Stack>
     </form>

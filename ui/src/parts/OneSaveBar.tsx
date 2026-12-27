@@ -75,6 +75,8 @@ export function OneSaveBar({ children }: { children: ReactNode }) {
           >
             <SaveBar
               fields={changed}
+              // its parts, not what was changed in them: no number
+              count={false}
               problem={null}
               busy={busy}
               onUndo={() => changed.forEach((id) => acts.current.get(id)?.undo())}

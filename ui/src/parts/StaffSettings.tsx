@@ -527,6 +527,8 @@ export function StaffForm({
         {changed.length > 0 && (
           <SaveBar
             fields={changed}
+            // its parts, not what was changed in them: no number
+            count={false}
             problem={problem}
             busy={saving}
             onUndo={() => {

@@ -101,6 +101,8 @@ export function ListSettings({
         {changed.length > 0 && (
           <SaveBar
             fields={changed}
+            // one entry for the whole list, not what was changed in it: no number
+            count={false}
             problem={null}
             busy={saving}
             onUndo={() => {
