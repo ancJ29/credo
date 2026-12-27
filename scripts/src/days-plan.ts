@@ -124,36 +124,35 @@ function scattered(next: Random, product: DayProduct, quantity: number): Cell[] 
   );
 }
 
-/** The total in whole shares of the weights, what is over going to the largest remainders, the heavier first. */
-function split(total: number, weights: readonly number[]) {
-  const sum = weights.reduce((all, weight) => all + weight, 0);
-  const exact = weights.map((weight) => (total * weight) / sum);
-  const figures = exact.map(Math.floor);
-  const left = total - figures.reduce((all, figure) => all + figure, 0);
-  [...weights.keys()]
-    .sort((a, b) => (exact[b] % 1) - (exact[a] % 1) || weights[b] - weights[a])
-    .slice(0, left)
-    .forEach((at) => (figures[at] += 1));
+/** The figures a wholesaler types are so many of these. */
+const PACK = 5;
+
+/** So many packs over so many places as evenly as they go, what is over going one at a time to the places named. */
+function spread(packs: number, count: number, first: readonly number[]) {
+  const figures = Array<number>(count).fill(Math.floor(packs / count));
+  for (let at = 0; at < packs % count; at += 1) figures[first[at % first.length]] += 1;
   return figures;
 }
 
-/** The figures of a line as a size run: two colours from twenty up, two to four sizes side by side, each about three or
- * more, the middle ones half as large again as the ends. */
+/** The figures of a line as a size run, each a number of fives: two colours from twenty up, two to four sizes side by side
+ * where there are fives enough, the middle sizes at least as large as the ends. The quantity is a multiple of five. */
 function sizeRun(next: Random, product: DayProduct, quantity: number): Cell[] {
   const all = orNone(product.colours);
   const colours = some(next, all, whole(next, 1, quantity >= 20 ? Math.min(2, all.length) : 1));
-  const shares = split(
-    quantity,
-    colours.map(() => 1),
-  );
+  const shares = spread(quantity / PACK, colours.length, [...colours.keys()]);
   const sizes = orNone(product.sizes);
-  const most = Math.max(2, Math.floor(shares[shares.length - 1] / 3));
-  const count = Math.min(sizes.length, whole(next, 2, Math.min(4, most)));
+  const most = Math.min(sizes.length, 4, shares[shares.length - 1]);
+  const count = whole(next, Math.min(2, most), most);
   const from = whole(next, 0, sizes.length - count);
   const run = sizes.slice(from, from + count);
-  const weights = run.map((_, at) => (at === 0 || at === count - 1 ? 2 : 3));
+  const places = [...run.keys()];
+  const middles = places.slice(1, -1);
   return colours.flatMap((colour, of) =>
-    split(shares[of], weights).map((figure, at) => ({ colour, size: run[at], quantity: figure })),
+    spread(shares[of], count, middles.length > 0 ? middles : places).map((packs, at) => ({
+      colour,
+      size: run[at],
+      quantity: packs * PACK,
+    })),
   );
 }
 

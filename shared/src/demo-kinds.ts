@@ -155,8 +155,8 @@ export type DemoKind = {
         order?: Record<string, unknown>;
       };
     };
-    /** A line's quantity, each with its weight; its figures by size and colour then read as a size run, a product of one size
-     * written by colour alone. Left out, any quantity of a small run. */
+    /** A line's quantity, a multiple of five, each with its weight; its figures by size and colour then read as a size run of
+     * fives, a product of one size written by colour alone. Left out, any quantity of a small run. */
     quantities?: [quantity: number, weight: number][];
     /** How much oftener a product is ordered, by its code; one not named weighs 1. */
     popular?: Record<string, number>;
@@ -2460,15 +2460,14 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
     order: {
       share: 0.25,
       words: [
-        'Giao trước 11h kịp xe',
         'Thiếu màu thì báo lại em',
         'Khách quen, gói kỹ',
         'Gói riêng từng màu giúp em',
-        'Gấp, chiều khách cần',
+        'Đếm lại trước khi đóng',
         'Hết size thì gọi trước khi đổi',
         'Gửi kèm phiếu giao',
         'Kiểm size trước khi đóng',
-        'Khách mở hàng sáng mai',
+        'Gói chung một kiện nếu vừa',
         'Màu nào hết thì để đợt sau',
       ],
     },
@@ -2492,6 +2491,7 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
       words: [
         'Xin biên nhận nhà xe',
         'Xe chạy 17h',
+        'Giao trước 11h kịp xe',
         'Gửi chuyến chiều nay',
         'Ghi rõ tên, số điện thoại lên kiện',
         'Cước người nhận trả',

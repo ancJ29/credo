@@ -286,7 +286,7 @@ describe('the month of the sportswear shop', () => {
     }
   });
 
-  it('writes each quantity as a size run: cells adding up, none far under its neighbours, the middle ones larger', () => {
+  it('writes each quantity as a size run: cells of fives adding up, the middle ones at least as large as the ends', () => {
     for (const order of ALL) {
       for (const line of order.lines) {
         const goods = GOODS.find((one) => one.code === line.code)!;
@@ -295,8 +295,9 @@ describe('the month of the sportswear shop', () => {
         for (const colour of new Set(line.cells.map((cell) => cell.colour))) {
           const run = line.cells.filter((cell) => cell.colour === colour);
           const figures = run.map((cell) => cell.quantity);
-          expect(Math.min(...figures), order.note).toBeGreaterThanOrEqual(2);
-          expect(Math.max(...figures), order.note).toBeLessThanOrEqual(2 * Math.min(...figures));
+          for (const figure of figures) {
+            expect([figure % 5, figure >= 5], order.note).toEqual([0, true]);
+          }
           if (goods.sizes.length === 1) continue;
           expect(run.length).toBeGreaterThanOrEqual(2);
           const from = goods.sizes.indexOf(run[0].size);
@@ -312,6 +313,29 @@ describe('the month of the sportswear shop', () => {
       expect(written.map(figures)).toEqual(order.lines.map((line) => line.quantity));
       for (const line of written) expect(line).not.toContain('FreeSize');
       expect(order.note.length).toBeLessThan(NOTE_MAX);
+    }
+  });
+
+  it('writes any multiple of five of any product in fives, adding up', () => {
+    const many: [number, number][] = Array.from({ length: 40 }, (_, at) => [(at + 1) * 5, 1]);
+    const lines = TODAYS.flatMap((today) =>
+      planDays(today, { ...WHOLE, quantities: many }, CODES, GOODS, SAID, PLACED),
+    ).flatMap((order) => order.lines);
+
+    expect(new Set(lines.map((line) => line.quantity)).size).toBe(many.length);
+    expect(new Set(lines.map((line) => line.code)).size).toBe(GOODS.length);
+    for (const line of lines) {
+      expect(line.cells.reduce((all, cell) => all + cell.quantity, 0)).toBe(line.quantity);
+      for (const cell of line.cells) {
+        expect([cell.quantity % 5, cell.quantity >= 5]).toEqual([0, true]);
+      }
+      for (const colour of new Set(line.cells.map((cell) => cell.colour))) {
+        const figures = line.cells
+          .filter((cell) => cell.colour === colour)
+          .map((cell) => cell.quantity);
+        const ends = Math.max(figures[0], figures.at(-1)!);
+        for (const middle of figures.slice(1, -1)) expect(middle).toBeGreaterThanOrEqual(ends);
+      }
     }
   });
 
@@ -339,7 +363,7 @@ describe('the month of the sportswear shop', () => {
       const where = PLACED.has(order.customer) ? 'place' : 'door';
       expect(remarks![where].words).toContain(order.driverNote);
     }
-    for (const { words } of Object.values(remarks!)) expect(new Set(words).size).toBe(10);
+    for (const { words } of Object.values(remarks!)) expect(new Set(words).size).toBe(words.length);
   });
 
   it('sends an urgent order the next day, and gives each delivery not made a reason of its place', () => {
