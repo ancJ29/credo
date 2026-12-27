@@ -2039,6 +2039,7 @@ export const vi: Dictionary = {
       driver: 'Tài xế của phiếu luôn bấm được',
       outside: 'Dùng khi giao ngoài hoặc khách lấy tại cửa hàng',
       title: 'Ai được bấm “{{button}}”',
+      titleOutside: 'Ai được bấm “{{button}}” khi giao ngoài hoặc khách lấy tại cửa hàng',
       departments: 'Phòng ban',
       people: 'Từng người',
       always: 'chủ cửa hàng · luôn bấm được',

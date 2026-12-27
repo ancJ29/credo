@@ -101,7 +101,7 @@ export function useWhoPresses(page: PageProps, flow: FlowConfig | undefined, giv
             ...ask,
             kind: of,
             record,
-            title: t('flow.who.title', { button }),
+            title: t(twin ? 'flow.who.titleOutside' : 'flow.who.title', { button }),
           });
         }}
       />
