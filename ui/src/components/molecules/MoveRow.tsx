@@ -21,6 +21,8 @@ export type RowAct = {
   /** The press's own icon, drawn in place of the give's (a plain press that moves no status). */
   symbol?: ReactNode;
   main?: boolean;
+  /** Stays open while the other presses are held (it saves nothing of the record). */
+  open?: boolean;
   onPress: () => void;
 };
 
