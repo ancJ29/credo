@@ -123,6 +123,10 @@ export function useOrders(
   return {
     status: drawn ? ('ready' as const) : days.status,
     data: drawn ? docs.map(({ record }) => record) : null,
+    /** The first day of the weeks drawn: how far back the list and its search speak for. */
+    since: addDays(today, 1 - drawnWeeks * ORDER_LIST_DAYS),
+    /** A week asked for is still being read. */
+    reading: drawnWeeks < weeks,
     /** The day a typed code names is being read. */
     seeking: drawn && far.status === 'loading' && !far.paused,
     /** The delivery an order waits on, where it is read. */

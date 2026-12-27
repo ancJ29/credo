@@ -1,10 +1,8 @@
 import {
-  addDays,
   can,
   codeDayOf,
   isWalkIn,
   type Language,
-  ORDER_LIST_DAYS,
   statusColour,
   type Order,
   phoneShown,
@@ -107,6 +105,7 @@ export function OrdersPage(page: PageProps) {
   };
   // The order whose quick view is open, found among all the orders read (every week on screen), so a search or a page changed under it never closes it.
   const quick = useQuick(rows, ({ id }) => id);
+  const since = shownDay(loaded.since, language);
   const dropped = (useLocation().state as { dropped?: string } | null)?.dropped;
   const stateWord = useStateWord();
   const turns = useTurns(page);
@@ -143,7 +142,8 @@ export function OrdersPage(page: PageProps) {
       hint: t('orders.searchPlaceholder'),
       searchClear: t('staff.searchClear'),
       clear: t('staff.filtersClear'),
-      noMatch: t('orders.noMatch'),
+      noMatch: t('orders.noMatchSince', { day: since }),
+      noMatchSearch: t('orders.noMatchSearchSince', { q: criteria.q.trim(), day: since }),
     },
     phone,
     narrowed,
@@ -196,7 +196,6 @@ export function OrdersPage(page: PageProps) {
     ? { label: t('orders.new'), to: '/orders/new' }
     : undefined;
   const pager = listed.length > 0 && narrowing.pager(listed.length, at);
-  const from = addDays(today, 1 - weeksRead * ORDER_LIST_DAYS);
 
   // How many of them are drawn: the first few, then all at the press of "more".
   const [allYours, setAllYours] = useState(false);
@@ -260,7 +259,7 @@ export function OrdersPage(page: PageProps) {
           }
         />
       ) : found.length === 0 ? (
-        loaded.seeking ? (
+        loaded.seeking || loaded.reading ? (
           <PageState state="loading" />
         ) : (
           narrowing.noMatch
@@ -346,9 +345,7 @@ export function OrdersPage(page: PageProps) {
       )}
       {!phone && failed}
       {!phone && dropped !== undefined && <DroppedOrder key={dropped} page={page} id={dropped} />}
-      {!phone && !nobody && (
-        <Caption>{t('orders.since', { day: shownDay(from, language) })}</Caption>
-      )}
+      {!phone && !nobody && <Caption>{t('orders.since', { day: since })}</Caption>}
       {!phone &&
         !nobody &&
         narrowing.bar(orderBarFilters(filters, state.narrow, today), undefined, true)}

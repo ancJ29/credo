@@ -33,6 +33,7 @@ import {
   noteOf,
   choiceOf,
   walkInOf,
+  dayRange,
   pricedLines,
   saveOf,
   STAGES,
@@ -485,6 +486,9 @@ function FormFields({
       )}
     </>
   );
+  /** A day box's refusal, with the first and the last day it takes. */
+  const range = (key: 'orders.orderDateRange' | 'orders.deliverDateRange') =>
+    t(key, dayRange(key, madeDay, orderedOn, language));
   const orderedBox = (
     <DayBox
       label={t('orders.day')}
@@ -494,7 +498,7 @@ function FormFields({
       maxDate={addDays(madeDay, ORDER_AHEAD_DAYS)}
       value={orderedOn || null}
       onChange={(next) => setOrderedOn(next ?? '')}
-      error={orderedOn !== '' && !orderedReady ? t('orders.orderDateRefused') : undefined}
+      error={orderedOn !== '' && !orderedReady ? range('orders.orderDateRange') : undefined}
     />
   );
   const deliverBox = (
@@ -507,7 +511,7 @@ function FormFields({
       maxDate={addDays(madeDay, SEND_AHEAD_DAYS)}
       value={deliverOn || null}
       onChange={(next) => setDeliverOn(next ?? '')}
-      error={!deliverReady ? t('orders.deliverDateRefused') : undefined}
+      error={deliverReady ? undefined : range('orders.deliverDateRange')}
     />
   );
   const urgentSwitch = !existing && (
