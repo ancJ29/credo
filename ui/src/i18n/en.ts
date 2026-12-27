@@ -26,6 +26,7 @@ export const en = {
     add: 'Add a delivery address',
     remove: 'Remove',
     address: 'Delivery address',
+    needsAddress: 'Enter an address to save the link.',
   },
   phone: {
     invalid: 'Phone number must be 10 or 11 digits, starting with 0.',

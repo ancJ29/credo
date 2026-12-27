@@ -16,7 +16,7 @@ import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { MapLink } from '../components/atoms/MapLink';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { newId } from '../ids';
-import { MapBox, mapUrlTyped } from './MapBox';
+import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -107,6 +107,10 @@ export function CustomerForm({
   const codeBox = useCodeBox({ first: customer.code, kind: 'customers', tried, taken, holderOf });
   /** The bag the save would send is past the most `extra` may hold. */
   const [tooLong, setTooLong] = useState(false);
+  // A link typed beside no address would be dropped: it holds the save.
+  const urlAlone = linkAlone(address, mapUrl, textIn(customer.extra['mapUrl']));
+  const placeAlone = (place: Book[number]) =>
+    linkAlone(place.address, place.mapUrl, firstBook.find(({ id }) => id === place.id)?.mapUrl);
   // A value refused after a try is said at its field until it fits.
   // The rule lives in the shared schema, the BFF's authority too: empty or over its limit.
   const nameValue = nameSchema.safeParse(name);
@@ -140,7 +144,8 @@ export function CustomerForm({
       !codeBox.valid ||
       (phone !== '' && !phoneIsValid(phone)) ||
       !mapUrlTyped(mapUrl) ||
-      book.some((place) => !mapUrlTyped(place.mapUrl)) ||
+      book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place)) ||
+      urlAlone ||
       refusedFields(i18n.language, fields, own, firstOwn).length > 0
     ) {
       return;
@@ -242,7 +247,12 @@ export function CustomerForm({
   const where = (
     <SectionCard
       fold="address"
-      failed={tried && (!mapUrlTyped(mapUrl) || book.some((place) => !mapUrlTyped(place.mapUrl)))}
+      failed={
+        tried &&
+        (!mapUrlTyped(mapUrl) ||
+          urlAlone ||
+          book.some((place) => !mapUrlTyped(place.mapUrl) || placeAlone(place)))
+      }
       icon={<IconMapPin size={ICON_SIZES.inline} />}
       title={t('lists.customers.address')}
       line={address}
@@ -255,7 +265,7 @@ export function CustomerForm({
             value={address}
             onChange={(event) => setAddress(event.currentTarget.value)}
           />
-          <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} />
+          <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} alone={urlAlone} />
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
               <TextInput
@@ -268,6 +278,7 @@ export function CustomerForm({
                 value={place.mapUrl}
                 onChange={(value) => changeBook(place.id, { mapUrl: value })}
                 tried={tried}
+                alone={placeAlone(place)}
               />
               <ActionButton
                 meaning="quiet"

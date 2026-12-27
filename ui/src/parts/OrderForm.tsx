@@ -67,7 +67,7 @@ import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
 import { QuantityBox, QuantitySays } from './QuantityBox';
-import { MapBox, mapUrlTyped } from './MapBox';
+import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
@@ -283,10 +283,12 @@ function FormFields({
   });
   /** A draft confirmed or set aside meanwhile: what was typed stays, and nothing is saved. */
   const locked = latest !== null && latest.record.state !== 'draft';
+  const urlAlone = linkAlone(buyer.address, buyer.mapUrl, buyerOf(doc?.record.customer).mapUrl);
   const buyerReady =
     buyer.name.trim() !== '' &&
     (buyer.phone === '' || phoneIsValid(buyer.phone)) &&
-    mapUrlTyped(buyer.mapUrl);
+    mapUrlTyped(buyer.mapUrl) &&
+    !urlAlone;
   const orderedReady = orderableOn(madeDay, orderedOn);
   const deliverReady = deliverOn === '' || plannableOn(madeDay, orderedOn || madeDay, deliverOn);
   const complete =
@@ -443,6 +445,7 @@ function FormFields({
             value={buyer.mapUrl}
             onChange={(mapUrl) => setBuyer({ ...buyer, mapUrl })}
             tried
+            alone={urlAlone}
           />
         </>
       )}

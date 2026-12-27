@@ -27,6 +27,7 @@ export const vi: Dictionary = {
     add: 'Thêm địa chỉ giao hàng',
     remove: 'Xóa',
     address: 'Địa chỉ giao hàng',
+    needsAddress: 'Nhập địa chỉ để lưu đường dẫn.',
   },
   phone: {
     invalid: 'Số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0.',
