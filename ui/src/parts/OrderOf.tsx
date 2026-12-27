@@ -10,6 +10,7 @@ import {
   type SavedOrder,
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
+import { orderIsLate } from '../orderFilter';
 import { useTranslation } from 'react-i18next';
 import { Box, Group, Text } from '@mantine/core';
 import { IconCopy, IconPencil } from '@tabler/icons-react';
@@ -388,6 +389,9 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 }
                 tags={
                   <>
+                    {page.owedLate && orderIsLate(doc.record, page.today(), true) && (
+                      <NoteMark kind="late" />
+                    )}
                     {doc.record.urgent === true && orderOpen(doc.record) && (
                       <NoteMark kind="urgent" />
                     )}
