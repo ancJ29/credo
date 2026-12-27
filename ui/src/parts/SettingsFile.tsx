@@ -75,6 +75,7 @@ const RULES = {
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
   description: { word: 'settings.file.tooLong', max: MAX_DESCRIPTION },
   markLetters: { word: 'settings.file.markLetters' },
+  shopPlace: { word: 'settings.file.place' },
 } as const satisfies Record<
   keyof TenantConfig,
   { word: `settings.file.${string}`; max?: number; length?: number }
@@ -145,7 +146,7 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
 const isReasons = (item: string): item is 'failReasons' | 'cancelReasons' =>
   item === 'failReasons' || item === 'cancelReasons';
 
-/** The group of the company's Settings a setting is on: the languages' two, the orders' and the delivery notes' reasons, else Branding. */
+/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, the delivery notes' reasons and the shop's place, else Branding. */
 const settingsGroupWord = (
   setting: string,
 ):
@@ -155,7 +156,7 @@ const settingsGroupWord = (
   | 'settings.group.branding.name' =>
   setting === 'languages' || setting === 'defaultLanguage'
     ? 'settings.group.languages.name'
-    : setting === 'failReasons'
+    : setting === 'failReasons' || setting === 'shopPlace'
       ? 'settings.group.deliveries.name'
       : setting === 'cancelReasons'
         ? 'settings.group.orders.name'

@@ -127,8 +127,14 @@ import {
   thousandthsOf,
   type MoveDeliveryRequest,
   type DriverNoteRequest,
+  type FirstRequest,
+  type PointRequest,
   driverNotedAs,
   driverNoteRequestSchema,
+  firstAs,
+  firstRequestSchema,
+  pointedAs,
+  pointRequestSchema,
   withoutDriverNote,
   type MoveStatusRequest,
   statusOf,
@@ -2358,6 +2364,25 @@ export function createFakeApi({
         Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000,
       ).toISOString(),
     });
+  };
+  /** A waiting note changed in place over the version read, as the BFF takes an act on its stop: one that no longer
+   * waits is met as it is now, one that holds the value already is answered as it stands, whatever the version. */
+  const stopSet = (
+    action: 'delivery.first' | 'delivery.point',
+    id: string,
+    version: string,
+    next: (record: DeliveryRequest) => DeliveryRequest,
+  ): DeliveryResult => {
+    const list = dayAt(madeOn(id)!);
+    const found = requestAt(id);
+    const { record } = found;
+    if (record.state !== 'waiting') return metIn(list, id);
+    const after = next(record);
+    if (after === record) return { kind: 'done', doc: { ...standing(list, id), order: null } };
+    if (found.v !== version) return metIn(list, id);
+    const saved = putIn(list, after);
+    enter(action, id, record, after);
+    return { kind: 'done', doc: { ...saved, order: null } };
   };
   /** The mark a correction leaves: the person signed in and the minute the act is entered at. */
   const correctedNow = () => ({
@@ -4923,6 +4948,39 @@ export function createFakeApi({
           const entered = { number: record.number, day: record.day, driver: record.driver };
           enter('delivery.driverNote', id, entered, entered);
           return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    setFirst: (id, request: FirstRequest) =>
+      call<DeliveryResult>(
+        'setFirst',
+        () => {
+          const asked = firstRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          // whoever may not edit orders marks their own note alone
+          if (
+            !can(signedInUser(device.authId()!), 'orders.canEdit') &&
+            requestAt(id).record.driver.id !== mayDeliver().id
+          ) {
+            throw new ApiError(403);
+          }
+          return stopSet('delivery.first', id, request.version, (record) =>
+            firstAs(record, asked.data.first),
+          );
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+
+    setPoint: (id, request: PointRequest) =>
+      call<DeliveryResult>(
+        'setPoint',
+        () => {
+          const asked = pointRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          return stopSet('delivery.point', id, request.version, (record) =>
+            pointedAs(record, asked.data.point),
+          );
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),

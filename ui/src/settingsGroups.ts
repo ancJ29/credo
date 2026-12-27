@@ -55,6 +55,7 @@ export const FIELD_WORDS = {
   reconcile: 'settings.reconcile.switch',
   failReasons: 'reasons.failReasons',
   cancelReasons: 'reasons.cancelReasons',
+  shopPlace: 'shop.title',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */

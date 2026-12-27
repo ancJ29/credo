@@ -154,6 +154,10 @@ export const deliveryRoutes = {
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
   /** The memo for the driver of a waiting delivery, changed or taken off. */
   driverNote: (id: string) => `${ROUTES.deliveries}/${id}/driver-note`,
+  /** A waiting delivery marked "Giao trước", or not. */
+  first: (id: string) => `${ROUTES.deliveries}/${id}/first`,
+  /** The point of a waiting delivery's address. */
+  point: (id: string) => `${ROUTES.deliveries}/${id}/point`,
   /** The values of the company's own fields changed on a delivery note not cancelled. */
   fields: (id: string) => `${ROUTES.deliveries}/${id}/fields`,
   photo: (id: string) => `${ROUTES.deliveries}/${id}/photo`,

@@ -5,6 +5,7 @@ import { Offer } from './parts/Offer';
 import {
   can,
   type Language,
+  pointOf,
   pricesOn,
   reconcileOn,
   stockOn,
@@ -474,6 +475,7 @@ function ClientAppBody({
     reconciles: reconcileOn(config),
     failReasons: config.failReasons,
     cancelReasons: config.cancelReasons,
+    shop: config.shopPlace && pointOf(config.shopPlace),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }

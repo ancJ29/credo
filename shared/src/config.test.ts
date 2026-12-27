@@ -231,6 +231,28 @@ describe('The groups of its Settings a company is shown', () => {
   });
 });
 
+describe('the shop’s place', () => {
+  const base = { name: 'Hoa Sen', colour: '#3e618c', languages: ['vi'], defaultLanguage: 'vi' };
+  const shopPlace = { address: '12 Nguyễn Trãi', lat: 10.86, lng: 106.63 };
+
+  it('is an address with its point, both whole', () => {
+    expect(tenantConfigSchema.parse({ ...base, shopPlace }).shopPlace).toEqual(shopPlace);
+    for (const bad of [
+      { address: 'A', lat: 1 },
+      { address: '', lat: 1, lng: 1 },
+      { lat: 1, lng: 1 },
+      { ...shopPlace, lat: 91 },
+    ]) {
+      expect(tenantConfigSchema.safeParse({ ...base, shopPlace: bad }).success).toBe(false);
+    }
+  });
+
+  it('is no key of a company that set none', () => {
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('shopPlace');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('shopPlace');
+  });
+});
+
 describe('A save that changes a group the company is not shown', () => {
   const stored = tenantConfigSchema.parse({
     name: 'Hoa Sen',
@@ -248,7 +270,7 @@ describe('A save that changes a group the company is not shown', () => {
     expect(GROUP_FIELDS.staff).toEqual([]);
     expect(GROUP_FIELDS.customers).toEqual([]);
     expect(GROUP_FIELDS.orders).toEqual(['cancelReasons']);
-    expect(GROUP_FIELDS.deliveries).toEqual(['failReasons']);
+    expect(GROUP_FIELDS.deliveries).toEqual(['failReasons', 'shopPlace']);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
     expect(GROUP_FIELDS.stock).toEqual(['stock']);
@@ -274,6 +296,7 @@ describe('A save that changes a group the company is not shown', () => {
       'reconcile',
       'failReasons',
       'cancelReasons',
+      'shopPlace',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(
