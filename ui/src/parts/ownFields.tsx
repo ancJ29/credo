@@ -94,6 +94,8 @@ export function OwnFieldInput({ field, value: given, refused, readOnly, newer, o
       <TagsInput
         label={label}
         placeholder={t('fields.typeWord')}
+        // as wide as its hint at least: beside the words it goes to the next line before the hint is cut
+        styles={{ inputField: { minWidth: '13em' } }}
         maxTags={WORDS_MAX}
         value={wordsOf(value)}
         readOnly={readOnly}
