@@ -1,4 +1,4 @@
-import { type PermissionLayer, resolvePermissions } from '@credo/shared';
+import { type PermissionId, type PermissionLayer, resolvePermissions } from '@credo/shared';
 import { Stack } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
 import type { SubmitEvent } from 'react';
@@ -21,6 +21,7 @@ export function PersonPermissions({
   onSave,
   editing,
   againstBase,
+  without,
 }: {
   own: PermissionLayer;
   /** The layers beneath the person's own: their department's, then their position's. */
@@ -37,6 +38,8 @@ export function PersonPermissions({
   editing?: boolean;
   /** The person holds no department and no position in a company that holds the layer everybody has: that layer is the level above, and the words say so. */
   againstBase?: boolean;
+  /** Rights with no tick here (`PermissionEditor`'s). */
+  without?: readonly PermissionId[];
 }) {
   const { t } = useTranslation();
   const phone = useMatches(null, PHONE_QUERY);
@@ -63,6 +66,7 @@ export function PersonPermissions({
             parent={(id) => given[id]}
             reading={phone && !editing}
             fold={phone}
+            without={without}
             onChange={onChange}
           />
         </SectionCard>

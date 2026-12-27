@@ -30,6 +30,7 @@ import {
   type SavedEmployee,
   scramble,
   sha256Hex,
+  type RoundDoc,
   type StaffSetup,
   staffCopyDataSchema,
   type StoredCustomers,
@@ -40,6 +41,8 @@ import {
   storedDeliveriesSchema,
   type StoredProducts,
   storedProductsSchema,
+  type StoredRounds,
+  storedRoundsSchema,
   type StoredStock,
   storedStockSchema,
   toBase64,
@@ -70,6 +73,8 @@ export type CopyData = {
   products: { version: string } & StoredProducts;
   /** The products' two figures, one record a product the company's orders or counts have named. */
   stock: { version: string } & StoredStock;
+  /** Every driver's stored orders of their days, one record a driver. */
+  rounds: { version: string } & StoredRounds;
   orders: { version: string } & StoredOrders;
   deliveries: { version: string } & StoredDeliveries;
   'closed-days': { version: string } & StoredClosedDays;
@@ -85,6 +90,7 @@ type Doc = {
   customers: CustomerDoc;
   products: ProductDoc;
   stock: StockDoc;
+  rounds: RoundDoc;
   orders: OrderDoc;
   deliveries: DeliveryDoc;
   'closed-days': ClosedDoc;
@@ -138,6 +144,14 @@ export const COPIES = {
     recordOf: (doc: StockDoc) => doc.record,
     /** By the product's id: a stable order, which no page draws. */
     order: ({ record: a }: StockDoc, { record: b }: StockDoc) => a.id.localeCompare(b.id),
+  },
+  rounds: {
+    key: ['rounds'] as const,
+    call: (api: Api, version: string): Promise<Reply> => api.roundsCopy(version),
+    schema: storedRoundsSchema,
+    list: 'records',
+    /** By the driver's id: a stable order, which no page draws. */
+    order: ({ record: a }: RoundDoc, { record: b }: RoundDoc) => a.id.localeCompare(b.id),
   },
   'list-fields': {
     key: ['list-fields'] as const,

@@ -80,7 +80,6 @@ import {
   type ReturnRequest,
   type MoveDeliveryRequest,
   type DriverNoteRequest,
-  type FirstRequest,
   type PointRequest,
   type MoveStatusRequest,
   type CloseDayRequest,
@@ -139,6 +138,11 @@ import {
   stockFiguresSchema,
   type StockReply,
   stockReplySchema,
+  type ArrangeRoundRequest,
+  type OrderRoundRequest,
+  roundRoutes,
+  type RoundsCopy,
+  roundsCopySchema,
   type OperatorMeReply,
   type OperatorItem,
   operatorListReplySchema,
@@ -355,6 +359,9 @@ const PHOTO_SEND_MS = 20_000;
 /** A driver's day closed, or the day moved under the page (another set of requests, or closed
  * already): a 409 is a result, and the page reads the day again. */
 export type CloseDayResult = { kind: 'closed'; reconciliation: Reconciliation } | { kind: 'moved' };
+
+/** A day's order written, or refused over another written since: the screen reads the copy `rounds` again. */
+export type RoundResult = { kind: 'done' } | { kind: 'conflict' };
 
 /** A count made, with the product's stock as it now stands, or the figures it met (the version moved): a conflict is a result. */
 export type CountResult =
@@ -681,6 +688,14 @@ export function createApi({
     if (response.status === 409) return await movedOf(response, deliveryDocSchema);
     if (!response.ok) throw await marked(response);
     return { kind: 'done', doc: await read(response, savedDeliverySchema) };
+  }
+
+  /** A day's order written: the copy `rounds` says what it is now, so the answer is read for its status alone. */
+  async function roundWrite(path: string, request: object): Promise<RoundResult> {
+    const response = await send('POST', path, request);
+    if (response.status === 409) return { kind: 'conflict' };
+    if (!response.ok) throw await marked(response);
+    return { kind: 'done' };
   }
 
   /** A record deleted over the version read: the BFF's marked 404 (someone deleted it first) is the same
@@ -1640,6 +1655,11 @@ export function createApi({
       return await copyOf('stock', version, stockCopySchema);
     },
 
+    /** Every driver's stored orders, as the customers' copy is. */
+    async roundsCopy(version: string): Promise<RoundsCopy> {
+      return await copyOf('rounds', version, roundsCopySchema);
+    },
+
     /** The own fields of the lists, as the customers' copy is. */
     async listFieldsCopy(version: string): Promise<ListFieldsCopy> {
       return await copyOf('list-fields', version, listFieldsCopySchema);
@@ -1890,9 +1910,14 @@ export function createApi({
       return await deliveryWrite(deliveryRoutes.driverNote(id), request);
     },
 
-    /** A waiting delivery marked "Giao trước", or not, over the version read. */
-    async setFirst(id: string, request: FirstRequest): Promise<DeliveryResult> {
-      return await deliveryWrite(deliveryRoutes.first(id), request);
+    /** A day arranged by the press; a 409 is an order made by hand that `over` does not name. */
+    async arrangeRound(day: string, request: ArrangeRoundRequest): Promise<RoundResult> {
+      return await roundWrite(roundRoutes.arrange(day), request);
+    },
+
+    /** One driver's day put in an order by hand; a 409 is another's order written since `seen`. */
+    async orderRound(day: string, request: OrderRoundRequest): Promise<RoundResult> {
+      return await roundWrite(roundRoutes.order(day), request);
     },
 
     /** The point of a waiting delivery's address, over the version read. */

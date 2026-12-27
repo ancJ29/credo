@@ -1,0 +1,18 @@
+info:
+  name: The stored orders' copy
+  type: http
+  seq: 20
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/copies/rounds"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Every driver's stored orders of their days, whole, as every device of a company with its shop's place keeps them.

@@ -127,12 +127,9 @@ import {
   thousandthsOf,
   type MoveDeliveryRequest,
   type DriverNoteRequest,
-  type FirstRequest,
   type PointRequest,
   driverNotedAs,
   driverNoteRequestSchema,
-  firstAs,
-  firstRequestSchema,
   pointedAs,
   pointRequestSchema,
   withoutDriverNote,
@@ -280,6 +277,16 @@ import {
   madeOn,
   madeDaysFor,
   addDays,
+  arrangeRoundRequestSchema,
+  handedRound,
+  mayArrange,
+  orderRoundRequestSchema,
+  type Point,
+  pressedRound,
+  type Round,
+  type RoundDay,
+  type RoundWrite,
+  withRoundDay,
   WRONG_DATE,
   datedAs,
   orderableOn,
@@ -373,6 +380,7 @@ import {
   type ChangePasswordResult,
   type CloseDayResult,
   type DeliveryResult,
+  type RoundResult,
   type PhotoAddressResult,
   type OrderResult,
   type SaveClientSignInMethodsResult,
@@ -954,6 +962,8 @@ export function createFakeApi({
       : [],
   );
   const stockMoves: StockMove[] = [];
+  /** The drivers' stored orders, one record a driver: none until somebody arranges a day. */
+  const rounds = wholeList<Round>([]);
   /** The lists of who presses as this device's person is sent them, where the company limits any step. */
   const listsSent = () => {
     const held = pressesOf(DEMO_CODE).presses;
@@ -2007,6 +2017,42 @@ export function createFakeApi({
         .records()
         .filter((one) => one.day === day),
     );
+  /** A day's stored orders written for `drivers`, as the BFF writes them: refused to who may not arrange `driver`'s
+   * (every driver's where none is named), for a day before yesterday and with no shop's place. */
+  const writeRounds = (
+    action: 'delivery.arrange' | 'delivery.order',
+    day: string,
+    driver: string | undefined,
+    drivers: readonly string[],
+    of: (mine: DeliveryRequest[], shop: Point, held: RoundDay | undefined) => RoundWrite,
+  ): RoundResult => {
+    const who = signedInUser(device.authId()!);
+    if (!mayArrange(who, who.person, driver)) throw new ApiError(403);
+    const from = addDays(DEMO_TODAY, -1);
+    const shop = config.shopPlace;
+    if (day < from || !shop) throw new ApiError(400);
+    const person = actor();
+    const by = person ? { id: person.id, name: person.name } : { id: null, name: ROOT.name };
+    const at = Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000;
+    const notes = dueOn(day);
+    const put: Round[] = [];
+    for (const one of drivers) {
+      const days = rounds.at(one)?.record.days ?? [];
+      const wrote = of(
+        notes.filter((note) => note.driver.id === one),
+        shop,
+        days.find((held) => held.day === day),
+      );
+      if (wrote === 'moved') return { kind: 'conflict' };
+      if (wrote) put.push({ id: one, days: withRoundDay(days, { day, ...wrote, by, at }, from) });
+    }
+    if (put.length > 0) {
+      rounds.put(put);
+      enter(action, day, null, { day, rounds: put });
+    }
+    return { kind: 'done' };
+  };
+
   /** The cash of the delivered notes recorded as payments on their orders, each note once, as the BFF's close records it; entered beside the close's own. */
   const recordCash = (notes: DeliveryRequest[], day: string, closer: Payment['by'], at: number) => {
     for (const orderDay of new Set(notes.map(({ order }) => order.day))) {
@@ -2368,7 +2414,7 @@ export function createFakeApi({
   /** A waiting note changed in place over the version read, as the BFF takes an act on its stop: one that no longer
    * waits is met as it is now, one that holds the value already is answered as it stands, whatever the version. */
   const stopSet = (
-    action: 'delivery.first' | 'delivery.point',
+    action: 'delivery.point',
     id: string,
     version: string,
     next: (record: DeliveryRequest) => DeliveryRequest,
@@ -3384,7 +3430,7 @@ export function createFakeApi({
           const { kind, day } = copyPartsOf(name);
           if (kind === 'staff') return toldPeople;
           if (kind === 'list-fields') return listFields.copy('');
-          if (day === undefined) return { customers, products, stock }[kind].copy('');
+          if (day === undefined) return { customers, products, stock, rounds }[kind].copy('');
           const lists = { orders: ordersAt, deliveries: dayAt, 'closed-days': closedAt };
           return lists[kind](day).copy('');
         };
@@ -3659,6 +3705,35 @@ export function createFakeApi({
         if (!daySchema.safeParse(day).success) throw notFound();
         return sentFor(held, (tag) => dayAt(day).copy(tag));
       }),
+
+    roundsCopy: (held) => call('roundsCopy', () => rounds.copy(held)),
+    arrangeRound: (day, request) =>
+      call<RoundResult>(
+        'arrangeRound',
+        () => {
+          const asked = arrangeRoundRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          const { driver, over } = asked.data;
+          const drivers = driver ? [driver] : [...new Set(dueOn(day).map((one) => one.driver.id))];
+          return writeRounds('delivery.arrange', day, driver, drivers, (mine, shop, held) =>
+            pressedRound(mine, shop, held, over),
+          );
+        },
+        () => ({ kind: 'conflict' }),
+      ),
+    orderRound: (day, request) =>
+      call<RoundResult>(
+        'orderRound',
+        () => {
+          const asked = orderRoundRequestSchema.safeParse(request);
+          if (!asked.success) throw new ApiError(400);
+          const { driver, stops, seen } = asked.data;
+          return writeRounds('delivery.order', day, driver, [driver], (mine, shop, held) =>
+            handedRound(mine, shop, held, stops, seen),
+          );
+        },
+        () => ({ kind: 'conflict' }),
+      ),
 
     closedDaysCopy: (day, held) =>
       call('closedDaysCopy', () => {
@@ -4948,26 +5023,6 @@ export function createFakeApi({
           const entered = { number: record.number, day: record.day, driver: record.driver };
           enter('delivery.driverNote', id, entered, entered);
           return { kind: 'done', doc: { ...saved, order: null } };
-        },
-        () => metIn(dayAt(madeOn(id)!), id),
-      ),
-
-    setFirst: (id, request: FirstRequest) =>
-      call<DeliveryResult>(
-        'setFirst',
-        () => {
-          const asked = firstRequestSchema.safeParse(request);
-          if (!asked.success) throw new ApiError(400);
-          // whoever may not edit orders marks their own note alone
-          if (
-            !can(signedInUser(device.authId()!), 'orders.canEdit') &&
-            requestAt(id).record.driver.id !== mayDeliver().id
-          ) {
-            throw new ApiError(403);
-          }
-          return stopSet('delivery.first', id, request.version, (record) =>
-            firstAs(record, asked.data.first),
-          );
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),

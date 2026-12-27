@@ -35,7 +35,6 @@ import { dayOf, minuteOf, shortDay, shownDay } from '../../day';
 import { Loaded } from '../../frame/Loaded';
 import { CallAndMap } from '../../parts/CallAndMap';
 import { FilledCustomer, useContactFix } from '../../parts/CustomerContact';
-import { useNoteFirst } from '../../parts/NoteFirst';
 import { NotThere } from '../../parts/NotThere';
 import { deliveryReasons, useReason } from '../../parts/OrderParts';
 import { ProofList } from '../../parts/ProofPhotos';
@@ -252,7 +251,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
   // "Không giao được" open keeps the foot's own press.
   const startAtFoot =
     start.next !== undefined && request?.state === 'waiting' && !reasonsOpen && photos.length === 0;
-  const first = useNoteFirst(page, doc, theirs);
   const menu: MenuAct[] = [
     {
       label: t('orders.menuCopy'),
@@ -260,7 +258,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
       onClick: () => void navigator.clipboard?.writeText(request!.number),
     },
     ...(fix.act === null ? [] : [fix.act]),
-    ...first.acts,
     ...stepBack.acts,
   ];
 
@@ -299,7 +296,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   />
                 }
                 menu={menu}
-                first={first.mark}
                 loneAct
               />
             </div>
@@ -311,7 +307,6 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {pulling}
             {fix.dialog}
             <CopyFailed failed={copy.checkFailed} />
-            {first.says}
             {request.state === 'cancelled' && request.cancelReason !== undefined && (
               <StatusBox
                 state="cancelled"

@@ -379,13 +379,6 @@ export function driverNotedAs<T extends { driverNote?: string }>(held: T, memo: 
   return (memo === '' ? rest : { ...rest, driverNote: memo }) as T;
 }
 
-/** A delivery marked "Giao trước" or not; the delivery itself where it says that already. */
-export function firstAs<T extends { first?: true }>(held: T, first: boolean): T {
-  if ((held.first === true) === first) return held;
-  const { first: _was, ...rest } = held;
-  return (first ? { ...rest, first } : rest) as T;
-}
-
 /** A delivery with the point of its address set; the delivery itself where it holds that point already. */
 export function pointedAs<T extends { customer: OrderCustomer }>(held: T, point: Point): T {
   const now = pointOf(held.customer.extra);
@@ -646,7 +639,7 @@ export const deliveryRequestSchema = z
     cancelReason: cancelReasonSchema.optional(),
     /** Its own driver could not make it: written by the driver's report alone, none on a delivery cancelled in any other way. */
     failed: z.literal(true).optional(),
-    /** Marked "Giao trước": first in its driver's round of the day; none is not marked. */
+    /** A mark an earlier release wrote, which nothing reads: kept so that a note stored with it is read. */
     first: z.literal(true).optional(),
     /** The order's note as it was when the order was given. */
     note: noteSchema.optional(),
@@ -1391,10 +1384,6 @@ export const driverNoteRequestSchema = z.strictObject({
   driverNote: z.string().trim().max(NOTE_MAX),
 });
 export type DriverNoteRequest = z.infer<typeof driverNoteRequestSchema>;
-
-/** A waiting delivery marked "Giao trước" or not, over the version read. */
-export const firstRequestSchema = z.strictObject({ version: tagSchema, first: z.boolean() });
-export type FirstRequest = z.infer<typeof firstRequestSchema>;
 
 /** The point of a waiting delivery's address pinned, over the version read. */
 export const pointRequestSchema = z.strictObject({ version: tagSchema, point: pointSchema });

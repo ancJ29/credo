@@ -1998,10 +1998,10 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"), holds a photo not sent yet (`unsent`, "Chưa gửi ảnh") or is to be delivered before the others (`first`, "Giao trước"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white, first dark ink with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent`, `myDeliveries.notSentMark` and `stops.mark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
-    props: "kind: 'late' | 'urgent' | 'unsent' | 'first' · words?: string",
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp") or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: "kind: 'late' | 'urgent' | 'unsent' · words?: string",
     useWhen: [
-      'A delivery note is late, urgent or to be delivered first, or holds a photo not sent: beside its number or its status.',
+      'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
     ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -2030,14 +2030,6 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="unsent" />
-          </Group>
-        ),
-      },
-      {
-        name: 'Deliver first',
-        node: (
-          <Group>
-            <NoteMark kind="first" />
           </Group>
         ),
       },
@@ -2432,9 +2424,9 @@ export const ENTRIES: Entry[] = [
     name: 'ButtonPopover',
     kind: 'Buttons',
     description:
-      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, a function of whether the popover is open, drawing any one button, with its badge where it has one, and saying that open state on it) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`, never wider than the page less its margins), drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
+      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, a function of whether the popover is open, drawing any one button, with its badge where it has one, and saying that open state on it) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`), or given `wide="choices"` that of choices with long names (`WIDTHS.popoverChoices`), neither wider than the page less its margins, drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
     props:
-      'button: (opened: boolean) => ReactElement · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean',
+      "button: (opened: boolean) => ReactElement · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean | 'choices'",
     useWhen: [
       'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
     ],

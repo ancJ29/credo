@@ -12,6 +12,7 @@ import {
   deliveryRoutes,
   DEVICE_HEADER,
   LINES_MAX,
+  type ListSetupDoc,
   NAME_MAX,
   NOTE_MAX,
   PROOF_MAX,
@@ -169,6 +170,19 @@ describe('the shop of a kind, for a command of the stack', () => {
     expect(done.driverNote).toHaveLength(NOTE_MAX);
     expect(failed.state).toBe('cancelled');
     expect(failed.cancelReason).toHaveLength(CANCEL_REASON_MAX);
+    // the company's own fields stand beside those at the limits, and the limits' records hold theirs
+    for (const [route, own, added] of [
+      [ROUTES.orderFields, KIND.documents!.orders!, 'orderChannel'],
+      [ROUTES.deliveryFields, KIND.documents!.deliveries!, 'crates'],
+    ] as const) {
+      const { setup } = await read.of<ListSetupDoc>(route);
+      const keys = setup.customFields.map(({ key }) => key);
+      expect(keys.slice(0, own.length)).toEqual(own.map(({ key }) => key));
+      expect(keys).toContain(added);
+    }
+    expect(delivered.extra['orderChannel']).toBe('Zalo');
+    expect(done.extra['crates']).toBe('12');
+
     const { photos } = await read.of<{ photos: unknown[] }>(deliveryRoutes.photo(done.id));
     expect(photos).toHaveLength(PROOF_MAX);
 

@@ -451,6 +451,8 @@ export const GUIDELINE: {
         'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below `WIDTHS.reason` it takes a line of its own.',
       popover:
         'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. `WIDTHS.popover`.',
+      popoverChoices:
+        'A popover of choices named by records, whose names are long: the places of a delivery order. `WIDTHS.popoverChoices`, never wider than the page less its margins.',
       popoverTwo:
         'The filter bar’s “More” where it holds ranges of days: two columns, `WIDTHS.popoverTwo` at most and never wider than the page less its margins.',
       iconTab:
@@ -2713,7 +2715,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device) or `first` (“Giao trước”, dark ink with white words, an arrow to a bar: delivered before the others). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) or `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device). Its words are the dictionary’s.',
         },
         {
           prop: 'words',
@@ -3663,7 +3665,7 @@ export const GUIDELINE: {
         {
           prop: 'wide',
           is: 'meaning',
-          line: 'That it holds two columns: it then opens as wide as the page allows less its margins, up to the table’s two-column width.',
+          line: 'That it holds more than the usual width: two columns (given alone), or choices named by long names (`choices`); it then opens at the table’s width for that, never wider than the page less its margins.',
         },
       ],
       decides: [
@@ -3671,6 +3673,10 @@ export const GUIDELINE: {
         {
           what: 'Its width where it holds two columns.',
           from: [{ table: 'WIDTHS', key: 'popoverTwo' }],
+        },
+        {
+          what: 'Its width where its choices have long names.',
+          from: [{ table: 'WIDTHS', key: 'popoverChoices' }],
         },
       ],
       fixes: [

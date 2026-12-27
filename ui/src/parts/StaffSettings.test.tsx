@@ -474,7 +474,7 @@ describe('Settings › Staff', () => {
     ]);
     // a position takes each as a tick too: its own value, else what its departments give, a dot where it differs
     const trainee = await opened('Thực tập');
-    expect(rightsIn(trainee)).toHaveLength(PERMISSIONS.length);
+    expect(rightsIn(trainee)).toHaveLength(PERMISSIONS.length - 1);
     const editing = trainee.getByRole<HTMLInputElement>('checkbox', {
       name: words.permissions.staff_canEdit,
     });

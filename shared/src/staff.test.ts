@@ -873,7 +873,7 @@ describe('what the store keeps of the staff', () => {
 });
 
 describe('The layer a new company starts with, and how it is stored', () => {
-  const OFF = ['staff.canSeePersonal', 'payments.canEdit'];
+  const OFF = ['staff.canSeePersonal', 'deliveries.canArrange', 'payments.canEdit'];
 
   it('is no department, no position, every right ticked but recording payments and seeing personal items, and a valid setup', () => {
     const made = baseSetup();

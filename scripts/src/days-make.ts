@@ -38,7 +38,7 @@ import {
   vietnamDay,
 } from '@credo/shared';
 import type { DaysAt } from './days-pace';
-import { between, type DemoDays, type PlannedOrder, planDays } from './days-plan';
+import { between, type DemoDays, type PlannedOrder, planDays, readyOrders } from './days-plan';
 import { type PhotoSink, sendPicture } from './running/photo-store';
 
 /** The device every act of the days is signed in on. */
@@ -153,8 +153,10 @@ export async function makeDays({
 
     // The customers the days need, written before the first order.
     clock = vietnamAt(vietnamDay(now - days.back * 24 * 60 * 60 * 1000), '07:30');
-    for (let from = 0; from < days.customers.length; from += IMPORT_CALL_ROWS) {
-      const rows = days.customers.slice(from, from + IMPORT_CALL_ROWS);
+    const extraCustomer = days.ready?.customer;
+    const imported = [...days.customers, ...(extraCustomer ? [extraCustomer] : [])];
+    for (let from = 0; from < imported.length; from += IMPORT_CALL_ROWS) {
+      const rows = imported.slice(from, from + IMPORT_CALL_ROWS);
       await call('POST', listImportRoute('customers'), root, { rows });
     }
     clock = now;
@@ -178,17 +180,25 @@ export async function makeDays({
     const flow = flowOfLine((await copy<{ line?: Line }>('list-fields')).line ?? DEFAULT_LINE);
     const values = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
     const { config } = configDocSchema.parse(await call('GET', ROUTES.config, root));
-    const plan = planDays(
+    const goods = products.map((one) => ({
+      code: one.code,
+      sizes: values(one.extra[days.note.sizes]),
+      colours: values(one.extra[days.note.colours]),
+    }));
+    const drawn = planDays(
       today,
       days,
-      customers.map((one) => one.code).sort(),
-      products.map((one) => ({
-        code: one.code,
-        sizes: values(one.extra[days.note.sizes]),
-        colours: values(one.extra[days.note.colours]),
-      })),
+      // the ready orders' own customer is left out: one more would draw the whole month anew
+      customers
+        .map((one) => one.code)
+        .filter((code) => code !== extraCustomer?.code)
+        .sort(),
+      goods,
       { cancel: config.cancelReasons ?? [], fail: config.failReasons ?? [] },
-    ).filter((order) => order.made <= now);
+    );
+    const plan = [...drawn, ...readyOrders(today, days, drawn, goods, drivers.length)].filter(
+      (order) => order.made <= now,
+    );
     planned = plan.length;
 
     const orderSteps = ownSteps(
@@ -227,7 +237,7 @@ export async function makeDays({
                 productId: products.find((one) => one.code === of)!.id,
                 quantity,
               })),
-              extra: {},
+              extra: order.extra ?? {},
               note: order.note,
               ...(order.urgent ? { urgent: true } : {}),
             });
@@ -266,6 +276,20 @@ export async function makeDays({
           },
         ];
       }
+      const { carrier } = order;
+      if (carrier) {
+        return [
+          ...acts,
+          {
+            at: order.given,
+            run: () =>
+              call('POST', orderRoutes.outside(id()), root, {
+                version: saved.v,
+                outside: { how: 'carrier', carrier: carrier.name, code: carrier.code },
+              }),
+          },
+        ];
+      }
       /** Given to its driver at the instant, for the day. */
       const give = (at: number, day: string): Act => ({
         at,
@@ -279,6 +303,8 @@ export async function makeDays({
             ...(depot
               ? { place: { address: depot.address, mapUrl: depot.mapUrl, ...pointOf(depot) } }
               : {}),
+            ...(order.driverNote === undefined ? {} : { driverNote: order.driverNote }),
+            ...(order.noteExtra ? { extra: order.noteExtra } : {}),
           });
           note = { id: saved.request!.record.id, v: saved.request!.v };
         },

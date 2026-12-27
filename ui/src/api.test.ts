@@ -1128,15 +1128,21 @@ describe('the API client', () => {
 
     it('reads the copy of the stock in the same call as the lists, whole or as no change', async () => {
       const stock = { version: next, data: { records: [] } };
-      const { calls, api } = fake(answer({ stock, customers }));
+      const rounds = { version: next, data: { records: [] } };
+      const { calls, api } = fake(answer({ stock, rounds, customers }));
 
-      const read = await Promise.all([api.stockCopy(''), api.customersCopy(version)]);
+      const read = await Promise.all([
+        api.stockCopy(''),
+        api.roundsCopy(''),
+        api.customersCopy(version),
+      ]);
 
       expect(read).toEqual([
         { changed: true, ...stock },
+        { changed: true, ...rounds },
         { changed: true, ...customers },
       ]);
-      expect(sent(calls)).toEqual([{ held: { stock: null, customers: version } }]);
+      expect(sent(calls)).toEqual([{ held: { stock: null, rounds: null, customers: version } }]);
     });
 
     it('asks again at once for those an answer had no room for, and each is given as its answer comes', async () => {
@@ -2899,28 +2905,41 @@ describe('the API client', () => {
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version, day: request.day }));
     });
 
-    it('marks a waiting request "Giao trước" and pins it, each over the version read, a 409 being a conflict', async () => {
+    it('pins a waiting request over the version read, a 409 being a conflict', async () => {
       const { calls, api } = fake(
-        json(cancelled),
         json(cancelled),
         json({ error: 'moved', current: requestDoc }, 409),
       );
-      const mark = { version, first: true };
       const pin = { version, point: { lat: 10.86, lng: 106.63 } };
 
-      expect(await api.setFirst(request.id, mark)).toEqual({ kind: 'done', doc: cancelled });
       expect(await api.setPoint(request.id, pin)).toEqual({ kind: 'done', doc: cancelled });
-      expect(await api.setFirst(request.id, mark)).toEqual({
+      expect(await api.setPoint(request.id, pin)).toEqual({
         kind: 'conflict',
         current: requestDoc,
       });
+      expect(calls[0]).toMatchObject({ path: `/api/deliveries/${request.id}/point` });
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0]?.init.body).toBe(JSON.stringify(pin));
+    });
+
+    it('writes a day’s order, arranged by the press or by hand, a 409 being a conflict', async () => {
+      const { calls, api } = fake(
+        json({}),
+        json({ error: 'moved' }, 409),
+        json({ error: 'forbidden' }, 403),
+      );
+      const press = { over: [] };
+      const hand = { driver: request.driver.id, stops: [request.id], seen: null };
+
+      expect(await api.arrangeRound(request.day, press)).toEqual({ kind: 'done' });
+      expect(await api.orderRound(request.day, hand)).toEqual({ kind: 'conflict' });
+      await expect(api.arrangeRound(request.day, press)).rejects.toMatchObject({ status: 403 });
       expect(calls.map(({ path }) => path).slice(0, 2)).toEqual([
-        `/api/deliveries/${request.id}/first`,
-        `/api/deliveries/${request.id}/point`,
+        `/api/rounds/${request.day}/arrange`,
+        `/api/rounds/${request.day}/order`,
       ]);
       expect(calls[0].init.method).toBe('POST');
-      expect(calls[0]?.init.body).toBe(JSON.stringify(mark));
-      expect(calls[1]?.init.body).toBe(JSON.stringify(pin));
+      expect(calls[1]?.init.body).toBe(JSON.stringify(hand));
     });
 
     it('changes a waiting request’s memo for its driver over the version read, a 409 being a conflict', async () => {

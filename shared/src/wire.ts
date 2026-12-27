@@ -67,6 +67,8 @@ export const ROUTES = {
   orders: '/api/orders',
   deliveries: '/api/deliveries',
   reconciliations: '/api/reconciliations',
+  /** The drivers' stored orders (`roundRoutes`). */
+  rounds: '/api/rounds',
 } as const;
 
 /** A list's import, under its own route: the root's, up to a call's rows. */
@@ -154,8 +156,6 @@ export const deliveryRoutes = {
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
   /** The memo for the driver of a waiting delivery, changed or taken off. */
   driverNote: (id: string) => `${ROUTES.deliveries}/${id}/driver-note`,
-  /** A waiting delivery marked "Giao trước", or not. */
-  first: (id: string) => `${ROUTES.deliveries}/${id}/first`,
   /** The point of a waiting delivery's address. */
   point: (id: string) => `${ROUTES.deliveries}/${id}/point`,
   /** The values of the company's own fields changed on a delivery note not cancelled. */
@@ -165,6 +165,14 @@ export const deliveryRoutes = {
   photoAddress: (id: string) => `${ROUTES.deliveries}/${id}/photo-address`,
   /** Saying that an asked photo's picture arrived. */
   photoSent: (id: string) => `${ROUTES.deliveries}/${id}/photo-sent`,
+};
+
+/** The drivers' stored orders of a delivery day, under `ROUTES.rounds`: they are read in the copy `rounds`. */
+export const roundRoutes = {
+  /** The day arranged by the press, one driver's or every driver's. */
+  arrange: (day: string) => `${ROUTES.rounds}/${day}/arrange`,
+  /** One driver's day put in an order by hand. */
+  order: (day: string) => `${ROUTES.rounds}/${day}/order`,
 };
 
 /** A driver's day closed, under `ROUTES.reconciliations`: a closed day is read in its day's copy. */
@@ -345,8 +353,15 @@ export const PHOTOS_FULL = 'photos-full';
  * apart by it from a body too large for the call. */
 export const LIST_FULL = 'list-full';
 
-/** The copies a browser keeps, each whole: the lists, `stock`, the products' two figures, and `list-fields`, the own fields of the lists. */
-export const LIST_COPIES = ['staff', 'customers', 'products', 'stock', 'list-fields'] as const;
+/** The copies a browser keeps, each whole: the lists, `stock`, the products' two figures, `list-fields`, the own fields of the lists, and `rounds`, the drivers' stored orders. */
+export const LIST_COPIES = [
+  'staff',
+  'customers',
+  'products',
+  'stock',
+  'list-fields',
+  'rounds',
+] as const;
 type ListCopy = (typeof LIST_COPIES)[number];
 /** The lists kept a day at a time: a copy of each day. */
 export const DAY_COPIES = ['orders', 'deliveries', 'closed-days'] as const;

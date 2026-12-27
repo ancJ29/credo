@@ -692,9 +692,74 @@ describe('the kinds of company a seed fills', () => {
         'deliveries.canView',
         'deliveries.canEdit',
         'deliveries.canDelete',
+        'deliveries.canArrange',
         'prices.canView',
       ]);
-      expect(driver).toEqual({ 'deliveries.canDeliver': true });
+      expect(driver).toEqual({ 'deliveries.canDeliver': true, 'deliveries.canArrange': true });
+    });
+
+    it('keeps two fields of its own, one of its orders read on their delivery notes, one of the notes, neither required', () => {
+      const { orders, deliveries } = sportswear.documents!;
+      for (const fields of [orders!, deliveries!]) {
+        expect(
+          saveListSetupRequestSchema.safeParse({ setup: { customFields: fields }, version: '' })
+            .success,
+        ).toBe(true);
+      }
+      expect(orders!.map((one) => [one.key, one.label.vi, one.onNote])).toEqual([
+        ['channel', 'Kênh đặt hàng', true],
+      ]);
+      expect(orders![0].options.map((one) => one.label.vi)).toEqual([
+        'Zalo',
+        'Điện thoại',
+        'Tại cửa hàng',
+      ]);
+      expect(deliveries!.map((one) => [one.key, one.label.vi, one.kind])).toEqual([
+        ['parcels', 'Số kiện', 'number'],
+      ]);
+      expect(DEMO_KINDS.filter((kind) => kind.documents !== undefined)).toEqual([sportswear]);
+    });
+
+    it('has ready orders for today and the next day beside its accepted month, one of its own customer with no point, each value one its field takes', () => {
+      const { customer, today, next, carried } = sportswear.days!.ready!;
+      const known = [...sportswear.customers.records, ...sportswear.days!.customers];
+      expect(known.map((one) => one.code)).not.toContain(customer.code);
+      expect(customer.code).toBe('KH-041');
+      expect(addCustomerRequestSchema.safeParse(customer).success).toBe(true);
+      expect(pointOf(customer.extra)).toBeUndefined();
+      expect(customer.extra).not.toHaveProperty('addresses');
+      expect(today.map((one) => one.customer)).toEqual([
+        'KH-012',
+        'KH-014',
+        'KH-017',
+        'KH-005',
+        'KH-041',
+      ]);
+      expect(next.map((one) => one.customer)).toEqual([
+        'KH-010',
+        'KH-013',
+        'KH-018',
+        'KH-007',
+        'KH-041',
+      ]);
+      expect([...today, ...next].filter((one) => one.urgent)).toHaveLength(2);
+      expect(today.flatMap((one) => one.driverNote ?? [])).toEqual([
+        'Gọi trước 15 phút',
+        'Giao cửa sau',
+      ]);
+      expect(known.map((one) => one.code)).toContain(carried!.customer);
+      expect(carried).toMatchObject({ carrier: 'Viettel Post' });
+      const { orders, deliveries } = sportswear.documents!;
+      for (const one of [...today, ...next]) {
+        expect(
+          fieldValueIsValid(orders![0], String(one.order!['channel']), 'vi'),
+          one.customer,
+        ).toBe(true);
+        expect(
+          fieldValueIsValid(deliveries![0], String(one.delivery!['parcels']), 'vi'),
+          one.customer,
+        ).toBe(true);
+      }
     });
 
     it('has five invented people, two on the staff and three drivers, none with the owner’s first code', () => {

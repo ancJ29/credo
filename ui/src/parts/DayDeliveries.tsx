@@ -104,7 +104,6 @@ function Marked({
   icon,
   today,
   pills = false,
-  first = false,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
@@ -113,8 +112,6 @@ function Marked({
   today: string;
   /** The marks are the solid pills of `NoteMark`, after the badge on one line, in place of the tags. */
   pills?: boolean;
-  /** "Giao trước", among the pills. */
-  first?: boolean;
 }) {
   if (pills) {
     return (
@@ -122,7 +119,6 @@ function Marked({
         <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
-        {first && <NoteMark kind="first" />}
       </Group>
     );
   }
@@ -204,6 +200,7 @@ export function DeliveryTable({
       <>
         {addressOf(request)}
         {stops?.noPlace(request) && <Text {...TYPE.caption}>{t('stops.noPlace')}</Text>}
+        {stops?.notYet(request) && <Text {...TYPE.caption}>{t('stops.notYet')}</Text>}
         {/* a link where the note holds one or a pinned point, never a search made up from the words */}
         {addressOf(request) !== '' &&
           (mapUrlOf(request) !== '' || pointOf(request.customer.extra) !== undefined) && (
@@ -229,7 +226,6 @@ export function DeliveryTable({
         icon={icon?.(request)}
         today={today}
         pills={pills}
-        first={stops?.first(request) === true}
       />
     ),
   });
@@ -252,6 +248,7 @@ export function DeliveryTable({
             to={deliveryPath(request)}
             underline="never"
             className={classes.number}
+            data-note={stops ? request.id : undefined}
             onClick={plainPress(() => onQuick(request.id))}
           >
             {request.number}

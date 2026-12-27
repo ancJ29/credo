@@ -10,7 +10,8 @@
   gap: 12px;
   width: 100%;
   min-height: 52px;
-  padding: 0 16px;
+  /* A choice of several lines keeps room above and below; one of a line is as tall as the least height, so unmoved. */
+  padding: 8px 16px;
   border: 0;
   background: transparent;
   color: var(--credo-text);

@@ -47,8 +47,11 @@ export type App = {
   configVersion: string;
   /** The sections of Settings the operator opened to the root, as the settings name them; none, a company with no ticks saved, which has every section open. */
   shown?: SettingsShown;
+  /** The own fields the company has set for its orders and its delivery notes. */
+  orderFields: CustomField[];
+  deliveryFields: CustomField[];
   /** The own fields' versions, by list: `''` where the company never saved them. */
-  fieldVersions: { customers: string; products: string };
+  fieldVersions: { customers: string; products: string; orders?: string; deliveries?: string };
   /** The company's own steps; none, a company that saved none. */
   flow: Line | null;
   presses: Presses | null;
@@ -74,6 +77,8 @@ export const app = (over: Partial<App> = {}): App => ({
   products: [],
   productFields: [],
   stock: [],
+  orderFields: [],
+  deliveryFields: [],
   version: '',
   config: startingConfig('Acme'),
   configVersion: 'c1',
@@ -221,17 +226,21 @@ export function fake(state: App): typeof fetch {
       state.configVersion = 'c2';
       return json(200, { config: state.config, version: state.configVersion });
     }
-    for (const list of ['customers', 'products'] as const) {
-      const route = `/api/${list === 'customers' ? 'customer' : 'product'}-setup`;
-      const fields = () => (list === 'customers' ? state.customerFields : state.productFields);
+    for (const [list, route, held] of [
+      ['customers', '/api/customer-setup', 'customerFields'],
+      ['products', '/api/product-setup', 'productFields'],
+      ['orders', '/api/order-fields', 'orderFields'],
+      ['deliveries', '/api/delivery-fields', 'deliveryFields'],
+    ] as const) {
+      const fields = () => state[held];
+      const version = () => state.fieldVersions[list] ?? '';
       if (key === `GET ${route}`) {
-        return json(200, { setup: { customFields: fields() }, version: state.fieldVersions[list] });
+        return json(200, { setup: { customFields: fields() }, version: version() });
       }
       if (key === `PUT ${route}`) {
-        if (body.version !== state.fieldVersions[list]) return json(409, { error: 'Conflict' });
+        if (body.version !== version()) return json(409, { error: 'Conflict' });
         const sent = (body as unknown as { setup: { customFields: CustomField[] } }).setup;
-        if (list === 'customers') state.customerFields = sent.customFields;
-        else state.productFields = sent.customFields;
+        state[held] = sent.customFields;
         state.fieldVersions[list] = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
         return json(200, { setup: sent, version: state.fieldVersions[list] });
       }

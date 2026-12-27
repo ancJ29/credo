@@ -48,6 +48,8 @@ export const ACT_KINDS: Record<ActionId, KindName | null> = {
   'delivery.day': 'request',
   'delivery.driverNote': 'request',
   'delivery.first': 'request',
+  'delivery.arrange': 'round',
+  'delivery.order': 'round',
   'delivery.point': 'request',
   'delivery.fields': 'request',
   'delivery.seen': 'request',

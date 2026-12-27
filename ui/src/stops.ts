@@ -1,44 +1,46 @@
-import { type DeliveryRequest, numberOrder, stopsOf } from '@credo/shared';
+import { type DeliveryRequest, numberOrder, pointOf, type RoundDay, stopsOf } from '@credo/shared';
 import { useMemo } from 'react';
+import { useCopy } from './copies';
 import { isLate } from './deliveryMarks';
 import type { PageProps } from './page';
 import { useSteady } from './useSteady';
 
-/** A driver's round as a list reads it. */
+/** The drivers' stored orders as a list reads them. */
 export type Stops = {
-  /** `notes` in the round's order: the late first, as they were given; then by day and place in the day; then what no longer waits, by number. */
+  /** `notes` of a driver: the late first, as they were given; then by day, and in an arranged day by place; then what no
+   * longer waits, by number. A day nobody arranged keeps the order it came in. */
   sort: (notes: readonly DeliveryRequest[]) => DeliveryRequest[];
-  /** What stands before a note's name: its number (`n`), or a dot where its address has no point; nothing for a note
-   * outside the round (late, closed) and for a number not yet known (every day not read). */
+  /** What stands before a note's name in an arranged day: its number (`n`), or a dot where the order does not name it;
+   * nothing for a note of a day nobody arranged and for a note outside it (late, closed). */
   slot: (note: DeliveryRequest) => { n?: number } | undefined;
-  /** A note of the round that cannot be numbered: its address has no point. */
+  /** A waiting note that is not late whose address has no point, arranged or not. */
   noPlace: (note: DeliveryRequest) => boolean;
-  /** A waiting note marked "Giao trước" that is not late: a late one is not put in order, so its mark would say nothing. */
-  first: (note: DeliveryRequest) => boolean;
+  /** A note given since its day was arranged: it has a point and the order does not name it. */
+  notYet: (note: DeliveryRequest) => boolean;
+  /** The stored order of a driver's day, by their id; none where nobody arranged it. */
+  orderOf: (driver: string, day: string) => RoundDay | undefined;
+  /** The stored orders: read, being read, or failed with none held, when every day is drawn as not arranged. */
+  status: 'loading' | 'failed' | 'ready';
 };
 
 /**
- * Each driver's round over `notes`, which must hold every note of the drivers' days, never a tab's or a filter's: that
- * keeps one number for one note on every screen. `whole` says every day is read. Null where the company set no shop's
- * place, and then a list is drawn as it is with no round.
+ * The stored orders over `notes`. Null where the company set no shop's place: a list is then drawn as it is with no
+ * order, and none is asked for.
  */
-export function useStops(
-  page: PageProps,
-  notes: readonly DeliveryRequest[],
-  whole: boolean,
-): Stops | null {
-  // by its two numbers: the settings may hand a new object of the same place at each draw
-  const lat = page.shop?.lat;
-  const lng = page.shop?.lng;
+export function useStops(page: PageProps, notes: readonly DeliveryRequest[]): Stops | null {
+  const set = page.shop !== undefined;
+  const copy = useCopy('rounds', page, { enabled: set });
   const today = page.today();
   const steady = useSteady(notes);
-  const stops = useMemo(
-    () =>
-      lat === undefined || lng === undefined ? undefined : stopsOf(steady, { lat, lng }, today),
-    [steady, lat, lng, today],
-  );
-  if (!stops) return null;
-  const group = (note: DeliveryRequest) => (isLate(note, today) ? 0 : stops.has(note.id) ? 1 : 2);
+  const records = copy.data?.records;
+  const rounds = useMemo(() => records?.map(({ record }) => record) ?? [], [records]);
+  const stops = useMemo(() => stopsOf(steady, rounds, today), [steady, rounds, today]);
+  if (!set) return null;
+  const waits = (note: DeliveryRequest) => note.state === 'waiting' && !isLate(note, today);
+  const orderOf = (driver: string, day: string) =>
+    rounds.find((one) => one.id === driver)?.days.find((one) => one.day === day);
+  const group = (note: DeliveryRequest) => (isLate(note, today) ? 0 : waits(note) ? 1 : 2);
+  const at = (note: DeliveryRequest) => stops.get(note.id)?.at ?? 0;
   return {
     sort: (list) =>
       [...list].sort((a, b) => {
@@ -47,15 +49,19 @@ export function useStops(
         // the late keep the order they came in: the sort is stable
         if (of === 0) return 0;
         if (of === 2) return numberOrder(a.number, b.number);
-        return a.day.localeCompare(b.day) || stops.get(a.id)!.at - stops.get(b.id)!.at;
+        return a.day.localeCompare(b.day) || at(a) - at(b);
       }),
     slot: (note) => {
-      const at = stops.get(note.id);
-      if (at === undefined) return undefined;
-      if (at.stop === undefined) return {};
-      return whole ? { n: at.stop } : undefined;
+      const found = stops.get(note.id);
+      if (found === undefined) return undefined;
+      return found.stop === undefined ? {} : { n: found.stop };
     },
-    noPlace: (note) => stops.has(note.id) && stops.get(note.id)!.stop === undefined,
-    first: (note) => note.state === 'waiting' && !isLate(note, today) && note.first === true,
+    noPlace: (note) => waits(note) && pointOf(note.customer.extra) === undefined,
+    notYet: (note) =>
+      stops.has(note.id) &&
+      stops.get(note.id)!.stop === undefined &&
+      pointOf(note.customer.extra) !== undefined,
+    orderOf,
+    status: copy.status,
   };
 }

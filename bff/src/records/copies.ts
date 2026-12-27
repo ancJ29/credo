@@ -18,6 +18,7 @@ import type { TenantStorage } from './records';
 import { readListFields } from './list-setup';
 import { CUSTOMER_LIST, PRODUCT_LIST } from './lists';
 import { ordersOf } from './orders';
+import { ROUND_LIST } from './rounds';
 import { STOCK_LIST } from './stock';
 import { STAFF_LIST, staffPeople } from './staff-list';
 import { readSetup } from './staff-records';
@@ -82,6 +83,7 @@ const WHOLE = {
   products: whole(PRODUCT_LIST, true),
   stock: whole(STOCK_LIST),
   'list-fields': LIST_FIELDS,
+  rounds: whole(ROUND_LIST),
 };
 const DAYS: Record<DayCopy, (day: string) => Versioned> = {
   orders: (day) => ({ ...whole(ordersOf(day), true), ordered: true }),

@@ -1,5 +1,5 @@
 import { addDays, NOTE_MAX, vietnamAt, vietnamDay } from '@credo/shared';
-import type { DemoKind } from '@credo/shared/demo-kinds';
+import type { DemoKind, ReadyOrder } from '@credo/shared/demo-kinds';
 
 /**
  * The orders of a shop's last days, as a kind's entry says its days look (`DemoKind.days`). Pure and fixed by the day alone: the
@@ -37,6 +37,12 @@ export type PlannedOrder = {
   writer: number;
   helper: number;
   driver: number;
+  /** A ready order alone (`readyOrders`): the values of the company's own fields on it and on its note, the note left for
+   * its driver, and the carrier it is sent with in place of a driver. */
+  extra?: Record<string, unknown>;
+  noteExtra?: Record<string, unknown>;
+  driverNote?: string;
+  carrier?: { name: string; code: string };
 };
 
 /** The working day, in Vietnam: its first minute and its length. */
@@ -240,4 +246,92 @@ export function planDays(
     }
   }
   return orders;
+}
+
+/** When the first ready order is written, after the day's last planned one, and when the first is given, after every
+ * planned give; the next follow a minute apart. */
+const READY_WRITTEN = '17:01';
+const READY_GIVEN = '18:31';
+/** How long after it is written a ready order is confirmed, in minutes. */
+const READY_CONFIRMED = 15;
+
+/**
+ * The orders a kind's `ready` says, beside the planned ones, which they leave as they are: all written yesterday after the
+ * day's last and given after every give, never set off. The notes of today and of the next day each go to the one of
+ * `drivers` people who holds the fewest planned notes of that day; the carried order leaves with its carrier in place of a
+ * driver. None for a kind that says nothing of them.
+ */
+export function readyOrders(
+  today: string,
+  days: DemoDays,
+  plan: readonly PlannedOrder[],
+  products: readonly DayProduct[],
+  drivers: number,
+): PlannedOrder[] {
+  const { ready } = days;
+  if (!ready) return [];
+  const yesterday = addDays(today, -1);
+  const next = random(`ready ${today}`);
+  const fewest = (day: string) => {
+    const held = Array<number>(drivers).fill(0);
+    for (const order of plan) {
+      if (order.cancelled) continue;
+      // a delivery that could not be made is given again for the day after
+      if (order.sentFor === day || order.failed?.sentFor === day) {
+        held[Math.floor(order.driver * drivers)] += 1;
+      }
+    }
+    return (held.indexOf(Math.min(...held)) + 0.5) / drivers;
+  };
+  const asked: (ReadyOrder & {
+    sentFor: string;
+    driver: number;
+    carrier?: PlannedOrder['carrier'];
+  })[] = [today, addDays(today, 1)].flatMap((sentFor, at) => {
+    const driver = fewest(sentFor);
+    return ready[at === 0 ? 'today' : 'next'].map((one) => ({ ...one, sentFor, driver }));
+  });
+  if (ready.carried) {
+    const { customer, carrier, code, order } = ready.carried;
+    asked.push({
+      customer,
+      sentFor: today,
+      driver: 0,
+      carrier: { name: carrier, code },
+      ...(order ? { order } : {}),
+    });
+  }
+  return asked.map((one, at) => {
+    const lines = some(next, products, whole(next, 1, 3)).map((product) => {
+      const quantity = whole(next, 6, 24);
+      return { code: product.code, quantity, note: noteLine(next, product, quantity) };
+    });
+    const made = vietnamAt(yesterday, READY_WRITTEN) + at * 60_000;
+    const given = vietnamAt(yesterday, READY_GIVEN) + at * 60_000;
+    return {
+      day: yesterday,
+      customer: one.customer,
+      lines: lines.map(({ code, quantity }) => ({ code, quantity })),
+      note: lines
+        .map((line) => line.note)
+        .join('. ')
+        .slice(0, NOTE_MAX),
+      urgent: one.urgent === true,
+      made,
+      confirmed: made + READY_CONFIRMED * 60_000,
+      given,
+      sentFor: one.sentFor,
+      delivered: given,
+      // never set off or delivered, as a late one is not
+      late: true,
+      packs: false,
+      writer: next(),
+      helper: next(),
+      driver: one.driver,
+      ...(one.order ? { extra: one.order } : {}),
+      ...(one.delivery ? { noteExtra: one.delivery } : {}),
+      ...(one.driverNote === undefined ? {} : { driverNote: one.driverNote }),
+      ...(one.carrier ? { carrier: one.carrier } : {}),
+    };
+  });
 }
