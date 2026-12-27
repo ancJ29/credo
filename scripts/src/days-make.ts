@@ -9,6 +9,7 @@ import {
   configDocSchema,
   type CStorageClient,
   customerPlaces,
+  type CustomField,
   DEFAULT_LINE,
   DEVICE_HEADER,
   deliveryRoutes,
@@ -40,7 +41,14 @@ import {
   vietnamDay,
 } from '@credo/shared';
 import type { DaysAt } from './days-pace';
-import { between, type DemoDays, type PlannedOrder, planDays, readyOrders } from './days-plan';
+import {
+  askedCells,
+  between,
+  type DemoDays,
+  type PlannedOrder,
+  planDays,
+  readyOrders,
+} from './days-plan';
 import { type PhotoSink, sendPicture } from './running/photo-store';
 
 /** The device every act of the days is signed in on. */
@@ -179,7 +187,12 @@ export async function makeDays({
       ({ record }) => record,
     );
     const products = (await copy<StoredProducts>('products')).records.map(({ record }) => record);
-    const flow = flowOfLine((await copy<{ line?: Line }>('list-fields')).line ?? DEFAULT_LINE);
+    const fields = await copy<{ line?: Line; products: CustomField[] }>('list-fields');
+    const flow = flowOfLine(fields.line ?? DEFAULT_LINE);
+    // where the company picks both fields the entry names on an order's line, the figures go there, not in the note
+    const picked = [days.note.sizes, days.note.colours].every((key) =>
+      fields.products.some((field) => field.key === key && field.pickedOnOrder),
+    );
     const values = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
     const { config } = configDocSchema.parse(await call('GET', ROUTES.config, root));
     // where a customer's goods go that is not their own address (a carrier's depot): the usual one of their book, and where
@@ -238,15 +251,17 @@ export async function makeDays({
         {
           at: order.made,
           run: async () => {
+            const note = picked ? order.remark : order.note;
             saved = await call<SavedOrder>('POST', ROUTES.orders, writer, {
               id: newFiledId('orders', order.day, newId()),
               customerId: customer.id,
-              lines: order.lines.map(({ code: of, quantity }) => ({
+              lines: order.lines.map(({ code: of, quantity, cells }) => ({
                 productId: products.find((one) => one.code === of)!.id,
                 quantity,
+                ...(picked ? askedCells(cells, days.note) : {}),
               })),
               extra: order.extra ?? {},
-              note: order.note,
+              ...(note === undefined ? {} : { note }),
               ...(order.promised === undefined ? {} : { deliverOn: order.promised }),
               ...(order.urgent ? { urgent: true } : {}),
             });

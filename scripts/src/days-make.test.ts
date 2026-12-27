@@ -29,6 +29,7 @@ import {
   type SessionReply,
   storedDeliveriesSchema,
   storedOrdersSchema,
+  type ListSetupDoc,
   vietnamAt,
 } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
@@ -176,7 +177,12 @@ describe('the days of a shop, made through the product’s own back end', () => 
     const states = new Set(orders.map((order) => order.state));
     expect([...states]).toEqual(expect.arrayContaining(['cancelled', 'confirmed', 'fulfilled']));
     expect(orders.some((order) => order.urgent)).toBe(true);
-    expect(orders.every((order) => /\d/.test(order.note!))).toBe(true);
+    // the kind picks sizes and colours: every line says its own, adding up, and no note writes a figure for a code
+    for (const line of orders.flatMap((order) => order.lines)) {
+      const cells = line.picks!.cells;
+      expect(cells.reduce((all, cell) => all + cell.quantity, 0)).toBe(line.quantity);
+    }
+    for (const order of orders) expect(order.note ?? '').not.toContain(order.lines[0].code);
 
     // the history of one order delivered, by the product's own route: the staff, then the driver, at the times planned
     const customers = WHOLE.customers.length + KIND.customers.records.length;
@@ -308,9 +314,9 @@ describe('the days of a shop, made through the product’s own back end', () => 
       expect(note.extra['parcels']).toBe(Math.max(1, Math.ceil(pieces / 60)));
     }
     const { remarks } = WHOLE;
-    const remarked = orders.filter((one) => one.note!.includes('\n'));
+    const remarked = orders.filter((one) => one.note !== undefined);
     expect(remarked.length).toBeGreaterThan(0);
-    for (const one of remarked) expect(remarks!.order.words).toContain(one.note!.split('\n')[0]);
+    for (const one of remarked) expect(remarks!.order.words).toContain(one.note);
     const left = notes.flatMap((one) => one.driverNote ?? []);
     // a ready order's own note is one of the door's words
     const drivers = [...remarks!.door.words, ...remarks!.place.words];
@@ -333,10 +339,30 @@ describe('the days of a shop, made through the product’s own back end', () => 
     for (const order of orders) {
       expect(order.deliverOn).toBeUndefined();
       expect(order.extra ?? {}).toEqual({});
-      expect(order.note).not.toContain('\n');
+      expect(order.note).toBeUndefined();
     }
     for (const one of notes) {
       expect([one.extra?.['parcels'], one.driverNote]).toEqual([undefined, undefined]);
+    }
+  }, 60_000);
+
+  it('writes the figures in the note, and picks none, for a company that does not tick both fields', async () => {
+    await up(false);
+    const root = await asRoot();
+    const { setup, version } = await root<ListSetupDoc>('GET', ROUTES.productSetup);
+    const [size, colour] = setup.customFields;
+    const { pickedOnOrder: _ticked, ...unticked } = colour;
+    await root('PUT', ROUTES.productSetup, {
+      setup: { customFields: [size, unticked] },
+      version,
+    });
+
+    await make({ ...DAYS, back: 3 });
+
+    const { orders } = await read();
+    for (const order of orders) {
+      for (const line of order.lines) expect(line).not.toHaveProperty('picks');
+      expect(order.note).toContain(order.lines[0].code);
     }
   }, 60_000);
 

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { addDays, NOTE_MAX, vietnamAt, vietnamDay } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
-import { between, noteLine, planDays, readyOrders } from './days-plan';
+import { askedCells, between, noteLine, planDays, readyOrders } from './days-plan';
 import type { DemoDays, PlannedOrder } from './days-plan';
 
 const DAYS = DEMO_KINDS.find((kind) => kind.days)!.days!;
@@ -433,5 +433,43 @@ describe('an entry without the new parts', () => {
     // the first eight customers order more often than the rest
     expect(part(plan, (order) => order.customer <= 'KH-008')).toBeGreaterThan(0.3);
     expect(plan.filter((order) => order.promised ?? order.extra ?? order.noteExtra)).toEqual([]);
+  });
+});
+
+describe('a line’s figures as its order asks them', () => {
+  const named = { sizes: 'size', colours: 'colour' };
+
+  it('are cells by the entry’s fields, a figure of 0 and an empty value left out', () => {
+    expect(
+      askedCells(
+        [
+          { colour: 'Đỏ', size: 'M', quantity: 5 },
+          { colour: 'Đỏ', size: 'L', quantity: 0 },
+          { colour: '', size: 'XL', quantity: 10 },
+          { colour: 'Đen', size: '', quantity: 15 },
+        ],
+        named,
+      ),
+    ).toEqual({
+      cells: [
+        { of: { size: 'M', colour: 'Đỏ' }, quantity: 5 },
+        { of: { size: 'XL' }, quantity: 10 },
+        { of: { colour: 'Đen' }, quantity: 15 },
+      ],
+    });
+  });
+
+  it('are none for a product with neither', () => {
+    expect(askedCells([{ colour: '', size: '', quantity: 5 }], named)).toEqual({});
+  });
+
+  it('come with the remark apart from the note that holds the figures', () => {
+    const plan = planDays(TODAYS[0], DAYS, CUSTOMERS, PRODUCTS, REASONS);
+    const remarked = plan.filter((order) => order.remark !== undefined);
+    expect(remarked.length).toBeGreaterThan(0);
+    for (const order of plan) {
+      expect(order.note.split('\n')).toHaveLength(order.remark === undefined ? 1 : 2);
+      if (order.remark !== undefined) expect(order.note.startsWith(`${order.remark}\n`)).toBe(true);
+    }
   });
 });
