@@ -17,6 +17,7 @@ export function Fold({
   reveal,
   ruled,
   last,
+  first,
   call,
   children,
 }: {
@@ -30,6 +31,8 @@ export function Fold({
   reveal?: boolean;
   ruled?: boolean;
   last?: boolean;
+  /** The first of a window's folds: no line over it, its space alone parts it from what stands above. */
+  first?: boolean;
   call?: ReactNode;
   children: ReactNode;
 }) {
@@ -67,7 +70,7 @@ export function Fold({
           // A row of its own at the page's full width: a line under it, and over it too unless it is a row of a list (`ruled`), whose neighbour's line is its own top.
           item: {
             borderBottom: last ? 0 : LINE,
-            borderTop: ruled ? undefined : LINE,
+            borderTop: ruled || first ? undefined : LINE,
           },
           control: { minHeight: PRESS, paddingInline: 0 },
           // A fold of a form lines its inside up with its own title; a `ruled` row of a list keeps Mantine's inset.
