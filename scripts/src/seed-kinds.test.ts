@@ -212,6 +212,39 @@ describe('seed: the settings area', () => {
     }
   });
 
+  it.each([
+    ['owedLate', 'late orders with no driver'],
+    ['repackOnCorrect', 'the first step again after a change of products'],
+    ['usualPlaces', 'usual delivery addresses'],
+  ] as const)(
+    'turns on %s where a kind names it and the company never chose, leaves its choice, and says where its root may not',
+    async (field, words) => {
+      const named = DEMO_KINDS.filter((kind) => kind.settings[field] !== undefined);
+      expect(named.length).toBeGreaterThan(0);
+      for (const { key } of named) {
+        const argv = ['--kind', key, '--areas', 'settings'];
+        const state = app();
+        expect((await run(state, {}, argv)).out).toContain(`settings: set ${words}`);
+        expect(state.config[field]).toBe(true);
+
+        const own = app({ config: { ...startingConfig('Acme'), [field]: false } });
+        expect((await run(own, {}, argv)).out).toContain(
+          `settings: ${words} left as the company chose it`,
+        );
+        expect(own.config[field]).toBe(false);
+
+        const closed = app({
+          config: startingConfig('Acme'),
+          shown: { ...ALL_SHOWN, orders: false },
+        });
+        expect((await run(closed, {}, argv)).out).toContain(
+          `settings: ${words} left off: the root may not set it (tick the section in the console, then run again)`,
+        );
+        expect(closed.config).not.toHaveProperty(field);
+      }
+    },
+  );
+
   it('turns on speaking in place of typing where a kind names it and the company never chose, leaves its choice, and says where its root may not', async () => {
     const speaking = DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined);
     expect(speaking.length).toBeGreaterThan(0);

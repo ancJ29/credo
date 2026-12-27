@@ -554,6 +554,22 @@ describe('A change to a group the company is not shown is refused, whoever sends
     },
   );
 
+  it.each(['owedLate', 'repackOnCorrect', 'usualPlaces'] as const)(
+    'refuses a changed %s while the section of the orders is hidden, and saves it where it is shown',
+    async (field) => {
+      const t = await hidden({ orders: false });
+
+      const refused = await t.save({ ...company, [field]: true }, t.first.version);
+
+      expect(refused.statusCode).toBe(403);
+      expect((await partOf(t.client, t.id, 'config'))?.record).not.toHaveProperty(field);
+      const opened = await hidden({ orders: true });
+      const saved = await opened.save({ ...company, [field]: true }, opened.first.version);
+      expect(saved.statusCode).toBe(200);
+      expect(configDocSchema.parse(saved.json()).config[field]).toBe(true);
+    },
+  );
+
   it('refuses a changed language while Languages is hidden, and still serves everything to read', async () => {
     const t = await hidden({ languages: false });
 

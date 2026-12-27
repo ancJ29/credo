@@ -18,6 +18,7 @@ import { ClientPage } from '../../parts/ClientPage';
 import { DriversForm } from '../../parts/DeliveryDrivers';
 import { OneSaveBar } from '../../parts/OneSaveBar';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
+import { OrderRulesSettings } from '../../parts/OrderRulesSettings';
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
@@ -178,6 +179,14 @@ function ClientDocumentSetupForm({
         {kind === 'orders' && (
           <QuantityPicksSettings
             readKey={['client-picks', client.code]}
+            read={() => api.getClientSettings(client.code)}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'orders' && (
+          <OrderRulesSettings
+            readKey={['client-order-rules', client.code]}
             read={() => api.getClientSettings(client.code)}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}

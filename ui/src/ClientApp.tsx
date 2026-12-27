@@ -10,6 +10,9 @@ import {
   quantityPicksOf,
   reconcileOn,
   speaksToType,
+  owesLate,
+  repacksOnCorrect,
+  keepsUsualPlaces,
   stockOn,
   settingsShownOf,
   type SessionReply,
@@ -485,6 +488,9 @@ function ClientAppBody({
     quantityPicks: quantityPicksOf(config),
     shop: config.shopPlace && pointOf(config.shopPlace),
     speaks: speaksToType(config),
+    owedLate: owesLate(config),
+    repackOnCorrect: repacksOnCorrect(config),
+    usualPlaces: keepsUsualPlaces(config),
     // The prices' question saves the prices' switch, Selling prices' section: asked only where credo opens it.
     ...(config.prices === undefined && pricesShown && can(who, 'settings.canEdit')
       ? { choosePrices: (on: boolean) => choosePrices(who, on) }

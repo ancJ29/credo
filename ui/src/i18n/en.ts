@@ -771,6 +771,13 @@ export const en = {
     hint: 'Up to 6 numbers, separated by commas. Leave empty for none.',
     bad: 'These numbers are not right. Example: 10, 20, 50',
   },
+  orderRules: {
+    title: 'Order rules',
+    owedLate: 'An order past its planned delivery day with no driver is late',
+    repackOnCorrect:
+      'Changing an order’s products takes it back to the first step after confirming',
+    usualPlaces: 'A customer may have a usual delivery address',
+  },
   speakSetting: {
     title: 'Speak instead of typing',
     tick: 'Drivers can say the reason on a phone',

@@ -72,6 +72,15 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.speakToType === undefined && held.speakToType !== undefined
       ? { speakToType: held.speakToType }
       : {}),
+    ...(file.owedLate === undefined && held.owedLate !== undefined
+      ? { owedLate: held.owedLate }
+      : {}),
+    ...(file.repackOnCorrect === undefined && held.repackOnCorrect !== undefined
+      ? { repackOnCorrect: held.repackOnCorrect }
+      : {}),
+    ...(file.usualPlaces === undefined && held.usualPlaces !== undefined
+      ? { usualPlaces: held.usualPlaces }
+      : {}),
     ...(file.markLetters === undefined && held.markLetters !== undefined
       ? { markLetters: held.markLetters }
       : {}),

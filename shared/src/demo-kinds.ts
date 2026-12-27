@@ -91,11 +91,19 @@ export type DemoKind = {
    * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's, and the shop's place,
    * left out for a kind that puts no delivery note in order, and whether a driver may say a reason in place of typing it,
    * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
-   * offers none. */
+   * offers none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
+   * back a step, a customer's usual delivery address), each left out for a kind that does not use it. */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
     Pick<
       TenantConfig,
-      'failReasons' | 'cancelReasons' | 'shopPlace' | 'speakToType' | 'quantityPicks'
+      | 'failReasons'
+      | 'cancelReasons'
+      | 'shopPlace'
+      | 'speakToType'
+      | 'quantityPicks'
+      | 'owedLate'
+      | 'repackOnCorrect'
+      | 'usualPlaces'
     >;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
@@ -2547,6 +2555,9 @@ const SPORTSWEAR: DemoKind = {
     quantityPicks: [10, 20, 50, 100, 1000],
     // where a driver's round starts (© OpenStreetMap contributors, ODbL)
     speakToType: true,
+    owedLate: true,
+    repackOnCorrect: true,
+    usualPlaces: true,
     shopPlace: {
       address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
       lat: 10.86878,

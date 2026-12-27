@@ -770,6 +770,12 @@ export const vi: Dictionary = {
     hint: 'Tối đa 6 số, cách nhau bằng dấu phẩy. Để trống thì không gợi ý.',
     bad: 'Số gợi ý chưa đúng. Ví dụ: 10, 20, 50',
   },
+  orderRules: {
+    title: 'Quy tắc đơn hàng',
+    owedLate: 'Đơn qua ngày giao dự kiến mà chưa có tài xế là quá hạn',
+    repackOnCorrect: 'Sửa sản phẩm thì đơn về bước đầu sau khi xác nhận',
+    usualPlaces: 'Khách có thể có một địa chỉ giao thường dùng',
+  },
   speakSetting: {
     title: 'Nói thay gõ',
     tick: 'Tài xế có thể nói lý do trên điện thoại',

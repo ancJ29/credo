@@ -571,7 +571,16 @@ describe('the kinds of company a seed fills', () => {
         },
         speakToType: true,
         quantityPicks: [10, 20, 50, 100, 1000],
+        owedLate: true,
+        repackOnCorrect: true,
+        usualPlaces: true,
       });
+      // no other kind turns on a rule of orders
+      for (const rule of ['owedLate', 'repackOnCorrect', 'usualPlaces'] as const) {
+        expect(DEMO_KINDS.filter((kind) => kind.settings[rule] !== undefined)).toEqual([
+          sportswear,
+        ]);
+      }
       // no other kind offers ready numbers
       expect(DEMO_KINDS.filter((kind) => kind.settings.quantityPicks !== undefined)).toEqual([
         sportswear,

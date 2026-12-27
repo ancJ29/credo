@@ -56,6 +56,12 @@ export type PageProps = {
   quantityPicks?: readonly number[] | undefined;
   /** Whether a person on a phone may say words in place of typing them (`speaksToType` of the settings); none where the page is shown without the app (as off). */
   speaks?: boolean;
+  /** Whether an order past its planned delivery day with no driver is late (`owesLate` of the settings); none where the page is shown without the app (as off). */
+  owedLate?: boolean;
+  /** Whether changing a confirmed order's products takes it back a step (`repacksOnCorrect` of the settings); none as off. */
+  repackOnCorrect?: boolean;
+  /** Whether a customer may have a usual delivery address (`keepsUsualPlaces` of the settings); none as off. */
+  usualPlaces?: boolean;
   /** The shop's own point (`shopPlace` of the settings), where a driver's round starts: none where the company saved none, and then no note is put in order or numbered. */
   shop?: Point | undefined;
   /** The way to the map of this device; none where the page is shown without one (no pin is offered). */

@@ -58,6 +58,9 @@ export const FIELD_WORDS = {
   quantityPicks: 'quantityPicks.title',
   shopPlace: 'shop.title',
   speakToType: 'speakSetting.title',
+  owedLate: 'orderRules.owedLate',
+  repackOnCorrect: 'orderRules.repackOnCorrect',
+  usualPlaces: 'orderRules.usualPlaces',
 } as const satisfies Record<keyof TenantConfig, string>;
 
 /** How long the "Saved" mark stays by a page's title after a save. */
