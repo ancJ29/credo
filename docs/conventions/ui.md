@@ -660,7 +660,8 @@ foot. Money is shown only to a person whose right allows it.
   beside the back square (nothing is left to do, so no filled press); once closed it offers none and its foot is the way back
   to the list. The office reads them all in the note's tab "Ảnh", on a note it marked delivered too.
 - **No photo is lost** (2026-12-26). A photo is kept on the device, for this company and person, until it is sent or removed
-  (a sign-out and seven days let it go). A held photo is counted with the ones already sent. One not sent on a note that no longer waits stays in view over the foot, "Chưa gửi
+  (a sign-out and seven days let it go). A held photo is counted with the ones already sent. A report that did not go is
+  said as not reported, before anything about its photos. One not sent on a note that no longer waits stays in view over the foot, "Chưa gửi
   {{n}} ảnh", with "Gửi lại"; the driver's list marks its note "Chưa gửi ảnh". A refusal says its own reason (the day is closed,
   the most is reached); the network is named only where no answer came. A photo that did not load says "Không tải được ảnh."
   with "Thử lại". The camera asks for "hàng đã giao", but for "hàng" alone on a cancelled note.

@@ -161,11 +161,23 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
           ? t('myDeliveries.photoFull', { max: PROOF_MAX })
           : // the network is named only where no answer came
             t(unanswered ? 'myDeliveries.unsentText' : 'myDeliveries.unsentAgain');
-  // Photos still here after a send that failed, or on a note that no longer waits, stay in view over the foot.
+  // Photos still here after a send that failed, or on a note that no longer waits, stay in view over the foot. While
+  // the note waits, what did not go is the report itself, said before anything about its photos; with "Không giao
+  // được" open the foot is that report's, which says its own failure. A closed day is said of the photos alone once
+  // the note no longer waits: there is no day to move then.
   const unsent =
-    photos.length > 0 && (held || outcome !== null) ? (
-      <FormMessage kind="error" title={t('myDeliveries.notSent', { count: photos.length })}>
-        {closed ? t('myDeliveries.photoClosed') : (failedWhy ?? '')}
+    photos.length > 0 && !reasonsOpen && (held || outcome !== null) ? (
+      <FormMessage
+        kind="error"
+        title={
+          request?.state === 'waiting'
+            ? t('myDeliveries.notReported')
+            : t('myDeliveries.notSent', { count: photos.length })
+        }
+      >
+        {closed || (held && detail === DAY_CLOSED)
+          ? t('myDeliveries.photoClosed')
+          : (failedWhy ?? '')}
       </FormMessage>
     ) : null;
 
