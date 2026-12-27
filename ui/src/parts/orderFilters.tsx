@@ -27,7 +27,13 @@ import {
   rangeText,
 } from '../dayPresets';
 import { flowRows } from '../flowView';
-import { customerChoices, driverChoices } from '../listChoices';
+import {
+  customerChoices,
+  driverChoices,
+  type EveryChoices,
+  OTHER_DAYS,
+  peopleChoices,
+} from '../listChoices';
 import {
   ORDER_TURN,
   ORDER_WAYS,
@@ -58,6 +64,8 @@ type One = Base & {
   key: 'driver' | 'customer' | 'way';
   all: string;
   choices: FilterChoice[];
+  /** A driver or customer: everyone the viewer may see, for a drawer's draft of days the list has not read. */
+  every?: FilterChoice[] | undefined;
   chosen: string;
   choose: (chosen: string) => Partial<OrderCriteria>;
 };
@@ -95,6 +103,8 @@ export type OrderFilterContext = {
   payments: boolean;
   rows: readonly Order[];
   today: string;
+  /** Everyone the drawer may offer beyond the orders read; left out, those alone. */
+  every?: EveryChoices;
   /** A customer's name where the viewer holds the customers' copy, for a chosen one no order read names. */
   customerName: (id: string) => string | undefined;
   /** A person's name where the viewer holds the staff's copy, for a chosen driver no order read names. */
@@ -121,7 +131,7 @@ const RANGE_PRESETS: Record<OrderRange, DayPreset[]> = {
 
 /** The filters of the orders' list, in the bar's order: the status of the order kind in path order, the driver and the customer the orders read name, the way an order was delivered (where an order read left outside), the payment (where money is shown), the three switches, then the three ranges. */
 export function orderFilters(criteria: OrderCriteria, context: OrderFilterContext): OrderFilter[] {
-  const { flow, wordOf, t, turns, payments, rows, today } = context;
+  const { flow, wordOf, t, turns, payments, rows, today, every = {} } = context;
   const drivers = driverChoices(
     rows.flatMap(({ request }) => (request ? [request.driver] : [])),
     criteria.driver,
@@ -170,7 +180,7 @@ export function orderFilters(criteria: OrderCriteria, context: OrderFilterContex
       set: criteria.status.length > 0,
       choose: (chosen) => ({ status: chosen }),
     },
-    ...(drivers.length > 0
+    ...(drivers.length > 0 || (every.driver?.length ?? 0) > 0
       ? [
           {
             type: 'one' as const,
@@ -178,13 +188,14 @@ export function orderFilters(criteria: OrderCriteria, context: OrderFilterContex
             label: t('orders.driver'),
             all: t('orders.barAllDriver'),
             choices: drivers,
+            every: every.driver,
             chosen: criteria.driver,
             set: criteria.driver !== '',
             choose: (chosen: string) => ({ driver: chosen }),
           },
         ]
       : []),
-    ...(customers.length > 0
+    ...(customers.length > 0 || (every.customer?.length ?? 0) > 0
       ? [
           {
             type: 'one' as const,
@@ -192,6 +203,7 @@ export function orderFilters(criteria: OrderCriteria, context: OrderFilterContex
             label: t('orders.customer'),
             all: t('orders.barAllCustomer'),
             choices: customers,
+            every: every.customer,
             chosen: criteria.customer,
             set: criteria.customer !== '',
             choose: (chosen: string) => ({ customer: chosen }),
@@ -253,7 +265,9 @@ export function orderBarFilters(
   narrow: (next: Partial<OrderCriteria>) => void,
   today: string,
 ): BarFilter[] {
-  return filters.map((filter): BarFilter => {
+  // A driver or customer the orders read name none of has no control: only a phone's drawer may offer one.
+  const named = filters.filter((filter) => filter.type !== 'one' || filter.choices.length > 0);
+  return named.map((filter): BarFilter => {
     const { key, label, set } = filter;
     switch (filter.type) {
       case 'several':
@@ -337,17 +351,20 @@ const draftOf = (range: DayRange | null) => (range === null ? '' : rangeText(ran
 /** The key of the drawer's one section of switches. */
 const ONLY = 'only';
 
-/** A phone's filters: the button beside the search (`lead`) and its drawer, a section for each filter ("Tất cả" first), the switches one section of chips several at once, the ranges last. `countOf` says how many orders a draft would keep. */
+/** A phone's filters: the button beside the search (`lead`) and its drawer, a section for each filter ("Tất cả" first), the switches one section of chips several at once, the ranges last. While the draft's order date reaches before the orders read (`unread`), the drivers and customers offered are everyone, and no number is told. `countOf` says how many of the orders read a draft would keep. */
 export function OrderFilterDrawer({
   filters,
   lead,
   today,
+  unread,
   countOf,
   narrow,
 }: {
   filters: OrderFilter[];
   lead: ReactNode;
   today: string;
+  /** Whether a range of the order's own date names days the list has not read. The delivery and planned ranges only narrow what is read. */
+  unread: (range: DayRange) => boolean;
   countOf: (choosing: Partial<OrderCriteria>) => number;
   narrow: (next: Partial<OrderCriteria>) => void;
 }) {
@@ -357,6 +374,10 @@ export function OrderFilterDrawer({
   const sectioned = filters.filter(
     (filter): filter is Exclude<OrderFilter, Only> => filter.type !== 'switch',
   );
+  const otherDays = (draft: Record<string, string>) => {
+    const range = rangeOf(draft['ordered']);
+    return range !== null && unread(range);
+  };
   const section = (filter: Exclude<OrderFilter, Only>): FilterGroup[] => {
     const { key, label } = filter;
     switch (filter.type) {
@@ -377,6 +398,19 @@ export function OrderFilterDrawer({
             key,
             label,
             choices: [{ value: '', label: all }, ...filter.choices],
+            ...(filter.every
+              ? {
+                  choicesFor: (draft: Record<string, string>) => {
+                    const list = peopleChoices(
+                      filter.choices,
+                      filter.every,
+                      otherDays(draft),
+                      draft[key],
+                    );
+                    return list.length === 0 ? [] : [{ value: '', label: all }, ...list];
+                  },
+                }
+              : {}),
             chosen: filter.chosen,
             reset: '',
             ...(key === 'way' ? {} : { kind: 'select' as const }),
@@ -454,14 +488,15 @@ export function OrderFilterDrawer({
         button: t('staff.filterButton'),
         title: t('orders.filterTitle'),
         clear: t('staff.filtersClear'),
-        show: (count) => t('orders.filterShow', { count }),
+        show: (count) =>
+          count === OTHER_DAYS ? t('orders.filterShowDays') : t('orders.filterShow', { count }),
         none: t('orders.filterNone'),
         close: t('parts.close'),
       }}
       groups={groups}
       set={filters.filter(({ set }) => set).length}
       lead={lead}
-      countOf={(draft) => countOf(drafted(draft))}
+      countOf={(draft) => (otherDays(draft) ? OTHER_DAYS : countOf(drafted(draft)))}
       onApply={(draft) => narrow(drafted(draft))}
     />
   );

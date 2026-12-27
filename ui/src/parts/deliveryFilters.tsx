@@ -14,7 +14,13 @@ import type { DeliveryCriteria } from '../deliveryFilter';
 import { MOST_DAYS } from '../copies';
 import { DAY_PRESETS, PRESET_WORDS, presetRange, rangeOf, rangeText } from '../dayPresets';
 import { flowRows } from '../flowView';
-import { customerChoices, driverChoices } from '../listChoices';
+import {
+  customerChoices,
+  driverChoices,
+  type EveryChoices,
+  OTHER_DAYS,
+  peopleChoices,
+} from '../listChoices';
 import type { PlainPatch } from '../useListState';
 import { RangeBox } from './RangeFilter';
 
@@ -58,9 +64,6 @@ export function noteChoices(
   };
 }
 
-/** Every driver and customer a person may see, whatever days the list holds; none for a list whose records they may not read. */
-export type EveryChoices = { driver?: FilterChoice[]; customer?: FilterChoice[] };
-
 /** What the notes' filters set, as the criteria they make, and, from the drawer, the days with them in the one address. */
 type Narrow = (next: Partial<DeliveryCriteria>, days?: PlainPatch) => void;
 
@@ -75,9 +78,6 @@ export const openFilter = () =>
 
 /** The draft's key of the days section. */
 const DAYS = 'days';
-
-/** What "Xem" counts when the draft names other days than the list holds: the notes of those days are not read yet, so no number is told. */
-const OTHER_DAYS = Number.POSITIVE_INFINITY;
 
 /** A filter's drop-down is drawn inside the "Thêm" popover below a PC, so its list is drawn there too. */
 const IN_BAR = { withinPortal: false };
@@ -196,14 +196,9 @@ export function NoteFilterDrawer({
   const all = { value: '', label: t('staff.pickAll') };
   const label = t('notesBar.days');
   const held = rangeText(days);
-  // The choices of a section of people: those of the days held, or everyone once the draft names other days (a person picked there stays offered when the days are put back).
   const people = (key: 'driver' | 'customer', draft: Record<string, string>) => {
-    const known = every[key];
-    const list = draft[DAYS] !== held && known ? known : choices[key];
-    const lost = list.some(({ value }) => value === draft[key])
-      ? []
-      : (known ?? []).filter(({ value }) => value === draft[key]);
-    return list.length + lost.length === 0 ? [] : [all, ...list, ...lost];
+    const list = peopleChoices(choices[key], every[key], draft[DAYS] !== held, draft[key]);
+    return list.length === 0 ? [] : [all, ...list];
   };
   const drawn = (key: 'driver' | 'customer') =>
     choices[key].length > 0 || (every[key]?.length ?? 0) > 0;

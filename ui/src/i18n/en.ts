@@ -1658,6 +1658,7 @@ export const en = {
     urgent: 'Urgent',
     filterTitle: 'Filter orders',
     filterShow: 'Show {{count}} orders',
+    filterShowDays: 'Show orders',
     filterNone: 'No orders',
     yourTurn: 'Your turn',
     turnOf: 'Waiting for: {{who}}',

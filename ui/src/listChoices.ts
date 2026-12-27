@@ -1,4 +1,11 @@
-import { isWalkIn, type OrderCustomer } from '@credo/shared';
+import {
+  type Customer,
+  driversOf,
+  type Employee,
+  isWalkIn,
+  type OrderCustomer,
+  type StaffSetup,
+} from '@credo/shared';
 import type { FilterChoice } from './components/organisms/FilterDrawer';
 
 /** The customer choice that names the walk-in buyers ("Khách lẻ"): a value no customer's id can be, as ids are letters, digits and dashes. */
@@ -42,4 +49,71 @@ export function customerChoices(
   const buyers =
     chosen === WALK_IN || customers.some(isWalkIn) ? [{ value: WALK_IN, label: walkIn }] : [];
   return [...byName(named), ...buyers];
+}
+
+/** Every driver and customer a person may see, whatever days a list holds; none for a list whose records they may not read. */
+export type EveryChoices = {
+  driver?: FilterChoice[] | undefined;
+  customer?: FilterChoice[] | undefined;
+};
+
+/** What a phone's drawer offers while its draft names days the list has not read: everyone the copies held hold (null: none held), one who has left among the drivers, beside those the list's records name (`drivers`); "Khách lẻ" is always among the customers, as a walk-in buyer may be on any day. */
+export function everyChoices({
+  customers,
+  staff,
+  drivers,
+  chosen,
+  walkIn,
+}: {
+  customers: { records: readonly { record: Customer }[] } | null;
+  staff: {
+    setup: Pick<StaffSetup, 'base' | 'departments' | 'positions'>;
+    people: readonly { employee: Employee }[];
+  } | null;
+  drivers: readonly { id: string; name: string }[];
+  /** The driver chosen now. */
+  chosen: string;
+  walkIn: string;
+}): EveryChoices {
+  return {
+    driver:
+      staff === null
+        ? undefined
+        : driverChoices(
+            [
+              ...driversOf(
+                staff.setup,
+                staff.people.map(({ employee }) => ({ ...employee, archived: false })),
+              ),
+              ...drivers,
+            ],
+            chosen,
+            (id) => staff.people.find(({ employee }) => employee.id === id)?.employee.name,
+          ),
+    customer:
+      customers === null
+        ? undefined
+        : customerChoices(
+            customers.records.map(({ record }) => record),
+            WALK_IN,
+            walkIn,
+          ),
+  };
+}
+
+/** What "Xem" counts when a drawer's draft names days the list has not read: the records of those days are not there to count, so no number is told. */
+export const OTHER_DAYS = Number.POSITIVE_INFINITY;
+
+/** The choices of a drawer's section of people, "All" not among them: those of the days held (`held`), or everyone (`every`, where known) once the draft names other days; the one chosen in the draft stays offered when the days are put back. */
+export function peopleChoices(
+  held: readonly FilterChoice[],
+  every: readonly FilterChoice[] | undefined,
+  otherDays: boolean,
+  chosen: string,
+): FilterChoice[] {
+  const list = otherDays && every ? every : held;
+  const lost = list.some(({ value }) => value === chosen)
+    ? []
+    : (every ?? []).filter(({ value }) => value === chosen);
+  return [...list, ...lost];
 }

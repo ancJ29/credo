@@ -1647,6 +1647,7 @@ export const vi: Dictionary = {
     urgent: 'Gấp',
     filterTitle: 'Lọc đơn hàng',
     filterShow: 'Xem {{count}} đơn',
+    filterShowDays: 'Xem đơn hàng',
     filterNone: 'Không có đơn hàng',
     yourTurn: 'Đang xử lý',
     turnOf: 'Đến lượt: {{who}}',

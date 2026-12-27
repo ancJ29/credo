@@ -8,9 +8,8 @@ import {
   type Language,
   phoneShown,
 } from '@credo/shared';
-import { driversOf } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { customerChoices, driverChoices, WALK_IN } from '../../listChoices';
+import { everyChoices } from '../../listChoices';
 import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect } from 'react';
@@ -167,32 +166,14 @@ export function DeliveriesPage(page: PageProps) {
     const person = staff.data?.people.find(({ employee }) => employee.id === id)?.employee;
     return person && (departmentOf(person.department, staff.data!.setup.departments)?.slot ?? null);
   };
-  // What the phone's drawer offers while its draft names other days: everyone the copies hold, one who has left among the drivers.
-  const every = {
-    driver:
-      staff.data === null
-        ? undefined
-        : driverChoices(
-            [
-              ...driversOf(
-                staff.data.setup,
-                staff.data.people.map(({ employee }) => ({ ...employee, archived: false })),
-              ),
-              ...rows.map(({ driver }) => driver),
-            ],
-            criteria.driver,
-            (id) => staff.data!.people.find(({ employee }) => employee.id === id)?.employee.name,
-          ),
-    customer:
-      customers.data === null
-        ? undefined
-        : customerChoices(
-            customers.data.records.map(({ record }) => record),
-            // a walk-in buyer may be on any day: "Khách lẻ" is always among them
-            WALK_IN,
-            t('orders.walkIn'),
-          ),
-  };
+  // What the phone's drawer offers while its draft names other days.
+  const every = everyChoices({
+    customers: customers.data,
+    staff: staff.data,
+    drivers: rows.map(({ driver }) => driver),
+    chosen: criteria.driver,
+    walkIn: t('orders.walkIn'),
+  });
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
   // A day known to hold no note has nothing to search or filter, unless something narrows it already (a link's): then the bar stays to clear it. Until every day is read it is drawn, so it never comes and goes.
