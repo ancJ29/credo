@@ -11,6 +11,12 @@
   margin-top: calc(-1 * var(--mantine-spacing-lg));
 }
 
+/* A plain section after a folded one takes none either: the fold's own line parts them. */
+.sections > [data-fold='true'] + :not([data-fold='true']) {
+  border-top: 0;
+  padding-top: 0;
+}
+
 /* Two folded sections each drawn by a form of its own (the delivery requests' code and its drivers) are one list too. */
 .sections > :has([data-fold='true']) + :has(> [data-fold='true']:first-child) {
   border-top: 0;
