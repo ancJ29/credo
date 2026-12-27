@@ -21,15 +21,18 @@ import {
   freeOf,
   withToCollect,
   pricesOn,
+  repacksOnCorrect,
+  repackTo,
 } from '@credo/shared';
 import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, step, whoOf } from '../guard';
 import { byItself, mustBegin, mustPress } from '../records/asked';
-import { readSettingOn } from '../records/config';
+import { settingOn } from '../records/config';
 import { findFiled, listOf } from '../records/filed';
 import { readFlowAndPresses } from '../records/flow';
+import { readSettings } from '../records/settings';
 import { PRODUCT_LIST } from '../records/lists';
 import {
   change,
@@ -147,12 +150,15 @@ export function registerOrderStatusRoutes(
       const held = await findFiled(storage, 'orders', id);
       const link = held.record.request;
       const products = (await readWhole(storage, PRODUCT_LIST)).records.map(({ record }) => record);
-      const pricesRequired = await readSettingOn(storage, pricesOn);
+      const settings = await readSettings(storage);
+      const pricesRequired = settingOn(settings, pricesOn);
+      const config = settings?.part('config')?.record;
+      const repacks = config !== undefined && repacksOnCorrect(config);
       const who = whoOf(request);
       return pressOrder(
         request,
         held.record,
-        (lookup) => {
+        (lookup, flow) => {
           const found = mustFind(lookup(listOf('orders', id)), id);
           const live = link
             ? lookup(listOf('deliveries', link.id)).records.find(
@@ -182,8 +188,9 @@ export function registerOrderStatusRoutes(
             { ...rest, lines, total, ...(live ? {} : { corrected }) },
             body.note,
           );
+          const to = repacks ? repackTo(flow, found.record, lines) : undefined;
           return [
-            { kind: 'order', id, touch: next },
+            { kind: 'order', id, touch: next, to },
             ...(live
               ? [
                   {

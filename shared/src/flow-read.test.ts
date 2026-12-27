@@ -4,6 +4,8 @@ import {
   actedLanding,
   mayMove,
   movesFrom,
+  REPACK_RULE,
+  repackTo,
   statusColour,
   statusAct,
   statusActColour,
@@ -15,6 +17,7 @@ import {
 } from './flow-read';
 import type { FlowConfig } from './flow-config';
 import { FLOW_KINDS } from './kinds';
+import type { Order } from './orders';
 import { DEFAULT_FLOW } from './orders-flow';
 
 const order = (state: string, status?: string) => ({
@@ -300,5 +303,20 @@ describe('office-act#1: the buttons a rule and a person both press', () => {
     expect(actedLanding(FLOW_KINDS, 'order', 'fulfilled')).toEqual(['fulfil']);
     expect(actedLanding(FLOW_KINDS, 'order', 'confirmed')).toEqual([]);
     expect(actedLanding(FLOW_KINDS, 'request', 'delivered')).toEqual([]);
+  });
+});
+
+describe('where a correction of the goods takes an order (repack)', () => {
+  it('goes back to the confirmed status from a step past it, for other goods alone', () => {
+    const line = { productId: 'P1', quantity: 2 };
+    const at = (status?: string) =>
+      ({ state: 'confirmed', lines: [line], ...(status ? { status } : {}) }) as unknown as Order;
+    const other = [{ ...line, quantity: 3 }];
+    expect(repackTo(DEFAULT_FLOW, at('ready'), other)).toEqual({
+      status: 'confirmed',
+      rule: REPACK_RULE,
+    });
+    expect(repackTo(DEFAULT_FLOW, at('ready'), [line])).toBeUndefined();
+    expect(repackTo(DEFAULT_FLOW, at(), other)).toBeUndefined();
   });
 });

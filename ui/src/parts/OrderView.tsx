@@ -1,4 +1,4 @@
-import { type Language, type OrderDoc, type Product, orderDayOf } from '@credo/shared';
+import { type Language, type OrderDoc, type Product, orderDayOf, owedDayOf } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import { Box, Stack, Text } from '@mantine/core';
 import { type ReactNode } from 'react';
@@ -156,13 +156,15 @@ export function OrderView({
   const notes = useDeliveredNotes(order);
   const none = noRequestOf(t, order);
   // The planned day shows while no delivery is live and nothing was delivered; once sent, the delivery's own day does; with none, its "not chosen" word.
+  // Where the company counts what it owes, the day of a note since lost is the last one said, and it is the one shown.
+  const said = viewer.owedLate ? owedDayOf(order) : order.deliverOn;
   const planned =
     order.outside === undefined &&
-    order.deliverOn !== undefined &&
+    said !== undefined &&
     request === null &&
     !hasParts(order) &&
     order.state !== 'fulfilled'
-      ? shownDay(order.deliverOn, language)
+      ? shownDay(said, language)
       : request
         ? shownDay(request.day, language)
         : t('orders.deliverOnNone');

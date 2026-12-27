@@ -219,6 +219,11 @@ describe('the days of a shop, made through the product’s own back end', () => 
         colours: record.extra.colour,
       })),
       { cancel: KIND.settings.cancelReasons!, fail: KIND.settings.failReasons! },
+      new Set(
+        [...KIND.customers.records, ...WHOLE.customers]
+          .filter((one) => one.extra['addresses'] !== undefined)
+          .map((one) => one.code),
+      ),
     );
     expect(planned.map((one) => one.made)).toContain(Date.parse(lines[0].at));
     expect(lines.every((line) => line.by !== null && line.by !== ROOT_ACTOR)).toBe(true);
@@ -284,6 +289,73 @@ describe('the days of a shop, made through the product’s own back end', () => 
     ).toBe(true);
   }, 60_000);
 
+  it('reads back from the product how each order came, the day promised, the parcels, the remarks and the drivers’ notes', async () => {
+    await up(false);
+
+    await make(DAYS);
+
+    const { orders, notes } = await read();
+    const planned = orders.filter((one) => one.deliverOn !== undefined);
+    expect(planned).toHaveLength(orders.length);
+    for (const order of orders) {
+      expect(['zalo', 'phone', 'counter']).toContain(order.extra['channel']);
+      // urgent goes the next day; the ready ones were written the evening before their day
+      expect(order.deliverOn! > order.day).toBe(true);
+    }
+    for (const note of notes) {
+      const order = orders.find((one) => one.id === note.order.id)!;
+      const pieces = order.lines.reduce((all, line) => all + line.quantity, 0);
+      expect(note.extra['parcels']).toBe(Math.max(1, Math.ceil(pieces / 60)));
+    }
+    const { remarks } = WHOLE;
+    const remarked = orders.filter((one) => one.note!.includes('\n'));
+    expect(remarked.length).toBeGreaterThan(0);
+    for (const one of remarked) expect(remarks!.order.words).toContain(one.note!.split('\n')[0]);
+    const left = notes.flatMap((one) => one.driverNote ?? []);
+    // a ready order's own note is one of the door's words
+    const drivers = [...remarks!.door.words, ...remarks!.place.words];
+    expect(left.length).toBeGreaterThan(2);
+    for (const one of left) expect(drivers).toContain(one);
+    // a far customer's nhà xe says where the goods go on to
+    const depots = notes.map((one) => String(one.customer.extra['address']));
+    for (const address of depots.filter((one) => one.startsWith('Nhà xe'))) {
+      expect(address).toMatch(/ \(gửi đi [^)]+\)$/);
+    }
+  }, 60_000);
+
+  it('writes none of it for an entry that says none of the new parts', async () => {
+    await up(false);
+    const { back, perDay, lead, writers, drivers, note, customers } = DAYS;
+
+    await make({ back, perDay, lead, writers, drivers, note, customers });
+
+    const { orders, notes } = await read();
+    for (const order of orders) {
+      expect(order.deliverOn).toBeUndefined();
+      expect(order.extra ?? {}).toEqual({});
+      expect(order.note).not.toContain('\n');
+    }
+    for (const one of notes) {
+      expect([one.extra?.['parcels'], one.driverNote]).toEqual([undefined, undefined]);
+    }
+  }, 60_000);
+
+  it('delivers to the first saved place where the company keeps no usual address', async () => {
+    await up(false);
+    const root = await asRoot();
+    const { config, version } = await root<{ config: object; version: string }>(
+      'GET',
+      ROUTES.config,
+    );
+    await root('PUT', ROUTES.config, { config: { ...config, usualPlaces: false }, version });
+
+    await make(DAYS);
+
+    const { notes } = await read();
+    const depots = notes.map((one) => String(one.customer.extra['address']));
+    expect(depots.filter((one) => one.startsWith('Nhà xe')).length).toBeGreaterThan(0);
+  }, 60_000);
+
   it('adds the ready orders after yesterday’s planned ones, given and waiting, one sent with its carrier, with the shop’s own fields and notes for the driver', async () => {
     await up(false);
 
@@ -292,8 +364,16 @@ describe('the days of a shop, made through the product’s own back end', () => 
     const { orders, notes, history } = await read();
     const yesterday = addDays(TODAY, -1);
     const code = (one: { customer: unknown }) => (one.customer as { code: string }).code;
-    const ready = notes.filter((one) => (one.extra ?? {})['parcels'] !== undefined);
     const { today, next, carried } = WHOLE.ready!;
+    const late = vietnamAt(yesterday, '17:01');
+    const written = await Promise.all(
+      notes.map(async (one) => {
+        const order = orders.find((other) => other.id === one.order.id)!;
+        const at = Date.parse((await history(order))[0].at);
+        return at >= late && at < vietnamAt(TODAY, '00:00');
+      }),
+    );
+    const ready = notes.filter((_, at) => written[at]);
     expect(ready.map(code).sort()).toEqual([...today, ...next].map((one) => one.customer).sort());
     expect(ready.every((one) => one.state === 'waiting')).toBe(true);
     for (const [list, day] of [
@@ -357,7 +437,9 @@ describe('the days of a shop, made through the product’s own back end', () => 
     await make({ ...DAYS, back: 3, note: { sizes: 'none', colours: 'none' }, ready: undefined });
 
     const { notes, orders, history } = await read();
-    for (const order of orders) expect(order.note).toMatch(/^[A-Z]{2}-\d\d \d+/);
+    for (const order of orders) {
+      expect(order.note!.split('\n').at(-1)).toMatch(/^[A-Z]{2}-\d\d \d+/);
+    }
     const note = notes.find((one) => one.state === 'delivered')!;
     const lines = await history(orders.find((one) => one.id === note.order.id)!);
     expect(

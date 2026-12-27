@@ -220,6 +220,15 @@ function presses(world: World, config: FlowConfig, random: Random, serial: { n: 
       }));
     }
     const from = statusOf(FLOW_KINDS, config, 'order', order);
+    // goods changed: the order goes back to its stage's own status, to be packed again
+    if (order.state === 'confirmed' && from !== 'confirmed') {
+      options.push(() => ({
+        kind: 'order',
+        id: order.id,
+        touch: order,
+        to: { status: 'confirmed', rule: 'repack-on-correct' },
+      }));
+    }
     for (const [f, to] of config.kinds.order.moves) {
       if (f === from) options.push(() => ({ kind: 'order', id: order.id, move: to }));
     }

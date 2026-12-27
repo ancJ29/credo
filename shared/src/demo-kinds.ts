@@ -165,6 +165,27 @@ export type DemoKind = {
         order?: Record<string, unknown>;
       };
     };
+    /** A line's quantity, a multiple of five, each with its weight; its figures by size and colour then read as a size run of
+     * fives, a product of one size written by colour alone. Left out, any quantity of a small run. */
+    quantities?: [quantity: number, weight: number][];
+    /** How much oftener a product is ordered, by its code; one not named weighs 1. */
+    popular?: Record<string, number>;
+    /** Who orders: how much oftener a customer does, by code (1 where not named), and those who order at most once in so many
+     * days, each on their own day. No customer then orders twice on one written day. Left out, the first eight order oftener. */
+    buyers?: { often: Record<string, number>; every: Record<string, number> };
+    /** Values of the company's own fields of an order, by the field's key, each with its weight. */
+    orderFields?: Record<string, [value: string, weight: number][]>;
+    /** Each order says the day it is meant to be delivered on, as it is written. */
+    promised?: true;
+    /** The delivery note's own field holding its number of parcels, and the pieces one parcel holds. */
+    parcels?: { field: string; pieces: number };
+    /** Short remarks, each said on a share of them: in an order's note, and in the note left for the driver of a delivery to a
+     * door or to a saved place of the customer's. */
+    remarks?: Record<'order' | 'door' | 'place', { share: number; words: string[] }>;
+    /** An urgent order is delivered the next day at the latest. */
+    urgentNextDay?: true;
+    /** The reasons for a delivery not made that are said at a saved place, the others at a door. */
+    placeReasons?: string[];
   };
 };
 
@@ -2273,8 +2294,8 @@ const SPORTSWEAR_DEPOTS = [
 ];
 
 /** KH-009 on, for the month of orders: name, address and either the address's point (in and around the city) or, far away,
- * the depot (1 to 5) its goods go to. The points and the real addresses, here and above: © OpenStreetMap contributors, ODbL. */
-const SPORTSWEAR_MORE: [string, string, { lat: number; lng: number } | number][] = [
+ * the depot (1 to 5) its goods go to and the town they go on to from it. The points and the real addresses, here and above: © OpenStreetMap contributors, ODbL. */
+const SPORTSWEAR_MORE: [string, string, { lat: number; lng: number } | [number, string]][] = [
   [
     'Shop Thể Thao Nhật Tân',
     '519A Lê Văn Khương, Quận 12, TP. Hồ Chí Minh',
@@ -2375,27 +2396,36 @@ const SPORTSWEAR_MORE: [string, string, { lat: number; lng: number } | number][]
     '499 Lê Hồng Phong, Phú Lợi, Thủ Dầu Một, Bình Dương',
     { lat: 10.973559, lng: 106.681854 },
   ],
-  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', 5],
-  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', 5],
-  ['Shop Đồ Tập Bích Phượng', '204 Hai Bà Trưng, Buôn Ma Thuột, Đắk Lắk', 3],
-  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', 1],
-  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', 4],
-  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', 1],
-  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', 5],
-  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', 3],
-  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', 4],
-  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', 1],
-  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', 4],
-  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', 3],
+  ['Shop Thể Thao Sơn Hải', '15 Trần Phú, Nha Trang, Khánh Hòa', [5, 'Nha Trang']],
+  ['Thể Thao Lam Sơn', '88 Nguyễn Huệ, Quy Nhơn, Bình Định', [5, 'Quy Nhơn']],
+  ['Shop Đồ Tập Bích Phượng', '204 Hai Bà Trưng, Buôn Ma Thuột, Đắk Lắk', [3, 'Buôn Ma Thuột']],
+  ['Thể Thao Minh Khôi', '57 Nguyễn Trung Trực, Rạch Giá, Kiên Giang', [1, 'Rạch Giá']],
+  ['Shop Bóng Đá Phi Long', '126 Lý Bôn, Cà Mau', [4, 'Cà Mau']],
+  ['Thể Thao Thanh Bình', '73 Đại Lộ Đồng Khởi, Bến Tre', [1, 'Bến Tre']],
+  ['Shop Thể Thao Đại Dương', '41 Trần Hưng Đạo, Phan Thiết, Bình Thuận', [5, 'Phan Thiết']],
+  ['Thể Thao Hồng Phúc', '162 Hùng Vương, Pleiku, Gia Lai', [3, 'Pleiku']],
+  ['Shop Đồ Gym Anh Thư', '29 Phạm Ngũ Lão, Trà Vinh', [4, 'Trà Vinh']],
+  ['Thể Thao Tây Đô', '305 Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ', [1, 'Cần Thơ']],
+  ['Shop Cầu Lông Vĩnh Phát', '96 Đinh Tiên Hoàng, Vĩnh Long', [4, 'Vĩnh Long']],
+  ['Thể Thao Cao Nguyên', '48 Nguyễn Tất Thành, Gia Nghĩa, Đắk Nông', [3, 'Gia Nghĩa']],
 ];
 
-/** A ready order of the sportswear shop, by its customer's code, with what it carries of the shop's own fields. */
-const ready = (
-  customer: string,
-  channel: string,
-  parcels: number,
-  more: Partial<ReadyOrder> = {},
-): ReadyOrder => ({ customer, order: { channel }, delivery: { parcels }, ...more });
+/** A ready order of the sportswear shop, by its customer's code, with how it came. */
+const ready = (customer: string, channel: string, more: Partial<ReadyOrder> = {}): ReadyOrder => ({
+  customer,
+  order: { channel },
+  ...more,
+});
+
+const sportswearCode = (at: number) => `KH-${String(at).padStart(3, '0')}`;
+/** The shop's far customers, whose goods go by nhà xe: the four of the books' first eight, and those of the month's. */
+const SPORTSWEAR_FAR = [
+  ...[5, 6, 7, 8],
+  ...SPORTSWEAR_MORE.flatMap(([, , where], at) => (Array.isArray(where) ? [at + 9] : [])),
+].map(sportswearCode);
+
+/** The reasons a delivery is not made that are a nhà xe's own. */
+const SPORTSWEAR_DEPOT_REASONS = ['Trễ giờ nhà xe', 'Nhà xe không nhận'];
 
 const SPORTSWEAR_DAYS: DemoKind['days'] = {
   back: 30,
@@ -2404,20 +2434,100 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
   writers: 'Nhân viên',
   drivers: 'Giao hàng',
   note: { sizes: 'size', colours: 'colour' },
+  quantities: [
+    [10, 25],
+    [20, 40],
+    [30, 20],
+    [50, 12],
+    [100, 3],
+  ],
+  // the plain T-shirts, socks and football sets well ahead, jackets few
+  popular: {
+    'AT-01': 6,
+    'AT-02': 4,
+    'VO-01': 6,
+    'BD-01': 5,
+    'BD-02': 2,
+    'AK-01': 0.3,
+    'AK-02': 0.3,
+  },
+  buyers: {
+    often: { 'KH-001': 3, 'KH-002': 3, 'KH-003': 3, 'KH-004': 3, 'KH-012': 2, 'KH-021': 2 },
+    every: Object.fromEntries(SPORTSWEAR_FAR.map((code) => [code, 7])),
+  },
+  orderFields: {
+    channel: [
+      ['zalo', 6],
+      ['phone', 3],
+      ['counter', 1],
+    ],
+  },
+  promised: true,
+  parcels: { field: 'parcels', pieces: 60 },
+  urgentNextDay: true,
+  placeReasons: SPORTSWEAR_DEPOT_REASONS,
+  remarks: {
+    order: {
+      share: 0.25,
+      words: [
+        'Thiếu màu thì báo lại em',
+        'Khách quen, gói kỹ',
+        'Gói riêng từng màu giúp em',
+        'Đếm lại trước khi đóng',
+        'Hết size thì gọi trước khi đổi',
+        'Gửi kèm phiếu giao',
+        'Kiểm size trước khi đóng',
+        'Gói chung một kiện nếu vừa',
+        'Màu nào hết thì để đợt sau',
+      ],
+    },
+    door: {
+      share: 0.2,
+      words: [
+        'Gọi trước 15 phút',
+        'Giao cửa sau',
+        'Giao buổi sáng giúp em',
+        'Nghỉ trưa từ 12h đến 13h',
+        'Vắng thì gửi bảo vệ',
+        'Hẻm nhỏ, xe máy vào được',
+        'Đến nơi gọi chị chủ',
+        'Nhận hàng ở kho phía sau',
+        'Đừng để hàng ngoài mưa',
+        'Giao trước 17h',
+      ],
+    },
+    place: {
+      share: 0.2,
+      words: [
+        'Xin biên nhận nhà xe',
+        'Xe chạy 17h',
+        'Giao trước 11h kịp xe',
+        'Gửi chuyến chiều nay',
+        'Ghi rõ tên, số điện thoại lên kiện',
+        'Cước người nhận trả',
+        'Cước bên mình trả trước',
+        'Chụp phiếu gửi cho khách',
+        'Bọc thêm ni lông chống mưa',
+        'Hỏi giờ xe tới nơi',
+        'Gửi xong nhắn khách',
+      ],
+    },
+  },
   customers: SPORTSWEAR_MORE.map(([name, address, where], at) => ({
-    code: `KH-${String(at + 9).padStart(3, '0')}`,
+    code: sportswearCode(at + 9),
     name,
     extra: {
       phone: `09085000${String(at + 9).padStart(2, '0')}`,
       address,
       mapUrl: SPORTSWEAR_MAP,
-      ...(typeof where === 'number'
+      ...(Array.isArray(where)
         ? {
+            usualPlace: demoId(700 + at + 9),
             addresses: [
               {
-                ...nhaXe(at + 9, SPORTSWEAR_DEPOTS[where - 1].address),
-                lat: SPORTSWEAR_DEPOTS[where - 1].lat,
-                lng: SPORTSWEAR_DEPOTS[where - 1].lng,
+                ...nhaXe(at + 9, `${SPORTSWEAR_DEPOTS[where[0] - 1].address} (gửi đi ${where[1]})`),
+                lat: SPORTSWEAR_DEPOTS[where[0] - 1].lat,
+                lng: SPORTSWEAR_DEPOTS[where[0] - 1].lng,
                 mapUrl: SPORTSWEAR_MAP,
               },
             ],
@@ -2438,20 +2548,20 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
       },
     },
     today: [
-      ready('KH-012', 'zalo', 2, { driverNote: 'Gọi trước 15 phút' }),
-      ready('KH-014', 'phone', 1, { driverNote: 'Giao cửa sau' }),
-      ready('KH-017', 'zalo', 3, { urgent: true }),
+      ready('KH-012', 'zalo', { driverNote: 'Gọi trước 15 phút' }),
+      ready('KH-014', 'phone', { driverNote: 'Giao cửa sau' }),
+      ready('KH-017', 'zalo', { urgent: true }),
       // goes to its nhà xe at Miền Tây: the one to move to the first place by hand
-      ready('KH-005', 'phone', 4),
-      ready('KH-041', 'counter', 1),
+      ready('KH-005', 'phone'),
+      ready('KH-041', 'counter'),
     ],
     next: [
-      ready('KH-010', 'zalo', 2),
-      ready('KH-013', 'phone', 1, { urgent: true }),
-      ready('KH-018', 'zalo', 2),
+      ready('KH-010', 'zalo'),
+      ready('KH-013', 'phone', { urgent: true }),
+      ready('KH-018', 'zalo'),
       // goes to its nhà xe at An Sương
-      ready('KH-007', 'counter', 5),
-      ready('KH-041', 'zalo', 1),
+      ready('KH-007', 'counter'),
+      ready('KH-041', 'zalo'),
     ],
     carried: {
       customer: 'KH-033',
@@ -2546,7 +2656,13 @@ const SPORTSWEAR: DemoKind = {
   settings: {
     colour: CREDO_COLOUR,
     prices: false,
-    failReasons: ['Khách vắng', 'Khách hẹn ngày khác', 'Khách không nhận', 'Sai địa chỉ'],
+    failReasons: [
+      'Khách vắng',
+      'Khách hẹn ngày khác',
+      'Khách không nhận',
+      'Sai địa chỉ',
+      ...SPORTSWEAR_DEPOT_REASONS,
+    ],
     cancelReasons: [
       'Khách đổi ý',
       'Đặt trùng đơn',
@@ -2638,9 +2754,13 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500005',
           address: '37 Trần Hưng Đạo, Ninh Kiều, Cần Thơ',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(701),
           addresses: [
             {
-              ...nhaXe(1, 'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              ...nhaXe(
+                1,
+                'Nhà xe An Phú, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân (gửi đi Cần Thơ)',
+              ),
               lat: 10.74008,
               lng: 106.61918,
               mapUrl: SPORTSWEAR_MAP,
@@ -2655,9 +2775,13 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500006',
           address: '142 Lê Lợi, Vũng Tàu',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(702),
           addresses: [
             {
-              ...nhaXe(2, 'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh'),
+              ...nhaXe(
+                2,
+                'Nhà xe Thành Đạt, Bến xe Miền Đông, 292 Đinh Bộ Lĩnh, Bình Thạnh (gửi đi Vũng Tàu)',
+              ),
               lat: 10.81494,
               lng: 106.7107,
               mapUrl: SPORTSWEAR_MAP,
@@ -2672,11 +2796,12 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500007',
           address: '65 Phan Chu Trinh, Đà Lạt, Lâm Đồng',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(703),
           addresses: [
             {
               ...nhaXe(
                 3,
-                'Nhà xe Kim Long, Bến xe An Sương, 16 Lê Quang Đạo (Quốc lộ 22), Bà Điểm, Hóc Môn',
+                'Nhà xe Kim Long, Bến xe An Sương, 16 Lê Quang Đạo (Quốc lộ 22), Bà Điểm, Hóc Môn (gửi đi Đà Lạt)',
               ),
               lat: 10.84365,
               lng: 106.61327,
@@ -2692,9 +2817,13 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500008',
           address: '210 Hùng Vương, Mỹ Tho, Tiền Giang',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(704),
           addresses: [
             {
-              ...nhaXe(4, 'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân'),
+              ...nhaXe(
+                4,
+                'Nhà xe Tiến Phát, Bến xe Miền Tây, 395 Kinh Dương Vương, Bình Tân (gửi đi Mỹ Tho)',
+              ),
               lat: 10.74008,
               lng: 106.61918,
               mapUrl: SPORTSWEAR_MAP,

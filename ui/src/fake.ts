@@ -198,6 +198,8 @@ import {
   goneProduct,
   unpricedProduct,
   pricesOn,
+  repacksOnCorrect,
+  repackTo,
   totalOf,
   PARTS_MAX,
   partOf,
@@ -1738,8 +1740,9 @@ export function createFakeApi({
     // The total is none, never a 0, where a line holds no price.
     const total = lines.total === undefined ? {} : { total: lines.total };
     if (isWalkIn(customer)) return { customer, lines: lines.lines, ...total };
-    // The customer's other addresses stay in their book: they do not travel in every order and delivery.
-    const { addresses: _book, ...extra } = structuredClone(customer.extra);
+    // The customer's other addresses stay in their book, the usual one's id with them: they do not travel in every order
+    // and delivery.
+    const { addresses: _book, usualPlace: _usual, ...extra } = structuredClone(customer.extra);
     return {
       customer: { ...structuredClone(customer), extra },
       lines: lines.lines,
@@ -4496,9 +4499,12 @@ export function createFakeApi({
             { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
             request.note,
           );
+          const to = repacksOnCorrect(config)
+            ? repackTo(flowOf(DEMO_CODE), found.record, lines)
+            : undefined;
           const { docs, moved, passed } = flowing(
             [
-              { kind: 'order', id, touch: next },
+              { kind: 'order', id, touch: next, to },
               ...(live
                 ? [
                     {

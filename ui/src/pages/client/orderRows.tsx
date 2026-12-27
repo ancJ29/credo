@@ -35,6 +35,7 @@ export function orderRows({
   moneyShown,
   words,
   today,
+  owed,
   phone,
   rowsShown,
   urgentFound,
@@ -56,6 +57,8 @@ export function orderRows({
   moneyShown: boolean;
   words: ReturnType<typeof useStatusWords>;
   today: string;
+  /** The company's setting `owedLate`. */
+  owed: boolean | undefined;
   phone: boolean;
   rowsShown: number;
   urgentFound: Order[];
@@ -87,7 +90,7 @@ export function orderRows({
       word={words.of('order', order)}
       stepColour={words.colourOf('order', order)}
       stepIcon={words.iconOf('order', order)}
-      late={orderIsLate(order, today)}
+      late={orderIsLate(order, today, owed)}
       urgent={orderIsUrgent(order)}
       held={heldDays(order, today)}
     />

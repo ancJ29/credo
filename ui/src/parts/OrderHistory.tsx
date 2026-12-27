@@ -61,6 +61,7 @@ const AFTER = {
   'delivery.deliver': 'delivered',
   'delivery.cancel': 'cancelled',
   'delivery.status': 'moved',
+  'order.correct': 'corrected',
 } as const;
 
 /** The icon of an act: the order's own, or its delivery's. */
@@ -121,10 +122,12 @@ function useLines(page: PageProps) {
       const word = known[act.action];
       if (word === undefined) return [];
       // The line of a rule that moved the order is for a status the company gave a word: a status that is only
-      // credo's own state says nothing the press's own line has not said. A key that is neither (a step since
+      // credo's own state says nothing the press's own line has not said (but a correction's, whose line does not
+      // say the order went back). A key that is neither (a step since
       // removed) is said in words. The line of a delivery the order's rule moved is always drawn.
       if (
         act.ruled?.kind === 'order' &&
+        act.action !== 'order.correct' &&
         words.named('order', act.ruled.status) === undefined &&
         isState(act.ruled.status)
       ) {

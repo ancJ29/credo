@@ -15,7 +15,7 @@ import { refreshRecords } from './seed-refresh';
 /**
  * The customers area of `pnpm seed`: first the own fields of customers the kind brings, added by key where
  * the company lacks them (`seedFields`), then the kind's customers (code, name and `extra` as the entry holds them: the
- * phone, the address with its point, the address book, the note and the own fields) to the company the run is signed in to, one at a time,
+ * phone, the address with its point, the address book and the usual one of it, the note and the own fields) to the company the run is signed in to, one at a time,
  * as a clerk adds one. A customer is held by its code alone, read in capitals as the app does; a
  * 409 on an add (the code is taken) counts as held too. A customer is sent with the own fields the company has
  * (the keys its customers' fields name) beside the phone, the address with its point, the address
@@ -39,6 +39,7 @@ export async function seedCustomers(ctx: SeedCtx): Promise<void> {
     'lat',
     'lng',
     'addresses',
+    'usualPlace',
     'note',
     ...keys,
   ]);

@@ -2,7 +2,9 @@ import {
   addDays,
   copyRoute,
   amountOf,
+  closeRequestFor,
   customerIdOf,
+  driverDay,
   DELIVER_DATE_REFUSED,
   ORDER_DATE_REFUSED,
   orderDayOf,
@@ -580,7 +582,11 @@ describe('a cancel says why, and whoever reads the order later knows', () => {
     expect(byOffice.cancelReason).toBe('Khách vắng');
     // the mark is its driver's report alone
     expect(byOffice.failed).toBeUndefined();
-    expect(dropped.record.dropped).toEqual({ number: first.record.number, reason: 'Khách vắng' });
+    expect(dropped.record.dropped).toEqual({
+      number: first.record.number,
+      reason: 'Khách vắng',
+      day: first.record.day,
+    });
     expect(again.record.dropped).toBeUndefined();
     expect(cancelled.statusCode).toBe(200);
     const last = await w.read(DAY, sent.record.id);
@@ -607,7 +613,48 @@ describe('a cancel says why, and whoever reads the order later knows', () => {
 
     expect([empty.statusCode, long.statusCode, bare.statusCode]).toEqual([400, 400, 200]);
     const after = await w.read(DAY, sent.record.id);
-    expect(after.record.dropped).toEqual({ number: request.record.number });
+    expect(after.record.dropped).toEqual({ number: request.record.number, day: DAY });
+  });
+
+  it('keeps the lost note’s day on the order: a moved one where the office cancels it, and at the driver’s report and the day’s close', async () => {
+    const w = await ordersTenant(cs);
+    const driver = await w.t.staff('DRV-S', { department: { 'deliveries.canDeliver': true } });
+    const lost = async (id: string) => (await w.read(DAY, id)).record.dropped?.day;
+    const given = async () => {
+      const sent = await w.confirmed(await w.made(), driver);
+      return { id: sent.record.id, note: await w.requestDoc(sent.record.request!.id) };
+    };
+
+    const moved = await given();
+    await w.office.call.send('POST', deliveryRoutes.day(moved.note.record.id), {
+      version: moved.note.v,
+      day: '2026-10-30',
+    });
+    const after = await w.requestDoc(moved.note.record.id);
+    await w.office.call.send('POST', deliveryRoutes.cancel(after.record.id), { version: after.v });
+    expect(await lost(moved.id)).toBe('2026-10-30');
+
+    const failed = await given();
+    const report = await driver.call.send('POST', deliveryRoutes.fail(failed.note.record.id), {
+      version: failed.note.v,
+      reason: 'Khách vắng',
+    });
+    expect(report.statusCode).toBe(200);
+    expect(await lost(failed.id)).toBe(DAY);
+
+    const closed = await given();
+    const close = await w.office.call.send(
+      'POST',
+      reconciliationRoutes.close(DAY, driver.employee.id),
+      closeRequestFor(
+        driverDay(
+          (await w.dueOn(DAY)).map(({ record }) => record),
+          driver.employee.id,
+        ),
+      ),
+    );
+    expect(close.statusCode).toBe(200);
+    expect(await lost(closed.id)).toBe(DAY);
   });
 });
 
@@ -1837,13 +1884,15 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
 
   it('leaves the customer’s book of addresses out of the order’s copy and of its delivery’s, and keeps the main address and the phone', async () => {
     const w = await ordersTenant(cs);
+    const place = newId();
     const { v } = await docIn(w.t.rootCall, 'customers', w.ids.anh);
     const saved = await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.anh), {
       name: 'Anh Hùng',
       extra: {
         phone: '0901 111 222',
         address: '12 Lê Lợi',
-        addresses: [{ address: '77 Nguyễn Huệ' }],
+        addresses: [{ id: place, address: '77 Nguyễn Huệ' }],
+        usualPlace: place,
       },
       version: v,
     });
@@ -1854,6 +1903,7 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       extra: { phone: '0901 111 222', address: '12 Lê Lợi' },
     });
     expect(draft.record.customer.extra).not.toHaveProperty('addresses');
+    expect(draft.record.customer.extra).not.toHaveProperty('usualPlace');
     const resaved = w.orderDoc(
       await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
         ...w.resaveBody(),
@@ -1861,9 +1911,10 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       }),
     );
     expect(resaved.record.customer.extra).not.toHaveProperty('addresses');
+    expect(resaved.record.customer.extra).not.toHaveProperty('usualPlace');
     const sent = await w.confirmed(resaved);
-    expect((await w.requestDoc(sent.record.request!.id)).record.customer.extra).not.toHaveProperty(
-      'addresses',
-    );
+    const { extra } = (await w.requestDoc(sent.record.request!.id)).record.customer;
+    expect(extra).not.toHaveProperty('addresses');
+    expect(extra).not.toHaveProperty('usualPlace');
   });
 });

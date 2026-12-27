@@ -202,6 +202,40 @@ describe('An order’s history is who acted on it and on each delivery it ever h
     expect(lines[0]?.ruled?.rule).toBe('on-its-way');
   });
 
+  it('repack: reads a change of goods that took the order back as the rule’s line over the correction’s, once', async () => {
+    const w = await setup();
+    await putPart(w.t.client, w.t.id, 'config', {
+      name: 'Shop',
+      colour: '#2f7d6d',
+      languages: ['vi'],
+      defaultLanguage: 'vi',
+      repackOnCorrect: true,
+    });
+    const draft = await w.made();
+    await w.confirmed(draft);
+    const pressed = await w.office.call.send('POST', orderRoutes.status(draft.record.id), {
+      version: (await w.read(DAY, draft.record.id)).v,
+      status: 'accepted',
+    });
+    expect(pressed.statusCode).toBe(200);
+    const current = await w.read(DAY, draft.record.id);
+    const corrected = await w.office.call.send('PUT', orderRoutes.correct(draft.record.id), {
+      version: current.v,
+      lines: [{ productId: w.ids.cement, quantity: 1 }],
+    });
+    expect(corrected.statusCode).toBe(200);
+
+    const { lines } = orderHistoryReplySchema.parse(
+      (await history(w.office.call, draft.record)).json(),
+    );
+
+    expect(lines.slice(0, 2).map((line) => [line.action, line.ruled?.status])).toEqual([
+      ['order.correct', 'confirmed'],
+      ['order.correct', undefined],
+    ]);
+    expect(lines.filter((line) => line.ruled?.rule === 'repack-on-correct')).toHaveLength(1);
+  });
+
   it('reads a delivery’s move as a line of the order, with the day it was moved to, and never the day before or any other value', async () => {
     const w = await setup();
     const draft = await w.made();

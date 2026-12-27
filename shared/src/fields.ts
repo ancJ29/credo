@@ -24,6 +24,7 @@ const RESERVED_KEYS = [
   'lat',
   'lng',
   'addresses',
+  'usualPlace',
   DELETED_KEY,
   'constructor',
   'prototype',

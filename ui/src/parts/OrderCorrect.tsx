@@ -4,6 +4,7 @@ import {
   NOTE_MAX,
   type OrderDoc,
   QUANTITY_MAX,
+  repackTo,
   type SavedOrder,
 } from '@credo/shared';
 import { Stack, Text, Textarea, Title } from '@mantine/core';
@@ -12,9 +13,11 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
+import { FormMessage } from '../components/molecules/FormMessage';
 import { AddLineBox } from './AddLineBox';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
+import { useStateWord, useStatusWords } from '../flow';
 import { TYPE } from '../design-system/tokens';
 import { againOver, boxesOf } from '../orderFollow';
 import { seesPrices } from '../sees';
@@ -76,6 +79,8 @@ export function OrderCorrect({
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
   const save = useSave<OrderDoc>(page);
+  const words = useStatusWords(page);
+  const stateWord = useStateWord();
   const linesId = useId();
   const [open, setOpen] = useState(false);
   // Each press of the menu's item opens the form, once.
@@ -193,6 +198,11 @@ export function OrderCorrect({
       JSON.stringify(
         drawn.record.lines.map(({ productId: id, quantity }) => ({ productId: id, quantity })),
       );
+  // where the save would take the order: read off the order as it stands now, not as the form opened on it
+  const repack =
+    page.repackOnCorrect && !locked && !bad && !badProduct && !badQuantity
+      ? repackTo(words.flow, doc.record, sent)
+      : undefined;
   const addRow = () => {
     const text = plainNumberOf(held, language);
     setRows(
@@ -356,6 +366,15 @@ export function OrderCorrect({
           value={note}
           onChange={(event) => setNote(event.currentTarget.value)}
         />
+        {repack && (
+          <FormMessage kind="warning">
+            {t('orders.correctReturns', {
+              status:
+                words.of('order', { ...doc.record, status: repack.status }) ??
+                stateWord(repack.status),
+            })}
+          </FormMessage>
+        )}
         <ActionRow>
           <ActionButton
             meaning="main"

@@ -63,6 +63,8 @@ export type Spec<D, V> = {
     stockKept: boolean;
     /** What a customer's address is pinned with; none draws no press. */
     pinOn: PinOn | undefined;
+    /** Whether a customer may have a usual delivery address (`keepsUsualPlaces`). */
+    usualPlaces: boolean;
     /** The save bar's undo: the edit ends, what was typed is dropped. */
     onUndo: () => void;
     onSave: (values: V) => void;
@@ -79,7 +81,7 @@ const ownChanged = (
     (key) => !built.includes(key) && JSON.stringify(was[key]) !== JSON.stringify(now?.[key]),
   );
 /** The keys of a customer's bag its address section draws. */
-const ADDRESS_KEYS = ['address', 'mapUrl', 'lat', 'lng', 'addresses'];
+const ADDRESS_KEYS = ['address', 'mapUrl', 'lat', 'lng', 'addresses', 'usualPlace'];
 
 type CustomerValues = { code: string; name: string; extra: Record<string, unknown> };
 type ProductValues = Omit<SaveProductRequest, 'version'>;
@@ -125,10 +127,12 @@ export const CUSTOMER: Spec<CustomerDoc, CustomerValues> = {
     onUndo,
     onSave,
     pinOn,
+    usualPlaces,
   }) => (
     <CustomerForm
       key={formKey}
       pinOn={pinOn}
+      usualPlaces={usualPlaces}
       doc={doc}
       fields={fields}
       editing={editing}

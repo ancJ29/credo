@@ -99,7 +99,7 @@ describe('seed --refresh', () => {
     expect(out.filter((line) => line.startsWith('changed '))).toEqual([
       'changed the department Nhân viên: rights',
       'changed kh-001 Old name: name, phone, address, lat, lng, mapUrl',
-      `changed ${fifth.code} ${fifth.name}: addresses`,
+      `changed ${fifth.code} ${fifth.name}: usualPlace, addresses`,
       `changed ${sixth.code} ${sixth.name}: addresses`,
       `changed ${jacket.code} ${jacket.name}: unit`,
       `changed ${second.code} Other name: name`,
@@ -114,6 +114,11 @@ describe('seed --refresh', () => {
       mine,
     ]);
     expect(state.customers[2].extra.addresses).toEqual(sixth.extra.addresses);
+    // the address the person typed keeps its id, and that id is the usual one
+    const [held] = state.customers[1].extra.addresses as { id: string }[];
+    expect(held.id).not.toBe(place.id);
+    expect(state.customers[1].extra.usualPlace).toBe(held.id);
+    expect(state.customers[2].extra.usualPlace).toBe(sixth.extra.usualPlace);
     expect(state.customers[3]).toEqual(own);
     expect(state.products[1]).not.toHaveProperty('price');
     expect(state.products[0]).toMatchObject({ unit: jacket.unit, price: 5 });
