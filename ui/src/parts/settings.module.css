@@ -212,6 +212,11 @@
   font-weight: var(--credo-weight-label);
 }
 
+/* A changed row's words stop before the mark, which stands beside the switch: the mark, its place from the end and a gap. */
+.changed[data-room='true'] label {
+  padding-inline-end: 5.5rem;
+}
+
 .changedMark[data-row='true'] {
   top: 50%;
   right: 3.5rem;
