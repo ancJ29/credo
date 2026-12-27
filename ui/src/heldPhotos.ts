@@ -22,15 +22,16 @@ const PREFIX = 'held';
 /** Whose photos: the company's code and the person. Another of either on the same phone reads none of them. */
 export type HeldScope = { company: string; person: string };
 
-const scopeKey = ({ company, person }: HeldScope) =>
-  `${PREFIX}|${encodeURIComponent(company)}|${encodeURIComponent(person)}|`;
+/** What a person's keys begin with under `prefix`: the company and the person, so that no other of either reads one. */
+export const scopeKey = (prefix: string, { company, person }: HeldScope) =>
+  `${prefix}|${encodeURIComponent(company)}|${encodeURIComponent(person)}|`;
 
 /** The writes of one store, one after another: each reads what the one before wrote. */
 const queues = new WeakMap<KeyValue, Promise<unknown>>();
 
-/** Runs after the writes before it. A device that refuses the storage is not an error: the photo and the
- * report go on as they would without it, and this answers `without`. */
-function queued<T>(kv: KeyValue, work: () => Promise<T>, without: T): Promise<T> {
+/** Runs after the writes before it, whoever's on the same store. A device that refuses the storage is not an
+ * error: what was to be kept goes on as it would without it, and this answers `without`. */
+export function queued<T>(kv: KeyValue, work: () => Promise<T>, without: T): Promise<T> {
   const next = (queues.get(kv) ?? Promise.resolve()).then(work).catch(() => without);
   queues.set(kv, next);
   return next;
@@ -70,7 +71,7 @@ async function keep(kv: KeyValue, key: string, photos: readonly Held[]) {
 
 /** One person's photos not sent yet, kept on the device by the delivery's id. */
 export function heldPhotos(kv: KeyValue, scope: HeldScope, now: () => number = Date.now) {
-  const prefix = scopeKey(scope);
+  const prefix = scopeKey(PREFIX, scope);
   const change = (delivery: string, next: (held: Held[]) => Held[]) =>
     queued(
       kv,
