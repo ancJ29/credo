@@ -40,14 +40,18 @@ export function PinWindow({
   onDone,
   onRemove,
   onClose,
+  done,
 }: {
   on: PinOn;
   address: string;
   /** The point already confirmed for this address, none where there is none. */
   pin: Point | undefined;
   onDone: (point: Point) => void;
-  onRemove: () => void;
+  /** None where a point cannot be taken off again. */
+  onRemove?: () => void;
   onClose: () => void;
+  /** The main press's words; none, "Xong". */
+  done?: string;
 }) {
   const { t, i18n } = useTranslation();
   // What the window opened with: the forms behind draw anew while it is open.
@@ -122,14 +126,14 @@ export function PinWindow({
             ? { main: { label: t('common.retry'), onClick: retry }, others: [cancel] }
             : {
                 main: {
-                  label: t('pin.done'),
+                  label: done ?? t('pin.done'),
                   disabled: !ready,
                   onClick: () => {
                     if (ready) onDone({ lat: round(seen.at.lat), lng: round(seen.at.lng) });
                   },
                 },
                 others: [
-                  ...(asked.pin ? [{ label: t('pin.remove'), onClick: onRemove }] : []),
+                  ...(asked.pin && onRemove ? [{ label: t('pin.remove'), onClick: onRemove }] : []),
                   cancel,
                 ],
               }

@@ -31,6 +31,7 @@ import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
 import { useDriverNote } from '../../parts/DeliveryDriverNote';
 import { useNoteFirst } from '../../parts/NoteFirst';
+import { useNotePin } from '../../parts/NotePin';
 import { NoteOwn } from '../../parts/NoteOwn';
 import { useListFields } from '../../listFields';
 import { useOwnWindow } from '../../parts/RecordOwn';
@@ -105,6 +106,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   const dayMove = useDayMove(page, doc, showTheirs);
   const driverNote = useDriverNote(page, doc, showTheirs);
   const first = useNoteFirst(page, doc, showTheirs);
+  const notePin = useNotePin(page, doc, showTheirs);
   // The note's own values are changed by the office, in a window of the page's, while the note is not cancelled.
   const ownFields = useListFields('deliveries', page).fields;
   const ownWindow = useOwnWindow(page, {
@@ -140,6 +142,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     dayMove.clear();
     driverNote.clear();
     first.clear();
+    notePin.clear();
     ownWindow.clear();
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
   }
@@ -176,6 +179,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         onClick: () => void navigator.clipboard?.writeText(one.number),
       },
       ...first.acts,
+      ...notePin.acts,
       ...stepBack.acts,
     ];
     const card = (filled: DeliveryRequest['customer']) => (
@@ -203,6 +207,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               ) : (
                 card(one.customer)
               )}
+              {notePin.under}
               <KeepPlace page={page} customer={one.customer} />
             </Stack>
           }
@@ -314,6 +319,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         {dayMove.says}
         {driverNote.says}
         {first.says}
+        {notePin.says}
         {ownWindow.says}
       </>
     );
@@ -382,6 +388,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           {layout(doc, request)}
           {mayMoveDay && dayMove.window}
           {driverNote.window}
+          {notePin.window}
           {ownWindow.window}
         </PageShell>
       )}
