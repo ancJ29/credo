@@ -41,6 +41,7 @@ import { lazyPage } from './lazyPage';
 import { type PageProps, refusal } from './page';
 import { makeQueryClient } from './queries';
 import { heldPhotos, sweepHeld } from './heldPhotos';
+import { sweepTyped, typedOrders } from './typedOrders';
 import { clearCopies, endCopies, type KeyValue, useCopiesAsk } from './copies';
 import { openCamera, readPlace, shrinkToProof } from './photo';
 import { lookUpPlace } from './placeWords';
@@ -306,11 +307,23 @@ function ClientAppBody({
     waitSeconds,
   } = useClientBoot({ api, device, address, copyStore, build, pageIsOld });
   const navigate = useNavigate();
-  // Once, as the app opens: the photos too old to be sent leave the device.
-  useState(() => heldStore && void sweepHeld(heldStore, Date.now()));
+  // Once, as the app opens: the photos too old to be sent and the typed orders too old leave the device.
+  useState(
+    () =>
+      heldStore &&
+      void Promise.all([sweepHeld(heldStore, Date.now()), sweepTyped(heldStore, Date.now())]),
+  );
   /** One person's photos not sent yet, in this company alone. */
   const heldBy = (who: UserView) =>
     heldStore && heldPhotos(heldStore, { company: String(code), person: keptBy(who) });
+  /** What one person typed on orders and has not saved, in this company alone. */
+  const typedBy = (who: UserView) =>
+    heldStore &&
+    typedOrders(
+      heldStore,
+      { company: String(code), person: keptBy(who) },
+      { alive: () => device.authId() !== null },
+    );
 
   if (!doc) {
     return (
@@ -422,6 +435,7 @@ function ClientAppBody({
     void api.signOut().catch(() => undefined);
     // A session that only ran out keeps them: its person signs in again and sends them.
     void heldBy(who)?.forget();
+    void typedBy(who)?.forget();
     signedOut(who);
   }
 
@@ -472,6 +486,7 @@ function ClientAppBody({
     place,
     placeWords,
     held: heldBy(who),
+    typed: typedBy(who),
     lists: device.listKeep(keptBy(who)),
     columnWidths: device.columnWidths,
     shownColumns: (table) => device.shownColumns(table, keptBy(who)),

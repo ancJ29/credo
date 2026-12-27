@@ -5,6 +5,7 @@ import { type Api, ApiError } from './api';
 import type { ColumnWidths, ShownColumns } from './device';
 import type { HeldPhotoStore } from './heldPhotos';
 import type { ListKeep } from './listKeep';
+import type { TypedOrderStore } from './typedOrders';
 import type { Camera, Picture, PlaceReader, PlaceWords, Stamp } from './photoTypes';
 
 /** What every page of the staff area is given. */
@@ -52,6 +53,8 @@ export type PageProps = {
   placeWords?: PlaceWords;
   /** This person's delivery photos not sent yet, kept on the device; none where the page is shown without a store (the photos then last as long as the page). */
   held?: HeldPhotoStore;
+  /** What this person typed on orders and has not saved, kept on the device; none where the page is shown without a store (it then lasts as long as the page). */
+  typed?: TypedOrderStore;
   /** What the lists remember of their narrowing for this person; none where the page is shown without a device. */
   lists?: ListKeep;
   /** A table's column widths on this device, by the table's name; none where the page is shown without a device. */

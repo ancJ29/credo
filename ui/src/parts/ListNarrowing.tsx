@@ -28,6 +28,8 @@ export type ListNarrowingWords = {
   searchClear: string;
   clear: string;
   noMatch: string;
+  /** The no-match line of a search alone, where the list says more than the words searched. */
+  noMatchSearch?: string;
 };
 
 /**
@@ -65,7 +67,9 @@ export function useListNarrowing<C extends Base>({
   // The words alone leave nothing: they are said, and the way out is "Bỏ tìm kiếm".
   const typedWords = criteria.q.trim();
   const searchOnly = typedWords !== '' && !filtered;
-  const searched = searchOnly ? t('staff.noMatchSearch', { q: typedWords }) : undefined;
+  const searched = searchOnly
+    ? (words.noMatchSearch ?? t('staff.noMatchSearch', { q: typedWords }))
+    : undefined;
   const searchBox = (
     <SearchBox
       label={words.search}
