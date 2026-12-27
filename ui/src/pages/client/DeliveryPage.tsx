@@ -238,6 +238,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   photos={photographed.data.photos}
                   onRetry={() => void photographed.check()}
                   cancelled={one.state === 'cancelled'}
+                  grid
                 />
               ),
             },
@@ -264,7 +265,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
             {
               value: 'proof',
               label: t('orders.proofTitle'),
-              panel: <ProofPhotos page={page} id={one.id} />,
+              panel: <ProofPhotos page={page} id={one.id} grid />,
             },
             ...read,
           ]

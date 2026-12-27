@@ -19,7 +19,10 @@ function ProofOne({
   cancelled,
   onRetry,
   onOpen,
+  whole = false,
 }: {
+  /** The photo opened in its window: as wide as the window, whole, never taller than most of the screen. */
+  whole?: boolean;
   /** Given for a photo of a grid: a press on the picture opens it whole. */
   onOpen?: (() => void) | undefined;
   photo: DeliveryPhotoItem;
@@ -54,10 +57,10 @@ function ProofOne({
       src={photo.url}
       alt={t(cancelled ? 'orders.proofAltAny' : 'orders.proofAlt')}
       radius="md"
-      maw={phone ? undefined : PROOF_WIDTH}
+      maw={phone || whole ? undefined : PROOF_WIDTH}
       // On a phone a proof is drawn whole at no more than half the screen's height, so what follows it is in reach.
-      mah={phone ? '50dvh' : undefined}
-      fit={phone ? 'contain' : undefined}
+      mah={whole ? '75dvh' : phone ? '50dvh' : undefined}
+      fit={phone || whole ? 'contain' : undefined}
       // A grid's pictures are squares of one size, each cut to its square until it is opened.
       {...(onOpen ? { h: GRID_SIDE, fit: 'cover' as const } : {})}
       onError={() => setMissing(true)}
@@ -79,7 +82,7 @@ function ProofOne({
   );
 }
 
-/** A request's photos already read, stacked in the order kept, with no frame of their own: the section that holds them draws it (from 768 each at most 420 wide). As a `grid` (two across on a phone, four from 768) each is a square that opens whole in a window. `onRetry` reads their addresses again. */
+/** A request's photos already read, stacked in the order kept, with no frame of their own: the section that holds them draws it (from 768 each at most 420 wide). As a `grid` (two across on a phone, four from 768) each of two or more is a square that opens whole in a window. `onRetry` reads their addresses again. */
 export function ProofList({
   photos,
   onRetry,
@@ -96,6 +99,8 @@ export function ProofList({
   const language = i18n.language as Language;
   const phone = usePhone();
   if (photos.length === 0) return null;
+  // one photo stays whole: a square would cut it for nothing
+  const gridded = grid && photos.length > 1;
   const drawn = photos.map((photo, at) => (
     <ProofOne
       key={`${at}-${photo.url}`}
@@ -104,10 +109,10 @@ export function ProofList({
       language={language}
       cancelled={cancelled}
       onRetry={onRetry}
-      onOpen={grid ? () => setOpened(photo) : undefined}
+      onOpen={gridded ? () => setOpened(photo) : undefined}
     />
   ));
-  if (!grid) return <Stack gap="md">{drawn}</Stack>;
+  if (!gridded) return <Stack gap="md">{drawn}</Stack>;
   return (
     <>
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
@@ -121,6 +126,7 @@ export function ProofList({
             language={language}
             cancelled={cancelled}
             onRetry={onRetry}
+            whole
           />
         </Dialog>
       )}
