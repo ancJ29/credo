@@ -1,0 +1,29 @@
+info:
+  name: Change the driver for a day
+  type: http
+  seq: 22
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/rounds/:day/driver"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: day
+      value: "{{day}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "driver": "{{driverId}}", "to": "{{employeeId}}", "notes": ["{{deliveryId}}"] }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  One driver's waiting notes of the day, those named, given to another driver. The answer names what moved.

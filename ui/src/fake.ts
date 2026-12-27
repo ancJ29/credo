@@ -272,6 +272,12 @@ import {
   waitAfter,
   type StaffUnit,
   DAY_CLOSED,
+  CHANGE_DRIVER_OFF,
+  changesDriver,
+  changeDayDriverRequestSchema,
+  type ChangeDayDriverRequest,
+  changeDriverRequestSchema,
+  type ChangeDriverRequest,
   type ChangeDayDriverReply,
   PHOTOS_FULL,
   isWrongDate,
@@ -2424,6 +2430,18 @@ export function createFakeApi({
     const saved = putIn(list, after);
     enter(action, id, record, after);
     return { kind: 'done', doc: { ...saved, order: null } };
+  };
+  /** A change of a note's driver: the company's setting, then whoever may give, as the BFF asks them. */
+  const mustChangeDriver = () => {
+    if (!changesDriver(config)) throw new ApiError(400, true, null, CHANGE_DRIVER_OFF);
+    mustPress({ press: 'send' });
+  };
+  /** The driver a note of `day` is changed to: one who may be named, whose day is open. */
+  const newDriver = (id: string, day: string) => {
+    const driver = driversNow().find((one) => one.id === id);
+    if (!driver) throw new ApiError(400);
+    if (closedFor(day, id)) throw new ApiError(400, true, null, DAY_CLOSED);
+    return driver;
   };
   /** The mark a correction leaves: the person signed in and the minute the act is entered at. */
   const correctedNow = () => ({
@@ -4962,13 +4980,48 @@ export function createFakeApi({
         () => metIn(dayAt(madeOn(id)!), id),
       ),
 
-    changeDriver: () =>
-      call<DeliveryResult>('changeDriver', () => {
-        throw new ApiError(400);
-      }),
-    changeDayDriver: () =>
+    changeDriver: (id, request: ChangeDriverRequest) =>
+      call<DeliveryResult>(
+        'changeDriver',
+        () => {
+          if (!changeDriverRequestSchema.safeParse(request).success) throw new ApiError(400);
+          mustChangeDriver();
+          const list = dayAt(madeOn(id)!);
+          const found = requestAt(id);
+          const { record } = found;
+          if (record.state !== 'waiting') return metIn(list, id);
+          // the driver it has already is answered as it stands, whatever the version
+          if (record.driver.id === request.driverId) {
+            return { kind: 'done', doc: { ...standing(list, id), order: null } };
+          }
+          const driver = newDriver(request.driverId, record.day);
+          if (found.v !== request.version) return metIn(list, id);
+          const after = { ...record, driver };
+          const saved = putIn(list, after);
+          enter('delivery.driver', id, record, after);
+          return { kind: 'done', doc: { ...saved, order: null } };
+        },
+        () => metIn(dayAt(madeOn(id)!), id),
+      ),
+    changeDayDriver: (day, request: ChangeDayDriverRequest) =>
       call<ChangeDayDriverReply>('changeDayDriver', () => {
-        throw new ApiError(400);
+        const asked = changeDayDriverRequestSchema.safeParse(request);
+        if (!asked.success || !daySchema.safeParse(day).success) throw new ApiError(400);
+        mustChangeDriver();
+        const driver = newDriver(request.to, day);
+        const moved: string[] = [];
+        for (const id of request.notes) {
+          const list = dayAt(madeOn(id)!);
+          const record = list.at(id)?.record;
+          if (record?.state !== 'waiting' || record.day !== day) continue;
+          if (record.driver.id === request.driver) {
+            const after = { ...record, driver };
+            putIn(list, after);
+            enter('delivery.driver', id, record, after);
+          } else if (record.driver.id !== driver.id) continue;
+          moved.push(id);
+        }
+        return { moved };
       }),
 
     saveDeliveryFields: (id, request: SaveDeliveryFieldsRequest) =>

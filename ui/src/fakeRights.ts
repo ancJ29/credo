@@ -113,6 +113,16 @@ export const CALL_RIGHTS: Partial<Record<keyof Api, CallGuard>> = {
   correctOrder: { routes: ['PUT /orders/:id/correct'], right: 'orders.canEdit' },
   returnOrder: { routes: ['POST /orders/:id/return'], right: 'orders.canEdit' },
   moveDelivery: { routes: ['POST /deliveries/:id/day'], right: 'orders.canEdit' },
+  changeDriver: {
+    routes: ['POST /deliveries/:id/driver'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
+  changeDayDriver: {
+    routes: ['POST /rounds/:day/driver'],
+    right: 'orders.canEdit',
+    sees: 'orders.canView',
+  },
   saveDeliveryFields: { routes: ['POST /deliveries/:id/fields'], right: 'orders.canEdit' },
   setDriverNote: { routes: ['POST /deliveries/:id/driver-note'], right: 'orders.canEdit' },
   setPoint: { routes: ['POST /deliveries/:id/point'], right: 'orders.canEdit' },

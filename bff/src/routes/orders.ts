@@ -11,7 +11,6 @@ import {
   type FlowConfig,
   type DeliveryRequest,
   type Driver,
-  driversOf,
   madeOn,
   customerIdOf,
   isWalkIn,
@@ -62,17 +61,15 @@ import { type Asked, mustBegin, mustPress } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { findRequest, notesOf } from '../records/deliveries';
 import { readDocumentSetup } from '../records/document-setup';
+import { driverOf } from '../records/drivers';
 import { readListSetup } from '../records/list-setup';
 import { readSettingOn } from '../records/config';
 import { readFlowAndPresses } from '../records/flow';
 import { flowAct, stampOf } from '../records/flow-act';
 import { CUSTOMER_LIST, PRODUCT_LIST } from '../records/lists';
-import { readOwnerId } from '../records/owner';
 import { findFiled, listOf, mustBeToday } from '../records/filed';
 import { ordersOf } from '../records/orders';
 import type { TenantStorage } from '../records/records';
-import { asOwner, readEmployee } from '../records/staff-list';
-import { readSetup } from '../records/staff-records';
 import {
   change,
   changeAll,
@@ -155,16 +152,6 @@ async function mustStillHold(storage: TenantStorage, order: Order) {
   if (gone) {
     throw new HttpError(400, 'Bad request', { details: goneProduct(gone.productId, gone.code) });
   }
-}
-
-/** The person of this id, where the office may name them as a driver (`driversOf`), or none. */
-async function driverOf(storage: TenantStorage, id: string): Promise<Driver | undefined> {
-  const [{ setup }, ownerId, person] = await Promise.all([
-    readSetup(storage),
-    readOwnerId(storage),
-    readEmployee(storage, id),
-  ]);
-  return person ? driversOf(setup, [asOwner(person, ownerId)])[0] : undefined;
 }
 
 /** An order with the request it names, as everyone is shown it. */

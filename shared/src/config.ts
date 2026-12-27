@@ -76,6 +76,9 @@ export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.r
 export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) =>
   config.speakToType === true;
 
+/** The mark of a change of driver refused in a company that has not turned it on. */
+export const CHANGE_DRIVER_OFF = 'change-driver-off';
+
 /** Whether a delivery not delivered may go to another driver: on only where the company ticked it. The one reader of `changeDriver`. */
 export const changesDriver = (config: Pick<TenantConfig, 'changeDriver'>) =>
   config.changeDriver === true;
