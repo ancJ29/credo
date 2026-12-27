@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { filedIdSchema, idSchema } from './ids';
-import { daySchema } from './orders';
+import { daySchema, type DeliveryRequest } from './orders';
 import { can, type PermissionLayer } from './permissions';
+import type { Point } from './point';
 import { nameSchema } from './records';
+import { arranged } from './round';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
 import { copyReplyOf, recordDocOf, storedListOf } from './wire';
@@ -82,3 +84,52 @@ export function mayArrange(
   if (can(user, 'deliveries.canView')) return true;
   return driver !== undefined && driver === self && can(user, 'deliveries.canDeliver');
 }
+
+/** The same notes in the same places. */
+const sameStops = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, at) => id === b[at]);
+
+/** What a write of one driver's day does to the order held: nothing where it stands already, `moved` where it is not
+ * the one the person was shown or agreed to lose, else the stops to write. */
+export type RoundWrite = null | 'moved' | Pick<RoundDay, 'stops' | 'hand'>;
+
+/** The press on one driver's day, `mine` being every note of that driver and day. A day with no waiting note that has a
+ * point is left as it stands. */
+export function pressedRound(
+  mine: readonly DeliveryRequest[],
+  shop: Point,
+  held: RoundDay | undefined,
+  over: readonly number[],
+): RoundWrite {
+  const stops = arranged(mine, shop, held?.stops);
+  if (!mine.some((note) => note.state === 'waiting' && stops.includes(note.id))) return null;
+  if (held?.hand && !over.includes(held.at)) return 'moved';
+  return held && !held.hand && sameStops(held.stops, stops) ? null : { stops };
+}
+
+/** One driver's day put in the order `asked` by hand, `mine` being every note of that driver and day: an id that no
+ * longer waits is dropped, the delivered of the order held stay in front, and it is a hand's only where the press would
+ * say otherwise. */
+export function handedRound(
+  mine: readonly DeliveryRequest[],
+  shop: Point,
+  held: RoundDay | undefined,
+  asked: readonly string[],
+  seen: number | null,
+): RoundWrite {
+  const is = (id: string, state: DeliveryRequest['state']) =>
+    mine.some((note) => note.id === id && note.state === state);
+  const stops = [
+    ...(held?.stops ?? []).filter((id) => is(id, 'delivered')),
+    ...asked.filter((id) => is(id, 'waiting')),
+  ];
+  if (held && sameStops(held.stops, stops)) return null;
+  if ((held?.at ?? null) !== seen) return 'moved';
+  return sameStops(stops, arranged(mine, shop, held?.stops)) ? { stops } : { stops, hand: true };
+}
+
+/** A driver's days with one written, those before `from` gone. */
+export const withRoundDay = (days: readonly RoundDay[], written: RoundDay, from: string) => [
+  ...days.filter((one) => one.day !== written.day && one.day >= from),
+  written,
+];

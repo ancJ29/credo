@@ -475,7 +475,8 @@ describe('The operator reads and changes a client’s settings only through its 
         '│   ├── /closed-days/:day (GET, HEAD)',
         '│   ├── /products (GET, HEAD)',
         '│   ├── /orders/:day (GET, HEAD)',
-        '│   └── /deliveries/:day (GET, HEAD)',
+        '│   ├── /deliveries/:day (GET, HEAD)',
+        '│   └── /rounds (GET, HEAD)',
         '├── /api/customer-setup (GET, HEAD, PUT)',
         '├── /api/customers (POST)',
         '│   ├── /import (POST)',
@@ -592,7 +593,9 @@ describe('The operator reads and changes a client’s settings only through its 
         '│       └── /history (GET, HEAD)',
         '│           └── /by (GET, HEAD)',
         '├── /api/reconciliations/:day/:driverId/close (POST)',
-        '└── /api/request (POST)',
+        '├── /api/request (POST)',
+        '├── /api/rounds/:day/arrange (POST)',
+        '└── /api/rounds/:day/order (POST)',
       ].join('\n')}\n`,
     );
   });

@@ -68,6 +68,7 @@ import { registerOwnPasskeyRoutes } from './routes/own-passkeys';
 import { registerPersonHistory } from './routes/person-history';
 import { registerPictureRoutes } from './routes/pictures';
 import { registerReconciliationRoutes } from './routes/reconciliations';
+import { registerRoundRoutes } from './routes/rounds';
 import { registerStockRoutes } from './routes/stock';
 import { type Handed, type SignedIn, userViewOf, type Who } from './routes/request';
 import { registerRootPasswordRoutes } from './routes/root-password';
@@ -512,6 +513,7 @@ export function buildApp({
   registerDeliveryPhotoRoutes(app, { now, dateNow: today, photoStore, envName });
   registerReconciliationRoutes(app, { now, dateNow: today });
   registerStockRoutes(app, { now, dateNow: today });
+  registerRoundRoutes(app, { now, dateNow: today });
   registerTunnelRoutes(app, tunnel);
 
   return app;

@@ -3,15 +3,18 @@ import { OWN_ACTIONS } from './activity';
 import { DEMO_DELIVERIES } from './demo';
 import { newFiledId } from './ids';
 import { KINDS } from './kinds';
-import { deliveryRequestSchema } from './orders';
+import { type DeliveryRequest, deliveryRequestSchema } from './orders';
 import { PERMISSIONS, type PermissionLayer } from './permissions';
 import {
   arrangeRoundRequestSchema,
+  handedRound,
   mayArrange,
   orderRoundRequestSchema,
+  pressedRound,
   ROUND_KIND,
   roundsCopySchema,
   storedRoundsSchema,
+  withRoundDay,
 } from './rounds';
 import { baseSetup } from './staff';
 import { LIST_COPIES, roundRoutes } from './wire';
@@ -41,6 +44,52 @@ describe('a driver’s stored orders', () => {
     expect(OWN_ACTIONS).toEqual(
       expect.arrayContaining(['delivery.arrange', 'delivery.order', 'delivery.first']),
     );
+  });
+});
+
+describe('a write of one driver’s day', () => {
+  const note = (id: string, far: number, state = 'waiting') =>
+    ({
+      id,
+      number: id,
+      state,
+      order: {},
+      customer: { extra: { lat: 0, lng: far } },
+      deliveredAt: 1,
+    }) as unknown as DeliveryRequest;
+  const shop = { lat: 0, lng: 0 };
+  const mine = [note('a', 2), note('b', 1)];
+  const held = (stops: string[], hand?: true) => ({ ...DAY, stops, ...(hand ? { hand } : {}) });
+
+  it('by the press: writes the path, nothing where it stands, and asks before a hand’s order goes', () => {
+    expect(pressedRound(mine, shop, undefined, [])).toEqual({ stops: ['b', 'a'] });
+    expect(pressedRound(mine, shop, held(['b', 'a']), [])).toBeNull();
+    expect(pressedRound(mine, shop, held(['a', 'b'], true), [])).toBe('moved');
+    expect(pressedRound(mine, shop, held(['b', 'a'], true), [DAY.at])).toEqual({
+      stops: ['b', 'a'],
+    });
+    expect(pressedRound([note('c', 1, 'cancelled')], shop, undefined, [])).toBeNull();
+  });
+
+  it('by hand: keeps the delivered in front, drops what no longer waits, and calls it a hand’s where it differs', () => {
+    const day = [...mine, note('d', 3, 'delivered'), note('c', 1, 'cancelled')];
+    expect(handedRound(day, shop, held(['d', 'a']), ['c', 'a', 'b'], DAY.at)).toEqual({
+      stops: ['d', 'a', 'b'],
+    });
+    expect(handedRound(mine, shop, undefined, ['a', 'b'], null)).toEqual({
+      stops: ['a', 'b'],
+      hand: true,
+    });
+    expect(handedRound(mine, shop, held(['a', 'b']), ['a', 'b'], 1)).toBeNull();
+    expect(handedRound(mine, shop, held(['a', 'b']), ['b', 'a'], 1)).toBe('moved');
+  });
+
+  it('keeps the driver’s other days from the day given on', () => {
+    const days = ['2026-12-25', '2026-12-27', '2026-12-29'].map((day) => ({ ...DAY, day }));
+    expect(withRoundDay(days, DAY, '2026-12-26').map((one) => one.day)).toEqual([
+      '2026-12-29',
+      '2026-12-27',
+    ]);
   });
 });
 

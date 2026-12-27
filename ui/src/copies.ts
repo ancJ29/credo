@@ -150,7 +150,6 @@ export const COPIES = {
     call: (api: Api, version: string): Promise<Reply> => api.roundsCopy(version),
     schema: storedRoundsSchema,
     list: 'records',
-    recordOf: (doc: RoundDoc) => doc.record,
     /** By the driver's id: a stable order, which no page draws. */
     order: ({ record: a }: RoundDoc, { record: b }: RoundDoc) => a.id.localeCompare(b.id),
   },

@@ -1128,15 +1128,21 @@ describe('the API client', () => {
 
     it('reads the copy of the stock in the same call as the lists, whole or as no change', async () => {
       const stock = { version: next, data: { records: [] } };
-      const { calls, api } = fake(answer({ stock, customers }));
+      const rounds = { version: next, data: { records: [] } };
+      const { calls, api } = fake(answer({ stock, rounds, customers }));
 
-      const read = await Promise.all([api.stockCopy(''), api.customersCopy(version)]);
+      const read = await Promise.all([
+        api.stockCopy(''),
+        api.roundsCopy(''),
+        api.customersCopy(version),
+      ]);
 
       expect(read).toEqual([
         { changed: true, ...stock },
+        { changed: true, ...rounds },
         { changed: true, ...customers },
       ]);
-      expect(sent(calls)).toEqual([{ held: { stock: null, customers: version } }]);
+      expect(sent(calls)).toEqual([{ held: { stock: null, rounds: null, customers: version } }]);
     });
 
     it('asks again at once for those an answer had no room for, and each is given as its answer comes', async () => {
