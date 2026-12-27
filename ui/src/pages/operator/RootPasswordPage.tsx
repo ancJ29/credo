@@ -115,7 +115,7 @@ function RootPasswordForm({
                 autoCapitalize="none"
                 autoComplete="off"
                 required
-                error={typedWrong === 'code' && t(PROBLEM.code)}
+                error={typedWrong === 'code' ? t(PROBLEM.code) : undefined}
                 value={typed.code}
                 onChange={(event) => setTyped({ ...typed, code: event.currentTarget.value })}
               />
@@ -124,7 +124,7 @@ function RootPasswordForm({
                 required
                 description={t('person.passwordHint')}
                 autoComplete="new-password"
-                error={typedWrong === 'invalid' && t(PROBLEM.invalid)}
+                error={typedWrong === 'invalid' ? t(PROBLEM.invalid) : undefined}
                 value={typed.first}
                 onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
               />
@@ -132,7 +132,7 @@ function RootPasswordForm({
                 label={t('person.passwordAgain')}
                 required
                 autoComplete="new-password"
-                error={typedWrong === 'mismatch' && t(PROBLEM.mismatch)}
+                error={typedWrong === 'mismatch' ? t(PROBLEM.mismatch) : undefined}
                 value={typed.again}
                 onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
               />
