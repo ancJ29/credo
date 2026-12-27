@@ -48,6 +48,14 @@ const ASKS = {
   opening: 'speak.ask.opening',
 } as const satisfies Record<Why, string>;
 
+/** The reasons another try cannot help with: the keyboard's press leads at the first such failure. */
+const NO_RETRY: readonly Why[] = [
+  'not-allowed',
+  'service-not-allowed',
+  'audio-capture',
+  'language-not-supported',
+];
+
 /** The part of the screen in sight, which an iPhone's keyboard shrinks without resizing the page; none where the browser does not say. */
 function useInSight(view: Window) {
   const [box, setBox] = useState<{ height: number; top: number } | null>(null);
@@ -156,7 +164,7 @@ function SpokenWindow({
   };
 
   const ask = trying ? trying.ask : (failed?.why ?? null);
-  const keyboardFirst = (failed?.fails ?? 0) > 1;
+  const keyboardFirst = !!failed && (failed.fails > 1 || NO_RETRY.includes(failed.why));
   const board = t(apple ? 'speak.boardIphone' : 'speak.board');
   const status = () => {
     // the question takes the line's place

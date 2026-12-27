@@ -10,7 +10,7 @@ import type { PinOn } from '../pin';
 import classes from './PinWindow.module.css';
 
 /** How close the map stands: at an address found or pinned, at the shop's own place, over the whole country. */
-const ZOOM = { door: 17, street: 15, country: 5 };
+const ZOOM = { door: 16, street: 15, country: 5 };
 /** The middle of Vietnam, where the map opens with nothing to go by. */
 const COUNTRY: Point = { lat: 16, lng: 106 };
 /** A point as it is kept: about ten centimetres. */
@@ -42,6 +42,7 @@ export function PinWindow({
   onRemove,
   onClose,
   done,
+  noMap,
 }: {
   on: PinOn;
   address: string;
@@ -53,6 +54,8 @@ export function PinWindow({
   onClose: () => void;
   /** The main press's words; none, "Xong". */
   done?: string;
+  /** What a map that cannot be drawn says; none, that the address can still be saved. */
+  noMap?: string | undefined;
 }) {
   const { t, i18n } = useTranslation();
   // What the window opened with: the forms behind draw anew while it is open.
@@ -141,7 +144,7 @@ export function PinWindow({
         }
       >
         {failed ? (
-          <FormMessage kind="warning">{t('pin.noMap')}</FormMessage>
+          <FormMessage kind="warning">{noMap ?? t('pin.noMap')}</FormMessage>
         ) : (
           <Stack gap="xs">
             {seen && <Text size="sm">{t(seen.found ? 'pin.found' : 'pin.notFound')}</Text>}

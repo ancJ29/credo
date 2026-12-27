@@ -20,6 +20,7 @@ export function PinPlace({
   pin,
   onPin,
   onWindow,
+  noMap,
 }: {
   on: PinOn | undefined;
   address: string;
@@ -28,6 +29,8 @@ export function PinPlace({
   /** Told as the map's window opens and closes: a window this stands in is held meanwhile, so that Escape shuts the
    * map alone. */
   onWindow?: ((open: boolean) => void) | undefined;
+  /** The window's words for a map that cannot be drawn, where not its own. */
+  noMap?: string | undefined;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -71,6 +74,7 @@ export function PinPlace({
         <PinWindow
           on={on}
           address={text}
+          noMap={noMap}
           pin={point}
           onDone={keep}
           onRemove={() => keep(undefined)}

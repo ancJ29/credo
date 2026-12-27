@@ -97,6 +97,7 @@ export function useNotePin(
         address={address}
         pin={held}
         done={t('parts.save')}
+        noMap={t('pin.noMapRetry')}
         onDone={(to) => void save(doc, to)}
         onClose={() => setOpen(false)}
       />

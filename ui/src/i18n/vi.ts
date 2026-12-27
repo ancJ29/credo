@@ -767,7 +767,7 @@ export const vi: Dictionary = {
   },
   speak: {
     board: 'Bấm micro trên bàn phím để nói, hoặc gõ.',
-    boardIphone: 'Bấm micro ở góc dưới bàn phím để nói, hoặc gõ.',
+    boardIphone: 'Bấm micro dưới bàn phím để nói, hoặc gõ.',
     noMic: 'Không thấy micro? Bật nhập bằng giọng nói trong cài đặt bàn phím. Hoặc gõ vào ô.',
     noMicIphone:
       'Không thấy micro? Mở Cài đặt › Cài đặt chung › Bàn phím, bật Đọc chính tả. Hoặc gõ vào ô.',
@@ -807,6 +807,7 @@ export const vi: Dictionary = {
     found: 'Kéo bản đồ để ghim đúng cửa.',
     notFound: 'Không tìm thấy địa chỉ này. Kéo bản đồ đến đúng nơi.',
     noMap: 'Không mở được bản đồ. Địa chỉ vẫn lưu được.',
+    noMapRetry: 'Không mở được bản đồ. Hãy thử lại.',
     remove: 'Bỏ ghim',
     done: 'Xong',
     failed: 'Chưa lưu được vị trí. Hãy thử lại.',
