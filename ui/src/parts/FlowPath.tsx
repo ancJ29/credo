@@ -159,11 +159,12 @@ export function FlowPath({
           {kind === 'request' && key === 'waiting' && order === undefined && (
             <Text {...TYPE.caption}>{t('flow.line.keeps')}</Text>
           )}
+          {/* a gap below parts the cancel's note from who presses */}
           {key === 'cancelled' && <Text {...TYPE.caption}>{t('flow.line.cancelled')}</Text>}
           {kind === 'order' ? (
             lineUnder('order', key, false)
           ) : (
-            <Stack gap="xs">
+            <Stack gap="xs" mt={key === 'cancelled' ? 'xs' : 0}>
               {lineUnder('request', key, two)}
               {order !== undefined && lineUnder('order', order, two)}
             </Stack>
