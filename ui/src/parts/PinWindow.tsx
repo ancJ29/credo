@@ -1,10 +1,11 @@
 import type { Language, Point } from '@credo/shared';
-import { Loader, Portal, Stack, Text } from '@mantine/core';
+import { Portal, Stack, Text } from '@mantine/core';
 import { IconMapPinFilled } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { Dialog } from '../components/organisms/Dialog';
+import { PageState } from '../components/organisms/PageState';
 import type { PinOn } from '../pin';
 import classes from './PinWindow.module.css';
 
@@ -151,7 +152,9 @@ export function PinWindow({
                   <IconMapPinFilled />
                 </span>
               ) : (
-                <Loader className={classes.wait} aria-label={t('common.loading')} />
+                <div className={classes.wait}>
+                  <PageState state="loading" />
+                </div>
               )}
             </div>
           </Stack>

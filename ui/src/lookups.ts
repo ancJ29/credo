@@ -62,7 +62,7 @@ export function lookupsWith({ fetcher, now, wait }: LookupParts): Ask {
 }
 
 /** The browser's own parts. */
-export const BROWSER_LOOKUP: LookupParts = {
+const BROWSER_LOOKUP: LookupParts = {
   fetcher: (url, init) => fetch(url, init),
   now: () => Date.now(),
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

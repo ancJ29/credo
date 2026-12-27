@@ -46,8 +46,9 @@ export default defineConfig(({ mode }) => ({
     // The libraries are chunks of their own, so a release that changes only credo's code leaves their
     // file names and a browser keeps them (Rolldown's `codeSplitting`, Vite 8's option). The
     // operator's console, Cài đặt, the imports and the gallery are split off by `lazy` at their
-    // routes, so no chunk passes this limit.
-    chunkSizeWarningLimit: 1000,
+    // routes, and the map's library (`mapDraw`, the largest, about 1,085 kB) is fetched only as a map
+    // is opened, so no chunk passes this limit.
+    chunkSizeWarningLimit: 1100,
     rolldownOptions: {
       output: {
         codeSplitting: {

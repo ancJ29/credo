@@ -12,12 +12,12 @@ import { type Ask, askNominatim } from './lookups';
 import type { Maps } from './page';
 
 /** Where the lookup goes. */
-export const NOMINATIM_SEARCH = 'https://nominatim.openstreetmap.org/search';
+const NOMINATIM_SEARCH = 'https://nominatim.openstreetmap.org/search';
 /** How far around the shop an answer is preferred, in degrees each way; a preference, never a bound. */
 const AROUND = 0.5;
 
 /** The point of the first answer, none where there is none (the lookup gives its degrees as text). */
-export function foundIn(answer: unknown): Point | null {
+function foundIn(answer: unknown): Point | null {
   const first = Object(Array.isArray(answer) ? answer[0] : undefined) as Record<string, unknown>;
   const degrees = (text: unknown) =>
     typeof text === 'string' && text.trim() !== '' ? Number(text) : undefined;
@@ -25,7 +25,7 @@ export function foundIn(answer: unknown): Point | null {
 }
 
 /** The lookup over a queue and a cache. */
-export const findPlaceBy =
+const findPlaceBy =
   (ask: Ask): Maps['find'] =>
   (address, near, language) => {
     const words = address.trim().replace(/\s+/g, ' ');
