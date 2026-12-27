@@ -96,10 +96,9 @@ export function AddOperatorPage({
   ) : (
     <PageShell title={t('team.newTitle')} back={list} status="ready">
       <Stack gap="lg" maw={WIDTHS.column}>
-        {problem !== null && (
-          <FormMessage kind={problem === 'taken' ? 'warning' : 'error'}>
-            {t(PROBLEM[problem])}
-          </FormMessage>
+        {/* a refusal of the name is said under its box; this is for the touch and the save */}
+        {(problem === 'notGiven' || problem === 'failed') && (
+          <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>
         )}
         <form onSubmit={submit} noValidate>
           <Panel>
@@ -108,7 +107,7 @@ export function AddOperatorPage({
                 label={t('team.nameLabel')}
                 autoComplete="off"
                 required
-                error={problem === 'invalid' || problem === 'taken'}
+                error={nameWrong !== null && t(PROBLEM[nameWrong])}
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
               />
