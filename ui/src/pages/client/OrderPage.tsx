@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { buyerOf, type CopyStart, Editor } from '../../parts/OrderForm';
+import { linesOf } from '../../parts/orderFormState';
 import { putDoc, putOrder } from '../../copies';
 import { ApiError } from '../../api';
 import { PricesAsk } from '../../parts/PricesAsk';
@@ -71,11 +72,11 @@ function NewVisit({
 type Typed = ReturnType<typeof useTypedNew>;
 
 /** What a copy starts from: the original's customer (or walk-in buyer) and lines alone, never its note, extra fields, number, dates, state or what came after. */
-const startOf = ({ record }: OrderDoc): CopyStart => ({
-  customerId: customerIdOf(record.customer) ?? '',
-  ...(isWalkIn(record.customer) ? { walkIn: buyerOf(record.customer) } : {}),
-  lines: record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
-  from: { id: record.id, number: record.number },
+const startOf = (doc: OrderDoc): CopyStart => ({
+  customerId: customerIdOf(doc.record.customer) ?? '',
+  ...(isWalkIn(doc.record.customer) ? { walkIn: buyerOf(doc.record.customer) } : {}),
+  lines: linesOf(doc),
+  from: { id: doc.record.id, number: doc.record.number },
 });
 
 /** The original is read first, then the form starts from it; an order that is not there is said so. */

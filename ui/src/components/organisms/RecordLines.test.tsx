@@ -341,3 +341,32 @@ describe('RecordLines with picks', () => {
     expect(within(cells[cells.length - 1]).getAllByRole('button')).toHaveLength(2);
   });
 });
+
+describe('RecordLines with a press beside the picks', () => {
+  const beside = (disabled: boolean) => [
+    {
+      ...lines[0],
+      picks: ['Nothing picked'],
+      open: {
+        words: 'Pick',
+        label: 'Pick the sizes',
+        onPress: () => {},
+        beside: true,
+        disabled,
+      },
+    },
+  ];
+
+  it.each(['phone', 'wide'] as const)(
+    'at %s: stands beside the last pick text, not at the row’s end, disabled where said',
+    (width) => {
+      atWidth(width);
+      draw(<RecordLines headings={headings} lines={beside(true)} total={total} />);
+      const press = screen.getByRole('button', { name: 'Pick the sizes' });
+      expect(press.hasAttribute('disabled')).toBe(true);
+      expect(press.closest('span')!.parentElement!.textContent).toBe('Nothing pickedPick');
+      // no act column for it
+      if (width === 'wide') expect(screen.getAllByRole('columnheader')).toHaveLength(5);
+    },
+  );
+});

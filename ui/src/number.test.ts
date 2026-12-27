@@ -8,6 +8,7 @@ import {
   plainNumberOf,
   priceOf,
   quantityOf,
+  steppedCell,
   steppedQuantity,
   useMoney,
 } from './number';
@@ -152,6 +153,25 @@ describe('a quantity one press away', () => {
     expect(step('0,5', 1)).toBe(1.5);
     expect(step('100000', 1)).toBeNull();
     expect(step('99999', 1)).toBe(100_000);
+    expect(step('abc', 1)).toBeNull();
+    expect(step('abc', -1)).toBeNull();
+  });
+});
+
+describe('a box of the grid one press away', () => {
+  const step = (text: string, by: 1 | -1) => steppedCell(quantityOf(text, 'vi'), by);
+
+  it('counts an empty box as 0, and empties one by one less from 1 or under', () => {
+    expect(step('', 1)).toBe(1);
+    expect(step('2,5', 1)).toBe(3.5);
+    expect(step('2,5', -1)).toBe(1.5);
+    expect(step('1', -1)).toBe('');
+    expect(step('0,5', -1)).toBe('');
+  });
+
+  it('gives none for one less of nothing, above the most, and over a wrong text', () => {
+    expect(step('', -1)).toBeNull();
+    expect(step('100000', 1)).toBeNull();
     expect(step('abc', 1)).toBeNull();
     expect(step('abc', -1)).toBeNull();
   });

@@ -1,5 +1,5 @@
 import type { KeyValue } from './copies';
-import { pointOf } from '@credo/shared';
+import { pickCellsSchema, pointOf } from '@credo/shared';
 import { type HeldScope, queued, scopeKey } from './heldPhotos';
 import type { OwnTexts } from './ownTexts';
 import type { FormBoxes } from './parts/orderFormState';
@@ -24,7 +24,9 @@ export type TypedForm = {
   /** The add row: a product chosen or a text and a quantity typed, not a line yet. */
   addRow: { productId: string; productText: string; quantityText: string };
   urgent: boolean;
-  /** The language the quantity and the own numbers were typed in. */
+  /** The grid open on a product's line: its boxes as typed. None while it is closed. */
+  grid?: OpenGrid;
+  /** The language the quantity, the grid's figures and the own numbers were typed in. */
   language: string;
   /** The last change. */
   at: number;
@@ -35,6 +37,9 @@ export type TypedForm = {
   /** An edit of a saved order: the version and the boxes it was drawn from. */
   from?: { v: string; boxes: TypedBoxes };
 };
+
+/** A grid left open: the product and each box's text, by the box's combination. */
+export type OpenGrid = { productId: string; texts: Record<string, string> };
 
 /** What a form hands over to be kept: the store stamps the time. */
 export type TypedDraft = Omit<TypedForm, 'at'>;
@@ -84,15 +89,25 @@ const isBoxes = (one: unknown) =>
     (line) =>
       isObject(line) &&
       typeof line['productId'] === 'string' &&
-      typeof line['quantity'] === 'number',
+      typeof line['quantity'] === 'number' &&
+      (line['cells'] === undefined || pickCellsSchema.safeParse(line['cells']).success),
   );
+
+/** A grid as kept: none, or a whole one. */
+const isGrid = (one: unknown) =>
+  one === undefined ||
+  (isObject(one) &&
+    typeof one['productId'] === 'string' &&
+    isObject(one['texts']) &&
+    Object.values(one['texts']).every((text) => typeof text === 'string'));
 
 /** Whether a value read back is a typed form of this shape, not older than `TYPED_MS`. */
 const isTyped = (one: unknown, now: number): one is TypedForm => {
   if (!isObject(one) || typeof one['at'] !== 'number' || one['at'] <= now - TYPED_MS) return false;
-  const { boxes, addRow, urgent, language, copy, orderId, from } = one;
+  const { boxes, addRow, urgent, language, copy, orderId, from, grid } = one;
   return (
     isBoxes(boxes) &&
+    isGrid(grid) &&
     areStrings(addRow, ['productId', 'productText', 'quantityText']) &&
     typeof urgent === 'boolean' &&
     typeof language === 'string' &&

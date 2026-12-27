@@ -93,3 +93,13 @@ export function steppedQuantity(typed: TypedQuantity, by: 1 | -1): number | null
   const next = thousandths / 1000;
   return (by < 0 && next < 1) || next > QUANTITY_MAX ? null : next;
 }
+
+/** A box of the grid one press away: as `steppedQuantity`, but an empty box counts as 0, so that one more gives 1, and
+ * one less from 1 or under empties it (`''`). None where nothing can be done. */
+export function steppedCell(typed: TypedQuantity, by: 1 | -1): number | '' | null {
+  if (typed.kind === 'bad' || (typed.kind === 'none' && by < 0)) return null;
+  const thousandths = Math.round((typed.kind === 'none' ? 0 : typed.value) * 1000) + by * 1000;
+  const next = thousandths / 1000;
+  if (next > QUANTITY_MAX) return null;
+  return next <= 0 ? '' : next;
+}

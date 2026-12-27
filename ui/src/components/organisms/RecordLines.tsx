@@ -35,7 +35,7 @@ export function RecordLines({
   more?: ReactNode;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
-  const acting = lines.some((line) => line.act || line.open);
+  const acting = lines.some((line) => line.act || atEnd(line.open));
   if (!phone && !rows) {
     const table = (
       <DataTable
@@ -68,11 +68,9 @@ export function RecordLines({
                   {note}
                 </Text>
               )}
-              {line.picks?.map((text) => (
-                <Text key={text} inherit>
-                  {text}
-                </Text>
-              ))}
+              {line.picks && (
+                <Picks inherit texts={line.picks} act={open?.beside ? open : undefined} />
+              )}
             </>
           ) : (
             named
@@ -106,9 +104,9 @@ export function RecordLines({
               ...(prices ? [amount] : []),
               ...(acting
                 ? [
-                    open ? (
+                    atEnd(open) ? (
                       <Group gap="xs" wrap="nowrap" justify="flex-end">
-                        <Act act={open} />
+                        <Act act={atEnd(open)!} />
                         {act && <Act act={act} />}
                       </Group>
                     ) : (
@@ -160,13 +158,11 @@ export function RecordLines({
                 {note}
               </Text>
             )}
-            {picks?.map((text) => (
-              <Text key={text}>{text}</Text>
-            ))}
+            {picks && <Picks texts={picks} act={open?.beside ? open : undefined} />}
           </div>
           <div className={classes.end}>
             {prices && <Text className={classes.sum}>{sum}</Text>}
-            {open && <Act act={open} />}
+            {atEnd(open) && <Act act={atEnd(open)!} />}
             {act && <Act act={act} />}
           </div>
         </li>
@@ -188,7 +184,7 @@ export function RecordLines({
 function Act({ act }: { act: LineAct }) {
   return (
     <span className={classes.act}>
-      <ActionButton meaning="quiet" label={act.label} onClick={act.onPress}>
+      <ActionButton meaning="quiet" label={act.label} disabled={act.disabled} onClick={act.onPress}>
         {act.words}
       </ActionButton>
     </span>
@@ -196,7 +192,36 @@ function Act({ act }: { act: LineAct }) {
 }
 
 /** A line’s act: the words it shows, the name it is pressed by and what a press does. */
-export type LineAct = { words: string; label: string; onPress: () => void };
+export type LineAct = {
+  words: string;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Stands beside the line's last pick text (“Chưa chọn …”), at every width, not at the row's end. */
+  beside?: boolean;
+};
+
+/** A line's picks as texts, one a line, with the act that stands beside the last of them. */
+function Picks({ texts, act, inherit }: { texts: string[]; act?: LineAct; inherit?: boolean }) {
+  return texts.map((text, at) => {
+    const said = (
+      <Text key={text} inherit={inherit}>
+        {text}
+      </Text>
+    );
+    return act && at === texts.length - 1 ? (
+      <Group key={text} gap="sm" wrap="wrap">
+        {said}
+        <Act act={act} />
+      </Group>
+    ) : (
+      said
+    );
+  });
+}
+
+/** The line's act at the row's end: none where it stands beside the picks. */
+const atEnd = (open: LineAct | undefined) => (open?.beside ? undefined : open);
 
 /** The table’s five headings. */
 export type Headings = {
