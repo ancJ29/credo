@@ -1,5 +1,5 @@
 import type { FlowColour, FlowIcon } from '@credo/shared';
-import { Stack, Title } from '@mantine/core';
+import { Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { BackLink } from '../components/atoms/BackLink';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
@@ -38,7 +38,6 @@ export function OrderHead({
   statusIcon,
   facts,
   menu,
-  lone,
   back,
   stopEdit,
   tags,
@@ -55,8 +54,6 @@ export function OrderHead({
   facts: string;
   /** The "⋯" menu. */
   menu: ReactNode;
-  /** The one act that would have been alone in the menu, as its own button beside the others. */
-  lone?: ReactNode;
   back: { href: string; children: string; parent: string };
   /** A phone editing a draft: the "Cancel" that ends it, in the title row. */
   stopEdit?: ReactNode;
@@ -103,21 +100,14 @@ export function OrderHead({
             {left}
             <div className={`${classes.buttons} ${classes.buttonsRow}`}>
               {buttons}
-              {lone ?? menu}
+              {menu}
             </div>
           </div>
         </>
       ) : (
         <>
           {left}
-          {lone ? (
-            <Stack gap="xs" className={classes.buttons}>
-              {buttons}
-              {lone}
-            </Stack>
-          ) : (
-            <div className={classes.buttons}>{buttons}</div>
-          )}
+          <div className={classes.buttons}>{buttons}</div>
         </>
       )}
     </div>

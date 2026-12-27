@@ -31,7 +31,7 @@ import { ICON_SIZES, PRESS_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import { type useOutside } from './OrderOutside';
-import { IconArrowBackUp, IconSend } from '@tabler/icons-react';
+import { IconFileArrowLeft, IconSend } from '@tabler/icons-react';
 import { type PageProps } from '../page';
 import { callHref } from '../staffNames';
 import { type Outcome, useSave } from '../useSave';
@@ -188,7 +188,8 @@ export function useReopenAct(
   return {
     word: actOf('order', 'reopen') ?? t('flow.button.order.reopen'),
     // A way back wears the arrow back, never the draft's pencil: the pencil is "Sửa đơn".
-    icon: <IconArrowBackUp size={ICON_SIZES.button} />,
+    // its own, not the arrow of "Trở lại" beside it in the menu
+    icon: <IconFileArrowLeft size={ICON_SIZES.button} />,
   };
 }
 
@@ -203,6 +204,7 @@ export function OrderStatusRow({
   choice,
   unsaved,
   urgent,
+  lone,
   says,
   outside,
   back,
@@ -223,6 +225,8 @@ export function OrderStatusRow({
   unsaved: boolean;
   /** The press that marks the order urgent or takes the mark off, plain, after the give and the reopen; none draws none (a phone has it in the "⋯" menu). */
   urgent?: { word: string; icon: ReactNode; onPress: () => void };
+  /** The one act that would have been alone in the "⋯" menu, a press of the row after the others. */
+  lone?: { label: string; icon?: ReactNode; onClick: () => void } | undefined;
   /** What a press of the page's that is not the row's own was left with (the urgent mark's): said where the row says its own. */
   says?: ReactNode;
   /** The page's "Giao ngoài" (`useOutside`): its press after the give, the finish of an order sent with a carrier ("Xác nhận đã giao", filled where the row's next step is not), the window, and what the last press said; none draws none. */
@@ -313,6 +317,15 @@ export function OrderStatusRow({
   }
   if (urgent !== undefined) {
     acts.push({ key: 'urgent', word: urgent.word, symbol: urgent.icon, onPress: urgent.onPress });
+  }
+  if (lone !== undefined) {
+    acts.push({
+      key: 'lone',
+      word: lone.label,
+      symbol: lone.icon,
+      open: true,
+      onPress: lone.onClick,
+    });
   }
   const mayCancel = presses.may({ press: 'cancel' });
   const takeRest = mayCancel && resting && order.request === null && order.returning !== true;
@@ -446,6 +459,7 @@ export function OrderStatusRow({
       {reopens && (
         <CancelAsk
           calm
+          icon={<IconFileArrowLeft size={ICON_SIZES.mark} />}
           asking={asking === 'reopen'}
           title={reopenWord}
           subject={named}

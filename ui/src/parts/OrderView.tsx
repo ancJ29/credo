@@ -122,7 +122,10 @@ export function OrderView({
   onMoveDay,
   own,
   onMend,
+  underBox,
 }: {
+  /** Drawn under a cancelled order's box: the one act its menu would hold. */
+  underBox?: ReactNode;
   doc: OrderDoc;
   /** The request is a link only for whoever may open delivery requests; others read its number as words. */
   mayOpenRequest: boolean;
@@ -353,6 +356,7 @@ export function OrderView({
   return cancelled ? (
     <Stack gap="lg">
       <OrderCancelledBox page={viewer} doc={doc} />
+      {underBox}
       {tabs}
     </Stack>
   ) : (

@@ -33,7 +33,7 @@ import {
   STAGES,
   stepOf,
 } from './orderFormState';
-import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Box, Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
@@ -42,7 +42,6 @@ import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { Fold } from '../components/atoms/Fold';
 import { DetailField } from '../components/molecules/DetailField';
 import { DayBox } from './DayBox';
 import { RecordLines } from '../components/organisms/RecordLines';
@@ -62,7 +61,8 @@ import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
-import { QuantityBox, QuantitySays } from './QuantityBox';
+import { QuantityBox } from './QuantityBox';
+import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
@@ -369,27 +369,28 @@ function FormFields({
       {t('orders.addLine')}
     </ActionButton>
   );
-  // On a phone the product's box has the whole width, the quantity and the press share the next line; from 768 the three share one.
-  const addRow = phone ? (
-    <Stack gap="sm">
-      {productPicker}
-      <Group align="flex-end" wrap="nowrap">
-        {quantityBoxField}
-        {addButton}
-      </Group>
-    </Stack>
-  ) : (
-    <Group align="flex-end" wrap="wrap">
-      {productPicker}
+  // The quantity and the press stay together, so nothing stands under the box but its words. On a phone the product's box
+  // has the whole width over them; from 768 the three share a line where they fit.
+  const quantityRow = (
+    <Group align="flex-end" wrap="nowrap">
       {quantityBoxField}
       {addButton}
     </Group>
   );
   const addArea = (
-    <Stack gap={4}>
-      {addRow}
-      {badQuantity && boxLeft && <QuantitySays />}
-    </Stack>
+    <Box pb={badQuantity && boxLeft ? 'lg' : 0}>
+      {phone ? (
+        <Stack gap="sm">
+          {productPicker}
+          {quantityRow}
+        </Stack>
+      ) : (
+        <Group align="flex-end" wrap="wrap">
+          {productPicker}
+          {quantityRow}
+        </Group>
+      )}
+    </Box>
   );
 
   const customerPart = (
@@ -541,7 +542,15 @@ function FormFields({
         record={!existing}
         icon={<IconListDetails size={ICON_SIZES.inline} />}
         title={t('orders.details')}
-        line={orderedReady ? shownDay(day, language) : ''}
+        // a phone's folded draft names whom the order is for, beside its day
+        line={[
+          orderedReady ? shownDay(day, language) : '',
+          walkInOn
+            ? buyer.name.trim()
+            : pickableCustomers.find(({ id }) => id === customerId)?.name,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       >
         {dayBoxes}
         {customerPart}
@@ -556,43 +565,7 @@ function FormFields({
       >
         {linesPart}
       </SectionCard>
-      {phone && existing ? (
-        // A draft's edit on a phone keeps its sections folded, a refused one opening.
-        <>
-          {fields.length > 0 && (
-            <SectionCard
-              fold="own"
-              title={t('own.title')}
-              line={fields.map((field) => field.label[language]).join(', ')}
-              failed={own.refused.length > 0 || own.tooLong}
-            >
-              <RecordOwn own={own} bare />
-            </SectionCard>
-          )}
-          <SectionCard fold="note" title={t('orders.note')} line={note}>
-            {noteBox}
-          </SectionCard>
-        </>
-      ) : phone ? (
-        <>
-          {fields.length > 0 && <RecordOwn own={own} />}
-          <Fold title={t('orders.note')} titleProps={TYPE.rowTitle} startOpen={note !== ''} ruled>
-            {noteBox}
-          </Fold>
-        </>
-      ) : (
-        // From 768 a section is its card, drawn open.
-        <>
-          {fields.length > 0 && (
-            <SectionCard record title={t('own.title')}>
-              <RecordOwn own={own} bare />
-            </SectionCard>
-          )}
-          <SectionCard record title={t('orders.note')}>
-            {noteBox}
-          </SectionCard>
-        </>
-      )}
+      <OrderFormMore phone={phone} existing={!!existing} own={own} note={note} noteBox={noteBox} />
     </>
   );
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.

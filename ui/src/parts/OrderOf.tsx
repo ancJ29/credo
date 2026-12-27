@@ -11,7 +11,7 @@ import {
 } from '@credo/shared';
 import { useOrderOf } from './useOrderOf';
 import { useTranslation } from 'react-i18next';
-import { Box, Text } from '@mantine/core';
+import { Box, Group, Text } from '@mantine/core';
 import { IconCopy, IconPencil } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
 import { failedWords } from '../failedWords';
@@ -26,7 +26,7 @@ import { putDoc, putOrder } from '../copies';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import { Tag } from '../components/atoms/Tag';
-import { CustomerReturn } from './CustomerReturn';
+import { CustomerReturn, mayReturnOf } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
@@ -281,6 +281,21 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // The notices' acts, each filled only where nothing before it is: the page has one filled button.
   const backMain = doc !== null && !otherMain && mayReceiveBack(page, doc);
 
+  // The one act the "⋯" menu would hold stands with the order's other presses: in the status row; on a delivered order
+  // beside "Khách trả hàng"; on a cancelled one under its box.
+  const lone = menuActs.length === 1 && !correcting ? menuActs[0] : undefined;
+  const lonePlace =
+    doc && mayReturnOf(page.user, doc.record)
+      ? 'return'
+      : doc?.record.state === 'cancelled' && !keptForm
+        ? 'box'
+        : 'row';
+  const lonePress = lone && lonePlace !== 'row' && (
+    <ActionButton meaning="other" icon={lone.icon} onClick={lone.onClick}>
+      {lone.label}
+    </ActionButton>
+  );
+
   // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
     <OrderStatusRow
@@ -292,6 +307,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
       unsaved={typed && drafting}
       filled={!otherMain && !backMain}
       urgent={phone ? undefined : urgent.act}
+      lone={lonePlace === 'row' ? lone : undefined}
       outside={outside}
       back={back}
       says={urgent.says}
@@ -348,18 +364,6 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 menu={
                   menuActs.length > 1 && !correcting ? (
                     <ActionMenu label={t('person.moreActs')} acts={menuActs} />
-                  ) : undefined
-                }
-                lone={
-                  menuActs.length === 1 && !correcting ? (
-                    <ActionButton
-                      meaning="other"
-                      wide={phone}
-                      icon={menuActs[0].icon}
-                      onClick={menuActs[0].onClick}
-                    >
-                      {menuActs[0].label}
-                    </ActionButton>
                   ) : undefined
                 }
                 back={{
@@ -465,6 +469,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                   doc={doc}
                   onDone={(saved) => putOrder(client, saved)}
                   onTheirs={onTheirs}
+                  beside={lonePlace === 'return' ? lonePress : undefined}
                 />
               </>
             )}
@@ -504,6 +509,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 onMoveDay={mayMoveDay ? dayMove.ask : undefined}
                 own={ownWindow.act}
                 onMend={outside.mend}
+                underBox={lonePlace === 'box' && lonePress && <Group>{lonePress}</Group>}
               />
             )}
             {!correcting && cancelRow}

@@ -470,6 +470,8 @@ export function SendForm({
       <Box w="100%">
         <RecordPicker
           label={t('orders.driver')}
+          // no give goes without one (`ready`)
+          required
           icon={<IconUser size={ICON_SIZES.field} aria-hidden />}
           placeholder={t('orders.chooseDriver')}
           records={drivers.map((driver) => ({

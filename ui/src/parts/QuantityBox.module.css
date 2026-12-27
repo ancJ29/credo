@@ -1,0 +1,14 @@
+/* A wrong quantity's words stand under their own box, out of the flow: a box that grew would push the boxes and presses
+   beside it out of line. They may run past the box's width, over the empty space under what follows it; whoever draws
+   the box keeps a line of room below while it is wrong. */
+.root {
+  position: relative;
+}
+
+.error {
+  position: absolute;
+  top: 100%;
+  inset-inline-start: 0;
+  width: max-content;
+  white-space: nowrap;
+}

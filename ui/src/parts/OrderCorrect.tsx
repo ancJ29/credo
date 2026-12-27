@@ -6,7 +6,7 @@ import {
   QUANTITY_MAX,
   type SavedOrder,
 } from '@credo/shared';
-import { Group, Stack, Text, Textarea } from '@mantine/core';
+import { Box, Group, Stack, Text, Textarea } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -18,10 +18,11 @@ import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
+import { usePhone } from '../usePhone';
 import { type FormBoxes, rowInHand } from './orderFormState';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
-import { QuantityBox, QuantitySays } from './QuantityBox';
+import { QuantityBox } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
@@ -69,6 +70,7 @@ export function OrderCorrect({
   edit: ReturnType<typeof useTypedEdit>;
 }) {
   const { t, i18n } = useTranslation();
+  const phone = usePhone();
   const language = i18n.language as Language;
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
@@ -248,7 +250,8 @@ export function OrderCorrect({
     return <>{says}</>;
   }
   return (
-    <SectionCard record title={t('orders.correct')}>
+    // The page ends with it: a phone's row draws no line under, with nothing below.
+    <SectionCard record unlined title={t('orders.correct')}>
       <Stack gap="md" data-open-form>
         {says}
         <OrderMoved
@@ -258,7 +261,7 @@ export function OrderCorrect({
           locked={locked}
         />
         {rows.map((row, at) => (
-          <Stack key={row.productId} gap={4}>
+          <Box key={row.productId} pb={typed[at].kind !== 'quantity' ? 'lg' : 0}>
             <Group align="flex-end" wrap="wrap">
               <Text className={classes.name}>{named(row.productId)}</Text>
               {/* The box and its line's "Xóa" wrap together, so a phone has them on one row under the name. */}
@@ -282,35 +285,38 @@ export function OrderCorrect({
                 </ActionButton>
               </Group>
             </Group>
-            {typed[at].kind !== 'quantity' && <QuantitySays />}
-          </Stack>
+          </Box>
         ))}
-        <Stack gap={4}>
+        <Box pb={badQuantity ? 'lg' : 0}>
           <Group align="flex-end" wrap="wrap">
-            <RecordPicker
-              label={t('orders.product')}
-              placeholder={t('orders.chooseProduct')}
-              clearable
-              records={pickableProducts}
-              value={productId}
-              onChange={setProductId}
-              onText={setProductText}
-              text={productText}
-              noMatch={t('lists.products.noMatch')}
-            />
-            <QuantityBox
-              text={quantityText}
-              onText={setQuantityText}
-              onEnter={() => undefined}
-              onLeave={() => undefined}
-              bad={badQuantity}
-            />
-            <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
-              {t('orders.addLine')}
-            </ActionButton>
+            {/* a phone's product box has a line to itself, its long names room in its list */}
+            <Box w={phone ? '100%' : undefined}>
+              <RecordPicker
+                label={t('orders.product')}
+                placeholder={t('orders.chooseProduct')}
+                clearable
+                records={pickableProducts}
+                value={productId}
+                onChange={setProductId}
+                onText={setProductText}
+                text={productText}
+                noMatch={t('lists.products.noMatch')}
+              />
+            </Box>
+            <Group align="flex-end" wrap="nowrap">
+              <QuantityBox
+                text={quantityText}
+                onText={setQuantityText}
+                onEnter={() => undefined}
+                onLeave={() => undefined}
+                bad={badQuantity}
+              />
+              <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
+                {t('orders.addLine')}
+              </ActionButton>
+            </Group>
           </Group>
-          {badQuantity && <QuantitySays />}
-        </Stack>
+        </Box>
         <Textarea
           label={t('orders.note')}
           rows={3}

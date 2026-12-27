@@ -1,6 +1,6 @@
 import { can, type OrderDoc, type SavedOrder, returnableOf } from '@credo/shared';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -45,6 +45,10 @@ export function ReturnedLines({ page, order }: { page: PageProps; order: OrderDo
   );
 }
 
+/** Whether this person is offered "Khách trả hàng" on this order now. */
+export const mayReturnOf = (user: PageProps['user'], order: OrderDoc['record']) =>
+  order.state === 'fulfilled' && can(user, 'orders.canEdit') && returnableOf(order).length > 0;
+
 /**
  * A fulfilled order's customer returns: for whoever may
  * edit orders "Khách trả hàng" while something of the order may still come back. Its window asks, per product left,
@@ -57,7 +61,10 @@ export function CustomerReturn({
   doc,
   onDone,
   onTheirs,
+  beside,
 }: {
+  /** Drawn on the press's line, after it: given only where the press is offered (`mayReturnOf`). */
+  beside?: ReactNode;
   page: PageProps;
   doc: OrderDoc;
   onDone: (saved: SavedOrder) => void;
@@ -73,7 +80,7 @@ export function CustomerReturn({
   const { record: order } = doc;
   if (order.state !== 'fulfilled') return null;
   const left = returnableOf(order);
-  const mayReturn = can(page.user, 'orders.canEdit') && left.length > 0;
+  const mayReturn = mayReturnOf(page.user, order);
   const boxes = returnOf(order.lines, left, typed, language);
   const type = (productId: string, box: 'quantity' | 'good', text: string) => {
     setReturnId(newId());
@@ -96,16 +103,19 @@ export function CustomerReturn({
     <>
       {done && !open && <FormMessage kind="success">{t('orders.returnDone')}</FormMessage>}
       {mayReturn && (
-        <ActionButton
-          meaning="other"
-          onClick={() => {
-            save.clear();
-            setDone(false);
-            setOpen(true);
-          }}
-        >
-          {t('orders.customerReturn')}
-        </ActionButton>
+        <Group gap="xs">
+          <ActionButton
+            meaning="other"
+            onClick={() => {
+              save.clear();
+              setDone(false);
+              setOpen(true);
+            }}
+          >
+            {t('orders.customerReturn')}
+          </ActionButton>
+          {beside}
+        </Group>
       )}
       {open && (
         <Dialog
