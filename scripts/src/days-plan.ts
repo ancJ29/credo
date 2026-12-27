@@ -15,8 +15,10 @@ export type PlannedOrder = {
   /** The day it was written. */
   day: string;
   customer: string;
-  lines: { code: string; quantity: number }[];
+  lines: { code: string; quantity: number; cells: Cell[] }[];
   note: string;
+  /** The day the order says it is meant for, where the entry's orders say one. */
+  promised?: string;
   urgent: boolean;
   made: number;
   confirmed: number;
@@ -37,11 +39,11 @@ export type PlannedOrder = {
   writer: number;
   helper: number;
   driver: number;
-  /** A ready order alone (`readyOrders`): the values of the company's own fields on it and on its note, the note left for
-   * its driver, and the carrier it is sent with in place of a driver. */
+  /** The values of the company's own fields on it and on its note, and the note left for its driver. */
   extra?: Record<string, unknown>;
   noteExtra?: Record<string, unknown>;
   driverNote?: string;
+  /** A ready order alone (`readyOrders`): the carrier it is sent with in place of a driver. */
   carrier?: { name: string; code: string };
 };
 
@@ -101,22 +103,70 @@ function some<T>(next: Random, values: readonly T[], count: number): T[] {
   return taken.sort((a, b) => a - b).map((at) => values[at]);
 }
 
-/** One line of the note: "AT-01 Đen: M 6, L 6; Trắng: L 12", the figures adding up to the quantity, which is at least six (two
- * colours by three sizes). */
-export function noteLine(next: Random, product: DayProduct, quantity: number) {
-  const orNone = (values: string[], most: number) =>
+/** A line's figure for one colour and size; either is empty where the product has none. */
+export type Cell = { colour: string; size: string; quantity: number };
+
+const orNone = (values: string[]) => (values.length === 0 ? [''] : values);
+
+/** The figures of a line with no quantities of the entry's: one or two colours, one to three sizes, the units falling
+ * anywhere; the quantity is at least six (two colours by three sizes). */
+function scattered(next: Random, product: DayProduct, quantity: number): Cell[] {
+  const pick = (values: string[], most: number) =>
     values.length === 0 ? [''] : some(next, values, whole(next, 1, most));
-  const colours = orNone(product.colours, 2);
-  const sizes = orNone(product.sizes, 3);
+  const colours = pick(product.colours, 2);
+  const sizes = pick(product.sizes, 3);
   const figures = Array<number>(colours.length * sizes.length).fill(1);
   for (let left = figures.length; left < quantity; left += 1) {
     figures[whole(next, 0, figures.length - 1)] += 1;
   }
-  const parts = colours.map((colour, at) => {
-    const cells = sizes.map((size, of) => `${size} ${figures[at * sizes.length + of]}`.trimStart());
-    return `${colour === '' ? '' : `${colour}: `}${cells.join(', ')}`;
+  return colours.flatMap((colour, at) =>
+    sizes.map((size, of) => ({ colour, size, quantity: figures[at * sizes.length + of] })),
+  );
+}
+
+/** The total in whole shares of the weights, what is over going to the largest remainders, the heavier first. */
+function split(total: number, weights: readonly number[]) {
+  const sum = weights.reduce((all, weight) => all + weight, 0);
+  const exact = weights.map((weight) => (total * weight) / sum);
+  const figures = exact.map(Math.floor);
+  const left = total - figures.reduce((all, figure) => all + figure, 0);
+  [...weights.keys()]
+    .sort((a, b) => (exact[b] % 1) - (exact[a] % 1) || weights[b] - weights[a])
+    .slice(0, left)
+    .forEach((at) => (figures[at] += 1));
+  return figures;
+}
+
+/** The figures of a line as a size run: two colours from twenty up, two to four sizes side by side, each about three or
+ * more, the middle ones half as large again as the ends. */
+function sizeRun(next: Random, product: DayProduct, quantity: number): Cell[] {
+  const all = orNone(product.colours);
+  const colours = some(next, all, whole(next, 1, quantity >= 20 ? Math.min(2, all.length) : 1));
+  const shares = split(
+    quantity,
+    colours.map(() => 1),
+  );
+  const sizes = orNone(product.sizes);
+  const most = Math.max(2, Math.floor(shares[shares.length - 1] / 3));
+  const count = Math.min(sizes.length, whole(next, 2, Math.min(4, most)));
+  const from = whole(next, 0, sizes.length - count);
+  const run = sizes.slice(from, from + count);
+  const weights = run.map((_, at) => (at === 0 || at === count - 1 ? 2 : 3));
+  return colours.flatMap((colour, of) =>
+    split(shares[of], weights).map((figure, at) => ({ colour, size: run[at], quantity: figure })),
+  );
+}
+
+/** One line of the note: "AT-01 Đen: M 6, L 6; Trắng: L 12", or, where no size is to be said, "VO-01 Trắng: 10; Đen: 10". */
+export function noteLine(code: string, cells: readonly Cell[], sized: boolean) {
+  const colours = [...new Set(cells.map((cell) => cell.colour))];
+  const parts = colours.map((colour) => {
+    const figures = cells
+      .filter((cell) => cell.colour === colour && cell.quantity > 0)
+      .map((cell) => `${sized ? cell.size : ''} ${cell.quantity}`.trimStart());
+    return `${colour === '' ? '' : `${colour}: `}${figures.join(', ')}`;
   });
-  return `${product.code} ${parts.join('; ')}`;
+  return `${code} ${parts.join('; ')}`;
 }
 
 /** Which of the shares a number from 0 to 1 falls in. */
@@ -127,7 +177,94 @@ function shareOf(shares: readonly number[], at: number) {
   return found;
 }
 
-/** The first eight customers order three times as often as the others. */
+/** One of the values, each with its weight. */
+const weighed = <T>(next: Random, values: readonly (readonly [T, number])[]) =>
+  values[
+    shareOf(
+      values.map(([, weight]) => weight),
+      next(),
+    )
+  ][0];
+
+/** `count` of the values, one oftener as its weight is more, in the order they are listed. */
+function someWeighed<T>(
+  next: Random,
+  values: readonly T[],
+  weightOf: (value: T) => number,
+  count: number,
+) {
+  const left = values.map((value, at) => [at, weightOf(value)] as const);
+  const taken: number[] = [];
+  while (taken.length < count && left.length > 0) {
+    const at = weighed(
+      next,
+      left.map(([, weight], of) => [of, weight] as const),
+    );
+    taken.push(left.splice(at, 1)[0][0]);
+  }
+  return taken.sort((a, b) => a - b).map((at) => values[at]);
+}
+
+/** An order's lines: so many products, each with its quantity and its figures, written as one line of the note. */
+function linesOf(
+  next: Random,
+  days: DemoDays,
+  products: readonly DayProduct[],
+  count: number,
+  quantityFrom: [number, number],
+) {
+  const { quantities, popular } = days;
+  const chosen = popular
+    ? someWeighed(next, products, (product) => popular[product.code] ?? 1, count)
+    : some(next, products, count);
+  return chosen.map((product) => {
+    const quantity = quantities ? weighed(next, quantities) : whole(next, ...quantityFrom);
+    const cells = (quantities ? sizeRun : scattered)(next, product, quantity);
+    const note = noteLine(product.code, cells, !quantities || product.sizes.length > 1);
+    return { code: product.code, quantity, cells, note };
+  });
+}
+
+/** The order's note: its remark, where it has one, on a line before its lines' figures. */
+const noteOf = (lines: readonly { note: string }[], remark?: string) =>
+  [...(remark === undefined ? [] : [remark]), lines.map((line) => line.note).join('. ')]
+    .join('\n')
+    .slice(0, NOTE_MAX);
+
+/** An order's lines as the plan keeps them: the figures as cells beside the quantity. */
+const planned = (lines: ReturnType<typeof linesOf>) =>
+  lines.map(({ code, quantity, cells }) => ({ code, quantity, cells }));
+
+/** The parcels a delivery's note says, where the entry says a parcel's pieces. */
+function parcelsOf(days: DemoDays, lines: readonly { quantity: number }[]) {
+  if (!days.parcels) return {};
+  const { field, pieces } = days.parcels;
+  const all = lines.reduce((sum, line) => sum + line.quantity, 0);
+  return { [field]: Math.max(1, Math.ceil(all / pieces)) };
+}
+
+/** Who writes an order of the day: by the entry's buyers, never one who has ordered that day already, and one who orders
+ * only every so many days on their own day alone. Where nobody is left, anyone. */
+function buyer(
+  next: Random,
+  { often, every }: NonNullable<DemoDays['buyers']>,
+  day: string,
+  customers: readonly string[],
+  taken: ReadonlySet<string>,
+) {
+  const slots = Object.keys(every);
+  const free = customers.filter((code) => !taken.has(code));
+  const theirs = free.filter(
+    (code) => !(code in every) || (dayNumber(day) + slots.indexOf(code)) % every[code] === 0,
+  );
+  const from = theirs.length > 0 ? theirs : customers;
+  return weighed(
+    next,
+    from.map((code) => [code, often[code] ?? 1] as const),
+  );
+}
+
+/** Where the entry says no buyers, the first eight customers order three times as often as the others. */
 const OFTEN = 8;
 /** The company's own lists of reasons, an order's cancel and a delivery not made: an empty one gives none, and no delivery then fails. */
 export type DayReasons = { cancel: readonly string[]; fail: readonly string[] };
@@ -150,26 +287,30 @@ function plannedOrder(
   customers: readonly string[],
   products: readonly DayProduct[],
   reasons: DayReasons,
+  taken: Set<string>,
+  placed: ReadonlySet<string>,
 ): PlannedOrder {
   const often = Math.min(OFTEN, customers.length);
-  const customer =
-    customers[
-      shareOf(
-        [...customers.keys()].map((at) => (at < often ? 3 : 1)),
-        next(),
-      )
-    ];
-  const lines = some(next, products, whole(next, 1, 4)).map((product) => {
-    const quantity = whole(next, 6, 60);
-    return { code: product.code, quantity, note: noteLine(next, product, quantity) };
-  });
+  const customer = days.buyers
+    ? buyer(next, days.buyers, day, customers, taken)
+    : customers[
+        shareOf(
+          [...customers.keys()].map((at) => (at < often ? 3 : 1)),
+          next(),
+        )
+      ];
+  taken.add(customer);
+  const lines = linesOf(next, days, products, whole(next, 1, 4), [6, 60]);
   const made = atWork(dayNumber(day) * MINUTES + minute);
   // now and then an order waits as a draft until the next morning
   const confirmed =
     next() < 0.04
       ? atWork((dayNumber(day) + 1) * MINUTES + whole(next, 10, 70))
       : atWork(workOf(made) + whole(next, 3, 40));
-  const lead = shareOf(days.lead, next()) + 1;
+  // drawn here where it shortens the lead; else further down, where it always was
+  const hurried = days.urgentNextDay ? next() < 0.05 : undefined;
+  const drawnLead = shareOf(days.lead, next()) + 1;
+  const lead = hurried ? 1 : drawnLead;
   const deliveredOn = (after: number) =>
     atWork(dayNumber(addDays(day, after)) * MINUTES + FIRST_DELIVERY + minuteOf);
   const minuteOf = whole(next, 0, DELIVERY_SPAN);
@@ -182,28 +323,42 @@ function plannedOrder(
       : undefined;
   const again = !late && !cancelled && lead < days.lead.length;
   // which reason is read off the same number, so a shop with no such list has the same orders otherwise
+  const atPlace = placed.has(customer);
+  const { placeReasons } = days;
+  const fitting = placeReasons
+    ? reasons.fail.filter((reason) => placeReasons.includes(reason) === atPlace)
+    : reasons.fail;
   const why =
-    again && fate < CANCELLED + FAILED
-      ? oneOf(reasons.fail, (fate - CANCELLED) / FAILED)
-      : undefined;
-  const moved = again && next() < 0.03 && why === undefined;
+    again && fate < CANCELLED + FAILED ? oneOf(fitting, (fate - CANCELLED) / FAILED) : undefined;
+  const moved = again && !hurried && next() < 0.03 && why === undefined;
   const nextDay = deliveredOn(lead + 1);
-  const urgent = next() < 0.05;
+  const urgent = hurried ?? next() < 0.05;
   // the draw of a choice no order makes any more, kept so that every order after it stays as it was accepted
   next();
+  /** A value of the entry's, on its share of the orders. */
+  const said = (of: { share: number; words: string[] } | undefined) =>
+    of && next() < of.share ? oneOf(of.words, next()) : undefined;
+  const remark = said(days.remarks?.order);
+  const driverNote = said(days.remarks?.[atPlace ? 'place' : 'door']);
+  const extra = Object.entries(days.orderFields ?? {}).map(
+    ([key, values]) => [key, weighed(next, values)] as const,
+  );
+  const sentFor = addDays(day, lead);
+  const noteExtra = parcelsOf(days, lines);
   return {
     day,
     customer,
-    lines: lines.map(({ code, quantity }) => ({ code, quantity })),
-    note: lines
-      .map((line) => line.note)
-      .join('. ')
-      .slice(0, NOTE_MAX),
+    lines: planned(lines),
+    note: noteOf(lines, remark),
+    ...(days.promised ? { promised: sentFor } : {}),
+    ...(extra.length > 0 ? { extra: Object.fromEntries(extra) } : {}),
+    ...(days.parcels ? { noteExtra } : {}),
+    ...(driverNote === undefined ? {} : { driverNote }),
     urgent,
     made,
     confirmed,
     given,
-    sentFor: addDays(day, lead),
+    sentFor,
     delivered: moved || why !== undefined ? nextDay : delivered,
     late,
     ...(cancelled ? { cancelled } : {}),
@@ -232,6 +387,8 @@ export function planDays(
   customers: readonly string[],
   products: readonly DayProduct[],
   reasons: DayReasons,
+  /** The customers with a saved place of their own (a carrier's depot), where their goods go. */
+  placed: ReadonlySet<string> = new Set(),
 ): PlannedOrder[] {
   const orders: PlannedOrder[] = [];
   for (let back = days.back - 1; back >= 0; back -= 1) {
@@ -240,9 +397,12 @@ export function planDays(
     const minutes = Array.from({ length: whole(next, ...days.perDay) }, () =>
       whole(next, 0, LAST_WRITTEN),
     ).sort((a, b) => a - b);
+    const taken = new Set<string>();
     for (const [at, minute] of minutes.entries()) {
       const late = at === 0 && LATE.includes(back);
-      orders.push(plannedOrder(next, days, day, minute, late, customers, products, reasons));
+      orders.push(
+        plannedOrder(next, days, day, minute, late, customers, products, reasons, taken, placed),
+      );
     }
   }
   return orders;
@@ -302,20 +462,16 @@ export function readyOrders(
     });
   }
   return asked.map((one, at) => {
-    const lines = some(next, products, whole(next, 1, 3)).map((product) => {
-      const quantity = whole(next, 6, 24);
-      return { code: product.code, quantity, note: noteLine(next, product, quantity) };
-    });
+    const lines = linesOf(next, days, products, whole(next, 1, 3), [6, 24]);
+    const noteExtra = { ...one.delivery, ...parcelsOf(days, lines) };
     const made = vietnamAt(yesterday, READY_WRITTEN) + at * 60_000;
     const given = vietnamAt(yesterday, READY_GIVEN) + at * 60_000;
     return {
       day: yesterday,
       customer: one.customer,
-      lines: lines.map(({ code, quantity }) => ({ code, quantity })),
-      note: lines
-        .map((line) => line.note)
-        .join('. ')
-        .slice(0, NOTE_MAX),
+      lines: planned(lines),
+      note: noteOf(lines),
+      ...(days.promised ? { promised: one.sentFor } : {}),
       urgent: one.urgent === true,
       made,
       confirmed: made + READY_CONFIRMED * 60_000,
@@ -329,7 +485,7 @@ export function readyOrders(
       helper: next(),
       driver: one.driver,
       ...(one.order ? { extra: one.order } : {}),
-      ...(one.delivery ? { noteExtra: one.delivery } : {}),
+      ...(Object.keys(noteExtra).length > 0 ? { noteExtra } : {}),
       ...(one.driverNote === undefined ? {} : { driverNote: one.driverNote }),
       ...(one.carrier ? { carrier: one.carrier } : {}),
     };
