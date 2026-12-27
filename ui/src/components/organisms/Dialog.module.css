@@ -6,6 +6,7 @@
 /* A full-screen dialog's foot on a phone: stays at the bottom of the screen while the form above it scrolls. */
 .foot {
   position: sticky;
+  z-index: 1;
   bottom: 0;
   padding-block: var(--mantine-spacing-xs);
   border-top: 1px solid var(--credo-border);
