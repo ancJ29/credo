@@ -773,10 +773,12 @@ export const vi: Dictionary = {
       'Không thấy micro? Mở Cài đặt › Cài đặt chung › Bàn phím, bật Đọc chính tả. Hoặc gõ vào ô.',
     press: 'Bấm micro để nói',
     review: 'Đọc lại. Bấm micro để nói thêm.',
-    opening: 'Đang mở micro…',
-    ready: 'Mời bạn nói',
-    hearing: 'Đang nghe…',
-    stopping: 'Đang dừng…',
+    step: {
+      opening: 'Đang mở micro…',
+      ready: 'Mời bạn nói',
+      hearing: 'Đang nghe…',
+      stopping: 'Đang dừng…',
+    },
     ask: {
       permission: 'Micro chưa mở. Nếu máy hỏi quyền dùng micro, hãy bấm Cho phép.',
       quiet: 'Vẫn chưa nghe thấy gì. Bạn muốn làm gì?',

@@ -75,8 +75,7 @@ export function heardIn(results: Results) {
   let all = '';
   for (const result of Array.from(results)) {
     const words = result[0].transcript.trim();
-    all =
-      all && words.toLowerCase().startsWith(all.toLowerCase()) ? words : join(all, words);
+    all = all && words.toLowerCase().startsWith(all.toLowerCase()) ? words : join(all, words);
   }
   return all;
 }
@@ -133,8 +132,7 @@ export function listenerWith({ make, wait }: ListenParts) {
     let told = false;
     let done = false;
     let ask: Why | null = null;
-    const step = (): Step =>
-      told ? 'stopping' : heard ? 'hearing' : ready ? 'ready' : 'opening';
+    const step = (): Step => (told ? 'stopping' : heard ? 'hearing' : ready ? 'ready' : 'opening');
     const show = () => change({ step: step(), ask });
     const later = (ms: number, then: () => void) => {
       // every wait is called off as the try ends

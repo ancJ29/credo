@@ -1,5 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_SHOWN, changesHiddenGroup, CREDO_COLOUR, GROUP_FIELDS, isHexColour, languagesAreValid, logoIsValid, MAX_DESCRIPTION, MAX_FORMATTED_NAME, MAX_LOGO_BYTES, MAX_REASON, MAX_REASONS, PICTURE_KINDS, pictureKindSchema, pricesOn, reasonsOf, reconcileOn, SETTING_GROUP, SETTINGS, settingsShownOf, settingsShownSchema, SHOWN_GROUPS, speaksToType, STARTING_SETTINGS, STARTING_SHOWN, startingConfig, stockOn, storedPictureSchema, tenantConfigSchema } from './config';
+import {
+  ALL_SHOWN,
+  changesHiddenGroup,
+  CREDO_COLOUR,
+  GROUP_FIELDS,
+  isHexColour,
+  languagesAreValid,
+  logoIsValid,
+  MAX_DESCRIPTION,
+  MAX_FORMATTED_NAME,
+  MAX_LOGO_BYTES,
+  MAX_REASON,
+  MAX_REASONS,
+  PICTURE_KINDS,
+  pictureKindSchema,
+  pricesOn,
+  reasonsOf,
+  reconcileOn,
+  SETTING_GROUP,
+  SETTINGS,
+  settingsShownOf,
+  settingsShownSchema,
+  SHOWN_GROUPS,
+  speaksToType,
+  STARTING_SETTINGS,
+  STARTING_SHOWN,
+  startingConfig,
+  stockOn,
+  storedPictureSchema,
+  tenantConfigSchema,
+} from './config';
 import { storedOf } from './stored';
 
 describe('isHexColour', () => {

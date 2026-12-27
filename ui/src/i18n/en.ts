@@ -774,10 +774,12 @@ export const en = {
       'No microphone? Open Settings › General › Keyboard and turn on Dictation. Or type in the box.',
     press: 'Press the microphone to speak',
     review: 'Read it back. Press the microphone to say more.',
-    opening: 'Opening the microphone…',
-    ready: 'Please speak',
-    hearing: 'Listening…',
-    stopping: 'Stopping…',
+    step: {
+      opening: 'Opening the microphone…',
+      ready: 'Please speak',
+      hearing: 'Listening…',
+      stopping: 'Stopping…',
+    },
     ask: {
       permission: 'The microphone is not open yet. If the phone asks to use it, press Allow.',
       quiet: 'Still nothing heard. What would you like to do?',

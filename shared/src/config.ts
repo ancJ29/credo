@@ -62,7 +62,8 @@ export const stockOn = (config: Pick<TenantConfig, 'stock'>) => config.stock !==
 export const reconcileOn = (config: Pick<TenantConfig, 'reconcile'>) => config.reconcile !== false;
 
 /** Whether words may be said in place of typed: on only where the company ticked it. The one reader of `speakToType`. */
-export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) => config.speakToType === true;
+export const speaksToType = (config: Pick<TenantConfig, 'speakToType'>) =>
+  config.speakToType === true;
 
 /** The most reasons a company lists, and the longest one, once trimmed. */
 export const MAX_REASONS = 10;
