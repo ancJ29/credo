@@ -973,7 +973,7 @@ export const vi: Dictionary = {
     noneWaiting: 'Không còn phiếu chờ giao',
     toHandIn: 'Tiền phải nộp',
     noNotes: 'Không có phiếu giao hôm nay.',
-    nothing: 'Chưa có.',
+    nothing: 'Không có việc đang chờ.',
   },
   parts: {
     close: 'Đóng',

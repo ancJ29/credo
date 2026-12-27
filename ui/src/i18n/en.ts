@@ -975,7 +975,7 @@ export const en = {
     noneWaiting: 'No deliveries left waiting',
     toHandIn: 'Cash to hand in',
     noNotes: 'No deliveries today.',
-    nothing: 'Nothing to do yet.',
+    nothing: 'Nothing waiting.',
   },
   parts: {
     close: 'Close',
