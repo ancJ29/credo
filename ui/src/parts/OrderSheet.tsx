@@ -14,7 +14,7 @@ import { NAME_MARK, NamedIn, PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { deliveryPathFor, productPathFor, staffPathFor } from './personPaths';
 import { Tag } from '../components/atoms/Tag';
-import { hasParts, LinesTable, noRequestOf } from './OrderParts';
+import { addressWithMap, hasParts, LinesTable, noRequestOf } from './OrderParts';
 import { PaymentTag } from './OrderPayments';
 import { ownSection } from './ownFields';
 import { ownHeld } from './RecordOwn';
@@ -141,7 +141,7 @@ export function OrderSheet({
           title: t('orders.customer'),
           fields: [
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
-            { label: t('lists.columns.address'), value: textIn(customer.extra['address']) },
+            { label: t('lists.columns.address'), value: addressWithMap(customer) },
             { label: t('orders.note'), value: order.note },
             { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
           ],

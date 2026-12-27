@@ -16,6 +16,7 @@ import { IconCircleX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES } from '../design-system/tokens';
+import { MapLink } from '../components/atoms/MapLink';
 import { ChoiceCard } from '../components/molecules/ChoiceCard';
 import { deliveredOf } from '../givePart';
 import { numberOf, priceOf, useMoney } from '../number';
@@ -28,7 +29,7 @@ import type { CodesNow } from '../codeNow';
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
 
 /** The Google Maps link a delivery request's customer was kept with, empty where there is none or it is not a map link. */
-export const mapUrlOf = ({ customer }: Pick<DeliveryRequest, 'customer'>) => {
+export const mapUrlOf = ({ customer }: { customer: { extra: Record<string, unknown> } }) => {
   const url = textIn(customer.extra['mapUrl']);
   return mapUrlIsValid(url) ? url : '';
 };
@@ -40,6 +41,18 @@ export const mapTarget = (url: string, address: string) =>
     : address.trim() === ''
       ? ''
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+/** A customer's address as a quick view says it: the words with the way to the map under them; nothing where there is neither. */
+export function addressWithMap(customer: { extra: Record<string, unknown> }) {
+  const address = textIn(customer.extra['address']);
+  const map = mapTarget(mapUrlOf({ customer }), address);
+  return map === '' ? undefined : (
+    <>
+      {address}
+      <MapLink url={map} />
+    </>
+  );
+}
 
 /** The five headings of a record's goods, in the language drawn. */
 export function useLineHeadings() {
