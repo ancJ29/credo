@@ -25,12 +25,14 @@ import classes from './settings.module.css';
 
 /** The right that makes a person one the office may name as a delivery's driver. */
 const RIGHT = 'deliveries.canDeliver';
-/** The right to put a driver's day in order. */
+/** The right to sort a driver's day. */
 const ARRANGE = 'deliveries.canArrange';
+/** The right to see every delivery note, which sorting takes beside its own (`mayArrange`). */
+const SEES = 'deliveries.canView';
 
 type Outcome = 'saved' | 'failed' | 'refused' | 'conflict' | null;
 
-type Right = typeof RIGHT | typeof ARRANGE;
+type Right = typeof RIGHT | typeof ARRANGE | typeof SEES;
 type Ticks = Readonly<Record<string, boolean>>;
 
 /** Whether a department's own layer, read over the company's layer everybody has, allows the right. */
@@ -50,7 +52,7 @@ function ticked(
   return tick === (base?.[right] === true) ? others : { ...others, [right]: tick };
 }
 
-/** The setup as the BFF takes it, each department's ticks of who drives and who arranges laid on its layer alone;
+/** The setup as the BFF takes it, each department's ticks of who drives and who sorts laid on its layer alone;
  * every other unit, right and part is sent as it was read. */
 export function withTicks(
   setup: StaffSetup,
@@ -121,15 +123,18 @@ function useRightTicks(setup: StaffSetup, right: Right) {
   };
 }
 
-/** One right's departments as ticks, or that there is none to tick. */
+/** One right's departments as ticks, or that there is none to tick; `lacking` is the line under a ticked one that the
+ * tick alone does not serve. */
 function DepartmentTicks({
   setup,
   ticks,
   onChange,
+  lacking,
 }: {
   setup: StaffSetup;
   ticks: Ticks;
   onChange: (id: string, on: boolean) => void;
+  lacking?: (department: StaffSetup['departments'][number]) => string | undefined;
 }) {
   const { t } = useTranslation();
   return setup.departments.length === 0 ? (
@@ -140,6 +145,7 @@ function DepartmentTicks({
         key: department.id,
         label: department.name,
         ticked: ticks[department.id],
+        description: ticks[department.id] ? lacking?.(department) : undefined,
       }))}
       onChange={onChange}
       spacing="close"
@@ -147,7 +153,7 @@ function DepartmentTicks({
   );
 }
 
-/** The drivers' departments as ticks, and where the company arranges its days those who may, saved as one through the staff setup: the root's own part, and the console's over a client's. */
+/** The drivers' departments as ticks, and where the company arranges its days those who may sort them, saved as one through the staff setup: the root's own part, and the console's over a client's. */
 export function DriversForm({
   setup,
   people,
@@ -252,7 +258,14 @@ export function DriversForm({
         >
           <Stack gap="sm">
             <Caption>{t('drivers.arrangeHint')}</Caption>
-            <DepartmentTicks setup={setup} ticks={arrange.ticks} onChange={arrange.set} />
+            <DepartmentTicks
+              setup={setup}
+              ticks={arrange.ticks}
+              onChange={arrange.set}
+              lacking={({ permissions }) =>
+                gives(permissions, base, SEES) ? undefined : t('drivers.arrangeNeedsView')
+              }
+            />
           </Stack>
         </SettingsSection>
       )}
