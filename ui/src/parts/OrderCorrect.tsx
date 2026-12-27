@@ -6,7 +6,7 @@ import {
   QUANTITY_MAX,
   type SavedOrder,
 } from '@credo/shared';
-import { Group, Stack, Text, Textarea } from '@mantine/core';
+import { Box, Group, Stack, Text, Textarea } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -21,7 +21,7 @@ import { useSave } from '../useSave';
 import { type FormBoxes, rowInHand } from './orderFormState';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
-import { QuantityBox, QuantitySays } from './QuantityBox';
+import { QuantityBox } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
@@ -258,7 +258,7 @@ export function OrderCorrect({
           locked={locked}
         />
         {rows.map((row, at) => (
-          <Stack key={row.productId} gap={4}>
+          <Box key={row.productId} pb={typed[at].kind !== 'quantity' ? 'lg' : 0}>
             <Group align="flex-end" wrap="wrap">
               <Text className={classes.name}>{named(row.productId)}</Text>
               {/* The box and its line's "Xóa" wrap together, so a phone has them on one row under the name. */}
@@ -282,10 +282,9 @@ export function OrderCorrect({
                 </ActionButton>
               </Group>
             </Group>
-            {typed[at].kind !== 'quantity' && <QuantitySays />}
-          </Stack>
+          </Box>
         ))}
-        <Stack gap={4}>
+        <Box pb={badQuantity ? 'lg' : 0}>
           <Group align="flex-end" wrap="wrap">
             <RecordPicker
               label={t('orders.product')}
@@ -298,19 +297,20 @@ export function OrderCorrect({
               text={productText}
               noMatch={t('lists.products.noMatch')}
             />
-            <QuantityBox
-              text={quantityText}
-              onText={setQuantityText}
-              onEnter={() => undefined}
-              onLeave={() => undefined}
-              bad={badQuantity}
-            />
-            <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
-              {t('orders.addLine')}
-            </ActionButton>
+            <Group align="flex-end" wrap="nowrap">
+              <QuantityBox
+                text={quantityText}
+                onText={setQuantityText}
+                onEnter={() => undefined}
+                onLeave={() => undefined}
+                bad={badQuantity}
+              />
+              <ActionButton meaning="other" disabled={!inHand || badQuantity} onClick={addRow}>
+                {t('orders.addLine')}
+              </ActionButton>
+            </Group>
           </Group>
-          {badQuantity && <QuantitySays />}
-        </Stack>
+        </Box>
         <Textarea
           label={t('orders.note')}
           rows={3}

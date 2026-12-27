@@ -33,7 +33,7 @@ import {
   STAGES,
   stepOf,
 } from './orderFormState';
-import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Box, Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
@@ -62,7 +62,7 @@ import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
-import { QuantityBox, QuantitySays } from './QuantityBox';
+import { QuantityBox } from './QuantityBox';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
@@ -369,27 +369,28 @@ function FormFields({
       {t('orders.addLine')}
     </ActionButton>
   );
-  // On a phone the product's box has the whole width, the quantity and the press share the next line; from 768 the three share one.
-  const addRow = phone ? (
-    <Stack gap="sm">
-      {productPicker}
-      <Group align="flex-end" wrap="nowrap">
-        {quantityBoxField}
-        {addButton}
-      </Group>
-    </Stack>
-  ) : (
-    <Group align="flex-end" wrap="wrap">
-      {productPicker}
+  // The quantity and the press stay together, so nothing stands under the box but its words. On a phone the product's box
+  // has the whole width over them; from 768 the three share a line where they fit.
+  const quantityRow = (
+    <Group align="flex-end" wrap="nowrap">
       {quantityBoxField}
       {addButton}
     </Group>
   );
   const addArea = (
-    <Stack gap={4}>
-      {addRow}
-      {badQuantity && boxLeft && <QuantitySays />}
-    </Stack>
+    <Box pb={badQuantity && boxLeft ? 'lg' : 0}>
+      {phone ? (
+        <Stack gap="sm">
+          {productPicker}
+          {quantityRow}
+        </Stack>
+      ) : (
+        <Group align="flex-end" wrap="wrap">
+          {productPicker}
+          {quantityRow}
+        </Group>
+      )}
+    </Box>
   );
 
   const customerPart = (
