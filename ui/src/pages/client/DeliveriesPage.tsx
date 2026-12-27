@@ -12,7 +12,7 @@ import { Stack, Text } from '@mantine/core';
 import { everyChoices } from '../../listChoices';
 import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
@@ -57,6 +57,7 @@ import {
   useDeliveryRow,
 } from '../../parts/DayDeliveries';
 import { useNoteFields } from '../../parts/NoteOwn';
+import { useStops } from '../../stops';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -115,7 +116,10 @@ export function DeliveriesPage(page: PageProps) {
     every: true,
     enabled: readsCloses,
   });
-  const rows = copy.data?.records.map(({ record }) => record) ?? [];
+  const records = copy.data?.records;
+  const rows = useMemo(() => records?.map(({ record }) => record) ?? [], [records]);
+  // Over every note read, never the narrowed ones: the numbers are the driver's own.
+  const stops = useStops(page, rows, made.whole);
   // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.
   const collects = seesSum && rows.some((row) => row.total !== undefined);
   // A copy held from before the company stopped reconciling is not drawn.
@@ -302,10 +306,11 @@ export function DeliveriesPage(page: PageProps) {
     ) : (
       <Stack gap="md">
         {drivers.map((driver) => {
-          const mine = sortedNotes(
+          const byRank = sortedNotes(
             kept.filter((row) => row.driver.id === driver.id),
             page.today(),
           );
+          const mine = stops ? stops.sort(byRank) : byRank;
           const figures = driverDay(rows, driver.id);
           // The one rule for a driver's sum: some delivered note holds a total (`driverDay`).
           const driverCollects = seesSum && figures.collects;
@@ -317,6 +322,7 @@ export function DeliveriesPage(page: PageProps) {
               driver={driver}
               slot={slotOfDriver(driver.id)}
               notes={mine}
+              stops={stops}
               count={rows.filter((row) => row.driver.id === driver.id).length}
               day={day}
               today={page.today()}

@@ -186,6 +186,44 @@
   }
 }
 
+/* A row with a stop's number: a column of its own at the start, the number on the name's line. */
+.stop {
+  display: flex;
+  grid-area: stop;
+  align-self: start;
+}
+
+.row[data-stop] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'stop customer total'
+    'stop number state';
+}
+
+.row[data-stop]:not(:has(.total)) {
+  grid-template-areas:
+    'stop customer customer'
+    'stop number state';
+}
+
+@media (--tablet) {
+  .row[data-stop] {
+    grid-template-columns:
+      auto minmax(0, 1fr) minmax(0, var(--credo-size-notes-total))
+      minmax(max-content, var(--credo-size-notes-state));
+    grid-template-areas:
+      'stop customer total state'
+      'stop number total state';
+  }
+
+  .row[data-stop]:not(:has(.total)) {
+    grid-template-columns: auto minmax(0, 1fr) minmax(max-content, var(--credo-size-notes-state));
+    grid-template-areas:
+      'stop customer state'
+      'stop number state';
+  }
+}
+
 .table {
   border-top: var(--credo-px-1) solid var(--credo-border);
 }
