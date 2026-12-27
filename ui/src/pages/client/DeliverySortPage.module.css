@@ -5,17 +5,21 @@
   gap: var(--mantine-spacing-xs);
 }
 
+.slot {
+  display: flex;
+  min-width: 0;
+}
+
+/* Side by side they share the column's width; one under the other each is as tall as it holds. */
 @media (min-width: 48em) {
   .boxes {
     flex-direction: row;
     align-items: flex-start;
   }
-}
 
-.slot {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
+  .slot {
+    flex: 1 1 0;
+  }
 }
 
 /* The popover's own wrapper takes the slot's whole width. */

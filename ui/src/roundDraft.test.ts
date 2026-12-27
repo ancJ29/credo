@@ -48,11 +48,7 @@ describe('the sort draft', () => {
   });
 
   it('numbers every stop where none has a point', () => {
-    const view = dayView(
-      [note('a', { point: false }), note('b', { point: false })],
-      undefined,
-      [],
-    );
+    const view = dayView([note('a', { point: false }), note('b', { point: false })], undefined, []);
     expect(stepped(view, 'b', -1)).toEqual(['b', 'a']);
   });
 
