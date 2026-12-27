@@ -212,6 +212,7 @@ export function orderRows({
             <PersonName
               key="driver"
               quiet
+              whole
               name={order.request.driver.name}
               to={staffPathFor(user, order.request.driver.id)}
             />
