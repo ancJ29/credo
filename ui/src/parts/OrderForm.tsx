@@ -33,7 +33,7 @@ import {
   STAGES,
   stepOf,
 } from './orderFormState';
-import { Box, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { SettingSwitch } from '../components/atoms/SettingSwitch';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconListDetails, IconPackage } from '@tabler/icons-react';
@@ -42,6 +42,7 @@ import { useTranslation } from 'react-i18next';
 import { FormMessage } from '../components/molecules/FormMessage';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
+import { AddLineBox } from './AddLineBox';
 import { DetailField } from '../components/molecules/DetailField';
 import { DayBox } from './DayBox';
 import { RecordLines } from '../components/organisms/RecordLines';
@@ -61,7 +62,6 @@ import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 import { ICON_SIZES, TYPE, WIDE_QUERY, WIDTHS } from '../design-system/tokens';
 import { AddRecordDialog } from './AddRecordDialog';
-import { QuantityBox } from './QuantityBox';
 import { OrderFormMore } from './OrderFormMore';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PinPlace } from './PinPlace';
@@ -359,11 +359,9 @@ function FormFields({
       }
     />
   );
-  // The quantity and the press stay together, so nothing stands under the box but its words and ready numbers. On a
-  // phone the product's box has the whole width over them; from 768 the two share a line where they fit.
   const addArea = (
-    <QuantityBox
-      before={<Box w={phone ? '100%' : undefined}>{productPicker}</Box>}
+    <AddLineBox
+      product={productPicker}
       inputRef={quantityBox}
       text={quantityText}
       onText={setQuantityText}
@@ -371,16 +369,8 @@ function FormFields({
       onLeave={leaveQuantity}
       bad={badQuantity && boxLeft}
       picks={page.quantityPicks}
-      act={
-        <ActionButton
-          meaning="other"
-          label={phone ? t('orders.addLine') : undefined}
-          disabled={productId === '' || badQuantity}
-          onClick={addLine}
-        >
-          {phone ? t('orders.addShort') : t('orders.addLine')}
-        </ActionButton>
-      }
+      disabled={productId === '' || badQuantity}
+      onAdd={addLine}
     />
   );
 
@@ -458,19 +448,25 @@ function FormFields({
           <Text {...TYPE.caption}>{t('orders.noLines')}</Text>
         )
       ) : (
-        <RecordLines
-          headings={headings}
-          lines={rows}
-          // below 1200 the card is narrower than the table with its unit's column
-          unitUnder={!wide}
-          prices={
-            prices &&
-            // While prices are required the column is drawn, so that a line with no price can say so.
-            (required || [...priced, ...gone].some((line) => line.price !== undefined))
-          }
-          totalShown={total !== undefined}
-          total={{ label: t('orders.total'), amount: total === undefined ? '' : money(total) }}
-        />
+        <Stack gap="xs">
+          <Title order={4} {...TYPE.groupLabel}>
+            {t('orders.inOrder', { n: rows.length })}
+          </Title>
+          <RecordLines
+            strong
+            headings={headings}
+            lines={rows}
+            // below 1200 the card is narrower than the table with its unit's column
+            unitUnder={!wide}
+            prices={
+              prices &&
+              // While prices are required the column is drawn, so that a line with no price can say so.
+              (required || [...priced, ...gone].some((line) => line.price !== undefined))
+            }
+            totalShown={total !== undefined}
+            total={{ label: t('orders.total'), amount: total === undefined ? '' : money(total) }}
+          />
+        </Stack>
       )}
     </>
   );

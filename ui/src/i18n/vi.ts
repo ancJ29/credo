@@ -1839,6 +1839,7 @@ export const vi: Dictionary = {
     less: 'Bớt 1',
     more: 'Thêm 1',
     noLines: 'Chưa có sản phẩm nào.',
+    inOrder: 'Trong đơn · {{n}}',
     historyNone: 'Chưa có lịch sử.',
     remove: 'Xóa',
     removeLine: 'Xóa {{name}}',
