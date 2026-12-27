@@ -14,6 +14,7 @@ import {
   customerPlaces,
   deliveryPlaceSchema,
   mapUrlIsValid,
+  usualPlaceOf,
 } from './lists';
 import { saveListSetupRequestSchema } from './list-setup';
 import { receiveRequestSchema } from './stock';
@@ -97,6 +98,7 @@ describe('the kinds of company a seed fills', () => {
             'lat',
             'lng',
             'addresses',
+            'usualPlace',
             'mapUrl',
             'note',
           ]);
@@ -823,6 +825,22 @@ describe('the kinds of company a seed fills', () => {
         ['KH-007', 'Nhà xe Kim Long'],
         ['KH-008', 'Nhà xe Tiến Phát'],
       ]);
+    });
+
+    it('names each far one’s nhà xe as the usual place of its deliveries, no near one any, and no other kind does', () => {
+      const all = [...sportswear.customers.records, ...sportswear.days!.customers];
+      for (const { code, extra } of all) {
+        const [, depot] = customerPlaces({ extra });
+        expect(usualPlaceOf({ extra }), code).toEqual(depot);
+        expect('usualPlace' in extra, code).toBe(pointOf(extra) === undefined);
+      }
+      for (const kind of DEMO_KINDS.filter((one) => one.key !== 'sportswear')) {
+        const theirs = [...kind.customers.records, ...(kind.days?.customers ?? [])];
+        expect(
+          theirs.filter((one) => 'usualPlace' in one.extra),
+          kind.key,
+        ).toEqual([]);
+      }
     });
 
     it('stands its shops near at real addresses with their point, and sends every far one’s goods to a nhà xe that suits its road', () => {

@@ -2520,6 +2520,7 @@ const SPORTSWEAR_DAYS: DemoKind['days'] = {
       mapUrl: SPORTSWEAR_MAP,
       ...(Array.isArray(where)
         ? {
+            usualPlace: demoId(700 + at + 9),
             addresses: [
               {
                 ...nhaXe(at + 9, `${SPORTSWEAR_DEPOTS[where[0] - 1].address} (gửi đi ${where[1]})`),
@@ -2750,6 +2751,7 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500005',
           address: '37 Trần Hưng Đạo, Ninh Kiều, Cần Thơ',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(701),
           addresses: [
             {
               ...nhaXe(
@@ -2770,6 +2772,7 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500006',
           address: '142 Lê Lợi, Vũng Tàu',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(702),
           addresses: [
             {
               ...nhaXe(
@@ -2790,6 +2793,7 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500007',
           address: '65 Phan Chu Trinh, Đà Lạt, Lâm Đồng',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(703),
           addresses: [
             {
               ...nhaXe(
@@ -2810,6 +2814,7 @@ const SPORTSWEAR: DemoKind = {
           phone: '0908500008',
           address: '210 Hùng Vương, Mỹ Tho, Tiền Giang',
           mapUrl: SPORTSWEAR_MAP,
+          usualPlace: demoId(704),
           addresses: [
             {
               ...nhaXe(
