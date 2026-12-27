@@ -6,11 +6,9 @@ import { KINDS } from './kinds';
 import { type DeliveryRequest, deliveryRequestSchema } from './orders';
 import { PERMISSIONS, type PermissionLayer } from './permissions';
 import {
-  arrangeRoundRequestSchema,
   handedRound,
   mayArrange,
   orderRoundRequestSchema,
-  pressedRound,
   ROUND_KIND,
   roundsCopySchema,
   storedRoundsSchema,
@@ -32,14 +30,12 @@ describe('a driver’s stored orders', () => {
     expect(LIST_COPIES).toContain('rounds');
   });
 
-  it('are written by the press or by hand', () => {
-    expect(arrangeRoundRequestSchema.parse({ over: [1] })).toEqual({ over: [1] });
+  it('are written by one call, and an old history line still has its action', () => {
     const hand = { driver: ID, stops: [NOTE], seen: null };
     expect(orderRoundRequestSchema.parse(hand)).toEqual(hand);
     for (const stops of [[NOTE, NOTE], [ID]]) {
       expect(orderRoundRequestSchema.safeParse({ ...hand, stops }).success).toBe(false);
     }
-    expect(roundRoutes.arrange('2026-12-27')).toBe('/api/rounds/2026-12-27/arrange');
     expect(roundRoutes.order('2026-12-27')).toBe('/api/rounds/2026-12-27/order');
     expect(OWN_ACTIONS).toEqual(
       expect.arrayContaining(['delivery.arrange', 'delivery.order', 'delivery.first']),
@@ -60,16 +56,6 @@ describe('a write of one driver’s day', () => {
   const shop = { lat: 0, lng: 0 };
   const mine = [note('a', 2), note('b', 1)];
   const held = (stops: string[], hand?: true) => ({ ...DAY, stops, ...(hand ? { hand } : {}) });
-
-  it('by the press: writes the path, nothing where it stands, and asks before a hand’s order goes', () => {
-    expect(pressedRound(mine, shop, undefined, [])).toEqual({ stops: ['b', 'a'] });
-    expect(pressedRound(mine, shop, held(['b', 'a']), [])).toBeNull();
-    expect(pressedRound(mine, shop, held(['a', 'b'], true), [])).toBe('moved');
-    expect(pressedRound(mine, shop, held(['b', 'a'], true), [DAY.at])).toEqual({
-      stops: ['b', 'a'],
-    });
-    expect(pressedRound([note('c', 1, 'cancelled')], shop, undefined, [])).toBeNull();
-  });
 
   it('by hand: keeps the delivered in front, drops what no longer waits, and calls it a hand’s where it differs', () => {
     const day = [...mine, note('d', 3, 'delivered'), note('c', 1, 'cancelled')];
@@ -93,28 +79,26 @@ describe('a write of one driver’s day', () => {
   });
 });
 
-describe('who may arrange', () => {
+describe('who may sort', () => {
   const holding = (...rights: (keyof PermissionLayer)[]) => ({
     root: false,
     permissions: Object.fromEntries(rights.map((right) => [right, true])),
   });
-  const office = holding('deliveries.canArrange', 'deliveries.canView');
-  const driver = holding('deliveries.canArrange', 'deliveries.canDeliver');
 
-  it('lets whoever sees the office’s day arrange any driver’s, or all', () => {
-    expect([mayArrange(office, 'me'), mayArrange(office, 'me', 'tai')]).toEqual([true, true]);
-    expect(mayArrange({ root: true, permissions: {} }, null)).toBe(true);
+  it('takes the right and seeing every note, both', () => {
+    expect(mayArrange(holding('deliveries.canArrange', 'deliveries.canView'))).toBe(true);
+    expect(mayArrange(holding('deliveries.canArrange'))).toBe(false);
+    expect(mayArrange(holding('deliveries.canView'))).toBe(false);
   });
 
-  it('lets a driver arrange their own alone', () => {
-    expect(mayArrange(driver, 'tai', 'tai')).toBe(true);
-    expect([mayArrange(driver, 'tai', 'tu'), mayArrange(driver, 'tai')]).toEqual([false, false]);
-    expect(mayArrange(holding('deliveries.canArrange'), 'tai', 'tai')).toBe(false);
+  it('lets no driver sort by being one, their own day included', () => {
+    expect(mayArrange(holding('deliveries.canArrange', 'deliveries.canDeliver'))).toBe(false);
   });
 
-  it('lets nobody without the right, which a new company gives to no one', () => {
+  it('lets the root, and nobody without the right, which a new company gives to no one', () => {
+    expect(mayArrange({ root: true, permissions: {} })).toBe(true);
     const rest = holding(...PERMISSIONS.filter((right) => right !== 'deliveries.canArrange'));
-    expect([mayArrange(rest, 'tai'), mayArrange(rest, 'tai', 'tai')]).toEqual([false, false]);
+    expect(mayArrange(rest)).toBe(false);
     expect(baseSetup().base!['deliveries.canArrange']).toBe(false);
   });
 });

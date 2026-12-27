@@ -39,6 +39,16 @@ export const deliveriesAddress = (day: string, to?: string) =>
     ? `/deliveries?${DAY_KEY}=${day}&${TO_KEY}=${to}`
     : `/deliveries?${DAY_KEY}=${day}`;
 
+/** The sort page's address: the driver (their id) and the day, each only once chosen. */
+export const DRIVER_KEY = 'driver';
+export const sortAddress = (driver?: string, day?: string) => {
+  const query = new URLSearchParams({
+    ...(driver === undefined ? {} : { [DRIVER_KEY]: driver }),
+    ...(day === undefined ? {} : { [DAY_KEY]: day }),
+  }).toString();
+  return query === '' ? '/deliveries/sort' : `/deliveries/sort?${query}`;
+};
+
 /** A driver's day, where its close is: the page of that driver's notes of a delivery day. */
 export const driverDayPath = (day: string, driverId: string) =>
   `/deliveries/${day}/drivers/${driverId}`;

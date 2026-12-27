@@ -277,12 +277,10 @@ import {
   madeOn,
   madeDaysFor,
   addDays,
-  arrangeRoundRequestSchema,
   handedRound,
   mayArrange,
   orderRoundRequestSchema,
   type Point,
-  pressedRound,
   type Round,
   type RoundDay,
   type RoundWrite,
@@ -2017,38 +2015,34 @@ export function createFakeApi({
         .records()
         .filter((one) => one.day === day),
     );
-  /** A day's stored orders written for `drivers`, as the BFF writes them: refused to who may not arrange `driver`'s
-   * (every driver's where none is named), for a day before yesterday and with no shop's place. */
-  const writeRounds = (
-    action: 'delivery.arrange' | 'delivery.order',
+  /** One driver's stored order of a day written, as the BFF writes it: refused to who may not sort, for a day before
+   * yesterday and with no shop's place. */
+  const writeRound = (
     day: string,
-    driver: string | undefined,
-    drivers: readonly string[],
+    driver: string,
     of: (mine: DeliveryRequest[], shop: Point, held: RoundDay | undefined) => RoundWrite,
   ): RoundResult => {
     const who = signedInUser(device.authId()!);
-    if (!mayArrange(who, who.person, driver)) throw new ApiError(403);
+    if (!mayArrange(who)) throw new ApiError(403);
     const from = addDays(DEMO_TODAY, -1);
     const shop = config.shopPlace;
     if (day < from || !shop) throw new ApiError(400);
     const person = actor();
     const by = person ? { id: person.id, name: person.name } : { id: null, name: ROOT.name };
     const at = Date.parse(`${DEMO_TODAY}T09:00:00Z`) + logged.length * 60_000;
-    const notes = dueOn(day);
-    const put: Round[] = [];
-    for (const one of drivers) {
-      const days = rounds.at(one)?.record.days ?? [];
-      const wrote = of(
-        notes.filter((note) => note.driver.id === one),
-        shop,
-        days.find((held) => held.day === day),
-      );
-      if (wrote === 'moved') return { kind: 'conflict' };
-      if (wrote) put.push({ id: one, days: withRoundDay(days, { day, ...wrote, by, at }, from) });
-    }
-    if (put.length > 0) {
+    const days = rounds.at(driver)?.record.days ?? [];
+    const wrote = of(
+      dueOn(day).filter((note) => note.driver.id === driver),
+      shop,
+      days.find((held) => held.day === day),
+    );
+    if (wrote === 'moved') return { kind: 'conflict' };
+    if (wrote) {
+      const put: Round[] = [
+        { id: driver, days: withRoundDay(days, { day, ...wrote, by, at }, from) },
+      ];
       rounds.put(put);
-      enter(action, day, null, { day, rounds: put });
+      enter('delivery.order', day, null, { day, rounds: put });
     }
     return { kind: 'done' };
   };
@@ -3707,20 +3701,6 @@ export function createFakeApi({
       }),
 
     roundsCopy: (held) => call('roundsCopy', () => rounds.copy(held)),
-    arrangeRound: (day, request) =>
-      call<RoundResult>(
-        'arrangeRound',
-        () => {
-          const asked = arrangeRoundRequestSchema.safeParse(request);
-          if (!asked.success) throw new ApiError(400);
-          const { driver, over } = asked.data;
-          const drivers = driver ? [driver] : [...new Set(dueOn(day).map((one) => one.driver.id))];
-          return writeRounds('delivery.arrange', day, driver, drivers, (mine, shop, held) =>
-            pressedRound(mine, shop, held, over),
-          );
-        },
-        () => ({ kind: 'conflict' }),
-      ),
     orderRound: (day, request) =>
       call<RoundResult>(
         'orderRound',
@@ -3728,7 +3708,7 @@ export function createFakeApi({
           const asked = orderRoundRequestSchema.safeParse(request);
           if (!asked.success) throw new ApiError(400);
           const { driver, stops, seen } = asked.data;
-          return writeRounds('delivery.order', day, driver, [driver], (mine, shop, held) =>
+          return writeRound(day, driver, (mine, shop, held) =>
             handedRound(mine, shop, held, stops, seen),
           );
         },

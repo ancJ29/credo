@@ -968,7 +968,6 @@ describe('the fake Api', () => {
         'returnOrder',
         'moveDelivery',
         'setDriverNote',
-        'arrangeRound',
         'orderRound',
         'roundsCopy',
         'setPoint',
@@ -6747,7 +6746,7 @@ describe('the fake Api’s days settled', () => {
     });
   });
 
-  it('The fake keeps the drivers’ stored orders as the BFF does: a day arranged, put in an order by hand, and a press over that asked to be told', async () => {
+  it('The fake keeps the drivers’ stored orders as the BFF does: a day put in an order over the one seen, by whoever holds both rights alone', async () => {
     const who = { client: 'fake.session' };
     const api = fake('', who);
     const held = await api.getConfig();
@@ -6759,65 +6758,50 @@ describe('the fake Api’s days settled', () => {
     const waiting = (await requestsOn(api, DEMO_TODAY)).filter(
       (one) => one.state === 'waiting' && one.driver.id === tung.id,
     );
+    const asked = { driver: tung.id, stops: waiting.map(({ id }) => id), seen: null };
     expect(await stored()).toEqual([]);
     // no shop's place, no order
-    expect(await status(api.arrangeRound(DEMO_TODAY, { over: [] }))).toBe(400);
+    expect(await status(api.orderRound(DEMO_TODAY, asked))).toBe(400);
     await api.saveConfig(
       { ...held.config, shopPlace: { address: 'Shop', lat: 10, lng: 106 } },
       held.version,
     );
-    for (const one of waiting) {
-      await api.setPoint(one.id, {
-        version: await versionAt(api, DEMO_TODAY, one.id),
-        point: { lat: 10.1, lng: 106.1 },
-      });
-    }
 
-    expect(await api.arrangeRound(DEMO_TODAY, { over: [] })).toEqual({ kind: 'done' });
+    expect(await api.orderRound(DEMO_TODAY, asked)).toEqual({ kind: 'done' });
     const day = (await stored()).find((one) => one.id === tung.id)!.days[0];
-    expect([...day.stops].sort()).toEqual(waiting.map(({ id }) => id).sort());
-    expect(await api.arrangeRound(DEMO_TODAY, { driver: tung.id, over: [] })).toEqual({
-      kind: 'done',
-    });
-
+    expect(day.stops).toEqual(asked.stops);
     const turned = { driver: tung.id, stops: [] };
     expect(await api.orderRound(DEMO_TODAY, { ...turned, seen: null })).toEqual({
       kind: 'conflict',
     });
     expect(await api.orderRound(DEMO_TODAY, { ...turned, seen: day.at })).toEqual({ kind: 'done' });
-    expect(await api.arrangeRound(DEMO_TODAY, { driver: tung.id, over: [] })).toEqual({
+
+    // a driver who holds the right and does not see every note is refused their own day, and so is one who sees and may not
+    const grant = async (permissions: Record<string, boolean>) => {
+      who.client = 'fake.session';
+      const { version, employee } = await personOf(api, tung.id);
+      await api.saveEmployee(tung.id, {
+        version,
+        name: employee.name,
+        extra: {},
+        permissions: { ...employee.permissions, ...permissions },
+      });
+      who.client = `fake.session.${tung.id}`;
+    };
+    for (const rights of [
+      { 'deliveries.canArrange': true, 'deliveries.canView': false },
+      { 'deliveries.canArrange': false, 'deliveries.canView': true },
+    ]) {
+      await grant(rights);
+      expect(await status(api.orderRound(DEMO_TODAY, asked))).toBe(403);
+    }
+    who.client = 'fake.session';
+    expect(await status(api.orderRound('2020-01-01', asked))).toBe(400);
+    expect(await status(api.orderRound(DEMO_TODAY, { ...turned, seen: 'x' as never }))).toBe(400);
+    const cued = fake('orderRound:409', { client: 'fake.session' });
+    expect(await cued.orderRound(DEMO_TODAY, { ...turned, seen: null })).toEqual({
       kind: 'conflict',
     });
-    // a driver who was not given the right is refused their own day
-    who.client = `fake.session.${tung.id}`;
-    expect(await status(api.arrangeRound(DEMO_TODAY, { driver: tung.id, over: [] }))).toBe(403);
-    who.client = 'fake.session';
-    // given it, a driver who does not see the office's day arranges their own alone, under their own name
-    const { version, employee } = await personOf(api, tung.id);
-    await api.saveEmployee(tung.id, {
-      version,
-      name: employee.name,
-      extra: {},
-      permissions: { ...employee.permissions, 'deliveries.canArrange': true },
-    });
-    who.client = `fake.session.${tung.id}`;
-    expect(await status(api.arrangeRound(DEMO_TODAY, { over: [] }))).toBe(403);
-    const byHand = (await stored()).find((one) => one.id === tung.id)!.days[0].at;
-    expect(await api.arrangeRound(DEMO_TODAY, { driver: tung.id, over: [byHand] })).toEqual({
-      kind: 'done',
-    });
-    who.client = 'fake.session';
-    expect(await status(api.arrangeRound('2020-01-01', { over: [] }))).toBe(400);
-    expect(await status(api.arrangeRound(DEMO_TODAY, { over: 'x' as never }))).toBe(400);
-    expect(await status(api.orderRound(DEMO_TODAY, { ...turned, seen: 'x' as never }))).toBe(400);
-    for (const call of ['arrangeRound', 'orderRound'] as const) {
-      const cued = fake(`${call}:409`, { client: 'fake.session' });
-      const answer =
-        call === 'arrangeRound'
-          ? await cued.arrangeRound(DEMO_TODAY, { over: [] })
-          : await cued.orderRound(DEMO_TODAY, { ...turned, seen: null });
-      expect(answer).toEqual({ kind: 'conflict' });
-    }
   });
 
   it('The fake’s histories carry the ids the BFF’s do: who did the act and the driver given, and none for the owner with no person', async () => {

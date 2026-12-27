@@ -1,4 +1,0 @@
-/* What holds a window: out of the flow, so a column with gaps opens none for it. */
-.apart {
-  position: absolute;
-}

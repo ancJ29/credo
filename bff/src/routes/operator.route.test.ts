@@ -594,7 +594,6 @@ describe('The operator reads and changes a client’s settings only through its 
         '│           └── /by (GET, HEAD)',
         '├── /api/reconciliations/:day/:driverId/close (POST)',
         '├── /api/request (POST)',
-        '├── /api/rounds/:day/arrange (POST)',
         '└── /api/rounds/:day/order (POST)',
       ].join('\n')}\n`,
     );

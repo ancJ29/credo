@@ -2558,11 +2558,7 @@ const SPORTSWEAR: DemoKind = {
     departments: [
       { name: 'Chủ cửa hàng', permissions: SPORTSWEAR_CHU, extra: {} },
       { name: 'Nhân viên', permissions: SPORTSWEAR_NHAN_VIEN, extra: {} },
-      {
-        name: 'Giao hàng',
-        permissions: { 'deliveries.canDeliver': true, 'deliveries.canArrange': true },
-        extra: {},
-      },
+      { name: 'Giao hàng', permissions: { 'deliveries.canDeliver': true }, extra: {} },
     ],
     positions: [],
     people: [

@@ -169,9 +169,7 @@ export const deliveryRoutes = {
 
 /** The drivers' stored orders of a delivery day, under `ROUTES.rounds`: they are read in the copy `rounds`. */
 export const roundRoutes = {
-  /** The day arranged by the press, one driver's or every driver's. */
-  arrange: (day: string) => `${ROUTES.rounds}/${day}/arrange`,
-  /** One driver's day put in an order by hand. */
+  /** One driver's day put in an order. */
   order: (day: string) => `${ROUTES.rounds}/${day}/order`,
 };
 

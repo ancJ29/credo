@@ -184,7 +184,7 @@ describe('a write marks the reads it changes stale', () => {
   });
 
   it('A day’s order written, or refused, ends once the copy of the stored orders on screen has been read again', async () => {
-    for (const act of ['arrangeRound', 'orderRound'] as const) {
+    for (const act of ['orderRound'] as const) {
       for (const answer of [
         () => Promise.resolve({ kind: 'done' }),
         () => Promise.reject(new Error('refused')),

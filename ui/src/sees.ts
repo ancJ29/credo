@@ -19,7 +19,6 @@ import {
   staffConfig,
   type UserView,
   madeOn,
-  mayArrange,
   movesFrom,
   numberOrder,
 } from '@credo/shared';
@@ -36,10 +35,6 @@ import { idShown, licenceMark } from './staffNames';
  * same people in its staff copy, the personal items only where the person may see them (the server leaves
  * them out for anyone else), and a screen draws what the person's rights and the company's switches allow.
  * The server checks every write by itself. */
-
-/** Whether this user may arrange the round of `driver` (their id), or, with none named, every driver's: `mayArrange`. */
-export const mayArrangeHere = (user: UserView, driver?: string) =>
-  mayArrange(user, user.person, driver);
 
 /** Whether a user is drawn the personal items: the right, and the company keeping any. */
 export const seesPersonal = (user: UserView, fields: StaffFields) =>
