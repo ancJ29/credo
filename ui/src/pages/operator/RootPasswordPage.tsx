@@ -59,6 +59,13 @@ function RootPasswordForm({
     setDone({ made: reply.made });
   }
 
+  /** A box's refusal goes as the box is typed in. */
+  const type = (box: keyof typeof typed, value: string) => {
+    setTyped({ ...typed, [box]: value });
+    if (typedWrong === { code: 'code', first: 'invalid', again: 'mismatch' }[box])
+      setTypedWrong(null);
+  };
+
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTypedWrong(null);
@@ -117,7 +124,7 @@ function RootPasswordForm({
                 required
                 error={typedWrong === 'code' ? t(PROBLEM.code) : undefined}
                 value={typed.code}
-                onChange={(event) => setTyped({ ...typed, code: event.currentTarget.value })}
+                onChange={(event) => type('code', event.currentTarget.value)}
               />
               <PasswordBox
                 label={t('person.passwordNew')}
@@ -126,7 +133,7 @@ function RootPasswordForm({
                 autoComplete="new-password"
                 error={typedWrong === 'invalid' ? t(PROBLEM.invalid) : undefined}
                 value={typed.first}
-                onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
+                onChange={(event) => type('first', event.currentTarget.value)}
               />
               <PasswordBox
                 label={t('person.passwordAgain')}
@@ -134,7 +141,7 @@ function RootPasswordForm({
                 autoComplete="new-password"
                 error={typedWrong === 'mismatch' ? t(PROBLEM.mismatch) : undefined}
                 value={typed.again}
-                onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
+                onChange={(event) => type('again', event.currentTarget.value)}
               />
               <ActionRow>
                 <ActionButton meaning="other" to={companyAddress(code)}>

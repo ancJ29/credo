@@ -499,7 +499,7 @@ the words the box shows.
   (`ui/src/parts/DeliveryDayMove.tsx`).
 - **Nothing opens over a window's title** until a press: no calendar or list opens by itself as the window does.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
-  under its box with an icon, in red, and replaces nothing. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
+  under its box with an icon, in red, and replaces nothing; it goes as soon as the box is typed in. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
   sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.
 - **The save bar** (`ui/src/components/organisms/SaveBar.tsx`) appears at the first change and stays at the foot, above a phone's
   bar: "N thay đổi chưa lưu", "Hoàn tác", "Lưu thay đổi". No page explains it in advance. A computer's bar starts at the side

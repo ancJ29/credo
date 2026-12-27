@@ -18,6 +18,15 @@ import { useSave } from '../useSave';
 /** The sign-up has no session: nothing here is signed out, and a refusal is said as a failed try. */
 const NO_SESSION = { onSignedOut: () => undefined };
 
+/** The box each refusal is said under. */
+const BOX_OF: Partial<Record<SignUpProblem, keyof SignUpValues>> = {
+  nameInvalid: 'name',
+  nameNoLetter: 'name',
+  taken: 'name',
+  contactNameInvalid: 'contactName',
+  phoneInvalid: 'contactPhone',
+};
+
 /**
  * A company asks to start with three boxes: its name, her own full name and the phone credo calls
  * (which is also her sign-in name), on credo's own card. No address and no password: the address is
@@ -35,8 +44,11 @@ export function SignUpPage({ api }: { api: Api }) {
   const problem: SignUpProblem | null =
     wrong ??
     (write.outcome === null ? null : write.outcome.kind === 'refused' ? 'refused' : 'unavailable');
-  const set = (field: keyof SignUpValues, value: string) =>
+  // A box's own refusal goes as the box is typed in; what was said of the whole stays.
+  const set = (field: keyof SignUpValues, value: string) => {
     setTyped((was) => ({ ...was, [field]: value }));
+    if (wrong !== null && BOX_OF[wrong] === field) setWrong(null);
+  };
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
