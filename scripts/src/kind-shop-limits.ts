@@ -125,8 +125,11 @@ export async function makeLimits({
       [ROUTES.orderFields, ORDER_FIELDS],
       [ROUTES.deliveryFields, NOTE_FIELDS],
     ] as const) {
-      const { version } = await call<ListSetupDoc>('GET', route, root);
-      await call('PUT', route, root, { setup: { customFields: fields }, version });
+      const { version, setup } = await call<ListSetupDoc>('GET', route, root);
+      // after those the company holds, which stay: its own fields are read on its records
+      const held = setup.customFields;
+      const added = fields.filter((field) => !held.some((one) => one.key === field.key));
+      await call('PUT', route, root, { setup: { customFields: [...held, ...added] }, version });
     }
     const copy = async <T>(name: 'staff' | 'customers' | 'products' | 'list-fields') =>
       (await call<{ data: T }>('GET', copyRoute(name), root)).data;

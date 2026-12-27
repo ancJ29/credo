@@ -14,6 +14,7 @@ import type { Stops } from '../stops';
 import { useSave } from '../useSave';
 import { usePhone } from '../usePhone';
 import { StepSays } from './StepSays';
+import classes from './ArrangePress.module.css';
 
 /** A driver with their notes of one day, all of them: never a tab's or a filter's. */
 export type ArrangedDriver = {
@@ -97,22 +98,25 @@ export function useArrange(
   );
   const { outcome } = saving;
   const says = asked ? (
-    <Dialog
-      opened
-      sheet
-      onClose={() => setAsked(null)}
-      title={t('stops.askTitle')}
-      acts={{
-        main: { label: t('stops.again'), onClick: () => arrange(asked.map(({ at }) => at)) },
-        others: [{ label: t('stops.keep'), onClick: () => setAsked(null) }],
-        danger: true,
-      }}
-      confirm={{
-        tone: 'danger',
-        icon: <IconArrowsSort size={ICON_SIZES.mark} />,
-        lines: [t('stops.askLost', { names: asked.map(({ name }) => name).join(', ') })],
-      }}
-    />
+    // The question stands over the page and takes no room in its column: out of the flow, so no gap opens for it.
+    <div className={classes.apart}>
+      <Dialog
+        opened
+        sheet
+        onClose={() => setAsked(null)}
+        title={t('stops.askTitle')}
+        acts={{
+          main: { label: t('stops.again'), onClick: () => arrange(asked.map(({ at }) => at)) },
+          others: [{ label: t('stops.keep'), onClick: () => setAsked(null) }],
+          danger: true,
+        }}
+        confirm={{
+          tone: 'danger',
+          icon: <IconArrowsSort size={ICON_SIZES.mark} />,
+          lines: [t('stops.askLost', { names: asked.map(({ name }) => name).join(', ') })],
+        }}
+      />
+    </div>
   ) : outcome === null || pressedOn !== day ? null : (
     <Stack gap={0}>
       {outcome.kind === 'conflict' ? (

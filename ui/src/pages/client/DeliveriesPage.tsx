@@ -8,7 +8,7 @@ import {
   type Language,
   phoneShown,
 } from '@credo/shared';
-import { Group, Stack, Text } from '@mantine/core';
+import { Box, Group, Stack, Text } from '@mantine/core';
 import { everyChoices } from '../../listChoices';
 import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
@@ -264,9 +264,12 @@ export function DeliveriesPage(page: PageProps) {
 
   // With a round, the day's press stands beside the day box from a tablet up.
   const daysAndPress = stops ? (
-    <Group gap="sm" align="flex-start">
-      {control}
-      {!phone && arrange.press}
+    // One row at every width from a tablet up: below a computer's the day box gives way to the press, never the press to it.
+    <Group gap="sm" align="flex-start" wrap="nowrap">
+      <Box flex={wide ? '0 0 auto' : '1 1 60%'} miw={0}>
+        {control}
+      </Box>
+      {!phone && arrange.press && <Box flex={wide ? '0 0 auto' : '0 1 auto'}>{arrange.press}</Box>}
     </Group>
   ) : (
     control

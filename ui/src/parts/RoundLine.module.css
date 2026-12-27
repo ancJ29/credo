@@ -1,4 +1,8 @@
 /* The line of a driver's day, inside their card under its head: what was arranged, the count with no point, the presses. */
+.apart {
+  position: absolute;
+}
+
 .line {
   display: flex;
   flex-direction: column;

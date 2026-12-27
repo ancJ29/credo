@@ -56,6 +56,8 @@ export const WIDTHS = {
   reason: 200,
   /** A button's popover: the filter bar's "More" and the columns' choice. The column menu's dropdown is as wide. */
   popover: 280,
+  /** A popover of choices named by records, whose names are long. */
+  popoverChoices: 360,
   /** The filter bar's popover where it holds ranges: two columns, as wide as the page allows less its margins. */
   popoverTwo: 720,
   /** The browser-tab sample of the icon preview: the tab's chip. */

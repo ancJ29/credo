@@ -2424,9 +2424,9 @@ export const ENTRIES: Entry[] = [
     name: 'ButtonPopover',
     kind: 'Buttons',
     description:
-      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, a function of whether the popover is open, drawing any one button, with its badge where it has one, and saying that open state on it) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`, never wider than the page less its margins), drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
+      'A button that opens a popover under it, at the end of its row: the screen gives the button (`button`, a function of whether the popover is open, drawing any one button, with its badge where it has one, and saying that open state on it) and what the popover holds (`children`); the popover is `WIDTHS.popover` wide, or, given `wide`, the width of two columns (`WIDTHS.popoverTwo`), or given `wide="choices"` that of choices with long names (`WIDTHS.popoverChoices`), neither wider than the page less its margins, drawn where the part stands (a press on what it holds is no press outside). A press on the button opens and closes it; a press outside or Escape closes it and the focus goes back to the button; a drop-down inside it answers its own Escape first, so the popover closes on the next one. Its `children` may be a function of its close, for a choice that ends it (the colour picker’s).',
     props:
-      'button: (opened: boolean) => ReactElement · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean',
+      "button: (opened: boolean) => ReactElement · children: ReactNode | ((close: () => void) => ReactNode) · wide?: boolean | 'choices'",
     useWhen: [
       'A row’s button that opens a few controls under it: the filter bar’s “More” and the columns’ choice draw through it.',
     ],

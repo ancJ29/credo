@@ -199,7 +199,7 @@ export function RoundWindow({ page, driver, day, notes, order, onClose }: RoundW
                 {phone ? (
                   number(picking?.open === true && picking.id === note.id)
                 ) : (
-                  <ButtonPopover button={number}>
+                  <ButtonPopover button={number} wide="choices">
                     {(close) => (
                       <div className={classes.choices}>
                         <PickerChoices

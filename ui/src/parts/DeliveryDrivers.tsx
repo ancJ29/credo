@@ -6,7 +6,7 @@ import {
   type StaffSetup,
   type Employee,
 } from '@credo/shared';
-import { Anchor, Stack, Text } from '@mantine/core';
+import { Anchor, Box, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -21,6 +21,7 @@ import { useStaff } from '../sees';
 import { settingsAddress } from '../settingsGroups';
 import { useSave } from '../useSave';
 import { useSavePart } from './OneSaveBar';
+import classes from './settings.module.css';
 
 /** The right that makes a person one the office may name as a delivery's driver. */
 const RIGHT = 'deliveries.canDeliver';
@@ -192,7 +193,15 @@ export function DriversForm({
   });
 
   return (
-    <form onSubmit={submit} noValidate>
+    // The two sections are parted as the page's sections are: they are this form's own children.
+    <Box
+      component="form"
+      onSubmit={submit}
+      noValidate
+      className={classes.sections}
+      display="flex"
+      style={{ flexDirection: 'column', gap: 'var(--mantine-spacing-lg)' }}
+    >
       <SettingsSection
         title={t('drivers.title')}
         split
@@ -247,7 +256,7 @@ export function DriversForm({
           </Stack>
         </SettingsSection>
       )}
-    </form>
+    </Box>
   );
 }
 

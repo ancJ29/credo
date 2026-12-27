@@ -451,6 +451,8 @@ export const GUIDELINE: {
         'The least width of a reason beside its act: the staff settings’ “still people” caption beside its button; below `WIDTHS.reason` it takes a line of its own.',
       popover:
         'A popover that opens under a button: the filter bar’s “More”, the columns’ choice, and a column’s menu. `WIDTHS.popover`.',
+      popoverChoices:
+        'A popover of choices named by records, whose names are long: the places of a delivery order. `WIDTHS.popoverChoices`, never wider than the page less its margins.',
       popoverTwo:
         'The filter bar’s “More” where it holds ranges of days: two columns, `WIDTHS.popoverTwo` at most and never wider than the page less its margins.',
       iconTab:
@@ -3663,7 +3665,7 @@ export const GUIDELINE: {
         {
           prop: 'wide',
           is: 'meaning',
-          line: 'That it holds two columns: it then opens as wide as the page allows less its margins, up to the table’s two-column width.',
+          line: 'That it holds more than the usual width: two columns (given alone), or choices named by long names (`choices`); it then opens at the table’s width for that, never wider than the page less its margins.',
         },
       ],
       decides: [
@@ -3671,6 +3673,10 @@ export const GUIDELINE: {
         {
           what: 'Its width where it holds two columns.',
           from: [{ table: 'WIDTHS', key: 'popoverTwo' }],
+        },
+        {
+          what: 'Its width where its choices have long names.',
+          from: [{ table: 'WIDTHS', key: 'popoverChoices' }],
         },
       ],
       fixes: [

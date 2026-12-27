@@ -117,14 +117,17 @@ export function RoundLine({
       )}
       {arrange.says}
       {open && (
-        <RoundWindow
-          page={page}
-          driver={driver}
-          day={day}
-          notes={notes}
-          order={order}
-          onClose={() => setOpen(false)}
-        />
+        // The window stands over the page and takes no room in the line.
+        <div className={classes.apart}>
+          <RoundWindow
+            page={page}
+            driver={driver}
+            day={day}
+            notes={notes}
+            order={order}
+            onClose={() => setOpen(false)}
+          />
+        </div>
       )}
     </div>
   );
