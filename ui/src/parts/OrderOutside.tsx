@@ -288,6 +288,8 @@ export function useOutside(
       : undefined;
   const asked = finish && (awaiting ?? byOffice);
   return {
+    /** A window is open over the order. */
+    open: Boolean((confirming && finish) || (mending && mendable) || (asking && offered)),
     busy: going.busy || finishing.busy,
     go: offered
       ? {
@@ -372,7 +374,7 @@ export function useOutside(
                 })
             }
             onTheirs={(current) => {
-              closeMend();
+              mender.clear();
               onTheirs(current);
             }}
             onClose={closeMend}
@@ -393,7 +395,7 @@ export function useOutside(
                 .then((done) => done && finishedAt(done.doc))
             }
             onTheirs={(current) => {
-              close();
+              going.clear();
               onTheirs(current);
             }}
             onClose={close}

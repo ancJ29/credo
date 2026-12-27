@@ -132,6 +132,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     onTheirs,
     urgent,
     outside,
+    rowsAt,
     save,
   } = useOrderOf(page, id, day);
   // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
@@ -256,7 +257,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // Every status button of the order in one row, at the top of the page under the customer's line, at every width.
   const statusRow = doc && (
     <OrderStatusRow
-      key={`moves:${doc.v}`}
+      key={`moves:${rowsAt}`}
       page={page}
       doc={doc}
       steps={steps}
@@ -277,7 +278,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   // The take-away ("Hủy") is the page's last part, after the tabs and their open panel, at every width.
   const cancelRow = doc && (
     <OrderStatusRow
-      key={`cancel:${doc.v}`}
+      key={`cancel:${rowsAt}`}
       part="cancel"
       page={page}
       doc={doc}

@@ -11,7 +11,7 @@ import {
   type SavedOrder,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type OrderResult } from '../api';
 import { newId } from '../ids';
@@ -46,6 +46,7 @@ import {
   useSendBoxes,
 } from './OrderSend';
 import { StepSays } from './StepSays';
+import { FormMessage } from '../components/molecules/FormMessage';
 
 /** What the page tells after a step that went through. */
 export type Done = 'given' | 'confirmedAlone' | 'sent' | 'cancelled' | 'reopened';
@@ -329,6 +330,18 @@ export function OrderStatusRow({
         }
       : undefined;
   const closeAsk = () => onAsk(null);
+  // a question whose act the order no longer offers goes, never to come back by itself
+  const withdrawn =
+    (asking === 'cancel' && take === undefined) || (asking === 'reopen' && !reopens);
+  useEffect(() => {
+    if (withdrawn) onAsk(null);
+  }, [withdrawn, onAsk]);
+  // the give's window stays once the order moved past a give, saying why it cannot be made
+  const stopped = order.request
+    ? t('orders.alreadyGiven', { number: order.request.number })
+    : gives && !confirming
+      ? undefined
+      : t('orders.locked');
   // the record a window of this row asks about
   const named = t('orders.sendSubject', { number: order.number, name: order.customer.name });
   // the confirm made at once says what it left under the row, else the reopen's outcome; the give's dialog says its own, and the cancel's outcome is said under the cancel
@@ -402,9 +415,10 @@ export function OrderStatusRow({
         onDone={onDone}
         onTheirs={onTheirs}
       />
-      {gives && asking === 'give' && !confirming && (
+      {asking === 'give' && (
         <SendDialog
           page={page}
+          stopped={stopped}
           title={t('orders.confirmSubmit')}
           subject={t('orders.sendSubject', {
             number: order.number,
@@ -419,7 +433,6 @@ export function OrderStatusRow({
           customer={order.customer}
           onSend={send(doc)}
           onTheirs={(current) => {
-            closeAsk();
             clearSend();
             onTheirs(current);
           }}
@@ -471,9 +484,12 @@ function SendDialog({
   onSend,
   onTheirs,
   onClose,
+  stopped,
 }: {
   page: PageProps;
   title: string;
+  /** Why the give can no longer be made: said in the window, its main closed. */
+  stopped?: string | undefined;
   /** The line under the title: the order's number and its customer. */
   subject: string;
   submit: string;
@@ -525,7 +541,7 @@ function SendDialog({
                   const held = Object.keys(extra).length > 0 ? extra : undefined;
                   onSend(driverId, day, give?.lines, place, memo, held);
                 },
-                disabled: !ready,
+                disabled: !ready || stopped !== undefined,
                 busy,
               },
               others: [{ label: t('parts.cancel'), onClick: onClose }],
@@ -533,6 +549,7 @@ function SendDialog({
           : undefined
       }
     >
+      {stopped !== undefined && <FormMessage kind="warning">{stopped}</FormMessage>}
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         <SendForm {...boxes} />
       </Loaded>
