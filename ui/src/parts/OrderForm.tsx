@@ -542,7 +542,15 @@ function FormFields({
         record={!existing}
         icon={<IconListDetails size={ICON_SIZES.inline} />}
         title={t('orders.details')}
-        line={orderedReady ? shownDay(day, language) : ''}
+        // a phone's folded draft names whom the order is for, beside its day
+        line={[
+          orderedReady ? shownDay(day, language) : '',
+          walkInOn
+            ? buyer.name.trim()
+            : pickableCustomers.find(({ id }) => id === customerId)?.name,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       >
         {dayBoxes}
         {customerPart}

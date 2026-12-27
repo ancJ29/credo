@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Fold } from '../components/atoms/Fold';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
-import { RecordOwn, type useOwnBoxes } from './RecordOwn';
+import { ownHeld, RecordOwn, type useOwnBoxes } from './RecordOwn';
 
 /** The order form's last two sections, the company's own fields (where it has any) and the note: folds on a phone, a
  * draft's ruled as its register's rows and a new order's as plain open rows; from 768 each its card, drawn open. */
@@ -24,8 +24,8 @@ export function OrderFormMore({
   noteBox: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
-  const language = i18n.language as Language;
-  // A draft's edit on a phone keeps its sections folded, a refused one opening.
+  const held = ownHeld(own.fields, own.stored, i18n.language as Language);
+  // A draft's edit on a phone keeps its sections folded, a refused one opening; each grey line says what is held.
   if (phone && existing)
     return (
       <>
@@ -33,7 +33,7 @@ export function OrderFormMore({
           <SectionCard
             fold="own"
             title={t('own.title')}
-            line={own.fields.map((field) => field.label[language]).join(', ')}
+            line={held.map(({ value }) => value).join(', ')}
             failed={own.refused.length > 0 || own.tooLong}
           >
             <RecordOwn own={own} bare />
