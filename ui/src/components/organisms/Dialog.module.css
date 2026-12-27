@@ -25,6 +25,12 @@
   background: var(--mantine-color-body);
 }
 
+/* A fold that ends what a window holds draws no line under itself: the foot's own line closes it. It ends it where
+   neither it nor anything round it, inside the boxes, has a sibling after. The fold's line is its inline style. */
+.boxes [data-fold-item]:not(:has(~ *), .boxes :has(~ *) [data-fold-item]) {
+  border-bottom: 0 !important;
+}
+
 /* A sheet's body is what scrolls, and a sticky box stops at its padding: the foot is let down past it. */
 .sheetFoot {
   bottom: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));

@@ -75,7 +75,7 @@ export function Fold({
           chevron: held ? { display: 'none' } : undefined,
         }}
       >
-        <Accordion.Item value="fold">
+        <Accordion.Item value="fold" data-fold-item="">
           <Accordion.Control
             aria-label={title}
             aria-describedby={lineShown ? lineId : undefined}
