@@ -1884,13 +1884,15 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
 
   it('leaves the customer’s book of addresses out of the order’s copy and of its delivery’s, and keeps the main address and the phone', async () => {
     const w = await ordersTenant(cs);
+    const place = newId();
     const { v } = await docIn(w.t.rootCall, 'customers', w.ids.anh);
     const saved = await w.t.rootCall.send('PUT', customerRoutes.one(w.ids.anh), {
       name: 'Anh Hùng',
       extra: {
         phone: '0901 111 222',
         address: '12 Lê Lợi',
-        addresses: [{ address: '77 Nguyễn Huệ' }],
+        addresses: [{ id: place, address: '77 Nguyễn Huệ' }],
+        usualPlace: place,
       },
       version: v,
     });
@@ -1901,6 +1903,7 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       extra: { phone: '0901 111 222', address: '12 Lê Lợi' },
     });
     expect(draft.record.customer.extra).not.toHaveProperty('addresses');
+    expect(draft.record.customer.extra).not.toHaveProperty('usualPlace');
     const resaved = w.orderDoc(
       await w.office.call.send('PUT', orderRoutes.one(draft.record.id), {
         ...w.resaveBody(),
@@ -1908,9 +1911,10 @@ describe('a walk-in buyer, the order’s own dates, a copy and the customer’s 
       }),
     );
     expect(resaved.record.customer.extra).not.toHaveProperty('addresses');
+    expect(resaved.record.customer.extra).not.toHaveProperty('usualPlace');
     const sent = await w.confirmed(resaved);
-    expect((await w.requestDoc(sent.record.request!.id)).record.customer.extra).not.toHaveProperty(
-      'addresses',
-    );
+    const { extra } = (await w.requestDoc(sent.record.request!.id)).record.customer;
+    expect(extra).not.toHaveProperty('addresses');
+    expect(extra).not.toHaveProperty('usualPlace');
   });
 });

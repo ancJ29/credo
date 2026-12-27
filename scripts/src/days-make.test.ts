@@ -340,6 +340,22 @@ describe('the days of a shop, made through the product’s own back end', () => 
     }
   }, 60_000);
 
+  it('delivers to the first saved place where the company keeps no usual address', async () => {
+    await up(false);
+    const root = await asRoot();
+    const { config, version } = await root<{ config: object; version: string }>(
+      'GET',
+      ROUTES.config,
+    );
+    await root('PUT', ROUTES.config, { config: { ...config, usualPlaces: false }, version });
+
+    await make(DAYS);
+
+    const { notes } = await read();
+    const depots = notes.map((one) => String(one.customer.extra['address']));
+    expect(depots.filter((one) => one.startsWith('Nhà xe')).length).toBeGreaterThan(0);
+  }, 60_000);
+
   it('adds the ready orders after yesterday’s planned ones, given and waiting, one sent with its carrier, with the shop’s own fields and notes for the driver', async () => {
     await up(false);
 

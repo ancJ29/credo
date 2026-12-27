@@ -27,6 +27,7 @@ export const en = {
     remove: 'Remove',
     address: 'Delivery address',
     needsAddress: 'Enter an address to save the link.',
+    usual: 'Usual delivery address',
   },
   phone: {
     invalid: 'Phone number must be 10 or 11 digits, starting with 0.',
