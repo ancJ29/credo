@@ -6,20 +6,21 @@ import {
   QUANTITY_MAX,
   type SavedOrder,
 } from '@credo/shared';
-import { Box, Stack, Text, Textarea } from '@mantine/core';
-import { useEffect, useMemo, useState } from 'react';
+import { Stack, Text, Textarea, Title } from '@mantine/core';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
+import { AddLineBox } from './AddLineBox';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
+import { TYPE } from '../design-system/tokens';
 import { againOver, boxesOf } from '../orderFollow';
 import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
-import { usePhone } from '../usePhone';
 import { type FormBoxes, rowInHand } from './orderFormState';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
@@ -71,11 +72,11 @@ export function OrderCorrect({
   edit: ReturnType<typeof useTypedEdit>;
 }) {
   const { t, i18n } = useTranslation();
-  const phone = usePhone();
   const language = i18n.language as Language;
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
   const save = useSave<OrderDoc>(page);
+  const linesId = useId();
   const [open, setOpen] = useState(false);
   // Each press of the menu's item opens the form, once.
   const [seen, setSeen] = useState(pressed);
@@ -276,50 +277,68 @@ export function OrderCorrect({
           products={list}
           locked={locked}
         />
-        {rows.map((row, at) => (
-          <Box key={row.productId}>
-            <QuantityBox
-              before={<Text className={classes.name}>{named(row.productId)}</Text>}
-              text={row.text}
-              onText={(text) =>
-                setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
-              }
-              onEnter={() => undefined}
-              onLeave={() => undefined}
-              onUse={(from) => use(row.productId, from)}
-              bad={typed[at].kind !== 'quantity'}
-              picks={page.quantityPicks}
-              picksShown={used.includes(row.productId)}
-              end
-              act={
-                <ActionButton
-                  meaning="quiet"
-                  label={t('orders.removeLine', { name: named(row.productId) })}
-                  disabled={rows.length === 1}
-                  onClick={() => setRows(rows.filter((_, was) => was !== at))}
-                >
-                  {t('orders.remove')}
-                </ActionButton>
-              }
+        <Stack gap="xs">
+          <Title order={4} {...TYPE.groupLabel}>
+            {t('orders.inOrder', { n: rows.length })}
+          </Title>
+          <div className={classes.lines}>
+            {rows.map((row, at) => (
+              <div
+                key={row.productId}
+                className={classes.line}
+                role="group"
+                aria-labelledby={`${linesId}-${row.productId}`}
+              >
+                <QuantityBox
+                  namedBy={`${linesId}-${row.productId}`}
+                  before={
+                    <Text
+                      id={`${linesId}-${row.productId}`}
+                      className={classes.name}
+                      {...TYPE.bodyStrong}
+                    >
+                      {named(row.productId)}
+                    </Text>
+                  }
+                  text={row.text}
+                  onText={(text) =>
+                    setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
+                  }
+                  onEnter={() => undefined}
+                  onLeave={() => undefined}
+                  onUse={(from) => use(row.productId, from)}
+                  bad={typed[at].kind !== 'quantity'}
+                  picks={page.quantityPicks}
+                  picksShown={used.includes(row.productId)}
+                  end
+                  act={
+                    <ActionButton
+                      meaning="quiet"
+                      label={t('orders.removeLine', { name: named(row.productId) })}
+                      disabled={rows.length === 1}
+                      onClick={() => setRows(rows.filter((_, was) => was !== at))}
+                    >
+                      {t('orders.remove')}
+                    </ActionButton>
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        </Stack>
+        <AddLineBox
+          product={
+            <RecordPicker
+              label={t('orders.product')}
+              placeholder={t('orders.chooseProduct')}
+              clearable
+              records={pickableProducts}
+              value={productId}
+              onChange={setProductId}
+              onText={setProductText}
+              text={productText}
+              noMatch={t('lists.products.noMatch')}
             />
-          </Box>
-        ))}
-        <QuantityBox
-          before={
-            // a phone's product box has a line to itself, its long names room in its list
-            <Box w={phone ? '100%' : undefined}>
-              <RecordPicker
-                label={t('orders.product')}
-                placeholder={t('orders.chooseProduct')}
-                clearable
-                records={pickableProducts}
-                value={productId}
-                onChange={setProductId}
-                onText={setProductText}
-                text={productText}
-                noMatch={t('lists.products.noMatch')}
-              />
-            </Box>
           }
           text={quantityText}
           onText={setQuantityText}
@@ -327,16 +346,8 @@ export function OrderCorrect({
           onLeave={() => undefined}
           bad={badQuantity}
           picks={page.quantityPicks}
-          act={
-            <ActionButton
-              meaning="other"
-              label={phone ? t('orders.addLine') : undefined}
-              disabled={!inHand || badQuantity}
-              onClick={addRow}
-            >
-              {phone ? t('orders.addShort') : t('orders.addLine')}
-            </ActionButton>
-          }
+          disabled={!inHand || badQuantity}
+          onAdd={addRow}
         />
         <Textarea
           label={t('orders.note')}

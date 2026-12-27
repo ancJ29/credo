@@ -1851,6 +1851,7 @@ export const en = {
     less: 'One less',
     more: 'One more',
     noLines: 'No products yet.',
+    inOrder: 'In the order · {{n}}',
     historyNone: 'No history yet.',
     remove: 'Remove',
     removeLine: 'Remove {{name}}',

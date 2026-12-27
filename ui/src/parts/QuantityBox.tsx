@@ -1,4 +1,4 @@
-import { Group, Input, Stack, TextInput } from '@mantine/core';
+import { Group, Input, Stack, TextInput, VisuallyHidden } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
 import { type ReactNode, type Ref, useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +15,8 @@ import classes from './QuantityBox.module.css';
  * is left. Under the whole line, moving nothing above it: `bad`'s words, that the text is no quantity, else the
  * company's ready numbers (`picks`), from a tablet's width under the box alone where `before` shares its line and
  * `end` is not asked, where `picksShown` and the text is a quantity or empty; a press of one replaces
- * what the box holds. No press puts the focus in the box. `onUse` is told the box or press a person used. */
+ * what the box holds. No press puts the focus in the box. `onUse` is told the box or press a person used. `namedBy` is
+ * the id of what names the line: the box's label is then not drawn and the box is named by both. */
 export function QuantityBox({
   text,
   onText,
@@ -29,6 +30,7 @@ export function QuantityBox({
   picks = [],
   picksShown = true,
   end,
+  namedBy,
 }: {
   text: string;
   onText: (text: string) => void;
@@ -43,11 +45,13 @@ export function QuantityBox({
   picksShown?: boolean;
   /** From a tablet's width the ready numbers stand at the line's end, where the box does. */
   end?: boolean;
+  namedBy?: string;
 }) {
   const { t, i18n } = useTranslation();
   const phone = usePhone();
   const press = useMatches(null, PRESS_QUERY);
   const id = useId();
+  const labelId = useId();
   const says = useId();
   const typed = quantityOf(text, i18n.language);
   const written = (value: number) => onText(plainNumberOf(value, i18n.language));
@@ -68,18 +72,28 @@ export function QuantityBox({
   const offered = picksShown && typed.kind !== 'bad' && picks.length > 0;
   // What names the line and the box side by side, from a tablet's width: the words and numbers under go under the box.
   const aside = before !== undefined && !end && !phone;
+  const label = (
+    <Input.Label id={labelId} htmlFor={id}>
+      {t('orders.quantity')}
+    </Input.Label>
+  );
   return (
     <div className={aside ? classes.aside : undefined}>
       <Stack gap="xs" className={aside ? classes.line : undefined}>
-        <Group align="flex-end" wrap="wrap" gap={phone ? 'sm' : 'md'}>
+        <Group
+          align={namedBy === undefined ? 'flex-end' : 'center'}
+          wrap="wrap"
+          gap={phone ? 'sm' : 'md'}
+        >
           {before}
           <Stack gap={0} maw="100%">
-            <Input.Label htmlFor={id}>{t('orders.quantity')}</Input.Label>
+            {namedBy === undefined ? label : <VisuallyHidden>{label}</VisuallyHidden>}
             <Group wrap="nowrap" gap="xs">
               <Group wrap="nowrap" gap={4} miw={0}>
                 {step(-1, t('orders.less'), <IconMinus size={ICON_SIZES.button} aria-hidden />)}
                 <TextInput
                   id={id}
+                  aria-labelledby={namedBy && `${labelId} ${namedBy}`}
                   ref={inputRef}
                   inputMode="decimal"
                   autoComplete="off"

@@ -30,7 +30,11 @@ export function usePickables(customers: Customer[], products: Product[], prices:
       products.map((one): Pickable => ({
         id: one.id,
         name: one.name,
-        line: `${prices && one.price !== undefined ? t('lists.products.priceLine', { price: money(one.price), unit: one.unit }) : one.unit} · ${one.code}`,
+        // the code alone; a price says what it is for
+        line:
+          prices && one.price !== undefined
+            ? `${t('lists.products.priceLine', { price: money(one.price), unit: one.unit })} · ${one.code}`
+            : one.code,
         words: [one.name, one.code, one.unit],
         phone: '',
       })),

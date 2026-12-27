@@ -17,6 +17,7 @@ export function RecordLines({
   totalShown = true,
   unitUnder = false,
   underLine = false,
+  strong = false,
   more,
 }: {
   headings: Headings;
@@ -28,6 +29,8 @@ export function RecordLines({
   unitUnder?: boolean;
   /** The phone's list stands under a line already (a tab's), so it draws none of its own above its first row. */
   underLine?: boolean;
+  /** The names bold: a list of an order being edited. */
+  strong?: boolean;
   /** The press that draws the next lines of a long record, under the rows and over the total. */
   more?: ReactNode;
 }) {
@@ -46,7 +49,14 @@ export function RecordLines({
           ...(acting ? [{ heading: '' }] : []),
         ]}
         rows={lines.map(({ key, name: words, to, unit, price, quantity, amount, note, act }) => {
-          const name = <PersonName quiet name={words} to={to} />;
+          const plain = <PersonName quiet name={words} to={to} />;
+          const name = strong ? (
+            <Text span inherit {...TYPE.bodyStrong}>
+              {plain}
+            </Text>
+          ) : (
+            plain
+          );
           return {
             key,
             cells: [
@@ -110,7 +120,7 @@ export function RecordLines({
       {lines.map(({ key, name, to, each, sum, note, act }) => (
         <li key={key} className={classes.row}>
           <div className={classes.name}>
-            <Text>
+            <Text {...(strong ? TYPE.bodyStrong : {})}>
               <PersonName quiet name={name} to={to} />
             </Text>
             <Text {...TYPE.caption}>{each}</Text>

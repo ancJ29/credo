@@ -3,3 +3,13 @@
   flex: 1;
   min-width: var(--credo-size-order-name-least);
 }
+
+/* The lines the order holds: one thin line between two products, over the first and under the last. */
+.lines {
+  border-top: var(--credo-px-1) solid var(--credo-border);
+}
+
+.line {
+  padding-block: var(--mantine-spacing-sm);
+  border-bottom: var(--credo-px-1) solid var(--credo-border);
+}
