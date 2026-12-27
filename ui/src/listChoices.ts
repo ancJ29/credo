@@ -104,14 +104,14 @@ export function everyChoices({
 /** What "Xem" counts when a drawer's draft names days the list has not read: the records of those days are not there to count, so no number is told. */
 export const OTHER_DAYS = Number.POSITIVE_INFINITY;
 
-/** The choices of a drawer's section of people, "All" not among them: those of the days held (`held`), or everyone (`every`, where known) once the draft names other days; the one chosen in the draft stays offered when the days are put back. */
+/** The choices of a drawer's section of people, "All" not among them: those of the days held (`held`), or everyone (`every`) once the draft names other days; the one chosen in the draft stays offered when the days are put back. A person who may not read the list (`every` none) is offered no name of the old days: the one chosen alone. */
 export function peopleChoices(
   held: readonly FilterChoice[],
   every: readonly FilterChoice[] | undefined,
   otherDays: boolean,
   chosen: string,
 ): FilterChoice[] {
-  const list = otherDays && every ? every : held;
+  const list = !otherDays ? held : (every ?? held.filter(({ value }) => value === chosen));
   const lost = list.some(({ value }) => value === chosen)
     ? []
     : (every ?? []).filter(({ value }) => value === chosen);

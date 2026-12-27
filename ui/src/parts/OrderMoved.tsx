@@ -62,6 +62,7 @@ export function OrderMoved({
   customers = [],
   fields = [],
   locked = false,
+  correct = false,
   onClose,
 }: {
   changes: readonly Moved[];
@@ -71,6 +72,8 @@ export function OrderMoved({
   customers?: readonly Customer[];
   fields?: readonly CustomField[];
   locked?: boolean;
+  /** The order, locked here, is put right with "Sửa đơn" by this person. */
+  correct?: boolean;
   onClose?: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -124,6 +127,13 @@ export function OrderMoved({
     }
   });
   if (!locked && said.length === 0) return null;
+  // a draft is edited freely: the form started again takes it
+  const way =
+    docs[0]?.record.state === 'draft'
+      ? 'orders.backToDraft'
+      : correct
+        ? 'orders.confirmedMeanwhile'
+        : 'orders.locked';
   return (
     <FormMessage
       kind="warning"
@@ -136,12 +146,7 @@ export function OrderMoved({
       }
     >
       <Stack gap={4}>
-        {locked && (
-          // a draft is edited freely: the form started again takes it
-          <Text size="sm">
-            {t(docs[0]?.record.state === 'draft' ? 'orders.backToDraft' : 'orders.locked')}
-          </Text>
-        )}
+        {locked && <Text size="sm">{t(way)}</Text>}
         {said.length > 0 && <Text size="sm">{t('orders.moved')}</Text>}
         {said.map(({ key, text }) => (
           <Text key={key} size="sm">

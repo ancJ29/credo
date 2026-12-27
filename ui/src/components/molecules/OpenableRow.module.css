@@ -87,6 +87,27 @@
   min-width: 0;
 }
 
+/* From 768 the name and the mark share the first line where there is room, the mark taking the next under a long name; on
+   a phone the name has its own line. The note and the tick stand under them at every width. */
+@media (--from-tablet) {
+  .head[data-tick='true']:has(.mark) .side:first-child {
+    display: flex;
+    flex: 1 0 calc(100% - var(--credo-press) - var(--mantine-spacing-sm));
+    flex-wrap: wrap;
+    max-width: calc(100% - var(--credo-press) - var(--mantine-spacing-sm));
+  }
+
+  .head[data-tick='true']:has(.mark) .name {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  /* A note never slips into what the first line has left beside the pencil. */
+  .head[data-tick='true']:has(.mark) .note {
+    flex-basis: auto;
+  }
+}
+
 /* The tick's words are never broken. */
 .head[data-tick='true'] .tick {
   order: 4;

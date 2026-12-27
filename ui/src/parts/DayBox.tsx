@@ -18,32 +18,40 @@ export function DayBox({
   minDate,
   maxDate,
   onChange,
+  needed,
   ...rest
 }: Omit<DateInputProps, 'minDate' | 'maxDate' | 'onBlur' | 'onInput' | 'placeholder'> & {
   minDate?: Day;
   /** The last day the box takes: a typed day after it is refused with words, as one before `minDate` is. */
   maxDate?: Day;
+  /** What an empty box says, for a day that must be given: as it opens empty, is cleared or is left; not while typed in. */
+  needed?: string;
 }) {
   const { t } = useTranslation();
   const [refused, setRefused] = useState<string | null>(null);
   // Only text a person typed is judged: a day the box was given outside its bounds is the caller's to say.
   const edited = useRef(false);
+  // The box holds no day yet while one is typed: nothing is missing until it is left.
+  const [typing, setTyping] = useState(false);
+  const missing = !rest.value && !typing ? needed : undefined;
   return (
     <DateInput
       {...rest}
       minDate={minDate}
       maxDate={maxDate}
       placeholder={t('fields.dayOrder')}
-      error={error ?? refused ?? undefined}
+      error={error ?? refused ?? missing}
       onChange={(value) => {
         setRefused(null);
         onChange?.(value);
       }}
       onInput={() => {
         edited.current = true;
+        setTyping(true);
         setRefused(null);
       }}
       onBlur={(event) => {
+        setTyping(false);
         if (!edited.current) return;
         edited.current = false;
         const typed = event.currentTarget.value.trim();

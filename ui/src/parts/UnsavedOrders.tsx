@@ -107,6 +107,7 @@ export function UnsavedEdit({
   at,
   subject,
   locked,
+  confirmed,
   onGoOn,
   onLetGo,
 }: {
@@ -115,6 +116,8 @@ export function UnsavedEdit({
   /** The order the question is about. */
   subject: string;
   locked: boolean;
+  /** Locked, but the order is put right with "Sửa đơn" by this person: said so, not that it cannot change. */
+  confirmed?: boolean;
   onGoOn?: (() => void) | undefined;
   onLetGo: () => void;
 }) {
@@ -138,7 +141,7 @@ export function UnsavedEdit({
           </Group>
         }
       >
-        {locked && <Text size="sm">{t('orders.locked')}</Text>}
+        {locked && <Text size="sm">{t(confirmed ? 'orders.confirmedKept' : 'orders.locked')}</Text>}
         <Text size="sm">
           {t('orders.editUnsaved', {
             time: timeOn(at, page.today(), i18n.language as Language),
