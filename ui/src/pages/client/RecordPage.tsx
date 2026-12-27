@@ -28,6 +28,7 @@ import { SaveMessage } from '../../components/organisms/SaveMessage';
 import { BackLink } from '../../components/atoms/BackLink';
 import { PageShell } from '../../parts/PageShell';
 import { CUSTOMER, PRODUCT, type Spec } from './recordSpecs';
+import { pinOn } from '../../pin';
 
 /**
  * One customer or product: the name and code over its form. Whoever may
@@ -207,6 +208,7 @@ function Record<D extends { v: string }, V>({
             prices: seesPrices(page.user),
             pricesRequired: page.pricesRequired !== false,
             stockKept: page.stockKept !== false,
+            pinOn: pinOn(page),
             onUndo: () => record.edit(false),
             onSave: (values) =>
               void record.save<RecordSaved<D>>(

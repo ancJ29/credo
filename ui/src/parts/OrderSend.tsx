@@ -7,6 +7,9 @@ import {
   NOTE_MAX,
   type OrderCustomer,
   type OrderLine,
+  type Pin,
+  pinnedAt,
+  pointOf,
   samePlace,
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
@@ -31,6 +34,8 @@ import { useDrivers } from '../sees';
 import { codeOrNotNamed } from '../staffNames';
 import { DayBox } from './DayBox';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
+import { PinPlace } from './PinPlace';
+import { type PinOn, pinOn } from '../pin';
 import classes from './OrderParts.module.css';
 import { RecordPicker } from './RecordPicker';
 import { useListFields } from '../listFields';
@@ -40,7 +45,7 @@ import { RecordOwn, useOwnBoxes } from './RecordOwn';
 export type SendLines = { productId: string; quantity: number }[];
 
 /** The address a delivery goes to, where it is not the order's own. */
-export type SendPlace = { address: string; mapUrl?: string };
+export type SendPlace = { address: string; mapUrl?: string; lat?: number; lng?: number };
 
 /** Whether the send window opens on the order's planned day: it lies in the window's first and last day (as `useSendBoxes` draws them). */
 const opensOn = (today: string, minDay: string, planned: string) => {
@@ -60,6 +65,9 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
   const [placeKey, setPlaceKey] = useState('');
   const [placeText, setPlaceText] = useState('');
   const [placeMap, setPlaceMap] = useState('');
+  const [placePin, setPlacePin] = useState<Pin>();
+  /** The map's window is open over the give's, which is held meanwhile. */
+  const [pinning, setPinning] = useState(false);
   /** The memo for the delivery's driver, as typed. */
   const [driverNote, setDriverNote] = useState('');
   /** The boxes of the delivery note's own values. */
@@ -92,6 +100,10 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
     onPlaceKey: setPlaceKey,
     onPlaceText: setPlaceText,
     onPlaceMap: setPlaceMap,
+    placePin,
+    onPlacePin: setPlacePin,
+    pinning,
+    onPinning: setPinning,
     driverNote,
     onDriverNote: setDriverNote,
     own,
@@ -125,6 +137,7 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
       setPlaceKey('');
       setPlaceText('');
       setPlaceMap('');
+      setPlacePin(undefined);
       setDriverNote('');
       own.reset();
     },
@@ -185,6 +198,7 @@ export function useSendBoxes(
           key: `p${at}`,
           label: one.address,
           mapUrl: one.mapUrl ?? '',
+          point: pointOf(one),
         })),
       ]
     : [];
@@ -202,6 +216,15 @@ export function useSendBoxes(
     mapUrlTyped(choice.placeMap) &&
     !linkAlone(typedPlace, choice.placeMap);
   const chosen = options.find((one) => one.key === key && key.startsWith('p'));
+  // An order written before its address was pinned takes the point the customer's record holds now for that address,
+  // so that the delivery is put in order too; the address is then sent as the delivery's own.
+  const pinnedSince =
+    key === '' && page.shop && customer && !pointOf(customer.extra)
+      ? customerPlaces(record ?? { extra: {} })
+          .filter((one) => samePlace(one, { address: ownAddress }))
+          .map(pointOf)
+          .find((point) => point !== undefined)
+      : undefined;
   const place =
     key === 'other'
       ? typedPlace === ''
@@ -209,10 +232,17 @@ export function useSendBoxes(
         : {
             address: typedPlace,
             ...(choice.placeMap.trim() ? { mapUrl: choice.placeMap.trim() } : {}),
+            ...pinnedAt(choice.placePin, typedPlace),
           }
       : chosen
-        ? { address: chosen.label, ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}) }
-        : undefined;
+        ? {
+            address: chosen.label,
+            ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}),
+            ...('point' in chosen ? chosen.point : {}),
+          }
+        : pinnedSince
+          ? { address: ownAddress, ...(ownMap ? { mapUrl: ownMap } : {}), ...pinnedSince }
+          : undefined;
   return {
     loaded,
     drivers: loaded.drivers,
@@ -227,6 +257,10 @@ export function useSendBoxes(
             onKey: choice.onPlaceKey,
             onText: choice.onPlaceText,
             onMap: choice.onPlaceMap,
+            pinOn: pinOn(page),
+            pin: choice.placePin,
+            onPin: choice.onPlacePin,
+            onPinWindow: choice.onPinning,
           },
     place,
     driverNote: choice.driverNote,
@@ -270,7 +304,7 @@ function PlaceBoxes({
     onKey: (key: string) => void;
     onText: (text: string) => void;
     onMap: (url: string) => void;
-  };
+  } & PlacePin;
 }) {
   const { t } = useTranslation();
   const { options } = places;
@@ -287,6 +321,13 @@ function PlaceBoxes({
         maxLength={ADDRESS_MAX}
         value={places.text}
         onChange={(event) => places.onText(event.currentTarget.value)}
+      />
+      <PinPlace
+        on={places.pinOn}
+        address={places.text}
+        pin={places.pin}
+        onPin={(next) => places.onPin?.(next)}
+        onWindow={places.onPinWindow}
       />
       <MapBox
         value={places.map}
@@ -371,6 +412,14 @@ function PlaceBoxes({
   );
 }
 
+/** What the typed address is pinned with: none draws no press. */
+type PlacePin = {
+  pinOn?: PinOn | undefined;
+  pin?: Pin | undefined;
+  onPin?: (pin: Pin | undefined) => void;
+  onPinWindow?: (open: boolean) => void;
+};
+
 /** The boxes of a step that sends (Confirm, Send again): the driver among the people allowed to deliver and the day, with a line under them when the step cannot be pressed yet; with no one allowed to deliver, it says to ask the admin instead. The submit is the caller's: the panel's own button from 768, a dialog's foot on a phone. */
 export function SendForm({
   drivers,
@@ -418,7 +467,7 @@ export function SendForm({
     onKey: (key: string) => void;
     onText: (text: string) => void;
     onMap: (url: string) => void;
-  };
+  } & PlacePin;
   /** The memo for the delivery's driver as typed: its box ends the form. None: no box, as before. */
   driverNote?: string;
   onDriverNote?: (text: string) => void;

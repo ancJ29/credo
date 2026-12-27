@@ -1,4 +1,10 @@
-import { orderDayOf, type OrderDoc, sameValue, type SaveOrderRequest } from '@credo/shared';
+import {
+  orderDayOf,
+  type OrderDoc,
+  pinnedAt,
+  sameValue,
+  type SaveOrderRequest,
+} from '@credo/shared';
 import {
   buyerOf,
   choiceOf,
@@ -8,6 +14,7 @@ import {
   noteOf,
   walkInOf,
 } from './parts/orderFormState';
+import { pinOf } from './pin';
 
 /** An order changed under the person who types on it: what of theirs is taken into the boxes, and what is said.
  * Part by part: only they changed it, theirs is taken; only the person did, or both did, the person's stays. */
@@ -47,7 +54,14 @@ export const boxesOf = (doc: OrderDoc): FormBoxes => ({
 
 const customerOf = ({ walkInOn, customerId, buyer }: CustomerPart) =>
   walkInOn
-    ? [true, buyer.name.trim(), buyer.phone, buyer.address.trim(), buyer.mapUrl.trim()]
+    ? [
+        true,
+        buyer.name.trim(),
+        buyer.phone,
+        buyer.address.trim(),
+        buyer.mapUrl.trim(),
+        pinnedAt(buyer.pin, buyer.address) ?? null,
+      ]
     : [false, customerId];
 
 /** Whether two values of a part are one. A quantity that is no number (a box's bad text) is nobody else's value. */
@@ -155,6 +169,9 @@ export function boxesOfRequest(request: SaveOrderRequest, drawn: OrderDoc): Form
           phone: walkIn.phone ?? '',
           address: walkIn.address ?? '',
           mapUrl: walkIn.mapUrl ?? '',
+          ...(walkIn.lat === undefined
+            ? {}
+            : { pin: pinOf({ ...walkIn, address: walkIn.address }) }),
         }
       : was.buyer,
     lines: request.lines,

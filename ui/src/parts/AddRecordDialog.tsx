@@ -5,6 +5,8 @@ import {
   extraIsValid,
   nameSchema,
   normalisePhone,
+  type Pin,
+  pinnedAt,
   PRICE_MAX,
   phoneIsValid,
   phoneKept,
@@ -36,6 +38,8 @@ import { PHONE_QUERY } from '../design-system/tokens';
 import { useMatches } from '../useMatches';
 import { useSave } from '../useSave';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
+import { PinPlace } from './PinPlace';
+import { type PinOn, pinOn } from '../pin';
 import { OwnFieldInput } from './ownFields';
 
 /** Every box of either kind's add, as the window holds them. */
@@ -71,6 +75,11 @@ type KindBoxes = {
   pricesRequired: boolean;
   /** Whether the company manages inventory: a product's stock tick is offered only then (a product added without it keeps the tick's default, unseen). */
   stockKept: boolean;
+  /** What a customer's address is pinned with, none where no press is drawn; the pin, and the map's window opening. */
+  pinOn: PinOn | undefined;
+  pin: Pin | undefined;
+  onPin: (pin: Pin | undefined) => void;
+  onPinWindow: (open: boolean) => void;
 };
 
 type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; price?: boolean };
@@ -78,7 +87,7 @@ type Wrong = { name: boolean; phone?: boolean; map?: boolean; unit?: boolean; pr
 /** What the window reads of a kind's boxes: which are wrong, the kind's own part of the `extra`, and the call that adds. */
 type Reading = {
   wrong: Wrong;
-  extra: Record<string, string | undefined>;
+  extra: Record<string, string | number | undefined>;
   add: (
     api: Api,
     given: { id: string; code: string; extra: Record<string, unknown> },
@@ -124,7 +133,7 @@ function ProductBoxes({ form, change, tried, wrong, price, onPrice, pricesRequir
   );
 }
 
-function CustomerBoxes({ form, change, tried }: KindBoxes) {
+function CustomerBoxes({ form, change, tried, pinOn, pin, onPin, onPinWindow }: KindBoxes) {
   const { t } = useTranslation();
   return (
     <>
@@ -139,6 +148,7 @@ function CustomerBoxes({ form, change, tried }: KindBoxes) {
         value={form.address}
         onChange={(event) => change({ address: event.currentTarget.value })}
       />
+      <PinPlace on={pinOn} address={form.address} pin={pin} onPin={onPin} onWindow={onPinWindow} />
       <MapBox
         value={form.mapUrl}
         onChange={(mapUrl) => change({ mapUrl })}
@@ -155,7 +165,12 @@ const KINDS: Record<
   {
     code: typeof addCustomerRequestSchema.shape.code;
     start: (typed: string, unit: string) => Form;
-    read: (form: Form, price: number | string, pricesRequired: boolean) => Reading;
+    read: (
+      form: Form,
+      price: number | string,
+      pricesRequired: boolean,
+      pin: Pin | undefined,
+    ) => Reading;
     Boxes: (boxes: KindBoxes) => React.JSX.Element;
     Folded: (boxes: KindBoxes) => React.JSX.Element | null;
   }
@@ -163,7 +178,7 @@ const KINDS: Record<
   customers: {
     code: addCustomerRequestSchema.shape.code,
     start: customerStart,
-    read: (form) => ({
+    read: (form, _price, _required, pin) => ({
       wrong: {
         name: !form.name.trim(),
         phone: form.phone !== '' && !phoneIsValid(form.phone),
@@ -173,6 +188,7 @@ const KINDS: Record<
         phone: phoneKept(form.phone, '').trim() || undefined,
         address: form.address.trim() || undefined,
         mapUrl: (form.address.trim() && form.mapUrl.trim()) || undefined,
+        ...pinnedAt(pin, form.address),
         note: form.note.trim() || undefined,
       },
       add: (api, { id, code, extra }) =>
@@ -260,6 +276,9 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
   /** The add's own id, made as the window opens: the same one is sent at every press, so an add whose answer was lost, pressed again, is one record. */
   const [id] = useState(newId);
   const [price, setPrice] = useState<number | string>('');
+  const [pin, setPin] = useState<Pin>();
+  /** The map's window stands over this one, which is held meanwhile. */
+  const [pinning, setPinning] = useState(false);
   const [tried, setTried] = useState(false);
   /** The company's own fields of the list, which the window shows as they arrive. */
   const { fields } = useListFields(kind, page);
@@ -281,7 +300,7 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
   }, [taken]);
   // The rules live in the shared schemas, the BFF's authority too: the form only asks them.
   const pricesRequired = page.pricesRequired !== false;
-  const reading = entry.read(form, price, pricesRequired);
+  const reading = entry.read(form, price, pricesRequired, pin);
   // An empty code is the next number, which the BFF makes.
   const codeValue = entry.code.safeParse(form.code.trim() || undefined);
   const codeError = taken
@@ -335,11 +354,16 @@ export function AddRecordDialog({ page, kind, start = '', onClose, ...rest }: Pr
     onPrice: setPrice,
     pricesRequired,
     stockKept: page.stockKept !== false,
+    pinOn: pinOn(page),
+    pin,
+    onPin: setPin,
+    onPinWindow: setPinning,
   };
   return (
     <Dialog
       opened
       onClose={onClose}
+      hold={pinning}
       title={t(`lists.${kind}.newTitle`)}
       problem={
         tooLong

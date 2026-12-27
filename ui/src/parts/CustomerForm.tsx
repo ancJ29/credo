@@ -11,12 +11,16 @@ import {
   phoneKept,
   phoneShown,
   nameSchema,
+  type Pin,
+  pinnedAt,
 } from '@credo/shared';
 import { Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { MapLink } from '../components/atoms/MapLink';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { newId } from '../ids';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
+import { PinPlace } from './PinPlace';
+import { type PinOn, pinOf } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { DetailField } from '../components/molecules/DetailField';
 import { PhoneText } from '../components/molecules/PhoneText';
@@ -56,6 +60,7 @@ export function CustomerForm({
   onSave,
   taken = false,
   holderOf = () => null,
+  pinOn,
 }: {
   doc: CustomerDoc;
   /** The company's own fields of its customers, as they stood when the form was drawn. */
@@ -72,6 +77,8 @@ export function CustomerForm({
   taken?: boolean;
   /** The name of whoever holds a code, from the list's copy, or null where it lacks them. */
   holderOf?: (code: string) => string | null;
+  /** What an address is pinned with (`pinOn`); none draws no press. */
+  pinOn?: PinOn | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -90,13 +97,16 @@ export function CustomerForm({
   const [note, setNote] = useState(first[3]);
   const [mapUrl, setMapUrl] = useState(() => textIn(customer.extra['mapUrl']));
   /** The other delivery addresses, as the form holds them: texts, each with the id it keeps. */
-  type Book = { id: string; address: string; mapUrl: string }[];
+  type Book = { id: string; address: string; mapUrl: string; pin?: Pin | undefined }[];
   const [firstBook] = useState<Book>(() =>
-    customerPlaces(customer).flatMap(({ id, address, mapUrl: url }) =>
-      id === undefined ? [] : [{ id, address, mapUrl: url ?? '' }],
+    customerPlaces(customer).flatMap((place) =>
+      place.id === undefined
+        ? []
+        : [{ id: place.id, address: place.address, mapUrl: place.mapUrl ?? '', pin: pinOf(place) }],
     ),
   );
   const [book, setBook] = useState(firstBook);
+  const [pin, setPin] = useState(() => pinOf(customer.extra));
   const changeBook = (id: string, next: Partial<Book[number]>) =>
     setBook(book.map((place) => (place.id === id ? { ...place, ...next } : place)));
   // The fields the form was drawn with: a field that arrives while it is open waits for the next draw.
@@ -121,7 +131,10 @@ export function CustomerForm({
       [codeBox.differs, t('lists.columns.code')],
       [phone !== first[1], t('lists.columns.phone')],
       [
-        address !== first[2] || mapUrl !== textIn(customer.extra['mapUrl']),
+        address !== first[2] ||
+          mapUrl !== textIn(customer.extra['mapUrl']) ||
+          JSON.stringify(pinnedAt(pin, address)) !==
+            JSON.stringify(pinnedAt(pinOf(customer.extra), first[2])),
         t('lists.columns.address'),
       ],
       [JSON.stringify(book) !== JSON.stringify(firstBook), t('places.others')],
@@ -157,12 +170,21 @@ export function CustomerForm({
       address: address.trim() || undefined,
       // A link beside no address is dropped: a link is never kept beside another address.
       mapUrl: (address.trim() && mapUrl.trim()) || undefined,
+      lat: pinnedAt(pin, address)?.lat,
+      lng: pinnedAt(pin, address)?.lng,
       note: note.trim() || undefined,
       ...ownStored(i18n.language, fields, own, { was: firstOwn, extra: customer.extra }),
     });
-    const kept = book.flatMap(({ id, address: text, mapUrl: url }) =>
+    const kept = book.flatMap(({ id, address: text, mapUrl: url, pin: held }) =>
       text.trim()
-        ? [{ id, address: text.trim(), ...(url.trim() ? { mapUrl: url.trim() } : {}) }]
+        ? [
+            {
+              id,
+              address: text.trim(),
+              ...(url.trim() ? { mapUrl: url.trim() } : {}),
+              ...pinnedAt(held, text),
+            },
+          ]
         : [],
     );
     const withBook: Record<string, unknown> = Object.fromEntries(
@@ -265,6 +287,7 @@ export function CustomerForm({
             value={address}
             onChange={(event) => setAddress(event.currentTarget.value)}
           />
+          <PinPlace on={pinOn} address={address} pin={pin} onPin={setPin} />
           <MapBox value={mapUrl} onChange={setMapUrl} tried={tried} alone={urlAlone} />
           {book.map((place) => (
             <Stack key={place.id} gap="xs">
@@ -273,6 +296,12 @@ export function CustomerForm({
                 maxLength={ADDRESS_MAX}
                 value={place.address}
                 onChange={(event) => changeBook(place.id, { address: event.currentTarget.value })}
+              />
+              <PinPlace
+                on={pinOn}
+                address={place.address}
+                pin={place.pin}
+                onPin={(next) => changeBook(place.id, { pin: next })}
               />
               <MapBox
                 value={place.mapUrl}

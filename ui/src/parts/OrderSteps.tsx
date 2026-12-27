@@ -542,7 +542,7 @@ function SendDialog({
       subject={subject}
       mainFirst={mainFirst === true}
       quiet={touch}
-      hold={choice.adding !== null}
+      hold={choice.adding !== null || choice.pinning}
       acts={
         drivers.length > 0
           ? {

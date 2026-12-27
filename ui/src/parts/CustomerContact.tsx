@@ -13,6 +13,7 @@ import {
   phoneIsValid,
   phoneShown,
   samePlace,
+  pointOf,
 } from '@credo/shared';
 import { Stack, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -282,6 +283,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
   const doc = copy.data?.records.find(({ record }) => record.id === customer.id) ?? null;
   const address = textIn(customer.extra['address']).trim();
   const mapUrl = textIn(customer.extra['mapUrl']).trim();
+  const point = pointOf(customer.extra);
   const places = doc === null ? [] : customerPlaces(doc.record);
   const hasMain = doc !== null && textIn(doc.record.extra['address']).trim() !== '';
   const book = places.slice(hasMain ? 1 : 0);
@@ -294,9 +296,14 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
     const extra = hasMain
       ? {
           ...target.record.extra,
-          addresses: [...book, { id: newId(), address, ...(mapUrl ? { mapUrl } : {}) }],
+          addresses: [...book, { id: newId(), address, ...(mapUrl ? { mapUrl } : {}), ...point }],
         }
-      : mergeExtra(target.record.extra, { address, mapUrl: mapUrl || undefined });
+      : mergeExtra(target.record.extra, {
+          address,
+          mapUrl: mapUrl || undefined,
+          lat: point?.lat,
+          lng: point?.lng,
+        });
     const sent = await run(async () => {
       const result = await api.saveCustomer(target.record.id, {
         version: target.v,

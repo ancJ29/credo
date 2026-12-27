@@ -15,12 +15,15 @@ import {
   type OrderCustomer,
   type OrderDoc,
   type OrderLine,
+  type Pin,
+  pinnedAt,
   type Product,
   type SaveOrderRequest,
 } from '@credo/shared';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
 import type { TypedQuantity } from '../number';
+import { pinOf } from '../pin';
 
 /** The state machine of the order form: what its boxes hold, what is worked out from them, and the
  * request a save sends. Pure, so the form draws and this decides. */
@@ -30,20 +33,29 @@ export const STAGES = 4;
 
 export type Lines = { productId: string; quantity: number }[];
 
-/** A walk-in buyer as the four boxes hold them: the phone as its digits. */
-export type Buyer = { name: string; phone: string; address: string; mapUrl: string };
+/** A walk-in buyer as the four boxes hold them: the phone as its digits; and the pin of the address, where one was
+ * confirmed. */
+export type Buyer = {
+  name: string;
+  phone: string;
+  address: string;
+  mapUrl: string;
+  pin?: Pin | undefined;
+};
 const NO_BUYER: Buyer = { name: '', phone: '', address: '', mapUrl: '' };
 
 /** The buyer an order's customer copy holds, as the boxes hold them; none for a customer's copy. */
-export const buyerOf = (customer: OrderCustomer | undefined): Buyer =>
-  customer && isWalkIn(customer)
-    ? {
-        name: customer.name,
-        phone: normalisePhone(textIn(customer.extra['phone'])),
-        address: textIn(customer.extra['address']),
-        mapUrl: textIn(customer.extra['mapUrl']),
-      }
-    : NO_BUYER;
+export const buyerOf = (customer: OrderCustomer | undefined): Buyer => {
+  if (!customer || !isWalkIn(customer)) return NO_BUYER;
+  const pin = pinOf(customer.extra);
+  return {
+    name: customer.name,
+    phone: normalisePhone(textIn(customer.extra['phone'])),
+    address: textIn(customer.extra['address']),
+    mapUrl: textIn(customer.extra['mapUrl']),
+    ...(pin ? { pin } : {}),
+  };
+};
 
 /** What the customer box holds for an order: the customer's id, none for a walk-in buyer (the switch holds that). */
 export const choiceOf = (customer: OrderCustomer | undefined) =>
@@ -106,7 +118,8 @@ export function heldBy(boxes: FormBoxes, madeDay: string) {
       boxes.buyer.name.trim() === kept.name &&
       boxes.buyer.phone === kept.phone &&
       boxes.buyer.address.trim() === kept.address &&
-      boxes.buyer.mapUrl.trim() === kept.mapUrl
+      boxes.buyer.mapUrl.trim() === kept.mapUrl &&
+      sameValue(pinnedAt(boxes.buyer.pin, boxes.buyer.address), pinnedAt(kept.pin, kept.address))
     );
   };
   const customer = (order: OrderDoc | null) =>
@@ -200,6 +213,7 @@ export function saveOf(
               ...(buyer.address.trim() && buyer.mapUrl.trim()
                 ? { mapUrl: buyer.mapUrl.trim() }
                 : {}),
+              ...(buyer.address.trim() ? pinnedAt(buyer.pin, buyer.address) : {}),
             },
           }
         : { customerId: boxes.customerId }),
