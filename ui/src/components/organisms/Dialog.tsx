@@ -163,7 +163,7 @@ export function Dialog({
         justify="space-between"
         mih={phone && !sheet ? 'calc(100dvh - 96px * var(--credo-scale, 1))' : undefined}
       >
-        <Stack>
+        <Stack className={foot.length > 0 ? classes.boxes : undefined}>
           {confirm && (
             <List spacing="xs" {...TYPE.confirmLine}>
               {confirm.lines.map((line) => (

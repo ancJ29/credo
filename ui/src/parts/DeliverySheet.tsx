@@ -7,8 +7,7 @@ import { dayOf, minuteOf, shownDay } from '../day';
 import { textIn } from '../listSheet';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { Tag } from '../components/atoms/Tag';
-import { LinesTable, mapTarget, mapUrlOf } from './OrderParts';
-import { MapLink } from '../components/atoms/MapLink';
+import { addressWithMap, LinesTable } from './OrderParts';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
 import { ownSection } from './ownFields';
@@ -54,8 +53,6 @@ export function DeliverySheet({
   const language = i18n.language as Language;
   const { customer, deliveredAt } = request;
   const phone = textIn(customer.extra['phone']);
-  const address = textIn(customer.extra['address']);
-  const map = mapTarget(mapUrlOf(request), address);
   /** A field's value: the words, or with a page to go to their link, which closes the view. */
   const linked = (name: string, to: string | undefined) =>
     to === undefined ? name : <PersonName quiet name={name} to={to} onClick={onClose} />;
@@ -85,7 +82,7 @@ export function DeliverySheet({
       acts={[]}
       sections={[
         {
-          title: t('orders.sentTitle'),
+          title: t('orders.tabInfo'),
           fields: [
             {
               label: t('orders.driver'),
@@ -102,7 +99,7 @@ export function DeliverySheet({
               value:
                 deliveredAt === undefined
                   ? undefined
-                  : `${minuteOf(deliveredAt, language)}, ${dayOf(deliveredAt, language)}`,
+                  : `${minuteOf(deliveredAt, language)} · ${dayOf(deliveredAt, language)}`,
             },
           ],
         },
@@ -111,16 +108,7 @@ export function DeliverySheet({
           fields: [
             { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
-            {
-              label: t('lists.columns.address'),
-              value:
-                map === '' ? undefined : (
-                  <>
-                    {address}
-                    <MapLink url={map} />
-                  </>
-                ),
-            },
+            { label: t('lists.columns.address'), value: addressWithMap(customer) },
           ],
         },
         ...noteSources(fields, request).flatMap((source) =>

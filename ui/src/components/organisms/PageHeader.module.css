@@ -49,6 +49,22 @@
     flex: 0 1 auto;
     min-width: 0;
   }
+
+  /* With a picture, the picture, the words and the acts are one wrapping line: acts that do not fit beside the picture
+     and the words stand under both, at the page's width, and never break in the narrow column beside the picture. */
+  .lead[data-acts] {
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  }
+
+  .lead[data-acts] > .leadText,
+  .lead[data-acts] .row {
+    display: contents;
+  }
+
+  .lead[data-acts] > :first-child {
+    flex: none;
+  }
 }
 
 /* A phone's record head: the title and its chip on one line (the chip wraps under a long title), the edit at the line's end and top, 8 px into the page's side (not inside a picture's text). */

@@ -493,6 +493,7 @@ export const en = {
     replaceLink: 'Replacement link',
     delete: 'Remove',
     linkTitle: 'New invite link for {{name}}',
+    replaceTitle: 'Replacement link for {{name}}',
     linkIntroActive:
       'Earlier links stop working at once. When {{name}} enrolls, the old passkeys are removed.',
     linkIntroInvited: 'Earlier invite links stop working at once.',
@@ -1897,7 +1898,7 @@ export const en = {
     notesOfDone: '{{n}} notes · {{done}} delivered',
     forDay: 'Scheduled for {{day}}',
     byDriver: 'Driver: {{name}}',
-    fromOrder: 'Created from order',
+    fromOrder: 'From order',
     collect: 'Amount to collect: {{total}}',
     collectTotal: 'Amount to collect',
     openOrder: 'Open order to re-dispatch',
@@ -2065,7 +2066,7 @@ export const en = {
       noNotes: 'cannot see delivery notes yet',
       steps: 'Steps they may press: {{steps}}',
       setAt: 'Change at “Order steps”',
-      byStep: 'A step with people chosen can be pressed only by them.',
+      byStep: 'A step with people chosen goes by who is chosen.',
     },
     button: {
       order: { reopen: 'Back to draft', cancel: 'Cancel order' },

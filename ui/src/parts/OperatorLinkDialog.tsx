@@ -86,7 +86,10 @@ export function OperatorLinkDialog({
       sheet
       hold={busy}
       onClose={onClose}
-      title={t('team.linkTitle', { name: colleague.name })}
+      // one who works already is invited to nothing: their link replaces the old one
+      title={t(colleague.state === 'active' ? 'team.replaceTitle' : 'team.linkTitle', {
+        name: colleague.name,
+      })}
       problem={problem === null ? undefined : t(PROBLEM[problem])}
       acts={{
         main: { label: t('team.linkMake'), onClick: () => void give(), busy },

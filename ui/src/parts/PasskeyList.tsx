@@ -2,6 +2,7 @@ import type { Language, PasskeyItem } from '@credo/shared';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Placeholder } from '../components/atoms/Placeholder';
 import { Tag } from '../components/atoms/Tag';
 import { RecordList, type RecordItem } from '../components/organisms/RecordList';
 import { dayOf } from '../day';
@@ -54,7 +55,13 @@ export function PasskeyList({
       line: used,
       cells: [
         dayOf(passkey.addedAt, language),
-        passkey.lastUsedAt === null ? t('passkey.never') : dayOf(passkey.lastUsedAt, language),
+        passkey.lastUsedAt === null ? (
+          <Placeholder key="never" inline>
+            {t('passkey.never')}
+          </Placeholder>
+        ) : (
+          dayOf(passkey.lastUsedAt, language)
+        ),
       ],
       quick: [],
       menu: [

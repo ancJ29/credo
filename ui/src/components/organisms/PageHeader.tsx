@@ -259,7 +259,7 @@ export function PageHeader({
   );
   if (!lead) return block;
   return (
-    <div className={classes.lead}>
+    <div className={classes.lead} data-acts={actions ? '' : undefined}>
       {lead}
       <div className={classes.leadText}>{block}</div>
     </div>

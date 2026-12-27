@@ -9,12 +9,19 @@ export function StatusMarked({
   late,
   urgent,
   held,
+  oneLine = false,
   ...chip
-}: { late: boolean; urgent: boolean; held?: number | null } & Parameters<typeof StatusBadge>[0]) {
+}: {
+  late: boolean;
+  urgent: boolean;
+  held?: number | null;
+  /** In a table's row, whose column takes the room: the chip and its marks never break onto two lines. */
+  oneLine?: boolean;
+} & Parameters<typeof StatusBadge>[0]) {
   const { t } = useTranslation();
   if (!late && !urgent && !held) return <StatusBadge {...chip} />;
   return (
-    <Group gap={4} wrap="wrap" component="span">
+    <Group gap={4} wrap={oneLine ? 'nowrap' : 'wrap'} component="span">
       <StatusBadge {...chip} />
       {late && <NoteMark kind="late" />}
       {urgent && <NoteMark kind="urgent" />}

@@ -1,4 +1,5 @@
 import {
+  drawnLetters,
   type IconKind,
   isHexColour,
   markLettersAreDrawn,
@@ -20,7 +21,7 @@ import { ActionButton } from '../components/atoms/ActionButton';
 import { ChangedField } from './ChangedField';
 import { ColourButtons } from './ColourButtons';
 import { IdentityFields } from './IdentityFields';
-import { markLettersOf } from '../logoSet';
+import { logoSet, markLettersOf, svgUrl } from '../logoSet';
 import { markLetter } from '../markLetter';
 import { LogoMaker } from './LogoMaker';
 import { PictureField } from './PictureField';
@@ -97,6 +98,19 @@ export function BrandingPage({
       onRemove={() => onRemove(kind)}
     />
   );
+  // With no icon of its own stored, the two icons are drawn by the app from the name, the letters and the colour: once
+  // one of those differs from what is saved, the stored addresses are old and the preview draws them from the draft.
+  const redrawn = was('colour', 'name', 'markLetters')
+    ? logoSet(drawnLetters(draft.name, code ?? '', draft.markLetters).join(''), brand)
+    : null;
+  const tabIcon =
+    redrawn !== null && !storedIcon('tab-icon')
+      ? svgUrl(redrawn.tab)
+      : (pictures['tab-icon']?.address ?? '');
+  const appIcon =
+    redrawn !== null && !storedIcon('app-icon')
+      ? svgUrl(redrawn.app)
+      : smallIcon(pictures['app-icon']?.address ?? '');
   const preview = (
     <BrandingPreview
       code={code}
@@ -109,8 +123,8 @@ export function BrandingPage({
       brand={brand}
       letters={draft.markLetters}
       whiteHeader={draft.whiteHeader}
-      tabIcon={pictures['tab-icon']?.address ?? ''}
-      appIcon={smallIcon(pictures['app-icon']?.address ?? '')}
+      tabIcon={tabIcon}
+      appIcon={appIcon}
       dirty={changed.length > 0}
       changed={{
         name: was('name', 'formattedName'),
@@ -277,7 +291,13 @@ export function BrandingPage({
             </SettingsSection>
           </Stack>
         </div>
-        {folded ? preview : <div className={classes.preview}>{preview}</div>}
+        {folded ? (
+          preview
+        ) : (
+          <div className={classes.preview} data-bar={changed.length > 0 ? 'true' : undefined}>
+            {preview}
+          </div>
+        )}
       </div>
     </div>
   );

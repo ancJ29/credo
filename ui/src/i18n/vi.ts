@@ -492,6 +492,7 @@ export const vi: Dictionary = {
     replaceLink: 'Đường dẫn thay thế',
     delete: 'Xóa',
     linkTitle: 'Đường dẫn mời mới cho {{name}}',
+    replaceTitle: 'Đường dẫn thay thế cho {{name}}',
     linkIntroActive:
       'Đường dẫn cũ hết hiệu lực ngay. Khi {{name}} đăng ký, khóa truy cập cũ bị hủy.',
     linkIntroInvited: 'Các đường dẫn mời trước đó sẽ hết hiệu lực ngay.',
@@ -1884,7 +1885,7 @@ export const vi: Dictionary = {
     notesOfDone: '{{n}} phiếu · {{done}} đã giao',
     forDay: 'Ngày giao: {{day}}',
     byDriver: 'Tài xế: {{name}}',
-    fromOrder: 'Tạo từ đơn hàng',
+    fromOrder: 'Từ đơn',
     collect: 'Tiền cần thu: {{total}}',
     collectTotal: 'Tiền cần thu',
     openOrder: 'Mở đơn hàng để gửi lại',
@@ -2050,7 +2051,7 @@ export const vi: Dictionary = {
       noNotes: 'chưa xem được phiếu giao hàng',
       steps: 'Bấm được các bước: {{steps}}',
       setAt: 'Sửa ở “Quy trình đơn hàng”',
-      byStep: 'Bước nào đã chọn người bấm thì chỉ người đó bấm được.',
+      byStep: 'Bước nào đã chọn người bấm thì theo người đã chọn.',
     },
     button: {
       order: { reopen: 'Chuyển về nháp', cancel: 'Hủy đơn hàng' },

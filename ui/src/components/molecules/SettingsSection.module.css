@@ -23,8 +23,10 @@
     align-items: start;
   }
 
+  /* With no head there is nothing to set beside: the body is as wide as below 1200, so a switch keeps to its row's end. */
   .section[data-split='true'][data-headless='true'] {
     display: flex;
+    align-items: stretch;
   }
 
   .section[data-split='true'][data-wide='true'] {

@@ -282,7 +282,7 @@ export function StepPeople({
             />
             <div>
               {outside.length > 0 && (
-                <Fold title={t('flow.who.add')} line={chosen('people', outside)}>
+                <Fold title={t('flow.who.add')} line={chosen('people', outside)} last>
                   <PeopleTicks
                     people={outside}
                     held={draft.people}

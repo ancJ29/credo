@@ -14,7 +14,7 @@ export function ChangedField({
 }) {
   const { t } = useTranslation();
   return (
-    <div className={classes.changed}>
+    <div className={classes.changed} data-room={changed && row ? 'true' : undefined}>
       {children}
       {changed && (
         <span className={classes.changedMark} data-row={row ? 'true' : undefined}>

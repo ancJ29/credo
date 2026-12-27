@@ -79,8 +79,9 @@ export function orderRows({
       <PersonName quiet name={order.customer.name} to={customerPathFor(user, order.customer)} />
     );
   /** An order's status as a chip with its marks, in the company's colour for the step where it names one. */
-  const marked = (order: Order) => (
+  const marked = (order: Order, inTable = false) => (
     <StatusMarked
+      oneLine={inTable}
       status={order.state}
       size="sm"
       word={words.of('order', order)}
@@ -205,7 +206,7 @@ export function orderRows({
           shownDay(orderDayOf(order), language),
           customerCell(order),
           ...(prices && moneyShown ? [order.total === undefined ? '' : money(order.total)] : []),
-          marked(order),
+          marked(order, true),
           ...(moneyShown ? [<PaymentTag key="payment" order={order} />] : []),
           order.request ? (
             <PersonName
@@ -232,7 +233,7 @@ export function orderRows({
           onClick={plainPress(() => quick.open(order.id))}
         />,
         customerCell(order),
-        marked(order),
+        marked(order, true),
       ],
     }));
 

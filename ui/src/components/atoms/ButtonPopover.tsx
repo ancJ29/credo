@@ -5,6 +5,9 @@ import { WIDTHS } from '../../design-system/tokens';
 /** The popover's width given `wide`: two columns, as wide as the page allows less its margins. */
 const TWO_COLUMNS = `min(${WIDTHS.popoverTwo}px, calc(100vw - var(--mantine-spacing-md) - var(--mantine-spacing-md)))`;
 
+/** One over a window's sticky title (Mantine's 1000). */
+const OVER_WINDOW_TITLE = 1001;
+
 /** See its gallery entry. */
 export function ButtonPopover({
   button,
@@ -28,6 +31,9 @@ export function ButtonPopover({
       onChange={change}
       position="bottom-end"
       withinPortal={false}
+      // Inside a window the list stands over its title. The window is its own layer, so a second window opened over it
+      // still covers both; on a page the list keeps Mantine's height, under every window.
+      zIndex={target?.closest('[role="dialog"]') ? OVER_WINDOW_TITLE : undefined}
       floatingStrategy="fixed"
       width={wide ? TWO_COLUMNS : WIDTHS.popover}
       // Escape is heard below: from the button it closes the popover, and from an open drop-down inside it closes that first.

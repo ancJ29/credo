@@ -102,7 +102,10 @@ function RootPasswordForm({
       status="ready"
     >
       <Stack gap="lg" maw={WIDTHS.column}>
-        {problem !== null && <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>}
+        {/* a refusal of what was typed is said under its box; this is for the touch and the save */}
+        {typedWrong === null && problem !== null && (
+          <FormMessage kind="error">{t(PROBLEM[problem])}</FormMessage>
+        )}
         <form onSubmit={submit} noValidate>
           <Panel>
             <Stack gap="lg">
@@ -112,6 +115,7 @@ function RootPasswordForm({
                 autoCapitalize="none"
                 autoComplete="off"
                 required
+                error={typedWrong === 'code' ? t(PROBLEM.code) : undefined}
                 value={typed.code}
                 onChange={(event) => setTyped({ ...typed, code: event.currentTarget.value })}
               />
@@ -120,6 +124,7 @@ function RootPasswordForm({
                 required
                 description={t('person.passwordHint')}
                 autoComplete="new-password"
+                error={typedWrong === 'invalid' ? t(PROBLEM.invalid) : undefined}
                 value={typed.first}
                 onChange={(event) => setTyped({ ...typed, first: event.currentTarget.value })}
               />
@@ -127,6 +132,7 @@ function RootPasswordForm({
                 label={t('person.passwordAgain')}
                 required
                 autoComplete="new-password"
+                error={typedWrong === 'mismatch' ? t(PROBLEM.mismatch) : undefined}
                 value={typed.again}
                 onChange={(event) => setTyped({ ...typed, again: event.currentTarget.value })}
               />

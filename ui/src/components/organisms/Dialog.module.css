@@ -6,6 +6,7 @@
 /* A full-screen dialog's foot on a phone: stays at the bottom of the screen while the form above it scrolls. */
 .foot {
   position: sticky;
+  z-index: 1;
   bottom: 0;
   padding-block: var(--mantine-spacing-xs);
   border-top: 1px solid var(--credo-border);
@@ -22,6 +23,12 @@
   padding-block: var(--mantine-spacing-xs) var(--mb-padding, var(--mantine-spacing-md));
   border-top: 1px solid var(--credo-border);
   background: var(--mantine-color-body);
+}
+
+/* A fold that ends what a window holds draws no line under itself: the foot's own line closes it. It ends it where
+   neither it nor anything round it, inside the boxes, has a sibling after. The fold's line is its inline style. */
+.boxes [data-fold-item]:not(:has(~ *), .boxes :has(~ *) [data-fold-item]) {
+  border-bottom: 0 !important;
 }
 
 /* A sheet's body is what scrolls, and a sticky box stops at its padding: the foot is let down past it. */
