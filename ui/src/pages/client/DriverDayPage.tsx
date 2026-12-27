@@ -376,6 +376,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
               opened={asking}
               onClose={() => setAsking(false)}
               title={t('reconcile.closeAsk', { name: driver.name })}
+              subject={forDay}
               toCollect={cashed ? figures.toCollect : undefined}
               handedIn={cashOf ?? undefined}
               waiting={figures.waiting.length}
