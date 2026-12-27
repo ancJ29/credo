@@ -181,6 +181,10 @@ export const TERMS: Term[] = [
         at: 'orders.placeLinkHint',
         why: 'a link’s example in its field, which ends in “…” as the link’s start does; no button',
       },
+      {
+        at: 'speak.step.',
+        why: 'what the microphone is doing while it lasts, a status; no button',
+      },
     ],
   },
 ];

@@ -12,7 +12,7 @@ import {
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import type { TFunction } from 'i18next';
-import { Radio, Stack, TextInput } from '@mantine/core';
+import { Radio, Stack } from '@mantine/core';
 import { IconCircleX } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ import { RecordLines, type RecordLine } from '../components/organisms/RecordLine
 import { Dialog } from '../components/organisms/Dialog';
 import { textIn } from '../listSheet';
 import type { CodesNow } from '../codeNow';
+import { SpokenInput } from './SpokenInput';
 
 /** The address a delivery request's customer was kept with, empty where there is none. */
 export const addressOf = ({ customer }: DeliveryRequest) => textIn(customer.extra['address']);
@@ -192,8 +193,8 @@ export function LinesTable({
   );
 }
 
-/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it. */
-export function useReason(reasons: readonly string[] | undefined, unasked = false) {
+/** Why a cancel is made: the reasons to choose from and "another reason" with a box for its own words. The reason it holds is the one chosen, or the words typed (none while nothing is chosen, or the box is empty). `unasked` leaves the question to a reader's voice, where the press above has said it; `spoken` lets the words be said on a phone. */
+export function useReason(reasons: readonly string[] | undefined, unasked = false, spoken = false) {
   const [chosen, setChosen] = useState('');
   const [typed, setTyped] = useState('');
   const reason = chosen === '' ? '' : chosen === OTHER ? typed.trim() : chosen;
@@ -203,6 +204,7 @@ export function useReason(reasons: readonly string[] | undefined, unasked = fals
       chosen={chosen}
       typed={typed}
       unasked={unasked}
+      spoken={spoken}
       onChosen={setChosen}
       onTyped={setTyped}
     />
@@ -224,6 +226,7 @@ function ReasonChoice({
   chosen,
   typed,
   unasked,
+  spoken,
   onChosen,
   onTyped,
 }: {
@@ -231,6 +234,7 @@ function ReasonChoice({
   chosen: string;
   typed: string;
   unasked: boolean;
+  spoken: boolean;
   onChosen: (value: string) => void;
   onTyped: (words: string) => void;
 }) {
@@ -254,12 +258,13 @@ function ReasonChoice({
         </Stack>
       </Radio.Group>
       {chosen === OTHER && (
-        <TextInput
+        <SpokenInput
           aria-label={t('orders.reasonTyped')}
           placeholder={t('orders.reasonTyped')}
           maxLength={CANCEL_REASON_MAX}
+          spoken={spoken}
           value={typed}
-          onChange={(event) => onTyped(event.currentTarget.value)}
+          onChange={onTyped}
         />
       )}
     </Stack>

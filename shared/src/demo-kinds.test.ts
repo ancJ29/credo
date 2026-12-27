@@ -569,7 +569,12 @@ describe('the kinds of company a seed fills', () => {
           lat: 10.86878,
           lng: 106.633831,
         },
+        speakToType: true,
       });
+      // no other kind says words in place of typing
+      expect(DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined)).toEqual([
+        sportswear,
+      ]);
       expect(shopPlaceSchema.safeParse(sportswear.settings.shopPlace).success).toBe(true);
       expect(sportswear).not.toHaveProperty('reconcile');
     });

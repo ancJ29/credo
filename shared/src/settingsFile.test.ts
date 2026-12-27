@@ -214,6 +214,17 @@ describe('the settings file', () => {
     expect(Object.keys(written(config))).not.toContain('shopPlace');
   });
 
+  it('leaves the company’s choice about speaking where a file names none, and copies no key where it has none', () => {
+    const held = { ...config, speakToType: true };
+    expect(settingsAfterFile(config, held)).toEqual(held);
+    const off = { ...config, speakToType: false };
+    expect(settingsAfterFile(off, held)).toEqual(off);
+    const written = (settings: TenantConfig) =>
+      (JSON.parse(settingsFileOf({ settings }, 'minh-phat')) as Parsed).settings;
+    expect(written(held)).toEqual(held);
+    expect(Object.keys(written(config))).not.toContain('speakToType');
+  });
+
   it('a copy holds the settings alone, whatever else the record given to it holds', () => {
     const held = { ...config, version: 'v7', id: 'tenant.x.config', at: 12345, logo: null };
 

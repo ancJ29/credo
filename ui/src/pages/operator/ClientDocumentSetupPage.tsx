@@ -21,6 +21,7 @@ import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSett
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
 import { ShopPlaceSettings } from '../../parts/ShopPlaceSettings';
+import { SpeakSettings } from '../../parts/SpeakSettings';
 import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
 import { SETUP_CALLS } from '../../setupCalls';
@@ -172,6 +173,14 @@ function ClientDocumentSetupForm({
           <ShopPlaceSettings
             maps={maps}
             readKey={['client-shop-place', client.code]}
+            read={() => api.getClientSettings(client.code)}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <SpeakSettings
+            readKey={['client-speak', client.code]}
             read={() => api.getClientSettings(client.code)}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}
