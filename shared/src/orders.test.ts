@@ -24,6 +24,7 @@ import {
   returnProblem,
   returnRequestSchema,
   correctionStands,
+  sameGoods,
   confirmedAlone,
   RETURNS_MAX,
   withReturn,
@@ -1482,6 +1483,17 @@ describe('A customer’s return of a fulfilled order', () => {
         lines: lines.map((line) => ({ ...line, quantity: line.quantity + 1 })),
       }),
     ).toBe(false);
+  });
+
+  it('repack: the same goods are the same products in the same quantities, in whatever order', () => {
+    const lines = [
+      { productId: 'P1', quantity: 2 },
+      { productId: 'P2', quantity: 1 },
+    ];
+    expect(sameGoods(lines, [...lines].reverse())).toBe(true);
+    expect(sameGoods(lines, [lines[0], { productId: 'P2', quantity: 3 }])).toBe(false);
+    expect(sameGoods(lines, [...lines, { productId: 'P3', quantity: 1 }])).toBe(false);
+    expect(sameGoods(lines, [lines[0]])).toBe(false);
   });
 
   it('repeat-press: a confirm with no driver stands where the order is confirmed with no delivery', () => {

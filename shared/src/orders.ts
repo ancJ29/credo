@@ -974,6 +974,16 @@ export function correctionStands(
   );
 }
 
+/** Whether two sets of lines are the same goods: the same products in the same quantities, in whatever order. */
+export function sameGoods(
+  one: readonly { productId: string; quantity: number }[],
+  other: readonly { productId: string; quantity: number }[],
+): boolean {
+  const goods = (lines: typeof one) =>
+    JSON.stringify(lines.map(({ productId, quantity }) => `${productId} ${quantity}`).sort());
+  return goods(one) === goods(other);
+}
+
 /** Whether an order stands as a confirm with no driver leaves it: confirmed, with no delivery. */
 export const confirmedAlone = (order: Pick<Order, 'state' | 'request'>): boolean =>
   order.state === 'confirmed' && order.request === null;
