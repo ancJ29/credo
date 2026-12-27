@@ -1,6 +1,7 @@
+import { Group } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from 'react';
-import { PHONE_QUERY } from '../../design-system/tokens';
+import { PHONE_QUERY, SPACING, WIDTHS } from '../../design-system/tokens';
 import { useOwnFoot } from '../../footing';
 import { useMatches } from '../../useMatches';
 import { ActionRow } from '../atoms/ActionRow';
@@ -69,10 +70,16 @@ export function PageFoot({
   message,
   main,
   quiet,
+  pinned = false,
+  oneRow = false,
 }: {
   message?: ReactNode;
   main: ReactNode;
   quiet?: ReactNode;
+  /** Pinned at every width, from a tablet's over the page's column and clear of the side menu. */
+  pinned?: boolean;
+  /** On a phone the two acts share one row, the main one taking what the other leaves. */
+  oneRow?: boolean;
 }) {
   const phone = useMatches(null, PHONE_QUERY);
   const covered = useCovered(phone);
@@ -87,30 +94,44 @@ export function PageFoot({
     [measure],
   );
   useBoxClear(foot, phone, covered, height);
-  const acts = (
-    <ActionRow>
-      {phone ? main : quiet}
-      {phone ? quiet : main}
-    </ActionRow>
-  );
+  const acts =
+    phone && oneRow ? (
+      <Group className={classes.oneRow} gap={SPACING.sm}>
+        {main}
+        {quiet}
+      </Group>
+    ) : (
+      <ActionRow>
+        {phone ? main : quiet}
+        {phone ? quiet : main}
+      </ActionRow>
+    );
   const lines = (
     <>
       {message}
       {acts}
     </>
   );
-  if (!phone) return <div className={classes.foot}>{lines}</div>;
+  if (!phone && !pinned) return <div className={classes.foot}>{lines}</div>;
   return (
     <>
       {/* In the page's flow, as tall as the pinned foot, so the last box can scroll clear of it. */}
       <div aria-hidden style={{ height }} />
       <div
         ref={ref}
-        className={`${classes.foot} ${classes.pinned}`}
+        className={[classes.foot, classes.pinned, !phone && classes.besideMenu]
+          .filter(Boolean)
+          .join(' ')}
         style={{ '--lift': `${covered}px` } as CSSProperties}
         data-testid="page-foot"
       >
-        {lines}
+        {phone ? (
+          lines
+        ) : (
+          <div className={classes.foot} style={{ maxWidth: WIDTHS.column, paddingBlock: 0 }}>
+            {lines}
+          </div>
+        )}
       </div>
     </>
   );

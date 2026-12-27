@@ -1,4 +1,4 @@
-/* A page's own foot: in the page's flow from a tablet's width, pinned to the foot of the screen on a phone, where the page has no bar under it; `--lift` is how far the keyboard covers the screen, so the foot stays over the keys. */
+/* A page's own foot: in the page's flow from a tablet's width, pinned to the foot of the screen on a phone, where the page has no bar under it, and at every width where the page asks (`pinned`); `--lift` is how far the keyboard covers the screen, so the foot stays over the keys. */
 .foot {
   display: flex;
   flex-direction: column;
@@ -15,4 +15,14 @@
     calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom));
   background: var(--mantine-color-body);
   border-top: var(--credo-bar-line);
+}
+
+/* Pinned from a tablet's width: from the side menu's edge to the right. */
+.besideMenu {
+  inset-inline-start: var(--app-shell-navbar-offset, 0);
+}
+
+/* A phone's two acts side by side; large text may wrap them. */
+.oneRow > :first-child {
+  flex: 1 1 auto;
 }

@@ -78,15 +78,11 @@
   white-space: nowrap;
 }
 
-/* Two lines at most: the district stands at an address's end. */
+/* Whole: the district, which a stop is placed by, stands at an address's end. */
 .address {
-  display: -webkit-box;
-  overflow: hidden;
   overflow-wrap: anywhere;
   color: var(--credo-text-muted);
   font-size: var(--mantine-font-size-sm);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .arrow[aria-disabled='true'] {

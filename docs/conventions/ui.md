@@ -512,7 +512,9 @@ the words the box shows.
   changed.
 - **A box that comes back holding a wrong value says so as the form opens.**
 - **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
-  A record's save bar may keep its buttons at the width of their words on a phone (held for the partners).
+  A record's save bar may keep its buttons at the width of their words on a phone (held for the partners). The sort page's
+  foot is an exception: it stays at the screen's foot at every width, since a long day's end is out of view, and on a phone
+  "Lưu" and "Hoàn tác" share one row (`PageFoot`, `pinned` and `oneRow`).
   A window's foot stays in view at every width while its form scrolls.
 - **A form says its own refusals under its boxes**; the browser's own bubble is never shown (`noValidate`).
 - **A code is a box like the name** (2026-12-15): whoever may edit may change it in the same save; a code already taken is said at

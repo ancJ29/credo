@@ -13,7 +13,8 @@ import classes from './QuantityBox.module.css';
  * (`before`), which a narrow screen puts on a row of its own. The box is text, since a quantity may hold a part (2,5),
  * with the phone's number keys and the mark; the text is the person's own, and the form writes it anew only as the box
  * is left. Under the whole line, moving nothing above it: `bad`'s words, that the text is no quantity, else the
- * company's ready numbers (`picks`), where `picksShown` and the text is a quantity or empty; a press of one replaces
+ * company's ready numbers (`picks`), from a tablet's width under the box alone where `before` shares its line and
+ * `end` is not asked, where `picksShown` and the text is a quantity or empty; a press of one replaces
  * what the box holds. No press puts the focus in the box. `onUse` is told the box or press a person used. */
 export function QuantityBox({
   text,
@@ -65,71 +66,75 @@ export function QuantityBox({
     );
   };
   const offered = picksShown && typed.kind !== 'bad' && picks.length > 0;
+  // What names the line and the box side by side, from a tablet's width: the words and numbers under go under the box.
+  const aside = before !== undefined && !end && !phone;
   return (
-    <Stack gap="xs">
-      <Group align="flex-end" wrap="wrap" gap={phone ? 'sm' : 'md'}>
-        {before}
-        <Stack gap={0} maw="100%">
-          <Input.Label htmlFor={id}>{t('orders.quantity')}</Input.Label>
-          <Group wrap="nowrap" gap="xs">
-            <Group wrap="nowrap" gap={4} miw={0}>
-              {step(-1, t('orders.less'), <IconMinus size={ICON_SIZES.button} aria-hidden />)}
-              <TextInput
-                id={id}
-                ref={inputRef}
-                inputMode="decimal"
-                autoComplete="off"
-                w={phone ? WIDTHS.quantityPhone : WIDTHS.quantity}
-                miw={0}
-                styles={{ input: { textAlign: 'center', paddingInline: 4 } }}
-                placeholder="1"
-                value={text}
-                error={bad}
-                aria-errormessage={bad ? says : undefined}
-                onChange={(event) => onText(event.currentTarget.value)}
-                onFocus={(event) => {
-                  onUse?.(event.currentTarget);
-                  onEnter();
-                }}
-                onBlur={onLeave}
-              />
-              {step(1, t('orders.more'), <IconPlus size={ICON_SIZES.button} aria-hidden />)}
+    <div className={aside ? classes.aside : undefined}>
+      <Stack gap="xs" className={aside ? classes.line : undefined}>
+        <Group align="flex-end" wrap="wrap" gap={phone ? 'sm' : 'md'}>
+          {before}
+          <Stack gap={0} maw="100%">
+            <Input.Label htmlFor={id}>{t('orders.quantity')}</Input.Label>
+            <Group wrap="nowrap" gap="xs">
+              <Group wrap="nowrap" gap={4} miw={0}>
+                {step(-1, t('orders.less'), <IconMinus size={ICON_SIZES.button} aria-hidden />)}
+                <TextInput
+                  id={id}
+                  ref={inputRef}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  w={phone ? WIDTHS.quantityPhone : WIDTHS.quantity}
+                  miw={0}
+                  styles={{ input: { textAlign: 'center', paddingInline: 4 } }}
+                  placeholder="1"
+                  value={text}
+                  error={bad}
+                  aria-errormessage={bad ? says : undefined}
+                  onChange={(event) => onText(event.currentTarget.value)}
+                  onFocus={(event) => {
+                    onUse?.(event.currentTarget);
+                    onEnter();
+                  }}
+                  onBlur={onLeave}
+                />
+                {step(1, t('orders.more'), <IconPlus size={ICON_SIZES.button} aria-hidden />)}
+              </Group>
+              {act}
             </Group>
-            {act}
-          </Group>
-        </Stack>
-      </Group>
-      {bad ? (
-        <Group justify={end && !phone ? 'flex-end' : undefined}>
-          <Input.Error id={says}>{t('orders.quantityBad')}</Input.Error>
+          </Stack>
         </Group>
-      ) : (
-        offered && (
-          <Group
-            gap="xs"
-            role="group"
-            aria-label={t('quantityPicks.title')}
-            justify={end && !phone ? 'flex-end' : undefined}
-          >
-            {picks.map((pick) => {
-              const chosen = typed.kind === 'quantity' && typed.value === pick;
-              return (
-                <button
-                  key={pick}
-                  type="button"
-                  className={classes.pick}
-                  data-press={press}
-                  aria-pressed={chosen}
-                  onClick={() => written(pick)}
-                >
-                  {plainNumberOf(pick, i18n.language)}
-                </button>
-              );
-            })}
+        {bad ? (
+          <Group justify={end && !phone ? 'flex-end' : undefined}>
+            <Input.Error id={says}>{t('orders.quantityBad')}</Input.Error>
           </Group>
-        )
-      )}
-    </Stack>
+        ) : (
+          offered && (
+            <Group
+              gap="xs"
+              role="group"
+              aria-label={t('quantityPicks.title')}
+              justify={end && !phone ? 'flex-end' : undefined}
+            >
+              {picks.map((pick) => {
+                const chosen = typed.kind === 'quantity' && typed.value === pick;
+                return (
+                  <button
+                    key={pick}
+                    type="button"
+                    className={classes.pick}
+                    data-press={press}
+                    aria-pressed={chosen}
+                    onClick={() => written(pick)}
+                  >
+                    {plainNumberOf(pick, i18n.language)}
+                  </button>
+                );
+              })}
+            </Group>
+          )
+        )}
+      </Stack>
+    </div>
   );
 }
 
