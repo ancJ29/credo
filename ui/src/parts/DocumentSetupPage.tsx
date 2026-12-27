@@ -11,6 +11,7 @@ import { DeliveryDrivers } from './DeliveryDrivers';
 import { OneSaveBar } from './OneSaveBar';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
 import { ReasonSettings } from './ReasonSettings';
+import { ShopPlaceSettings } from './ShopPlaceSettings';
 import { companyCalls } from './SavedSettings';
 import { type DocumentOutcome, DocumentSettings } from './DocumentSettings';
 import { useSectionBack } from './sectionBack';
@@ -119,6 +120,18 @@ export const DeliverySettings = (page: PageProps) => (
       <DocumentSetupPage kind="deliveries" {...page} />
       {ownFields('deliveries', 'none', page)}
       {ownReasons('failReasons', page)}
+      {page.maps && (
+        <ShopPlaceSettings
+          maps={page.maps}
+          // a key of its own: a save of another section must not draw this form anew
+          readKey={['shop-place-doc']}
+          read={() => page.api.getConfig()}
+          save={companyCalls(page.api).save}
+          onSaved={page.readSettings}
+          onSignedOut={page.onSignedOut}
+          onForbidden={page.onForbidden}
+        />
+      )}
       {/* The drivers' departments are saved with the staff setup, which is Staff's section: drawn only where it is open too. */}
       {page.staffSetupShown !== false && <DeliveryDrivers {...page} />}
     </Stack>

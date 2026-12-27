@@ -20,6 +20,7 @@ import { OneSaveBar } from '../../parts/OneSaveBar';
 import { type DocumentOutcome, DocumentSettings } from '../../parts/DocumentSettings';
 import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
+import { ShopPlaceSettings } from '../../parts/ShopPlaceSettings';
 import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
 import { SETUP_CALLS } from '../../setupCalls';
@@ -89,7 +90,11 @@ function ClientDocumentSetupForm({
   put,
   check,
   onSignedOut,
-}: ClientFormProps<DocumentSetupDoc> & { kind: DocumentSetupKind }) {
+  maps,
+}: ClientFormProps<DocumentSetupDoc> & {
+  kind: DocumentSetupKind;
+  maps: OperatorPageProps['maps'];
+}) {
   const { t } = useTranslation();
   /** What the form itself says: saved, or a numbering it would not send. */
   const [said, setSaid] = useState<DocumentOutcome>(null);
@@ -163,6 +168,15 @@ function ClientDocumentSetupForm({
           save={clientCalls(api, client.code).save}
           onSignedOut={onSignedOut}
         />
+        {kind === 'deliveries' && maps && (
+          <ShopPlaceSettings
+            maps={maps}
+            readKey={['client-shop-place', client.code]}
+            read={() => api.getClientSettings(client.code)}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
         {kind === 'deliveries' && (
           <ClientDrivers api={api} code={client.code} onSignedOut={onSignedOut} />
         )}
@@ -182,6 +196,7 @@ export function ClientDocumentSetupPage({
   kind,
   api,
   onSignedOut,
+  maps,
 }: OperatorPageProps & { kind: DocumentSetupKind }) {
   return (
     <ClientPage
@@ -189,7 +204,7 @@ export function ClientDocumentSetupPage({
       onSignedOut={onSignedOut}
       readKey={`client-${kind}-setup`}
       read={(code) => api.getClientDocumentSetup(code, kind)}
-      form={(props) => <ClientDocumentSetupForm kind={kind} {...props} />}
+      form={(props) => <ClientDocumentSetupForm kind={kind} maps={maps} {...props} />}
     />
   );
 }
