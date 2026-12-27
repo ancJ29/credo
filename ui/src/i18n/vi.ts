@@ -1795,6 +1795,7 @@ export const vi: Dictionary = {
     movedYours: 'Bạn nhập {{mine}}.',
     movedNone: 'không có',
     locked: 'Đơn này không còn sửa được.',
+    backToDraft: 'Đơn đã chuyển về nháp. Bấm Hủy rồi sửa lại.',
     alreadyGiven: 'Đơn đã có phiếu giao hàng {{number}}.',
     saveFirst: 'Vui lòng lưu thay đổi hiện tại trước.',
     confirm: 'Tạo phiếu giao',

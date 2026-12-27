@@ -136,7 +136,12 @@ export function OrderMoved({
       }
     >
       <Stack gap={4}>
-        {locked && <Text size="sm">{t('orders.locked')}</Text>}
+        {locked && (
+          // a draft is edited freely: the form started again takes it
+          <Text size="sm">
+            {t(docs[0]?.record.state === 'draft' ? 'orders.backToDraft' : 'orders.locked')}
+          </Text>
+        )}
         {said.length > 0 && <Text size="sm">{t('orders.moved')}</Text>}
         {said.map(({ key, text }) => (
           <Text key={key} size="sm">

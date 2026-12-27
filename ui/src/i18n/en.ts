@@ -1808,6 +1808,7 @@ export const en = {
     movedYours: 'You typed {{mine}}.',
     movedNone: 'none',
     locked: 'This order can no longer be changed.',
+    backToDraft: 'The order is a draft again. Press Cancel, then edit it.',
     alreadyGiven: 'The order already has delivery note {{number}}.',
     saveFirst: 'Please save your pending changes first.',
     confirm: 'Create delivery note',
