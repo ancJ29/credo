@@ -14,7 +14,9 @@ import { Link } from 'react-router';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { StopNumber } from '../components/atoms/StopNumber';
 import { StatusBadge } from '../components/atoms/StatusBadge';
+import { ActionMenu, type MenuAct } from '../components/atoms/ActionMenu';
 import { CardFrame } from '../components/atoms/CardFrame';
+import { LeadingLine } from './RoundLine';
 import { flowTone, STATUS_BUTTON } from '../design-system/tokens';
 import { useIconSizes } from '../iconSizes';
 import { isLate, isUrgent } from '../deliveryMarks';
@@ -63,7 +65,10 @@ export function NotesCard({
   user,
   stops,
   line,
+  acts = [],
 }: {
+  /** The card's own acts: one is a line under the head, two or more the head's "⋯". */
+  acts?: MenuAct[];
   /** The line of the driver's round, under the head. */
   line?: ReactNode;
   /** The driver's round, where the company has one; the notes come in its order. */
@@ -169,7 +174,15 @@ export function NotesCard({
           <span className={classes.count}>{t('orders.notesOf', { n: count })}</span>
         )}
         {wide && close}
+        {acts.length > 1 && (
+          <ActionMenu label={t('parts.rowActs', { name: driver.name })} acts={acts} />
+        )}
       </div>
+      {acts.length === 1 && (
+        <div className={classes.act}>
+          <LeadingLine onClick={acts[0].onClick}>{acts[0].label}</LeadingLine>
+        </div>
+      )}
       {line}
       {!wide && close}
       {wide ? (

@@ -29,6 +29,7 @@ import { putDelivery, putDoc } from '../../copies';
 import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
+import { useDriverChange, useMayChangeDriver } from '../../parts/DriverChange';
 import { useDriverNote } from '../../parts/DeliveryDriverNote';
 import { useNotePin } from '../../parts/NotePin';
 import { NoteOwn } from '../../parts/NoteOwn';
@@ -103,6 +104,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
       (request?.state === 'delivered' && request.markedBy !== undefined),
   });
   const dayMove = useDayMove(page, doc, showTheirs);
+  const driverChange = useDriverChange(page, presses.page, doc, showTheirs);
   const driverNote = useDriverNote(page, doc, showTheirs);
   const notePin = useNotePin(page, doc, showTheirs);
   // The note's own values are changed by the office, in a window of the page's, while the note is not cancelled.
@@ -138,6 +140,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   function showTheirs(current: DeliveryDoc) {
     clear();
     dayMove.clear();
+    driverChange.clear();
     driverNote.clear();
     notePin.clear();
     ownWindow.clear();
@@ -154,6 +157,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   );
 
   const mayMoveDay = request?.state === 'waiting' && can(page.user, 'orders.canEdit');
+  const mayChangeDriver = useMayChangeDriver(page, presses) && request?.state === 'waiting';
   const mayCancel =
     request?.state === 'waiting' && presses.may({ press: 'cancelNote' }) && doc !== null;
 
@@ -194,6 +198,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           day={one.day}
           onMoveDay={mayMoveDay ? dayMove.ask : undefined}
           driver={{ name: one.driver.name, to: staffPathFor(page.user, one.driver.id) }}
+          onChangeDriver={mayChangeDriver ? driverChange.ask : undefined}
           customer={
             <Stack gap="sm">
               {one.state === 'waiting' ? (
@@ -312,6 +317,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           onTheirs={showTheirs}
         />
         {dayMove.says}
+        {driverChange.says}
         {driverNote.says}
         {notePin.says}
         {ownWindow.says}
@@ -381,6 +387,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           <CopyFailed failed={copy.checkFailed} />
           {layout(doc, request)}
           {mayMoveDay && dayMove.window}
+          {mayChangeDriver && driverChange.window}
           {driverNote.window}
           {notePin.window}
           {ownWindow.window}
