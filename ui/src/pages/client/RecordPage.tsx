@@ -209,6 +209,7 @@ function Record<D extends { v: string }, V>({
             pricesRequired: page.pricesRequired !== false,
             stockKept: page.stockKept !== false,
             pinOn: pinOn(page),
+            usualPlaces: page.usualPlaces === true,
             onUndo: () => record.edit(false),
             onSave: (values) =>
               void record.save<RecordSaved<D>>(

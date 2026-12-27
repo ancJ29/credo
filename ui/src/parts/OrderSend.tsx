@@ -14,6 +14,7 @@ import {
   SEND_AHEAD_DAYS,
   SEND_BEHIND_DAYS,
   sendableOn,
+  usualPlaceOf,
 } from '@credo/shared';
 import { QuantitySays } from './QuantityBox';
 import { Box, Group, Input, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
@@ -62,8 +63,8 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
   const [added, setAdded] = useState<{ id: string; name: string; already: boolean } | null>(null);
   /** What each line's box of the give holds as typed, by product; a line not typed is its whole rest. */
   const [typed, setTyped] = useState<Record<string, string>>({});
-  /** The address the delivery goes to: '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
-  const [placeKey, setPlaceKey] = useState('');
+  /** The address the delivery goes to: `null` while nobody has pressed one, '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
+  const [placeKey, setPlaceKey] = useState<string | null>(null);
   const [placeText, setPlaceText] = useState('');
   const [placeMap, setPlaceMap] = useState('');
   const [placePin, setPlacePin] = useState<Pin>();
@@ -135,7 +136,7 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
       setAdded(keep);
       setPicked(null);
       setTyped({});
-      setPlaceKey('');
+      setPlaceKey(null);
       setPlaceText('');
       setPlaceMap('');
       setPlacePin(undefined);
@@ -191,6 +192,8 @@ export function useSendBoxes(
   const others = (record ? customerPlaces(record) : []).filter(
     (one) => !samePlace(one, { address: ownAddress }),
   );
+  // The customer's usual address, as their record holds it now: it leads the list, chosen until a person presses another. One that is the order's own place is that entry, listed once.
+  const usual = page.usualPlaces && record ? usualPlaceOf(record)?.id : undefined;
   // An order written before its address was pinned takes the point the customer's record holds now for that address,
   // so that the delivery is put in order too; the address is then sent as the delivery's own.
   const pinnedSince =
@@ -200,7 +203,8 @@ export function useSendBoxes(
           .map(pointOf)
           .find((point) => point !== undefined)
       : undefined;
-  // The addresses known, each once: the order's own (key '') first, then the customer's others; the one typed is `other`.
+  // The addresses known, each once: the usual one, the order's own (key ''), then the customer's others; the one typed is `other`.
+  const isUsual = (one: { id?: string | undefined }) => usual !== undefined && one.id === usual;
   const options = customer
     ? [
         ...(ownAddress === ''
@@ -215,19 +219,20 @@ export function useSendBoxes(
             ]),
         ...others.map((one, at) => ({
           key: `p${at}`,
+          id: one.id,
           label: one.address,
           mapUrl: one.mapUrl ?? '',
           point: pointOf(one),
           href: ownMapOf(one),
         })),
-      ]
+      ].sort((a, b) => Number(isUsual(b)) - Number(isUsual(a)))
     : [];
   // With none known the boxes are there at once; else the first known is chosen until another choice is made.
   const key =
     options.length === 0
       ? 'other'
       : choice.placeKey === 'other' || options.some((one) => one.key === choice.placeKey)
-        ? choice.placeKey
+        ? choice.placeKey!
         : options[0].key;
   const typedPlace = choice.placeText.trim();
   // Typed text may be empty only where no address is known (the delivery then has none).
@@ -254,6 +259,8 @@ export function useSendBoxes(
         : key === '' && pinnedSince
           ? { address: ownAddress, ...(ownMap ? { mapUrl: ownMap } : {}), ...pinnedSince }
           : undefined;
+  // Where the usual address is asked, the give waits for the customer's record while it is first read; one that could not be read holds nothing.
+  const placeRead = !(page.usualPlaces && customerId !== null && customers.status === 'loading');
   return {
     loaded,
     drivers: loaded.drivers,
@@ -299,6 +306,7 @@ export function useSendBoxes(
       sendableOn(minDay, today, day) &&
       !disabled &&
       (give?.ready ?? true) &&
+      placeRead &&
       (key !== 'other' || typedOk),
   };
 }
