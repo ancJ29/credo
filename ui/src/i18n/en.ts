@@ -1901,7 +1901,6 @@ export const en = {
     fromOrder: 'From order',
     collect: 'Amount to collect: {{total}}',
     collectTotal: 'Amount to collect',
-    openOrder: 'Open order to re-dispatch',
     cancelRequest: 'Cancel delivery note',
     cancelRequestText: 'The order can be delivered again.',
     correct: 'Correct the order',

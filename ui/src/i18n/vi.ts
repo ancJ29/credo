@@ -1888,7 +1888,6 @@ export const vi: Dictionary = {
     fromOrder: 'Từ đơn',
     collect: 'Tiền cần thu: {{total}}',
     collectTotal: 'Tiền cần thu',
-    openOrder: 'Mở đơn hàng để gửi lại',
     cancelRequest: 'Hủy phiếu giao hàng',
     cancelRequestText: 'Đơn hàng có thể giao lại.',
     correct: 'Sửa đơn',
