@@ -7,7 +7,7 @@ import {
   numberOrder,
   type Reconciliation,
 } from '@credo/shared';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { IconChevronRight, IconLock, IconSquarePlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -62,7 +62,10 @@ export function NotesCard({
   onQuick,
   user,
   stops,
+  line,
 }: {
+  /** The line of the driver's round, under the head. */
+  line?: ReactNode;
   /** The driver's round, where the company has one; the notes come in its order. */
   stops?: Stops | null | undefined;
   /** Who reads: the driver and, in the table, the customer and the order are links for whoever may open them. */
@@ -167,6 +170,7 @@ export function NotesCard({
         )}
         {wide && close}
       </div>
+      {line}
       {!wide && close}
       {wide ? (
         <div className={classes.table}>
@@ -193,6 +197,7 @@ export function NotesCard({
               to={deliveryPath(note)}
               className={classes.row}
               data-stop={slot ? '' : undefined}
+              data-note={stops ? note.id : undefined}
             >
               {slot && (
                 <span className={classes.stop}>
@@ -205,6 +210,7 @@ export function NotesCard({
                 {isUrgent(note) && <NoteMark kind="urgent" />}
                 <span className={classes.code}>{note.number}</span>
                 {stops?.noPlace(note) && <span className={classes.code}>{t('stops.noPlace')}</span>}
+                {stops?.notYet(note) && <span className={classes.code}>{t('stops.notYet')}</span>}
               </span>
               {collects && toCollectShown(note) !== undefined && (
                 <span className={classes.total}>{collectWords(toCollectShown(note))}</span>

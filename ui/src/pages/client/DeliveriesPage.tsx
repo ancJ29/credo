@@ -8,7 +8,7 @@ import {
   type Language,
   phoneShown,
 } from '@credo/shared';
-import { Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import { everyChoices } from '../../listChoices';
 import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
@@ -58,6 +58,8 @@ import {
 } from '../../parts/DayDeliveries';
 import { useNoteFields } from '../../parts/NoteOwn';
 import { useStops } from '../../stops';
+import { useArrange } from '../../parts/ArrangePress';
+import { RoundLine } from '../../parts/RoundLine';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -224,6 +226,17 @@ export function DeliveriesPage(page: PageProps) {
     }))
     .filter(({ rows: mine }) => mine.length > 0);
   const drivers = [...new Map(kept.map((row) => [row.driver.id, row.driver])).values()];
+  /** Every note of one driver on the days read, narrowed or not. */
+  const notesOf = (id: string) => rows.filter((row) => row.driver.id === id);
+  // One press for every driver's day: not for a range, a narrowed list or a day not read whole.
+  const arrange = useArrange(page, {
+    stops,
+    day,
+    drivers: [...new Map(rows.map((row) => [row.driver.id, row.driver])).values()].map(
+      (driver) => ({ ...driver, notes: notesOf(driver.id) }),
+    ),
+    on: !inRange && !narrowed && made.whole,
+  });
 
   const control = (
     <NotesDay
@@ -247,6 +260,16 @@ export function DeliveriesPage(page: PageProps) {
         )
       }
     />
+  );
+
+  // With a round, the day's press stands beside the day box from a tablet up.
+  const daysAndPress = stops ? (
+    <Group gap="sm" align="flex-start">
+      {control}
+      {!phone && arrange.press}
+    </Group>
+  ) : (
+    control
   );
 
   /** A day's heading on a phone: its date, and how many notes it shows once every day is read; no count of none. */
@@ -322,7 +345,20 @@ export function DeliveriesPage(page: PageProps) {
               slot={slotOfDriver(driver.id)}
               notes={mine}
               stops={stops}
-              count={rows.filter((row) => row.driver.id === driver.id).length}
+              line={
+                stops && (
+                  <RoundLine
+                    page={page}
+                    stops={stops}
+                    driver={driver}
+                    day={day}
+                    notes={notesOf(driver.id)}
+                    drawn={mine}
+                    whole={made.whole}
+                  />
+                )
+              }
+              count={notesOf(driver.id).length}
               day={day}
               today={page.today()}
               whole={made.whole}
@@ -363,9 +399,10 @@ export function DeliveriesPage(page: PageProps) {
           />
         </Stack>
       ) : (
-        <PageHeader title={t('nav.deliveries')} actions={wide ? control : undefined} />
+        <PageHeader title={t('nav.deliveries')} actions={wide ? daysAndPress : undefined} />
       )}
-      {!wide && !phone && control}
+      {!wide && !phone && daysAndPress}
+      {!phone && arrange.says}
       {!phone && barShown && narrowing.bar(filters, undefined, true)}
       <CopyFailed failed={copy.checkFailed || (readsCloses && closedCopy.checkFailed)} />
       <Loaded
@@ -382,6 +419,8 @@ export function DeliveriesPage(page: PageProps) {
             <Text component="h3" m={0} {...TYPE.groupLabel}>
               {headingOf(day, kept.length)}
             </Text>
+            {arrange.press}
+            {arrange.says}
             {notes}
           </Stack>
         ) : (
