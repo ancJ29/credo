@@ -55,7 +55,6 @@ import {
   splitRest,
   withoutRest,
   withPart,
-  addQuantities,
   amountOf,
   daySchema,
   type DeliveryRequest,
@@ -113,10 +112,10 @@ import {
   SEND_AHEAD_DAYS,
   sendOrderRequestSchema,
   confirmAloneRequestSchema,
-  thousandthsOf,
   TOTAL_MAX,
   requestOrderOf,
 } from './orders';
+import { addQuantities, thousandthsOf } from './quantity';
 import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
 import type { Employee } from './staff';

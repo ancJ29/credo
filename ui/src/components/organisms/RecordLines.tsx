@@ -193,4 +193,8 @@ export type RecordLine = {
   note?: string;
   /** A plain quiet button: the table’s last column from 768, under the amount at the row’s end on a phone. */
   act?: LineAct;
+  /** How the quantity is made up, one text a line under the name (`picksShown`). */
+  picks?: string[] | undefined;
+  /** The press on those texts (“Sửa”, “Chọn”). */
+  open?: LineAct | undefined;
 };

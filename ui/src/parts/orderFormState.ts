@@ -15,6 +15,7 @@ import {
   type OrderCustomer,
   type OrderDoc,
   type OrderLine,
+  type PickCell,
   type Pin,
   pinnedAt,
   type Product,
@@ -31,7 +32,7 @@ import { pinOf } from '../pin';
 /** The stages a new order's form has on a phone: customer, day, products, note. */
 export const STAGES = 4;
 
-export type Lines = { productId: string; quantity: number }[];
+export type Lines = { productId: string; quantity: number; cells?: PickCell[] }[];
 
 /** A walk-in buyer as the four boxes hold them: the phone as its digits; and the pin of the address, where one was
  * confirmed. */
@@ -95,7 +96,11 @@ export const rowInHand = (productId: string, productText: string, typed: TypedQu
 export const noteOf = (doc: OrderDoc | null) => doc?.record.note ?? '';
 
 export const linesOf = (doc: OrderDoc | null): Lines =>
-  doc?.record.lines.map(({ productId, quantity }) => ({ productId, quantity })) ?? [];
+  doc?.record.lines.map(({ productId, quantity, picks }) => ({
+    productId,
+    quantity,
+    ...(picks ? { cells: picks.cells } : {}),
+  })) ?? [];
 
 /** What the boxes of the form hold. */
 export type FormBoxes = {
