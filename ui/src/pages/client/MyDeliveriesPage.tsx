@@ -37,11 +37,21 @@ import { addressOf } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
 import { seesPrices, useCarried } from '../../sees';
 import { useStops } from '../../stops';
+import { RoundLine } from '../../parts/RoundLine';
 import { usePhone } from '../../usePhone';
 import classes from './MyDeliveriesPage.module.css';
 import { useNoteFields } from '../../parts/NoteOwn';
 
 const TAB_KEY = 'tab';
+
+/** One card of the list: its rows, the one day of its round (`of`), and whether each row says its day. */
+type Group = {
+  key: string;
+  title: string;
+  rows: DeliveryRequest[];
+  of?: string | undefined;
+  dated?: boolean;
+};
 
 /** What "Lọc" holds in a state: the group of days and whether only the urgent show; a part it does not know is not set. */
 const filterOf = (state: Record<string, unknown>): DriverFilter => ({
@@ -124,7 +134,11 @@ export function MyDeliveriesPage(page: PageProps) {
     const late = isLate(request, day);
     const address = addressOf(request);
     const slot = stops?.slot(request);
-    const lost = stops?.noPlace(request) === true;
+    const mark = stops?.noPlace(request)
+      ? t('stops.noPlace')
+      : stops?.notYet(request)
+        ? t('stops.notYet')
+        : undefined;
     const body = (
       <>
         <span className={classes.top}>
@@ -145,15 +159,15 @@ export function MyDeliveriesPage(page: PageProps) {
           {/* the dot ends the number's piece: where the day takes the next line, it never starts it */}
           <span className={classes.number}>
             {request.number}
-            {(dated || lost) && ' ·'}
+            {(dated || mark !== undefined) && ' ·'}
           </span>
           {dated && (
             <span>
               {t('myDeliveries.sinceShort', { date: shortDay(request.day) })}
-              {lost && ' ·'}
+              {mark !== undefined && ' ·'}
             </span>
           )}
-          {lost && <span>{t('stops.noPlace')}</span>}
+          {mark !== undefined && <span>{mark}</span>}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (
           <span className={classes.why}>
@@ -170,6 +184,7 @@ export function MyDeliveriesPage(page: PageProps) {
         data-late={late}
         data-testid="driver-card"
         data-stop={slot ? '' : undefined}
+        data-note={stops ? request.id : undefined}
         onClick={phone ? undefined : plainPress(() => quick.open(request.id))}
       >
         {slot ? (
@@ -184,15 +199,34 @@ export function MyDeliveriesPage(page: PageProps) {
     );
   };
 
-  /** A group's card: its name (the late one in the danger's ink) and how many notes it holds, then its rows. */
-  const group = (key: string, title: string, rows: DeliveryRequest[]) => (
+  const filtered = filter.day !== '' || filter.urgent;
+  /** A group's card: its name (the late one in the danger's ink) and how many notes it holds, then its rows. `of` is
+   * the one day the group holds, where it has a round's line. */
+  const group = ({ key, title, rows, of, dated = false }: Group) => (
     <DriverGroup
       key={key}
       title={title}
       count={t('orders.notesOf', { n: rows.length })}
       late={key === 'late'}
+      line={
+        stops &&
+        of !== undefined && (
+          <RoundLine
+            page={page}
+            stops={stops}
+            driver={rows[0].driver}
+            day={of}
+            notes={all.filter((one) => one.day === of)}
+            drawn={rows}
+            whole={made.whole}
+            press
+            main={of === day}
+            filtered={filtered}
+          />
+        )
+      }
     >
-      {rows.map((one) => card(one, key === 'late' || key === 'later'))}
+      {rows.map((one) => card(one, dated))}
     </DriverGroup>
   );
 
@@ -204,23 +238,37 @@ export function MyDeliveriesPage(page: PageProps) {
   };
   const kept = (tab: string, narrowed: DriverFilter) =>
     rowsOf(tab).filter((one) => passes(one, narrowed, day));
-  const filtered = filter.day !== '' || filter.urgent;
   const panel = (tab: string) => {
     const rows = isWaitingTab(tab) ? kept(tab, filter) : rowsOf(tab);
-    const groups = isWaitingTab(tab)
-      ? WAITING_GROUPS.map((group) => {
+    const dayGroups = (held: DeliveryRequest[], prefix = '') =>
+      [...new Set(held.map((one) => one.day))].map((one) => ({
+        key: `${prefix}${one}`,
+        title: namedDay(t, one, day, i18n.language as Language),
+        rows: held.filter((row) => row.day === one),
+      }));
+    const groups: Group[] = isWaitingTab(tab)
+      ? WAITING_GROUPS.flatMap((group): Group[] => {
           // The urgent first in a group, the rest as the tab holds them (by day, then number): a stable sort.
           const held = rows
             .filter((one) => groupOf(one, day) === group)
             .sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a)));
           // With a round, its order; the late stay as the line above left them.
-          return { key: group, title: groupWords[group], rows: stops ? stops.sort(held) : held };
+          const sorted = stops ? stops.sort(held) : held;
+          // A round is one day's: with one, "later" is a group for each day.
+          if (stops && group === 'later') {
+            return dayGroups(sorted, 'later-').map((one) => ({ ...one, of: one.rows[0].day }));
+          }
+          return [
+            {
+              key: group,
+              title: groupWords[group],
+              rows: sorted,
+              of: group === 'late' ? undefined : sorted[0]?.day,
+              dated: group === 'late' || group === 'later',
+            },
+          ];
         })
-      : [...new Set(rows.map((one) => one.day))].map((one) => ({
-          key: one,
-          title: namedDay(t, one, day, i18n.language as Language),
-          rows: rows.filter((row) => row.day === one),
-        }));
+      : dayGroups(rows);
     return (
       <Stack gap="md">
         {/* Nothing to narrow, no filter: it stays while one is set, so it can be taken off. */}
@@ -231,9 +279,7 @@ export function MyDeliveriesPage(page: PageProps) {
             onChange={setFilter}
           />
         )}
-        {groups
-          .filter(({ rows: held }) => held.length > 0)
-          .map(({ key, title, rows: held }) => group(key, title, held))}
+        {groups.filter(({ rows: held }) => held.length > 0).map(group)}
         {/* Until every day is read the list may be missing a request made long ago: no "none" before. */}
         {rows.length === 0 &&
           made.whole &&
