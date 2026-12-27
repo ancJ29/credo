@@ -20,6 +20,7 @@ import type { PageProps } from '../page';
 import { useSave } from '../useSave';
 import { type FormBoxes, rowInHand } from './orderFormState';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
+import { restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
 import { QuantityBox, QuantitySays } from './QuantityBox';
 import classes from './OrderCorrect.module.css';
 import { RecordPicker } from './RecordPicker';
@@ -52,6 +53,7 @@ export function OrderCorrect({
   onOpen,
   pressed,
   locked,
+  edit,
 }: {
   page: PageProps;
   doc: OrderDoc;
@@ -63,6 +65,8 @@ export function OrderCorrect({
   pressed: number;
   /** The order can no longer be changed. */
   locked: boolean;
+  /** The edit kept on the device: the form opens from it, keeps it and lets it go. */
+  edit: ReturnType<typeof useTypedEdit>;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language as Language;
@@ -114,13 +118,22 @@ export function OrderCorrect({
   if (seen !== pressed) {
     setSeen(pressed);
     if (!open) {
-      setRows(rowsOf(doc, language));
-      setNote(doc.record.note ?? '');
-      setProductId('');
-      setProductText('');
-      setQuantityText('');
+      const back = edit.kept?.from ? restoredEdit(edit.kept, doc, [], language) : null;
+      setRows(
+        back
+          ? back.boxes.lines.map(({ productId: id, quantity: number }) => ({
+              productId: id,
+              text: number > 0 ? plainNumberOf(number, language) : '',
+            }))
+          : rowsOf(doc, language),
+      );
+      setNote(back ? back.boxes.note : (doc.record.note ?? ''));
+      setProductId((back && edit.kept?.addRow.productId) || '');
+      setProductText((back && edit.kept?.addRow.productText) || '');
+      setQuantityText((back && edit.kept?.addRow.quantityText) || '');
       save.clear();
-      followed.clear();
+      // a correction holds the lines and the note alone
+      followed.start(back?.changes.filter(({ part }) => part === 'line' || part === 'note'));
       setDrawn(doc);
       setOpen(true);
     }
@@ -172,9 +185,20 @@ export function OrderCorrect({
     setProductText('');
     setQuantityText('');
   };
+  useKeepEdit({
+    keep: edit.keep,
+    drawn: open ? drawn : null,
+    boxes,
+    own: {},
+    addRow: { productId, productText, quantityText },
+    fields: [],
+    differs: changed || bad || productId !== '' || productText !== '' || quantityText !== '',
+  });
+  /** "Hủy sửa" and a save both let the kept edit go. */
   const close = () => {
     setOpen(false);
     save.clear();
+    edit.drop();
   };
   /** The save takes the row in hand first, so that a save that fails keeps it as a line. Refused because the order
    * moved, it goes again by itself where nothing of the form changed; else what changed is said. */

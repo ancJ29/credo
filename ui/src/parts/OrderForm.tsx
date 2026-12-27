@@ -67,7 +67,13 @@ import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
 import { PhoneInput } from '../components/atoms/PhoneInput';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
-import { type TypedHandle, useFormStart, useKeepTyped } from './useTypedOrder';
+import {
+  type TypedHandle,
+  useFormStart,
+  useKeepEdit,
+  useKeepTyped,
+  type useTypedEdit,
+} from './useTypedOrder';
 import { StartSays } from './UnsavedOrders';
 
 /** An order already saved, with what its page does when a step goes through and when someone's
@@ -76,6 +82,8 @@ type Existing = {
   doc: OrderDoc;
   /** The form holds typed changes not saved yet, or no longer does: the page keeps the form, whatever its width, while it does. */
   onDirty: (dirty: boolean) => void;
+  /** The edit kept on the device (`useTypedEdit`): what the form starts from, and what keeps and lets go of it. */
+  edit?: ReturnType<typeof useTypedEdit>;
 };
 
 export { buyerOf, type CopyStart };
@@ -137,7 +145,8 @@ function FormFields({
   const lineRow = useLineRow(prices);
   /** The day the order is typed in: it files, numbers and lists the order. */
   const madeDay = doc?.record.day ?? page.today();
-  const start = useFormStart({ doc, found: kept?.found, copy, customers, products });
+  const found = kept?.found ?? existing?.edit?.kept;
+  const start = useFormStart({ doc, found, copy, customers, products, fields });
   /** The order's own date as chosen, none while untouched (it is then the day typed in); '' while the box is cleared. */
   const [orderedPick, setOrderedOn] = useState(start.orderedPick);
   const orderedOn = orderedPick ?? madeDay;
@@ -259,6 +268,7 @@ function FormFields({
     latest,
     boxes,
     own,
+    initial: start.changes,
     draw: (next, newer) => {
       setDoc(newer);
       setCustomerId(next.customerId);
@@ -270,6 +280,8 @@ function FormFields({
       setDeliverOn(next.deliverOn);
     },
   });
+  const edited = { drawn: doc, boxes, own: own.typedChanges, addRow: addRowTyped, fields };
+  useKeepEdit({ keep: existing?.edit?.keep, differs: holding, ...edited });
   /** A draft confirmed or set aside meanwhile: what was typed stays, and nothing is saved. */
   const locked = latest !== null && latest.record.state !== 'draft';
   const urlAlone = linkAlone(buyer.address, buyer.mapUrl, buyerOf(doc?.record.customer).mapUrl);
@@ -737,7 +749,10 @@ function FormFields({
           customers={customers}
           fields={fields}
           locked={locked}
-          onClose={() => existing.onDirty(false)}
+          onClose={() => {
+            existing.edit?.drop();
+            existing.onDirty(false);
+          }}
         />
       )}
       {staged ? (

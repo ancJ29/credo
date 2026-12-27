@@ -30,6 +30,8 @@ import { CustomerReturn } from './CustomerReturn';
 import { GoodsBack, mayReceiveBack } from './GoodsBack';
 import { useDayMove } from './DeliveryDayMove';
 import { OrderCorrect } from './OrderCorrect';
+import { UnsavedEdit } from './UnsavedOrders';
+import { linesAndNoteAlone } from './useTypedOrder';
 import { PaymentTag } from './OrderPayments';
 import { OpenToDeliver, opensToDeliver } from './OpenToDeliver';
 import { NotThere } from './NotThere';
@@ -133,6 +135,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
     urgent,
     outside,
     rowsAt,
+    kept,
     save,
   } = useOrderOf(page, id, day);
   // The delivery's day is changed beside the day, in the information tab: the window and its message are the page's.
@@ -171,6 +174,30 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
   );
   // A draft's form, kept while something typed stands in it, even once the order is no draft any more.
   const keptForm = !correcting && (drafting ? !phone || editing : typed);
+  // An edit that came back: a draft's form takes it, a confirmed order's correction its lines and note.
+  const mayGoOn = drafting || (!correctLocked && !!kept.kept && linesAndNoteAlone(kept.kept));
+  const unsavedEdit = doc && kept.came && kept.kept && !correcting && !(phone && keptForm) && (
+    <UnsavedEdit
+      page={page}
+      at={kept.kept.at}
+      subject={t('orders.sendSubject', {
+        number: doc.record.number,
+        name: doc.record.customer.name,
+      })}
+      locked={!mayGoOn && !keptForm}
+      onGoOn={
+        !mayGoOn || keptForm
+          ? undefined
+          : drafting
+            ? () => record.edit(true)
+            : () => setAskedCorrect((was) => was + 1)
+      }
+      onLetGo={() => {
+        kept.drop();
+        record.restart();
+      }}
+    />
+  );
   const mayMoveDay = editor && !!copy.live;
   const reopen = useReopenAct(page, doc);
   const stored = (saved: Parameters<typeof putOrder>[1]) => putOrder(client, saved);
@@ -342,7 +369,13 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 }}
                 stopEdit={
                   phone && editing && drafting ? (
-                    <ActionButton meaning="quiet" onClick={() => record.edit(false)}>
+                    <ActionButton
+                      meaning="quiet"
+                      onClick={() => {
+                        kept.drop();
+                        record.edit(false);
+                      }}
+                    >
                       {t('person.stopEdit')}
                     </ActionButton>
                   ) : undefined
@@ -407,6 +440,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
                 {t(presses.on ? 'orders.pressForbidden' : steps.refusal)}
               </FormMessage>
             )}
+            {unsavedEdit}
             {dayMove.says}
             {ownWindow.says}
             {/* A correction is an edit: the head and the correction alone, no press on the order beside it until it is saved or cancelled. */}
@@ -438,6 +472,7 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
               <OrderCorrect
                 key={`correct:${doc.record.id}`}
                 locked={correctLocked}
+                edit={kept}
                 page={page}
                 doc={doc}
                 onDone={(saved) => putOrder(client, saved)}
@@ -448,12 +483,12 @@ export function OrderOf({ page, id, day }: { page: PageProps; id: string; day: s
             )}
             {mayMoveDay && dayMove.window}
             {ownWindow.window}
-            {keptForm ? (
+            {keptForm && !kept.ready ? null : keptForm ? (
               <RecordSections editing foldEditing={phone} nothing={t('person.nothingYet')}>
                 <Editor
                   key={`${doc.record.id}:${record.formKey}`}
                   page={page}
-                  existing={{ doc, onDirty: setTyped }}
+                  existing={{ doc, onDirty: setTyped, edit: kept }}
                   saving={record.saving}
                   onSave={save}
                 />

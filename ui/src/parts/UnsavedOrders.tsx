@@ -29,7 +29,7 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
     void store?.list('new').then(setFound);
   }, [store]);
   const others = found.filter(({ id }) => id !== open);
-  // a name is not "no customer chosen" while the customers' list is still being read
+  // a name is not "no customer chosen" while the customers are still being read
   if (others.length === 0 || customers.status === 'loading') return null;
   const nameOf = ({ boxes }: TypedForm) =>
     (boxes.walkInOn
@@ -92,6 +92,78 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
               if (gone) void store?.remove({ form: 'new', id: gone.id });
               setFound(found.filter(({ id }) => id !== asked));
               setAsked(null);
+            },
+          },
+        }}
+      />
+    </>
+  );
+}
+
+/** An edit of a saved order kept on the device: when it was last typed, the press that goes on with it where there is
+ * one, and "Bỏ", which asks first. `locked`: the order can no longer be changed. */
+export function UnsavedEdit({
+  page,
+  at,
+  subject,
+  locked,
+  onGoOn,
+  onLetGo,
+}: {
+  page: PageProps;
+  at: number;
+  /** The order the question is about. */
+  subject: string;
+  locked: boolean;
+  onGoOn?: (() => void) | undefined;
+  onLetGo: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [asked, setAsked] = useState(false);
+  return (
+    <>
+      <FormMessage
+        kind={locked ? 'warning' : 'info'}
+        standing
+        act={
+          <Group gap="xs">
+            {onGoOn && (
+              <ActionButton meaning="other" onClick={onGoOn}>
+                {t('orders.editGoOn')}
+              </ActionButton>
+            )}
+            <ActionButton meaning="quiet" opens="dialog" onClick={() => setAsked(true)}>
+              {t('orders.letGo')}
+            </ActionButton>
+          </Group>
+        }
+      >
+        {locked && <Text size="sm">{t('orders.locked')}</Text>}
+        <Text size="sm">
+          {t('orders.editUnsaved', {
+            time: timeOn(at, page.today(), i18n.language as Language),
+          })}
+        </Text>
+      </FormMessage>
+      <Dialog
+        opened={asked}
+        onClose={() => setAsked(false)}
+        sheet
+        title={t('orders.letGoEditAsk')}
+        subject={subject}
+        confirm={{
+          tone: 'danger',
+          icon: <IconClipboardList size={ICON_SIZES.button} />,
+          lines: [],
+        }}
+        acts={{
+          danger: true,
+          others: [{ label: t('parts.cancel'), onClick: () => setAsked(false) }],
+          main: {
+            label: t('orders.letGo'),
+            onClick: () => {
+              setAsked(false);
+              onLetGo();
             },
           },
         }}

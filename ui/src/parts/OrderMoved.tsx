@@ -20,6 +20,7 @@ export function useOrderFollow({
   boxes,
   own,
   draw,
+  initial = [],
 }: {
   drawn: OrderDoc | null;
   latest: OrderDoc | null;
@@ -27,9 +28,11 @@ export function useOrderFollow({
   /** The boxes of the order's own fields, where the form holds them. */
   own?: ReturnType<typeof useOwnBoxes>;
   draw: (next: FormBoxes, doc: OrderDoc) => void;
+  /** What changed while a kept edit was away. */
+  initial?: readonly Moved[];
 }) {
   const { i18n } = useTranslation();
-  const [changes, setChanges] = useState<Moved[]>([]);
+  const [changes, setChanges] = useState<Moved[]>(() => gather([], initial));
   if (drawn && latest && latest.v !== drawn.v) {
     const step = followOrder(boxesOf(drawn), boxesOf(latest), boxes);
     draw(step.boxes, latest);
@@ -43,7 +46,11 @@ export function useOrderFollow({
       }
     }
   }
-  return { changes, clear: () => setChanges([]) };
+  return {
+    changes,
+    /** Starts over, with what changed while a kept edit was away. */
+    start: (next: readonly Moved[] = []) => setChanges(gather([], next)),
+  };
 }
 
 /** What changed under the person, a line a part as it was and as it is, with what they typed where they had; and

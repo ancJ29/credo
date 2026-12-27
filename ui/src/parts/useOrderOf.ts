@@ -23,6 +23,7 @@ import { useOrder } from '../orders';
 import { useBefore } from '../useBefore';
 import { useRecordEdit } from '../useRecordEdit';
 import { useListFields } from '../listFields';
+import { useTypedEdit } from './useTypedOrder';
 import { againOver, boxesOfRequest } from '../orderFollow';
 import { useMoney } from '../number';
 import { useMatches } from '../useMatches';
@@ -124,6 +125,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const [rowsAt, setRowsAt] = useState(doc?.v ?? '');
   if (asking === null && !outside.open && rowsAt !== (doc?.v ?? '')) setRowsAt(doc?.v ?? '');
   const ownFields = useListFields('orders', page).fields;
+  const kept = useTypedEdit(page, id, editor);
   /** The draft's save. Refused because the order moved, it goes again by itself where nothing of the form changed;
    * else the copy takes theirs, and the form says what changed and waits for the press. */
   const save = (request: SaveOrderRequest, changed: string[]) => {
@@ -144,6 +146,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
       {
         put: (_order, { doc: saved }) => {
           setTyped(false);
+          kept.drop();
           putOrder(client, saved);
           drop();
         },
@@ -193,6 +196,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     urgent,
     outside,
     rowsAt,
+    kept,
     save,
   };
 }

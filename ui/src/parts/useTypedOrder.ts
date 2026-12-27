@@ -1,12 +1,19 @@
-import { type Customer, orderDayOf, type OrderDoc, type Product } from '@credo/shared';
+import {
+  type Customer,
+  type CustomField,
+  orderDayOf,
+  type OrderDoc,
+  type Product,
+} from '@credo/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { newId } from '../ids';
 import { plainNumberOf, quantityOf } from '../number';
-import type { OwnTexts } from '../ownTexts';
+import { boxesOf, followOrder, type Moved } from '../orderFollow';
+import { mergeExtra, ownStored, type OwnTexts, ownTextsOf } from '../ownTexts';
 import type { PageProps } from '../page';
-import type { TypedDraft, TypedForm, TypedKey } from '../typedOrders';
+import type { TypedBoxes, TypedDraft, TypedForm, TypedKey } from '../typedOrders';
 import {
   buyerOf,
   choiceOf,
@@ -132,6 +139,131 @@ export function useTypedNew(page: PageProps, asked: string | null, fresh: string
   return { ready: read !== null, id, found, handle };
 }
 
+/** An edit of one saved order on the device: what is kept (`kept`), whether it `came` back as the page opened, and
+ * `ready` once the device has answered or been waited for. `may` is whoever may edit orders: nobody else reads it. */
+export function useTypedEdit(page: PageProps, id: string, may: boolean) {
+  const [store] = useState(() => page.typed);
+  const [read, setRead] = useState<{
+    id: string;
+    kept: TypedForm | undefined;
+    came: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!store || !may) return;
+    void within(store.read({ form: 'order', id })).then((found) =>
+      setRead({ id, kept: found, came: found !== undefined }),
+    );
+  }, [store, may, id]);
+  const here = may && read?.id === id ? read : null;
+  const drop = () => {
+    void page.typed?.remove({ form: 'order', id });
+    setRead({ id, kept: undefined, came: false });
+  };
+  return {
+    ready: !store || !may || here !== null,
+    kept: here?.kept,
+    came: here?.came === true,
+    drop,
+    /** What the open form holds now: written where it `differs` from the order, else let go. */
+    keep: store
+      ? (draft: TypedDraft, differs: boolean) => {
+          if (!differs) return drop();
+          void page.typed?.write({ form: 'order', id }, draft);
+          setRead((was) => ({ id, came: was?.came === true, kept: { ...draft, at: Date.now() } }));
+        }
+      : undefined,
+  };
+}
+
+/** The boxes of a saved order as an edit is kept from them: every own field as its box would show it. */
+function typedBoxesOf(doc: OrderDoc, fields: readonly CustomField[], language: string): TypedBoxes {
+  const { extra, ...boxes } = boxesOf(doc);
+  return { ...boxes, own: ownTextsOf(language, fields, extra ?? {}) };
+}
+
+/** An open edit kept at every change: `drawn` is the version the boxes stand on, none while no form is open. */
+export function useKeepEdit({
+  keep,
+  drawn,
+  boxes,
+  own,
+  addRow,
+  fields,
+  differs,
+}: {
+  keep: ((draft: TypedDraft, differs: boolean) => void) | undefined;
+  drawn: OrderDoc | null;
+  boxes: FormBoxes;
+  /** The own fields typed, the changed ones alone. */
+  own: OwnTexts;
+  addRow: TypedForm['addRow'];
+  fields: readonly CustomField[];
+  differs: boolean;
+}) {
+  const { i18n } = useTranslation();
+  const { customerId, walkInOn, buyer, note, orderedOn, deliverOn } = boxes;
+  // a quantity that reads as no number is kept as none, its box empty on the way back
+  const lines = boxes.lines.map((line) =>
+    Number.isNaN(line.quantity) ? { ...line, quantity: 0 } : line,
+  );
+  const typed = { customerId, walkInOn, buyer, lines, note, orderedOn, deliverOn, own };
+  const text = drawn && JSON.stringify([typed, addRow, differs]);
+  const last = useRef(text);
+  useEffect(() => {
+    const was = last.current;
+    last.current = text;
+    if (!drawn || text === null || was === null || was === text) return;
+    keep?.(
+      {
+        boxes: typed,
+        addRow,
+        urgent: false,
+        language: i18n.language,
+        from: { v: drawn.v, boxes: typedBoxesOf(drawn, fields, i18n.language) },
+      },
+      differs,
+    );
+  });
+}
+
+/** A kept edit put over the order as it is now (`followOrder`, from the version it was typed on): the boxes it comes
+ * back with, and what changed meanwhile. */
+export function restoredEdit(
+  found: TypedForm,
+  doc: OrderDoc,
+  fields: readonly CustomField[],
+  language: string,
+): { boxes: FormBoxes; changes: Moved[] } {
+  const from = found.from!;
+  const values = (texts: OwnTexts, typedIn: string) =>
+    mergeExtra({}, ownStored(typedIn, fields, texts) as Parameters<typeof mergeExtra>[1]) as Record<
+      string,
+      unknown
+    >;
+  const formBoxes = ({ own, orderedOn, ...boxes }: TypedBoxes): FormBoxes => ({
+    ...boxes,
+    orderedOn: orderedOn ?? from.boxes.orderedOn ?? '',
+    extra: values({ ...from.boxes.own, ...own }, found.language),
+  });
+  const now = boxesOf(doc);
+  return followOrder(
+    formBoxes(from.boxes),
+    { ...now, extra: values(ownTextsOf(language, fields, now.extra ?? {}), language) },
+    formBoxes(found.boxes),
+  );
+}
+
+/** Whether a kept edit changed nothing but the lines and the note, which is all a confirmed order takes. */
+export const linesAndNoteAlone = ({ boxes, from }: TypedForm) => {
+  const rest = ({ customerId, walkInOn, buyer, orderedOn, deliverOn }: TypedBoxes) =>
+    JSON.stringify([customerId, walkInOn, buyer, orderedOn, deliverOn]);
+  return (
+    !from ||
+    (rest(boxes) === rest(from.boxes) &&
+      Object.entries(boxes.own).every(([key, value]) => from.boxes.own[key] === value))
+  );
+};
+
 /** What a new order's form starts from: what came back from the device, else the copy's original, else the
  * draft's own, else nothing. A customer or a product the lists no longer hold is left out, and said. */
 export function useFormStart({
@@ -140,19 +272,34 @@ export function useFormStart({
   copy,
   customers,
   products,
+  fields,
 }: {
   doc: OrderDoc | null;
   found: TypedForm | undefined;
   copy: CopyStart | undefined;
   customers: Customer[];
   products: Product[];
+  fields: readonly CustomField[];
 }) {
   const { i18n } = useTranslation();
   // Read once: the form is the person's from then on.
   const [start] = useState(() => {
-    const listed = (id: string) => customers.some((one) => one.id === id);
-    const sold = (id: string) => products.some((one) => one.id === id);
-    const boxes = found?.boxes;
+    // a saved order keeps the customer and the lines it holds, listed or not
+    const listed = (id: string) =>
+      customers.some((one) => one.id === id) || (!!doc && id === choiceOf(doc.record.customer));
+    const sold = (id: string) =>
+      products.some((one) => one.id === id) ||
+      !!doc?.record.lines.some((line) => line.productId === id);
+    const restored = doc && found?.from ? restoredEdit(found, doc, fields, i18n.language) : null;
+    const boxes = restored
+      ? {
+          ...restored.boxes,
+          lines: restored.boxes.lines.map((line) =>
+            line.quantity > 0 ? line : { ...line, quantity: 1 },
+          ),
+          own: found!.boxes.own,
+        }
+      : found?.boxes;
     const source = boxes ?? copy;
     const customerId = source?.customerId ?? '';
     const walkInOn = boxes ? boxes.walkInOn : copy ? copy.walkIn !== undefined : false;
@@ -179,6 +326,8 @@ export function useFormStart({
           ? plainNumberOf(typed.value, i18n.language)
           : (addRow?.quantityText ?? ''),
       from: copy?.from ?? found?.copy,
+      /** What changed while a kept edit was away. */
+      changes: restored?.changes ?? [],
       /** The lines left out. */
       left: (source?.lines.length ?? lines.length) - lines.length,
       customerGone:
