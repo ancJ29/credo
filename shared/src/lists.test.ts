@@ -12,6 +12,7 @@ import {
   ADDRESSES_MAX,
   addCustomerRequestSchema,
   customerPlaces,
+  usualPlaceOf,
   deliveryPlaceSchema,
   mapUrlIsValid,
   addProductRequestSchema,
@@ -576,6 +577,18 @@ describe('a customer’s addresses', () => {
     expect(customerPlaces({ extra: { address: 'A', addresses: book } })).toHaveLength(
       ADDRESSES_MAX + 1,
     );
+  });
+
+  it('the usual one is the entry of the book the customer names, none where nothing is named or nothing is found', () => {
+    const addresses = [place(1), place(2), { id: demoId(3), address: '' }];
+    const usual = (usualPlace: unknown) =>
+      usualPlaceOf({ extra: { address: 'A', addresses, usualPlace } });
+    expect(usual(demoId(2))).toEqual(place(2));
+    // none chosen, an id that finds none, a malformed address and a value that is no id
+    for (const value of [undefined, demoId(9), demoId(3), 7, null]) {
+      expect(usual(value), String(value)).toBeUndefined();
+    }
+    expect(usualPlaceOf({ extra: {} })).toBeUndefined();
   });
 
   it('reads an address of the book as an id, an address of at most 500 letters and a link that is a Maps link', () => {

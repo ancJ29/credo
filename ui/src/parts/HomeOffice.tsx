@@ -27,14 +27,16 @@ const ORDER_WORDS = {
   urgent: 'home.urgent',
   late: 'home.late',
   turn: 'orders.yourTurn',
-  none: 'orders.dayNone',
+  none: 'orders.onlyNoNote',
   draft: 'home.draft',
   unpaid: 'home.unpaid',
 } as const satisfies Record<OrderRowKey, string>;
 
 /** What the home reads of the orders: the rows, whether the read failed, and whether the block has nothing to say once it is read; none where the person is not shown the block (`shown` false), which reads nothing. */
 export function useHomeOrders(page: PageProps, shown = true) {
-  const loaded = useOrders(page, keptWeeks(page.lists), undefined, { enabled: shown });
+  const loaded = useOrders(page, keptWeeks(page.lists, page.owedLate), undefined, {
+    enabled: shown,
+  });
   const words = useStatusWords(page);
   const turns = useTurns(page);
   const prices = seesPrices(page.user);
@@ -45,6 +47,7 @@ export function useHomeOrders(page: PageProps, shown = true) {
           turns: turns.mine,
           prices,
           mine: turns.isMine,
+          owed: page.owedLate,
         });
   if (!shown) return undefined;
   return {
@@ -60,7 +63,7 @@ export type HomeOrdersRead = NonNullable<ReturnType<typeof useHomeOrders>>;
 
 /**
  * "Đơn hàng" on the home: what waits on the person among the orders the orders' list itself reads, each row a count that
- * opens that list with the very filter set ("Đơn gấp", "Quá hạn", "Đang xử lý", "Chưa lên lịch", "Đơn nháp", "Chưa
+ * opens that list with the very filter set ("Đơn gấp", "Quá hạn", "Đang xử lý", "Chưa có tài xế", "Đơn nháp", "Chưa
  * thu tiền" with what is left to take), a row only when it is not 0. Nothing is drawn when no row is; where the orders cannot
  * be read it says so, with "Thử lại", and where a check failed over what is held it says so above the rows.
  */

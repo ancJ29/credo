@@ -19,6 +19,7 @@ import {
   type FlowRecord,
   type FlowWho,
   IMPORT_CALL_ROWS,
+  keepsUsualPlaces,
   type Line,
   listImportRoute,
   movesFrom,
@@ -34,6 +35,7 @@ import {
   statusOf,
   type StoredCustomers,
   type StoredProducts,
+  usualPlaceOf,
   vietnamAt,
   vietnamDay,
 } from '@credo/shared';
@@ -180,6 +182,12 @@ export async function makeDays({
     const flow = flowOfLine((await copy<{ line?: Line }>('list-fields')).line ?? DEFAULT_LINE);
     const values = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
     const { config } = configDocSchema.parse(await call('GET', ROUTES.config, root));
+    // where a customer's goods go that is not their own address (a carrier's depot): the usual one of their book, and where
+    // the company keeps none, the book's first
+    const depotOf = (customer: StoredCustomers['records'][number]['record']) =>
+      keepsUsualPlaces(config)
+        ? usualPlaceOf(customer)
+        : customerPlaces(customer).find((place) => place.id !== undefined);
     const goods = products.map((one) => ({
       code: one.code,
       sizes: values(one.extra[days.note.sizes]),
@@ -195,6 +203,7 @@ export async function makeDays({
         .sort(),
       goods,
       { cancel: config.cancelReasons ?? [], fail: config.failReasons ?? [] },
+      new Set(customers.filter((one) => depotOf(one) !== undefined).map((one) => one.code)),
     );
     const plan = [...drawn, ...readyOrders(today, days, drawn, goods, drivers.length)].filter(
       (order) => order.made <= now,
@@ -221,8 +230,7 @@ export async function makeDays({
       const helper = share(writers, order.helper).authId;
       const driver = share(drivers, order.driver);
       const customer = customers.find((one) => one.code === order.customer)!;
-      // a place of the customer's book (a carrier's depot), the usual one for who has one
-      const depot = customerPlaces(customer).find((place) => place.id !== undefined);
+      const depot = depotOf(customer);
       let saved: SavedOrder;
       let note: { id: string; v: string };
       const id = () => saved.record.id;
@@ -239,6 +247,7 @@ export async function makeDays({
               })),
               extra: order.extra ?? {},
               note: order.note,
+              ...(order.promised === undefined ? {} : { deliverOn: order.promised }),
               ...(order.urgent ? { urgent: true } : {}),
             });
             written += 1;

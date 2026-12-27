@@ -10,6 +10,7 @@ import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
 import { OneSaveBar } from './OneSaveBar';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
+import { DRIVER_RULES, ORDER_RULES, OrderRulesSettings } from './OrderRulesSettings';
 import { QuantityPicksSettings } from './QuantityPicksSettings';
 import { ReasonSettings } from './ReasonSettings';
 import { ShopPlaceSettings } from './ShopPlaceSettings';
@@ -120,6 +121,15 @@ export const OrderSettings = (page: PageProps) => (
         onSignedOut={page.onSignedOut}
         onForbidden={page.onForbidden}
       />
+      <OrderRulesSettings
+        {...ORDER_RULES}
+        readKey={['order-rules-doc']}
+        read={() => page.api.getConfig()}
+        save={companyCalls(page.api).save}
+        onSaved={page.readSettings}
+        onSignedOut={page.onSignedOut}
+        onForbidden={page.onForbidden}
+      />
     </Stack>
   </OneSaveBar>
 );
@@ -144,6 +154,15 @@ export const DeliverySettings = (page: PageProps) => (
       )}
       <SpeakSettings
         readKey={['speak-doc']}
+        read={() => page.api.getConfig()}
+        save={companyCalls(page.api).save}
+        onSaved={page.readSettings}
+        onSignedOut={page.onSignedOut}
+        onForbidden={page.onForbidden}
+      />
+      <OrderRulesSettings
+        {...DRIVER_RULES}
+        readKey={['change-driver-doc']}
         read={() => page.api.getConfig()}
         save={companyCalls(page.api).save}
         onSaved={page.readSettings}

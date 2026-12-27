@@ -65,6 +65,10 @@ import {
   savedDeliverySchema,
   deliveryRoutes,
   type CancelRequest,
+  type ChangeDayDriverReply,
+  changeDayDriverReplySchema,
+  type ChangeDayDriverRequest,
+  type ChangeDriverRequest,
   type ReopenOrderRequest,
   type FailDeliveryRequest,
   type ReceivedBackRequest,
@@ -1902,6 +1906,21 @@ export function createApi({
     /** A waiting delivery's day changed in place, over the version read; a 409 carries it as it is now. */
     async moveDelivery(id: string, request: MoveDeliveryRequest): Promise<DeliveryResult> {
       return await deliveryWrite(deliveryRoutes.day(id), request);
+    },
+
+    /** A waiting delivery given to another driver over the version read; a 409 carries it as it is now. */
+    async changeDriver(id: string, request: ChangeDriverRequest): Promise<DeliveryResult> {
+      return await deliveryWrite(deliveryRoutes.driver(id), request);
+    },
+
+    /** A driver's named waiting notes of a day given to another driver: the answer names what moved. */
+    async changeDayDriver(
+      day: string,
+      request: ChangeDayDriverRequest,
+    ): Promise<ChangeDayDriverReply> {
+      const response = await send('POST', roundRoutes.driver(day), request);
+      if (!response.ok) throw await marked(response);
+      return await read(response, changeDayDriverReplySchema);
     },
 
     /** A waiting delivery's memo for its driver changed or, with `''`, taken off, over the version read; a 409 carries it as it is now. */

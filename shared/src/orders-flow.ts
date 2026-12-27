@@ -57,11 +57,11 @@ export const ORDER_FLOW: FlowKind = {
       // an order is fulfilled when its parts add up; a delivery of a part leaves it confirmed
       when: (order, cause) =>
         isWhole(withPart(order as unknown as Order, cause as unknown as DeliveryRequest)),
-      // the link's day, for the last time: the delivery's own; goods still asked back go on being out in the
+      // the link's day and driver, for the last time: the delivery's own; goods still asked back go on being out in the
       // delivery that fulfils the order, so the mark is dropped
       apply: ({ returning: _returning, ...order }, cause) => ({
         ...order,
-        request: { ...linkOf(order), day: cause.day },
+        request: { ...linkOf(order), day: cause.day, driver: cause.driver },
       }),
     },
   },
@@ -181,6 +181,7 @@ export const REQUEST_FLOW: FlowKind = {
                 request: null,
                 dropped: {
                   number: delivery.number,
+                  day: delivery.day,
                   ...(delivery.cancelReason === undefined ? {} : { reason: delivery.cancelReason }),
                 },
               }

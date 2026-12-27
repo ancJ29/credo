@@ -14,6 +14,7 @@ import {
   customerPlaces,
   deliveryPlaceSchema,
   mapUrlIsValid,
+  usualPlaceOf,
 } from './lists';
 import { saveListSetupRequestSchema } from './list-setup';
 import { receiveRequestSchema } from './stock';
@@ -97,6 +98,7 @@ describe('the kinds of company a seed fills', () => {
             'lat',
             'lng',
             'addresses',
+            'usualPlace',
             'mapUrl',
             'note',
           ]);
@@ -557,7 +559,14 @@ describe('the kinds of company a seed fills', () => {
       expect(sportswear.settings).toEqual({
         colour: CREDO_COLOUR,
         prices: false,
-        failReasons: ['Khách vắng', 'Khách hẹn ngày khác', 'Khách không nhận', 'Sai địa chỉ'],
+        failReasons: [
+          'Khách vắng',
+          'Khách hẹn ngày khác',
+          'Khách không nhận',
+          'Sai địa chỉ',
+          'Trễ giờ nhà xe',
+          'Nhà xe không nhận',
+        ],
         cancelReasons: [
           'Khách đổi ý',
           'Đặt trùng đơn',
@@ -570,14 +579,28 @@ describe('the kinds of company a seed fills', () => {
           lng: 106.633831,
         },
         speakToType: true,
+        changeDriver: true,
         quantityPicks: [10, 20, 50, 100, 1000],
+        owedLate: true,
+        repackOnCorrect: true,
+        usualPlaces: true,
       });
+      // no other kind turns on a rule of orders
+      for (const rule of ['owedLate', 'repackOnCorrect', 'usualPlaces'] as const) {
+        expect(DEMO_KINDS.filter((kind) => kind.settings[rule] !== undefined)).toEqual([
+          sportswear,
+        ]);
+      }
       // no other kind offers ready numbers
       expect(DEMO_KINDS.filter((kind) => kind.settings.quantityPicks !== undefined)).toEqual([
         sportswear,
       ]);
       // no other kind says words in place of typing
       expect(DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined)).toEqual([
+        sportswear,
+      ]);
+      // no other kind changes a note’s driver
+      expect(DEMO_KINDS.filter((kind) => kind.settings.changeDriver !== undefined)).toEqual([
         sportswear,
       ]);
       expect(shopPlaceSchema.safeParse(sportswear.settings.shopPlace).success).toBe(true);
@@ -760,11 +783,10 @@ describe('the kinds of company a seed fills', () => {
           fieldValueIsValid(orders![0], String(one.order!['channel']), 'vi'),
           one.customer,
         ).toBe(true);
-        expect(
-          fieldValueIsValid(deliveries![0], String(one.delivery!['parcels']), 'vi'),
-          one.customer,
-        ).toBe(true);
+        // the parcels are worked from the pieces, as every note's
+        expect(one.delivery).toBeUndefined();
       }
+      expect(deliveries![0].key).toBe(sportswear.days!.parcels!.field);
     });
 
     it('has five invented people, two on the staff and three drivers, none with the owner’s first code', () => {
@@ -810,6 +832,22 @@ describe('the kinds of company a seed fills', () => {
       ]);
     });
 
+    it('names each far one’s nhà xe as the usual place of its deliveries, no near one any, and no other kind does', () => {
+      const all = [...sportswear.customers.records, ...sportswear.days!.customers];
+      for (const { code, extra } of all) {
+        const [, depot] = customerPlaces({ extra });
+        expect(usualPlaceOf({ extra }), code).toEqual(depot);
+        expect('usualPlace' in extra, code).toBe(pointOf(extra) === undefined);
+      }
+      for (const kind of DEMO_KINDS.filter((one) => one.key !== 'sportswear')) {
+        const theirs = [...kind.customers.records, ...(kind.days?.customers ?? [])];
+        expect(
+          theirs.filter((one) => 'usualPlace' in one.extra),
+          kind.key,
+        ).toEqual([]);
+      }
+    });
+
     it('stands its shops near at real addresses with their point, and sends every far one’s goods to a nhà xe that suits its road', () => {
       const all = [...sportswear.customers.records, ...sportswear.days!.customers];
       const near = all.filter((one) => pointOf(one.extra) !== undefined);
@@ -837,8 +875,37 @@ describe('the kinds of company a seed fills', () => {
       expect(towns('Nhà xe Đông Hải')).toEqual(['Khánh Hòa', 'Bình Định', 'Bình Thuận']);
       expect(towns('Nhà xe Kim Long')).toEqual(['Lâm Đồng', 'Đắk Lắk', 'Gia Lai', 'Đắk Nông']);
       expect(towns('Nhà xe Thành Đạt')).toEqual(['Vũng Tàu']);
+      // each nhà xe says where the goods go on to: a town the customer's own address names, within an address's length
+      for (const { code, extra } of far) {
+        const [, depot] = customerPlaces({ extra });
+        const town = / \(gửi đi ([^)]+)\)$/.exec(depot.address)?.[1];
+        expect(String(extra.address).split(', '), code).toContain(town);
+        expect(deliveryPlaceSchema.safeParse(depot).success, code).toBe(true);
+      }
       expect([...towns('Nhà xe An Phú'), ...towns('Nhà xe Tiến Phát')]).toHaveLength(8);
       expect(depots.size).toBe(5);
+    });
+
+    it('says its days’ quantities, best sellers, buyers, fields, parcels and remarks, each naming what the shop holds', () => {
+      const days = sportswear.days!;
+      expect(days.quantities!.map(([quantity]) => quantity)).toEqual([10, 20, 30, 50, 100]);
+      const codes = sportswear.products.records.map((one) => one.code);
+      for (const code of Object.keys(days.popular!)) expect(codes).toContain(code);
+      const known = [...sportswear.customers.records, ...days.customers].map((one) => one.code);
+      const { often, every } = days.buyers!;
+      for (const code of [...Object.keys(often), ...Object.keys(every)]) {
+        expect(known).toContain(code);
+      }
+      for (const [key, values] of Object.entries(days.orderFields!)) {
+        const field = sportswear.documents!.orders!.find((one) => one.key === key)!;
+        for (const [value] of values) expect(fieldValueIsValid(field, value, 'vi')).toBe(true);
+      }
+      expect(days.parcels).toEqual({ field: 'parcels', pieces: 60 });
+      expect([days.promised, days.urgentNextDay]).toEqual([true, true]);
+      for (const reason of days.placeReasons!) {
+        expect(sportswear.settings.failReasons).toContain(reason);
+      }
+      expect(DEMO_KINDS.filter((kind) => kind.days !== undefined)).toEqual([sportswear]);
     });
 
     it('holds twenty products with their sizes and colours, both fields in the list, no stock kept', () => {

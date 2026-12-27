@@ -82,6 +82,29 @@ describe('One entry of an order or its delivery is one line of who did what', ()
     expect(orderActOf(entry({ action: 'delivery.day' }))).toBeNull();
   });
 
+  it('gives a change of driver the new driver’s name and id, and none for a memo with no driver', () => {
+    const changed = entry({
+      action: 'delivery.driver',
+      memo: {
+        by: 'Tuấn',
+        before: { driver: { id: 'x', name: 'Bình' } },
+        after: { driver: { id: 'y', name: 'Cường' } },
+        outcome: 'saved',
+      },
+    });
+    expect(orderActOf(changed)).toEqual({
+      id: changed.id,
+      action: 'delivery.driver',
+      at: '2026-12-13T09:00:00.000Z',
+      by: 'Tuấn',
+      byId: 'p1',
+      delivery: 'o1',
+      to: 'Cường',
+      toId: 'y',
+    });
+    expect(orderActOf(entry({ action: 'delivery.driver' }))).toBeNull();
+  });
+
   it('gives the id of the person who did it, and of the driver given; an entry that kept no driver’s id names the driver alone', () => {
     const made = given('order.send', 'Cường');
     expect(orderActOf(made)).toMatchObject({ by: 'Tuấn', byId: 'p1', to: 'Cường', toId: 'x' });

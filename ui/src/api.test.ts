@@ -2905,6 +2905,29 @@ describe('the API client', () => {
       expect(calls[0]?.init.body).toBe(JSON.stringify({ version, day: request.day }));
     });
 
+    it('changes the driver of one note and of a day with a POST to each route, a refusal of the day being an error', async () => {
+      const { calls, api } = fake(
+        json(cancelled),
+        json({ moved: [request.id] }),
+        json({ details: 'day-closed' }, 400),
+      );
+      const day = { driver: request.driver.id, to: demoId(1), notes: [request.id] };
+
+      expect(await api.changeDriver(request.id, { version, driverId: demoId(1) })).toEqual({
+        kind: 'done',
+        doc: cancelled,
+      });
+      expect(await api.changeDayDriver(request.day, day)).toEqual({ moved: [request.id] });
+      await expect(api.changeDayDriver(request.day, day)).rejects.toMatchObject({
+        status: 400,
+        detail: 'day-closed',
+      });
+      expect(calls.slice(0, 2).map((call) => [call.init.method, call.path])).toEqual([
+        ['POST', `/api/deliveries/${request.id}/driver`],
+        ['POST', `/api/rounds/${request.day}/driver`],
+      ]);
+    });
+
     it('pins a waiting request over the version read, a 409 being a conflict', async () => {
       const { calls, api } = fake(
         json(cancelled),

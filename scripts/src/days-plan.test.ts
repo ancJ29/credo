@@ -3,6 +3,7 @@ import { addDays, NOTE_MAX, vietnamAt, vietnamDay } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { between, noteLine, planDays, readyOrders } from './days-plan';
+import type { DemoDays, PlannedOrder } from './days-plan';
 
 const DAYS = DEMO_KINDS.find((kind) => kind.days)!.days!;
 const CUSTOMERS = Array.from({ length: 40 }, (_, at) => `KH-${String(at + 1).padStart(3, '0')}`);
@@ -20,6 +21,8 @@ const inHours = (at: number) => {
   const day = vietnamDay(at);
   return at >= vietnamAt(day, '07:30') && at <= vietnamAt(day, '18:30');
 };
+/** The lines of a note, its remark left out. */
+const noteLines = (note: string) => note.split('\n').at(-1)!.split('. ');
 /** The figures of one note line added up: the number that ends each cell. */
 const figures = (line: string) =>
   line
@@ -90,8 +93,6 @@ describe('the plan of a shop’s days', () => {
     expect(share((order) => order.failed)).toBeLessThan(0.07);
     expect(share((order) => order.urgent)).toBeLessThan(0.1);
     expect(share((order) => order.moved)).toBeLessThan(0.05);
-    // the first eight customers order more often than the rest
-    expect(share((order) => order.customer <= 'KH-008')).toBeGreaterThan(0.3);
   });
 
   it('gives a shop that lists no reasons its cancels without one, and no delivery that fails', () => {
@@ -107,25 +108,41 @@ describe('the plan of a shop’s days', () => {
   it('writes each line’s quantity out by size and colour, the figures adding up, under the note’s length', () => {
     for (const today of TODAYS) {
       for (const order of planDays(today, DAYS, CUSTOMERS, PRODUCTS, REASONS)) {
-        const lines = order.note.split('. ');
+        const lines = noteLines(order.note);
         expect(lines.map((line) => line.split(' ')[0])).toEqual(order.lines.map((one) => one.code));
         expect(lines.map(figures)).toEqual(order.lines.map((one) => one.quantity));
         expect(order.note.length).toBeLessThan(NOTE_MAX);
-        for (const { quantity } of order.lines) {
-          expect(quantity).toBeGreaterThanOrEqual(6);
-          expect(quantity).toBeLessThanOrEqual(60);
-        }
         expect(order.lines.length).toBeGreaterThanOrEqual(1);
         expect(order.lines.length).toBeLessThanOrEqual(4);
       }
     }
   });
 
-  it('writes a product with no sizes by colour alone, and one with no colours by size alone', () => {
-    const half = () => 0.5;
+  it('writes the cells of a line by colour, a size only where one is to be said', () => {
+    const cells = [
+      { colour: 'Đỏ', size: 'M', quantity: 4 },
+      { colour: 'Đỏ', size: 'L', quantity: 6 },
+      { colour: 'Đen', size: 'M', quantity: 10 },
+      { colour: 'Đen', size: 'L', quantity: 0 },
+    ];
 
-    expect(noteLine(half, { code: 'A', sizes: [], colours: ['Đỏ'] }, 6)).toBe('A Đỏ: 6');
-    expect(noteLine(half, { code: 'B', sizes: ['M'], colours: [] }, 7)).toBe('B M 7');
+    expect(noteLine('A', cells, true)).toBe('A Đỏ: M 4, L 6; Đen: M 10');
+    expect(noteLine('B', [{ colour: '', size: 'M', quantity: 7 }], true)).toBe('B M 7');
+    expect(noteLine('C', [{ colour: 'Đỏ', size: 'F', quantity: 10 }], false)).toBe('C Đỏ: 10');
+  });
+
+  it('writes a product with no colours, or no sizes, as before under an entry with no quantities', () => {
+    const plain = { ...DAYS, quantities: undefined };
+    const bare = [
+      { code: 'A', sizes: [], colours: ['Đỏ'] },
+      { code: 'B', sizes: ['M'], colours: [] },
+    ];
+
+    const lines = planDays('2026-06-15', plain, CUSTOMERS, bare, REASONS).flatMap((order) =>
+      noteLines(order.note),
+    );
+
+    for (const line of lines) expect(line).toMatch(/^(A Đỏ: \d+|B M \d+)$/);
   });
 
   it('takes a share of the working time, the night counting for nothing', () => {
@@ -193,33 +210,228 @@ describe('the ready orders of a shop', () => {
     expect(readyOrders(today, { ...DAYS, ready: undefined }, plan, PRODUCTS, DRIVERS)).toEqual([]);
     const bare = { ...DAYS.ready!, carried: undefined };
     expect(readyOrders(today, { ...DAYS, ready: bare }, plan, PRODUCTS, DRIVERS)).toHaveLength(10);
-    // an entry that says no value of the shop's own fields and no note gives orders that carry none
+    // an entry that says no value of the shop's own fields, no parcels and no note gives orders that carry none
     const plain = {
       ...DAYS.ready!,
       today: [{ customer: 'KH-001' }],
       next: [],
       carried: { customer: 'KH-002', carrier: 'Viettel Post', code: 'VTP1' },
     };
-    for (const one of readyOrders(today, { ...DAYS, ready: plain }, plan, PRODUCTS, DRIVERS)) {
+    const unsaid = { ...DAYS, ready: plain, parcels: undefined };
+    for (const one of readyOrders(today, unsaid, plan, PRODUCTS, DRIVERS)) {
       expect([one.extra, one.noteExtra, one.driverNote]).toEqual([undefined, undefined, undefined]);
     }
   });
 });
 
-describe('the accepted month of the sportswear shop', () => {
-  const codes = Array.from({ length: 40 }, (_, at) => `KH-${String(at + 1).padStart(3, '0')}`);
+const SHOP = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
+const WHOLE = SHOP.days!;
+const list = (value: unknown) => value as string[];
+const GOODS = SHOP.products.records.map(({ code, extra }) => ({
+  code,
+  sizes: list(extra['size']),
+  colours: list(extra['colour']),
+}));
+const EVERYONE = [...SHOP.customers.records, ...WHOLE.customers];
+const CODES = EVERYONE.map((one) => one.code);
+const FAR = EVERYONE.filter((one) => one.extra['addresses'] !== undefined).map((one) => one.code);
+const PLACED = new Set(FAR);
+const SAID = { cancel: SHOP.settings.cancelReasons!, fail: SHOP.settings.failReasons! };
+const month = (today: string) => planDays(today, WHOLE, CODES, GOODS, SAID, PLACED);
+const MONTHS = TODAYS.map((today) => ({ today, plan: month(today) }));
+const ALL = MONTHS.flatMap(({ plan }) => plan);
+const part = <T>(all: readonly T[], of: (one: T) => unknown) => all.filter(of).length / all.length;
 
-  it('is drawn over its forty customers as it was accepted, the ready orders’ own customer beside them', () => {
-    const sportswear = DEMO_KINDS.find((kind) => kind.key === 'sportswear')!;
-    const { ready, ...accepted } = sportswear.days!;
-    const plan = planDays('2026-12-28', sportswear.days!, codes, PRODUCTS, REASONS);
+describe('the month of the sportswear shop', () => {
+  it('has the same forty customers, the ready orders’ own beside them, sixteen of them far', () => {
+    expect(CODES).toEqual(CUSTOMERS);
+    expect(CODES).not.toContain(WHOLE.ready!.customer.code);
+    expect(FAR).toEqual(CUSTOMERS.filter((_, at) => (at >= 4 && at < 8) || at >= 28));
+    expect(Object.keys(WHOLE.buyers!.every)).toEqual(FAR);
+  });
 
-    expect([...sportswear.customers.records, ...accepted.customers].map((one) => one.code)).toEqual(
-      codes,
+  it.each(MONTHS)(
+    'has no customer twice a day, a far one once a week at most, of $today',
+    (one) => {
+      const days = new Map<string, string[]>();
+      for (const { day, customer } of one.plan) days.set(day, [...(days.get(day) ?? []), customer]);
+      for (const customers of days.values()) expect(new Set(customers).size).toBe(customers.length);
+      for (const code of FAR) {
+        const at = one.plan
+          .filter((order) => order.customer === code)
+          .map((order) => daysFrom(one.today, order.made));
+        for (const [of, day] of at.entries()) {
+          if (of > 0) expect(day - at[of - 1], code).toBeGreaterThanOrEqual(7);
+        }
+      }
+      expect(part(one.plan, (order) => PLACED.has(order.customer))).toBeGreaterThan(0.05);
+      expect(part(one.plan, (order) => PLACED.has(order.customer))).toBeLessThan(0.15);
+    },
+  );
+
+  it('sells round quantities, twenty the commonest, a hundred rare, the best sellers well ahead', () => {
+    const lines = ALL.flatMap((order) => order.lines);
+    const of = (quantity: number) => part(lines, (line) => line.quantity === quantity);
+    expect([...new Set(lines.map((line) => line.quantity))].sort((a, b) => a - b)).toEqual([
+      10, 20, 30, 50, 100,
+    ]);
+    expect(of(20)).toBeGreaterThan(of(10));
+    expect(of(10)).toBeGreaterThan(of(30));
+    expect(of(30)).toBeGreaterThan(of(50));
+    expect(of(100)).toBeLessThan(0.06);
+    const sold = (code: string) => part(lines, (line) => line.code === code);
+    for (const best of ['AT-01', 'VO-01', 'BD-01']) {
+      expect(sold(best), best).toBeGreaterThan(sold('QS-01') * 2);
+      expect(sold(best), best).toBeGreaterThan(sold('AK-01') * 5);
+    }
+  });
+
+  it('writes each quantity as a size run: cells of fives adding up, the middle ones at least as large as the ends', () => {
+    for (const order of ALL) {
+      for (const line of order.lines) {
+        const goods = GOODS.find((one) => one.code === line.code)!;
+        const sum = line.cells.reduce((all, cell) => all + cell.quantity, 0);
+        expect(sum, order.note).toBe(line.quantity);
+        for (const colour of new Set(line.cells.map((cell) => cell.colour))) {
+          const run = line.cells.filter((cell) => cell.colour === colour);
+          const figures = run.map((cell) => cell.quantity);
+          for (const figure of figures) {
+            expect([figure % 5, figure >= 5], order.note).toEqual([0, true]);
+          }
+          if (goods.sizes.length === 1) continue;
+          expect(run.length).toBeGreaterThanOrEqual(2);
+          const from = goods.sizes.indexOf(run[0].size);
+          expect(run.map((cell) => cell.size)).toEqual(goods.sizes.slice(from, from + run.length));
+          for (const middle of figures.slice(1, -1)) {
+            expect(middle, order.note).toBeGreaterThanOrEqual(
+              Math.max(figures[0], figures.at(-1)!),
+            );
+          }
+        }
+      }
+      const written = noteLines(order.note);
+      expect(written.map(figures)).toEqual(order.lines.map((line) => line.quantity));
+      for (const line of written) expect(line).not.toContain('FreeSize');
+      expect(order.note.length).toBeLessThan(NOTE_MAX);
+    }
+  });
+
+  it('writes any multiple of five of any product in fives, adding up', () => {
+    const many: [number, number][] = Array.from({ length: 40 }, (_, at) => [(at + 1) * 5, 1]);
+    const lines = TODAYS.flatMap((today) =>
+      planDays(today, { ...WHOLE, quantities: many }, CODES, GOODS, SAID, PLACED),
+    ).flatMap((order) => order.lines);
+
+    expect(new Set(lines.map((line) => line.quantity)).size).toBe(many.length);
+    expect(new Set(lines.map((line) => line.code)).size).toBe(GOODS.length);
+    for (const line of lines) {
+      expect(line.cells.reduce((all, cell) => all + cell.quantity, 0)).toBe(line.quantity);
+      for (const cell of line.cells) {
+        expect([cell.quantity % 5, cell.quantity >= 5]).toEqual([0, true]);
+      }
+      for (const colour of new Set(line.cells.map((cell) => cell.colour))) {
+        const figures = line.cells
+          .filter((cell) => cell.colour === colour)
+          .map((cell) => cell.quantity);
+        const ends = Math.max(figures[0], figures.at(-1)!);
+        for (const middle of figures.slice(1, -1)) expect(middle).toBeGreaterThanOrEqual(ends);
+      }
+    }
+  });
+
+  it('says how each came, the day promised, the parcels, a remark on some and a note for the driver on fewer', () => {
+    const channel = (value: string) => part(ALL, (order) => order.extra!['channel'] === value);
+    expect(channel('zalo')).toBeGreaterThan(channel('phone'));
+    expect(channel('phone')).toBeGreaterThan(channel('counter'));
+    expect(channel('counter')).toBeGreaterThan(0.05);
+    for (const order of ALL) {
+      expect(order.promised).toBe(order.sentFor);
+      const pieces = order.lines.reduce((all, line) => all + line.quantity, 0);
+      expect(order.noteExtra).toEqual({ parcels: Math.max(1, Math.ceil(pieces / 60)) });
+    }
+    const { remarks } = WHOLE;
+    const remarked = (order: PlannedOrder) => order.note.includes('\n');
+    expect(part(ALL, remarked)).toBeGreaterThan(0.2);
+    expect(part(ALL, remarked)).toBeLessThan(0.3);
+    for (const order of ALL.filter(remarked)) {
+      expect(remarks!.order.words).toContain(order.note.split('\n')[0]);
+    }
+    const noted = ALL.filter((order) => order.driverNote !== undefined);
+    expect(noted.length / ALL.length).toBeGreaterThan(0.16);
+    expect(noted.length / ALL.length).toBeLessThan(0.24);
+    for (const order of noted) {
+      const where = PLACED.has(order.customer) ? 'place' : 'door';
+      expect(remarks![where].words).toContain(order.driverNote);
+    }
+    for (const { words } of Object.values(remarks!)) expect(new Set(words).size).toBe(words.length);
+  });
+
+  it('sends an urgent order the next day, and gives each delivery not made a reason of its place', () => {
+    const urgent = ALL.filter((order) => order.urgent);
+    expect(urgent.length).toBeGreaterThan(0);
+    for (const order of urgent) {
+      expect(order.sentFor).toBe(addDays(order.day, 1));
+      expect(order.moved).toBeUndefined();
+    }
+    const failed = ALL.filter((order) => order.failed);
+    expect(failed.some((order) => PLACED.has(order.customer))).toBe(true);
+    for (const order of failed) {
+      expect(WHOLE.placeReasons!.includes(order.failed!.reason)).toBe(PLACED.has(order.customer));
+    }
+    expect(part(ALL, (order) => order.failed)).toBeLessThan(0.05);
+    expect(part(ALL, (order) => order.cancelled)).toBeLessThan(0.05);
+  });
+
+  it('writes the ready orders the same way, their parcels worked from their pieces', () => {
+    const [{ today, plan }] = MONTHS;
+    for (const order of readyOrders(today, WHOLE, plan, GOODS, 3)) {
+      const pieces = order.lines.reduce((all, line) => all + line.quantity, 0);
+      for (const line of order.lines) expect([10, 20, 30, 50, 100]).toContain(line.quantity);
+      expect(order.noteExtra).toEqual({ parcels: Math.ceil(pieces / 60) });
+      expect(order.promised).toBe(order.sentFor);
+    }
+  });
+
+  it('takes anyone where no buyer is left, and any product where fewer are sold than asked', () => {
+    const few = planDays(
+      '2026-06-15',
+      WHOLE,
+      ['KH-005', 'KH-001'],
+      GOODS.slice(0, 2),
+      SAID,
+      PLACED,
     );
-    expect(codes).not.toContain(ready!.customer.code);
-    expect(createHash('sha256').update(JSON.stringify(plan)).digest('hex')).toBe(
-      '4b2e826c8df671c53a4e1da86ea58e77d8e21cd3896c9bebb8a62a7c20d43c53',
+
+    expect(new Set(few.map((order) => order.customer))).toEqual(new Set(['KH-005', 'KH-001']));
+    for (const order of few) expect(order.lines.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('an entry without the new parts', () => {
+  const hash = (orders: PlannedOrder[]) =>
+    createHash('sha256')
+      .update(
+        JSON.stringify(
+          orders.map((order) => ({
+            ...order,
+            lines: order.lines.map(({ code, quantity }) => ({ code, quantity })),
+          })),
+        ),
+      )
+      .digest('hex');
+
+  it('plans as before: the month accepted on 12-25, order by order', () => {
+    const { back, perDay, lead, writers, drivers, note, customers, ready } = WHOLE;
+    const before: DemoDays = { back, perDay, lead, writers, drivers, note, customers, ready };
+
+    const plan = planDays('2026-12-28', before, CUSTOMERS, PRODUCTS, REASONS, PLACED);
+
+    expect(hash(plan)).toBe('4b2e826c8df671c53a4e1da86ea58e77d8e21cd3896c9bebb8a62a7c20d43c53');
+    expect(hash(readyOrders('2026-12-28', before, plan, PRODUCTS, 3))).toBe(
+      '9492deeebaff4dac5be2b1f631f2f23043ff6fb9eab4fbabbbce0d4cf515e060',
     );
+    // the first eight customers order more often than the rest
+    expect(part(plan, (order) => order.customer <= 'KH-008')).toBeGreaterThan(0.3);
+    expect(plan.filter((order) => order.promised ?? order.extra ?? order.noteExtra)).toEqual([]);
   });
 });

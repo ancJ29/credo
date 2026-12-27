@@ -44,6 +44,7 @@ export const ORDER_ACTIONS = [
   'delivery.deliver',
   'delivery.cancel',
   'delivery.day',
+  'delivery.driver',
   'delivery.driverNote',
   'delivery.first',
   'delivery.point',
@@ -163,6 +164,16 @@ const givenOf = (memo: z.infer<typeof memoSchema>) => {
   return given.success ? given.data.request : null;
 };
 
+const driverSchema = z.looseObject({
+  driver: z.looseObject({ id: z.string().min(1), name: z.string() }),
+});
+
+/** The driver a change of driver gave the delivery to, as the memo's record after the act holds it. */
+const driverAfter = (memo: z.infer<typeof memoSchema>) => {
+  const after = driverSchema.safeParse(memo.after);
+  return after.success ? after.data.driver : undefined;
+};
+
 const drivenSchema = z.looseObject({ driver: z.looseObject({ id: z.string() }) });
 
 /** Which delivery an entry of one is about, and whether its own driver, the memo's record's, did it. */
@@ -274,7 +285,8 @@ export function orderActOf(entry: ReadEntry): OrderAct | null {
   const memo = stoodOf(entry);
   if (!action.success || memo === null) return null;
   const given = GIVES.includes(action.data) ? givenOf(memo) : null;
-  const driver = given?.driver;
+  const driver = action.data === 'delivery.driver' ? driverAfter(memo) : given?.driver;
+  if (action.data === 'delivery.driver' && driver === undefined) return null;
   const day = action.data === 'delivery.day' ? movedTo(memo) : undefined;
   if (action.data === 'delivery.day' && day === undefined) return null;
   const status =
