@@ -26,6 +26,8 @@ export function SessionEnded({ status, onContinue, onSignOut }: Props) {
       opened
       hold
       sheet
+      // Enter goes on: from 768 the first button is "Đăng xuất", which would drop what was typed beneath
+      mainFirst
       onClose={onSignOut}
       title={t('passkey.endedTitle')}
       problem={failed ? t(failed) : undefined}
