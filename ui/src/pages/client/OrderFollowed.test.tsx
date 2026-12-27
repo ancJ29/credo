@@ -1,0 +1,79 @@
+import { madeOn } from '@credo/shared';
+import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { openApp } from '../../../tests/open';
+import { SLOW } from '../../../tests/wait';
+import { atWidth } from '../../../tests/width';
+import type { Api } from '../../api';
+import { DICTIONARIES } from '../../i18n';
+
+const words = DICTIONARIES.vi;
+const LAN = 'EMP-0001';
+const draft = DEMO_ORDERS.find((one) => one.day === DEMO_TODAY && one.state === 'draft')!;
+const user = userEvent.setup({ delay: null });
+
+/** The draft's page at a computer's width, with the fake as it was before the spies: what somebody else calls. */
+function open() {
+  atWidth('wide');
+  let real!: Api;
+  const drawn = openApp(`/orders/${draft.id}`, {
+    as: LAN,
+    language: 'vi',
+    plain: true,
+    override: (_api, original) => {
+      real = original;
+    },
+  });
+  return { ...drawn, real: () => real };
+}
+const noteBox = () =>
+  screen.findByRole<HTMLTextAreaElement>('textbox', { name: words.orders.note }, SLOW);
+const save = () => screen.getByRole<HTMLButtonElement>('button', { name: words.orders.saveDraft });
+const saved = () => screen.findByText(words.orders.done.saved, {}, SLOW);
+const said = () => screen.queryByText(words.orders.moved);
+
+describe('a draft followed as it moves under its form', () => {
+  it('says nothing of the person’s own save, stored otherwise than typed', async () => {
+    open();
+    await user.click(await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW));
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(`^${words.orders.walkInName}`) }),
+      '  Anh Ba  ',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: words.lists.columns.phone }),
+      '0901 234 567',
+    );
+    await user.type(await noteBox(), '  Gọi trước  ');
+    await user.click(save());
+    await saved();
+    await waitFor(async () => expect((await noteBox()).value).toBe('Gọi trước'), SLOW);
+    expect(said()).toBeNull();
+  });
+
+  it('says what another changed where a save meets it, and no more once the next save went through', async () => {
+    const page = open();
+    await user.type(await noteBox(), 'của tôi');
+    const read = await page.real().ordersCopy(madeOn(draft.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
+    if (!held) throw new Error('the draft is not on its day');
+    const [first, ...rest] = held.record.lines.map(({ productId, quantity }) => ({
+      productId,
+      quantity,
+    }));
+    await page.real().saveOrder(draft.id, {
+      version: held.v,
+      customerId: (held.record.customer as { id: string }).id,
+      lines: [{ ...first, quantity: first.quantity + 3 }, ...rest],
+      extra: held.record.extra,
+    });
+    await user.click(save());
+    await screen.findByText(words.orders.moved, {}, SLOW);
+    expect((await noteBox()).value).toBe('của tôi');
+    await user.click(save());
+    await saved();
+    await waitFor(() => expect(said()).toBeNull(), SLOW);
+  });
+});

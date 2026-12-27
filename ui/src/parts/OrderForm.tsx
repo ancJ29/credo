@@ -14,7 +14,6 @@ import {
   ORDER_AHEAD_DAYS,
   ORDER_BEHIND_DAYS,
   orderableOn,
-  orderDayOf,
   SEND_AHEAD_DAYS,
   plannableOn,
   totalOf,

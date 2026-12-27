@@ -29,7 +29,8 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
     void store?.list('new').then(setFound);
   }, [store]);
   const others = found.filter(({ id }) => id !== open);
-  if (others.length === 0) return null;
+  // a name is not "no customer chosen" while the customers' list is still being read
+  if (others.length === 0 || customers.status === 'loading') return null;
   const nameOf = ({ boxes }: TypedForm) =>
     (boxes.walkInOn
       ? boxes.buyer.name.trim()
