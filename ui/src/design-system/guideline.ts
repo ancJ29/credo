@@ -437,6 +437,8 @@ export const GUIDELINE: {
       date: 'A field that holds a day and stands alone, outside a form of several: the deliveries’ day, a day shown on its own. `WIDTHS.date` at most.',
       quantity:
         'The box of a quantity on an order’s line, beside its own label. `WIDTHS.quantity`.',
+      quantityPhone:
+        'The same box on a phone, between its minus and plus; it narrows where the line would not fit. `WIDTHS.quantityPhone`.',
       digits:
         'A box for a few digits, beside another: the first setup’s staff-code number of digits. `WIDTHS.digits`.',
       colour:

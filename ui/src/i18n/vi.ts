@@ -238,6 +238,7 @@ export const vi: Dictionary = {
         'Tên người không đi theo tệp. Bước chỉ giao cho từng người thì chỉ chủ cửa hàng bấm được.',
       reasons:
         '{{setting}}: phải là danh sách tối đa {{max}} lý do khác nhau, mỗi lý do 1 đến {{length}} ký tự.',
+      picks: '{{setting}}: phải là tối đa {{max}} số nguyên khác nhau, từ 1.',
       place: '{{setting}}: phải là địa chỉ kèm vị trí trên bản đồ.',
       methodsNone: 'Phương thức đăng nhập: phải bật ít nhất một phương thức.',
       flow: 'Quy trình đơn hàng: {{why}} (tại {{at}}).',
@@ -763,6 +764,11 @@ export const vi: Dictionary = {
     remove: 'Bỏ lý do {{n}}',
     twice: 'Trùng với một lý do ở trên.',
     save: 'Lưu lý do',
+  },
+  quantityPicks: {
+    title: 'Số lượng gợi ý',
+    hint: 'Tối đa 6 số, cách nhau bằng dấu phẩy. Để trống thì không gợi ý.',
+    bad: 'Số gợi ý chưa đúng. Ví dụ: 10, 20, 50',
   },
   speakSetting: {
     title: 'Nói thay gõ',
@@ -1827,6 +1833,9 @@ export const vi: Dictionary = {
     quantityBad: 'Số lượng chưa đúng. Ví dụ: 2,5',
     amount: 'Thành tiền (VNĐ)',
     addLine: 'Thêm vào đơn',
+    addShort: 'Thêm',
+    less: 'Bớt 1',
+    more: 'Thêm 1',
     noLines: 'Chưa có sản phẩm nào.',
     historyNone: 'Chưa có lịch sử.',
     remove: 'Xóa',

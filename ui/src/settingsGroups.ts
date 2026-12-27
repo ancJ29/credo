@@ -55,6 +55,7 @@ export const FIELD_WORDS = {
   reconcile: 'settings.reconcile.switch',
   failReasons: 'reasons.failReasons',
   cancelReasons: 'reasons.cancelReasons',
+  quantityPicks: 'quantityPicks.title',
   shopPlace: 'shop.title',
   speakToType: 'speakSetting.title',
 } as const satisfies Record<keyof TenantConfig, string>;

@@ -183,6 +183,35 @@ describe('seed: the settings area', () => {
     }
   });
 
+  it('sets the ready numbers a kind names where the company has none, leaves its own, and says where its root may not', async () => {
+    const named = DEMO_KINDS.filter((kind) => kind.settings.quantityPicks !== undefined);
+    expect(named.length).toBeGreaterThan(0);
+    for (const { key, settings } of named) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      expect((await run(state, {}, argv)).out).toContain(
+        'settings: set the ready numbers of a quantity',
+      );
+      expect(state.config.quantityPicks).toEqual(settings.quantityPicks);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      const own = app({ config: { ...startingConfig('Acme'), quantityPicks: [] } });
+      expect((await run(own, {}, argv)).out).toContain(
+        'settings: the ready numbers of a quantity left as the company chose them',
+      );
+      expect(own.config.quantityPicks).toEqual([]);
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, orders: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        'settings: the ready numbers of a quantity left unset: the root may not set them (tick the section in the console, then run again)',
+      );
+      expect(closed.config).not.toHaveProperty('quantityPicks');
+    }
+  });
+
   it('turns on speaking in place of typing where a kind names it and the company never chose, leaves its choice, and says where its root may not', async () => {
     const speaking = DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined);
     expect(speaking.length).toBeGreaterThan(0);

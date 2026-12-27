@@ -4,6 +4,7 @@ import {
   MAX_REASONS,
   sameValue as sameInOrder,
   MAX_FORMATTED_NAME,
+  MAX_QUANTITY_PICKS,
   SETTINGS_FILE_MAX_BYTES,
   settingsFileName,
   settingsFileOf,
@@ -70,6 +71,7 @@ const RULES = {
   reconcile: { word: 'settings.file.switch' },
   failReasons: { word: 'settings.file.reasons', max: MAX_REASONS, length: MAX_REASON },
   cancelReasons: { word: 'settings.file.reasons', max: MAX_REASONS, length: MAX_REASON },
+  quantityPicks: { word: 'settings.file.picks', max: MAX_QUANTITY_PICKS },
   languages: { word: 'settings.file.languages' },
   defaultLanguage: { word: 'settings.file.language' },
   formattedName: { word: 'settings.file.tooLong', max: MAX_FORMATTED_NAME },
@@ -147,7 +149,7 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
 const isReasons = (item: string): item is 'failReasons' | 'cancelReasons' =>
   item === 'failReasons' || item === 'cancelReasons';
 
-/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, the delivery notes' reasons, the shop's place and speaking in place of typing, else Branding. */
+/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons and ready numbers, the delivery notes' reasons, the shop's place and speaking in place of typing, else Branding. */
 const settingsGroupWord = (
   setting: string,
 ):
@@ -159,7 +161,7 @@ const settingsGroupWord = (
     ? 'settings.group.languages.name'
     : setting === 'failReasons' || setting === 'shopPlace' || setting === 'speakToType'
       ? 'settings.group.deliveries.name'
-      : setting === 'cancelReasons'
+      : setting === 'cancelReasons' || setting === 'quantityPicks'
         ? 'settings.group.orders.name'
         : 'settings.group.branding.name';
 
@@ -374,6 +376,7 @@ function valueWords(
   }
   if (item === 'languages') return settings.languages.map((one) => LANGUAGE_NAMES[one]).join(', ');
   if (isReasons(item) && settings[item]?.length) return settings[item].join(', ');
+  if (item === 'quantityPicks' && settings[item]?.length) return settings[item].join(', ');
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
   if (typeof value === 'boolean') return t(value ? 'lists.yes' : 'lists.no');
   // The rest are texts; none (a setting the company never chose) and an empty one draw the blank.

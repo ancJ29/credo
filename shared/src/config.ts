@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QUANTITY_MAX } from './numberText';
 import { ADDRESS_MAX, pointSchema } from './point';
 
 export const LANGUAGES = ['vi', 'en'] as const;
@@ -32,6 +33,8 @@ export type TenantConfig = {
   failReasons?: string[];
   /** The reasons the company offers where an order is cancelled, as `failReasons`. */
   cancelReasons?: string[];
+  /** The ready numbers offered beside an order line's quantity box; absent until the company saved them, and then none is offered. Read through `quantityPicksOf`. */
+  quantityPicks?: number[];
   /** The shop's own place, its address with the point confirmed on the map: where a driver's round starts. None until it saved one, and then no note is put in order. */
   shopPlace?: ShopPlace;
   /** Whether a driver on a phone may say the reason of a delivery not made, the box opening full screen (`true`); absent or `false`, the box is as any other. Read through `speaksToType`. */
@@ -77,6 +80,19 @@ export const reasonsOf = (
   saved: readonly string[] | undefined,
   standard: readonly string[],
 ): readonly string[] => saved ?? standard;
+
+/** The most ready numbers a company lists. */
+export const MAX_QUANTITY_PICKS = 6;
+
+/** The ready numbers as they are saved: whole numbers from 1, each once. */
+export const quantityPicksSchema = z
+  .array(z.number().int().min(1).max(QUANTITY_MAX))
+  .max(MAX_QUANTITY_PICKS)
+  .refine((picks) => new Set(picks).size === picks.length, 'each number once');
+
+/** The company's ready numbers from the smallest, none while it saved none. The one reader of `quantityPicks`. */
+export const quantityPicksOf = (config: Pick<TenantConfig, 'quantityPicks'>): number[] =>
+  [...(config.quantityPicks ?? [])].sort((a, b) => a - b);
 
 export const isHexColour = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
@@ -182,6 +198,7 @@ const configShape = {
   reconcile: z.boolean().optional(),
   failReasons: reasonsSchema.optional(),
   cancelReasons: reasonsSchema.optional(),
+  quantityPicks: quantityPicksSchema.optional(),
   shopPlace: shopPlaceSchema.optional(),
   speakToType: z.boolean().optional(),
 };
@@ -285,6 +302,7 @@ export const SETTING_GROUP: Record<keyof TenantConfig, ShownGroup | null> = {
   reconcile: 'reconcile',
   failReasons: 'deliveries',
   cancelReasons: 'orders',
+  quantityPicks: 'orders',
   shopPlace: 'deliveries',
   speakToType: 'deliveries',
 };

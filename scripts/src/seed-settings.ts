@@ -28,6 +28,13 @@ const NAMED = [
     "as credo's: the root may not set them",
   ],
   [
+    'quantityPicks',
+    'orders',
+    'the ready numbers of a quantity',
+    'as the company chose them',
+    'unset: the root may not set them',
+  ],
+  [
     'shopPlace',
     'deliveries',
     "the shop's place",
@@ -48,7 +55,7 @@ const NAMED = [
  * has not chosen them. Prices (whether a price is required) are set where none was chosen; the colour where it
  * is still credo's own (where credo hides the colour from the company, its save is refused: said in one line, the rest
  * is saved). Đối soát, which a company made from now on starts with off, is turned on for a kind that closes its drivers'
- * days where the root may set that section (else one line says it stays off). A list of reasons, the shop's place or speaking in place of typing, where the kind names it, is set where
+ * days where the root may set that section (else one line says it stays off). A list of reasons, the ready numbers of a quantity, the shop's place or speaking in place of typing, where the kind names it, is set where
  * the company saved none and its root may set that section. The kind's own fields of orders and of delivery notes are laid down first,
  * where the company holds none of its own (`seedFields`). What the company chose stays, said in one line, save Đối soát: a new company is written off as a root's own off is, so it is turned on again. A second run sets nothing. With
  * `check` it reads and says what it would set (`would set ...`) and writes nothing.
