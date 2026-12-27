@@ -563,7 +563,11 @@ function SendDialog({
           : undefined
       }
     >
-      {stopped !== undefined && <FormMessage kind="warning">{stopped}</FormMessage>}
+      {stopped !== undefined && (
+        <FormMessage kind="warning" reveal>
+          {stopped}
+        </FormMessage>
+      )}
       <Loaded status={loaded.status} onRetry={loaded.reload}>
         <SendForm {...boxes} />
       </Loaded>

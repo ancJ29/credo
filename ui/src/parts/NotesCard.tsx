@@ -1,4 +1,5 @@
 import {
+  avatarLetters,
   type DeliveryRequest,
   type FlowColour,
   type FlowIcon,
@@ -19,7 +20,7 @@ import { isLate, isUrgent } from '../deliveryMarks';
 import { timeOn } from '../day';
 import { useCollectWords, useMoney, toCollectShown } from '../number';
 import { type Cell, DeliveryTable, deliveryPath, driverDayPath } from './DayDeliveries';
-import { initialsOf } from './OrderHead';
+import { PersonAvatar } from '../components/atoms/PersonAvatar';
 import classes from './NotesCard.module.css';
 import { PersonName } from '../components/atoms/PersonName';
 import type { PageProps } from '../page';
@@ -39,6 +40,7 @@ export function sortedNotes(notes: readonly DeliveryRequest[], today: string): D
  */
 export function NotesCard({
   driver,
+  slot,
   notes,
   count = notes.length,
   day,
@@ -61,6 +63,8 @@ export function NotesCard({
   /** Who reads: the driver and, in the table, the customer and the order are links for whoever may open them. */
   user?: PageProps['user'];
   driver: { id: string; name: string };
+  /** The colour slot of the driver's department, null for one with none; left out where the reader holds no staff's list. */
+  slot?: number | null | undefined;
   notes: readonly DeliveryRequest[];
   /** How many notes the driver holds on the day, where the page draws only some of them (a narrowing); left out, the notes drawn. */
   count?: number;
@@ -137,9 +141,12 @@ export function NotesCard({
   return (
     <CardFrame label={driver.name}>
       <div className={classes.head}>
-        <span className={classes.letters} aria-hidden>
-          {initialsOf(driver.name)}
-        </span>
+        <PersonAvatar
+          name={driver.name}
+          letters={avatarLetters(driver.name)}
+          slot={slot}
+          place="list"
+        />
         <div className={classes.who}>
           <h3 className={classes.name}>
             <PersonName quiet name={driver.name} to={user && staffPathFor(user, driver.id)} />

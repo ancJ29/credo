@@ -75,7 +75,7 @@ export function OwnPasswordPage(props: Props) {
             </FormMessage>
           )}
           <Panel>
-            <form onSubmit={(event) => void change(event)}>
+            <form onSubmit={(event) => void change(event)} noValidate>
               <Stack gap="sm">
                 <PasswordBox
                   label={t('ownPassword.current')}

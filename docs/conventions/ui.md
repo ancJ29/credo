@@ -274,6 +274,7 @@ grey line, an optional `Tag`, and "⋯" only where its menu holds two acts or mo
 - **What a column shows is each person's choice** ("Cột"), the company's setting being where each person starts (2026-12-15); a
   computer's column can be resized, the width kept on the device only (2026-11-30). A column that holds a number has its heading,
   cells and total at the right.
+- **In a computer's table a person's name stays on one line;** the record's own name column gives the room.
 - **A column of a company's own choices or words** shows them whole where the table has room.
 - **Urgent first** where a list is by day: urgent orders on top, on a light red ground, with "Gấp" red and "Quá hạn" amber
   (2026-12-19). An order drawn in a group on top (urgent, the viewer's turn) is not drawn again under its day.
@@ -312,6 +313,8 @@ The same shape above a phone, with a phone's drawer instead (parts: `ui/src/comp
   reads "Không có nhân viên" and is disabled. "Bỏ lọc" sits in its foot. Where records lack the filtered value, "Chưa có …" is a
   choice that groups last, and it is always offered while it is set, so a row set to it never vanishes. The status opens on its
   active side. A chosen chip rings its department's dot in white.
+- **The drawer's choices are true of its draft:** where the days are changed and not yet applied, its customers and drivers are
+  not those of the old days.
 - **Status chips** on a phone's list (orders: "Tất cả", "Nháp", "Mới" …) are not drawn while a drawer filter other than the status is set; a search
   alone keeps them (2026-12-22): one way of narrowing shows at a time.
 - **Every select is Mantine's `Select` or `MultiSelect`, never the browser's, and the dates are Mantine's date box in the
@@ -503,8 +506,11 @@ the words the box shows.
   sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.
 - **The save bar** (`ui/src/components/organisms/SaveBar.tsx`) appears at the first change and stays at the foot, above a phone's
   bar: "N thay đổi chưa lưu", "Hoàn tác", "Lưu thay đổi". No page explains it in advance. A computer's bar starts at the side
-  menu's edge, its buttons at the end. A settings page's bar says that there are changes, without a number; a record's bar
-  counts its changed boxes, and gives no number where a whole set (a person's rights, a customer's other places) changed.
+  menu's edge, its buttons at the end. A settings page gives a number only where each change is one box or one tick (a
+  one-switch page, languages, branding, the ticks page); where the bar would count sections it says that there are changes. A
+  record's bar counts its changed boxes, and gives no number where a whole set (a person's rights, a customer's other places)
+  changed.
+- **A box that comes back holding a wrong value says so as the form opens.**
 - **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
   A record's save bar may keep its buttons at the width of their words on a phone (held for the partners).
   A window's foot stays in view at every width while its form scrolls.
@@ -552,6 +558,7 @@ the words the box shows.
   step with "Xong" fixed at its foot, above what scrolls (`OpenableRow`), which closes it and saves nothing by itself. From 768 both stay in place. A custom field's name has its own line on a phone, its kind and its tick under it.
 - **A live preview** sits beside its form at 1280 and folds into a drawer ("Xem trước", its words kept, never a bare eye icon) on
   a phone. A preview that says it holds unsaved changes draws every part from the draft, the generated icons too. On a tablet a preview that is not the form's own folds as on a phone or sits beside the form; the first box starts near the title.
+- **A window opened from a line is titled with what tells that line from its neighbours.**
 - **A map of statuses** (the flow page: one card a kind, steps numbered from 1, a badge and the button each step wears) shows the
   button in the company's colour per step.
 - **A new settings group** is an entry of `SHOWN_GROUPS` in `shared/src/config.ts`, a row of `ui/src/settingsGroups.ts` and a tick on
@@ -578,6 +585,8 @@ the words the box shows.
 A milder way out is named where there is one ("Nếu chỉ cần chặn đăng nhập, hãy khóa tài khoản"). An act that cannot run now is
 drawn disabled with its reason beside it. Deleting a saved thing is red; removing a line from the form being edited is a plain
 button. A company's removal is a page of its own, a red notice and a typed code. The question is asked once.
+
+A window with no box to type in opens on its main act where leaving it loses work.
 
 ### 4.8 States
 
@@ -636,7 +645,8 @@ here (they drive the motobike on the road, not in the office, things must quick 
 
 A role whose work is on the move (a driver) has its own home and its own bar, built from the same parts and drawn at 390 first,
 the tablet and the computer only wider. It is the model of section 3.1: one delivery is one screen, its one press fixed at the
-foot. Money is shown only to a person whose right allows it.
+foot. Money is shown only to a person whose right allows it. The back square stands beside the foot's press in every state of a
+note, a held photo's too. A row that wraps never starts its next line with the dot.
 
 - **The list** (`ui/src/pages/client/MyDeliveriesPage.tsx`): a tab for each waiting step of the company's line, then "Đã giao"
   and "Đã hủy" (every cancelled note of the driver's, whoever cancelled it), a tally on a phone (section 3.1). A waiting tab's notes are cards by day, a late group in red (the one

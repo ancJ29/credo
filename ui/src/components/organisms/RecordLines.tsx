@@ -38,10 +38,11 @@ export function RecordLines({
       <DataTable
         columns={[
           { heading: headings.product },
-          ...(unitUnder ? [] : [{ heading: headings.unit }]),
-          ...(prices ? [{ heading: headings.price, number: true }] : []),
-          { heading: headings.quantity, number: true },
-          ...(prices ? [{ heading: headings.amount, number: true }] : []),
+          // the short heads and figures stay on one line: the product's name is what wraps
+          ...(unitUnder ? [] : [{ heading: headings.unit, oneLine: true }]),
+          ...(prices ? [{ heading: headings.price, number: true, oneLine: true }] : []),
+          { heading: headings.quantity, number: true, oneLine: true },
+          ...(prices ? [{ heading: headings.amount, number: true, oneLine: true }] : []),
           ...(acting ? [{ heading: '' }] : []),
         ]}
         rows={lines.map(({ key, name: words, to, unit, price, quantity, amount, note, act }) => {

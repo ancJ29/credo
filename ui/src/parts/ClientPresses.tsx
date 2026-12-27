@@ -79,7 +79,7 @@ export function useClientPresses({
         key,
         press,
         record: pressRight(press).sees === 'deliveries.canView' ? 'request' : 'order',
-        title: t('flow.who.title', { button }),
+        title: t(twin ? 'flow.who.titleOutside' : 'flow.who.title', { button }),
       });
     };
     return (

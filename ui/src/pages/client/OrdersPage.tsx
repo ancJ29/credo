@@ -54,6 +54,7 @@ import {
   orderFilters,
   orderStatusChoices,
 } from '../../parts/orderFilters';
+import { everyChoices } from '../../listChoices';
 import { textIn } from '../../listSheet';
 import { pageOfRows } from '../../paging';
 import { useListState } from '../../useListState';
@@ -114,10 +115,12 @@ export function OrdersPage(page: PageProps) {
   const statusWord = (key: string) => words.named('order', key) ?? stateWord(key);
   // The customers' copy names a chosen customer no order read names (where the viewer may see it).
   const customers = useCopy('customers', page, { enabled: can(page.user, 'customers.canView') });
-  // The staff's copy is read only for a chosen driver no order read names (where the viewer may see it).
+  // The staff's copy is read for a phone's drawer, and for a chosen driver no order read names (where the viewer may see it).
   const driverUnnamed =
     criteria.driver !== '' && !rows.some(({ request }) => request?.driver.id === criteria.driver);
-  const staff = useStaff(page, { enabled: driverUnnamed && can(page.user, 'staff.canView') });
+  const staff = useStaff(page, {
+    enabled: (phone || driverUnnamed) && can(page.user, 'staff.canView'),
+  });
   const filters = orderFilters(live, {
     flow: words.flow,
     wordOf: statusWord,
@@ -126,6 +129,13 @@ export function OrdersPage(page: PageProps) {
     payments: moneyShown,
     rows,
     today,
+    every: everyChoices({
+      customers: customers.data,
+      staff: staff.data,
+      drivers: rows.flatMap(({ request }) => (request ? [request.driver] : [])),
+      chosen: criteria.driver,
+      walkIn: t('orders.walkIn'),
+    }),
     customerName: (id) =>
       customers.data?.records.find(({ record }) => record.id === id)?.record.name,
     driverName: (id) =>
@@ -302,6 +312,7 @@ export function OrdersPage(page: PageProps) {
               <OrderFilterDrawer
                 filters={filters}
                 today={today}
+                unread={(range) => weeksReaching(range.day, today) > weeksRead}
                 lead={narrowing.searchBox}
                 countOf={(choosing) => countWith(choosing)}
                 narrow={state.narrow}

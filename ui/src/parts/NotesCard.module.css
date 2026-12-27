@@ -6,19 +6,6 @@
   padding: var(--mantine-spacing-sm) var(--credo-px-14) var(--credo-px-10);
 }
 
-.letters {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--credo-px-32);
-  height: var(--credo-px-32);
-  border-radius: 50%;
-  background: var(--credo-brand-tint);
-  color: var(--credo-on-brand-tint);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: var(--credo-weight-title);
-}
-
 .who {
   display: flex;
   flex: 1 1 0;
@@ -107,11 +94,6 @@
 
   .head {
     padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-  }
-
-  .letters {
-    width: var(--credo-px-36);
-    height: var(--credo-px-36);
   }
 
   .name {

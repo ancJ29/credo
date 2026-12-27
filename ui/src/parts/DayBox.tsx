@@ -11,7 +11,7 @@ type Day = string;
 
 /**
  * The app's one date box: Mantine's `DateInput` as the theme sets it, with a placeholder naming the order it reads (day,
- * month, year), and, when it is left holding typed text it did not take (not a real day, or outside `minDate`, so the box empties it), the words that say so under it until the next change. The caller's own `error` wins.
+ * month, year), and, when it is left holding typed text it did not take (not a real day, or outside its bounds: the box goes back to the day it held, or empties), the words that name that text under it until the next change. The caller's own `error` wins.
  */
 export function DayBox({
   error,
@@ -49,11 +49,11 @@ export function DayBox({
         const typed = event.currentTarget.value.trim();
         const day = readDay(typed);
         if (typed === '') return setRefused(null);
-        if (day === null) return setRefused(t('fields.invalidDate'));
+        if (day === null) return setRefused(t('fields.typedNotDay', { typed }));
         if (minDate !== undefined && day < minDate)
-          return setRefused(t('fields.beforeDay', { day: inBox(minDate) }));
+          return setRefused(t('fields.beforeDay', { typed, day: inBox(minDate) }));
         if (maxDate !== undefined && day > maxDate)
-          return setRefused(t('fields.afterDay', { day: inBox(maxDate) }));
+          return setRefused(t('fields.afterDay', { typed, day: inBox(maxDate) }));
         setRefused(null);
       }}
     />

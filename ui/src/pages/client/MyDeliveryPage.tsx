@@ -320,6 +320,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               <Loaded status={kept.status} onRetry={kept.reload}>
                 {keptCount > 0 && (
                   <ProofList
+                    grid
                     photos={kept.data!.photos}
                     onRetry={() => void kept.check()}
                     cancelled={request.state === 'cancelled'}
@@ -365,6 +366,21 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
                   })}
                 />
               )}
+              {/* one more photo while the note waits: the foot holds the way back and the report */}
+              {request.state === 'waiting' &&
+                !reasonsOpen &&
+                photos.length > 0 &&
+                keptCount + photos.length < PROOF_MAX && (
+                  <Group>
+                    <ActionButton
+                      meaning="other"
+                      icon={<IconCamera size={ICON_SIZES.button} />}
+                      onClick={takePicture}
+                    >
+                      {t('myDeliveries.addPhoto')}
+                    </ActionButton>
+                  </Group>
+                )}
               {movedTo !== null && (
                 <FormMessage kind="warning">
                   {t('myDeliveries.dayMoved', {
@@ -573,16 +589,7 @@ function MyDeliveryOf({ page, id }: { page: PageProps; id: string }) {
               </>
             ) : (
               <>
-                {keptCount + photos.length < PROOF_MAX && (
-                  <BarPress
-                    tone="plain"
-                    icon={<IconCamera size={ICON_SIZES.bar} aria-hidden />}
-                    onClick={takePicture}
-                    auto
-                  >
-                    {t('myDeliveries.addPhoto')}
-                  </BarPress>
-                )}
+                {back}
                 <BarPress
                   tone="success"
                   stepColour={deliverColour}

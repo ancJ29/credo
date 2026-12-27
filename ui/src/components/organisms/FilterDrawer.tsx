@@ -18,6 +18,8 @@ type BaseGroup = {
   chosen: string;
   reset?: string;
   multi?: boolean;
+  /** The choices where they depend on what else the draft holds, in place of `choices`; none draws no section. */
+  choicesFor?: (draft: Record<string, string>) => FilterChoice[];
 };
 export type FilterGroup = BaseGroup &
   (
@@ -135,7 +137,9 @@ function Draft({
     <>
       <Drawer.Body className={classes.body}>
         {groups.map((group) => {
-          const { key, label, choices, multi: several } = group;
+          const { key, label, multi: several } = group;
+          const choices = group.choicesFor?.(draft) ?? group.choices;
+          if (group.choicesFor && choices.length === 0) return null;
           return (
             <section key={key} className={classes.section}>
               <h3 id={`${id}-${key}`} className={classes.name}>

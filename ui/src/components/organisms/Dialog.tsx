@@ -2,7 +2,15 @@ import type { FlowColour } from '@credo/shared';
 import { Drawer, Group, List, Modal, Stack, Text, ThemeIcon } from '@mantine/core';
 import { type ReactNode, type SubmitEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PHONE_QUERY, SIZES, TONES, TOKENS, TYPE } from '../../design-system/tokens';
+import {
+  PHONE_QUERY,
+  SIZES,
+  TONES,
+  TOKENS,
+  TYPE,
+  UNMOVED_WINDOW,
+  WINDOW_TITLE_LAYER,
+} from '../../design-system/tokens';
 import { useMatches } from '../../useMatches';
 import { ActionButton } from '../atoms/ActionButton';
 import { ActionRow } from '../atoms/ActionRow';
@@ -210,8 +218,10 @@ export function Dialog({
         inner: { insetInlineStart: 0 },
         // A form that fills the phone's screen is a page: its title is the page title's.
         title: phone ? TOKENS.dialogTitleScreen : undefined,
+        header: phone ? { zIndex: WINDOW_TITLE_LAYER } : undefined,
       }}
       fullScreen={phone}
+      transitionProps={phone ? UNMOVED_WINDOW : undefined}
       size={wide && !phone ? `min(${SIZES.dialogWide}px, calc(100vw - 32px))` : undefined}
       // A held dialog is shut only by its own act.
       closeOnClickOutside={!hold}

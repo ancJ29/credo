@@ -7,28 +7,34 @@ import { useMatches } from '../../useMatches';
 // A quiet link's style where a finger presses: it stands in running text or a table's cell, and an inline box takes vertical padding without moving its line or its neighbours, so the press is `PRESS` and the words stay where they were.
 const INLINE_PRESS = { paddingBlock: `calc((${PRESS} - 1.15em) / 2)` } as const;
 
+const ONE_LINE = { whiteSpace: 'nowrap' } as const;
+
 /** See its gallery entry. */
 export function PersonName({
   name,
   to,
   onClick,
   quiet,
+  whole,
 }: {
   name: string;
   to?: string | undefined;
   onClick?: (event: MouseEvent) => void;
   quiet?: boolean;
+  /** Kept on one line: a table's cell whose column the others squeeze. */
+  whole?: boolean;
 }) {
   const finger = useMatches(null, PRESS_QUERY);
   const weight = quiet ? {} : TYPE.bodyStrong;
+  const line = whole ? ONE_LINE : undefined;
   if (to === undefined) {
-    return quiet ? (
-      <>{name}</>
-    ) : (
-      <Text span inherit {...weight}>
-        {name}
-      </Text>
-    );
+    if (!quiet)
+      return (
+        <Text span inherit {...weight} style={line}>
+          {name}
+        </Text>
+      );
+    return whole ? <span style={line}>{name}</span> : <>{name}</>;
   }
   return (
     <Anchor
@@ -36,7 +42,7 @@ export function PersonName({
       to={to}
       inherit
       {...weight}
-      style={quiet && finger ? INLINE_PRESS : undefined}
+      style={quiet && finger ? { ...INLINE_PRESS, ...line } : line}
       onClick={onClick}
     >
       {name}

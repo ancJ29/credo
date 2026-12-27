@@ -143,10 +143,12 @@ export function MyDeliveriesPage(page: PageProps) {
               {isUrgent(request) && <NoteMark kind="urgent" />}
             </>
           )}
-          <span className={classes.number}>{request.number}</span>
-          {dated && (
-            <span>{`· ${t('myDeliveries.sinceShort', { date: shortDay(request.day) })}`}</span>
-          )}
+          {/* the dot ends the number's piece: where the day takes the next line, it never starts it */}
+          <span className={classes.number}>
+            {request.number}
+            {dated && ' ·'}
+          </span>
+          {dated && <span>{t('myDeliveries.sinceShort', { date: shortDay(request.day) })}</span>}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (
           <span className={classes.why}>

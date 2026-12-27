@@ -167,7 +167,8 @@ function FormFields({
   /** What the quantity box holds, as typed: nothing until a quantity is typed, which counts as one. */
   const [quantityText, setQuantityText] = useState(start.quantityText);
   const typedQuantity = quantityOf(quantityText, language);
-  const [boxLeft, setBoxLeft] = useState(false);
+  // a quantity taken up again was left already: a wrong one says so as the form opens
+  const [boxLeft, setBoxLeft] = useState(start.quantityText !== '');
   /** What the product's box holds as text while no product is chosen: a name typed and never chosen is refused, not dropped at the save; its error shows once the box is left. */
   const [productText, setProductText] = useState(start.productText);
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(

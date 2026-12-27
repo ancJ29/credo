@@ -132,8 +132,8 @@ export function OrderSheet({
         ...(order.state === 'cancelled' && order.cancelReason !== undefined
           ? [
               {
-                title: word ?? t('orders.state.cancelled'),
-                body: t('orders.boxCancelled', { reason: order.cancelReason }),
+                title: t('orders.whyTitle'),
+                body: order.cancelReason,
               },
             ]
           : []),

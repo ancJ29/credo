@@ -9,6 +9,8 @@ import {
   phoneShown,
 } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
+import { everyChoices } from '../../listChoices';
+import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -159,6 +161,19 @@ export function DeliveriesPage(page: PageProps) {
     },
   );
   const filters = noteBarFilters(criteria, choices, t, state.narrow);
+  /** A driver's department's colour, as the staff's list draws the person. */
+  const slotOfDriver = (id: string) => {
+    const person = staff.data?.people.find(({ employee }) => employee.id === id)?.employee;
+    return person && (departmentOf(person.department, staff.data!.setup.departments)?.slot ?? null);
+  };
+  // What the phone's drawer offers while its draft names other days.
+  const every = everyChoices({
+    customers: customers.data,
+    staff: staff.data,
+    drivers: rows.map(({ driver }) => driver),
+    chosen: criteria.driver,
+    walkIn: t('orders.walkIn'),
+  });
   const filtered = filters.some(({ set }) => set);
   const narrowed = criteria.q.trim() !== '' || filtered;
   // A day known to hold no note has nothing to search or filter, unless something narrows it already (a link's): then the bar stays to clear it. Until every day is read it is drawn, so it never comes and goes.
@@ -300,6 +315,7 @@ export function DeliveriesPage(page: PageProps) {
               key={driver.id}
               user={page.user}
               driver={driver}
+              slot={slotOfDriver(driver.id)}
               notes={mine}
               count={rows.filter((row) => row.driver.id === driver.id).length}
               day={day}
@@ -333,6 +349,7 @@ export function DeliveriesPage(page: PageProps) {
           <NoteFilterDrawer
             criteria={criteria}
             choices={choices}
+            every={every}
             days={{ day, to }}
             today={page.today()}
             lead={narrowing.searchBox}

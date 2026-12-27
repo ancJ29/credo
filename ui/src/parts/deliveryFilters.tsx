@@ -14,7 +14,13 @@ import type { DeliveryCriteria } from '../deliveryFilter';
 import { MOST_DAYS } from '../copies';
 import { DAY_PRESETS, PRESET_WORDS, presetRange, rangeOf, rangeText } from '../dayPresets';
 import { flowRows } from '../flowView';
-import { customerChoices, driverChoices } from '../listChoices';
+import {
+  customerChoices,
+  driverChoices,
+  type EveryChoices,
+  OTHER_DAYS,
+  peopleChoices,
+} from '../listChoices';
 import type { PlainPatch } from '../useListState';
 import { RangeBox } from './RangeFilter';
 
@@ -72,9 +78,6 @@ export const openFilter = () =>
 
 /** The draft's key of the days section. */
 const DAYS = 'days';
-
-/** What "Xem" counts when the draft names other days than the list holds: the notes of those days are not read yet, so no number is told. */
-const OTHER_DAYS = Number.POSITIVE_INFINITY;
 
 /** A filter's drop-down is drawn inside the "Thêm" popover below a PC, so its list is drawn there too. */
 const IN_BAR = { withinPortal: false };
@@ -169,10 +172,11 @@ const drafted = (draft: Record<string, string>): Partial<DeliveryCriteria> => ({
   customer: draft['customer'],
 });
 
-/** A phone's filters: the button beside the search (`lead`) and its drawer, "Ngày" first (the day or the range, the presets as chips and the range box under them), then "Trạng thái", "Tài xế" and "Khách hàng". `countOf` says how many notes a draft would keep, of the days the list holds. */
+/** A phone's filters: the button beside the search (`lead`) and its drawer, "Ngày" first (the day or the range, the presets as chips and the range box under them), then "Trạng thái", "Tài xế" and "Khách hàng". While the draft names other days than the list holds, the drivers and customers offered are `every` one, not those of the days held. `countOf` says how many notes a draft would keep, of the days the list holds. */
 export function NoteFilterDrawer({
   criteria,
   choices,
+  every = {},
   days,
   today,
   lead,
@@ -181,6 +185,7 @@ export function NoteFilterDrawer({
 }: {
   criteria: DeliveryCriteria;
   choices: NoteChoices;
+  every?: EveryChoices;
   days: { day: string; to: string };
   today: string;
   lead: ReactNode;
@@ -191,6 +196,12 @@ export function NoteFilterDrawer({
   const all = { value: '', label: t('staff.pickAll') };
   const label = t('notesBar.days');
   const held = rangeText(days);
+  const people = (key: 'driver' | 'customer', draft: Record<string, string>) => {
+    const list = peopleChoices(choices[key], every[key], draft[DAYS] !== held, draft[key]);
+    return list.length === 0 ? [] : [all, ...list];
+  };
+  const drawn = (key: 'driver' | 'customer') =>
+    choices[key].length > 0 || (every[key]?.length ?? 0) > 0;
   const groups: FilterGroup[] = [
     {
       key: DAYS,
@@ -219,24 +230,26 @@ export function NoteFilterDrawer({
       multi: true,
       reset: '',
     },
-    ...(choices.driver.length > 0
+    ...(drawn('driver')
       ? [
           {
             key: 'driver',
             label: t('notesBar.driver'),
             choices: [all, ...choices.driver],
+            choicesFor: (draft: Record<string, string>) => people('driver', draft),
             chosen: criteria.driver,
             reset: '',
           },
         ]
       : []),
-    ...(choices.customer.length > 0
+    ...(drawn('customer')
       ? [
           {
             key: 'customer',
             kind: 'select' as const,
             label: t('notesBar.customer'),
             choices: [all, ...choices.customer],
+            choicesFor: (draft: Record<string, string>) => people('customer', draft),
             chosen: criteria.customer,
             reset: '',
           },
