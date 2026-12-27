@@ -570,7 +570,12 @@ describe('the kinds of company a seed fills', () => {
           lng: 106.633831,
         },
         speakToType: true,
+        quantityPicks: [10, 20, 50, 100, 1000],
       });
+      // no other kind offers ready numbers
+      expect(DEMO_KINDS.filter((kind) => kind.settings.quantityPicks !== undefined)).toEqual([
+        sportswear,
+      ]);
       // no other kind says words in place of typing
       expect(DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined)).toEqual([
         sportswear,

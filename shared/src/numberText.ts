@@ -81,3 +81,6 @@ export function readNumberText(text: string, language: string, rule: NumberRule)
 export function writeNumberText(value: number, language: string) {
   return String(value).replace('.', numberMarks(language).decimal);
 }
+
+/** The largest quantity a line holds, and the largest ready number of one. */
+export const QUANTITY_MAX = 100_000;

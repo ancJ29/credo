@@ -10,6 +10,7 @@ import { SETUP_CALLS } from '../setupCalls';
 import { DeliveryDrivers } from './DeliveryDrivers';
 import { OneSaveBar } from './OneSaveBar';
 import { OwnFieldsSettings } from './OwnFieldsSettings';
+import { QuantityPicksSettings } from './QuantityPicksSettings';
 import { ReasonSettings } from './ReasonSettings';
 import { ShopPlaceSettings } from './ShopPlaceSettings';
 import { SpeakSettings } from './SpeakSettings';
@@ -111,6 +112,14 @@ export const OrderSettings = (page: PageProps) => (
       <DocumentSetupPage kind="orders" {...page} />
       {ownFields('orders', 'onNote', page)}
       {ownReasons('cancelReasons', page)}
+      <QuantityPicksSettings
+        readKey={['picks-doc']}
+        read={() => page.api.getConfig()}
+        save={companyCalls(page.api).save}
+        onSaved={page.readSettings}
+        onSignedOut={page.onSignedOut}
+        onForbidden={page.onForbidden}
+      />
     </Stack>
   </OneSaveBar>
 );

@@ -27,6 +27,7 @@ import { can, layersOf, resolvePermissions } from './permissions';
 import { type RecordKind, schemaVersionSchema, storedRecordOf } from './schema-forms';
 import { storedOf } from './stored';
 import { nameSchema } from './records';
+import { QUANTITY_MAX } from './numberText';
 import { byCode, codeSchema, type Employee, type StaffSetup } from './staff';
 import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } from './wire';
 
@@ -43,8 +44,7 @@ export const serverDay = (now: number) => new Date(now).toISOString().slice(0, 1
 
 /** The days the orders' page reads at a time, and the latest days every device asks about: a week. */
 export const ORDER_LIST_DAYS = 7;
-/** The largest a quantity, a number of lines and a total are. */
-export const QUANTITY_MAX = 100_000;
+/** The most lines an order holds, and the largest its total is. */
 export const LINES_MAX = 50;
 export const TOTAL_MAX = 10 ** 15;
 

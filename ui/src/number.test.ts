@@ -2,7 +2,15 @@ import { screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../tests/render';
-import { marksOf, numberOf, plainNumberOf, priceOf, quantityOf, useMoney } from './number';
+import {
+  marksOf,
+  numberOf,
+  plainNumberOf,
+  priceOf,
+  quantityOf,
+  steppedQuantity,
+  useMoney,
+} from './number';
 
 /** What the data set holds: its prices (whole dong, in the thousands and millions), quantities and totals. */
 const VALUES = [0, 1, 7, 12, 999, 1000, 12500, 85000, 123456, 1250000, 18400500, 0.5, 1000.5];
@@ -125,5 +133,26 @@ describe('a quantity as it is typed', () => {
     expect(numberOf(2.5, 'vi')).toBe('2,5');
     expect(numberOf(1250, 'vi')).toBe('1.250');
     expect(numberOf(0.001, 'en')).toBe('0.001');
+  });
+});
+
+describe('a quantity one press away', () => {
+  const step = (text: string, by: 1 | -1) => steppedQuantity(quantityOf(text, 'vi'), by);
+
+  it('steps by one, in thousandths, an empty box counting as 1', () => {
+    expect(step('', 1)).toBe(2);
+    expect(step('2,5', 1)).toBe(3.5);
+    expect(step('2,5', -1)).toBe(1.5);
+    expect(step('12345,125', 1)).toBe(12346.125);
+    expect(step('2', -1)).toBe(1);
+  });
+
+  it('gives none under 1, above the most, and over a text that is no quantity', () => {
+    for (const text of ['', '1', '1,5', '0,5']) expect(step(text, -1)).toBeNull();
+    expect(step('0,5', 1)).toBe(1.5);
+    expect(step('100000', 1)).toBeNull();
+    expect(step('99999', 1)).toBe(100_000);
+    expect(step('abc', 1)).toBeNull();
+    expect(step('abc', -1)).toBeNull();
   });
 });

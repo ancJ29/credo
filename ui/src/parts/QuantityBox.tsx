@@ -1,44 +1,135 @@
-import { Input, TextInput } from '@mantine/core';
-import type { Ref } from 'react';
+import { Group, Input, Stack, TextInput } from '@mantine/core';
+import { IconMinus, IconPlus } from '@tabler/icons-react';
+import { type ReactNode, type Ref, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { WIDTHS } from '../design-system/tokens';
+import { IconAction } from '../components/atoms/IconAction';
+import { ICON_SIZES, PRESS_QUERY, WIDTHS } from '../design-system/tokens';
+import { plainNumberOf, quantityOf, steppedQuantity } from '../number';
+import { useMatches } from '../useMatches';
+import { usePhone } from '../usePhone';
 import classes from './QuantityBox.module.css';
 
-/** The order form's quantity box: text, since a quantity may hold a part (2,5), with the phone's
- * number keys and the mark. The text is the person's own; the form writes it anew only as the box
- * is left. `bad` says under the box that the text is no quantity, moving nothing beside it: the one
- * who draws it keeps a line of room below (`pb="lg"`). */
+/** The order form's quantity line: minus, the box, plus and the line's own press (`act`), after what names the line
+ * (`before`), which a narrow screen puts on a row of its own. The box is text, since a quantity may hold a part (2,5),
+ * with the phone's number keys and the mark; the text is the person's own, and the form writes it anew only as the box
+ * is left. Under the whole line, moving nothing above it: `bad`'s words, that the text is no quantity, else the
+ * company's ready numbers (`picks`), where `picksShown` and the text is a quantity or empty; a press of one replaces
+ * what the box holds. No press puts the focus in the box. `onUse` is told the box or press a person used. */
 export function QuantityBox({
   text,
   onText,
   onLeave,
   onEnter,
+  onUse,
   bad,
   inputRef,
+  before,
+  act,
+  picks = [],
+  picksShown = true,
+  end,
 }: {
   text: string;
   onText: (text: string) => void;
   onLeave: () => void;
   onEnter: () => void;
+  onUse?: (from: Element) => void;
   bad: boolean;
   inputRef?: Ref<HTMLInputElement>;
+  before?: ReactNode;
+  act?: ReactNode;
+  picks?: readonly number[] | undefined;
+  picksShown?: boolean;
+  /** From a tablet's width the ready numbers stand at the line's end, where the box does. */
+  end?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const phone = usePhone();
+  const press = useMatches(null, PRESS_QUERY);
+  const id = useId();
+  const says = useId();
+  const typed = quantityOf(text, i18n.language);
+  const written = (value: number) => onText(plainNumberOf(value, i18n.language));
+  const step = (by: 1 | -1, label: string, icon: ReactNode) => {
+    const next = steppedQuantity(typed, by);
+    return (
+      <div onClickCapture={(event) => onUse?.(event.currentTarget)}>
+        <IconAction
+          framed
+          label={label}
+          icon={icon}
+          disabled={next === null}
+          onClick={() => next !== null && written(next)}
+        />
+      </div>
+    );
+  };
+  const offered = picksShown && typed.kind !== 'bad' && picks.length > 0;
   return (
-    <TextInput
-      ref={inputRef}
-      label={t('orders.quantity')}
-      inputMode="decimal"
-      autoComplete="off"
-      w={WIDTHS.quantity}
-      placeholder="1"
-      value={text}
-      error={bad ? t('orders.quantityBad') : false}
-      classNames={classes}
-      onChange={(event) => onText(event.currentTarget.value)}
-      onFocus={onEnter}
-      onBlur={onLeave}
-    />
+    <Stack gap="xs">
+      <Group align="flex-end" wrap="wrap" gap={phone ? 'sm' : 'md'}>
+        {before}
+        <Stack gap={0} maw="100%">
+          <Input.Label htmlFor={id}>{t('orders.quantity')}</Input.Label>
+          <Group wrap="nowrap" gap="xs">
+            <Group wrap="nowrap" gap={4} miw={0}>
+              {step(-1, t('orders.less'), <IconMinus size={ICON_SIZES.button} aria-hidden />)}
+              <TextInput
+                id={id}
+                ref={inputRef}
+                inputMode="decimal"
+                autoComplete="off"
+                w={phone ? WIDTHS.quantityPhone : WIDTHS.quantity}
+                miw={0}
+                styles={{ input: { textAlign: 'center', paddingInline: 4 } }}
+                placeholder="1"
+                value={text}
+                error={bad}
+                aria-errormessage={bad ? says : undefined}
+                onChange={(event) => onText(event.currentTarget.value)}
+                onFocus={(event) => {
+                  onUse?.(event.currentTarget);
+                  onEnter();
+                }}
+                onBlur={onLeave}
+              />
+              {step(1, t('orders.more'), <IconPlus size={ICON_SIZES.button} aria-hidden />)}
+            </Group>
+            {act}
+          </Group>
+        </Stack>
+      </Group>
+      {bad ? (
+        <Group justify={end && !phone ? 'flex-end' : undefined}>
+          <Input.Error id={says}>{t('orders.quantityBad')}</Input.Error>
+        </Group>
+      ) : (
+        offered && (
+          <Group
+            gap="xs"
+            role="group"
+            aria-label={t('quantityPicks.title')}
+            justify={end && !phone ? 'flex-end' : undefined}
+          >
+            {picks.map((pick) => {
+              const chosen = typed.kind === 'quantity' && typed.value === pick;
+              return (
+                <button
+                  key={pick}
+                  type="button"
+                  className={classes.pick}
+                  data-press={press}
+                  aria-pressed={chosen}
+                  onClick={() => written(pick)}
+                >
+                  {plainNumberOf(pick, i18n.language)}
+                </button>
+              );
+            })}
+          </Group>
+        )
+      )}
+    </Stack>
   );
 }
 
