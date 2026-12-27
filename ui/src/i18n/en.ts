@@ -796,6 +796,7 @@ export const en = {
     leftOut: '{{count}} notes were just changed by someone else.',
     leftOutOne: '{{count}} note was just changed by someone else.',
     nobody: 'No other driver yet.',
+    gone: '{{name}} has no waiting note left on this day.',
     closed: 'This day is closed for that driver. Choose someone else.',
     failed: 'The driver was not changed. Try again.',
     forbidden: 'You may not change the driver.',
@@ -1778,6 +1779,8 @@ export const en = {
     },
   },
   orders: {
+    picksRefused: 'The fields picked on orders have changed. Check the lines, then save.',
+    giveShort: '{{name}}: only {{n}} left',
     pickNone: 'No {{names}} picked yet',
     pick: 'Pick',
     pickEdit: 'Edit',

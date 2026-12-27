@@ -23,7 +23,7 @@ import { type OrderResult } from '../api';
 import { useOrder } from '../orders';
 import { useBefore } from '../useBefore';
 import { useRecordEdit } from '../useRecordEdit';
-import { useListFields } from '../listFields';
+import { useListFields, useRereadOnRefused } from '../listFields';
 import { useTypedEdit } from './useTypedOrder';
 import { againOver, boxesOfRequest } from '../orderFollow';
 import { useMoney } from '../number';
@@ -70,6 +70,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   // A draft opens editing where the address's state says so (the quick view's "Sửa đơn"); from 768 its form is open anyway.
   const routed = useLocation().state as { edit?: unknown } | null;
   const record = useRecordEdit(page, doc, { editing: routed?.edit === true });
+  useRereadOnRefused(record.detail);
   // An add pressed again that met its earlier press opened this page: said until the order is saved here.
   const { before, drop } = useBefore();
   const drafting = doc?.record.state === 'draft' && editor;

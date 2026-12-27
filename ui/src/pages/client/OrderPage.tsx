@@ -10,6 +10,7 @@ import {
   type SaveOrderRequest,
   WRONG_DATE,
 } from '@credo/shared';
+import { useRereadOnRefused } from '../../listFields';
 import { Stack } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -109,6 +110,7 @@ function NewOrder({
   const navigate = useNavigate();
   const client = useQueryClient();
   const record = useRecordEdit<SavedOrder>(page, null);
+  useRereadOnRefused(record.detail);
   const presses = usePresses(page);
   const phone = usePhone();
   const [params] = useSearchParams();

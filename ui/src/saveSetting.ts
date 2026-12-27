@@ -19,3 +19,24 @@ export async function saveSetting<Key extends keyof TenantConfig>(
   if (value === undefined) delete config[key];
   return calls.save(config, doc.version);
 }
+
+/**
+ * Several keys of one section in one write, so that none is saved without the others: as `saveSetting`, but a key that
+ * holds the wanted value already is no conflict, so that a press again after a lost answer goes through.
+ */
+export async function saveSettings(
+  calls: { read: () => Promise<ConfigDoc>; save: SettingsCalls['save'] },
+  changes: readonly { key: keyof TenantConfig; from: unknown; value: unknown }[],
+) {
+  const doc = await calls.read();
+  const moved = changes.some(
+    ({ key, from, value }) =>
+      !sameValue(doc.config[key], from) && !sameValue(doc.config[key], value),
+  );
+  if (moved) return { kind: 'conflict' as const };
+  const config = {
+    ...doc.config,
+    ...Object.fromEntries(changes.map(({ key, value }) => [key, value])),
+  };
+  return calls.save(config, doc.version);
+}

@@ -31,7 +31,6 @@ export const waitingOf = (notes: readonly DeliveryRequest[], driver: string) =>
 export function useMayChangeDriver(page: PageProps, presses: ReturnType<typeof usePresses>) {
   return (
     page.changesDriver === true &&
-    can(page.user, 'orders.canEdit') &&
     can(page.user, 'orders.canView') &&
     presses.may({ press: 'send' })
   );
@@ -66,7 +65,7 @@ function DriverWindow({
   now,
   picked,
   onPick,
-  ready,
+  none,
   busy,
   onSave,
   onClose,
@@ -79,8 +78,8 @@ function DriverWindow({
   now: string;
   picked: string;
   onPick: (id: string) => void;
-  /** There is something to move. */
-  ready: boolean;
+  /** Nothing is left to move: said in place of the choices and of what the last press was refused for. */
+  none?: string | undefined;
   busy: boolean;
   onSave: (to: { id: string; name: string }) => void;
   onClose: () => void;
@@ -90,7 +89,7 @@ function DriverWindow({
   const loaded = useDrivers(page);
   const offered = loaded.drivers.filter(({ id }) => id !== now);
   const to = offered.find(({ id }) => id === picked);
-  const offers = loaded.status === 'ready' && offered.length > 0;
+  const offers = none === undefined && loaded.status === 'ready' && offered.length > 0;
   return (
     <Dialog
       opened
@@ -105,10 +104,10 @@ function DriverWindow({
               main: {
                 label: t('parts.save'),
                 onClick: () => {
-                  if (to && ready) onSave(to);
+                  if (to) onSave(to);
                 },
                 busy,
-                disabled: !to || !ready,
+                disabled: !to,
               },
               others: [{ label: t('parts.cancel'), onClick: onClose }],
             },
@@ -125,14 +124,14 @@ function DriverWindow({
           />
         ) : (
           <>
-            <Placeholder>{t('driverChange.nobody')}</Placeholder>
+            <Placeholder>{none ?? t('driverChange.nobody')}</Placeholder>
             <ActionButton meaning="other" onClick={onClose}>
               {t('parts.cancel')}
             </ActionButton>
           </>
         )}
       </Loaded>
-      {children}
+      {none === undefined && children}
     </Dialog>
   );
 }
@@ -185,7 +184,6 @@ export function useDriverChange(
           changing.clear();
           setPicked(id);
         }}
-        ready
         busy={changing.busy}
         onSave={({ id }) => void change(doc, id)}
         onClose={() => show(false)}
@@ -268,18 +266,22 @@ export function useDriverDayChange(
       <DriverWindow
         page={page}
         title={t('driverChange.day')}
-        subject={t(count === 1 ? 'driverChange.lineOne' : 'driverChange.line', {
-          name: from.name,
-          day: shownDay(day, i18n.language as Language),
-          count,
-        })}
+        subject={
+          count === 0
+            ? `${from.name} · ${shownDay(day, i18n.language as Language)}`
+            : t(count === 1 ? 'driverChange.lineOne' : 'driverChange.line', {
+                name: from.name,
+                day: shownDay(day, i18n.language as Language),
+                count,
+              })
+        }
         now={from.id}
         picked={picked}
         onPick={(id) => {
           changing.clear();
           setPicked(id);
         }}
-        ready={count > 0}
+        none={count === 0 ? t('driverChange.gone', { name: from.name }) : undefined}
         busy={changing.busy}
         onSave={(to) => void change(from.id, to)}
         onClose={() => show(null)}

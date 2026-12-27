@@ -54,6 +54,16 @@ import { RecordOwn, useOwnBoxes } from './RecordOwn';
 /** The part of an order a give carries, by product and quantity, a picked line's by its cells; none is the whole rest. */
 export type SendLines = AskedLine[];
 
+/** One combination of a line's cells in words, as the grid's box is named: the block's value first. */
+const cellName = (picks: Picks, of: Record<string, string>, language: Language) =>
+  picks.fields
+    .toReversed()
+    .flatMap(({ key, names }) => {
+      const value = of[key];
+      return value === undefined ? [] : [names?.[value]?.[language] ?? value];
+    })
+    .join(', ');
+
 /** A picked line's fields, the first letter small, as its press is named. */
 const namesOf = (picks: Picks, language: Language) =>
   picks.fields
@@ -86,6 +96,8 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
   const [picking, setPicking] = useState<{
     productId: string;
     texts: Record<string, string>;
+    /** What was left of the line as its grid opened: a size that leaves the order meanwhile keeps its box. */
+    opened: Picks;
   } | null>(null);
   /** The address the delivery goes to: `null` while nobody has pressed one, '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
   const [placeKey, setPlaceKey] = useState<string | null>(null);
@@ -202,14 +214,15 @@ export function useSendBoxes(
   const give = rest && giveOf(rest, choice.typed, language, choice.given);
   const productFields = useListFields('products', page).fields;
   /** The grid of a picked line's give: what is left of it, and nothing the product has beyond that. */
-  const gridOf = (productId: string) => {
+  const gridOf = (productId: string, opened?: Picks) => {
     const box = give?.boxes.find((one) => one.productId === productId);
     if (!box?.picked) return undefined;
     const { of, cells } = box.picked;
-    const grid = pickGrid({}, productFields, language, of, of.cells, true);
+    const all = [...of.cells, ...(opened?.cells ?? [])];
+    const grid = pickGrid({}, productFields, language, opened ?? of, all, true);
     return grid ? { box, grid, cells } : undefined;
   };
-  const open = choice.picking && gridOf(choice.picking.productId);
+  const open = choice.picking && gridOf(choice.picking.productId, choice.picking.opened);
   const { day, onDriver, onDay, adding, added } = choice;
   const { drivers } = loaded;
   const only = drivers.length === 1 ? drivers[0].id : null;
@@ -344,12 +357,16 @@ export function useSendBoxes(
     onQuantity: choice.onQuantity,
     onPick: (productId: string) => {
       const found = gridOf(productId)!;
-      choice.onPicking({ productId, texts: textsOf(found.grid, found.cells, language) });
+      choice.onPicking({
+        productId,
+        texts: textsOf(found.grid, found.cells, language),
+        opened: found.box.picked!.of,
+      });
     },
     /** The grid open over the window, or none. */
     picker: open
       ? {
-          key: open.box.productId,
+          productId: open.box.productId,
           grid: open.grid,
           title: open.box.name,
           code: open.box.code,
@@ -358,7 +375,7 @@ export function useSendBoxes(
           most: figuresOf(open.grid, open.box.picked!.of.cells),
           picks: page.quantityPicks,
           onTexts: (texts: Record<string, string>) =>
-            choice.onPicking({ productId: open.box.productId, texts }),
+            choice.onPicking({ ...choice.picking!, texts }),
           onDone: ({ cells }: { cells: PickCell[] }) => {
             choice.onGiven(open.box.productId, cells);
             choice.onPicking(null);
@@ -547,7 +564,7 @@ export function SendForm({
   onQuantity?: (productId: string, text: string) => void;
   /** "Sửa" of a picked line, and the grid it opens over the window. */
   onPick?: (productId: string) => void;
-  picker?: (Omit<Parameters<typeof PickGrid>[0], 'adding'> & { key: string }) | undefined;
+  picker?: (Omit<Parameters<typeof PickGrid>[0], 'adding'> & { productId: string }) | undefined;
   /** Where the delivery goes: the addresses known (the order's own first, the customer's others; none, one or several) and `key` the one chosen, or `other` for one typed with its map link. None: no choice, as before. */
   places?: {
     options: readonly { key: string; label: string; mapUrl: string; href: string }[];
@@ -725,12 +742,25 @@ export function SendForm({
                   { ...line.picked.of, cells: line.picked.cells },
                   language as Language,
                 ).map((text) => <Text key={text}>{text}</Text>)}
-              {line.bad && <QuantitySays />}
+              {line.short?.map(({ of, left }) => (
+                <Input.Error key={JSON.stringify(of)}>
+                  {t('orders.giveShort', {
+                    name: cellName(line.picked!.of, of, language as Language),
+                    n: numberOf(left, language),
+                  })}
+                </Input.Error>
+              ))}
+              {line.bad && !line.picked && <QuantitySays />}
+              {line.bad && line.picked && !line.short && (
+                <Input.Error>
+                  {t('orders.pickNone', { names: namesOf(line.picked.of, language as Language) })}
+                </Input.Error>
+              )}
             </Stack>
           ))}
         </Stack>
       )}
-      {picker && <PickGrid {...picker} adding={false} />}
+      {picker && <PickGrid key={picker.productId} {...picker} adding={false} />}
       {onDriverNote && (
         <Textarea
           label={t('orders.driverNote')}

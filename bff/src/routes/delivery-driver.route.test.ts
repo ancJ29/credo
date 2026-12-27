@@ -185,9 +185,18 @@ describe('A waiting delivery given to another driver', () => {
     expect(reply.statusCode).toBe(400);
     expect(reply.json()).toMatchObject({ details: DAY_CLOSED });
     expect(d.written()).toEqual([]);
-    // leaving a closed day is allowed
+    // leaving a closed day is allowed: a note written there still waiting, as a give that crossed the close leaves it
     await d.closeDay(DAY, d.tung);
-    expect((await d.w.requestDoc(other.request.record.id)).record.state).toBe('cancelled');
+    const stored = (await d.w.requestDoc(other.request.record.id)).record;
+    expect(stored.state).toBe('cancelled');
+    const left = newFiledId('deliveries', addDays(DAY, -1), newId());
+    const { cancelReason: _why, ...kept } = stored;
+    await d.w.t.client.putRecord(d.w.t.keys.deliveries(addDays(DAY, -1)), {
+      records: [{ v: newId(), record: { ...kept, id: left, state: 'waiting' } }],
+    });
+    const moved = await d.change(left, (await d.w.requestDoc(left)).v, d.w.driverTwo.employee.id);
+    expect(moved.statusCode).toBe(200);
+    expect((await d.w.requestDoc(left)).record.driver.id).toBe(d.w.driverTwo.employee.id);
   });
 
   it('refuses without the right, and whom the list of the give leaves out, and everything while the company has it off', async () => {

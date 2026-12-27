@@ -130,9 +130,11 @@ describe('the grid of a line', () => {
       sum: 0.3,
       ready: true,
     });
+    // a 0 is a box left empty
     expect(readGrid(grid, { [a.id]: '0', [b.id]: '2' }, 'vi')).toMatchObject({
-      bad: [a.id],
-      ready: false,
+      bad: [],
+      cells: [{ quantity: 2 }],
+      ready: true,
     });
     expect(readGrid(grid, { [a.id]: '100000', [b.id]: '1' }, 'vi')).toMatchObject({
       tooMuch: true,
@@ -170,6 +172,15 @@ describe('the grid of a give', () => {
 
   it('asks every field, a colour with one value too, and nothing the line does not hold', () => {
     expect(names(grid)).toEqual([['Đen', ['m', 'l']]]);
+  });
+
+  it('reads a 0 as a size left for later', () => {
+    expect(readGrid(grid, { [medium]: '0', [large]: '2' }, 'vi', most)).toMatchObject({
+      bad: [],
+      over: [],
+      sum: 2,
+      ready: true,
+    });
   });
 
   it('refuses more than is left in a box, and takes every box empty', () => {

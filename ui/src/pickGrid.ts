@@ -7,7 +7,7 @@ import {
   type Picks,
   QUANTITY_MAX,
 } from '@credo/shared';
-import { plainNumberOf, quantityOf } from './number';
+import { cellOf, plainNumberOf, quantityOf } from './number';
 
 /** The grid a line's quantity is picked in (a size and a colour, each combination with its figure): what it asks and
  * what its boxes' texts make. Pure, so the window draws and this decides. Nothing here reads a field's key. */
@@ -171,7 +171,7 @@ export function readGrid(
   const over: string[] = [];
   let sum = 0;
   for (const box of grid.blocks.flatMap((block) => block.boxes)) {
-    const typed = quantityOf(texts[box.id] ?? '', language);
+    const typed = cellOf(texts[box.id] ?? '', language);
     if (typed.kind === 'bad') bad.push(box.id);
     if (typed.kind !== 'quantity') continue;
     if (most && typed.value > (most[box.id] ?? 0)) over.push(box.id);
