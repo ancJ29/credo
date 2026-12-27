@@ -276,8 +276,8 @@ catalogs:
       specifier: ^6.0.0
       version: 6.43.0
     maplibre-gl:
-      specifier: 6.23.1
-      version: 6.23.1
+      specifier: 6.22.0
+      version: 6.22.0
     prettier:
       specifier: ^3.9.0
       version: 3.9.10
@@ -517,7 +517,7 @@ importers:
         version: 1.4.0
       maplibre-gl:
         specifier: 'catalog:'
-        version: 6.23.1(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        version: 6.22.0(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       qrcode.react:
         specifier: 'catalog:'
         version: 4.2.0(react@19.3.1)
@@ -5545,8 +5545,8 @@ packages:
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
 
-  maplibre-gl@6.23.1:
-    resolution: {integrity: sha512-9vAWeyIugeEHxp64//YDmnQmM7jEBzpxrw6iZVqwYrDo8BSz1/9H5Dy3OzlaizwDVaZEXP5pf3BvNHZOlkMm9Q==}
+  maplibre-gl@6.22.0:
+    resolution: {integrity: sha512-lJvy2ribYNUFdCkhbQd2O4vxIFXMidCwvmGb9t8YVoghX9OEjjr4aerE55heC0QbjkQ7Ajby2U7zjBj4jcxCNg==}
     engines: {node: '>=16.14.0', npm: '>=8.1.0'}
 
   markdown-extensions@2.0.0:
@@ -14181,7 +14181,7 @@ snapshots:
       '@babel/types': 7.29.11
       source-map-js: 1.2.2
 
-  maplibre-gl@6.23.1(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
+  maplibre-gl@6.22.0(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
     dependencies:
       '@mapbox/point-geometry': 1.1.0
       '@mapbox/tiny-sdf': 2.3.0
@@ -14199,6 +14199,7 @@ snapshots:
       murmurhash-js: 1.0.0
       pbf: 5.2.1
       potpack: 2.1.0
+      quickselect: 3.0.0
       tinyqueue: 3.0.0
       zustand: 5.1.1(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     transitivePeerDependencies:
