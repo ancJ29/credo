@@ -30,7 +30,6 @@ import { usePressActs, usePressColours, useStatusWords } from '../../flow';
 import { DeliveryMoves, useBackAct } from '../../parts/StatusMoves';
 import { useDayMove } from '../../parts/DeliveryDayMove';
 import { useDriverNote } from '../../parts/DeliveryDriverNote';
-import { useNoteFirst } from '../../parts/NoteFirst';
 import { useNotePin } from '../../parts/NotePin';
 import { NoteOwn } from '../../parts/NoteOwn';
 import { useListFields } from '../../listFields';
@@ -105,7 +104,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
   });
   const dayMove = useDayMove(page, doc, showTheirs);
   const driverNote = useDriverNote(page, doc, showTheirs);
-  const first = useNoteFirst(page, doc, showTheirs);
   const notePin = useNotePin(page, doc, showTheirs);
   // The note's own values are changed by the office, in a window of the page's, while the note is not cancelled.
   const ownFields = useListFields('deliveries', page).fields;
@@ -141,7 +139,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
     clear();
     dayMove.clear();
     driverNote.clear();
-    first.clear();
     notePin.clear();
     ownWindow.clear();
     putDoc(client, dayCopy('deliveries', madeOn(current.record.id) as string), current);
@@ -178,7 +175,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         icon: <IconCopy size={ICON_SIZES.field} />,
         onClick: () => void navigator.clipboard?.writeText(one.number),
       },
-      ...first.acts,
       ...notePin.acts,
       ...stepBack.acts,
     ];
@@ -291,7 +287,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
           />
         }
         menu={menu}
-        first={first.mark}
         delivered={deliveredWords(t, one, i18n.language as Language, page.user)}
         order={noteOrder(t, one, mayOpenOrder)}
       />
@@ -318,7 +313,6 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
         />
         {dayMove.says}
         {driverNote.says}
-        {first.says}
         {notePin.says}
         {ownWindow.says}
       </>

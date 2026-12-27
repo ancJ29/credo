@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { customerPlaces, deliveryPlaceSchema, type Customer } from './lists';
 import {
-  firstAs,
-  firstRequestSchema,
   filledFrom,
   pointedAs,
   pointRequestSchema,
@@ -107,17 +105,7 @@ describe('a point beside an address', () => {
   });
 });
 
-describe('a note’s two acts', () => {
-  it('marks "Giao trước" and takes it off, the same value being the same note', () => {
-    const plain: { first?: true; number: string } = { number: 'GH' };
-    const marked = firstAs(plain, true);
-    expect(marked).toEqual({ number: 'GH', first: true });
-    expect(firstAs(marked, true)).toBe(marked);
-    expect(firstAs(plain, false)).toBe(plain);
-    expect(firstAs(marked, false)).toEqual({ number: 'GH' });
-    expect(firstRequestSchema.safeParse({ version: 'v', first: 'yes' }).success).toBe(false);
-  });
-
+describe('a note’s pin', () => {
   it('sets the point of the note’s address, the same point being the same note', () => {
     const note = { customer: copy({ address: 'Here' }) };
     const pinned = pointedAs(note, AT);

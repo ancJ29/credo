@@ -59,6 +59,8 @@ export const recordKeys = {
     /** The company's stock figures, one short record a product under the product's id, whole in one record
      * (`storedStockSchema`). */
     stock: `tenant.${id}.stock.list`,
+    /** Every driver's stored orders of their days (`storedRoundsSchema`), one record a driver, whole in one record. */
+    rounds: `tenant.${id}.rounds.list`,
     /** A day's changes of the figures, whole in one record (`storedStockMovesSchema`): the day they were made. */
     stockMoves: (day: string) => `tenant.${id}.stock-moves.${day}.list`,
     /** A delivery's photo, its own record: no list holds one. Kept under the delivery's id alone, which a move

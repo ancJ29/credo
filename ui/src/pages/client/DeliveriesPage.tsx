@@ -118,7 +118,7 @@ export function DeliveriesPage(page: PageProps) {
   });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
   // Over every note read, never the narrowed ones: the numbers are the driver's own.
-  const stops = useStops(page, rows, made.whole);
+  const stops = useStops(page, rows);
   // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.
   const collects = seesSum && rows.some((row) => row.total !== undefined);
   // A copy held from before the company stopped reconciling is not drawn.

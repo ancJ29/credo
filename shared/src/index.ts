@@ -40,6 +40,7 @@ export * from './presses';
 export * from './reconciliations';
 export * from './records';
 export * from './round';
+export * from './rounds';
 export * from './schema-forms';
 export * from './search';
 export * from './settings-shown';

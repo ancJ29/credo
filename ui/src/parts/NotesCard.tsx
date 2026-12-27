@@ -203,7 +203,6 @@ export function NotesCard({
               <span className={classes.number}>
                 {isLate(note, today) && <NoteMark kind="late" />}
                 {isUrgent(note) && <NoteMark kind="urgent" />}
-                {stops?.first(note) && <NoteMark kind="first" />}
                 <span className={classes.code}>{note.number}</span>
                 {stops?.noPlace(note) && <span className={classes.code}>{t('stops.noPlace')}</span>}
               </span>

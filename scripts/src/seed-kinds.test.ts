@@ -272,6 +272,7 @@ describe('seed: the common rights (Quyền chung)', () => {
     const {
       'payments.canEdit': _payment,
       'staff.canSeePersonal': _personal,
+      'deliveries.canArrange': _arrange,
       ...saved
     } = EVERY_RIGHT;
     const state = app({ setup: { ...emptySetup(), base: saved }, version: 'v1' });
@@ -280,7 +281,12 @@ describe('seed: the common rights (Quyền chung)', () => {
   });
 
   it('are set where the company was made while only recording payments started off', async () => {
-    const { 'payments.canEdit': _payment, ...saved } = EVERY_RIGHT;
+    // a layer stored before the right to arrange does not name it
+    const {
+      'payments.canEdit': _payment,
+      'deliveries.canArrange': _arrange,
+      ...saved
+    } = EVERY_RIGHT;
     for (const base of [saved, { ...saved, 'payments.canEdit': false }]) {
       const state = app({ setup: { ...emptySetup(), base }, version: 'v1' });
       await run(state, {}, AREAS);

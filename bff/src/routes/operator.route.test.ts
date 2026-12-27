@@ -568,7 +568,6 @@ describe('The operator reads and changes a client’s settings only through its 
         '├── /api/deliveries/:id/seen (POST)',
         '├── /api/deliveries/:id/status (POST)',
         '├── /api/deliveries/:id/cancel (POST)',
-        '├── /api/deliveries/:id/first (POST)',
         '├── /api/deliveries/:id/fail (POST)',
         '├── /api/deliveries/:id/photo (GET, HEAD)',
         '│   ├── -address (POST)',

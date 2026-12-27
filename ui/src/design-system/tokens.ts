@@ -423,7 +423,6 @@ export const NOTE_MARKS = {
   late: { ground: '#f5a623', ink: GREYS.ink },
   urgent: { colour: 'danger', ink: '#ffffff' },
   unsent: { ground: '#f5a623', ink: GREYS.ink },
-  first: { ground: GREYS.ink, ink: '#ffffff' },
   size: { height: 20, radius: 10, before: 5, after: 7, text: 11, icon: 12, gap: 3 },
 } as const;
 

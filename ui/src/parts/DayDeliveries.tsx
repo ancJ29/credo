@@ -104,7 +104,6 @@ function Marked({
   icon,
   today,
   pills = false,
-  first = false,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
@@ -113,8 +112,6 @@ function Marked({
   today: string;
   /** The marks are the solid pills of `NoteMark`, after the badge on one line, in place of the tags. */
   pills?: boolean;
-  /** "Giao trước", among the pills. */
-  first?: boolean;
 }) {
   if (pills) {
     return (
@@ -122,7 +119,6 @@ function Marked({
         <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
-        {first && <NoteMark kind="first" />}
       </Group>
     );
   }
@@ -229,7 +225,6 @@ export function DeliveryTable({
         icon={icon?.(request)}
         today={today}
         pills={pills}
-        first={stops?.first(request) === true}
       />
     ),
   });

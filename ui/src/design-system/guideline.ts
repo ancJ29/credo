@@ -2713,7 +2713,7 @@ export const GUIDELINE: {
         {
           prop: 'kind',
           is: 'meaning',
-          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device) or `first` (“Giao trước”, dark ink with white words, an arrow to a bar: delivered before the others). Its words are the dictionary’s.',
+          line: 'Which mark a delivery note wears: `late` (“Quá hạn”, amber with dark words, a clock), `urgent` (“Gấp”, the danger’s solid with white words, a bolt) or `unsent` (“Chưa gửi ảnh”, amber with dark words, a crossed cloud: a photo still on the device). Its words are the dictionary’s.',
         },
         {
           prop: 'words',

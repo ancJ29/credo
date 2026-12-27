@@ -968,7 +968,9 @@ describe('the fake Api', () => {
         'returnOrder',
         'moveDelivery',
         'setDriverNote',
-        'setFirst',
+        'arrangeRound',
+        'orderRound',
+        'roundsCopy',
         'setPoint',
         'closeDay',
         'deliver',
@@ -2356,6 +2358,7 @@ describe('the fake Api’s staff', () => {
         ...Object.fromEntries(PERMISSIONS.map((id) => [id, true])),
         'settings.canEdit': false,
         'deliveries.canDeliver': false,
+        'deliveries.canArrange': false,
         'customers.canDelete': false,
         'products.canDelete': false,
       },
@@ -6706,7 +6709,7 @@ describe('the fake Api’s days settled', () => {
     ).toMatchObject({ kind: 'conflict', current: { record: { id: waiting.id } } });
   });
 
-  it('The fake keeps a waiting delivery’s "Giao trước" and its pin as the BFF does: its own driver marks it, the office pins it, the same again writing nothing', async () => {
+  it('The fake keeps a waiting delivery’s pin as the BFF does: the office pins it, the same again writing nothing', async () => {
     const held = { client: 'fake.session' };
     const api = fake('', held);
     const waiting = (await requestsOn(api, DEMO_TODAY)).filter((one) => one.state === 'waiting');
@@ -6714,58 +6717,41 @@ describe('the fake Api’s days settled', () => {
     const theirs = waiting.find((one) => one.driver.id !== tung.id)!;
     const at = (id: string) => versionAt(api, DEMO_TODAY, id);
     const before = await at(mine.id);
+    const point = { lat: 10.86, lng: 106.63 };
 
     held.client = `fake.session.${tung.id}`;
-    const marked = await api.setFirst(mine.id, { version: before, first: true });
-    expect(marked).toMatchObject({ kind: 'done', doc: { record: { first: true } } });
-    const theirVersion = await at(theirs.id);
-    expect(await status(api.setFirst(theirs.id, { version: theirVersion, first: true }))).toBe(403);
-    const point = { lat: 10.86, lng: 106.63 };
-    expect(await status(api.setPoint(mine.id, { version: await at(mine.id), point }))).toBe(403);
-
+    expect(await status(api.setPoint(mine.id, { version: before, point }))).toBe(403);
     held.client = 'fake.session';
-    const now = await at(mine.id);
-    expect(await api.setFirst(mine.id, { version: before, first: true })).toMatchObject({
-      kind: 'done',
-      doc: { v: now },
-    });
-    expect(await api.setFirst(mine.id, { version: before, first: false })).toMatchObject({
-      kind: 'conflict',
-    });
-    const off = await api.setFirst(mine.id, { version: now, first: false });
-    if (off.kind !== 'done') throw new Error('the mark was taken off');
-    expect(off.doc.record).not.toHaveProperty('first');
 
-    const pinned = await api.setPoint(mine.id, { version: off.doc.v, point });
+    const pinned = await api.setPoint(mine.id, { version: before, point });
     if (pinned.kind !== 'done') throw new Error('the note was pinned');
     expect(pinned.doc.record.customer.extra).toMatchObject(point);
     expect(await api.setPoint(mine.id, { version: before, point })).toMatchObject({
       kind: 'done',
       doc: { v: pinned.doc.v },
     });
-    expect(await status(api.setFirst(mine.id, { version: now, first: 1 as never }))).toBe(400);
-    expect(await status(api.setPoint(mine.id, { version: now, point: { lat: 91, lng: 0 } }))).toBe(
-      400,
-    );
+    expect(
+      await status(api.setPoint(mine.id, { version: pinned.doc.v, point: { lat: 91, lng: 0 } })),
+    ).toBe(400);
 
     await api.cancelDelivery(mine.id, { version: pinned.doc.v });
-    for (const answer of [
-      await api.setFirst(mine.id, { version: await at(mine.id), first: true }),
-      await api.setPoint(mine.id, { version: await at(mine.id), point }),
+    expect(await api.setPoint(mine.id, { version: await at(mine.id), point })).toMatchObject({
+      kind: 'conflict',
+      current: { record: { state: 'cancelled' } },
+    });
+    const cued = fake('setPoint:409', { client: 'fake.session' });
+    const version = await versionAt(cued, DEMO_TODAY, theirs.id);
+    expect(await cued.setPoint(theirs.id, { version, point })).toMatchObject({
+      kind: 'conflict',
+      current: { record: { id: theirs.id } },
+    });
+    // the stored orders are not kept by the fake yet: none, and no write
+    expect(await api.roundsCopy('')).toEqual({ changed: true, version: '', data: { records: [] } });
+    for (const act of [
+      api.arrangeRound(DEMO_TODAY, { over: [] }),
+      api.orderRound(DEMO_TODAY, { driver: tung.id, stops: [], seen: null }),
     ]) {
-      expect(answer).toMatchObject({
-        kind: 'conflict',
-        current: { record: { state: 'cancelled' } },
-      });
-    }
-    for (const call of ['setFirst', 'setPoint'] as const) {
-      const cued = fake(`${call}:409`, { client: 'fake.session' });
-      const version = await versionAt(cued, DEMO_TODAY, theirs.id);
-      const answer =
-        call === 'setFirst'
-          ? await cued.setFirst(theirs.id, { version, first: true })
-          : await cued.setPoint(theirs.id, { version, point });
-      expect(answer).toMatchObject({ kind: 'conflict', current: { record: { id: theirs.id } } });
+      expect(await status(act)).toBe(503);
     }
   });
 

@@ -1,3 +1,4 @@
+import { QueryObserver } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Api } from './api';
@@ -180,6 +181,32 @@ describe('a write marks the reads it changes stale', () => {
     await api.closeDay('d', 'i', {} as never);
     expect(client.getQueryState(['orders', 1])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['deliveries', 1])?.isInvalidated).toBe(true);
+  });
+
+  it('A day’s order written, or refused, ends once the copy of the stored orders on screen has been read again', async () => {
+    for (const act of ['arrangeRound', 'orderRound'] as const) {
+      for (const answer of [
+        () => Promise.resolve({ kind: 'done' }),
+        () => Promise.reject(new Error('refused')),
+      ]) {
+        const { client } = held();
+        const read = vi.fn(() => Promise.resolve(2));
+        const observer = new QueryObserver(client, {
+          queryKey: ['rounds'],
+          queryFn: read,
+          initialData: 1,
+          staleTime: Infinity,
+        });
+        const stop = observer.subscribe(() => {});
+        const api = withStaleMarks({ [act]: answer } as unknown as Api, client);
+
+        await (api[act] as () => Promise<unknown>)().catch(() => {});
+
+        expect(read, act).toHaveBeenCalledOnce();
+        expect(client.getQueryData(['rounds'])).toBe(2);
+        stop();
+      }
+    }
   });
 
   it('An act that may move goods, and a count, mark the copy of the figures stale, and a save of a customer does not', async () => {

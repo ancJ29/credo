@@ -1998,10 +1998,10 @@ export const ENTRIES: Entry[] = [
     name: 'NoteMark',
     kind: 'Marks',
     description:
-      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp"), holds a photo not sent yet (`unsent`, "Chưa gửi ảnh") or is to be delivered before the others (`first`, "Giao trước"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white, first dark ink with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent`, `myDeliveries.notSentMark` and `stops.mark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
-    props: "kind: 'late' | 'urgent' | 'unsent' | 'first' · words?: string",
+      'The mark a delivery note wears when it is late (`late`, "Quá hạn") or urgent (`urgent`, "Gấp") or holds a photo not sent yet (`unsent`, "Chưa gửi ảnh"): a solid pill with an icon, never a status\'s pale badge: late and unsent amber with dark words, urgent red with white. One size on every screen, the driver\'s too (20 high, words 11), grown by a phone\'s text size. Its words are the dictionary\'s `orders.late`, `orders.urgent` and `myDeliveries.notSentMark`, or the ones given (`words`: a count, where the line beside it already names the mark); it is never cut.',
+    props: "kind: 'late' | 'urgent' | 'unsent' · words?: string",
     useWhen: [
-      'A delivery note is late, urgent or to be delivered first, or holds a photo not sent: beside its number or its status.',
+      'A delivery note is late or urgent, or holds a photo not sent: beside its number or its status.',
     ],
     dontUseWhen: [
       'A record’s status: that is StatusBadge’s.',
@@ -2030,14 +2030,6 @@ export const ENTRIES: Entry[] = [
         node: (
           <Group>
             <NoteMark kind="unsent" />
-          </Group>
-        ),
-      },
-      {
-        name: 'Deliver first',
-        node: (
-          <Group>
-            <NoteMark kind="first" />
           </Group>
         ),
       },

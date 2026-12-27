@@ -77,7 +77,7 @@ export function MyDeliveriesPage(page: PageProps) {
   const day = page.today();
   const { all, made, ...copies } = useCarried(page);
   // Over everything carried, never a tab's rows: one number for one note on every tab.
-  const stops = useStops(page, all, made.whole);
+  const stops = useStops(page, all);
   // A phone's press goes to the page at once.
   const codes = useCodesNow(page, ['customers', 'products']);
   const words = useStatusWords(page);
@@ -140,7 +140,6 @@ export function MyDeliveriesPage(page: PageProps) {
             <>
               {late && <NoteMark kind="late" />}
               {isUrgent(request) && <NoteMark kind="urgent" />}
-              {stops?.first(request) && <NoteMark kind="first" />}
             </>
           )}
           {/* the dot ends the number's piece: where the day takes the next line, it never starts it */}

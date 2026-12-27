@@ -36,7 +36,7 @@ export function useHomeMine(page: PageProps, shown = true): HomeMineRead | undef
     every: true,
     enabled: shown && reconciles,
   });
-  const stops = useStops(page, carried.all, carried.made.whole);
+  const stops = useStops(page, carried.all);
   const figures = carriedToday(carried, day, stops?.sort);
   const closed = reconciles
     ? closedCopy.data?.records.find(({ record }) => carries(page.user, record))?.record
@@ -108,29 +108,25 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
   const failure = <CopyFailed failed={carried.checkFailed} />;
   const reading = !made.stopped && <MadeDays {...made.line} />;
   const nextSlot = next && stops?.slot(next);
-  const nextFirst = next !== undefined && stops?.first(next) === true;
   const nextLost = next !== undefined && stops?.noPlace(next) === true;
   const rows: HomeRow[] = [
     ...rest.map((one) => {
       const slot = stops?.slot(one);
       const late = isLate(one, day);
-      const first = stops?.first(one) === true;
       const number = stops?.noPlace(one) ? `${one.number} · ${t('stops.noPlace')}` : one.number;
       return {
         key: one.id,
         ...(slot ? { lead: <StopNumber n={slot.n} /> } : {}),
         name: one.customer.name,
         // Every late one is marked, not only the card's: the number, then "Quá hạn".
-        line:
-          late || first ? (
-            <span className={classes.marks}>
-              <span>{number}</span>
-              {late && <NoteMark kind="late" />}
-              {first && <NoteMark kind="first" />}
-            </span>
-          ) : (
-            number
-          ),
+        line: late ? (
+          <span className={classes.marks}>
+            <span>{number}</span>
+            <NoteMark kind="late" />
+          </span>
+        ) : (
+          number
+        ),
         side: collectWords(toCollectOf(one)),
         to: deliveryPath(one, true),
       };
@@ -170,12 +166,11 @@ export function HomeMine({ page, mine }: { page: PageProps; mine: HomeMineRead }
                 </>
               )}
             </FilledCustomer>
-            {(isLate(next, day) || isUrgent(next) || nextSlot || nextFirst) && (
+            {(isLate(next, day) || isUrgent(next) || nextSlot || nextLost) && (
               <div className={nextSlot ? `${classes.marks} ${classes.round}` : classes.marks}>
                 {nextSlot && <StopNumber n={nextSlot.n} />}
                 {isLate(next, day) && <NoteMark kind="late" />}
                 {isUrgent(next) && <NoteMark kind="urgent" />}
-                {nextFirst && <NoteMark kind="first" />}
                 {nextLost && <span className={classes.line}>{t('stops.noPlace')}</span>}
               </div>
             )}

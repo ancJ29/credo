@@ -66,7 +66,7 @@ describe('RightsBox', () => {
     ]);
     expect(shorts('deliveries')).toEqual([
       [words.act.view, words.short.cancel],
-      [words.deliveries_canEdit, words.deliveries_canDeliver],
+      [words.deliveries_canEdit, words.deliveries_canDeliver, words.deliveries_canArrange],
     ]);
   });
 

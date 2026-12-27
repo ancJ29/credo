@@ -340,11 +340,16 @@ export const storedStaffSetupSchema = staffSetupSchema.omit({ fields: true });
 export type StoredStaffSetup = z.infer<typeof storedStaffSetupSchema>;
 
 /** The rights a new company's layer leaves off, until the owner gives them. */
-const NOT_AT_START: readonly PermissionId[] = ['payments.canEdit', 'staff.canSeePersonal'];
+const NOT_AT_START: readonly PermissionId[] = [
+  'payments.canEdit',
+  'staff.canSeePersonal',
+  'deliveries.canArrange',
+];
 
 /** A new company's setup: no department, no position, and the layer every person has with every right
  * ticked but those of `NOT_AT_START`, so a person given no department can do all but the owner's own
- * acts, record or cancel payments and see the colleagues' personal items, until the owner gives those. */
+ * acts, record or cancel payments, see the colleagues' personal items and arrange delivery routes, until the owner gives
+ * those. */
 export function baseSetup(): StoredStaffSetup {
   return {
     departments: [],
