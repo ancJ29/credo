@@ -60,6 +60,11 @@ export function addressWithMap(customer: { extra: Record<string, unknown> }) {
   );
 }
 
+/** `mapOf` of a place that has a map of its own, a point or a link: none for an address in words alone, which a page
+ * that shows the words draws no link beside. */
+export const ownMapOf = (extra: Record<string, unknown>) =>
+  pointOf(extra) || mapUrlOf({ customer: { extra } }) !== '' ? mapOf(extra) : '';
+
 /** The five headings of a record's goods, in the language drawn. */
 export function useLineHeadings() {
   const { t } = useTranslation();

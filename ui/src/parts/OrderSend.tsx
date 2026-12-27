@@ -34,6 +34,7 @@ import { useDrivers } from '../sees';
 import { codeOrNotNamed } from '../staffNames';
 import { DayBox } from './DayBox';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
+import { ownMapOf } from './OrderParts';
 import { PinPlace } from './PinPlace';
 import { type PinOn, pinOn } from '../pin';
 import classes from './OrderParts.module.css';
@@ -190,15 +191,34 @@ export function useSendBoxes(
   const others = (record ? customerPlaces(record) : []).filter(
     (one) => !samePlace(one, { address: ownAddress }),
   );
+  // An order written before its address was pinned takes the point the customer's record holds now for that address,
+  // so that the delivery is put in order too; the address is then sent as the delivery's own.
+  const pinnedSince =
+    page.shop && customer && !pointOf(customer.extra)
+      ? customerPlaces(record ?? { extra: {} })
+          .filter((one) => samePlace(one, { address: ownAddress }))
+          .map(pointOf)
+          .find((point) => point !== undefined)
+      : undefined;
   // The addresses known, each once: the order's own (key '') first, then the customer's others; the one typed is `other`.
   const options = customer
     ? [
-        ...(ownAddress === '' ? [] : [{ key: '', label: ownAddress, mapUrl: ownMap }]),
+        ...(ownAddress === ''
+          ? []
+          : [
+              {
+                key: '',
+                label: ownAddress,
+                mapUrl: ownMap,
+                href: ownMapOf({ ...customer.extra, ...pinnedSince }),
+              },
+            ]),
         ...others.map((one, at) => ({
           key: `p${at}`,
           label: one.address,
           mapUrl: one.mapUrl ?? '',
           point: pointOf(one),
+          href: ownMapOf(one),
         })),
       ]
     : [];
@@ -216,15 +236,6 @@ export function useSendBoxes(
     mapUrlTyped(choice.placeMap) &&
     !linkAlone(typedPlace, choice.placeMap);
   const chosen = options.find((one) => one.key === key && key.startsWith('p'));
-  // An order written before its address was pinned takes the point the customer's record holds now for that address,
-  // so that the delivery is put in order too; the address is then sent as the delivery's own.
-  const pinnedSince =
-    key === '' && page.shop && customer && !pointOf(customer.extra)
-      ? customerPlaces(record ?? { extra: {} })
-          .filter((one) => samePlace(one, { address: ownAddress }))
-          .map(pointOf)
-          .find((point) => point !== undefined)
-      : undefined;
   const place =
     key === 'other'
       ? typedPlace === ''
@@ -240,7 +251,7 @@ export function useSendBoxes(
             ...(chosen.mapUrl ? { mapUrl: chosen.mapUrl } : {}),
             ...('point' in chosen ? chosen.point : {}),
           }
-        : pinnedSince
+        : key === '' && pinnedSince
           ? { address: ownAddress, ...(ownMap ? { mapUrl: ownMap } : {}), ...pinnedSince }
           : undefined;
   return {
@@ -297,7 +308,7 @@ function PlaceBoxes({
   places,
 }: {
   places: {
-    options: readonly { key: string; label: string; mapUrl: string }[];
+    options: readonly { key: string; label: string; mapUrl: string; href: string }[];
     key: string;
     text: string;
     map: string;
@@ -375,7 +386,7 @@ function PlaceBoxes({
                 <Text {...SEND_WINDOW.address} className={classes.wrap}>
                   {options[0].label}
                 </Text>
-                {options[0].mapUrl !== '' && <MapLink url={options[0].mapUrl} />}
+                {options[0].href !== '' && <MapLink url={options[0].href} />}
               </Stack>
             </Group>
             <ActionButton
@@ -406,7 +417,7 @@ function PlaceBoxes({
           {card('other', t('orders.placeNew'))}
         </Stack>
       </Radio.Group>
-      {chosen && chosen.mapUrl !== '' && <MapLink url={chosen.mapUrl} />}
+      {chosen && chosen.href !== '' && <MapLink url={chosen.href} />}
       {typing && boxes}
     </Stack>
   );
@@ -460,7 +471,7 @@ export function SendForm({
   onQuantity?: (productId: string, text: string) => void;
   /** Where the delivery goes: the addresses known (the order's own first, the customer's others; none, one or several) and `key` the one chosen, or `other` for one typed with its map link. None: no choice, as before. */
   places?: {
-    options: readonly { key: string; label: string; mapUrl: string }[];
+    options: readonly { key: string; label: string; mapUrl: string; href: string }[];
     key: string;
     text: string;
     map: string;

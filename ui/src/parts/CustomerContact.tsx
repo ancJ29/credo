@@ -34,6 +34,7 @@ import { putDoc, useCopy } from '../copies';
 import { textIn } from '../listSheet';
 import { mergeExtra } from '../ownTexts';
 import type { PageProps } from '../page';
+import { ownMapOf } from './OrderParts';
 import { useSave } from '../useSave';
 
 type Place = 'phone' | 'address';
@@ -284,6 +285,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
   const address = textIn(customer.extra['address']).trim();
   const mapUrl = textIn(customer.extra['mapUrl']).trim();
   const point = pointOf(customer.extra);
+  const href = ownMapOf(customer.extra);
   const places = doc === null ? [] : customerPlaces(doc.record);
   const hasMain = doc !== null && textIn(doc.record.extra['address']).trim() !== '';
   const book = places.slice(hasMain ? 1 : 0);
@@ -375,7 +377,7 @@ function Keep({ page, customer }: { page: PageProps; customer: Customer }) {
         >
           <Stack gap="xs">
             <Text>{address}</Text>
-            {mapUrl !== '' && <MapLink url={mapUrl} />}
+            {href !== '' && <MapLink url={href} />}
           </Stack>
         </Dialog>
       )}

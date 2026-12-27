@@ -28,9 +28,10 @@ type Seen = {
 
 /**
  * The window an address is pinned in: the map moves under a pin standing in its middle. It opens on the pin the address
- * holds, else on what the lookup finds for it, else on the shop (else the country), where "Xong" waits until the person
- * has moved the map and stands close enough, so that the shop's own door is never saved for another's. A map that cannot
- * be drawn says so and offers another try; the form behind keeps all it holds.
+ * holds, else on what the lookup finds for it; else on what it finds for the address after its first comma, else on the
+ * shop (else the country), and there "Xong" waits until the person has moved the map and stands close enough, so that no
+ * point but the door's is saved. A map that cannot be drawn says so and offers another try; the form behind keeps all it
+ * holds.
  */
 export function PinWindow({
   on,
@@ -64,8 +65,14 @@ export function PinWindow({
       const { maps, near } = asked.on;
       const found = asked.pin ?? (await maps.find(asked.address, near, asked.language));
       if (left) return;
-      const start = found ?? near ?? COUNTRY;
-      const zoom = found ? ZOOM.door : near ? ZOOM.street : ZOOM.country;
+      // Not found: the address's last parts alone (the ward, the district) are asked once, to open near them.
+      const rest = asked.address.includes(',')
+        ? asked.address.slice(asked.address.indexOf(',') + 1).trim()
+        : '';
+      const around = found || rest === '' ? null : await maps.find(rest, near, asked.language);
+      if (left) return;
+      const start = found ?? around ?? near ?? COUNTRY;
+      const zoom = found ? ZOOM.door : (around ?? near) ? ZOOM.street : ZOOM.country;
       setSeen({ found: !!found, start, at: start, zoom, moved: false });
       const map = await maps.draw(box, start, zoom, (at, level) =>
         setSeen(

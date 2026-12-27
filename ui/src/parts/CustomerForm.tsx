@@ -19,6 +19,7 @@ import { MapLink } from '../components/atoms/MapLink';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { newId } from '../ids';
 import { linkAlone, MapBox, mapUrlTyped } from './MapBox';
+import { ownMapOf } from './OrderParts';
 import { PinPlace } from './PinPlace';
 import { type PinOn, pinOf } from '../pin';
 import { PhoneInput } from '../components/atoms/PhoneInput';
@@ -197,6 +198,12 @@ export function CustomerForm({
     onSave({ code: codeBox.normal, name: name.trim(), extra: withBook });
   };
 
+  /** The way to the map of an address as it is read, where it has a point or a link. */
+  const linkTo = (address: string, mapUrl: string, pin: Pin | undefined) => {
+    const href = ownMapOf({ address, mapUrl, ...pinnedAt(pin, address) });
+    return href !== '' && <MapLink url={href} />;
+  };
+
   const [noteFirst = '', ...noteRest] = note.trim().split('\n');
   const noteLine = noteRest.length > 0 && noteFirst !== '' ? `${noteFirst}…` : noteFirst;
   // Read at any width, a section with nothing says "Chưa có thông tin" (the head already says the name and the code).
@@ -333,13 +340,13 @@ export function CustomerForm({
           {address !== '' && (
             <>
               {text(address)}
-              {mapUrl !== '' && <MapLink url={mapUrl} />}
+              {linkTo(address, mapUrl, pin)}
             </>
           )}
           {book.map((place) => (
             <Stack key={place.id} gap={0}>
               {text(place.address)}
-              {place.mapUrl !== '' && <MapLink url={place.mapUrl} />}
+              {linkTo(place.address, place.mapUrl, place.pin)}
             </Stack>
           ))}
         </Stack>

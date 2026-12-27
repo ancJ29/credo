@@ -1,7 +1,8 @@
 /**
  * The point of a written address: OpenStreetMap's public lookup (Nominatim), from the person's own browser. Its usage
  * policy (https://operations.osmfoundation.org/policies/nominatim/) is read before this lookup is changed, and met so:
- * one lookup by a person's own press and never while typing; the address alone is sent, never a name or a phone; one
+ * by a person's own press alone and never while typing, at most two a press (the address, then its last parts alone
+ * where it is not found); the address alone is sent, never a name or a phone; one
  * call a second, one at a time and an answer kept (`lookups.ts`); the page's origin identifies the application; the
  * map the answer is shown on carries the credit. The address of the service is this one constant, so a switch to
  * another, which the service may ask for, is this line and a release.
