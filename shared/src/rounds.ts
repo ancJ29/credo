@@ -61,6 +61,23 @@ export const orderRoundRequestSchema = z.strictObject({
 });
 export type OrderRoundRequest = z.infer<typeof orderRoundRequestSchema>;
 
+/** A driver's whole day given to another driver: `driver` has it now, `to` takes it, and `notes` are the ones the
+ * page showed, each once, the most an order names. */
+export const changeDayDriverRequestSchema = z
+  .strictObject({
+    driver: idSchema,
+    to: idSchema,
+    notes: stopsSchema.min(1),
+  })
+  .refine(({ driver, to }) => driver !== to, 'another driver');
+export type ChangeDayDriverRequest = z.infer<typeof changeDayDriverRequestSchema>;
+
+/** The notes that are the new driver's now; a named one left out was changed by another act. */
+export const changeDayDriverReplySchema = z.strictObject({
+  moved: z.array(filedIdSchema('deliveries')),
+});
+export type ChangeDayDriverReply = z.infer<typeof changeDayDriverReplySchema>;
+
 /** Whether a person may sort deliveries, any driver's day: `deliveries.canArrange` and, since a day is every note of a
  * driver, `deliveries.canView`. A driver never sorts by being the driver. The one judge, for the screens, the fake and
  * the server. */

@@ -24,6 +24,7 @@ import {
   settingsShownSchema,
   SHOWN_GROUPS,
   speaksToType,
+  changesDriver,
   owesLate,
   repacksOnCorrect,
   keepsUsualPlaces,
@@ -276,6 +277,19 @@ describe('the three rules of an order', () => {
   });
 });
 
+describe('the change of a note’s driver', () => {
+  const base = startingConfig('Hoa Sen');
+
+  it('is off until the company ticks it, and an older record is read', () => {
+    expect(changesDriver(tenantConfigSchema.parse({ ...base, changeDriver: true }))).toBe(true);
+    expect(changesDriver(tenantConfigSchema.parse({ ...base, changeDriver: false }))).toBe(false);
+    expect(changesDriver(tenantConfigSchema.parse(base))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('changeDriver');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('changeDriver');
+    expect(tenantConfigSchema.safeParse({ ...base, changeDriver: 'yes' }).success).toBe(false);
+  });
+});
+
 describe('speaking in place of typing', () => {
   const base = { name: 'Hoa Sen', colour: '#3e618c', languages: ['vi'], defaultLanguage: 'vi' };
 
@@ -312,7 +326,12 @@ describe('A save that changes a group the company is not shown', () => {
       'repackOnCorrect',
       'usualPlaces',
     ]);
-    expect(GROUP_FIELDS.deliveries).toEqual(['failReasons', 'shopPlace', 'speakToType']);
+    expect(GROUP_FIELDS.deliveries).toEqual([
+      'failReasons',
+      'shopPlace',
+      'speakToType',
+      'changeDriver',
+    ]);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
     expect(GROUP_FIELDS.stock).toEqual(['stock']);
@@ -341,6 +360,7 @@ describe('A save that changes a group the company is not shown', () => {
       'quantityPicks',
       'shopPlace',
       'speakToType',
+      'changeDriver',
       'owedLate',
       'repackOnCorrect',
       'usualPlaces',

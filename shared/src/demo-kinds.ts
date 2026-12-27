@@ -92,7 +92,8 @@ export type DemoKind = {
    * left out for a kind that puts no delivery note in order, and whether a driver may say a reason in place of typing it,
    * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
    * offers none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
-   * back a step, a customer's usual delivery address), each left out for a kind that does not use it. */
+   * back a step, a customer's usual delivery address), each left out for a kind that does not use it, and whether a delivery
+   * not delivered may go to another driver, left out for a kind where it may not. */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
     Pick<
       TenantConfig,
@@ -100,6 +101,7 @@ export type DemoKind = {
       | 'cancelReasons'
       | 'shopPlace'
       | 'speakToType'
+      | 'changeDriver'
       | 'quantityPicks'
       | 'owedLate'
       | 'repackOnCorrect'
@@ -2555,6 +2557,7 @@ const SPORTSWEAR: DemoKind = {
     quantityPicks: [10, 20, 50, 100, 1000],
     // where a driver's round starts (© OpenStreetMap contributors, ODbL)
     speakToType: true,
+    changeDriver: true,
     owedLate: true,
     repackOnCorrect: true,
     usualPlaces: true,

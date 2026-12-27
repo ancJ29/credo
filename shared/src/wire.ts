@@ -154,6 +154,8 @@ export const deliveryRoutes = {
   seen: (id: string) => `${ROUTES.deliveries}/${id}/seen`,
   /** The delivery day of a waiting delivery, changed in place. */
   day: (id: string) => `${ROUTES.deliveries}/${id}/day`,
+  /** The driver of a waiting delivery, changed in place. */
+  driver: (id: string) => `${ROUTES.deliveries}/${id}/driver`,
   /** The memo for the driver of a waiting delivery, changed or taken off. */
   driverNote: (id: string) => `${ROUTES.deliveries}/${id}/driver-note`,
   /** The point of a waiting delivery's address. */
@@ -171,6 +173,8 @@ export const deliveryRoutes = {
 export const roundRoutes = {
   /** One driver's day put in an order. */
   order: (day: string) => `${ROUTES.rounds}/${day}/order`,
+  /** One driver's waiting notes of a day given to another driver. */
+  driver: (day: string) => `${ROUTES.rounds}/${day}/driver`,
 };
 
 /** A driver's day closed, under `ROUTES.reconciliations`: a closed day is read in its day's copy. */

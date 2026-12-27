@@ -570,6 +570,7 @@ describe('the kinds of company a seed fills', () => {
           lng: 106.633831,
         },
         speakToType: true,
+        changeDriver: true,
         quantityPicks: [10, 20, 50, 100, 1000],
         owedLate: true,
         repackOnCorrect: true,
@@ -587,6 +588,10 @@ describe('the kinds of company a seed fills', () => {
       ]);
       // no other kind says words in place of typing
       expect(DEMO_KINDS.filter((kind) => kind.settings.speakToType !== undefined)).toEqual([
+        sportswear,
+      ]);
+      // no other kind changes a note’s driver
+      expect(DEMO_KINDS.filter((kind) => kind.settings.changeDriver !== undefined)).toEqual([
         sportswear,
       ]);
       expect(shopPlaceSchema.safeParse(sportswear.settings.shopPlace).success).toBe(true);

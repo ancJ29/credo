@@ -867,11 +867,12 @@ export function withoutRest(order: Order, reason?: string): Order {
  * request only while it waits or is delivered, and fulfilled once it is delivered, whether or not the
  * write that fulfils the order was made. An act writes an order and its request one after the other, so
  * this is how an order left between the two reads: the one function for the screen, the fake and the
- * server's own decisions. The link's `day` is a memo, laid over by the request's own while it is read. */
+ * server's own decisions. The link's `day` and `driver` are memos, laid over by the request's own while it is read. */
 export function asShown(order: Order, live: DeliveryRequest | undefined): Order {
   if (!order.request) return order;
-  // The link's day is a memo of the request's own, which a move changes in place: the request's day is shown.
-  const request = live ? { ...order.request, day: live.day } : order.request;
+  // The link's day and driver are memos of the request's own, which a move and a change of driver change in
+  // place: the request's are shown.
+  const request = live ? { ...order.request, day: live.day, driver: live.driver } : order.request;
   if (live?.state === 'waiting') return { ...order, request };
   if (live?.state === 'delivered') {
     if (order.state !== 'confirmed') return order;
@@ -1377,6 +1378,10 @@ export type MoveStatusRequest = z.infer<typeof moveStatusRequestSchema>;
 /** A waiting delivery's day changed, over the version read: the one write of the delivery alone. */
 export const moveDeliveryRequestSchema = z.strictObject({ version: tagSchema, day: daySchema });
 export type MoveDeliveryRequest = z.infer<typeof moveDeliveryRequestSchema>;
+
+/** A waiting delivery given to another driver, over the version read: the one write of the delivery alone. */
+export const changeDriverRequestSchema = z.strictObject({ version: tagSchema, driverId: idSchema });
+export type ChangeDriverRequest = z.infer<typeof changeDriverRequestSchema>;
 
 /** A waiting delivery's memo for its driver changed, over the version read; `''` takes it off. */
 export const driverNoteRequestSchema = z.strictObject({

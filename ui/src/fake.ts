@@ -272,6 +272,7 @@ import {
   waitAfter,
   type StaffUnit,
   DAY_CLOSED,
+  type ChangeDayDriverReply,
   PHOTOS_FULL,
   isWrongDate,
   madeOn,
@@ -4960,6 +4961,15 @@ export function createFakeApi({
         },
         () => metIn(dayAt(madeOn(id)!), id),
       ),
+
+    changeDriver: () =>
+      call<DeliveryResult>('changeDriver', () => {
+        throw new ApiError(400);
+      }),
+    changeDayDriver: () =>
+      call<ChangeDayDriverReply>('changeDayDriver', () => {
+        throw new ApiError(400);
+      }),
 
     saveDeliveryFields: (id, request: SaveDeliveryFieldsRequest) =>
       call<DeliveryResult>(

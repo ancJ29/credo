@@ -49,6 +49,13 @@ const NAMED = [
     'off: the root may not set it',
   ],
   [
+    'changeDriver',
+    'deliveries',
+    'changing a note’s driver',
+    'as the company chose it',
+    'off: the root may not set it',
+  ],
+  [
     'owedLate',
     'orders',
     'late orders with no driver',

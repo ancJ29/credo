@@ -44,6 +44,7 @@ const WORD = {
   'delivery.deliver': 'history.order.delivered',
   'delivery.cancel': 'history.by.deliveryCancel',
   'delivery.day': 'history.by.deliveryDay',
+  'delivery.driver': 'history.by.deliveryDriver',
   'delivery.driverNote': 'history.by.deliveryDriverNote',
   'delivery.first': 'history.by.deliveryFirst',
   'delivery.point': 'history.by.deliveryPoint',
