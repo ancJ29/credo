@@ -22,7 +22,7 @@ import { ownHeld } from './RecordOwn';
 /** What an order's quick view asks of its list: the order's page, or the page opened for editing. */
 export type OrderAct = 'open' | 'edit';
 
-/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the customer's phone and the address as the order kept them, the note and, last, the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
+/** An order's quick view over the orders' list, drawn from the order the list already holds, with no call of its own: its number, its state's badge with "Gấp" and the payment state, the customer, the day and the total (for whoever sees prices), "Sửa đơn" for a draft that whoever opens it may edit (every other state has no act), the customer's phone, the address as the order kept them with the way to the map under it and the customer's code as it is today, the goods as rows with the total last (up to 50 lines, scrolling over the foot), its request as words, after it the order's note, and at its foot the full page. Its history, and the phone or address the page fills from the customer's record, stay on the page. */
 export function OrderSheet({
   order,
   word,
@@ -142,7 +142,6 @@ export function OrderSheet({
           fields: [
             { label: t('lists.columns.phone'), value: phone && phoneShown(phone) },
             { label: t('lists.columns.address'), value: addressWithMap(customer) },
-            { label: t('orders.note'), value: order.note },
             { label: t('lists.columns.code'), value: customerCodeNow(codes, customer) },
           ],
         },
@@ -172,6 +171,8 @@ export function OrderSheet({
         !hasParts(order)
           ? []
           : [{ title: t('orders.sentTitle'), body: said, words: linked }]),
+        // the order's note is its own section after the delivery, as on its page
+        { title: t('orders.note'), body: order.note },
       ]}
       foot={{ main: { label: t('parts.openPage'), onClick: () => onAct('open') } }}
     />
