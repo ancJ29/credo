@@ -87,6 +87,17 @@ describe('a line picked by size', () => {
     expect((await d.correct(id, sent.v, d.lines(cells))).statusCode).toBe(409);
   });
 
+  it('reaches a person who is sent no price, with no price or amount', async () => {
+    const d = await picking();
+    await d.fields(size(true));
+    const made = await d.w.made(d.lines(cells));
+    const packer = await d.w.t.staff('PACKER', { own: { 'orders.canView': true } });
+    const [line] = (await d.w.read(DAY, made.record.id, packer.call)).record.lines;
+    expect(line).not.toHaveProperty('price');
+    expect(line).not.toHaveProperty('amount');
+    expect(line.picks?.cells).toEqual(cells);
+  });
+
   it('is one order when the add is pressed again, and another with other cells is a conflict', async () => {
     const d = await picking();
     await d.fields(size(true));
