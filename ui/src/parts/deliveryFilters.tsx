@@ -58,6 +58,9 @@ export function noteChoices(
   };
 }
 
+/** Every driver and customer a person may see, whatever days the list holds; none for a list whose records they may not read. */
+export type EveryChoices = { driver?: FilterChoice[]; customer?: FilterChoice[] };
+
 /** What the notes' filters set, as the criteria they make, and, from the drawer, the days with them in the one address. */
 type Narrow = (next: Partial<DeliveryCriteria>, days?: PlainPatch) => void;
 
@@ -169,10 +172,11 @@ const drafted = (draft: Record<string, string>): Partial<DeliveryCriteria> => ({
   customer: draft['customer'],
 });
 
-/** A phone's filters: the button beside the search (`lead`) and its drawer, "Ngày" first (the day or the range, the presets as chips and the range box under them), then "Trạng thái", "Tài xế" and "Khách hàng". `countOf` says how many notes a draft would keep, of the days the list holds. */
+/** A phone's filters: the button beside the search (`lead`) and its drawer, "Ngày" first (the day or the range, the presets as chips and the range box under them), then "Trạng thái", "Tài xế" and "Khách hàng". While the draft names other days than the list holds, the drivers and customers offered are `every` one, not those of the days held. `countOf` says how many notes a draft would keep, of the days the list holds. */
 export function NoteFilterDrawer({
   criteria,
   choices,
+  every = {},
   days,
   today,
   lead,
@@ -181,6 +185,7 @@ export function NoteFilterDrawer({
 }: {
   criteria: DeliveryCriteria;
   choices: NoteChoices;
+  every?: EveryChoices;
   days: { day: string; to: string };
   today: string;
   lead: ReactNode;
@@ -191,6 +196,17 @@ export function NoteFilterDrawer({
   const all = { value: '', label: t('staff.pickAll') };
   const label = t('notesBar.days');
   const held = rangeText(days);
+  // The choices of a section of people: those of the days held, or everyone once the draft names other days (a person picked there stays offered when the days are put back).
+  const people = (key: 'driver' | 'customer', draft: Record<string, string>) => {
+    const known = every[key];
+    const list = draft[DAYS] !== held && known ? known : choices[key];
+    const lost = list.some(({ value }) => value === draft[key])
+      ? []
+      : (known ?? []).filter(({ value }) => value === draft[key]);
+    return list.length + lost.length === 0 ? [] : [all, ...list, ...lost];
+  };
+  const drawn = (key: 'driver' | 'customer') =>
+    choices[key].length > 0 || (every[key]?.length ?? 0) > 0;
   const groups: FilterGroup[] = [
     {
       key: DAYS,
@@ -219,24 +235,26 @@ export function NoteFilterDrawer({
       multi: true,
       reset: '',
     },
-    ...(choices.driver.length > 0
+    ...(drawn('driver')
       ? [
           {
             key: 'driver',
             label: t('notesBar.driver'),
             choices: [all, ...choices.driver],
+            choicesFor: (draft: Record<string, string>) => people('driver', draft),
             chosen: criteria.driver,
             reset: '',
           },
         ]
       : []),
-    ...(choices.customer.length > 0
+    ...(drawn('customer')
       ? [
           {
             key: 'customer',
             kind: 'select' as const,
             label: t('notesBar.customer'),
             choices: [all, ...choices.customer],
+            choicesFor: (draft: Record<string, string>) => people('customer', draft),
             chosen: criteria.customer,
             reset: '',
           },
