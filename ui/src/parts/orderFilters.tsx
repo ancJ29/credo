@@ -398,7 +398,7 @@ export function OrderFilterDrawer({
             key,
             label,
             choices: [{ value: '', label: all }, ...filter.choices],
-            ...(filter.every
+            ...(key !== 'way'
               ? {
                   choicesFor: (draft: Record<string, string>) => {
                     const list = peopleChoices(
