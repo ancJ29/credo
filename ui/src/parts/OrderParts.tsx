@@ -11,6 +11,7 @@ import {
   LANGUAGES,
   type Language,
   picksShown,
+  restOf,
 } from '@credo/shared';
 import { useFirstRows } from '../useFirstRows';
 import type { TFunction } from 'i18next';
@@ -330,18 +331,23 @@ export const neverGiven = (order: Order) =>
 /** Whether a part of the order was delivered: what is left of it is given again or cancelled. */
 export const hasParts = (order: Order) => (order.delivered?.length ?? 0) > 0;
 
-/** What a confirmed order says of each line a part of it was delivered of: "Đã giao 6/10 cái", by product. */
+/** What a confirmed order says of each line a part of it was delivered of: "Đã giao 6/10 cái", by product; a picked
+ * line with something left says what, on a line of its own. */
 export function useDeliveredNotes(order: Order) {
   const { t, i18n } = useTranslation();
+  const rest = new Map(restOf(order).map(({ productId, picks }) => [productId, picks]));
   return new Map(
-    [...deliveredOf(order)].map(([productId, { done, all, unit }]) => [
-      productId,
-      t('orders.deliveredOf', {
+    [...deliveredOf(order)].map(([productId, { done, all, unit }]) => {
+      const said = t('orders.deliveredOf', {
         done: numberOf(done, i18n.language),
         all: numberOf(all, i18n.language),
         unit,
-      }),
-    ]),
+      });
+      const left = rest.get(productId);
+      if (!left) return [productId, said];
+      const cells = picksShown(left, i18n.language as Language).join(' · ');
+      return [productId, `${said}\n${t('orders.pickLeft', { cells })}`];
+    }),
   );
 }
 

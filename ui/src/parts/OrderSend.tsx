@@ -15,8 +15,16 @@ import {
   SEND_BEHIND_DAYS,
   sendableOn,
   usualPlaceOf,
+  addQuantities,
+  type AskedLine,
+  type Language,
+  type PickCell,
+  type Picks,
+  picksShown,
 } from '@credo/shared';
 import { QuantitySays } from './QuantityBox';
+import { PickGrid } from './PickGrid';
+import { figuresOf, pickGrid, textsOf } from '../pickGrid';
 import { Box, Group, Input, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconCalendar, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
@@ -43,8 +51,17 @@ import { RecordPicker } from './RecordPicker';
 import { useListFields } from '../listFields';
 import { RecordOwn, useOwnBoxes } from './RecordOwn';
 
-/** The part of an order a give carries, by product and quantity; none is the whole rest. */
-export type SendLines = { productId: string; quantity: number }[];
+/** The part of an order a give carries, by product and quantity, a picked line's by its cells; none is the whole rest. */
+export type SendLines = AskedLine[];
+
+/** A picked line's fields, the first letter small, as its press is named. */
+const namesOf = (picks: Picks, language: Language) =>
+  picks.fields
+    .map(
+      ({ label }) =>
+        label[language].charAt(0).toLocaleLowerCase(language) + label[language].slice(1),
+    )
+    .join(', ');
 
 /** The address a delivery goes to, where it is not the order's own. */
 export type SendPlace = { address: string; mapUrl?: string; lat?: number; lng?: number };
@@ -63,6 +80,13 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
   const [added, setAdded] = useState<{ id: string; name: string; already: boolean } | null>(null);
   /** What each line's box of the give holds as typed, by product; a line not typed is its whole rest. */
   const [typed, setTyped] = useState<Record<string, string>>({});
+  /** The cells picked for this delivery of each picked line, by product; one not picked is all that is left of it. */
+  const [given, setGiven] = useState<Record<string, PickCell[]>>({});
+  /** The grid open over the give's window, of one picked line, with its boxes' texts. */
+  const [picking, setPicking] = useState<{
+    productId: string;
+    texts: Record<string, string>;
+  } | null>(null);
   /** The address the delivery goes to: `null` while nobody has pressed one, '' the order's own, `p<n>` one of the customer's, `other` the one typed below with its map link. */
   const [placeKey, setPlaceKey] = useState<string | null>(null);
   const [placeText, setPlaceText] = useState('');
@@ -96,6 +120,11 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
     typed,
     onQuantity: (productId: string, text: string) =>
       setTyped((now) => ({ ...now, [productId]: text })),
+    given,
+    onGiven: (productId: string, cells: PickCell[]) =>
+      setGiven((now) => ({ ...now, [productId]: cells })),
+    picking,
+    onPicking: setPicking,
     placeKey,
     placeText,
     placeMap,
@@ -136,6 +165,8 @@ export function useSendChoice(page: PageProps, minDay: string, planned?: string)
       setAdded(keep);
       setPicked(null);
       setTyped({});
+      setGiven({});
+      setPicking(null);
       setPlaceKey(null);
       setPlaceText('');
       setPlaceMap('');
@@ -167,7 +198,18 @@ export function useSendBoxes(
     enabled: customerId !== null,
   });
   const { i18n } = useTranslation();
-  const give = rest && giveOf(rest, choice.typed, i18n.language);
+  const language = i18n.language as Language;
+  const give = rest && giveOf(rest, choice.typed, language, choice.given);
+  const productFields = useListFields('products', page).fields;
+  /** The grid of a picked line's give: what is left of it, and nothing the product has beyond that. */
+  const gridOf = (productId: string) => {
+    const box = give?.boxes.find((one) => one.productId === productId);
+    if (!box?.picked) return undefined;
+    const { of, cells } = box.picked;
+    const grid = pickGrid({}, productFields, language, of, of.cells, true);
+    return grid ? { box, grid, cells } : undefined;
+  };
+  const open = choice.picking && gridOf(choice.picking.productId);
   const { day, onDriver, onDay, adding, added } = choice;
   const { drivers } = loaded;
   const only = drivers.length === 1 ? drivers[0].id : null;
@@ -300,6 +342,30 @@ export function useSendBoxes(
     /** The give's boxes of a part, and what they say to send. */
     give,
     onQuantity: choice.onQuantity,
+    onPick: (productId: string) => {
+      const found = gridOf(productId)!;
+      choice.onPicking({ productId, texts: textsOf(found.grid, found.cells, language) });
+    },
+    /** The grid open over the window, or none. */
+    picker: open
+      ? {
+          key: open.box.productId,
+          grid: open.grid,
+          title: open.box.name,
+          code: open.box.code,
+          unit: open.box.unit,
+          texts: choice.picking!.texts,
+          most: figuresOf(open.grid, open.box.picked!.of.cells),
+          picks: page.quantityPicks,
+          onTexts: (texts: Record<string, string>) =>
+            choice.onPicking({ productId: open.box.productId, texts }),
+          onDone: ({ cells }: { cells: PickCell[] }) => {
+            choice.onGiven(open.box.productId, cells);
+            choice.onPicking(null);
+          },
+          onCancel: () => choice.onPicking(null),
+        }
+      : undefined,
     // The one judge the server uses: the box's bounds above only keep a person inside it.
     ready:
       driverId !== '' &&
@@ -453,6 +519,8 @@ export function SendForm({
   give,
   places,
   onQuantity,
+  onPick,
+  picker,
   driverNote = '',
   onDriverNote,
   own,
@@ -477,6 +545,9 @@ export function SendForm({
   /** The boxes of a part, one a line of what is left to deliver; none, the whole rest is given as before. */
   give?: Give;
   onQuantity?: (productId: string, text: string) => void;
+  /** "Sửa" of a picked line, and the grid it opens over the window. */
+  onPick?: (productId: string) => void;
+  picker?: (Omit<Parameters<typeof PickGrid>[0], 'adding'> & { key: string }) | undefined;
   /** Where the delivery goes: the addresses known (the order's own first, the customer's others; none, one or several) and `key` the one chosen, or `other` for one typed with its map link. None: no choice, as before. */
   places?: {
     options: readonly { key: string; label: string; mapUrl: string; href: string }[];
@@ -589,7 +660,7 @@ export function SendForm({
           <Text {...SEND_WINDOW.fieldTitle}>{t('orders.giveQuantity')}</Text>
           {give.boxes.map((line) => (
             <Stack key={line.productId} gap={4}>
-              <Group wrap="nowrap" gap="sm" align="center">
+              <Group wrap="nowrap" gap="sm" align={line.picked ? 'flex-start' : 'center'}>
                 <Stack gap={0} className={classes.name}>
                   <Text {...SEND_WINDOW.partName} className={classes.wrap}>
                     {line.name}
@@ -601,31 +672,65 @@ export function SendForm({
                     })}
                   </Text>
                 </Stack>
-                <TextInput
-                  aria-label={`${t('orders.giveQuantity')} · ${line.name}`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  w={SEND_WINDOW.quantityW}
-                  value={line.text}
-                  styles={{
-                    input: {
-                      height: 48,
-                      textAlign: 'right',
-                      fontSize: 'var(--mantine-font-size-md)',
-                    },
-                  }}
-                  error={line.bad}
-                  onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
-                />
-                <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} className={classes.fixed}>
-                  {line.unit}
-                </Text>
+                {line.picked ? (
+                  <>
+                    <Text {...SEND_WINDOW.unit} className={classes.fixed}>
+                      {numberOf(
+                        line.picked.cells.reduce(
+                          (all, cell) => addQuantities(all, cell.quantity),
+                          0,
+                        ),
+                        language,
+                      )}{' '}
+                      {line.unit}
+                    </Text>
+                    <ActionButton
+                      meaning="quiet"
+                      label={t('orders.pickEditLabel', {
+                        names: namesOf(line.picked.of, language as Language),
+                        product: line.name,
+                      })}
+                      onClick={() => onPick?.(line.productId)}
+                    >
+                      {t('orders.pickEdit')}
+                    </ActionButton>
+                  </>
+                ) : (
+                  <>
+                    <TextInput
+                      aria-label={`${t('orders.giveQuantity')} · ${line.name}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      w={SEND_WINDOW.quantityW}
+                      value={line.text}
+                      styles={{
+                        input: {
+                          height: 48,
+                          textAlign: 'right',
+                          fontSize: 'var(--mantine-font-size-md)',
+                        },
+                      }}
+                      error={line.bad}
+                      onChange={(event) => onQuantity?.(line.productId, event.currentTarget.value)}
+                    />
+                    <Text {...SEND_WINDOW.unit} w={SEND_WINDOW.unitW} className={classes.fixed}>
+                      {line.unit}
+                    </Text>
+                  </>
+                )}
               </Group>
-              {line.bad && (line.says ? <Input.Wrapper error={t(line.says)} /> : <QuantitySays />)}
+              {line.picked &&
+                line.picked.cells.length > 0 &&
+                picksShown(
+                  { ...line.picked.of, cells: line.picked.cells },
+                  language as Language,
+                ).map((text) => <Text key={text}>{text}</Text>)}
+              {line.bad && <QuantitySays />}
             </Stack>
           ))}
         </Stack>
       )}
+      {picker && <PickGrid {...picker} adding={false} />}
       {onDriverNote && (
         <Textarea
           label={t('orders.driverNote')}

@@ -1,7 +1,13 @@
-import { type CustomField, orderRoutes, ROUTES, type SaveOrderRequest } from '@credo/shared';
+import {
+  type CustomField,
+  orderRoutes,
+  restOf,
+  ROUTES,
+  type SaveOrderRequest,
+} from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
-import { DAY, ordersTenant } from '../../tests/orders';
+import { DAY, deliverWithPhoto, ordersTenant } from '../../tests/orders';
 
 /** A line's cells, picked by the products' own fields ticked "picked on orders": what the server stores and refuses. */
 
@@ -85,6 +91,39 @@ describe('a line picked by size', () => {
     // the same press again is answered as the order stands; the same quantity with other cells is not it
     expect((await d.correct(id, sent.v, d.lines(other))).statusCode).toBe(200);
     expect((await d.correct(id, sent.v, d.lines(cells))).statusCode).toBe(409);
+  });
+
+  it('is delivered in parts by size, each within what is left, and cancelling the rest keeps the sizes delivered', async () => {
+    const d = await picking();
+    await d.fields(size(true));
+    const made = await d.w.made(d.lines(cells));
+    const id = made.record.id;
+    const part = (quantity: number, asked: typeof cells) => ({
+      lines: [{ productId: d.w.ids.cement, quantity, cells: asked }],
+    });
+    // more than a size's figure is refused
+    expect((await d.w.give(made, part(2, [cell('M', 2)]))).statusCode).toBe(400);
+    const driver = await d.w.t.staff('DRV-P', { department: { 'deliveries.canDeliver': true } });
+    const read = await d.w.read(DAY, id);
+    const sent = d.w.orderDoc(
+      await d.w.office.call.send(
+        'POST',
+        orderRoutes.send(id),
+        d.w.sendBody(read, driver, part(1, [cell('L', 1)])),
+      ),
+    );
+    const note = (await d.w.requestDoc(sent.record.request!.id)).record;
+    expect(note.lines[0]).toMatchObject({ quantity: 1, picks: { cells: [cell('L', 1)] } });
+    expect(sent.record.request!.part).toEqual([{ productId: d.w.ids.cement, quantity: 1 }]);
+    const marked = await deliverWithPhoto(driver.call, note.id, (await d.w.requestDoc(note.id)).v);
+    expect(marked.statusCode).toBe(200);
+    const after = await d.w.read(DAY, id);
+    expect(restOf(after.record)[0].picks?.cells).toEqual([cell('M', 1), cell('L', 1)]);
+    const cancelled = await d.w.cancelled(after);
+    expect(cancelled.record.lines[0]).toMatchObject({
+      quantity: 1,
+      picks: { cells: [cell('L', 1)] },
+    });
   });
 
   it('reaches a person who is sent no price, with no price or amount', async () => {

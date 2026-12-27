@@ -9,7 +9,20 @@ import {
 } from './flow-config';
 import { type GoodsChange, goodsAt } from './flow-goods';
 import { FLOW_KINDS } from './kinds';
-import { deliveredOf, isWhole, type Order, restOf, splitRest } from './orders';
+import {
+  type AskedLine,
+  deliveredOf,
+  isWhole,
+  type Order,
+  type OrderLine,
+  partOf,
+  partOfLink,
+  restOf,
+  splitRest,
+  withoutRest,
+  withPart,
+} from './orders';
+import type { PickCell } from './picks';
 import { type Stock, stockAfter } from './stock';
 
 /** A small seeded generator, so a counterexample is the same every run. */
@@ -509,4 +522,122 @@ describe('the flow engine under random configs and presses', () => {
     }
     expect(pressed).toBe(300 * 40);
   }, 30_000);
+});
+
+describe('an order of picked lines delivered in random parts', () => {
+  const PRODUCTS_PICKED = ['A', 'B', 'C'];
+  const figure = (random: Random) => random.pick([0.5, 1, 2, 2.5, 5, 10]);
+  const figuresBy = (cells: readonly PickCell[]) => {
+    const found = new Map<string, number>();
+    for (const { of, quantity } of cells) {
+      const key = `${of['size']} ${of['colour']}`;
+      found.set(key, (found.get(key) ?? 0) + Math.round(quantity * 1000));
+    }
+    return Object.fromEntries([...found].sort());
+  };
+  const sumOf = (cells: readonly PickCell[]) =>
+    cells.reduce((sum, cell) => sum + Math.round(cell.quantity * 1000), 0) / 1000;
+  const lineOf = (productId: string, random: Random): OrderLine => {
+    const cells = ['M', 'L', 'XL']
+      .flatMap((size) => ['black', 'white'].map((colour) => ({ of: { size, colour } })))
+      .filter(() => random.chance(0.5))
+      .map(({ of }) => ({ of, quantity: figure(random) }));
+    // a line with nothing picked stands beside the picked ones
+    const quantity = cells.length > 0 ? sumOf(cells) : figure(random);
+    return {
+      productId,
+      code: productId,
+      name: productId,
+      unit: 'cái',
+      price: 1000,
+      quantity,
+      amount: quantity * 1000,
+      ...(cells.length > 0 ? { picks: { fields: [], cells } } : {}),
+    };
+  };
+  /** A part asked of the rest: some lines, some of their cells, each some of what is left. */
+  const askedOf = (rest: readonly OrderLine[], random: Random): AskedLine[] =>
+    rest.flatMap(({ productId, quantity, picks }) => {
+      if (random.chance(0.3)) return [];
+      if (random.chance(0.3)) return [{ productId, quantity }];
+      if (!picks) return [{ productId, quantity: Math.min(quantity, figure(random)) }];
+      const cells = picks.cells
+        .filter(() => random.chance(0.6))
+        .map((cell) => ({ ...cell, quantity: Math.min(cell.quantity, figure(random)) }));
+      return cells.length > 0 ? [{ productId, quantity: sumOf(cells), cells }] : [];
+    });
+
+  it('adds the cells of the parts and of the rest up to the line’s, none under zero, the product’s sum as before, and cancelling the rest keeps the cells delivered', () => {
+    const random = generator(20261228);
+    let parts = 0;
+    let picked = 0;
+    for (let at = 0; at < 300; at += 1) {
+      const lines = PRODUCTS_PICKED.map((id) => lineOf(id, random));
+      let order = { state: 'confirmed', lines, request: null } as unknown as Order;
+      for (let step = 0; step < 6 && !isWhole(order); step += 1) {
+        const rest = restOf(order);
+        const asked = random.chance(0.1) ? undefined : askedOf(rest, random);
+        const given = partOf(order, asked);
+        if (asked?.length === 0) {
+          expect(given).toBeNull();
+          continue;
+        }
+        const label = JSON.stringify({ order, asked });
+        expect(given, label).not.toBeNull();
+        // an order given whole keeps the link it always had
+        if (asked === undefined) expect(partOfLink(order, given!)).toEqual({});
+        // one more than a cell's rest is refused
+        const over = asked?.find((one) => one.cells);
+        if (over?.cells) {
+          const [first, ...others] = over.cells;
+          const left = rest
+            .find((line) => line.productId === over.productId)!
+            .picks!.cells.find((cell) => JSON.stringify(cell.of) === JSON.stringify(first.of))!;
+          const cells = [{ ...first, quantity: left.quantity + 1 }, ...others];
+          expect(partOf(order, [{ ...over, quantity: sumOf(cells), cells }]), label).toBeNull();
+        }
+        order = withPart(order, {
+          id: `D${step}`,
+          number: `${step}`,
+          day: '2026-12-28',
+          lines: given!,
+        });
+        parts += 1;
+        for (const line of order.lines) {
+          const taken = order.delivered!.flatMap((part) =>
+            part.lines.filter((one) => one.productId === line.productId),
+          );
+          const left = restOf(order).find((one) => one.productId === line.productId);
+          const all = [...taken, ...(left ? [left] : [])];
+          expect(
+            all.reduce((sum, one) => sum + Math.round(one.quantity * 1000), 0),
+            label,
+          ).toBe(Math.round(line.quantity * 1000));
+          if (!line.picks) continue;
+          picked += 1;
+          for (const one of all) expect(sumOf(one.picks!.cells), label).toBe(one.quantity);
+          expect(figuresBy(all.flatMap((one) => one.picks!.cells)), label).toEqual(
+            figuresBy(line.picks.cells),
+          );
+        }
+        if (isWhole(order)) continue;
+        for (const line of withoutRest(order).lines) {
+          const delivered = order.delivered!.flatMap((part) =>
+            part.lines.filter((one) => one.productId === line.productId),
+          );
+          expect(figuresBy(line.picks?.cells ?? []), label).toEqual(
+            figuresBy(delivered.flatMap((one) => one.picks?.cells ?? [])),
+          );
+        }
+        // stock is by product: what was delivered of each is the sum of its parts
+        for (const { productId, quantity } of deliveredOf(order)) {
+          const left = restOf(order).find((one) => one.productId === productId)?.quantity ?? 0;
+          const line = order.lines.find((one) => one.productId === productId)!;
+          expect(Math.round((quantity + left) * 1000)).toBe(Math.round(line.quantity * 1000));
+        }
+      }
+    }
+    expect(parts).toBeGreaterThan(600);
+    expect(picked).toBeGreaterThan(1000);
+  });
 });

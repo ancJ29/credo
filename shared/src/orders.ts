@@ -30,6 +30,8 @@ import { nameSchema } from './records';
 import { QUANTITY_MAX } from './numberText';
 import {
   cellsAddUp,
+  cellsLess,
+  cellsWithin,
   type PickCell,
   pickCellsSchema,
   type Picks,
@@ -245,15 +247,24 @@ const totalMatchesLines = (one: { lines: readonly OrderLine[]; total?: number | 
   (one.total === undefined) === (totalOf(one.lines) === undefined);
 const TOTAL_RULE = { path: ['total'], error: 'a total exactly when every line is priced' };
 
-/** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. Its picks
- * stay only where the quantity stays: never cells that do not add up. */
-const requantified = (line: OrderLine, quantity: number, amount: number | undefined): OrderLine => {
+/** A line with another quantity and, where it holds a price, another amount; a line with none keeps none. A picked
+ * line takes the `cells` of that quantity, and keeps its own where the quantity stays; its picks go where neither adds
+ * up: never cells that do not. */
+const requantified = (
+  line: OrderLine,
+  quantity: number,
+  amount: number | undefined,
+  cells?: PickCell[],
+): OrderLine => {
   const { amount: _was, picks, ...rest } = line;
+  const made = cells ?? (quantity === line.quantity ? picks?.cells : undefined);
   return {
     ...rest,
     quantity,
     ...(amount === undefined ? {} : { amount }),
-    ...(picks && quantity === line.quantity ? { picks } : {}),
+    ...(picks && made && cellsAddUp(made, quantity)
+      ? { picks: { fields: picks.fields, cells: made } }
+      : {}),
   };
 };
 
@@ -701,21 +712,24 @@ export function filledFrom<C extends OrderCustomer>(
   return { ...copy, extra };
 }
 
-/** What of each line of an order is still to deliver: the line with its quantity and amount less what its parts took;
- * a line delivered whole is not named. Worked in thousandths, so that no figure drifts. */
+/** What of each line of an order is still to deliver: the line with its quantity and amount less what its parts took,
+ * a picked line with what is left of each cell; a line delivered whole is not named. Worked in thousandths, so that no
+ * figure drifts. */
 export function restOf(order: Pick<Order, 'lines' | 'delivered'>): OrderLine[] {
-  const taken = new Map<string, { thousandths: number; amount: number }>();
+  const none = { thousandths: 0, amount: 0, cells: [] as PickCell[] };
+  const taken = new Map<string, typeof none>();
   for (const part of order.delivered ?? []) {
-    for (const { productId, quantity, amount } of part.lines) {
-      const was = taken.get(productId) ?? { thousandths: 0, amount: 0 };
+    for (const { productId, quantity, amount, picks } of part.lines) {
+      const was = taken.get(productId) ?? none;
       taken.set(productId, {
         thousandths: was.thousandths + thousandthsOf(quantity),
         amount: was.amount + (amount ?? 0),
+        cells: [...was.cells, ...(picks?.cells ?? [])],
       });
     }
   }
   return order.lines.flatMap((line) => {
-    const took = taken.get(line.productId) ?? { thousandths: 0, amount: 0 };
+    const took = taken.get(line.productId) ?? none;
     const left = thousandthsOf(line.quantity) - took.thousandths;
     return left > 0
       ? [
@@ -723,6 +737,7 @@ export function restOf(order: Pick<Order, 'lines' | 'delivered'>): OrderLine[] {
             line,
             left / 1000,
             line.amount === undefined ? undefined : line.amount - took.amount,
+            line.picks && cellsLess(line.picks.cells, took.cells),
           ),
         ]
       : [];
@@ -779,30 +794,39 @@ export const isWhole = (order: Pick<Order, 'lines' | 'delivered'>) => restOf(ord
 
 /** The lines of a part of an order, priced: the part's own quantities at the line's price (`amountOf`), and the part
  * that ends a line takes the line's amount less what earlier parts took, so that the parts add to the order's total
- * exactly. `asked` left out is the whole rest. Null where a product is not one of the rest, a quantity passes its line's
- * rest, nothing is asked, a picked line is asked less than whole, or a part would leave a line less than an amount of 1. */
+ * exactly. `asked` left out is the whole rest. A picked line asked less than whole names its cells, which add up to the
+ * quantity, each within what is left of it; the whole rest need not. Null where a product is not one of the rest, a
+ * quantity passes its line's rest, nothing is asked, the cells are not as said, or a part would leave a line less than
+ * an amount of 1. */
 export function partOf(
   order: Pick<Order, 'lines' | 'delivered'>,
-  asked: readonly { productId: string; quantity: number }[] | undefined,
+  asked: readonly AskedLine[] | undefined,
 ): OrderLine[] | null {
   const rest = restOf(order);
   if (asked === undefined) return rest;
   const lines: OrderLine[] = [];
-  for (const { productId, quantity } of asked) {
+  for (const { productId, quantity, cells } of asked) {
     const left = rest.find((line) => line.productId === productId);
     if (!left || thousandthsOf(quantity) > thousandthsOf(left.quantity)) return null;
+    let carried: PickCell[] | undefined;
+    if (cells !== undefined) {
+      const found =
+        left.picks && cellsAddUp(cells, quantity) ? cellsWithin(left.picks.cells, cells) : null;
+      if (!found) return null;
+      carried = found;
+    }
     if (thousandthsOf(quantity) === thousandthsOf(left.quantity)) {
       lines.push(left);
       continue;
     }
-    if (left.picks) return null;
+    if (left.picks && !carried) return null;
     if (left.price === undefined || left.amount === undefined) {
-      lines.push(requantified(left, quantity, undefined));
+      lines.push(requantified(left, quantity, undefined, carried));
       continue;
     }
     const amount = Math.min(amountOf(left.price, quantity), left.amount - 1);
     if (amount < 1) return null;
-    lines.push(requantified(left, quantity, amount));
+    lines.push(requantified(left, quantity, amount, carried));
   }
   return lines.length > 0 ? lines : null;
 }
@@ -864,7 +888,17 @@ export function withoutRest(order: Order, reason?: string): Order {
     if (parts.length === 0) return [];
     const thousandths = parts.reduce((sum, one) => sum + thousandthsOf(one.quantity), 0);
     const amount = totalOf(parts);
-    return [requantified(line, thousandths / 1000, amount)];
+    // the line's cells less what was left of them: exactly those delivered
+    const cells =
+      line.picks &&
+      cellsLess(
+        line.picks.cells,
+        cellsLess(
+          line.picks.cells,
+          parts.flatMap((part) => part.picks?.cells ?? []),
+        ),
+      );
+    return [requantified(line, thousandths / 1000, amount, cells)];
   });
   const { status: _status, dropped: _dropped, total: _total, ...rest } = order;
   const total = totalOf(delivered);
@@ -1118,9 +1152,10 @@ export const sendOrderRequestSchema = z.strictObject({
   version: tagSchema,
   driverId: idSchema,
   day: daySchema,
-  /** The part of the order this delivery carries, by product and quantity; left out, the whole rest. */
+  /** The part of the order this delivery carries, by product and quantity, a picked line's by its cells; left out, the
+   * whole rest. */
   lines: z
-    .array(z.strictObject({ productId: idSchema, quantity: quantitySchema }))
+    .array(askedLineSchema)
     .min(1)
     .max(LINES_MAX)
     .refine(

@@ -246,7 +246,37 @@ describe('an order’s lines with picks', () => {
     expect(orderAddedAs({ ...row, lines: lines(35, other) }, record)).toBe(false);
   });
 
-  it('are given whole or not at all, the picks with them, and dropped where a quantity changes', () => {
+  it('are given in part by naming their cells, each within its rest, and the rest says what is left', () => {
+    const whole = { lines: priced() };
+    const asked = [cell('L', 'black', 5), cell('M', 'white', 5)];
+    const given = partOf(whole, [{ productId: ULID, quantity: 10, cells: [...asked].reverse() }])!;
+    // in the grid's order, the words with them, priced by the quantity
+    expect(given[0]).toMatchObject({ quantity: 10, amount: 10_000 });
+    expect(given[0].picks).toEqual({ fields: whole.lines[0].picks!.fields, cells: asked });
+    const part = { id: 'd', number: 'GH-261228-001', day: '2026-12-28', lines: given };
+    const after = { ...whole, delivered: [part] };
+    const left = [cell('M', 'black', 10), cell('L', 'black', 15)];
+    expect(restOf(after)[0].picks?.cells).toEqual(left);
+    expect(withoutRest({ ...order(), delivered: [part] }).lines[0].picks?.cells).toEqual(asked);
+    // the whole rest need not name them, and may
+    expect(partOf(after, [{ productId: ULID, quantity: 25 }])).toEqual(restOf(after));
+    expect(partOf(after, [{ productId: ULID, quantity: 25, cells: left }])).toEqual(restOf(after));
+    for (const [quantity, cells] of [
+      [16, [cell('L', 'black', 16)]],
+      [5, [cell('XL', 'black', 5)]],
+      [5, [cell('M', 'white', 5)]],
+      [6, [cell('M', 'black', 5)]],
+    ] as const) {
+      expect(partOf(after, [{ productId: ULID, quantity, cells: [...cells] }])).toBeNull();
+    }
+    // a line with nothing picked takes no cells
+    const plain = { lines: priced(lines(35)) };
+    expect(
+      partOf(plain, [{ productId: ULID, quantity: 5, cells: [cell('M', 'black', 5)] }]),
+    ).toBeNull();
+  });
+
+  it('are given whole or not at all without their cells, and dropped where a quantity changes', () => {
     const whole = { lines: priced() };
     expect(restOf(whole)).toEqual(whole.lines);
     expect(partOf(whole, [{ productId: ULID, quantity: 35 }])).toEqual(whole.lines);
