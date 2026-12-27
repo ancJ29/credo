@@ -51,14 +51,16 @@ const give = async (override: (spied: Spied, original: Api) => void) => {
   return within(await screen.findByRole('dialog'));
 };
 
-const card = (dialog: ReturnType<typeof within>, text: string) =>
-  dialog.findByRole('radio', { name: (name: string) => name.startsWith(text) });
+const card = (text: string) =>
+  within(screen.getByRole('dialog')).findByRole('radio', {
+    name: (name: string) => name.startsWith(text),
+  });
 
 describe('a usual delivery address where the company has not turned it on', () => {
   it('opens the give as it always did, the order’s own address first and chosen, though an id is stored', async () => {
     const dialog = await give(holding);
-    const own = await card(dialog, OWN);
-    await card(dialog, DEPOT);
+    const own = await card(OWN);
+    await card(DEPOT);
     const radios = dialog.getAllByRole('radio');
     expect(radios[0]).toBe(own);
     expect(own.getAttribute('aria-checked')).toBe('true');

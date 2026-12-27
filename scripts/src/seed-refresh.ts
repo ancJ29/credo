@@ -65,7 +65,11 @@ export async function refreshRecords<R extends Held>(
           key === 'addresses'
             ? bookOf(record.extra[key], value as DeliveryPlace[])
             : key === 'usualPlace'
-              ? usualOf(record.extra['addresses'], entry.extra['addresses'] as DeliveryPlace[], value)
+              ? usualOf(
+                  record.extra['addresses'],
+                  entry.extra['addresses'] as DeliveryPlace[],
+                  value,
+                )
               : value,
         ]),
     );
