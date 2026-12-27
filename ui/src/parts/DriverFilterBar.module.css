@@ -1,6 +1,7 @@
 /* The driver's two filters side by side: the day's sheet taking the room left, the urgent toggle after it. */
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--credo-px-12);
 }
 
@@ -23,9 +24,14 @@
   cursor: pointer;
 }
 
+/* An icon never gives way to its words: at the larger text it was squeezed to nothing. */
+.filter > svg {
+  flex: none;
+}
+
 .day {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: max-content;
   justify-content: flex-start;
 }
 
