@@ -37,6 +37,7 @@ export function RecordPicker({
   onText,
   text,
   icon,
+  inWindow,
 }: {
   label: string;
   placeholder: string;
@@ -56,6 +57,8 @@ export function RecordPicker({
   text?: string;
   /** An icon at the box's left; none draws the box as before. */
   icon?: ReactNode;
+  /** In a window, which focuses its first box by itself: the list then opens at a press or a letter alone. */
+  inWindow?: boolean;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState(text ?? '');
@@ -104,6 +107,7 @@ export function RecordPicker({
       placeholder={placeholder}
       leftSection={icon}
       comboboxProps={LIST_PLACE}
+      openOnFocus={!inWindow}
       required={required}
       error={left && value === '' && search.trim() !== '' ? t('lists.pickFromList') : undefined}
       onBlurCapture={() => {

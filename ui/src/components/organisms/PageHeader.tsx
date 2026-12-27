@@ -86,7 +86,8 @@ export function PageHeader({
             </Text>
           </span>
         ) : (
-          words
+          // one inline piece here too: words of several pieces would each take a line of their own
+          card.words && <span>{words}</span>
         )}
         {locked ? (
           <Group component="span" gap="xs">

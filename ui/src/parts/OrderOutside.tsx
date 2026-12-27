@@ -40,6 +40,8 @@ function CarrierBox({ value, onChange }: { value: string; onChange: (next: strin
       required
       maxLength={CARRIER_MAX}
       data={[...new Set(carriers)]}
+      // drawn in a window alone, which focuses its box by itself: the list opens at a press or a letter
+      openOnFocus={false}
       limit={OFFERED}
       value={value}
       onChange={onChange}

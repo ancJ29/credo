@@ -398,6 +398,8 @@ function PersonForm({
         {editing && everyChange.length > 0 && (
           <SaveBar
             fields={everyChange}
+            // the rights are one entry however many were changed: no number then
+            count={!permissionsChanged}
             problem={null}
             busy={saving}
             onUndo={() => onEditing(false)}
@@ -437,6 +439,7 @@ function PersonForm({
                   own={own}
                   below={below}
                   fields={everyChange}
+                  count={!permissionsChanged}
                   busy={saving}
                   onChange={setOwn}
                   onUndo={() =>

@@ -2092,6 +2092,7 @@ export const vi: Dictionary = {
     photoClosed: 'Ngày giao này đã chốt sổ, không gửi thêm ảnh được.',
     photoFull: 'Phiếu đã đủ {{max}} ảnh, không gửi thêm được.',
     notSent: 'Chưa gửi {{count}} ảnh',
+    notReported: 'Chưa báo được đã giao',
     notSentMark: 'Chưa gửi ảnh',
     unsentAgain: 'Bấm Gửi lại.',
     send: 'Báo đã giao',

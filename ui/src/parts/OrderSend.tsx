@@ -483,6 +483,8 @@ export function SendForm({
           }))}
           value={driverId}
           onChange={onDriver}
+          // these boxes are only ever drawn in the give's window
+          inWindow
           // Typing in the box is a touch: what is typed, not a name chosen, is what the box holds, so nobody is held in its place.
           onText={(text) => text !== '' && text !== chosenName && onDriver('')}
           add={add && { bare: t('staff.add'), onAdd: add.onAdd }}

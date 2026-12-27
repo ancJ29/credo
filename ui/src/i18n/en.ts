@@ -2107,6 +2107,7 @@ export const en = {
     photoClosed: 'This delivery day is reconciled: it takes no more photos.',
     photoFull: 'This delivery already holds {{max}} photos: no more can be sent.',
     notSent: 'Photos not sent: {{count}}',
+    notReported: 'Delivery not reported',
     notSentMark: 'Photo not sent',
     unsentAgain: 'Press Send again.',
     send: 'Mark as delivered',

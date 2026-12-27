@@ -499,11 +499,12 @@ the words the box shows.
   (`ui/src/parts/DeliveryDayMove.tsx`).
 - **Nothing opens over a window's title** until a press: no calendar or list opens by itself as the window does.
 - **The label sits above its box,** dark and semibold; a hint sits under the box only where it is a must (rule 4). An error stands
-  under its box with an icon, in red, and replaces nothing. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
+  under its box with an icon, in red, and replaces nothing; it goes as soon as the box is typed in. A box on a computer's settings page is the width of what it holds, never page wide; a phone's forms are full width. A switch has its
   sentence beside it. An input's text is large enough that a phone does not zoom the page on focus.
 - **The save bar** (`ui/src/components/organisms/SaveBar.tsx`) appears at the first change and stays at the foot, above a phone's
   bar: "N thay đổi chưa lưu", "Hoàn tác", "Lưu thay đổi". No page explains it in advance. A computer's bar starts at the side
-  menu's edge, its buttons at the end.
+  menu's edge, its buttons at the end. A settings page's bar says that there are changes, without a number; a record's bar
+  counts its changed boxes, and gives no number where a whole set (a person's rights, a customer's other places) changed.
 - **A dialog's or page form's foot** is "Hủy" then the main act, at the end; on a phone both are full width, the main act first.
   A record's save bar may keep its buttons at the width of their words on a phone (held for the partners).
   A window's foot stays in view at every width while its form scrolls.
@@ -659,7 +660,8 @@ foot. Money is shown only to a person whose right allows it.
   beside the back square (nothing is left to do, so no filled press); once closed it offers none and its foot is the way back
   to the list. The office reads them all in the note's tab "Ảnh", on a note it marked delivered too.
 - **No photo is lost** (2026-12-26). A photo is kept on the device, for this company and person, until it is sent or removed
-  (a sign-out and seven days let it go). A held photo is counted with the ones already sent. One not sent on a note that no longer waits stays in view over the foot, "Chưa gửi
+  (a sign-out and seven days let it go). A held photo is counted with the ones already sent. A report that did not go is
+  said as not reported, before anything about its photos. One not sent on a note that no longer waits stays in view over the foot, "Chưa gửi
   {{n}} ảnh", with "Gửi lại"; the driver's list marks its note "Chưa gửi ảnh". A refusal says its own reason (the day is closed,
   the most is reached); the network is named only where no answer came. A photo that did not load says "Không tải được ảnh."
   with "Thử lại". The camera asks for "hàng đã giao", but for "hàng" alone on a cancelled note.

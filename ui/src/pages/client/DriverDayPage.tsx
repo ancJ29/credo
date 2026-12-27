@@ -217,11 +217,11 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
   const forDay = t('orders.forDay', { day: dayWords });
   const driverHead =
     driver === undefined ? undefined : driverTo === undefined ? (
-      `${driver.name} · ${forDay}`
+      `${driver.name}\u00a0· ${forDay}`
     ) : (
       <>
         <PersonName quiet name={driver.name} to={driverTo} />
-        {` · ${forDay}`}
+        {`\u00a0· ${forDay}`}
       </>
     );
 
@@ -376,6 +376,7 @@ function DriverDay(page: PageProps & { onOff: () => Promise<void> }) {
               opened={asking}
               onClose={() => setAsking(false)}
               title={t('reconcile.closeAsk', { name: driver.name })}
+              subject={forDay}
               toCollect={cashed ? figures.toCollect : undefined}
               handedIn={cashOf ?? undefined}
               waiting={figures.waiting.length}

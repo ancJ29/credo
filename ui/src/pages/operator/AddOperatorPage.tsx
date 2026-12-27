@@ -109,7 +109,10 @@ export function AddOperatorPage({
                 required
                 error={nameWrong !== null && t(PROBLEM[nameWrong])}
                 value={name}
-                onChange={(event) => setName(event.currentTarget.value)}
+                onChange={(event) => {
+                  setName(event.currentTarget.value);
+                  setNameWrong(null);
+                }}
               />
               <ActionRow>
                 <ActionButton meaning="other" to="/operator/operators">
