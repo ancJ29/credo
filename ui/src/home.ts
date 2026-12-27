@@ -66,12 +66,23 @@ export function orderRows(
   orders: readonly Order[],
   flow: FlowConfig,
   today: string,
-  { turns, prices, mine }: { turns: boolean; prices: boolean; mine: (order: Order) => boolean },
+  {
+    turns,
+    prices,
+    mine,
+    owed = false,
+  }: {
+    turns: boolean;
+    prices: boolean;
+    mine: (order: Order) => boolean;
+    /** The company's setting `owedLate`. */
+    owed?: boolean | undefined;
+  },
 ): OrderRow[] {
   return ORDER_ROWS.flatMap((key) => {
     if ((key === 'turn' && !turns) || (key === 'unpaid' && !prices)) return [];
     const criteria = rowCriteria(key, flow);
-    const kept = orders.filter((order) => keepsOrder(order, criteria, flow, today, mine));
+    const kept = orders.filter((order) => keepsOrder(order, criteria, flow, today, mine, owed));
     if (kept.length === 0) return [];
     return [
       {

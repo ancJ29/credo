@@ -198,6 +198,8 @@ import {
   goneProduct,
   unpricedProduct,
   pricesOn,
+  repacksOnCorrect,
+  repackTo,
   totalOf,
   PARTS_MAX,
   partOf,
@@ -4478,9 +4480,12 @@ export function createFakeApi({
             { ...rest, lines, ...held, ...(live ? {} : { corrected }) },
             request.note,
           );
+          const to = repacksOnCorrect(config)
+            ? repackTo(flowOf(DEMO_CODE), found.record, lines)
+            : undefined;
           const { docs, moved, passed } = flowing(
             [
-              { kind: 'order', id, touch: next },
+              { kind: 'order', id, touch: next, to },
               ...(live
                 ? [
                     {

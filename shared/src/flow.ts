@@ -23,8 +23,10 @@ export type FlowPress =
       made?: { kind: string; record: FlowRecord }[];
     }
   | { kind: string; id: string; move: string }
-  /** A change of the record in place: the record as it is now, the same stage and status, no rule set off; its goods settle. */
-  | { kind: string; id: string; touch: FlowRecord };
+  /** A change of the record in place: the record as it is now, the same stage and status, no rule set off; its goods settle.
+   * `to` names a status of the record's own stage it lands on instead and the rule that says so: it needs no way among
+   * the moves, is told as moved by that rule and sets off what follows; a status of another stage is refused. */
+  | { kind: string; id: string; touch: FlowRecord; to?: { status: string; rule: string } };
 
 export type FlowRefusal =
   'missing' | 'unknown-button' | 'stage' | 'no-move' | 'no-button' | 'too-deep' | 'goods-word';
@@ -175,6 +177,14 @@ export function run(
       land(link.kind, settled({ ...done, state: toStage }, target), key, depth + 1);
     }
   };
+  /** The record put at another status of its stage by hand: where the company's rules send this kind back where it
+   * stood, that changes where that is. */
+  const stoodAt = (kind: string, record: FlowRecord, status: string) => {
+    const returns = config.rules.some(
+      ({ when, then }) => then.back === true && kinds[when.kind].link.kind === kind,
+    );
+    return (returns ? kinds[kind].moved?.(record, status) : undefined) ?? record;
+  };
   try {
     for (const press of presses) {
       const at = flowKey(press.kind, press.id);
@@ -185,22 +195,24 @@ export function run(
           ([f, t]) => f === from && t === press.move,
         );
         if (!allowed) throw new Refused('no-move', at);
-        const after = settled(before, press.move);
-        // where the company's rules send this kind back where it stood, a move changes where that is
-        const returns = config.rules.some(
-          ({ when, then }) => then.back === true && kinds[when.kind].link.kind === press.kind,
-        );
-        const moved = returns ? kinds[press.kind].moved?.(after, press.move) : undefined;
-        land(press.kind, moved ?? after, undefined, 1);
-        continue;
-      }
-      if ('touch' in press) {
         land(
           press.kind,
-          settled({ ...press.touch, state: before.state }, statusIn(press.kind, before)),
+          stoodAt(press.kind, settled(before, press.move), press.move),
           undefined,
           1,
         );
+        continue;
+      }
+      if ('touch' in press) {
+        const { to } = press;
+        if (to && statusStages(kinds, config, press.kind).get(to.status) !== before.state) {
+          throw new Refused('stage', at);
+        }
+        const kept = settled(
+          { ...press.touch, state: before.state },
+          to?.status ?? statusIn(press.kind, before),
+        );
+        land(press.kind, to ? stoodAt(press.kind, kept, to.status) : kept, to?.rule, 1);
         continue;
       }
       const button = kinds[press.kind].buttons[press.button];

@@ -211,3 +211,52 @@ describe('the fake Api’s corrections', () => {
     ).toMatchObject({ kind: 'conflict' });
   });
 });
+
+describe('the fake Api’s corrections of an order that is packed again (repack)', () => {
+  it('order-correct: with the rule ticked, other goods take the order back to its confirmed step and the history says so; unticked it stays', async () => {
+    const held = { client: 'fake.session' };
+    const api = createFakeApi({
+      device: { authId: () => held.client, operatorAuthId: () => null },
+      cue: null,
+      drift: false,
+    });
+    const cement = DEMO_PRODUCTS[0];
+    /** An order confirmed and pressed one step on, then corrected to another quantity. */
+    const corrected = async () => {
+      const draft = await firstMade(
+        api.createOrder({
+          id: newFiledId('orders', DEMO_TODAY, newId()),
+          customerId: DEMO_CUSTOMERS[0].id,
+          lines: [{ productId: cement.id, quantity: 2 }],
+          extra: {},
+        }),
+      );
+      const id = draft.record.id;
+      const confirmed = await api.confirmOrder(id, { version: draft.v });
+      if (confirmed.kind !== 'done') throw new Error('confirmed');
+      const pressed = await api.moveOrderStatus(id, {
+        version: confirmed.doc.v,
+        status: 'accepted',
+      });
+      if (pressed.kind !== 'done') throw new Error('pressed');
+      const done = await api.correctOrder(id, {
+        version: pressed.doc.v,
+        lines: [{ productId: cement.id, quantity: 3 }],
+      });
+      if (done.kind !== 'done') throw new Error('corrected');
+      return { id, record: done.doc.record };
+    };
+
+    expect((await corrected()).record).toMatchObject({ status: 'accepted' });
+    const doc = await api.getConfig();
+    const saved = await api.saveConfig({ ...doc.config, repackOnCorrect: true }, doc.version);
+    expect(saved).toMatchObject({ kind: 'saved' });
+    const back = await corrected();
+    expect(back.record).not.toHaveProperty('status');
+    const { lines } = await api.orderHistory(back.id);
+    expect(lines[0]).toMatchObject({
+      action: 'order.correct',
+      ruled: { status: 'confirmed', rule: 'repack-on-correct' },
+    });
+  });
+});
