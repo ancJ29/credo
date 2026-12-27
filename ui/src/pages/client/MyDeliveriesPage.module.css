@@ -16,6 +16,21 @@
   text-decoration: none;
 }
 
+/* A row with a stop's number: the number beside the rest, on its first line. */
+.row[data-stop] {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--credo-px-10);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--credo-px-4);
+  min-width: 0;
+}
+
 .top {
   display: flex;
   align-items: baseline;

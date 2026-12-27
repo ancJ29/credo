@@ -1,0 +1,20 @@
+/* A stop's number on a driver's round: a circle that never shrinks; its colours and measures are the part's variables (tokens `STOP_NUMBER`). A stop with no number holds the same room with a dot. */
+.stop,
+.none {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--stop-size);
+  height: var(--stop-size);
+  color: var(--stop-ink);
+  font-size: var(--stop-fz);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--credo-fw-700);
+  line-height: 1;
+}
+
+.stop {
+  border-radius: 50%;
+  background: var(--stop-bg);
+}

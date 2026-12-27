@@ -24,6 +24,7 @@ const SLOP = 8;
 /** See its gallery entry. */
 export function ListRow({
   lead,
+  leadFirst,
   name,
   line,
   placeholder,
@@ -37,6 +38,8 @@ export function ListRow({
   onOpen,
 }: {
   lead?: ReactNode;
+  /** `lead` is part of what the row says, not its picture: it stands on the name's first line and is heard before the name. */
+  leadFirst?: boolean | undefined;
   name: string;
   line?: ReactNode;
   placeholder?: ReactNode;
@@ -114,7 +117,7 @@ export function ListRow({
         <button
           type="button"
           className={classes.row}
-          aria-labelledby={`${id}-name`}
+          aria-labelledby={lead && leadFirst ? `${id}-lead ${id}-name` : `${id}-name`}
           aria-describedby={line || placeholder ? `${id}-line` : undefined}
           onClick={() => {
             if (justSwiped.current) justSwiped.current = false;
@@ -122,7 +125,14 @@ export function ListRow({
             else onOpen();
           }}
         >
-          {lead && <span className={classes.lead}>{lead}</span>}
+          {lead && (
+            <span
+              id={leadFirst ? `${id}-lead` : undefined}
+              className={leadFirst ? `${classes.lead} ${classes.leadFirst}` : classes.lead}
+            >
+              {lead}
+            </span>
+          )}
           <span className={classes.text}>
             <span
               id={`${id}-name`}

@@ -67,8 +67,11 @@ export function NoteHead({
   order,
   dayWords,
   delivered,
+  first,
 }: {
   request: DeliveryRequest;
+  /** The note is marked "Giao trước" (`useNoteFirst`'s `mark`). */
+  first?: boolean;
   today: string;
   /** The way back as a link above the title, drawn from 768 only: a phone has the floating back button. */
   back?: { href: string; words: string };
@@ -105,6 +108,7 @@ export function NoteHead({
         {badge}
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
+        {first && <NoteMark kind="first" />}
         {dayWords !== undefined && <Text {...TYPE.caption}>{dayWords}</Text>}
         {delivered !== undefined && <Text {...TYPE.caption}>{delivered}</Text>}
       </Group>
