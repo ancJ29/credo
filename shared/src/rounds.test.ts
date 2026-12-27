@@ -6,11 +6,9 @@ import { KINDS } from './kinds';
 import { type DeliveryRequest, deliveryRequestSchema } from './orders';
 import { PERMISSIONS, type PermissionLayer } from './permissions';
 import {
-  arrangeRoundRequestSchema,
   handedRound,
   mayArrange,
   orderRoundRequestSchema,
-  pressedRound,
   ROUND_KIND,
   roundsCopySchema,
   storedRoundsSchema,
@@ -32,14 +30,12 @@ describe('a driver’s stored orders', () => {
     expect(LIST_COPIES).toContain('rounds');
   });
 
-  it('are written by the press or by hand', () => {
-    expect(arrangeRoundRequestSchema.parse({ over: [1] })).toEqual({ over: [1] });
+  it('are written by one call, and an old history line still has its action', () => {
     const hand = { driver: ID, stops: [NOTE], seen: null };
     expect(orderRoundRequestSchema.parse(hand)).toEqual(hand);
     for (const stops of [[NOTE, NOTE], [ID]]) {
       expect(orderRoundRequestSchema.safeParse({ ...hand, stops }).success).toBe(false);
     }
-    expect(roundRoutes.arrange('2026-12-27')).toBe('/api/rounds/2026-12-27/arrange');
     expect(roundRoutes.order('2026-12-27')).toBe('/api/rounds/2026-12-27/order');
     expect(OWN_ACTIONS).toEqual(
       expect.arrayContaining(['delivery.arrange', 'delivery.order', 'delivery.first']),
@@ -60,16 +56,6 @@ describe('a write of one driver’s day', () => {
   const shop = { lat: 0, lng: 0 };
   const mine = [note('a', 2), note('b', 1)];
   const held = (stops: string[], hand?: true) => ({ ...DAY, stops, ...(hand ? { hand } : {}) });
-
-  it('by the press: writes the path, nothing where it stands, and asks before a hand’s order goes', () => {
-    expect(pressedRound(mine, shop, undefined, [])).toEqual({ stops: ['b', 'a'] });
-    expect(pressedRound(mine, shop, held(['b', 'a']), [])).toBeNull();
-    expect(pressedRound(mine, shop, held(['a', 'b'], true), [])).toBe('moved');
-    expect(pressedRound(mine, shop, held(['b', 'a'], true), [DAY.at])).toEqual({
-      stops: ['b', 'a'],
-    });
-    expect(pressedRound([note('c', 1, 'cancelled')], shop, undefined, [])).toBeNull();
-  });
 
   it('by hand: keeps the delivered in front, drops what no longer waits, and calls it a hand’s where it differs', () => {
     const day = [...mine, note('d', 3, 'delivered'), note('c', 1, 'cancelled')];

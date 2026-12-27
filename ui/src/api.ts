@@ -138,7 +138,6 @@ import {
   stockFiguresSchema,
   type StockReply,
   stockReplySchema,
-  type ArrangeRoundRequest,
   type OrderRoundRequest,
   roundRoutes,
   type RoundsCopy,
@@ -1910,12 +1909,7 @@ export function createApi({
       return await deliveryWrite(deliveryRoutes.driverNote(id), request);
     },
 
-    /** A day arranged by the press; a 409 is an order made by hand that `over` does not name. */
-    async arrangeRound(day: string, request: ArrangeRoundRequest): Promise<RoundResult> {
-      return await roundWrite(roundRoutes.arrange(day), request);
-    },
-
-    /** One driver's day put in an order by hand; a 409 is another's order written since `seen`. */
+    /** One driver's day put in an order; a 409 is another's order written since `seen`. */
     async orderRound(day: string, request: OrderRoundRequest): Promise<RoundResult> {
       return await roundWrite(roundRoutes.order(day), request);
     },

@@ -20,12 +20,12 @@ const stopsSchema = z
   .max(STOPS_MAX)
   .refine((ids) => new Set(ids).size === ids.length, 'each note once');
 
-/** One driver's order of one delivery day, written by the press or by hand. A note's number is its place in `stops`,
+/** One driver's order of one delivery day, as the automatic order works it out or as changed by hand. A note's number is its place in `stops`,
  * which may still name notes since delivered, cancelled or moved: a reader keeps the waiting ones of that driver and day. */
 export const roundDaySchema = z.strictObject({
   day: daySchema,
   stops: stopsSchema,
-  /** Changed by hand from the order the press works out; none is the press's. */
+  /** Changed by hand from the automatic order; none is the automatic one. */
   hand: z.literal(true).optional(),
   /** Who wrote it, as their name was then; no id for the root, which holds no person. */
   by: z.strictObject({ id: idSchema.nullable(), name: nameSchema }),
@@ -52,16 +52,7 @@ export type StoredRounds = z.infer<typeof storedRoundsSchema>;
 export const roundsCopySchema = copyReplyOf(storedRoundsSchema);
 export type RoundsCopy = z.infer<typeof roundsCopySchema>;
 
-/** Arranging a day by the press: one driver's notes, or every driver's. The server reads the notes and the shop's
- * place and works the order out. `over` is the `at` of each order made by hand that the person agreed to lose: one
- * not named there is a 409. */
-export const arrangeRoundRequestSchema = z.strictObject({
-  driver: idSchema.optional(),
-  over: z.array(z.number()).max(STOPS_MAX),
-});
-export type ArrangeRoundRequest = z.infer<typeof arrangeRoundRequestSchema>;
-
-/** A driver's day put in an order by hand: the waiting notes in the order wanted, and `seen`, the `at` of the order the
+/** A driver's day put in an order: the waiting notes in the order wanted, and `seen`, the `at` of the order the
  * person was shown (null where nobody had arranged): another `at` now is a 409, unless that same order stands. */
 export const orderRoundRequestSchema = z.strictObject({
   driver: idSchema,
@@ -82,26 +73,12 @@ const sameStops = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, at) => id === b[at]);
 
 /** What a write of one driver's day does to the order held: nothing where it stands already, `moved` where it is not
- * the one the person was shown or agreed to lose, else the stops to write. */
+ * the one the person was shown, else the stops to write. */
 export type RoundWrite = null | 'moved' | Pick<RoundDay, 'stops' | 'hand'>;
 
-/** The press on one driver's day, `mine` being every note of that driver and day. A day with no waiting note that has a
- * point is left as it stands. */
-export function pressedRound(
-  mine: readonly DeliveryRequest[],
-  shop: Point,
-  held: RoundDay | undefined,
-  over: readonly number[],
-): RoundWrite {
-  const stops = arranged(mine, shop, held?.stops);
-  if (!mine.some((note) => note.state === 'waiting' && stops.includes(note.id))) return null;
-  if (held?.hand && !over.includes(held.at)) return 'moved';
-  return held && !held.hand && sameStops(held.stops, stops) ? null : { stops };
-}
-
-/** One driver's day put in the order `asked` by hand, `mine` being every note of that driver and day: an id that no
- * longer waits is dropped, the delivered of the order held stay in front, and it is a hand's only where the press would
- * say otherwise. */
+/** One driver's day put in the order `asked`, `mine` being every note of that driver and day: an id that no
+ * longer waits is dropped, the delivered of the order held stay in front, and it is a hand's only where the automatic
+ * order (`arranged`) would say otherwise. */
 export function handedRound(
   mine: readonly DeliveryRequest[],
   shop: Point,

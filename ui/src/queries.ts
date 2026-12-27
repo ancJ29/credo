@@ -92,7 +92,6 @@ const STALE_AFTER = {
   markDelivered: MOVES_GOODS,
   moveDelivery: DAYS,
   setDriverNote: DAYS,
-  arrangeRound: [['rounds']],
   orderRound: [['rounds']],
   setPoint: DAYS,
   saveDeliveryFields: DAYS,
@@ -270,9 +269,9 @@ const DROPS_COPY: Partial<Record<keyof Api, CopyName>> = {
   importProducts: 'products',
 };
 
-/** The writes of a day's order, which answer no record and are pressed on the page that draws it: it reads again at
+/** The write of a day's order, which answers no record and is pressed on the page that draws it: it reads again at
  * once, and the call ends when it has. */
-const READ_AT_ONCE: ReadonlySet<string> = new Set<keyof Api>(['arrangeRound', 'orderRound']);
+const READ_AT_ONCE: ReadonlySet<string> = new Set<keyof Api>(['orderRound']);
 
 /** The api, each write followed by marking the reads it changes stale, failed or not, so a screen that holds them
  * reads again at its next visit. Marked only: a page open now reads again when it says so. */

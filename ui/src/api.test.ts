@@ -2922,24 +2922,20 @@ describe('the API client', () => {
       expect(calls[0]?.init.body).toBe(JSON.stringify(pin));
     });
 
-    it('writes a day’s order, arranged by the press or by hand, a 409 being a conflict', async () => {
+    it('writes a day’s order, a 409 being a conflict', async () => {
       const { calls, api } = fake(
         json({}),
         json({ error: 'moved' }, 409),
         json({ error: 'forbidden' }, 403),
       );
-      const press = { over: [] };
       const hand = { driver: request.driver.id, stops: [request.id], seen: null };
 
-      expect(await api.arrangeRound(request.day, press)).toEqual({ kind: 'done' });
+      expect(await api.orderRound(request.day, hand)).toEqual({ kind: 'done' });
       expect(await api.orderRound(request.day, hand)).toEqual({ kind: 'conflict' });
-      await expect(api.arrangeRound(request.day, press)).rejects.toMatchObject({ status: 403 });
-      expect(calls.map(({ path }) => path).slice(0, 2)).toEqual([
-        `/api/rounds/${request.day}/arrange`,
-        `/api/rounds/${request.day}/order`,
-      ]);
+      await expect(api.orderRound(request.day, hand)).rejects.toMatchObject({ status: 403 });
+      expect(calls[0]).toMatchObject({ path: `/api/rounds/${request.day}/order` });
       expect(calls[0].init.method).toBe('POST');
-      expect(calls[1]?.init.body).toBe(JSON.stringify(hand));
+      expect(calls[0]?.init.body).toBe(JSON.stringify(hand));
     });
 
     it('changes a waiting request’s memo for its driver over the version read, a 409 being a conflict', async () => {
