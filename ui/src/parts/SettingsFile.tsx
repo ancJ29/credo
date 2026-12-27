@@ -79,6 +79,7 @@ const RULES = {
   markLetters: { word: 'settings.file.markLetters' },
   shopPlace: { word: 'settings.file.place' },
   speakToType: { word: 'settings.file.switch' },
+  changeDriver: { word: 'settings.file.switch' },
   owedLate: { word: 'settings.file.switch' },
   repackOnCorrect: { word: 'settings.file.switch' },
   usualPlaces: { word: 'settings.file.switch' },
@@ -152,7 +153,7 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
 const isReasons = (item: string): item is 'failReasons' | 'cancelReasons' =>
   item === 'failReasons' || item === 'cancelReasons';
 
-/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, ready numbers and rules, the delivery notes' reasons, the shop's place and speaking in place of typing, else Branding. */
+/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, ready numbers and rules, the delivery notes' reasons, the shop's place, the change of driver and speaking in place of typing, else Branding. */
 const settingsGroupWord = (
   setting: string,
 ):
@@ -162,7 +163,10 @@ const settingsGroupWord = (
   | 'settings.group.branding.name' =>
   setting === 'languages' || setting === 'defaultLanguage'
     ? 'settings.group.languages.name'
-    : setting === 'failReasons' || setting === 'shopPlace' || setting === 'speakToType'
+    : setting === 'failReasons' ||
+        setting === 'shopPlace' ||
+        setting === 'speakToType' ||
+        setting === 'changeDriver'
       ? 'settings.group.deliveries.name'
       : setting === 'cancelReasons' ||
           setting === 'quantityPicks' ||

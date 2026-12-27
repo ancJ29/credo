@@ -1,0 +1,29 @@
+info:
+  name: Change a delivery's driver
+  type: http
+  seq: 21
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/deliveries/:id/driver"
+  headers:
+    - name: Content-Type
+      value: application/json
+  params:
+    - name: id
+      value: "{{deliveryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      { "version": "{{version}}", "driverId": "{{driverId}}" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A waiting delivery given to another driver, where the company turned the change on. It keeps its number, day and step.

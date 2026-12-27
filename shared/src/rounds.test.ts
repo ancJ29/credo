@@ -6,6 +6,7 @@ import { KINDS } from './kinds';
 import { type DeliveryRequest, deliveryRequestSchema } from './orders';
 import { PERMISSIONS, type PermissionLayer } from './permissions';
 import {
+  changeDayDriverRequestSchema,
   handedRound,
   mayArrange,
   orderRoundRequestSchema,
@@ -14,6 +15,7 @@ import {
   storedRoundsSchema,
   withRoundDay,
 } from './rounds';
+import { stopsOf } from './round';
 import { baseSetup } from './staff';
 import { LIST_COPIES, roundRoutes } from './wire';
 
@@ -100,6 +102,49 @@ describe('who may sort', () => {
     const rest = holding(...PERMISSIONS.filter((right) => right !== 'deliveries.canArrange'));
     expect(mayArrange(rest)).toBe(false);
     expect(baseSetup().base!['deliveries.canArrange']).toBe(false);
+  });
+});
+
+describe('a driver’s day given to another', () => {
+  const other = ID.slice(0, -1) + 'B';
+  const asked = { driver: ID, to: other, notes: [NOTE] };
+
+  it('names each note once, at least one, and another driver than the one of now', () => {
+    expect(changeDayDriverRequestSchema.parse(asked)).toEqual(asked);
+    for (const notes of [[], [NOTE, NOTE], ['no']]) {
+      expect(changeDayDriverRequestSchema.safeParse({ ...asked, notes }).success).toBe(false);
+    }
+    expect(changeDayDriverRequestSchema.safeParse({ ...asked, to: ID }).success).toBe(false);
+  });
+
+  it('has its own route under the day', () => {
+    expect(roundRoutes.driver('2026-12-27')).toBe('/api/rounds/2026-12-27/driver');
+  });
+
+  it('keeps the old driver’s numbers with a gap, puts the note after the new driver’s, and gives the number back', () => {
+    const note = (n: number, driver: string): DeliveryRequest => ({
+      ...DEMO_DELIVERIES[0],
+      id: `n${n}`,
+      state: 'waiting',
+      driver: { ...DEMO_DELIVERIES[0].driver, id: driver },
+    });
+    const notes = [note(1, 'a'), note(2, 'a'), note(3, 'a'), note(4, 'b')];
+    const moved = notes.map((one) =>
+      one.id === 'n2' ? { ...one, driver: { ...one.driver, id: 'b' } } : one,
+    );
+    const day = DEMO_DELIVERIES[0].day;
+    const by = { id: null, name: 'An' };
+    const rounds = [
+      { id: 'a', days: [{ day, stops: ['n1', 'n2', 'n3'], by, at: 1 }] },
+      { id: 'b', days: [{ day, stops: ['n4'], by, at: 1 }] },
+    ];
+    const changed = stopsOf(moved, rounds, day);
+    expect(changed.get('n1')).toEqual({ at: 1, stop: 1 });
+    expect(changed.get('n3')).toEqual({ at: 3, stop: 3 });
+    expect(changed.get('n4')).toEqual({ at: 1, stop: 1 });
+    // after the new driver's numbered stops, with no number
+    expect(changed.get('n2')).toEqual({ at: 2 });
+    expect(stopsOf(notes, rounds, day).get('n2')).toEqual({ at: 2, stop: 2 });
   });
 });
 

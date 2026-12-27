@@ -1,4 +1,4 @@
-import { ALL_SHOWN, baseSetup, PERMISSIONS, startingConfig } from '@credo/shared';
+import { ALL_SHOWN, baseSetup, PERMISSIONS, SETTING_GROUP, startingConfig } from '@credo/shared';
 import { DEMO_KINDS } from '@credo/shared/demo-kinds';
 import { describe, expect, it } from 'vitest';
 import { app, emptySetup, run, unit } from './seed-support';
@@ -213,6 +213,7 @@ describe('seed: the settings area', () => {
   });
 
   it.each([
+    ['changeDriver', 'changing a note’s driver'],
     ['owedLate', 'late orders with no driver'],
     ['repackOnCorrect', 'the first step again after a change of products'],
     ['usualPlaces', 'usual delivery addresses'],
@@ -235,7 +236,7 @@ describe('seed: the settings area', () => {
 
         const closed = app({
           config: startingConfig('Acme'),
-          shown: { ...ALL_SHOWN, orders: false },
+          shown: { ...ALL_SHOWN, [SETTING_GROUP[field]!]: false },
         });
         expect((await run(closed, {}, argv)).out).toContain(
           `settings: ${words} left off: the root may not set it (tick the section in the console, then run again)`,

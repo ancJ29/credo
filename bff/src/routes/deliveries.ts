@@ -1,6 +1,7 @@
 import {
   can,
   cancelRequestSchema,
+  changeDriverRequestSchema,
   DAY_CLOSED,
   dayCopy,
   type DeliveryRequest,
@@ -32,6 +33,7 @@ import { type Asked, mustBegin, mustPress, ownDriver } from '../records/asked';
 import { closedDayOf } from '../records/closed-days';
 import { cancelledRequest, deliveriesOf } from '../records/deliveries';
 import { keepPhotos } from '../records/delivery-photos';
+import { mustChangeDriver, newDriver } from '../records/drivers';
 import { findFiled, listOf } from '../records/filed';
 import { CUSTOMER_LIST } from '../records/lists';
 import { readFlow, readFlowAndPresses } from '../records/flow';
@@ -193,6 +195,36 @@ export function registerDeliveryRoutes(
             ? was
             : { ...was, day: body.day, corrected: { at: now(), by: whoOf(request).name } },
         );
+      });
+      return { ...saved, order: null };
+    },
+  );
+
+  /** A waiting delivery given to another driver, set off or not: one write of the driver alone over the version
+   * read, so its day, its step and everything else stay (the order reads the delivery's driver while it waits).
+   * The driver it has already is answered as it stands, whatever the version; one that no longer waits is a 409
+   * as it is now. As for a day's change, a closed day of the new driver is refused, and one closed after this
+   * look takes the delivery all the same. */
+  app.post(
+    deliveryRoutes.driver(':id'),
+    guarded(step('orders.canEdit', 'orders.canView'), { audit: 'delivery.driver', target: ':id' }),
+    async (request) => {
+      const entry = entryOf(request);
+      const body = parse(changeDriverRequestSchema, request.body);
+      const id = filedIdOf(request, 'deliveries');
+      const { storage } = request;
+      await mustChangeDriver(request);
+      const held = await findFiled(storage, 'deliveries', id);
+      if (held.record.state !== 'waiting') throw conflict(held);
+      const driver =
+        held.record.driver.id === body.driverId
+          ? held.record.driver
+          : await newDriver(storage, body.driverId, held.record.day);
+      const saved = await settle(request, entry, (list) => {
+        const found = mustFind(list, id);
+        // one settled meanwhile holds another version, which `saveOver` meets with a 409
+        if (found.record.driver.id === driver.id) return { answer: found };
+        return saveOver(list, id, body.version, (was) => ({ ...was, driver }));
       });
       return { ...saved, order: null };
     },

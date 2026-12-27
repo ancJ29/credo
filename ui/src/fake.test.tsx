@@ -967,6 +967,8 @@ describe('the fake Api', () => {
         'seenDelivery',
         'returnOrder',
         'moveDelivery',
+        'changeDriver',
+        'changeDayDriver',
         'setDriverNote',
         'orderRound',
         'roundsCopy',

@@ -3,6 +3,8 @@ import {
   deliveryRoutes,
   type Line,
   orderRoutes,
+  roundRoutes,
+  startingConfig,
   type Presses,
   type PressList,
   savedOrderSchema,
@@ -99,7 +101,40 @@ const post =
   (call) =>
     call.send('POST', url, body);
 
+/** The company turns the change of a note's driver on. */
+const changing = ({ w }: Tenant) =>
+  putPart(w.t.client, w.t.id, 'config', { ...startingConfig('Acme'), changeDriver: true });
+
 const ROWS: Row[] = [
+  {
+    route: 'POST /api/deliveries/:id/driver',
+    what: 'a note’s change of driver',
+    flow: DEFAULT_LINE,
+    steps: ['request/waiting'],
+    ready: async (t) => {
+      await changing(t);
+      const note = await noteOf(t);
+      return post(deliveryRoutes.driver(note.record.id), {
+        version: note.v,
+        driverId: t.w.driverTwo.employee.id,
+      });
+    },
+  },
+  {
+    route: 'POST /api/rounds/:day/driver',
+    what: 'a day’s change of driver',
+    flow: DEFAULT_LINE,
+    steps: ['request/waiting'],
+    ready: async (t) => {
+      await changing(t);
+      const note = await noteOf(t);
+      return post(roundRoutes.driver(note.record.day), {
+        driver: note.record.driver.id,
+        to: t.w.driverTwo.employee.id,
+        notes: [note.record.id],
+      });
+    },
+  },
   {
     route: 'POST /api/orders/:id/confirm',
     what: 'a confirm',

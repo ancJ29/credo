@@ -72,6 +72,9 @@ export const settingsAfterFile = (file: TenantConfig, held: TenantConfig): Tenan
     ...(file.speakToType === undefined && held.speakToType !== undefined
       ? { speakToType: held.speakToType }
       : {}),
+    ...(file.changeDriver === undefined && held.changeDriver !== undefined
+      ? { changeDriver: held.changeDriver }
+      : {}),
     ...(file.owedLate === undefined && held.owedLate !== undefined
       ? { owedLate: held.owedLate }
       : {}),

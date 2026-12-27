@@ -479,6 +479,17 @@ describe('an order as everyone is shown it', () => {
     expect(asShown(sent, undefined)).toEqual({ ...sent, request: null });
   });
 
+  it('An order’s link shows the driver of its request, which a change of driver puts in place', () => {
+    const driver = { ...sent.request!.driver, id: 'x', name: 'Another' };
+    const link = { ...sent.request!, driver };
+    expect(asShown(sent, { ...live('waiting'), driver })).toEqual({ ...sent, request: link });
+    expect(asShown(sent, { ...live('delivered'), driver })).toEqual({
+      ...sent,
+      state: 'fulfilled',
+      request: link,
+    });
+  });
+
   it('An order’s link shows the day of its request, which a move changes in place, while it waits or is delivered', () => {
     const moved = (state: DeliveryRequest['state']): DeliveryRequest => ({
       ...live(state),
