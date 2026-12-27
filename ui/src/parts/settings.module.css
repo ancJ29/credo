@@ -231,8 +231,10 @@
   font-weight: var(--credo-weight-label);
 }
 
-/* A changed row's words stop before the mark, which stands beside the switch: the mark, its place from the end and a gap. */
-.changed[data-room='true'] label {
+/* A changed row's words stop before the mark, which stands beside the switch: the mark, its place from the end and a gap.
+   The padding goes on the words' box alone: Mantine draws a switch's whole row as a `label` too, and padded, the switch
+   slid in from the row's end under the mark. */
+.changed[data-room='true'] :global(.mantine-Switch-labelWrapper) {
   padding-inline-end: 5.5rem;
 }
 
