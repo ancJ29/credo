@@ -39,6 +39,26 @@
   width: var(--credo-press);
 }
 
+.number {
+  /* The box is the row's handle: a thumb elsewhere scrolls the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* While a row is in hand, the others make room for it. */
+.held {
+  position: relative;
+  transition: transform 120ms;
+}
+
+.dragged {
+  z-index: 1;
+  background: var(--credo-surface);
+  box-shadow: var(--mantine-shadow-md);
+  transition: none;
+}
+
 .who {
   display: flex;
   flex: 1 1 0;

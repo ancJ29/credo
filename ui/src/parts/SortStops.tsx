@@ -1,6 +1,6 @@
 import { type DeliveryRequest, pointOf } from '@credo/shared';
 import { Stack, VisuallyHidden } from '@mantine/core';
-import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconGripVertical } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ButtonPopover } from '../components/atoms/ButtonPopover';
@@ -9,8 +9,17 @@ import { NoteMark } from '../components/atoms/NoteMark';
 import { PickerChoices, PickerSheet } from '../components/organisms/PickerSheet';
 import { isUrgent } from '../deliveryMarks';
 import { useIconSizes } from '../iconSizes';
-import { canStep, type DayView, placedAt, placedIds, standing, stepped } from '../roundDraft';
+import {
+  canStep,
+  type DayView,
+  movedBefore,
+  placedAt,
+  placedIds,
+  standing,
+  stepped,
+} from '../roundDraft';
 import { usePhone } from '../usePhone';
+import { useRowDrag } from '../useRowDrag';
 import { addressOf } from './OrderParts';
 import classes from './SortStops.module.css';
 
@@ -18,7 +27,7 @@ type Control = 'number' | 'up' | 'down';
 
 /**
  * One driver's stops as the sort page puts them in order: each waiting stop with its number, a press on it choosing its
- * place, and an arrow each way. `onOrder` is told the numbered stops in their new order. While `busy` nothing moves.
+ * place, a drag of its number moving it (`useRowDrag`), and an arrow each way. `onOrder` is told the numbered stops in their new order. While `busy` nothing moves.
  */
 export function SortStops({
   view,
@@ -80,6 +89,14 @@ export function SortStops({
     if (value !== chosen(id)) move(id, placedAt(view, id, Number(value)), 'number');
   };
 
+  const drag = useRowDrag({
+    list,
+    rows,
+    idOf: ({ note }) => note.id,
+    disabled: busy,
+    onDrop: (id, followers) => move(id, movedBefore(view, id, followers), 'number'),
+  });
+
   const shown = moved && moved.order === placed.join() ? moved : undefined;
   const said = shown && rows.find(({ note }) => note.id === shown.id);
   const picked = picking && rows.find(({ note }) => note.id === picking.id);
@@ -87,7 +104,7 @@ export function SortStops({
   return (
     <>
       <Stack gap="sm" ref={list}>
-        {rows.map(({ note, n }) => {
+        {drag.rows.map(({ note, n }) => {
           const name = called(note);
           const words =
             n === undefined ? t('stops.placeOfNone', { name }) : t('stops.placeOf', { name, n });
@@ -103,7 +120,9 @@ export function SortStops({
               aria-expanded={expanded}
               onClick={phone ? () => setPicking({ id: note.id, open: true }) : undefined}
               disabled={busy}
+              {...drag.handle(note.id)}
             >
+              <IconGripVertical size={icons.inline} aria-hidden />
               {n ?? '–'}
             </button>
           );
@@ -128,7 +147,19 @@ export function SortStops({
             <div
               key={note.id}
               data-row={note.id}
-              className={shown?.id === note.id ? `${classes.row} ${classes.moved}` : classes.row}
+              className={[
+                classes.row,
+                shown?.id === note.id && classes.moved,
+                drag.dragged !== undefined && classes.held,
+                drag.dragged === note.id && classes.dragged,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={
+                drag.dragged === undefined
+                  ? undefined
+                  : { transform: `translateY(${drag.shiftOf(note.id)}px)` }
+              }
             >
               {phone ? (
                 number(picking?.open === true && picking.id === note.id)
