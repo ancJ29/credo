@@ -70,19 +70,11 @@ export const orderRoundRequestSchema = z.strictObject({
 });
 export type OrderRoundRequest = z.infer<typeof orderRoundRequestSchema>;
 
-/**
- * Whether a person may arrange: the orders of `driver`, or of every driver where none is named. It takes
- * `deliveries.canArrange`; with `deliveries.canView` any driver's, else only their own (`self`, their id), as a driver.
- * The one judge, for the screens, the fake and the server.
- */
-export function mayArrange(
-  user: { root: boolean; permissions: PermissionLayer },
-  self: string | null | undefined,
-  driver?: string,
-): boolean {
-  if (!can(user, 'deliveries.canArrange')) return false;
-  if (can(user, 'deliveries.canView')) return true;
-  return driver !== undefined && driver === self && can(user, 'deliveries.canDeliver');
+/** Whether a person may sort deliveries, any driver's day: `deliveries.canArrange` and, since a day is every note of a
+ * driver, `deliveries.canView`. A driver never sorts by being the driver. The one judge, for the screens, the fake and
+ * the server. */
+export function mayArrange(user: { root: boolean; permissions: PermissionLayer }): boolean {
+  return can(user, 'deliveries.canArrange') && can(user, 'deliveries.canView');
 }
 
 /** The same notes in the same places. */

@@ -93,28 +93,26 @@ describe('a write of one driver’s day', () => {
   });
 });
 
-describe('who may arrange', () => {
+describe('who may sort', () => {
   const holding = (...rights: (keyof PermissionLayer)[]) => ({
     root: false,
     permissions: Object.fromEntries(rights.map((right) => [right, true])),
   });
-  const office = holding('deliveries.canArrange', 'deliveries.canView');
-  const driver = holding('deliveries.canArrange', 'deliveries.canDeliver');
 
-  it('lets whoever sees the office’s day arrange any driver’s, or all', () => {
-    expect([mayArrange(office, 'me'), mayArrange(office, 'me', 'tai')]).toEqual([true, true]);
-    expect(mayArrange({ root: true, permissions: {} }, null)).toBe(true);
+  it('takes the right and seeing every note, both', () => {
+    expect(mayArrange(holding('deliveries.canArrange', 'deliveries.canView'))).toBe(true);
+    expect(mayArrange(holding('deliveries.canArrange'))).toBe(false);
+    expect(mayArrange(holding('deliveries.canView'))).toBe(false);
   });
 
-  it('lets a driver arrange their own alone', () => {
-    expect(mayArrange(driver, 'tai', 'tai')).toBe(true);
-    expect([mayArrange(driver, 'tai', 'tu'), mayArrange(driver, 'tai')]).toEqual([false, false]);
-    expect(mayArrange(holding('deliveries.canArrange'), 'tai', 'tai')).toBe(false);
+  it('lets no driver sort by being one, their own day included', () => {
+    expect(mayArrange(holding('deliveries.canArrange', 'deliveries.canDeliver'))).toBe(false);
   });
 
-  it('lets nobody without the right, which a new company gives to no one', () => {
+  it('lets the root, and nobody without the right, which a new company gives to no one', () => {
+    expect(mayArrange({ root: true, permissions: {} })).toBe(true);
     const rest = holding(...PERMISSIONS.filter((right) => right !== 'deliveries.canArrange'));
-    expect([mayArrange(rest, 'tai'), mayArrange(rest, 'tai', 'tai')]).toEqual([false, false]);
+    expect(mayArrange(rest)).toBe(false);
     expect(baseSetup().base!['deliveries.canArrange']).toBe(false);
   });
 });

@@ -28,6 +28,7 @@ import { drawnLogos } from './logoSet';
 import { localToday } from './day';
 import type { DeviceStore } from './device';
 import { DeliveriesPage } from './pages/client/DeliveriesPage';
+import { DeliverySortPage } from './pages/client/DeliverySortPage';
 import { DriverDayPage, ReconcileOffLine } from './pages/client/DriverDayPage';
 import { DeliveryPage } from './pages/client/DeliveryPage';
 import { MyDeliveriesPage } from './pages/client/MyDeliveriesPage';
@@ -524,6 +525,7 @@ function ClientAppBody({
           <DeliveriesPage {...props} />
         </>
       ),
+      'delivery-sort': <DeliverySortPage {...props} />,
       'driver-day': <DriverDayPage {...props} />,
       delivery: <DeliveryPage {...props} />,
       'delivery-before': <DeliveryPage {...props} />,

@@ -40,7 +40,7 @@ export const NEEDS = {
   'orders.canView': null,
   'deliveries.canView': null,
   'deliveries.canDeliver': null,
-  'deliveries.canArrange': null,
+  'deliveries.canArrange': 'deliveries.canView',
   'prices.canView': null,
   'payments.canEdit': 'orders.canView',
   'staff.canCreate': 'staff.canView',

@@ -2017,17 +2017,16 @@ export function createFakeApi({
         .records()
         .filter((one) => one.day === day),
     );
-  /** A day's stored orders written for `drivers`, as the BFF writes them: refused to who may not arrange `driver`'s
-   * (every driver's where none is named), for a day before yesterday and with no shop's place. */
+  /** A day's stored orders written for `drivers`, as the BFF writes them: refused to who may not sort,
+   * for a day before yesterday and with no shop's place. */
   const writeRounds = (
     action: 'delivery.arrange' | 'delivery.order',
     day: string,
-    driver: string | undefined,
     drivers: readonly string[],
     of: (mine: DeliveryRequest[], shop: Point, held: RoundDay | undefined) => RoundWrite,
   ): RoundResult => {
     const who = signedInUser(device.authId()!);
-    if (!mayArrange(who, who.person, driver)) throw new ApiError(403);
+    if (!mayArrange(who)) throw new ApiError(403);
     const from = addDays(DEMO_TODAY, -1);
     const shop = config.shopPlace;
     if (day < from || !shop) throw new ApiError(400);
@@ -3715,7 +3714,7 @@ export function createFakeApi({
           if (!asked.success) throw new ApiError(400);
           const { driver, over } = asked.data;
           const drivers = driver ? [driver] : [...new Set(dueOn(day).map((one) => one.driver.id))];
-          return writeRounds('delivery.arrange', day, driver, drivers, (mine, shop, held) =>
+          return writeRounds('delivery.arrange', day, drivers, (mine, shop, held) =>
             pressedRound(mine, shop, held, over),
           );
         },
@@ -3728,7 +3727,7 @@ export function createFakeApi({
           const asked = orderRoundRequestSchema.safeParse(request);
           if (!asked.success) throw new ApiError(400);
           const { driver, stops, seen } = asked.data;
-          return writeRounds('delivery.order', day, driver, [driver], (mine, shop, held) =>
+          return writeRounds('delivery.order', day, [driver], (mine, shop, held) =>
             handedRound(mine, shop, held, stops, seen),
           );
         },

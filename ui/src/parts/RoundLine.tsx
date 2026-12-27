@@ -1,4 +1,4 @@
-import { type DeliveryRequest, type Language } from '@credo/shared';
+import { type DeliveryRequest, type Language, mayArrange } from '@credo/shared';
 import { Text, UnstyledButton } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -8,7 +8,6 @@ import { timeOn } from '../day';
 import { isLate } from '../deliveryMarks';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import type { PageProps } from '../page';
-import { mayArrangeHere } from '../sees';
 import type { Stops } from '../stops';
 import { useArrange } from './ArrangePress';
 import classes from './RoundLine.module.css';
@@ -67,7 +66,7 @@ export function RoundLine({
   const today = page.today();
   const waiting = notes.filter((note) => note.state === 'waiting' && !isLate(note, today));
   if (waiting.length === 0) return null;
-  const may = mayArrangeHere(page.user, driver.id);
+  const may = mayArrange(page.user);
   const order = stops.orderOf(driver.id, day);
   // Said only of orders that were read: until then, and where the read failed, the day is neither.
   const fact =

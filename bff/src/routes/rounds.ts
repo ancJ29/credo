@@ -42,9 +42,9 @@ export function registerRoundRoutes(
 
   /** What both writes look at before they write: the person may, the day is not past, the company has its shop's
    * place, who presses, and the day's notes. */
-  async function look(request: FastifyRequest, driver?: string) {
+  async function look(request: FastifyRequest) {
     const who = whoOf(request);
-    if (!mayArrange(who, who.employeeId, driver)) throw forbidden();
+    if (!mayArrange(who)) throw forbidden();
     const day = dayOf(request);
     if (day < yesterday()) throw badRequest('a day before yesterday');
     const { storage } = request;
@@ -99,7 +99,7 @@ export function registerRoundRoutes(
     guarded(right('deliveries.canArrange'), { audit: 'delivery.arrange', target: ':day' }),
     async (request) => {
       const body = parse(arrangeRoundRequestSchema, request.body);
-      const found = await look(request, body.driver);
+      const found = await look(request);
       const drivers = body.driver
         ? [body.driver]
         : [...new Set(found.notes.map((one) => one.driver.id))];
@@ -114,7 +114,7 @@ export function registerRoundRoutes(
     guarded(right('deliveries.canArrange'), { audit: 'delivery.order', target: ':day' }),
     async (request) => {
       const body = parse(orderRoundRequestSchema, request.body);
-      const found = await look(request, body.driver);
+      const found = await look(request);
       return await write(request, found, [body.driver], (mine, held) =>
         handedRound(mine, found.shop, held, body.stops, body.seen),
       );

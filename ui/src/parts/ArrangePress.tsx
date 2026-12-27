@@ -1,4 +1,4 @@
-import { type DeliveryRequest, pointOf } from '@credo/shared';
+import { type DeliveryRequest, mayArrange, pointOf } from '@credo/shared';
 import { Stack, Text } from '@mantine/core';
 import { IconArrowsSort } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
@@ -9,7 +9,6 @@ import { Dialog } from '../components/organisms/Dialog';
 import { isLate } from '../deliveryMarks';
 import { ICON_SIZES, TYPE } from '../design-system/tokens';
 import type { PageProps } from '../page';
-import { mayArrangeHere } from '../sees';
 import type { Stops } from '../stops';
 import { useSave } from '../useSave';
 import { usePhone } from '../usePhone';
@@ -72,7 +71,7 @@ export function useArrange(
     on &&
     stops !== null &&
     stops.status !== 'loading' &&
-    mayArrangeHere(page.user, driver) &&
+    mayArrange(page.user) &&
     waiting.some((one) => one.notes.length > 0);
 
   const arrange = (over: number[]) => {

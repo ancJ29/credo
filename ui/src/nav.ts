@@ -147,6 +147,16 @@ const TABLE = [
     guard: { kind: 'areaAndPermission', area: 'orders', permission: 'orders.canCreate' },
   },
   { id: 'order', path: '/orders/:id', guard: area('orders'), record: true },
+  // The sort mode: the office puts one driver's day in order, the driver and the day in the address. Before `delivery`, which would read "sort" as an id.
+  {
+    id: 'delivery-sort',
+    path: '/deliveries/sort',
+    guard: {
+      kind: 'areaAndPermission',
+      area: 'deliveries',
+      permission: 'deliveries.canArrange',
+    },
+  },
   {
     id: 'driver-day',
     path: '/deliveries/:day/drivers/:driverId',
