@@ -575,9 +575,13 @@ export const orderSchema = z
     copiedFrom: z
       .strictObject({ id: filedIdSchema('orders'), number: documentNumberSchema })
       .optional(),
-    /** The delivery of a confirmed order that was cancelled, and why: cleared when the order is given again. */
+    /** The delivery of a confirmed order that was cancelled, why, and the day it was for (none for one lost before the day was kept): cleared when the order is given again. */
     dropped: z
-      .strictObject({ number: documentNumberSchema, reason: cancelReasonSchema.optional() })
+      .strictObject({
+        number: documentNumberSchema,
+        reason: cancelReasonSchema.optional(),
+        day: daySchema.optional(),
+      })
       .optional(),
     /** That the order was corrected while no delivery was live, until its next person has read it. Written by the corrections alone. */
     corrected: correctedSchema.optional(),
@@ -881,6 +885,15 @@ export function asShown(order: Order, live: DeliveryRequest | undefined): Order 
   }
   return { ...order, request: null };
 }
+
+/** The last day said to the customer: its waiting note's; with no note, that of the note it last lost; else the planned
+ * one; none where no day was ever said. */
+export const owedDayOf = ({
+  request,
+  dropped,
+  deliverOn,
+}: Pick<Order, 'request' | 'dropped' | 'deliverOn'>): string | undefined =>
+  request?.day ?? dropped?.day ?? deliverOn;
 
 /** An order as its day's list keeps it. */
 export const orderDocSchema = recordDocOf(storedRecordOf(ORDER_KIND, orderSchema));

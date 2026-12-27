@@ -771,6 +771,13 @@ export const en = {
     hint: 'Up to 6 numbers, separated by commas. Leave empty for none.',
     bad: 'These numbers are not right. Example: 10, 20, 50',
   },
+  orderRules: {
+    title: 'Order rules',
+    owedLate: 'An order past its planned delivery day with no driver is late',
+    repackOnCorrect:
+      'Changing an order’s products takes it back to the first step after confirming',
+    usualPlaces: 'A customer may have a usual delivery address',
+  },
   speakSetting: {
     title: 'Speak instead of typing',
     tick: 'Drivers can say the reason on a phone',
@@ -1783,7 +1790,6 @@ export const en = {
     chipAll: 'All',
     chipsLabel: 'Filter by status',
     dayTomorrow: 'Tomorrow',
-    dayNone: 'No day yet',
     filterOnly: 'Only',
     barAllStatus: 'All statuses',
     barAllPayment: 'All payments',
@@ -1795,7 +1801,7 @@ export const en = {
     barAllWay: 'All ways of delivery',
     filterWay: 'Way of delivery',
     wayCompany: 'Delivered by the company',
-    onlyNoNote: 'No delivery note yet',
+    onlyNoNote: 'No driver yet',
     onlyLate: 'Late delivery',
     filterOrdered: 'Order date',
     toOrder: 'Back to the order',

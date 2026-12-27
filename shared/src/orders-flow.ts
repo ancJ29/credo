@@ -181,6 +181,7 @@ export const REQUEST_FLOW: FlowKind = {
                 request: null,
                 dropped: {
                   number: delivery.number,
+                  day: delivery.day,
                   ...(delivery.cancelReason === undefined ? {} : { reason: delivery.cancelReason }),
                 },
               }

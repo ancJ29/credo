@@ -102,7 +102,7 @@ describe('the flow engine on the default config', () => {
       id: 'O1',
       state: 'confirmed',
       request: null,
-      dropped: { number: 'GH-00001' },
+      dropped: { number: 'GH-00001', day: '2026-12-02' },
       lines: LINES,
     });
     expect(recordOf(next, 'request', 'D1').state).toBe('cancelled');
@@ -126,7 +126,7 @@ describe('the flow engine on the default config', () => {
     );
     expect(recordOf(dropped, 'order', 'O1')).toMatchObject({
       request: null,
-      dropped: { number: 'GH-00001', reason: 'Khách vắng' },
+      dropped: { number: 'GH-00001', reason: 'Khách vắng', day: '2026-12-02' },
     });
     const both = after(
       world,
@@ -264,7 +264,7 @@ describe("the flow engine on a company's own statuses", () => {
       id: 'O1',
       state: 'confirmed',
       request: null,
-      dropped: { number: 'GH-00001' },
+      dropped: { number: 'GH-00001', day: '2026-12-02' },
       lines: LINES,
       goods: 'held',
     });

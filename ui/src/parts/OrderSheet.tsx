@@ -1,5 +1,5 @@
 import type { CustomField, FlowColour, FlowIcon, Language, Order } from '@credo/shared';
-import { isWalkIn, orderDayOf, orderOpen, phoneShown } from '@credo/shared';
+import { isWalkIn, orderDayOf, orderOpen, owedDayOf, phoneShown } from '@credo/shared';
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { StatusBadge } from '../components/atoms/StatusBadge';
@@ -7,6 +7,7 @@ import { Sheet } from '../components/organisms/Sheet';
 import { ICON_SIZES } from '../design-system/tokens';
 import { shownDay } from '../day';
 import { textIn } from '../listSheet';
+import { orderIsLate } from '../orderFilter';
 import { customerCodeNow, type CodesNow } from '../codeNow';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { useMoney } from '../number';
@@ -34,6 +35,7 @@ export function OrderSheet({
   codes,
   prices = true,
   fields = [],
+  owedToday,
   onClose,
   onAct,
 }: {
@@ -53,6 +55,8 @@ export function OrderSheet({
   prices?: boolean;
   /** The company's own fields of orders: those that hold a value are drawn. */
   fields?: readonly CustomField[];
+  /** Today, where the company counts what it owes (`owedLate`): the order then says "Quá hạn" as its row does, and its day is the last one said. */
+  owedToday?: string | undefined;
   onClose: () => void;
   onAct: (act: OrderAct) => void;
 }) {
@@ -61,6 +65,8 @@ export function OrderSheet({
   const money = useMoney();
   const { customer, request } = order;
   const phone = textIn(customer.extra['phone']);
+  // Where the company counts what it owes, the day said is that of a note since lost, and the order says it is late.
+  const lastDay = owedToday === undefined ? order.deliverOn : owedDayOf(order);
   const noteTo = user && request ? deliveryPathFor(user, request.id) : undefined;
   const driverTo = user && request ? staffPathFor(user, request.driver.id) : undefined;
   const linked = noteTo !== undefined || driverTo !== undefined;
@@ -87,11 +93,11 @@ export function OrderSheet({
   ) : (
     [
       noRequestOf(t, order),
-      ...(order.deliverOn !== undefined &&
+      ...(lastDay !== undefined &&
       !hasParts(order) &&
       order.state !== 'fulfilled' &&
       order.state !== 'cancelled'
-        ? [`${t('orders.deliverOn')}: ${shownDay(order.deliverOn, language)}`]
+        ? [`${t('orders.deliverOn')}: ${shownDay(lastDay, language)}`]
         : []),
     ].join(' · ')
   );
@@ -104,6 +110,9 @@ export function OrderSheet({
       tags={
         <>
           <StatusBadge status={order.state} word={word} stepColour={colour} stepIcon={icon} />
+          {owedToday !== undefined && orderIsLate(order, owedToday, true) && (
+            <NoteMark kind="late" />
+          )}
           {order.urgent === true && orderOpen(order) && <NoteMark kind="urgent" />}
           <PaymentTag order={order} />
           {isWalkIn(customer) && <Tag>{t('orders.walkIn')}</Tag>}
