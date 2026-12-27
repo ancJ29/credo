@@ -695,7 +695,7 @@ describe('the kinds of company a seed fills', () => {
         'deliveries.canArrange',
         'prices.canView',
       ]);
-      expect(driver).toEqual({ 'deliveries.canDeliver': true, 'deliveries.canArrange': true });
+      expect(driver).toEqual({ 'deliveries.canDeliver': true });
     });
 
     it('keeps two fields of its own, one of its orders read on their delivery notes, one of the notes, neither required', () => {
