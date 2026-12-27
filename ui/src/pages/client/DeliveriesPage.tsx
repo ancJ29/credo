@@ -57,6 +57,7 @@ import {
   useDeliveryRow,
 } from '../../parts/DayDeliveries';
 import { useNoteFields } from '../../parts/NoteOwn';
+import { useStops } from '../../stops';
 
 /** Where a request's way back goes: the range the list was last drawn for, kept on the device, when the request's day is in
  * it, else the request's own day. */
@@ -116,6 +117,8 @@ export function DeliveriesPage(page: PageProps) {
     enabled: readsCloses,
   });
   const rows = copy.data?.records.map(({ record }) => record) ?? [];
+  // Over every note read, never the narrowed ones: the numbers are the driver's own.
+  const stops = useStops(page, rows, made.whole);
   // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.
   const collects = seesSum && rows.some((row) => row.total !== undefined);
   // A copy held from before the company stopped reconciling is not drawn.
@@ -302,10 +305,11 @@ export function DeliveriesPage(page: PageProps) {
     ) : (
       <Stack gap="md">
         {drivers.map((driver) => {
-          const mine = sortedNotes(
+          const byRank = sortedNotes(
             kept.filter((row) => row.driver.id === driver.id),
             page.today(),
           );
+          const mine = stops ? stops.sort(byRank) : byRank;
           const figures = driverDay(rows, driver.id);
           // The one rule for a driver's sum: some delivered note holds a total (`driverDay`).
           const driverCollects = seesSum && figures.collects;
@@ -317,6 +321,7 @@ export function DeliveriesPage(page: PageProps) {
               driver={driver}
               slot={slotOfDriver(driver.id)}
               notes={mine}
+              stops={stops}
               count={rows.filter((row) => row.driver.id === driver.id).length}
               day={day}
               today={page.today()}

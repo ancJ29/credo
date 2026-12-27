@@ -21,6 +21,14 @@
   min-width: 0;
 }
 
+/* A row's name with what stands before it, on its first line. */
+.led {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--credo-px-8);
+  min-width: 0;
+}
+
 .line {
   color: var(--credo-day-muted);
   font-size: var(--credo-fs-0_875rem);
@@ -37,6 +45,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--credo-px-6);
+}
+
+.round {
+  align-items: center;
 }
 
 .collect {

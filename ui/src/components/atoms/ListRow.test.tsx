@@ -303,4 +303,21 @@ describe('ListRow', () => {
     expect(line.firstElementChild?.id).toMatch(/-line$/);
     expect(line.lastElementChild?.tagName).toBe('B');
   });
+
+  it('draws the lead as a picture unless `leadFirst`, which puts it in the row’s name', () => {
+    const row = () => screen.getByRole('button', { name: /Nguyễn Thị Lan/ });
+    const { unmount } = draw(
+      <Held over={{ lead: <span aria-label="Stop 2">2</span>, acts: [] }} />,
+    );
+
+    const lead = row().firstElementChild!;
+    expect(lead.getAttribute('id')).toBeNull();
+    expect(lead.getAttribute('class')).not.toContain('leadFirst');
+    expect(row().getAttribute('aria-labelledby')!.split(' ')).toHaveLength(1);
+    unmount();
+
+    draw(<Held over={{ lead: <span aria-label="Stop 2">2</span>, leadFirst: true, acts: [] }} />);
+
+    expect(screen.getByRole('button', { name: 'Stop 2 Nguyễn Thị Lan' })).toBeTruthy();
+  });
 });

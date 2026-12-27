@@ -9,6 +9,7 @@ import { useCollectWords, toCollectShown } from '../../number';
 import { readState, writeState } from '../../addressState';
 import { useStateWord, useStatusWords } from '../../flow';
 import { NoteMark } from '../../components/atoms/NoteMark';
+import { StopNumber } from '../../components/atoms/StopNumber';
 import { PageTabs } from '../../components/organisms/PageTabs';
 import { DriverFilterBar } from '../../parts/DriverFilterBar';
 import { DriverGroup } from '../../parts/DriverGroup';
@@ -35,6 +36,7 @@ import { deliveryPath, useDeliveryQuick } from '../../parts/DayDeliveries';
 import { addressOf } from '../../parts/OrderParts';
 import { plainPress } from '../../quick';
 import { seesPrices, useCarried } from '../../sees';
+import { useStops } from '../../stops';
 import { usePhone } from '../../usePhone';
 import classes from './MyDeliveriesPage.module.css';
 import { useNoteFields } from '../../parts/NoteOwn';
@@ -74,6 +76,8 @@ export function MyDeliveriesPage(page: PageProps) {
   const collectWords = useCollectWords();
   const day = page.today();
   const { all, made, ...copies } = useCarried(page);
+  // Over everything carried, never a tab's rows: one number for one note on every tab.
+  const stops = useStops(page, all, made.whole);
   // A phone's press goes to the page at once.
   const codes = useCodesNow(page, ['customers', 'products']);
   const words = useStatusWords(page);
@@ -119,15 +123,10 @@ export function MyDeliveriesPage(page: PageProps) {
   const card = (request: DeliveryRequest, dated: boolean) => {
     const late = isLate(request, day);
     const address = addressOf(request);
-    return (
-      <Link
-        key={request.id}
-        to={deliveryPath(request, true)}
-        className={classes.row}
-        data-late={late}
-        data-testid="driver-card"
-        onClick={phone ? undefined : plainPress(() => quick.open(request.id))}
-      >
+    const slot = stops?.slot(request);
+    const lost = stops?.noPlace(request) === true;
+    const body = (
+      <>
         <span className={classes.top}>
           <span className={classes.customer}>{request.customer.name}</span>
           {toCollectShown(request) !== undefined && (
@@ -141,19 +140,46 @@ export function MyDeliveriesPage(page: PageProps) {
             <>
               {late && <NoteMark kind="late" />}
               {isUrgent(request) && <NoteMark kind="urgent" />}
+              {stops?.first(request) && <NoteMark kind="first" />}
             </>
           )}
           {/* the dot ends the number's piece: where the day takes the next line, it never starts it */}
           <span className={classes.number}>
             {request.number}
-            {dated && ' ·'}
+            {(dated || lost) && ' ·'}
           </span>
-          {dated && <span>{t('myDeliveries.sinceShort', { date: shortDay(request.day) })}</span>}
+          {dated && (
+            <span>
+              {t('myDeliveries.sinceShort', { date: shortDay(request.day) })}
+              {lost && ' ·'}
+            </span>
+          )}
+          {lost && <span>{t('stops.noPlace')}</span>}
         </span>
         {request.state === 'cancelled' && request.cancelReason !== undefined && (
           <span className={classes.why}>
             {t('orders.cancelledWhy', { reason: request.cancelReason })}
           </span>
+        )}
+      </>
+    );
+    return (
+      <Link
+        key={request.id}
+        to={deliveryPath(request, true)}
+        className={classes.row}
+        data-late={late}
+        data-testid="driver-card"
+        data-stop={slot ? '' : undefined}
+        onClick={phone ? undefined : plainPress(() => quick.open(request.id))}
+      >
+        {slot ? (
+          <>
+            <StopNumber n={slot.n} />
+            <span className={classes.body}>{body}</span>
+          </>
+        ) : (
+          body
         )}
       </Link>
     );
@@ -183,14 +209,14 @@ export function MyDeliveriesPage(page: PageProps) {
   const panel = (tab: string) => {
     const rows = isWaitingTab(tab) ? kept(tab, filter) : rowsOf(tab);
     const groups = isWaitingTab(tab)
-      ? WAITING_GROUPS.map((group) => ({
-          key: group,
-          title: groupWords[group],
+      ? WAITING_GROUPS.map((group) => {
           // The urgent first in a group, the rest as the tab holds them (by day, then number): a stable sort.
-          rows: rows
+          const held = rows
             .filter((one) => groupOf(one, day) === group)
-            .sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a))),
-        }))
+            .sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a)));
+          // With a round, its order; the late stay as the line above left them.
+          return { key: group, title: groupWords[group], rows: stops ? stops.sort(held) : held };
+        })
       : [...new Set(rows.map((one) => one.day))].map((one) => ({
           key: one,
           title: namedDay(t, one, day, i18n.language as Language),

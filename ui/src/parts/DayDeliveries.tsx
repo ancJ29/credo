@@ -1,5 +1,5 @@
-import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
-import { Anchor, Group } from '@mantine/core';
+import { type DeliveryRequest, type FlowColour, type FlowIcon, pointOf } from '@credo/shared';
+import { Anchor, Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -9,12 +9,15 @@ import { lineParts } from '../lineParts';
 import { useCollectWords, toCollectShown } from '../number';
 import { plainPress, useQuick } from '../quick';
 import { isLate, isUrgent } from '../deliveryMarks';
+import { TYPE } from '../design-system/tokens';
+import type { Stops } from '../stops';
 import { DeliverySheet } from './DeliverySheet';
 import type { NoteFields } from './NoteOwn';
 import { StatusMarked } from './StatusMarked';
 import { NoteMark } from '../components/atoms/NoteMark';
+import { StopNumber } from '../components/atoms/StopNumber';
 import { StatusBadge } from '../components/atoms/StatusBadge';
-import { addressOf, mapUrlOf } from './OrderParts';
+import { addressOf, mapOf, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
 import classes from './DayDeliveries.module.css';
 import { PersonName } from '../components/atoms/PersonName';
@@ -101,6 +104,7 @@ function Marked({
   icon,
   today,
   pills = false,
+  first = false,
 }: {
   request: DeliveryRequest;
   word: string | undefined;
@@ -109,6 +113,8 @@ function Marked({
   today: string;
   /** The marks are the solid pills of `NoteMark`, after the badge on one line, in place of the tags. */
   pills?: boolean;
+  /** "Giao trước", among the pills. */
+  first?: boolean;
 }) {
   if (pills) {
     return (
@@ -116,6 +122,7 @@ function Marked({
         <StatusBadge status={request.state} word={word} stepColour={colour} stepIcon={icon} />
         {isLate(request, today) && <NoteMark kind="late" />}
         {isUrgent(request) && <NoteMark kind="urgent" />}
+        {first && <NoteMark kind="first" />}
       </Group>
     );
   }
@@ -155,7 +162,10 @@ export function DeliveryTable({
   onQuick,
   pills,
   user,
+  stops,
 }: {
+  /** The driver's round, where these are one driver's notes and the company has one: each number's stop before it. */
+  stops?: Stops | null | undefined;
   /** Who reads: the customer, the driver and the order are links to their pages for whoever may open them; left out, words. */
   user?: PageProps['user'];
   requests: readonly DeliveryRequest[];
@@ -193,11 +203,14 @@ export function DeliveryTable({
     address: (
       <>
         {addressOf(request)}
-        {addressOf(request) !== '' && mapUrlOf(request) !== '' && (
-          <div onClick={(event) => event.stopPropagation()}>
-            <MapLink url={mapUrlOf(request)} />
-          </div>
-        )}
+        {stops?.noPlace(request) && <Text {...TYPE.caption}>{t('stops.noPlace')}</Text>}
+        {/* a link where the note holds one or a pinned point, never a search made up from the words */}
+        {addressOf(request) !== '' &&
+          (mapUrlOf(request) !== '' || pointOf(request.customer.extra) !== undefined) && (
+            <div onClick={(event) => event.stopPropagation()}>
+              <MapLink url={mapOf(request.customer.extra)} />
+            </div>
+          )}
       </>
     ),
     order: (
@@ -216,6 +229,7 @@ export function DeliveryTable({
         icon={icon?.(request)}
         today={today}
         pills={pills}
+        first={stops?.first(request) === true}
       />
     ),
   });
@@ -230,19 +244,30 @@ export function DeliveryTable({
       ]}
       rows={requests.map((request) => {
         const says = drawn(request);
+        const slot = stops?.slot(request);
+        const number = (
+          <Anchor
+            key="number"
+            component={Link}
+            to={deliveryPath(request)}
+            underline="never"
+            className={classes.number}
+            onClick={plainPress(() => onQuick(request.id))}
+          >
+            {request.number}
+          </Anchor>
+        );
         return {
           key: request.id,
           cells: [
-            <Anchor
-              key="number"
-              component={Link}
-              to={deliveryPath(request)}
-              underline="never"
-              className={classes.number}
-              onClick={plainPress(() => onQuick(request.id))}
-            >
-              {request.number}
-            </Anchor>,
+            slot ? (
+              <Group key="number" gap={8} wrap="nowrap">
+                <StopNumber n={slot.n} />
+                {number}
+              </Group>
+            ) : (
+              number
+            ),
             ...cells.map((cell) => says[cell]),
           ],
         };
