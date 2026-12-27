@@ -15,11 +15,11 @@ import { refreshRecords } from './seed-refresh';
 /**
  * The customers area of `pnpm seed`: first the own fields of customers the kind brings, added by key where
  * the company lacks them (`seedFields`), then the kind's customers (code, name and `extra` as the entry holds them: the
- * phone, the address, the address book, the note and the own fields) to the company the run is signed in to, one at a time,
+ * phone, the address with its point, the address book, the note and the own fields) to the company the run is signed in to, one at a time,
  * as a clerk adds one. A customer is held by its code alone, read in capitals as the app does; a
  * 409 on an add (the code is taken) counts as held too. A customer is sent with the own fields the company has
- * (the keys its customers' fields name) beside the phone, the address, the address book and the
- * note; what is left out is said in one line. Nothing is removed and a second
+ * (the keys its customers' fields name) beside the phone, the address with its point, the address
+ * book and the note; what is left out is said in one line. Nothing is removed and a second
  * run adds nothing; a held record is changed only with `refresh` (`refreshRecords`). With `check` it reads and says what it would add (`would add ...`) and writes
  * nothing.
  */
@@ -32,7 +32,16 @@ export async function seedCustomers(ctx: SeedCtx): Promise<void> {
     await call('GET', copyRoute('customers'), auth),
     'the customer list',
   ) as Extract<CustomersCopy, { changed: true }>;
-  const kept = new Set<string>(['phone', 'address', 'mapUrl', 'addresses', 'note', ...keys]);
+  const kept = new Set<string>([
+    'phone',
+    'address',
+    'mapUrl',
+    'lat',
+    'lng',
+    'addresses',
+    'note',
+    ...keys,
+  ]);
   if (ctx.refresh) {
     await refreshRecords(
       ctx,

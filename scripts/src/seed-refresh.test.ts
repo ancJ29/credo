@@ -89,14 +89,16 @@ describe('seed --refresh', () => {
 
     const checked = await run(state, LOCAL, [...argv, '--check']);
     expect(checked.out).toContain('would change the department Nhân viên: rights');
-    expect(checked.out).toContain('would change kh-001 Old name: name, phone, address, mapUrl');
+    expect(checked.out).toContain(
+      'would change kh-001 Old name: name, phone, address, lat, lng, mapUrl',
+    );
     expect(writes(state.calls)).toEqual([]);
 
     const { status, out } = await run(state, LOCAL, argv);
     expect(status).toBe(0);
     expect(out.filter((line) => line.startsWith('changed '))).toEqual([
       'changed the department Nhân viên: rights',
-      'changed kh-001 Old name: name, phone, address, mapUrl',
+      'changed kh-001 Old name: name, phone, address, lat, lng, mapUrl',
       `changed ${fifth.code} ${fifth.name}: addresses`,
       `changed ${sixth.code} ${sixth.name}: addresses`,
       `changed ${jacket.code} ${jacket.name}: unit`,

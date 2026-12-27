@@ -22,6 +22,7 @@ import {
   type OrderAct,
   type Line,
   orderRoutes,
+  pointOf,
   ROOT_ACTOR,
   ROUTES,
   type SessionReply,
@@ -233,7 +234,7 @@ describe('the days of a shop, made through the product’s own back end', () => 
     expect(both).toBeGreaterThan(0);
     expect(both).toBeLessThan(delivered.length);
 
-    // a customer with a carrier's depot is delivered there, mostly; the others at their own address
+    // a customer with a carrier's depot is always delivered there, and every place a note goes to has its point
     const places = (one: DeliveryRequest) => customerPlaces(one.customer);
     const far = notes.filter((one) => {
       const record = [...KIND.customers.records, ...WHOLE.customers].find(
@@ -242,7 +243,9 @@ describe('the days of a shop, made through the product’s own back end', () => 
       return customerPlaces(record).length > 1;
     });
     const atDepot = far.filter((one) => places(one)[0].address.startsWith('Nhà xe'));
-    expect(atDepot.length).toBeGreaterThan(far.length / 2);
+    expect(far.length).toBeGreaterThan(0);
+    expect(atDepot).toHaveLength(far.length);
+    expect(notes.filter((one) => pointOf(one.customer.extra) === undefined)).toEqual([]);
 
     // a delivery day moved once, and an order cancelled with its reason
     const acts = (await Promise.all(orders.map(history))).flat();
