@@ -69,6 +69,8 @@ describe('pnpm stack under DEMO_FILL=kind:<key>', () => {
 
     expect(await readFile(file, 'utf8')).toBe(JSON.stringify(SHOP));
     expect(vi.mocked(makeKindShop).mock.calls[0][1].key).toBe('sportswear');
+    // the days say how far they are where the command's own lines go
+    expect(vi.mocked(makeKindShop).mock.calls[0][2]).toBe(out);
     expect(vi.mocked(withStack).mock.calls[0][2]).toMatchObject({ demoFill: false });
     expect(printed.join('\n')).not.toContain('password');
   });

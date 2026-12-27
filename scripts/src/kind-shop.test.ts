@@ -108,6 +108,9 @@ type Held = {
   extra: Record<string, unknown>;
 };
 
+/** Where the days of a making say how far they are: nowhere. */
+const QUIET = () => undefined;
+
 describe('the shop of a kind, for a command of the stack', () => {
   const KIND = demoKindOf('sportswear')!;
 
@@ -117,7 +120,7 @@ describe('the shop of a kind, for a command of the stack', () => {
   });
 
   it('is told as one line: the filled shop, its people with a sign-in, the records at the limits and the empty company', async () => {
-    const shop = await makeKindShop(stack, KIND);
+    const shop = await makeKindShop(stack, KIND, QUIET);
 
     expect(Object.keys(shop)).toEqual([
       'code',
@@ -234,7 +237,7 @@ describe('the shop of a kind, for a command of the stack', () => {
     kind.staff.people[0].department = null;
     kind.flow = null;
 
-    const shop = await withKind(kind, () => makeKindShop(stack, kind));
+    const shop = await withKind(kind, () => makeKindShop(stack, kind, QUIET));
 
     expect(shop.people.filter((one) => one.drives)).toEqual([]);
     expect(shop.people.filter((one) => one.department === null)).toHaveLength(1);
@@ -248,7 +251,7 @@ describe('the shop of a kind, for a command of the stack', () => {
     const kind = demoKindOf('cloth')!;
     expect(kind.products.records).toHaveLength(LINES_MAX);
 
-    const shop = await makeKindShop(stack, kind);
+    const shop = await makeKindShop(stack, kind, QUIET);
 
     const read = await asRoot(shop.code, shop.rootPassword);
     const products = (await read<Records<Held>>(copyRoute('products'))).records;
@@ -259,16 +262,16 @@ describe('the shop of a kind, for a command of the stack', () => {
     const kind = structuredClone(KIND);
     kind.days = {} as NonNullable<typeof kind.days>;
 
-    await expect(withKind(kind, () => makeKindShop(stack, kind))).rejects.toThrow(
+    await expect(withKind(kind, () => makeKindShop(stack, kind, QUIET))).rejects.toThrow(
       'stopped, the shop left as it is',
     );
   }, 30_000);
 
   it('throws where a company cannot be made or filled, with the reason: nobody is handed half a shop', async () => {
-    await expect(makeKindShop({ ...stack, url: 'http://127.0.0.1:1' }, KIND)).rejects.toThrow(
-      'not filled',
-    );
-    await expect(makeKindShop(stack, KIND)).rejects.toThrow(
+    await expect(
+      makeKindShop({ ...stack, url: 'http://127.0.0.1:1' }, KIND, QUIET),
+    ).rejects.toThrow('not filled');
+    await expect(makeKindShop(stack, KIND, QUIET)).rejects.toThrow(
       'the code shop-sportswear holds a company already',
     );
     expect((await listClients(store.storage)).map(({ code }) => code)).toEqual(['shop-sportswear']);

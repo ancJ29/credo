@@ -145,7 +145,11 @@ async function read() {
   return { call, orders, notes, history };
 }
 
-const make = (days: DemoDays, keep = sink().keep) =>
+const make = (
+  days: DemoDays,
+  keep = sink().keep,
+  watch?: Parameters<typeof makeDays>[0]['watch'],
+) =>
   makeDays({
     storage: store.storage,
     code: SHOP.code,
@@ -154,6 +158,7 @@ const make = (days: DemoDays, keep = sink().keep) =>
     now: NOW,
     activity: clientOf(audit),
     photos: { ...sink(), keep },
+    watch,
   });
 
 describe('the days of a shop, made through the product’s own back end', () => {
@@ -355,6 +360,22 @@ describe('the days of a shop, made through the product’s own back end', () => 
       expect.stringContaining('the password'),
     ]);
     expect((await read()).orders.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('tell their watch where they stand after each act, and stop where it throws', async () => {
+    await up(false);
+    const seen: { done: number; acts: number; written: number; planned: number }[] = [];
+
+    await expect(
+      make(DAYS, sink().keep, (at) => {
+        seen.push(at);
+        if (seen.length === 2) throw new Error('too slow');
+      }),
+    ).rejects.toThrow(/^[12] of \d+ orders written: too slow$/);
+
+    expect(seen.map((at) => at.done)).toEqual([1, 2]);
+    expect(seen[0]).toMatchObject({ written: 1 });
+    expect(seen[0].acts).toBeGreaterThan(seen[0].planned);
   }, 60_000);
 
   it('are not begun where nobody stands in the department that drives them', async () => {
