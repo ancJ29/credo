@@ -204,7 +204,7 @@ export function useSendBoxes(
           .find((point) => point !== undefined)
       : undefined;
   // The addresses known, each once: the usual one, the order's own (key ''), then the customer's others; the one typed is `other`.
-  const isUsual = (one: { id?: string | undefined }) => usual !== undefined && one.id === usual;
+  const isUsual = (one: object) => usual !== undefined && 'id' in one && one.id === usual;
   const options = customer
     ? [
         ...(ownAddress === ''
