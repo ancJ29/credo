@@ -1784,6 +1784,7 @@ export const vi: Dictionary = {
     noMatchSince: 'Không tìm thấy từ {{day}}.',
     noMatchSearchSince: 'Không tìm thấy “{{q}}” từ {{day}}.',
     orderDateRange: 'Ngày đặt phải từ {{first}} đến {{last}}.',
+    orderDateNeeded: 'Nhập ngày đặt.',
     deliverDateRange: 'Ngày giao dự kiến phải từ {{first}} đến {{last}}.',
     productGone: 'Sản phẩm {{code}} đã bị xóa. Hãy bỏ dòng này khỏi đơn rồi lưu lại.',
     productUnpriced: 'Sản phẩm {{code}} chưa có giá. Hãy nhập giá cho sản phẩm rồi lưu lại.',

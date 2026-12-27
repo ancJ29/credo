@@ -1796,6 +1796,7 @@ export const en = {
     noMatchSince: 'Nothing found since {{day}}.',
     noMatchSearchSince: 'No “{{q}}” found since {{day}}.',
     orderDateRange: 'The order date must be from {{first}} to {{last}}.',
+    orderDateNeeded: 'Enter the order date.',
     deliverDateRange: 'The planned delivery day must be from {{first}} to {{last}}.',
     productGone: 'Product {{code}} was deleted. Remove this line from the order, then save again.',
     productUnpriced: 'Product {{code}} has no price. Give the product a price, then save again.',

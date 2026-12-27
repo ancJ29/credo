@@ -492,6 +492,7 @@ function FormFields({
       maxDate={addDays(madeDay, ORDER_AHEAD_DAYS)}
       value={orderedOn || null}
       onChange={(next) => setOrderedOn(next ?? '')}
+      needed={t('orders.orderDateNeeded')}
       error={orderedOn !== '' && !orderedReady ? range('orders.orderDateRange') : undefined}
     />
   );
