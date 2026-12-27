@@ -18,6 +18,7 @@ import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
+import { usePhone } from '../usePhone';
 import { type FormBoxes, rowInHand } from './orderFormState';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
 import { restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
@@ -69,6 +70,7 @@ export function OrderCorrect({
   edit: ReturnType<typeof useTypedEdit>;
 }) {
   const { t, i18n } = useTranslation();
+  const phone = usePhone();
   const language = i18n.language as Language;
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
@@ -248,7 +250,8 @@ export function OrderCorrect({
     return <>{says}</>;
   }
   return (
-    <SectionCard record title={t('orders.correct')}>
+    // The page ends with it: a phone's row draws no line under, with nothing below.
+    <SectionCard record unlined title={t('orders.correct')}>
       <Stack gap="md" data-open-form>
         {says}
         <OrderMoved
@@ -286,17 +289,20 @@ export function OrderCorrect({
         ))}
         <Box pb={badQuantity ? 'lg' : 0}>
           <Group align="flex-end" wrap="wrap">
-            <RecordPicker
-              label={t('orders.product')}
-              placeholder={t('orders.chooseProduct')}
-              clearable
-              records={pickableProducts}
-              value={productId}
-              onChange={setProductId}
-              onText={setProductText}
-              text={productText}
-              noMatch={t('lists.products.noMatch')}
-            />
+            {/* a phone's product box has a line to itself, its long names room in its list */}
+            <Box w={phone ? '100%' : undefined}>
+              <RecordPicker
+                label={t('orders.product')}
+                placeholder={t('orders.chooseProduct')}
+                clearable
+                records={pickableProducts}
+                value={productId}
+                onChange={setProductId}
+                onText={setProductText}
+                text={productText}
+                noMatch={t('lists.products.noMatch')}
+              />
+            </Box>
             <Group align="flex-end" wrap="nowrap">
               <QuantityBox
                 text={quantityText}
