@@ -85,7 +85,13 @@ function ShopPlaceForm({ maps, saved, saving, outcome, onSave, onReload }: FormP
             onChange={(event) => setAddress(event.currentTarget.value)}
           />
           {/* with no shop's point to open around: this is where it is set */}
-          <PinPlace on={{ maps }} address={address} pin={pin} onPin={setPin} />
+          <PinPlace
+            on={{ maps }}
+            address={address}
+            pin={pin}
+            onPin={setPin}
+            noMap={t('pin.noMapRetry')}
+          />
         </Stack>
       </SettingsSection>
     </form>

@@ -768,7 +768,7 @@ export const en = {
   },
   speak: {
     board: 'Press the microphone on the keyboard to speak, or type.',
-    boardIphone: 'Press the microphone at the bottom corner of the keyboard to speak, or type.',
+    boardIphone: 'Press the microphone below the keyboard to speak, or type.',
     noMic: 'No microphone? Turn on voice typing in the keyboard settings. Or type in the box.',
     noMicIphone:
       'No microphone? Open Settings › General › Keyboard and turn on Dictation. Or type in the box.',
@@ -808,6 +808,7 @@ export const en = {
     found: 'Move the map to put the pin on the door.',
     notFound: 'This address was not found. Move the map to the right place.',
     noMap: 'The map could not be opened. The address can still be saved.',
+    noMapRetry: 'The map could not be opened. Please try again.',
     remove: 'Remove the pin',
     done: 'Done',
     failed: 'The location was not saved. Please try again.',

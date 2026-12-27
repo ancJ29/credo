@@ -77,6 +77,11 @@
   min-height: 1.5em;
 }
 
+/* Empty while the question's card stands: out of the column, so that it takes no room and no gap. */
+.status:empty {
+  position: absolute;
+}
+
 .mic {
   align-self: center;
   flex: none;
