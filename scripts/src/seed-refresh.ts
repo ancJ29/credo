@@ -31,8 +31,8 @@ function bookOf(held: unknown, wanted: readonly DeliveryPlace[]): DeliveryPlace[
 
 /** The id the company's book holds, once brought to the entry, for the place the entry names as the usual one. */
 function usualOf(held: unknown, wanted: readonly DeliveryPlace[], id: unknown): unknown {
-  const named = wanted.find((place) => place.id === id);
-  return named ? bookOf(held, wanted).find((one) => samePlace(one, named))!.id : id;
+  const named = wanted.find((place) => place.id === id)!;
+  return bookOf(held, wanted).find((one) => samePlace(one, named))!.id;
 }
 
 /**
