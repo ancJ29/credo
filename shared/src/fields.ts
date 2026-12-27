@@ -60,6 +60,8 @@ export const customFieldSchema = z
     inList: z.boolean().default(false),
     /** An order's field alone: its value is read on the order's delivery notes too ("Trên phiếu"). Left out is not. */
     onNote: z.literal(true).optional(),
+    /** A product's field of many values alone: its values are picked on an order's line, each with a figure ("Chọn trên đơn hàng"). Left out is not. */
+    pickedOnOrder: z.literal(true).optional(),
   })
   .refine(
     (field) =>
@@ -68,7 +70,11 @@ export const customFieldSchema = z
           new Set(field.options.map((option) => option.value)).size === field.options.length
         : field.options.length === 0,
     { path: ['options'], error: 'a choice holds options, each once, and no other kind holds any' },
-  );
+  )
+  .refine((field) => !field.pickedOnOrder || field.kind === 'choices' || field.kind === 'words', {
+    path: ['pickedOnOrder'],
+    error: 'only a field of many values is picked on an order',
+  });
 export type CustomField = z.output<typeof customFieldSchema>;
 
 /** The most own fields a company keeps: the save's own bound, read by the schema below and by the settings file. */
@@ -86,12 +92,18 @@ export function noteFieldsOf(
   return noted.length === 0 ? undefined : (Object.fromEntries(noted) as Record<string, unknown>);
 }
 
-/** Up to `MAX_CUSTOM_FIELDS` fields, each key once. */
+/** The most fields picked on an order's line: a grid has two sides. */
+export const PICKED_FIELDS_MAX = 2;
+
+/** Up to `MAX_CUSTOM_FIELDS` fields, each key once, at most `PICKED_FIELDS_MAX` of them picked on orders. */
 export const customFieldsSchema = z
   .array(customFieldSchema)
   .max(MAX_CUSTOM_FIELDS)
   .refine((fields) => new Set(fields.map((field) => field.key)).size === fields.length, {
     error: 'each key once',
+  })
+  .refine((fields) => fields.filter((field) => field.pickedOnOrder).length <= PICKED_FIELDS_MAX, {
+    error: 'at most two fields picked on orders',
   });
 
 /** The items credo's operator switches on for a company, each once: the photo (`avatar`), the second

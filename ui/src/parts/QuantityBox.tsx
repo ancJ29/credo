@@ -4,7 +4,7 @@ import { type ReactNode, type Ref, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconAction } from '../components/atoms/IconAction';
 import { ICON_SIZES, PRESS_QUERY, WIDTHS } from '../design-system/tokens';
-import { plainNumberOf, quantityOf, steppedQuantity } from '../number';
+import { plainNumberOf, quantityOf, steppedQuantity, type TypedQuantity } from '../number';
 import { useMatches } from '../useMatches';
 import { usePhone } from '../usePhone';
 import classes from './QuantityBox.module.css';
@@ -49,7 +49,6 @@ export function QuantityBox({
 }) {
   const { t, i18n } = useTranslation();
   const phone = usePhone();
-  const press = useMatches(null, PRESS_QUERY);
   const id = useId();
   const labelId = useId();
   const says = useId();
@@ -123,32 +122,51 @@ export function QuantityBox({
           </Group>
         ) : (
           offered && (
-            <Group
-              gap="xs"
-              role="group"
-              aria-label={t('quantityPicks.title')}
+            <ReadyNumbers
+              picks={picks}
+              typed={typed}
+              onPick={written}
               justify={end && !phone ? 'flex-end' : undefined}
-            >
-              {picks.map((pick) => {
-                const chosen = typed.kind === 'quantity' && typed.value === pick;
-                return (
-                  <button
-                    key={pick}
-                    type="button"
-                    className={classes.pick}
-                    data-press={press}
-                    aria-pressed={chosen}
-                    onClick={() => written(pick)}
-                  >
-                    {plainNumberOf(pick, i18n.language)}
-                  </button>
-                );
-              })}
-            </Group>
+            />
           )
         )}
       </Stack>
     </div>
+  );
+}
+
+/** The company's ready numbers under a box: the one the box holds drawn chosen; a press hands its number on. */
+export function ReadyNumbers({
+  picks,
+  typed,
+  onPick,
+  justify,
+}: {
+  picks: readonly number[];
+  typed: TypedQuantity;
+  onPick: (value: number) => void;
+  justify?: 'flex-end' | undefined;
+}) {
+  const { t, i18n } = useTranslation();
+  const press = useMatches(null, PRESS_QUERY);
+  return (
+    <Group gap="xs" role="group" aria-label={t('quantityPicks.title')} justify={justify}>
+      {picks.map((pick) => {
+        const chosen = typed.kind === 'quantity' && typed.value === pick;
+        return (
+          <button
+            key={pick}
+            type="button"
+            className={classes.pick}
+            data-press={press}
+            aria-pressed={chosen}
+            onClick={() => onPick(pick)}
+          >
+            {plainNumberOf(pick, i18n.language)}
+          </button>
+        );
+      })}
+    </Group>
   );
 }
 

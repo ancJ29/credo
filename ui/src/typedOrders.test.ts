@@ -132,6 +132,28 @@ describe('the orders typed and not saved', () => {
     expect([...kv.held.keys()].sort()).toEqual(['held|demo|mai|d1', 'typed|demo|lan|new|f2']);
   });
 
+  it('keeps a line’s cells and the grid left open, and reads a broken one as none', async () => {
+    const kv = memory();
+    const store = typedOrders(kv, lan, at(NOW));
+    const plain = draft('a');
+    const cells = [{ of: { f1: 'M' }, quantity: 2 }];
+    const whole: TypedDraft = {
+      ...plain,
+      boxes: { ...plain.boxes, lines: [{ productId: 'P1', quantity: 2, cells }] },
+      grid: { productId: 'P1', texts: { '["M"]': '2,' } },
+    };
+    await store.write(key, whole);
+    expect(await store.read(key)).toMatchObject(whole);
+    for (const broken of [
+      { ...whole, grid: { productId: 'P1', texts: { a: 1 } } },
+      { ...whole, grid: { texts: {} } },
+      { ...whole, boxes: { ...whole.boxes, lines: [{ productId: 'P1', quantity: 2, cells: [] }] } },
+    ]) {
+      await store.write(key, broken as unknown as TypedDraft);
+      expect(await store.read(key)).toBeUndefined();
+    }
+  });
+
   it('does nothing, and fails nothing, where the device refuses the storage', async () => {
     const refuse = () => Promise.reject(new Error('refused'));
     const kv: KeyValue = { get: refuse, set: refuse, del: refuse, keys: refuse };

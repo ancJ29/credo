@@ -1,4 +1,4 @@
-import { addDays, NOTE_MAX, vietnamAt, vietnamDay } from '@credo/shared';
+import { addDays, NOTE_MAX, type PickCell, vietnamAt, vietnamDay } from '@credo/shared';
 import type { DemoKind, ReadyOrder } from '@credo/shared/demo-kinds';
 
 /**
@@ -16,7 +16,10 @@ export type PlannedOrder = {
   day: string;
   customer: string;
   lines: { code: string; quantity: number; cells: Cell[] }[];
+  /** The note where the figures are not picked on the lines: the remark, then each line's figures in words. */
   note: string;
+  /** The remark alone, where it has one. */
+  remark?: string;
   /** The day the order says it is meant for, where the entry's orders say one. */
   promised?: string;
   urgent: boolean;
@@ -166,6 +169,22 @@ export function noteLine(code: string, cells: readonly Cell[], sized: boolean) {
     return `${colour === '' ? '' : `${colour}: `}${figures.join(', ')}`;
   });
   return `${code} ${parts.join('; ')}`;
+}
+
+/** A line's figures as its order asks them where the company picks both fields on it: a figure of 0 and an empty value
+ * left out; no cells where nothing is left (a product with neither). */
+export function askedCells(
+  cells: readonly Cell[],
+  { sizes, colours }: DemoDays['note'],
+): { cells?: PickCell[] } {
+  const asked = cells.flatMap(({ size, colour, quantity }) => {
+    const of = {
+      ...(size === '' ? {} : { [sizes]: size }),
+      ...(colour === '' ? {} : { [colours]: colour }),
+    };
+    return quantity > 0 && Object.keys(of).length > 0 ? [{ of, quantity }] : [];
+  });
+  return asked.length === 0 ? {} : { cells: asked };
 }
 
 /** Which of the shares a number from 0 to 1 falls in. */
@@ -349,6 +368,7 @@ function plannedOrder(
     customer,
     lines: planned(lines),
     note: noteOf(lines, remark),
+    ...(remark === undefined ? {} : { remark }),
     ...(days.promised ? { promised: sentFor } : {}),
     ...(extra.length > 0 ? { extra: Object.fromEntries(extra) } : {}),
     ...(days.parcels ? { noteExtra } : {}),

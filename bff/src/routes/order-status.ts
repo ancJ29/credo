@@ -3,6 +3,7 @@ import {
   correctable,
   correctedLines,
   correctionStands,
+  PICKS_REFUSED,
   correctOrderRequestSchema,
   type DeliveryRequest,
   FLOW_KINDS,
@@ -28,6 +29,7 @@ import type { FastifyInstance } from 'fastify';
 import { entered } from '../audit';
 import { conflict, HttpError, parse } from '../errors';
 import { entryOf, guarded, right, step, whoOf } from '../guard';
+import { readListSetup } from '../records/list-setup';
 import { byItself, mustBegin, mustPress } from '../records/asked';
 import { settingOn } from '../records/config';
 import { findFiled, listOf } from '../records/filed';
@@ -154,6 +156,9 @@ export function registerOrderStatusRoutes(
       const pricesRequired = settingOn(settings, pricesOn);
       const config = settings?.part('config')?.record;
       const repacks = config !== undefined && repacksOnCorrect(config);
+      const fields = body.lines.some((line) => line.cells !== undefined)
+        ? (await readListSetup(storage, 'products')).setup.customFields
+        : [];
       const who = whoOf(request);
       return pressOrder(
         request,
@@ -170,7 +175,13 @@ export function registerOrderStatusRoutes(
             throw conflict(found);
           }
           if (!correctable(found.record, live)) throw conflict(found);
-          const priced = correctedLines(found.record.lines, body.lines, products, pricesRequired);
+          const priced = correctedLines(
+            found.record.lines,
+            body.lines,
+            products,
+            pricesRequired,
+            fields,
+          );
           if (priced.kind !== 'priced') {
             throw new HttpError(400, 'Bad request', {
               details:
@@ -178,7 +189,9 @@ export function registerOrderStatusRoutes(
                   ? goneProduct(priced.productId)
                   : priced.kind === 'unpriced'
                     ? unpricedProduct(priced.productId)
-                    : 'a total the app can hold',
+                    : priced.kind === 'picks'
+                      ? PICKS_REFUSED
+                      : 'a total the app can hold',
             });
           }
           const corrected = { at: now(), by: who.name };

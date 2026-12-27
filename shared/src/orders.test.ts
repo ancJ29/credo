@@ -55,7 +55,6 @@ import {
   splitRest,
   withoutRest,
   withPart,
-  addQuantities,
   amountOf,
   daySchema,
   type DeliveryRequest,
@@ -113,10 +112,10 @@ import {
   SEND_AHEAD_DAYS,
   sendOrderRequestSchema,
   confirmAloneRequestSchema,
-  thousandthsOf,
   TOTAL_MAX,
   requestOrderOf,
 } from './orders';
+import { addQuantities, thousandthsOf } from './quantity';
 import { madeOn, newFiledId } from './ids';
 import { proofIsValid } from './photo';
 import type { Employee } from './staff';
@@ -1505,6 +1504,30 @@ describe('A customer’s return of a fulfilled order', () => {
     expect(sameGoods(lines, [lines[0], { productId: 'P2', quantity: 3 }])).toBe(false);
     expect(sameGoods(lines, [...lines, { productId: 'P3', quantity: 1 }])).toBe(false);
     expect(sameGoods(lines, [lines[0]])).toBe(false);
+  });
+
+  it('repack: a picked line’s goods are its cells too, asked or held, in whatever order of cells and keys', () => {
+    const black = { of: { size: 'L', colour: 'black' }, quantity: 20 };
+    const white = { of: { size: 'M', colour: 'white' }, quantity: 10 };
+    const held = [{ productId: 'P1', quantity: 30, picks: { cells: [black, white] } }];
+    const asked = (cells: (typeof black)[]) => [{ productId: 'P1', quantity: 30, cells }];
+    const turned = { of: { colour: 'black', size: 'L' }, quantity: 20 };
+    expect(sameGoods(held, asked([white, turned]))).toBe(true);
+    expect(sameGoods(held, held)).toBe(true);
+    expect(sameGoods(held, asked([{ ...black, of: { size: 'XL', colour: 'black' } }, white]))).toBe(
+      false,
+    );
+    expect(
+      sameGoods(
+        held,
+        asked([
+          { ...black, quantity: 10 },
+          { ...white, quantity: 20 },
+        ]),
+      ),
+    ).toBe(false);
+    // sizes said where none were, or taken off, are other goods
+    expect(sameGoods(held, [{ productId: 'P1', quantity: 30 }])).toBe(false);
   });
 
   it('repeat-press: a confirm with no driver stands where the order is confirmed with no delivery', () => {

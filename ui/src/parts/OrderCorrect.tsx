@@ -4,45 +4,39 @@ import {
   NOTE_MAX,
   type OrderDoc,
   QUANTITY_MAX,
-  repackTo,
+  sameValue,
   type SavedOrder,
 } from '@credo/shared';
-import { Stack, Text, Textarea, Title } from '@mantine/core';
-import { useEffect, useId, useMemo, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { Stack, Textarea, Title } from '@mantine/core';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionButton } from '../components/atoms/ActionButton';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { FormMessage } from '../components/molecules/FormMessage';
 import { AddLineBox } from './AddLineBox';
 import { SectionCard } from '../components/organisms/SectionCard';
 import { useCopy } from '../copies';
-import { useStateWord, useStatusWords } from '../flow';
 import { TYPE } from '../design-system/tokens';
 import { againOver, boxesOf } from '../orderFollow';
+import { useListFields } from '../listFields';
+import { rewritten } from '../pickGrid';
 import { seesPrices } from '../sees';
 import { plainNumberOf, quantityOf } from '../number';
 import type { PageProps } from '../page';
 import { useSave } from '../useSave';
-import { type FormBoxes, rowInHand } from './orderFormState';
+import { useShownInHand } from '../useShownInHand';
+import { type FormBoxes, keptLines, type Lines, linesOf, rowInHand } from './orderFormState';
+import { NothingPicked } from './NothingPicked';
+import { PickingWindow } from './PickingWindow';
+import { usePicking } from './usePicking';
+import { OrderCorrectLines, type Row, rowsOf } from './OrderCorrectLines';
+import { RepackSays } from './RepackSays';
 import { OrderMoved, useOrderFollow } from './OrderMoved';
-import { restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
-import { QuantityBox } from './QuantityBox';
-import classes from './OrderCorrect.module.css';
+import { restoredAddRow, restoredEdit, useKeepEdit, type useTypedEdit } from './useTypedOrder';
 import { RecordPicker } from './RecordPicker';
 import { usePickables } from './orderPickables';
 import { StepSays } from './StepSays';
 
 const NO_CUSTOMERS: Customer[] = [];
-
-/** A line the correction holds: the product and the quantity as typed. */
-type Row = { productId: string; text: string };
-
-const rowsOf = (doc: OrderDoc, language: string): Row[] =>
-  doc.record.lines.map(({ productId, quantity }) => ({
-    productId,
-    text: plainNumberOf(quantity, language),
-  }));
 
 /**
  * "Sửa đơn" on a confirmed order whose goods are not yet set aside (`correctable`): one press opens the order's lines, each with
@@ -78,10 +72,8 @@ export function OrderCorrect({
   const language = i18n.language as Language;
   const prices = seesPrices(page.user);
   const products = useCopy('products', page, { every: true });
+  const ofProducts = useListFields('products', page);
   const save = useSave<OrderDoc>(page);
-  const words = useStatusWords(page);
-  const stateWord = useStateWord();
-  const linesId = useId();
   const [open, setOpen] = useState(false);
   // Each press of the menu's item opens the form, once.
   const [seen, setSeen] = useState(pressed);
@@ -89,25 +81,13 @@ export function OrderCorrect({
     onOpen(open);
     return () => onOpen(false);
   }, [open, onOpen]);
-  const [rows, setRows] = useState<Row[]>(() => rowsOf(doc, language));
+  const [rows, setRows] = useState<Row[]>(() => rowsOf(linesOf(doc), language));
   const [note, setNote] = useState(doc.record.note ?? '');
   const [productId, setProductId] = useState('');
   const [productText, setProductText] = useState('');
   const [quantityText, setQuantityText] = useState('');
-  /** The lines whose ready numbers show: the one last used. */
-  const [used, setUsed] = useState<string[]>([]);
-  /** A line's box, plus or minus was used. The numbers of the line used before go, and the page scrolls by what they
-   * held so that what was pressed stays where it is; where it cannot scroll that far (the page's top), they stay. */
-  const use = (id: string, from: Element) => {
-    if (used.length === 1 && used[0] === id) return;
-    const top = from.getBoundingClientRect().top;
-    flushSync(() => setUsed([id]));
-    const moved = from.getBoundingClientRect().top - top;
-    if (moved === 0) return;
-    const view = from.ownerDocument.defaultView!;
-    if (view.scrollY + moved >= 0) view.scrollBy(0, moved);
-    else setUsed([...used, id]);
-  };
+  /** The lines whose ready numbers show: the one last used (`useShownInHand`). */
+  const inHandRows = useShownInHand();
   // The order the form was filled from: a save goes out over its version.
   const [drawn, setDrawn] = useState(doc);
   const quantityIn = (row: Row) => {
@@ -116,7 +96,11 @@ export function OrderCorrect({
   };
   const boxes: FormBoxes = {
     ...boxesOf(drawn),
-    lines: rows.map((row) => ({ productId: row.productId, quantity: quantityIn(row) })),
+    lines: rows.map((row) => ({
+      productId: row.productId,
+      quantity: quantityIn(row),
+      ...(row.cells ? { cells: row.cells } : {}),
+    })),
     note,
   };
   const followed = useOrderFollow({
@@ -128,56 +112,83 @@ export function OrderCorrect({
       setNote(next.note);
       setRows(
         next.lines.map(
-          ({ productId: id, quantity: number }) =>
-            rows.find((row) => row.productId === id && Object.is(quantityIn(row), number)) ?? {
-              productId: id,
-              text: plainNumberOf(number, language),
-            },
+          (line) =>
+            rows.find(
+              (row) =>
+                row.productId === line.productId &&
+                Object.is(quantityIn(row), line.quantity) &&
+                sameValue(row.cells, line.cells),
+            ) ?? rowsOf([line], language)[0],
         ),
       );
     },
   });
+  const list = useMemo(
+    () => products.data?.records.map(({ record }) => record) ?? [],
+    [products.data],
+  );
+  const picking = usePicking({
+    products: list,
+    fields: ofProducts.fields,
+    drawn,
+    lines: boxes.lines,
+    setLines: (next) => setRows(rowsOf(next, language)),
+    addRow: {
+      productId,
+      clear: () => {
+        setProductId('');
+        setProductText('');
+        setQuantityText('');
+      },
+    },
+  });
+  // a kept edit with cells waits for what says which of them the save would still take
+  const waits =
+    (edit.kept?.grid !== undefined || edit.kept?.boxes.lines.some((line) => line.cells) === true) &&
+    !(ofProducts.answered && products.data);
   // A closed form is filled from the order as it opens: what was typed before a cancel, and the last failure, are gone.
-  if (seen !== pressed) {
+  if (seen !== pressed && !waits) {
     setSeen(pressed);
     if (!open) {
       const back = edit.kept?.from ? restoredEdit(edit.kept, doc, [], language) : null;
-      setRows(
-        back
-          ? back.boxes.lines.map(({ productId: id, quantity: number }) => ({
-              productId: id,
-              text: number > 0 ? plainNumberOf(number, language) : '',
-            }))
-          : rowsOf(doc, language),
-      );
+      const lines = back ? keptLines(back.boxes.lines, ofProducts.fields, doc) : linesOf(doc);
+      setRows(rowsOf(lines, language));
       setNote(back ? back.boxes.note : (doc.record.note ?? ''));
-      setProductId((back && edit.kept?.addRow.productId) || '');
-      setProductText((back && edit.kept?.addRow.productText) || '');
-      setQuantityText((back && edit.kept?.addRow.quantityText) || '');
+      const grid = back ? edit.kept?.grid : undefined;
+      picking.set(grid && { ...grid, texts: rewritten(grid.texts, edit.kept!.language, language) });
+      const added = back ? restoredAddRow(edit.kept!.addRow, lines, grid) : undefined;
+      setProductId(added?.productId ?? '');
+      setProductText(added?.productText ?? '');
+      setQuantityText(added?.quantityText ?? '');
       save.clear();
-      setUsed([]);
+      inHandRows.clear();
       // a correction holds the lines and the note alone
       followed.start(back?.changes.filter(({ part }) => part === 'line' || part === 'note'));
       setDrawn(doc);
       setOpen(true);
     }
   }
-  const list = useMemo(
-    () => products.data?.records.map(({ record }) => record) ?? [],
-    [products.data],
-  );
   const { pickableProducts } = usePickables(NO_CUSTOMERS, list, prices);
+  const productOf = (id: string) =>
+    drawn.record.lines.find((line) => line.productId === id) ?? list.find((one) => one.id === id);
   const named = (id: string) => {
-    const one =
-      drawn.record.lines.find((line) => line.productId === id) ?? list.find((one) => one.id === id);
+    const one = productOf(id);
     // a line they removed, kept because it was typed in, of a product since deleted
     return one ? `${one.code} · ${one.name}` : t('orders.movedNone');
   };
   const typed = rows.map((row) => quantityOf(row.text, language));
   const bad = typed.some((one) => one.kind !== 'quantity');
-  const asked = rows.flatMap((row, at) => {
+  const asked: Lines = rows.flatMap((row, at) => {
     const one = typed[at];
-    return one.kind === 'quantity' ? [{ productId: row.productId, quantity: one.value }] : [];
+    return one.kind === 'quantity'
+      ? [
+          {
+            productId: row.productId,
+            quantity: one.value,
+            ...(row.cells ? { cells: row.cells } : {}),
+          },
+        ]
+      : [];
   });
   const { inHand, badProduct, badQuantity, quantity } = rowInHand(
     productId,
@@ -189,25 +200,17 @@ export function OrderCorrect({
   const sent = !inHand
     ? asked
     : asked.some((line) => line.productId === productId)
-      ? asked.map((line) => (line.productId === productId ? { ...line, quantity: held } : line))
+      ? asked.map((line) =>
+          line.productId === productId && !line.cells ? { ...line, quantity: held } : line,
+        )
       : [...asked, { productId, quantity: held }];
   const noteText = note.trim();
-  const changed =
-    noteText !== (drawn.record.note ?? '') ||
-    JSON.stringify(sent) !==
-      JSON.stringify(
-        drawn.record.lines.map(({ productId: id, quantity }) => ({ productId: id, quantity })),
-      );
-  // where the save would take the order: read off the order as it stands now, not as the form opened on it
-  const repack =
-    page.repackOnCorrect && !locked && !bad && !badProduct && !badQuantity
-      ? repackTo(words.flow, doc.record, sent)
-      : undefined;
+  const changed = noteText !== (drawn.record.note ?? '') || !sameValue(sent, linesOf(drawn));
   const addRow = () => {
     const text = plainNumberOf(held, language);
     setRows(
       rows.some((row) => row.productId === productId)
-        ? rows.map((row) => (row.productId === productId ? { ...row, text } : row))
+        ? rows.map((row) => (row.productId === productId && !row.cells ? { ...row, text } : row))
         : [...rows, { productId, text }],
     );
     setProductId('');
@@ -220,12 +223,20 @@ export function OrderCorrect({
     boxes,
     own: {},
     addRow: { productId, productText, quantityText },
+    grid: picking.kept,
     fields: [],
-    differs: changed || bad || productId !== '' || productText !== '' || quantityText !== '',
+    differs:
+      changed ||
+      bad ||
+      productId !== '' ||
+      productText !== '' ||
+      quantityText !== '' ||
+      picking.open !== null,
   });
   /** "Hủy sửa" and a save both let the kept edit go. */
   const close = () => {
     setOpen(false);
+    picking.set(undefined);
     save.clear();
     edit.drop();
   };
@@ -273,6 +284,11 @@ export function OrderCorrect({
       onTheirs={onTheirs}
     />
   );
+  /** The add row's product where it has something to choose and its line holds nothing picked. */
+  const chosenGrid =
+    productId !== '' && !rows.find((row) => row.productId === productId)?.cells
+      ? picking.gridOf(productId)
+      : null;
   if (!open) {
     return <>{says}</>;
   }
@@ -285,56 +301,25 @@ export function OrderCorrect({
           changes={followed.changes}
           docs={[doc, drawn]}
           products={list}
+          productFields={ofProducts.fields}
           locked={locked}
         />
         <Stack gap="xs">
           <Title order={4} {...TYPE.groupLabel}>
             {t('orders.inOrder', { n: rows.length })}
           </Title>
-          <div className={classes.lines}>
-            {rows.map((row, at) => (
-              <div
-                key={row.productId}
-                className={classes.line}
-                role="group"
-                aria-labelledby={`${linesId}-${row.productId}`}
-              >
-                <QuantityBox
-                  namedBy={`${linesId}-${row.productId}`}
-                  before={
-                    <Text
-                      id={`${linesId}-${row.productId}`}
-                      className={classes.name}
-                      {...TYPE.bodyStrong}
-                    >
-                      {named(row.productId)}
-                    </Text>
-                  }
-                  text={row.text}
-                  onText={(text) =>
-                    setRows(rows.map((one, was) => (was === at ? { ...one, text } : one)))
-                  }
-                  onEnter={() => undefined}
-                  onLeave={() => undefined}
-                  onUse={(from) => use(row.productId, from)}
-                  bad={typed[at].kind !== 'quantity'}
-                  picks={page.quantityPicks}
-                  picksShown={used.includes(row.productId)}
-                  end
-                  act={
-                    <ActionButton
-                      meaning="quiet"
-                      label={t('orders.removeLine', { name: named(row.productId) })}
-                      disabled={rows.length === 1}
-                      onClick={() => setRows(rows.filter((_, was) => was !== at))}
-                    >
-                      {t('orders.remove')}
-                    </ActionButton>
-                  }
-                />
-              </div>
-            ))}
-          </div>
+          <OrderCorrectLines
+            page={page}
+            drawn={drawn}
+            rows={rows}
+            setRows={setRows}
+            productOf={productOf}
+            named={named}
+            picking={picking}
+            productFields={ofProducts.fields}
+            locked={locked}
+            inHandRows={inHandRows}
+          />
         </Stack>
         <AddLineBox
           product={
@@ -344,11 +329,24 @@ export function OrderCorrect({
               clearable
               records={pickableProducts}
               value={productId}
-              onChange={setProductId}
+              onChange={(id) => {
+                setProductId(id);
+                if (id !== '') picking.start(id);
+              }}
               onText={setProductText}
               text={productText}
               noMatch={t('lists.products.noMatch')}
             />
+          }
+          unpicked={
+            chosenGrid && (
+              <NothingPicked
+                names={chosenGrid.names}
+                product={named(productId)}
+                disabled={locked}
+                onPick={() => picking.start(productId)}
+              />
+            )
           }
           text={quantityText}
           onText={setQuantityText}
@@ -366,14 +364,9 @@ export function OrderCorrect({
           value={note}
           onChange={(event) => setNote(event.currentTarget.value)}
         />
-        {repack && (
-          <FormMessage kind="warning">
-            {t('orders.correctReturns', {
-              status:
-                words.of('order', { ...doc.record, status: repack.status }) ??
-                stateWord(repack.status),
-            })}
-          </FormMessage>
+        {/* nothing while a grid is open, whose figures are not the lines' yet */}
+        {!locked && !bad && !badProduct && !badQuantity && !picking.open && (
+          <RepackSays page={page} doc={doc} sent={sent} />
         )}
         <ActionRow>
           <ActionButton
@@ -389,6 +382,7 @@ export function OrderCorrect({
           </ActionButton>
         </ActionRow>
       </Stack>
+      <PickingWindow picking={picking} picks={page.quantityPicks} locked={locked} />
     </SectionCard>
   );
 }

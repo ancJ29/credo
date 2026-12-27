@@ -923,6 +923,15 @@ describe('the kinds of company a seed fills', () => {
         '3XL',
         'FreeSize',
       ]);
+      // both are picked on an order's line; no other kind ticks a field
+      expect(fields.map((field) => field.pickedOnOrder)).toEqual([true, true]);
+      expect(
+        DEMO_KINDS.filter((kind) =>
+          [kind.customers, kind.products].some((list) =>
+            list.fields.some((field) => field.pickedOnOrder),
+          ),
+        ),
+      ).toEqual([sportswear]);
       expect(records).toHaveLength(20);
       expect(records.some((one) => one.stocked)).toBe(false);
       expect(start).toEqual({});

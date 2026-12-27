@@ -34,7 +34,10 @@ export function ListSettings({
   onSave,
   onRefused,
   onReload,
+  picking,
 }: {
+  /** The products' list: a field may be picked on orders. */
+  picking?: boolean;
   head: Head;
   setup: ListSetup;
   /** The page's last re-read failed: the setup drawn is the one held before it. */
@@ -95,6 +98,7 @@ export function ListSettings({
               nextKey={nextKey}
               open={open}
               onOpen={setOpen}
+              picking={picking}
             />
           </SettingsSection>
         </Stack>

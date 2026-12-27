@@ -318,5 +318,18 @@ describe('where a correction of the goods takes an order (repack)', () => {
     });
     expect(repackTo(DEFAULT_FLOW, at('ready'), [line])).toBeUndefined();
     expect(repackTo(DEFAULT_FLOW, at(), other)).toBeUndefined();
+
+    // another size at the same quantity is another good; the same cells are not
+    const cells = (size: string) => [{ of: { size }, quantity: 2 }];
+    const picked = {
+      ...at('ready'),
+      lines: [{ ...line, picks: { fields: [], cells: cells('L') } }],
+    };
+    expect(
+      repackTo(DEFAULT_FLOW, picked as unknown as Order, [{ ...line, cells: cells('XL') }]),
+    ).toEqual({ status: 'confirmed', rule: REPACK_RULE });
+    expect(
+      repackTo(DEFAULT_FLOW, picked as unknown as Order, [{ ...line, cells: cells('L') }]),
+    ).toBeUndefined();
   });
 });

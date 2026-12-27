@@ -75,6 +75,8 @@ import {
   correctedLines,
   correctOrderRequestSchema,
   correctionStands,
+  PICKS_REFUSED,
+  type OrderLine,
   confirmedAlone,
   type CorrectOrderRequest,
   seenRequestSchema,
@@ -1707,16 +1709,19 @@ export function createFakeApi({
   });
   /** A save's customer and lines as the BFF prices them: a customer or a product the lists lack
    * is a 400. */
-  const priced = (
-    request: SaveOrderRequest,
-    held: readonly { productId: string; code: string }[] = [],
-  ) => {
+  const priced = (request: SaveOrderRequest, held: readonly OrderLine[] = []) => {
     const customer = request.walkIn
       ? walkInCopyOf(request.walkIn)
       : request.customerId === undefined
         ? undefined
         : customers.at(request.customerId)?.record;
-    const lines = priceLines(request.lines, products.records(), pricesOn(config));
+    const lines = priceLines(
+      request.lines,
+      products.records(),
+      pricesOn(config),
+      listFields.products,
+      held,
+    );
     if (!customer) throw new ApiError(400, false, null, GONE_CUSTOMER);
     if (lines.kind === 'unknown')
       throw new ApiError(
@@ -1736,6 +1741,7 @@ export function createFakeApi({
         ),
       );
     }
+    if (lines.kind === 'picks') throw new ApiError(400, false, null, PICKS_REFUSED);
     if (lines.kind !== 'priced') throw new ApiError(400);
     // The total is none, never a 0, where a line holds no price.
     const total = lines.total === undefined ? {} : { total: lines.total };
@@ -4478,6 +4484,7 @@ export function createFakeApi({
             request.lines,
             products.records(),
             pricesOn(config),
+            listFields.products,
           );
           if (priced.kind !== 'priced') {
             throw new ApiError(
@@ -4488,7 +4495,9 @@ export function createFakeApi({
                 ? goneProduct(priced.productId)
                 : priced.kind === 'unpriced'
                   ? unpricedProduct(priced.productId)
-                  : null,
+                  : priced.kind === 'picks'
+                    ? PICKS_REFUSED
+                    : null,
             );
           }
           const corrected = correctedNow();

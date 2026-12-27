@@ -330,6 +330,7 @@ function fieldWords(t: TFunction, field: CustomField): string {
       : []),
     ...(field.inList ? [t('settings.file.inList')] : []),
     ...(field.onNote ? [t('setup.ownOnNote')] : []),
+    ...(field.pickedOnOrder ? [t('setup.ownPicked')] : []),
   ].join(' · ');
 }
 

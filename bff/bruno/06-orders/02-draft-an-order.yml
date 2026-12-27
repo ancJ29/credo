@@ -37,3 +37,5 @@ settings:
 
 docs: |-
   Needs `customerId` and `productId` kept by the customers and products folders. The order's id is made here, as the page makes it: `O`, today's date as eight digits, then a ulid (the day in it is held against the back end's own, one day either way). Keeps the order's id as `orderId` and its version as `version`.
+
+  A company whose products have a field picked on orders ("Chọn trên đơn hàng") may say how a line is made up: `{ "productId": "…", "quantity": 3, "cells": [{ "of": { "size": "M" }, "quantity": 1 }, { "of": { "size": "L" }, "quantity": 2 }] }`, the cells adding up to the quantity, by the fields' keys; a key not ticked is a 400.

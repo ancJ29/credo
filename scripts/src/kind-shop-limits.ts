@@ -20,6 +20,8 @@ import {
   NOTE_MAX,
   orderRoutes,
   type PhotoAddressReply,
+  PICK_CELLS_MAX,
+  type Product,
   PROOF_MAX,
   ROUTES,
   type SavedCustomer,
@@ -79,6 +81,42 @@ const ORDER_FIELDS = [
   ownField('otherAddress', 'Địa chỉ giao khác', 'Another delivery address'),
 ];
 const NOTE_FIELDS = [ownField('crates', 'Số thùng', 'Crates')];
+
+/** The lines of the picked order, and the words of a field of one's own words each line fills. */
+const PICKED_LINES = 10;
+const PICKED_WORDS = 3;
+
+/** Ten products' lines, each with every option of a ticked choice and three words of a ticked list of words (the
+ * product's own first, then other products'), 10 of each; none where no field is picked on orders. */
+function pickedOf(fields: readonly CustomField[], products: readonly Product[]) {
+  const ticked = fields.filter((field) => field.pickedOnOrder);
+  if (ticked.length === 0) return [];
+  const wordsOfProduct = ({ extra }: Product, key: string) => {
+    const held = extra[key];
+    return Array.isArray(held) ? held.filter((word) => typeof word === 'string') : [];
+  };
+  return products.slice(0, PICKED_LINES).flatMap((product) => {
+    let combinations: Record<string, string>[] = [{}];
+    for (const { key, kind, options } of ticked) {
+      const values =
+        kind === 'choices'
+          ? options.map((option) => option.value)
+          : [...new Set([product, ...products].flatMap((one) => wordsOfProduct(one, key)))].slice(
+              0,
+              PICKED_WORDS,
+            );
+      if (values.length === 0) continue;
+      combinations = combinations.flatMap((of) => values.map((value) => ({ ...of, [key]: value })));
+    }
+    const cells = combinations
+      .filter((of) => Object.keys(of).length > 0)
+      .slice(0, PICK_CELLS_MAX)
+      .map((of) => ({ of, quantity: 10 }));
+    return cells.length === 0
+      ? []
+      : [{ productId: product.id, quantity: cells.length * 10, cells }];
+  });
+}
 
 /** Records a run of a command may change, one for each act it does: confirmed orders nobody was given, two widths of
  * three acts each, and waiting notes of the driver's, three acts of one width. */
@@ -297,12 +335,25 @@ export async function makeLimits({
     for (let at = 0; at < SPARE_ORDERS; at += 1) await confirmed(short);
     if (driver) for (let at = 0; at < SPARE_NOTES; at += 1) await given(short);
 
+    // Where the company picks fields on its orders, one more order of ten lines, each with every combination filled.
+    const picked = pickedOf(
+      (await copy<{ products: CustomField[] }>('list-fields')).products,
+      (await copy<StoredProducts>('products')).records.map(({ record }) => record),
+    );
+    const bySize =
+      picked.length === 0
+        ? []
+        : [await given({ customerId: customer.id, lines: picked, extra: {} })];
+
     return {
       customer: customer.id,
-      orders: [delivered.id, stopped.id, sent.id, noContact.id],
-      deliveries: [delivered.note, stopped.note, noContact.note].flatMap((note) =>
-        note ? [note.id] : [],
-      ),
+      orders: [delivered.id, stopped.id, sent.id, noContact.id, ...bySize.map(({ id }) => id)],
+      deliveries: [
+        delivered.note,
+        stopped.note,
+        noContact.note,
+        ...bySize.map(({ note }) => note),
+      ].flatMap((note) => (note ? [note.id] : [])),
     };
   } finally {
     await app.close();

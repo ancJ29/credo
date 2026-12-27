@@ -2844,6 +2844,7 @@ const SPORTSWEAR: DemoKind = {
           label: { vi: size, en: size },
         })),
         inList: true,
+        pickedOnOrder: true,
       },
       {
         key: 'colour',
@@ -2851,6 +2852,7 @@ const SPORTSWEAR: DemoKind = {
         kind: 'words',
         options: [],
         inList: true,
+        pickedOnOrder: true,
       },
     ],
     records: [

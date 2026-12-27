@@ -196,6 +196,14 @@ describe('the shop of a kind, for a command of the stack', () => {
     expect(bare.customer.extra['address']).toBeDefined();
 
     // what a command may change stands outside the lists named: a draft, orders nobody was given, the driver's notes
+    // the kind picks sizes and colours: one more order of ten lines, every size by three colours, with its note
+    const bySize = orders.find((o) => o.id === shop.limits.orders[4])!;
+    expect(bySize.lines).toHaveLength(10);
+    for (const line of bySize.lines as { quantity: number; picks: { cells: unknown[] } }[]) {
+      expect(line.picks.cells).toHaveLength(21);
+      expect(line.quantity).toBe(210);
+    }
+    expect(notes.find((n) => n.id === shop.limits.deliveries[3])!.lines).toEqual(bySize.lines);
     const named = new Set([...shop.limits.orders, ...shop.limits.deliveries]);
     const drafts = orders.filter(
       (o) => o.state === 'draft' && o.customer.id === shop.limits.customer,
@@ -250,6 +258,15 @@ describe('the shop of a kind, for a command of the stack', () => {
     });
     kind.staff.people[0].department = null;
     kind.flow = null;
+    // a field picked on orders that no product has a word of: nothing to fill, no order more
+    kind.products.fields.push({
+      key: 'cut',
+      label: { vi: 'Kiểu cắt', en: 'Cut' },
+      kind: 'words',
+      options: [],
+      inList: false,
+      pickedOnOrder: true,
+    });
 
     const shop = await withKind(kind, () => makeKindShop(stack, kind, QUIET));
 
