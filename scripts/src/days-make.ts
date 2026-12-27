@@ -195,6 +195,11 @@ export async function makeDays({
         .sort(),
       goods,
       { cancel: config.cancelReasons ?? [], fail: config.failReasons ?? [] },
+      new Set(
+        customers
+          .filter((one) => customerPlaces(one).some((place) => place.id !== undefined))
+          .map((one) => one.code),
+      ),
     );
     const plan = [...drawn, ...readyOrders(today, days, drawn, goods, drivers.length)].filter(
       (order) => order.made <= now,
@@ -239,6 +244,7 @@ export async function makeDays({
               })),
               extra: order.extra ?? {},
               note: order.note,
+              ...(order.promised === undefined ? {} : { deliverOn: order.promised }),
               ...(order.urgent ? { urgent: true } : {}),
             });
             written += 1;

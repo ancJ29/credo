@@ -557,7 +557,14 @@ describe('the kinds of company a seed fills', () => {
       expect(sportswear.settings).toEqual({
         colour: CREDO_COLOUR,
         prices: false,
-        failReasons: ['Khách vắng', 'Khách hẹn ngày khác', 'Khách không nhận', 'Sai địa chỉ'],
+        failReasons: [
+          'Khách vắng',
+          'Khách hẹn ngày khác',
+          'Khách không nhận',
+          'Sai địa chỉ',
+          'Trễ giờ nhà xe',
+          'Nhà xe không nhận',
+        ],
         cancelReasons: [
           'Khách đổi ý',
           'Đặt trùng đơn',
@@ -769,11 +776,10 @@ describe('the kinds of company a seed fills', () => {
           fieldValueIsValid(orders![0], String(one.order!['channel']), 'vi'),
           one.customer,
         ).toBe(true);
-        expect(
-          fieldValueIsValid(deliveries![0], String(one.delivery!['parcels']), 'vi'),
-          one.customer,
-        ).toBe(true);
+        // the parcels are worked from the pieces, as every note's
+        expect(one.delivery).toBeUndefined();
       }
+      expect(deliveries![0].key).toBe(sportswear.days!.parcels!.field);
     });
 
     it('has five invented people, two on the staff and three drivers, none with the owner’s first code', () => {
@@ -846,8 +852,37 @@ describe('the kinds of company a seed fills', () => {
       expect(towns('Nhà xe Đông Hải')).toEqual(['Khánh Hòa', 'Bình Định', 'Bình Thuận']);
       expect(towns('Nhà xe Kim Long')).toEqual(['Lâm Đồng', 'Đắk Lắk', 'Gia Lai', 'Đắk Nông']);
       expect(towns('Nhà xe Thành Đạt')).toEqual(['Vũng Tàu']);
+      // each nhà xe says where the goods go on to: a town the customer's own address names, within an address's length
+      for (const { code, extra } of far) {
+        const [, depot] = customerPlaces({ extra });
+        const town = / \(gửi đi ([^)]+)\)$/.exec(depot.address)?.[1];
+        expect(String(extra.address).split(', '), code).toContain(town);
+        expect(deliveryPlaceSchema.safeParse(depot).success, code).toBe(true);
+      }
       expect([...towns('Nhà xe An Phú'), ...towns('Nhà xe Tiến Phát')]).toHaveLength(8);
       expect(depots.size).toBe(5);
+    });
+
+    it('says its days’ quantities, best sellers, buyers, fields, parcels and remarks, each naming what the shop holds', () => {
+      const days = sportswear.days!;
+      expect(days.quantities!.map(([quantity]) => quantity)).toEqual([10, 20, 30, 50, 100]);
+      const codes = sportswear.products.records.map((one) => one.code);
+      for (const code of Object.keys(days.popular!)) expect(codes).toContain(code);
+      const known = [...sportswear.customers.records, ...days.customers].map((one) => one.code);
+      const { often, every } = days.buyers!;
+      for (const code of [...Object.keys(often), ...Object.keys(every)]) {
+        expect(known).toContain(code);
+      }
+      for (const [key, values] of Object.entries(days.orderFields!)) {
+        const field = sportswear.documents!.orders!.find((one) => one.key === key)!;
+        for (const [value] of values) expect(fieldValueIsValid(field, value, 'vi')).toBe(true);
+      }
+      expect(days.parcels).toEqual({ field: 'parcels', pieces: 60 });
+      expect([days.promised, days.urgentNextDay]).toEqual([true, true]);
+      for (const reason of days.placeReasons!) {
+        expect(sportswear.settings.failReasons).toContain(reason);
+      }
+      expect(DEMO_KINDS.filter((kind) => kind.days !== undefined)).toEqual([sportswear]);
     });
 
     it('holds twenty products with their sizes and colours, both fields in the list, no stock kept', () => {
