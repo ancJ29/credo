@@ -37,9 +37,8 @@ const KINDS: Record<
   products: {
     sections: (t, record, prices, stockKept) => [
       {
-        title: t(
-          prices && record.price !== undefined ? 'lists.products.unitPrice' : 'lists.columns.unit',
-        ),
+        // headed as the product's page heads it: by the right to see prices, with a price or none
+        title: t(prices ? 'lists.products.unitPrice' : 'lists.columns.unit'),
         fields: [
           { label: t('lists.columns.unit'), value: record.unit },
           ...(prices && record.price !== undefined
