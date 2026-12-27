@@ -135,6 +135,34 @@ describe('seed: the settings area', () => {
     }
   });
 
+  it('sets the shop’s place a kind names where the company has none, leaves its own, and says where its root may not', async () => {
+    const placed = DEMO_KINDS.filter((kind) => kind.settings.shopPlace !== undefined);
+    expect(placed.length).toBeGreaterThan(0);
+    for (const { key, settings } of placed) {
+      const argv = ['--kind', key, '--areas', 'settings'];
+      const state = app();
+      expect((await run(state, {}, argv)).out).toContain("settings: set the shop's place");
+      expect(state.config.shopPlace).toEqual(settings.shopPlace);
+      expect((await run(state, {}, argv)).out.slice(1)).toEqual(['settings: nothing to set']);
+
+      const shopPlace = { address: '1 Lê Lợi', lat: 10, lng: 106 };
+      const own = app({ config: { ...startingConfig('Acme'), shopPlace } });
+      expect((await run(own, {}, argv)).out).toContain(
+        "settings: the shop's place left as the company set it",
+      );
+      expect(own.config.shopPlace).toEqual(shopPlace);
+
+      const closed = app({
+        config: startingConfig('Acme'),
+        shown: { ...ALL_SHOWN, deliveries: false },
+      });
+      expect((await run(closed, {}, argv)).out).toContain(
+        "settings: the shop's place left unset: the root may not set it (tick the section in the console, then run again)",
+      );
+      expect(closed.config).not.toHaveProperty('shopPlace');
+    }
+  });
+
   it('--check says what it would set and writes nothing', async () => {
     const state = app();
     const { status, out } = await run(state, {}, [...AREAS, '--check']);

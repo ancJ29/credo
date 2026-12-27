@@ -25,6 +25,7 @@ import {
   newFiledId,
   orderRoutes,
   type PhotoAddressReply,
+  pointOf,
   ROUTES,
   type SavedDelivery,
   type SavedOrder,
@@ -207,9 +208,7 @@ export async function makeDays({
       const driver = share(drivers, order.driver);
       const customer = customers.find((one) => one.code === order.customer)!;
       // a place of the customer's book (a carrier's depot), the usual one for who has one
-      const depot = order.ownAddress
-        ? undefined
-        : customerPlaces(customer).find((place) => place.id !== undefined);
+      const depot = customerPlaces(customer).find((place) => place.id !== undefined);
       let saved: SavedOrder;
       let note: { id: string; v: string };
       const id = () => saved.record.id;
@@ -273,7 +272,9 @@ export async function makeDays({
             version: saved.v,
             driverId: driver.person.id,
             day,
-            ...(depot ? { place: { address: depot.address, mapUrl: depot.mapUrl } } : {}),
+            ...(depot
+              ? { place: { address: depot.address, mapUrl: depot.mapUrl, ...pointOf(depot) } }
+              : {}),
           });
           note = { id: saved.request!.record.id, v: saved.request!.v };
         },
