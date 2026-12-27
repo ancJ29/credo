@@ -251,7 +251,8 @@ export function DeliveriesPage(page: PageProps) {
     ) : kept.length === 0 ? (
       narrowing.noMatch
     ) : inRange ? (
-      phone ? (
+      // Below a computer's width the days are rows, as one day is: the table needs more than a tablet holds.
+      !wide ? (
         <GroupedList
           groups={keptDayRows.map(({ day: one, rows: mine }) => ({
             key: one,
