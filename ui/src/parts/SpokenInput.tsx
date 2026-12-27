@@ -160,7 +160,7 @@ function SpokenWindow({
   const board = t(apple ? 'speak.boardIphone' : 'speak.board');
   const status = () => {
     // the question takes the line's place
-    if (ask) return '';
+    if (ask && !low) return '';
     if (trying) return t(`speak.step.${trying.step}`);
     if (silent) return missing ? t(apple ? 'speak.noMicIphone' : 'speak.noMic') : board;
     if (draft.trim()) return t('speak.review');
