@@ -2,6 +2,7 @@ import { type DeliveryRequest, numberOrder, stopsOf } from '@credo/shared';
 import { useMemo } from 'react';
 import { isLate } from './deliveryMarks';
 import type { PageProps } from './page';
+import { useSteady } from './useSteady';
 
 /** A driver's round as a list reads it. */
 export type Stops = {
@@ -12,7 +13,7 @@ export type Stops = {
   slot: (note: DeliveryRequest) => { n?: number } | undefined;
   /** A note of the round that cannot be numbered: its address has no point. */
   noPlace: (note: DeliveryRequest) => boolean;
-  /** A waiting note marked "Giao trước". */
+  /** A waiting note marked "Giao trước" that is not late: a late one is not put in order, so its mark would say nothing. */
   first: (note: DeliveryRequest) => boolean;
 };
 
@@ -26,9 +27,16 @@ export function useStops(
   notes: readonly DeliveryRequest[],
   whole: boolean,
 ): Stops | null {
-  const { shop } = page;
+  // by its two numbers: the settings may hand a new object of the same place at each draw
+  const lat = page.shop?.lat;
+  const lng = page.shop?.lng;
   const today = page.today();
-  const stops = useMemo(() => shop && stopsOf(notes, shop, today), [notes, shop, today]);
+  const steady = useSteady(notes);
+  const stops = useMemo(
+    () =>
+      lat === undefined || lng === undefined ? undefined : stopsOf(steady, { lat, lng }, today),
+    [steady, lat, lng, today],
+  );
   if (!stops) return null;
   const group = (note: DeliveryRequest) => (isLate(note, today) ? 0 : stops.has(note.id) ? 1 : 2);
   return {
@@ -48,6 +56,6 @@ export function useStops(
       return whole ? { n: at.stop } : undefined;
     },
     noPlace: (note) => stops.has(note.id) && stops.get(note.id)!.stop === undefined,
-    first: (note) => note.state === 'waiting' && note.first === true,
+    first: (note) => note.state === 'waiting' && !isLate(note, today) && note.first === true,
   };
 }

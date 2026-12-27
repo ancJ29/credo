@@ -79,6 +79,7 @@ export function HomeBlock({
               rows: rows.map(({ key, lead, name, line, side, to }) => ({
                 key,
                 lead,
+                leadFirst: lead !== undefined,
                 name,
                 line,
                 tag: side,

@@ -10,6 +10,7 @@ import classes from './GroupedList.module.css';
 type GroupRow = {
   key: string;
   lead?: ReactNode;
+  leadFirst?: boolean;
   name: string;
   line?: ReactNode;
   placeholder?: string;

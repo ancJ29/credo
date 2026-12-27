@@ -12,7 +12,7 @@ import { Stack, Text } from '@mantine/core';
 import { everyChoices } from '../../listChoices';
 import { departmentOf } from '../../staffNames';
 import { PageState } from '../../components/organisms/PageState';
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { MOST_DAYS, together, useCopy } from '../../copies';
@@ -116,8 +116,7 @@ export function DeliveriesPage(page: PageProps) {
     every: true,
     enabled: readsCloses,
   });
-  const records = copy.data?.records;
-  const rows = useMemo(() => records?.map(({ record }) => record) ?? [], [records]);
+  const rows = copy.data?.records.map(({ record }) => record) ?? [];
   // Over every note read, never the narrowed ones: the numbers are the driver's own.
   const stops = useStops(page, rows, made.whole);
   // A sum is drawn where some note holds a total: a company that typed no price sees no money on its notes.

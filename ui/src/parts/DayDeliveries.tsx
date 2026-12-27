@@ -1,4 +1,4 @@
-import type { DeliveryRequest, FlowColour, FlowIcon } from '@credo/shared';
+import { type DeliveryRequest, type FlowColour, type FlowIcon, pointOf } from '@credo/shared';
 import { Anchor, Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,7 @@ import { StatusMarked } from './StatusMarked';
 import { NoteMark } from '../components/atoms/NoteMark';
 import { StopNumber } from '../components/atoms/StopNumber';
 import { StatusBadge } from '../components/atoms/StatusBadge';
-import { addressOf, mapUrlOf } from './OrderParts';
+import { addressOf, mapOf, mapUrlOf } from './OrderParts';
 import { MapLink } from '../components/atoms/MapLink';
 import classes from './DayDeliveries.module.css';
 import { PersonName } from '../components/atoms/PersonName';
@@ -204,11 +204,13 @@ export function DeliveryTable({
       <>
         {addressOf(request)}
         {stops?.noPlace(request) && <Text {...TYPE.caption}>{t('stops.noPlace')}</Text>}
-        {addressOf(request) !== '' && mapUrlOf(request) !== '' && (
-          <div onClick={(event) => event.stopPropagation()}>
-            <MapLink url={mapUrlOf(request)} />
-          </div>
-        )}
+        {/* a link where the note holds one or a pinned point, never a search made up from the words */}
+        {addressOf(request) !== '' &&
+          (mapUrlOf(request) !== '' || pointOf(request.customer.extra) !== undefined) && (
+            <div onClick={(event) => event.stopPropagation()}>
+              <MapLink url={mapOf(request.customer.extra)} />
+            </div>
+          )}
       </>
     ),
     order: (

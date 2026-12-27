@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MenuAct } from '../components/atoms/ActionMenu';
 import { putDelivery } from '../copies';
+import { isLate } from '../deliveryMarks';
 import { ICON_SIZES } from '../design-system/tokens';
 import type { PageProps } from '../page';
 import { carries } from '../sees';
@@ -24,7 +25,9 @@ export function useNoteFirst(
   const { t } = useTranslation();
   const client = useQueryClient();
   const saving = useSave<DeliveryDoc>(page);
-  const waiting = page.shop !== undefined && doc?.record.state === 'waiting';
+  // a late note is not put in order, so it is offered no press and wears no mark
+  const waiting =
+    page.shop !== undefined && doc?.record.state === 'waiting' && !isLate(doc.record, page.today());
   const mark = waiting && doc.record.first === true;
   const may =
     waiting &&

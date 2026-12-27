@@ -6408,6 +6408,11 @@ export const GUIDELINE: {
       takes: [
         { prop: 'lead', is: 'content', line: 'The row’s picture (the avatar); none draws none.' },
         {
+          prop: 'leadFirst',
+          is: 'meaning',
+          line: 'That `lead` is part of what the row says (a stop’s number), not its picture: it stands on the name’s first line and is heard before the name.',
+        },
+        {
           prop: 'name',
           is: 'content',
           line: 'The record’s name: what a reader of the screen calls the row.',

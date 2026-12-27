@@ -96,6 +96,11 @@
   flex: none;
 }
 
+/* A lead that is part of what the row says stands on the name's first line. */
+.leadFirst {
+  align-self: flex-start;
+}
+
 .text {
   display: flex;
   flex: 1;
