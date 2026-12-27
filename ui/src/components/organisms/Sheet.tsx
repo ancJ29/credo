@@ -114,7 +114,7 @@ export function Sheet({
             <Group gap="md" wrap="nowrap" flex={1} align="flex-start">
               {lead}
               <Stack gap={4}>
-                <Drawer.Title fw={WEIGHTS.emphasis}>
+                <Drawer.Title fw={WEIGHTS.emphasis} lh={TOKENS.dialogTitle.lineHeight}>
                   {whole === undefined ? title : <Unbroken title={title} piece={whole} />}
                 </Drawer.Title>
                 {tags && (
