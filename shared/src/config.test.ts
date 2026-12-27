@@ -23,6 +23,7 @@ import {
   settingsShownOf,
   settingsShownSchema,
   SHOWN_GROUPS,
+  slipOn,
   speaksToType,
   changesDriver,
   owesLate,
@@ -290,6 +291,27 @@ describe('the change of a note’s driver', () => {
   });
 });
 
+describe('the paper slip', () => {
+  const base = startingConfig('Hoa Sen');
+
+  it('is off until the company ticks it, and keeps the phone of a tick taken off', () => {
+    const read = (deliverySlip: unknown) => tenantConfigSchema.parse({ ...base, deliverySlip });
+    expect(slipOn(read({ on: true }))).toBe(true);
+    expect(slipOn(read({ on: false, phone: '0907500001' }))).toBe(false);
+    expect(read({ on: false, phone: '0907500001' }).deliverySlip?.phone).toBe('0907500001');
+    expect(slipOn(tenantConfigSchema.parse(base))).toBe(false);
+    expect(Object.keys(tenantConfigSchema.parse(base))).not.toContain('deliverySlip');
+    expect(Object.keys(startingConfig('Hoa Sen'))).not.toContain('deliverySlip');
+  });
+
+  it('refuses a wrong phone', () => {
+    for (const phone of ['', '12345', '090750000123456']) {
+      const config = { ...base, deliverySlip: { on: true, phone } };
+      expect(tenantConfigSchema.safeParse(config).success, phone).toBe(false);
+    }
+  });
+});
+
 describe('speaking in place of typing', () => {
   const base = { name: 'Hoa Sen', colour: '#3e618c', languages: ['vi'], defaultLanguage: 'vi' };
 
@@ -331,6 +353,7 @@ describe('A save that changes a group the company is not shown', () => {
       'shopPlace',
       'speakToType',
       'changeDriver',
+      'deliverySlip',
     ]);
     expect(GROUP_FIELDS.products).toEqual([]);
     expect(GROUP_FIELDS.prices).toEqual(['prices']);
@@ -364,6 +387,7 @@ describe('A save that changes a group the company is not shown', () => {
       'owedLate',
       'repackOnCorrect',
       'usualPlaces',
+      'deliverySlip',
     ]);
     const grouped = SETTINGS.filter((field) => SETTING_GROUP[field] !== null);
     expect(

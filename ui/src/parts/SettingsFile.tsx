@@ -27,6 +27,7 @@ import {
   statusWord,
   type FlowConfig,
   flowOfLine,
+  phoneShown,
 } from '@credo/shared';
 import { Box, FileInput, Image, Stack, Text } from '@mantine/core';
 import { IconDeviceDesktop } from '@tabler/icons-react';
@@ -83,6 +84,7 @@ const RULES = {
   owedLate: { word: 'settings.file.switch' },
   repackOnCorrect: { word: 'settings.file.switch' },
   usualPlaces: { word: 'settings.file.switch' },
+  deliverySlip: { word: 'settings.file.slip' },
 } as const satisfies Record<
   keyof TenantConfig,
   { word: `settings.file.${string}`; max?: number; length?: number }
@@ -153,7 +155,7 @@ const ITEM_WORDS: Record<TickPart, Record<string, ItemWord>> = {
 const isReasons = (item: string): item is 'failReasons' | 'cancelReasons' =>
   item === 'failReasons' || item === 'cancelReasons';
 
-/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, ready numbers and rules, the delivery notes' reasons, the shop's place, the change of driver and speaking in place of typing, else Branding. */
+/** The group of the company's Settings a setting is on: the languages' two, the orders' reasons, ready numbers and rules, the delivery notes' reasons, the shop's place, the change of driver, speaking in place of typing and the paper slip, else Branding. */
 const settingsGroupWord = (
   setting: string,
 ):
@@ -166,7 +168,8 @@ const settingsGroupWord = (
     : setting === 'failReasons' ||
         setting === 'shopPlace' ||
         setting === 'speakToType' ||
-        setting === 'changeDriver'
+        setting === 'changeDriver' ||
+        setting === 'deliverySlip'
       ? 'settings.group.deliveries.name'
       : setting === 'cancelReasons' ||
           setting === 'quantityPicks' ||
@@ -390,6 +393,11 @@ function valueWords(
   if (isReasons(item) && settings[item]?.length) return settings[item].join(', ');
   if (item === 'quantityPicks' && settings[item]?.length) return settings[item].join(', ');
   if (item === 'defaultLanguage') return LANGUAGE_NAMES[value as Language];
+  if (item === 'deliverySlip' && settings.deliverySlip) {
+    const { on, phone } = settings.deliverySlip;
+    const said = t(on ? 'lists.yes' : 'lists.no');
+    return phone ? `${said}, ${phoneShown(phone)}` : said;
+  }
   if (typeof value === 'boolean') return t(value ? 'lists.yes' : 'lists.no');
   // The rest are texts; none (a setting the company never chose) and an empty one draw the blank.
   return typeof value === 'string' && value !== '' ? (

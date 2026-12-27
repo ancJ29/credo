@@ -15,7 +15,10 @@ export function useNoteFields(page: PageProps): NoteFields {
 
 /** Each list of fields with what holds its values on a note: the order's, as the note copied them, then the
  * note's own. */
-export const noteSources = (fields: NoteFields, request: DeliveryRequest): OwnSource[] => [
+export const noteSources = (
+  fields: NoteFields,
+  request: { extra: DeliveryRequest['extra']; order: Pick<DeliveryRequest['order'], 'extra'> },
+): OwnSource[] => [
   { fields: fields.order, extra: request.order.extra ?? {} },
   { fields: fields.note, extra: request.extra },
 ];

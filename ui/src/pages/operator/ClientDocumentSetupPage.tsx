@@ -23,6 +23,7 @@ import { OwnFieldsSettings } from '../../parts/OwnFieldsSettings';
 import { QuantityPicksSettings } from '../../parts/QuantityPicksSettings';
 import { ReasonSettings } from '../../parts/ReasonSettings';
 import { ShopPlaceSettings } from '../../parts/ShopPlaceSettings';
+import { SlipSettings } from '../../parts/SlipSettings';
 import { SpeakSettings } from '../../parts/SpeakSettings';
 import { clientCalls } from '../../parts/SavedSettings';
 import classes from '../../parts/settings.module.css';
@@ -197,6 +198,14 @@ function ClientDocumentSetupForm({
           <ShopPlaceSettings
             maps={maps}
             readKey={['client-shop-place', client.code]}
+            read={() => api.getClientSettings(client.code)}
+            save={clientCalls(api, client.code).save}
+            onSignedOut={onSignedOut}
+          />
+        )}
+        {kind === 'deliveries' && (
+          <SlipSettings
+            readKey={['client-slip', client.code]}
             read={() => api.getClientSettings(client.code)}
             save={clientCalls(api, client.code).save}
             onSignedOut={onSignedOut}

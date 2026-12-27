@@ -16,6 +16,7 @@ import {
   keepsUsualPlaces,
   stockOn,
   settingsShownOf,
+  slipOn,
   type SessionReply,
   type UserView,
 } from '@credo/shared';
@@ -488,6 +489,15 @@ function ClientAppBody({
     cancelReasons: config.cancelReasons,
     quantityPicks: quantityPicksOf(config),
     shop: config.shopPlace && pointOf(config.shopPlace),
+    slip: slipOn(config)
+      ? {
+          name: config.name,
+          logo: brand.logo,
+          address: config.shopPlace?.address,
+          phone: config.deliverySlip?.phone,
+          language: config.defaultLanguage,
+        }
+      : undefined,
     speaks: speaksToType(config),
     changesDriver: changesDriver(config),
     owedLate: owesLate(config),

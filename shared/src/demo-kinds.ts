@@ -91,7 +91,7 @@ export type DemoKind = {
    * lists of reasons (a delivery not made, an order's cancel), left out for a kind that keeps credo's, and the shop's place,
    * left out for a kind that puts no delivery note in order, and whether a driver may say a reason in place of typing it,
    * left out for a kind that does not, and the ready numbers beside an order's quantity box, left out for a kind that
-   * offers none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
+   * offers none, the paper slip with the shop's phone on it, left out for a kind that prints none, and the three rules of an order (one past its day with no driver is late, a change of products takes it
    * back a step, a customer's usual delivery address), each left out for a kind that does not use it, and whether a delivery
    * not delivered may go to another driver, left out for a kind where it may not. */
   settings: Required<Pick<TenantConfig, 'colour' | 'prices'>> &
@@ -106,6 +106,7 @@ export type DemoKind = {
       | 'owedLate'
       | 'repackOnCorrect'
       | 'usualPlaces'
+      | 'deliverySlip'
     >;
   staff: {
     /** Quyền chung: what every person of the company may do, the lowest layer. */
@@ -2677,6 +2678,7 @@ const SPORTSWEAR: DemoKind = {
     owedLate: true,
     repackOnCorrect: true,
     usualPlaces: true,
+    deliverySlip: { on: true, phone: '0907500001' },
     shopPlace: {
       address: '411/70 Dương Thị Mười, Quận 12, TP. Hồ Chí Minh',
       lat: 10.86878,
