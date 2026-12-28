@@ -1,4 +1,4 @@
-import { arranged, type Language, mayArrange, pointOf, type RoundDay } from '@credo/shared';
+import { arranged, type Language, pointOf, type RoundDay } from '@credo/shared';
 import { Box, Stack, Text, UnstyledButton } from '@mantine/core';
 import { IconArrowsSort, IconChevronDown } from '@tabler/icons-react';
 import { type FunctionComponent, useEffect, useRef, useState } from 'react';
@@ -10,7 +10,6 @@ import { ButtonPopover } from '../../components/atoms/ButtonPopover';
 import { Caption } from '../../components/atoms/Caption';
 import { FormMessage } from '../../components/molecules/FormMessage';
 import { PageFoot } from '../../components/organisms/PageFoot';
-import { PageState } from '../../components/organisms/PageState';
 import {
   type PickerChoice,
   PickerChoices,
@@ -133,12 +132,11 @@ function Sort(page: PageProps) {
   const language = i18n.language as Language;
   const icons = useIconSizes();
   const today = page.today();
-  const may = mayArrange(page.user);
   const [params, setParams] = useSearchParams();
   const codes = useCodesNow(page, ['staff']);
   // The days read for today hold every note from today on.
-  const made = useMadeDays('deliveries', today, page, today, { enabled: may });
-  const rounds = useCopy('rounds', page, { every: true, enabled: may });
+  const made = useMadeDays('deliveries', today, page, today);
+  const rounds = useCopy('rounds', page, { every: true });
   const write = useSave<undefined>(page);
   // A reload draws the orders the device keeps, unchecked where they are under a minute old: they are checked once, so
   // that another's save is said.
@@ -150,7 +148,7 @@ function Sort(page: PageProps) {
     checked.current = true;
     rounds.refresh();
   }, [opened, rounds]);
-  const [drafts, setDrafts] = useState(() => readDrafts(page.lists?.read('roundDrafts') ?? null));
+  const [drafts, setDrafts] = useState(() => readDrafts(page.lists?.read('roundDrafts')));
   /** What each act took the place of, a driver's day each, for "Hoàn tác". */
   const [history, setHistory] = useState<Record<string, (RoundDraft | undefined)[]>>({});
   /** The driver's day saved last, said until the next act. */
@@ -314,7 +312,7 @@ function Sort(page: PageProps) {
         );
         if (!done) return;
         // Written to the device here too: the page may have been left while the call ran.
-        const held = readDrafts(page.lists?.read('roundDrafts') ?? null);
+        const held = readDrafts(page.lists?.read('roundDrafts'));
         page.lists?.write('roundDrafts', without(held, key));
         setDrafts((now) => without(now, key));
         setHistory((held) => ({ ...held, [key]: [] }));
@@ -433,13 +431,6 @@ function Sort(page: PageProps) {
     );
   }
 
-  if (!may) {
-    return (
-      <PageState state="forbidden" title={t('forbidden.title')}>
-        {t('forbidden.text')}
-      </PageState>
-    );
-  }
   return (
     <PageShell
       title={t('stops.sort')}

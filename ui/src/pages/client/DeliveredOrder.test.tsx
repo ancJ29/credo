@@ -68,6 +68,16 @@ describe('for you to deliver, first in the orders', () => {
     ).toBeTruthy();
   });
 
+  it('is not drawn on a PC, where the driver’s page is refused', async () => {
+    atWidth('wide');
+    openApp('/orders', { as: TUNG, language: 'vi' });
+    await screen.findByRole('table', { name: words.nav.orders }, { timeout: 5000 });
+
+    expect(
+      screen.queryByRole('region', { name: new RegExp(`^${words.myDeliveries.toDo}`) }),
+    ).toBeNull();
+  });
+
   it('says no money to collect on a note of products with no price: the customer and the number alone', async () => {
     openApp('/orders', {
       as: TUNG,

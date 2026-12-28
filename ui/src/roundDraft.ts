@@ -13,7 +13,9 @@ export type RoundDraft = { stops: string[]; seen: number | null };
 export const draftKey = (driver: string, day: string) => `${driver}/${day}`;
 
 /** The drafts a kept state holds; what is not one is left out. */
-export function readDrafts(state: Record<string, unknown> | null): Record<string, RoundDraft> {
+export function readDrafts(
+  state: Record<string, unknown> | null | undefined,
+): Record<string, RoundDraft> {
   const drafts: Record<string, RoundDraft> = {};
   for (const [key, value] of Object.entries(state ?? {})) {
     const { stops, seen } = (value ?? {}) as Record<string, unknown>;

@@ -1,3 +1,4 @@
+import { addDays, type DeliveryRequest } from '@credo/shared';
 import { DEMO_DELIVERIES, DEMO_TODAY } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -39,7 +40,7 @@ const memory = (): KeyValue => {
 
 /** A company with a shop's place and the driver's day already put in an order; `open` draws the sort page on the one
  * device and its store, so a second call is a reload. */
-async function arranged() {
+async function arranged({ save: saved = true, today = () => DEMO_TODAY } = {}) {
   const parts = sceneParts({ language: 'en' });
   const { api, device } = parts;
   const original: Api = { ...api };
@@ -49,7 +50,8 @@ async function arranged() {
     held.version,
   );
   const ids = STOPS.map((one) => one.id);
-  await original.orderRound(DAY, { driver: DRIVER, stops: ids, seen: null });
+  if (saved) await original.orderRound(DAY, { driver: DRIVER, stops: ids, seen: null });
+  let now = today();
   const stored = async () => {
     const copy = await original.roundsCopy('');
     if (!copy.changed) throw new Error('no version');
@@ -63,7 +65,7 @@ async function arranged() {
         device={device}
         passkeys={parts.passkeys}
         build={parts.build}
-        today={parts.today}
+        today={() => now}
         copyStore={copyStore}
         test
       />,
@@ -74,7 +76,11 @@ async function arranged() {
     const { at } = await stored();
     await original.orderRound(DAY, { driver: DRIVER, stops: ids.slice(-1), seen: at });
   };
-  return { api, ids, stored, open, another };
+  /** The day the pages opened from now on are drawn on. */
+  const turnTo = (day: string) => {
+    now = day;
+  };
+  return { api, ids, stored, open, another, turnTo };
 }
 
 const downs = () => screen.findAllByRole('button', { name: /down/i });
@@ -401,4 +407,165 @@ describe('a stop’s place chosen from its number', () => {
       await downs();
     },
   );
+});
+
+describe('the sort page at its edges', () => {
+  /** Every delivery read changed by `change`; `undefined` leaves it out. */
+  const reading = (api: Api, change: (note: DeliveryRequest) => DeliveryRequest | undefined) => {
+    const read = api.deliveriesCopy.bind(api);
+    return vi.spyOn(api, 'deliveriesCopy').mockImplementation(async (day, version) => {
+      const reply = await read(day, version);
+      if (!reply.changed) return reply;
+      const records = reply.data.records.flatMap((doc) => {
+        const record = change(doc.record);
+        return record ? [{ ...doc, record }] : [];
+      });
+      return { ...reply, data: { ...reply.data, records } };
+    });
+  };
+  /** Every stop with a pin, so the automatic order is offered. */
+  const pinned = (note: DeliveryRequest) => ({
+    ...note,
+    customer: { ...note.customer, extra: { ...note.customer.extra, lat: 10.1, lng: 106 } },
+  });
+
+  it('sends a company with no shop’s place to the delivery notes', async () => {
+    openApp('/deliveries/sort');
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: words.nav.deliveries }),
+    ).toBeTruthy();
+  });
+
+  it('reads the orders again at “Thử lại” where they could not be read', async () => {
+    const { api, open } = await arranged();
+    vi.spyOn(api, 'roundsCopy').mockRejectedValueOnce(new Error('down'));
+    open();
+
+    await userEvent.click(await screen.findByRole('button', { name: words.common.retry }));
+    expect(await downs()).toHaveLength(STOPS.length);
+  });
+
+  it('keeps a draft of a day nobody had arranged; the automatic order pressed twice is one step', async () => {
+    const { api, ids, stored, open } = await arranged({ save: false });
+    reading(api, pinned);
+    open();
+    await downs();
+    const given = drawnIds() as string[];
+    // the first stop moved down three times: each time the draft is made over the one before it
+    for (const moved of [1, 2, 3]) {
+      await userEvent.click((await downs())[0]);
+      expect(drawnIds()).toEqual(moved % 2 ? turned(given) : given);
+    }
+
+    await userEvent.click(screen.getByRole('button', { name: words.stops.auto }));
+    const made = drawnIds();
+    await userEvent.click(screen.getByRole('button', { name: words.stops.auto }));
+    await userEvent.click(screen.getByRole('button', { name: words.stops.undo }));
+    expect(drawnIds()).not.toEqual(made);
+    await userEvent.click(screen.getByRole('button', { name: words.stops.auto }));
+    await userEvent.click(save());
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    expect((await stored()).stops).toHaveLength(ids.length);
+  });
+
+  it('holds no draft that another has since saved', async () => {
+    const { api, ids, stored, open } = await arranged();
+    const first = open();
+    await userEvent.click((await downs())[0]);
+    const { at } = await stored();
+    await api.orderRound(DAY, { driver: DRIVER, stops: turned(ids), seen: at });
+    first.unmount();
+    open();
+
+    await downs();
+    expect(drawnIds()).toEqual(turned(ids));
+    await waitFor(() => expect(save().hasAttribute('disabled')).toBe(true), SLOW);
+    expect(screen.queryByText(words.stops.changed)).toBeNull();
+  });
+
+  it('drops the draft of a day gone by, and says where nobody is left waiting', async () => {
+    const { ids, open, turnTo } = await arranged();
+    const first = open();
+    await userEvent.click((await downs())[0]);
+    first.unmount();
+    turnTo('2030-01-01');
+    const later = open();
+    expect(await screen.findByText(words.stops.nobody, {}, SLOW)).toBeTruthy();
+    later.unmount();
+
+    turnTo(DEMO_TODAY);
+    open();
+    await downs();
+    expect(drawnIds()).toEqual(ids);
+  });
+
+  it.each([
+    [1, words.stops.deliveredAheadOne],
+    [2, words.stops.deliveredAhead],
+  ])(
+    'counts %i stops delivered ahead of the numbers, and says when an order made by itself was made',
+    async (gone, said) => {
+      const { api, ids, open } = await arranged();
+      /** Stops of the same day delivered already, which the saved order holds first. */
+      const ahead = Array.from({ length: gone }, (_, at) => `${ids[0]}-${at}`);
+      const read = api.deliveriesCopy.bind(api);
+      vi.spyOn(api, 'deliveriesCopy').mockImplementation(async (day, version) => {
+        const reply = await read(day, version);
+        if (!reply.changed) return reply;
+        const records = reply.data.records.flatMap((doc) =>
+          doc.record.id === ids[0]
+            ? [
+                doc,
+                ...ahead.map((id) => ({
+                  ...doc,
+                  record: { ...doc.record, id, state: 'delivered' as const },
+                })),
+              ]
+            : [doc],
+        );
+        return { ...reply, data: { ...reply.data, records } };
+      });
+      const rounds = api.roundsCopy.bind(api);
+      vi.spyOn(api, 'roundsCopy').mockImplementation(async (version) => {
+        const reply = await rounds(version);
+        if (!reply.changed) return reply;
+        const records = reply.data.records.map((doc) => {
+          const days = doc.record.days.map((one) => ({
+            ...one,
+            stops: [...ahead, ...one.stops],
+            hand: false,
+          }));
+          return { ...doc, record: { ...doc.record, days } };
+        });
+        return { ...reply, data: { ...reply.data, records } };
+      });
+      open();
+
+      expect(await screen.findByText(said.replace('{{n}}', String(gone)), {}, SLOW)).toBeTruthy();
+      expect(screen.getByText(new RegExp(words.stops.arrangedAt.split('{{')[0]))).toBeTruthy();
+    },
+  );
+
+  it('takes the one driver there is, asks which of their days, and leaves the driver where their sheet is closed', async () => {
+    atWidth('phone');
+    const { api, open } = await arranged();
+    reading(api, (note) => {
+      if (note.driver.id !== DRIVER) return undefined;
+      return note.id === STOPS[0].id ? { ...note, day: addDays(DAY, 1) } : note;
+    });
+    open('/deliveries/sort');
+
+    const days = await screen.findByRole('radiogroup', { name: words.stops.chooseDay });
+    expect(within(days).getAllByRole('radio').length).toBeGreaterThan(1);
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${words.stops.chooseDriver}: `) }),
+    );
+    await screen.findByRole('radiogroup', { name: words.stops.chooseDriver });
+    await userEvent.click(screen.getByRole('button', { name: words.parts.close }));
+    await waitFor(() =>
+      expect(screen.queryByRole('radiogroup', { name: words.stops.chooseDriver })).toBeNull(),
+    );
+    expect(screen.getByRole('radiogroup', { name: words.stops.chooseDay })).toBeTruthy();
+  });
 });
