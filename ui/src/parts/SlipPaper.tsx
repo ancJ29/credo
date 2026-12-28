@@ -36,7 +36,7 @@ export function SlipPaper({
             <div>
               <div className={classes.name}>{shop.name}</div>
               {shop.address && <div>{shop.address}</div>}
-              {phone && <div>{said(t('slip.tel'), phone)}</div>}
+              {phone && <div className={classes.whole}>{said(t('slip.tel'), phone)}</div>}
             </div>
           </div>
           <div className={classes.title}>{t('slip.title')}</div>
@@ -49,7 +49,9 @@ export function SlipPaper({
           <div className={classes.to}>
             <div className={classes.row}>
               <div>{said(t('orders.customer'), slip.customer.name)}</div>
-              {slip.customer.phone && <div>{said(t('slip.tel'), slip.customer.phone)}</div>}
+              {slip.customer.phone && (
+                <div className={classes.whole}>{said(t('slip.tel'), slip.customer.phone)}</div>
+              )}
             </div>
             {slip.customer.address && <div>{said(t('slip.to'), slip.customer.address)}</div>}
             {slip.fields.length > 0 && (
@@ -78,12 +80,14 @@ export function SlipPaper({
             <tbody>
               {slip.lines.map((line, at) => (
                 <tr key={at}>
-                  <td>{at + 1}</td>
+                  <td className={classes.at}>{at + 1}</td>
                   <td>
                     <div>{slip.priced ? line.name : `${line.code} · ${line.name}`}</div>
                     {slip.priced && <div>{line.code}</div>}
                     {line.picks.map((text) => (
-                      <div key={text}>{text}</div>
+                      <div key={text} className={classes.pick}>
+                        {text}
+                      </div>
                     ))}
                   </td>
                   <td className={`${classes.figure} ${classes.quantity}`}>{line.quantity}</td>
@@ -96,43 +100,44 @@ export function SlipPaper({
                 </tr>
               ))}
             </tbody>
-            {/* a body of its own, not a foot: a foot would come again on each page */}
-            <tbody>
-              <tr className={classes.sum}>
-                <td colSpan={2}>{t('slip.total')}</td>
-                <td className={classes.figure}>
+          </table>
+          {/* The total and the places to sign never part; the note's number stands with them, so a page that
+              holds them alone still says which slip it is. */}
+          <div className={classes.end}>
+            <div className={classes.total}>
+              <div>
+                {`${t('slip.total')} · `}
+                <span className={classes.whole}>{slip.number}</span>
+              </div>
+              <div className={classes.sums}>
+                <div>
                   {slip.totals.map((total) => (
                     <span key={total} className={classes.unit}>
                       {total}
                     </span>
                   ))}
-                </td>
-                {slip.priced && (
-                  <>
-                    <td />
-                    <td className={classes.figure}>
-                      {slip.total === undefined ? '' : money(slip.total)}
-                    </td>
-                  </>
+                </div>
+                {slip.priced && slip.total !== undefined && (
+                  <div className={classes.whole}>{money(slip.total)}</div>
                 )}
-              </tr>
-            </tbody>
-          </table>
-          {slip.collect !== undefined && (
-            <div className={classes.collect}>
-              {said(
-                t('orders.collectTotal'),
-                slip.collect > 0 ? money(slip.collect) : t('myDeliveries.noCollect'),
-              )}
-            </div>
-          )}
-          <div className={classes.signs}>
-            {[t('slip.giver'), t('slip.receiver')].map((who) => (
-              <div key={who}>
-                <div>{who}</div>
-                <div>{t('slip.sign')}</div>
               </div>
-            ))}
+            </div>
+            {slip.collect !== undefined && (
+              <div className={classes.collect}>
+                {said(
+                  t('orders.collectTotal'),
+                  slip.collect > 0 ? money(slip.collect) : t('myDeliveries.noCollect'),
+                )}
+              </div>
+            )}
+            <div className={classes.signs}>
+              {[t('slip.giver'), t('slip.receiver')].map((who) => (
+                <div key={who}>
+                  <div>{who}</div>
+                  <div>{t('slip.sign')}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ))}
