@@ -2,7 +2,9 @@ import { confirmThenSend } from '../tests/give';
 import { correctOrderRequestSchema, goneProduct, newFiledId } from '@credo/shared';
 import {
   DEMO_CUSTOMERS,
+  DEMO_DELIVERIES,
   DEMO_EMPLOYEES,
+  DEMO_ORDERS,
   DEMO_PRODUCTS,
   DEMO_TODAY,
   DEMO_ROOT_NAME,
@@ -190,6 +192,29 @@ describe('the fake Api’s corrections', () => {
     const done = await api.correctOrder(alone.id, { version: alone.v, lines });
     if (done.kind !== 'done') throw new Error('corrected');
     expect(done.doc.record.corrected?.by).toBe(DEMO_ROOT_NAME);
+  });
+
+  it('order-correct: a cue of 409 answers a correction and a mark read as the record stands, a conflict', async () => {
+    const cued = (call: string, who = office.client) =>
+      createFakeApi({
+        device: { authId: () => who, operatorAuthId: () => null },
+        cue: { call, status: 409 },
+      });
+    const [order] = DEMO_ORDERS;
+    const [delivery] = DEMO_DELIVERIES;
+    const stands = (id: string) => ({ kind: 'conflict', current: { record: { id } } });
+
+    expect(
+      await cued('correctOrder').correctOrder(order.id, { version: OLD, lines }),
+    ).toMatchObject(stands(order.id));
+    expect(await cued('seenOrder').seenOrder(order.id, { version: OLD })).toMatchObject(
+      stands(order.id),
+    );
+    // the delivery's mark is the driver's to read
+    const driver = cued('seenDelivery', `fake.session.${tung.id}`);
+    expect(await driver.seenDelivery(delivery.id, { version: OLD })).toMatchObject(
+      stands(delivery.id),
+    );
   });
 
   it('order-correct: an order that may no longer be put right is a conflict as it is now, and one who may not edit orders or see them is refused', async () => {

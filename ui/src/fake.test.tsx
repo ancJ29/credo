@@ -7563,6 +7563,14 @@ describe('the fake Api’s company whose owner is its first person', () => {
     });
   const herId = async (api: ReturnType<typeof owned>) => (await employeesOf(api))[0].id;
 
+  it('keeps her phone, as the operator’s create does: on her person and as her sign-in name', async () => {
+    const api = owned();
+
+    expect((await employeesOf(api))[0].extra).toEqual({ phone: '0909123456' });
+    expect(await api.signInMethods()).toMatchObject({ ownerPhone: true });
+    expect((await api.signIn('0909 123 456', 'any')).user).toMatchObject({ root: true });
+  });
+
   it('answers her as the root with a person: her name and her person’s id, and her person first, said to be the owner', async () => {
     const api = owned();
 
