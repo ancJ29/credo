@@ -117,7 +117,7 @@ export function QuantityBox({
           </Stack>
         </Group>
         {bad ? (
-          <Group justify={end && !phone ? 'flex-end' : undefined}>
+          <Group className={classes.says} justify={end && !phone ? 'flex-end' : undefined}>
             <Input.Error id={says}>{t('orders.quantityBad')}</Input.Error>
           </Group>
         ) : (

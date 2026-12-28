@@ -227,6 +227,13 @@ export function DriversForm({
             }}
             onReload={onReload}
           />
+          {/* the owner is a driver whatever is ticked, once in a department: said where the names show it, and
+              where no person is read (the console) with that condition */}
+          {people
+            ? drivers.some(({ id }) => people.find((one) => one.id === id)?.owner === true) && (
+                <Caption>{t('drivers.ownerAlways')}</Caption>
+              )
+            : setup.departments.length > 0 && <Caption>{t('drivers.ownerInDepartment')}</Caption>}
           {/* A department's untick is stored as a refusal, so the line holds only while all are ticked. */}
           {base?.[RIGHT] === true && setup.departments.every(({ id }) => ticks[id]) && (
             <Text size="sm">{t('drivers.everybody')}</Text>

@@ -163,11 +163,13 @@ export function MoveRow({
         {row.map((press) => (
           <div
             key={press.key}
-            style={
-              at === 0 && first.length === 2
+            // a grid, so that the press is as high as the one beside it (a phone's main one is 48)
+            style={{
+              display: 'grid',
+              ...(at === 0 && first.length === 2
                 ? { flex: '1 1 auto', whiteSpace: 'nowrap' }
-                : { flex: '1 1 0', minWidth: row.length === 2 ? 'fit-content' : 0 }
-            }
+                : { flex: '1 1 0', minWidth: row.length === 2 ? 'fit-content' : 0 }),
+            }}
           >
             {button(press, true)}
           </div>

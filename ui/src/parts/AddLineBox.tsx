@@ -49,7 +49,11 @@ export function AddLineBox({
           before={
             <>
               <Box className={classes.product}>{product}</Box>
-              {unpicked && <Box className={classes.unpicked}>{unpicked}</Box>}
+              {unpicked && (
+                <Box className={classes.unpicked} data-under-says={quantity.bad || undefined}>
+                  {unpicked}
+                </Box>
+              )}
             </>
           }
           act={
