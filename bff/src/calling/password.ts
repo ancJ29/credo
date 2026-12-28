@@ -61,18 +61,17 @@ export async function verifyAgainstNobody(password: string) {
   return null;
 }
 
-const CLASSES = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '@$!%*?&'];
+/** The letters and digits of a made password: no vowel, `w` or `d`, so a Vietnamese keyboard makes
+ * no accent of it and no word appears, and no look-alike. */
+const LETTERS = 'bcfghjkmnpqrstvxz';
+const DIGITS = '23456789';
 
-/** A password the app makes for a person: 12 characters holding a capital, a small letter, a digit
- * and one of `@$!%*?&`, which is the rule of a password typed (`passwordIsValid` in `shared/`).
- * Look-alike characters are left out, since it is read off a screen and handed over. */
+/** A password the app makes for a person, read off a screen and often typed by hand: a capital,
+ * nine small letters, `!` and four digits (`Tbnkhmvrqc!4827`), which meets the rule of a password
+ * typed (`passwordIsValid` in `shared/`). "!" and the digits are on one page of a phone's keyboard,
+ * so it is changed once, and the fixed shape tells a letter from a digit. About 53 bits. */
 export function madePassword() {
-  const pick = (from: string) => from[randomInt(from.length)];
-  const all = CLASSES.join('');
-  const chars = [...CLASSES.map(pick), ...Array.from({ length: 8 }, () => pick(all))];
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
-  return chars.join('');
+  const pick = (from: string, count: number) =>
+    Array.from({ length: count }, () => from[randomInt(from.length)]).join('');
+  return `${pick(LETTERS, 1).toUpperCase()}${pick(LETTERS, 9)}!${pick(DIGITS, 4)}`;
 }

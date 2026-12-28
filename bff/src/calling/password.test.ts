@@ -66,10 +66,11 @@ describe('A password is scrypt with its own salt, compared in constant time', ()
 });
 
 describe('A password the app makes follows the rule of one typed', () => {
-  it('holds a capital, a small letter, a digit and one of @$!%*?& in 12 characters, and differs each time', () => {
+  it('is a capital, nine small letters, “!” and four digits, no vowel, w or d, and differs each time', () => {
     const made = Array.from({ length: 300 }, madePassword);
     for (const password of made) {
-      expect(password).toHaveLength(12);
+      expect(password).toMatch(/^[BCFGHJKMNPQRSTVXZ][bcfghjkmnpqrstvxz]{9}![2-9]{4}$/);
+      expect(password).toHaveLength(15);
       expect(passwordIsValid(password), password).toBe(true);
     }
     expect(new Set(made).size).toBe(300);
