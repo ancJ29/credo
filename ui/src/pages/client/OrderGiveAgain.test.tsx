@@ -1,8 +1,11 @@
+import { addDays } from '@credo/shared';
 import { DEMO_ORDERS, DEMO_TODAY } from '@credo/shared/demo';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { deliveryAt } from '../../../tests/deliveries';
 import { openApp } from '../../../tests/open';
+import { boxDay } from '../../../tests/typeDay';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import { DICTIONARIES } from '../../i18n';
 
@@ -51,5 +54,37 @@ describe('an order whose delivery note was cancelled', () => {
     expect(await screen.findByRole('button', { name: words.orders.sendAgain })).toBeTruthy();
     expect(drawn.api.cancelDelivery).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: words.orders.confirm })).toBeNull();
+  });
+});
+
+describe('a give whose planned day has passed', () => {
+  it('opens on today, so that the note is not late as it is made, whether or not the company counts what it owes', async () => {
+    atWidth('wide');
+    const unsent = DEMO_ORDERS.find((one) => one.state === 'confirmed' && one.request === null)!;
+    const yesterday = addDays(DEMO_TODAY, -1);
+    for (const owedLate of [true, false]) {
+      const drawn = openApp(`/orders/${unsent.id}`, {
+        as: LAN,
+        language: 'vi',
+        override: (spied, original) => {
+          spied.getConfig.mockImplementation(async () => {
+            const doc = await original.getConfig();
+            return { ...doc, config: { ...doc.config, owedLate } };
+          });
+          spied.ordersCopy.mockImplementation(async (of, version) => {
+            const read = await original.ordersCopy(of, version);
+            if (read.changed)
+              for (const { record } of read.data.records)
+                if (record.id === unsent.id) record.deliverOn = yesterday;
+            return read;
+          });
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
+      expect((await screen.findByLabelText<HTMLInputElement>(words.orders.sendDay)).value).toBe(
+        boxDay(DEMO_TODAY),
+      );
+      drawn.unmount();
+    }
   });
 });
