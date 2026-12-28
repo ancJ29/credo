@@ -4,14 +4,21 @@ import { IconPlus } from '@tabler/icons-react';
 import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ICON_SIZES, PRESS, ROLES, TYPE } from '../design-system/tokens';
-import { holdsTyped } from '../listSearch';
+import { holdsTyped, namedFirst } from '../listSearch';
 import { usePhone } from '../usePhone';
 import { BoxPress } from './BoxPress';
 import { useSheetBox } from './PickBox';
 import { PickSheet, SheetPress } from './PickSheet';
 
 /** What the picker knows of one record: its name (what the box holds once chosen), the grey line drawn under it in the list, the words it is looked for by and its phone (found in any typed form). */
-export type Pickable = { id: string; name: string; line: string; words: string[]; phone: string };
+export type Pickable = {
+  id: string;
+  name: string;
+  code?: string;
+  line: string;
+  words: string[];
+  phone: string;
+};
 
 /** The id the last row carries: no record's id (a record's is 26 letters and digits). */
 const ADD = '+';
@@ -131,15 +138,17 @@ function TypedPicker({
       data={data}
       filter={({ options, search: words }) => {
         // The data holds no group, so every option has a value; an option but the last is a record of `records`.
-        const drawn: ComboboxItem[] = [];
-        for (const option of options as ComboboxItem[]) {
-          if (option.value === ADD) drawn.push(option);
-          else if (drawn.length < DRAWN_MAX) {
-            const one = byId.get(option.value)!;
-            if (words.trim() === '' || holdsTyped(words, one.words, one.phone)) drawn.push(option);
-          }
-        }
-        return drawn;
+        const all = options as ComboboxItem[];
+        const found = all.filter((option) => {
+          if (option.value === ADD) return false;
+          const one = byId.get(option.value)!;
+          return words.trim() === '' || holdsTyped(words, one.words, one.phone);
+        });
+        const best = namedFirst(words, found, (option) => {
+          const one = byId.get(option.value)!;
+          return [one.name, one.code ?? ''];
+        });
+        return [...best.slice(0, DRAWN_MAX), ...all.filter((option) => option.value === ADD)];
       }}
       renderOption={({ option }) =>
         option.value === ADD ? (
@@ -234,6 +243,7 @@ function PressedPicker({
           rows={records.map((one) => ({
             value: one.id,
             label: one.name,
+            code: one.code,
             line: one.line,
             words: one.words,
             phone: one.phone,
