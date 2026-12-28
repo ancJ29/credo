@@ -365,6 +365,10 @@ case "$1 $2" in
           echo "$s  $f"
         done >"$dir/bases.sha256"
         ;;
+      walk-pictures)
+        mkdir -p "$dir/walk/specs/x-snapshots"
+        echo new >"$dir/walk/specs/x-snapshots/n.png"
+        ;;
       *) exit 1 ;;
     esac
     ;;
@@ -754,6 +758,8 @@ check "  the verdict's lines: walk, ci, saved, code tree" "run 111, success, 12 
   "$(field "$ID" walk)|$(field "$ID" ci)|$(field "$ID" code-tree | grep -c '^[0-9a-f]\{40\}$') $(field "$ID" saved | grep -c "^$R/logs/[0-9-]*-$ID-candidate\$")"
 check "  saved: each run's jobs, the walk's verdict and bases" "4" \
   "$(cd "$(field "$ID" saved)" && ls walk-jobs.json ci-jobs.json walk-verdict/join.log walk-bases/bases.sha256 2>/dev/null | wc -l | tr -d ' ')"
+check "  the new pictures fetched into the same folder, after the verdict" "1 1" \
+  "$([ -s "$(field "$ID" saved)/walk-bases/walk/specs/x-snapshots/n.png" ] && echo 1 || echo 0) $(awk '/^== verdict: green/ {v = 1} v && /^== artifact walk-pictures: saved/ {print 1; exit}' "$(clog "$ID")")"
 T0=$(git -C "$WZ" rev-parse HEAD)
 rc=0
 out=$(bash "$CQ" --lands "$GREEN" --worktree "$WZ" 2>&1) || rc=$?

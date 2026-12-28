@@ -72,6 +72,20 @@ describe('the signer of a photo address', () => {
     expect(url).toBe(put('1000'));
   });
 
+  it('signs the content’s MD5 beside them where given, and a HEAD like a GET', () => {
+    const put = (md5: string) =>
+      signUrl({
+        ...example,
+        method: 'PUT',
+        headers: { 'content-type': 'image/png', 'content-length': '1', 'content-md5': md5 },
+      });
+    expect(put('a==')).toContain(
+      'X-Amz-SignedHeaders=content-length%3Bcontent-md5%3Bcontent-type%3Bhost',
+    );
+    expect(put('a==')).not.toBe(put('b=='));
+    expect(signUrl({ ...example, method: 'HEAD' })).not.toBe(published);
+  });
+
   it('is made from the environment’s three settings, or is none, and its addresses live five minutes', () => {
     expect(photoStoreOf({})).toBeNull();
     const store = photoStoreOf({

@@ -20,6 +20,7 @@
     "walks": "node --import tsx src/walks-main.ts",
     "local": "node --import tsx src/local-main.ts",
     "words": "node --import tsx src/words-main.ts",
+    "pictures": "node --import tsx src/pictures-main.ts",
     "seed": "node --import tsx src/seed-main.ts"
   },
   "dependencies": {

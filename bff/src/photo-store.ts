@@ -3,7 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 /** What one signed address is for: the object's own address (no query), the way to it, and the
  * headers the caller must send as signed. */
 export type SignInput = {
-  method: 'PUT' | 'GET';
+  method: 'PUT' | 'GET' | 'HEAD';
   /** The object's address without a query, such as `https://<host>/<bucket>/<name>`. */
   url: string;
   accessKeyId: string;
@@ -14,8 +14,9 @@ export type SignInput = {
   now: Date;
   /** Seconds the address lives. */
   expiresSeconds: number;
-  /** Headers signed beside the host: a PUT signs its type and exact length. */
-  headers?: { 'content-type': string; 'content-length': string };
+  /** Headers signed beside the host: a PUT signs its type and exact length, and may sign its
+   * content's MD5 in base64, which the bucket then holds the bytes to. */
+  headers?: { 'content-type': string; 'content-length': string; 'content-md5'?: string };
 };
 
 const hmac = (key: string | Buffer, data: string) =>
