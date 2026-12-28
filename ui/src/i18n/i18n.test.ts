@@ -42,6 +42,7 @@ describe('the Vietnamese dictionary', () => {
       'operator.walksLink',
       'orders.actOn',
       'orders.lineEach',
+      'orders.movedPart',
       'orders.pickBox',
       'orders.placeLinkHint',
       'pager.range',

@@ -560,7 +560,9 @@ describe('the waiting companies above the list', () => {
     expect(
       within(sheet).getAllByRole('button', { name: new RegExp(words.operator.copy) }),
     ).toHaveLength(2);
-    expect(within(sheet).queryByLabelText(words.operator.firstPassword)).toBeNull();
+    expect(
+      within(sheet).getByRole<HTMLTextAreaElement>('textbox', { name: words.invite.message }).value,
+    ).not.toContain(words.operator.messagePassword.split('{{')[0]);
   });
 
   it('asks before an approval in a window: the company, its code, its owner and what opens; the row’s press sends nothing and Not now keeps the request', async () => {

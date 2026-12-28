@@ -247,6 +247,7 @@ describe('who presses each step, on the operator’s page of a company’s statu
           setup: { departments: [], positions: [], extra: {} },
           version: '',
           people: { departments: {}, positions: {} },
+          stepsSet: false,
         }),
     });
 

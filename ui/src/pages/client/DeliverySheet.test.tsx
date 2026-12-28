@@ -161,7 +161,7 @@ describe('the deliveries’ quick view, from “Giao hàng của tôi”', () =>
     expect(sheet.queryByRole('button', { name: words.myDeliveries.open })).toBeNull();
     await user.click(sheet.getByRole('button', { name: words.parts.openPage }));
     expect(
-      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
     ).toBeTruthy();
   });
 

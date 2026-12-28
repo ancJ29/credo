@@ -46,13 +46,12 @@ describe('NewClient', () => {
     expect(cancel.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('asks for a code, the company’s name and its owner’s full name, and says what a code may be', () => {
+  it('asks for a code, the company’s name and its owner’s full name', () => {
     draw(<NewClient status="idle" onSubmit={vi.fn()} />);
 
     expect(screen.getByLabelText(labelled(words.code))).toBeTruthy();
     expect(screen.getByLabelText(labelled(words.companyName))).toBeTruthy();
     expect(screen.getByLabelText(labelled(words.ownerName))).toBeTruthy();
-    expect(screen.getByText(words.codeHint)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -99,7 +98,7 @@ describe('NewClient', () => {
     await user.type(screen.getByLabelText(labelled(words.ownerName)), 'Nguyễn Thị Hoa');
     await userEvent.click(screen.getByRole('button', { name: words.make }));
 
-    expect(screen.getByText(words.codeInvalid)).toBeTruthy();
+    expect(screen.getByText(words.codeLetterFirst)).toBeTruthy();
     expect(screen.getByLabelText(labelled(words.code)).getAttribute('aria-invalid')).toBe('true');
     expect(
       screen.getByLabelText(labelled(words.companyName)).getAttribute('aria-invalid'),

@@ -15,14 +15,13 @@ const zone = async () =>
 const dialog = () => within(screen.getByRole('dialog'));
 
 describe('deleting a person from their page', () => {
-  it('the root’s card holds the delete row under the lock row, with its line; a person who may only lock has the lock row alone', async () => {
+  it('the root’s card holds the delete row under the lock row; a person who may only lock has the lock row alone', async () => {
     const root = open('EMP-0006');
     const card = within(await zone());
     expect(card.getAllByRole('button').map((one) => one.getAttribute('aria-label'))).toEqual([
       words.person.switchOff,
       words.person.delete,
     ]);
-    expect(card.getByText(words.person.deleteLine)).toBeTruthy();
     root.unmount();
 
     open('EMP-0006', { as: 'EMP-0001' });

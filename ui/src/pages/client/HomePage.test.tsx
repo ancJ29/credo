@@ -458,7 +458,7 @@ describe('the driver’s home', () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: words.myDeliveries.send }));
     expect(
-      await screen.findByText(new RegExp(words.myDeliveries.doneAt.split('{{')[0])),
+      await screen.findByText(new RegExp(words.orders.deliveredAt.split('{{')[0])),
     ).toBeTruthy();
     await userEvent.click(screen.getAllByRole('link', { name: words.nav.home })[0]);
     expect(await screen.findByText(words.home.noneWaiting)).toBeTruthy();

@@ -129,6 +129,7 @@ function setup(
     setClientDocumentFields: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorServices: vi.fn(() => Promise.reject(new ApiError(null))),
     operatorBoxes: vi.fn(() => Promise.reject(new ApiError(null))),
+    companiesOfPhone: vi.fn(() => Promise.reject(new ApiError(null))),
     ...staffCalls,
     ...passkeyCalls,
     ...(typeof overrides === 'function' ? overrides(device) : overrides),

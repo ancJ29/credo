@@ -130,7 +130,7 @@ describe('a client’s root password set anew', () => {
       confirm: expect.objectContaining({ token: 'fake.token' }) as unknown,
     });
     expect(document.body.innerHTML).not.toContain(GOOD);
-    expect(screen.queryByLabelText(words.operator.rootMadePassword)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: words.invite.message })).toBeNull();
   });
 
   it('Left empty, the app makes one: shown once with a copy button, and gone after the operator leaves', async () => {
@@ -145,12 +145,10 @@ describe('a client’s root password set anew', () => {
       'hoa-sen',
       expect.objectContaining({ password: null }),
     );
-    expect(screen.getByLabelText<HTMLInputElement>(words.operator.rootMadePassword).value).toBe(
-      MADE,
-    );
     expect(
-      screen.getByRole('button', { name: `Copy: ${words.operator.rootMadePassword}` }),
-    ).toBeTruthy();
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.invite.message }).value,
+    ).toContain(words.operator.messagePassword.replace('{{password}}', MADE));
+    expect(screen.getByRole('button', { name: words.invite.copy })).toBeTruthy();
 
     // the one way back stands above the title; the bottom one is gone
     expect(screen.queryByRole('link', { name: words.operator.back })).toBeNull();

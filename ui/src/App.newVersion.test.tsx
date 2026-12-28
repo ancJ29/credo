@@ -191,7 +191,7 @@ describe('the console’s offer waits while a value is shown once', () => {
       'hoa-sen',
     );
     await user.click(screen.getByRole('button', { name: words.operator.rootSet }));
-    await screen.findByLabelText(words.operator.rootMadePassword);
+    await screen.findByRole('textbox', { name: words.invite.message });
     await shownOnce(pageIsOld);
   });
 

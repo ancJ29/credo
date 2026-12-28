@@ -94,14 +94,8 @@ describe('AddClientPage', () => {
       screen.getByRole<HTMLInputElement>('textbox', { name: labelled(words.operator.link) }).value,
     ).toBe(`${window.location.origin}/login?client-code=minh-phat`);
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: labelled(words.operator.rootName) })
-        .value,
-    ).toBe('root');
-    expect(
-      screen.getByRole<HTMLInputElement>('textbox', {
-        name: labelled(words.operator.firstPassword),
-      }).value,
-    ).toBe(made.password);
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: words.invite.message }).value,
+    ).toContain(words.operator.messagePassword.replace('{{password}}', made.password));
 
     await userEvent.click(screen.getByRole('button', { name: words.operator.another }));
 
@@ -197,7 +191,7 @@ describe('AddClientPage', () => {
     page(makeClient);
     await fillAndMake('x');
 
-    expect(screen.getByText(words.operator.codeInvalid)).toBeTruthy();
+    expect(screen.getByText(words.operator.codeShort)).toBeTruthy();
     expect(makeClient).not.toHaveBeenCalled();
   });
 

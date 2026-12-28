@@ -340,7 +340,7 @@ async function walk(page: Page, language: Language, width: number) {
   await page.getByRole('button', { name: words.setup.edit.replace('{{name}}', 'Kho') }).click();
   await expect(page.getByRole('button', { name: `${words.setup.remove} Kho` })).toBeDisabled();
   await expect(
-    page.getByText(new RegExp(words.setup.stillPeople.replace('{{count}}', '\\d+'))),
+    page.getByText(new RegExp(words.setup.stillInDepartment.replace('{{count}}', '\\d+'))),
   ).toBeVisible();
   await at('26-settings-staff');
 
