@@ -12,6 +12,7 @@ export function PhoneInput({
   description,
   required,
   leftSection,
+  error,
 }: {
   label: string;
   value: string;
@@ -20,6 +21,7 @@ export function PhoneInput({
   description?: string;
   required?: boolean;
   leftSection?: ReactNode;
+  error?: string;
 }) {
   const { t } = useTranslation();
   const [left, setLeft] = useState(false);
@@ -42,7 +44,7 @@ export function PhoneInput({
         // a "+" or "+8" left unfinished is not kept
         if (normalisePhone(shown) !== shown) onChange(normalisePhone(shown));
       }}
-      error={refused && (left || showError) ? t('phone.invalid') : undefined}
+      error={error ?? (refused && (left || showError) ? t('phone.invalid') : undefined)}
     />
   );
 }

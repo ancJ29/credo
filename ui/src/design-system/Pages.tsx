@@ -32,6 +32,7 @@ import {
   toCollectOf,
   STARTING_SHOWN,
   ALL_SHOWN,
+  ROOT_NAME,
 } from '@credo/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ActionButton } from '../components/atoms/ActionButton';
@@ -54,7 +55,6 @@ import { UnitWords } from '../components/atoms/UnitWords';
 import { MenuRow } from '../components/atoms/MenuRow';
 import { StatusBadge, type Status } from '../components/atoms/StatusBadge';
 import { ActionRow } from '../components/atoms/ActionRow';
-import { CopyText } from '../components/molecules/CopyText';
 import { DataTable } from '../components/molecules/DataTable';
 import { DetailField } from '../components/molecules/DetailField';
 import { FormMessage } from '../components/molecules/FormMessage';
@@ -125,6 +125,7 @@ import { PALETTES } from './palettes';
 import { PICTURE, PICTURE_ON_COLOUR } from './Photos';
 import { DangerZone } from '../components/organisms/DangerZone';
 import { InPlace } from './InPlace';
+import { OwnerMessageSheet } from '../parts/OwnerMessageSheet';
 import { NOTHING, SAMPLES, useLanguage, SAMPLE_SLOT } from './samples';
 import { spokenName } from '../staffNames';
 import { ICON_SIZES, TONES } from './tokens';
@@ -925,7 +926,7 @@ export const MenuPageStates = [
 /** The company and its code the confirm page's samples name: the gallery's own, no real client's. */
 const CLIENT_CODE = 'sample-shop';
 /** A one-time password the made state shows once: made up for the sample. */
-const MADE_PASSWORD = 'k7Tq-92xv-Lm4d';
+const MADE_PASSWORD = 'Tbnkhmvrqc!4827';
 
 /** The confirm page before the act: what will happen first, the standing warning at a delete, the code to type, then the last press and the way back. */
 function Confirm({ erase }: { erase: boolean }) {
@@ -977,32 +978,25 @@ function Confirm({ erase }: { erase: boolean }) {
   );
 }
 
-/** The confirm page after the act: the success, the made value in its framed card, large, with the copy button at the row’s end, and the way back. */
+/** The confirm page after the act: the message for the owner with the new password, in its held window. */
 function ConfirmMade() {
-  const { t } = useTranslation();
+  const { shop } = SAMPLES[useLanguage()];
   return (
-    <Stack p="md" gap="lg">
-      <PageShell
-        title={t('operator.rootMadeTitle')}
-        back={{ href: '#', children: t('nav.clients') }}
-        status="ready"
-      >
-        <FormMessage kind="success">{t('operator.rootMadeIntro')}</FormMessage>
-        <Panel>
-          <CopyText
-            value={MADE_PASSWORD}
-            label={t('operator.copy')}
-            about={t('operator.rootMadePassword')}
-            field={t('operator.rootMadePassword')}
-          />
-        </Panel>
-        <ActionRow>
-          <ActionButton meaning="main" to="/operator/clients">
-            {t('operator.back')}
-          </ActionButton>
-        </ActionRow>
-      </PageShell>
-    </Stack>
+    <>
+      <Confirm erase={false} />
+      <OwnerMessageSheet
+        message={{
+          kind: 'again',
+          company: shop,
+          code: CLIENT_CODE,
+          link: `https://${CLIENT_CODE}.example.com/login`,
+          phone: '0901234567',
+          rootName: ROOT_NAME,
+          password: MADE_PASSWORD,
+        }}
+        onDone={NOTHING}
+      />
+    </>
   );
 }
 
