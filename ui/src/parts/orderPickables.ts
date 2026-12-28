@@ -17,6 +17,7 @@ export function usePickables(customers: Customer[], products: Product[], prices:
         return {
           id: one.id,
           name: one.name,
+          code: one.code,
           line: [phoneText, one.code].filter(Boolean).join(' · '),
           words: [one.name, one.code, phoneText, textIn(one.extra['address'])],
           phone: phoneText,
@@ -30,6 +31,7 @@ export function usePickables(customers: Customer[], products: Product[], prices:
       products.map((one): Pickable => ({
         id: one.id,
         name: one.name,
+        code: one.code,
         // the code alone; a price says what it is for
         line:
           prices && one.price !== undefined

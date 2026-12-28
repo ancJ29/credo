@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BottomSheet } from '../components/atoms/BottomSheet';
 import { type PickerChoice, PickerChoices } from '../components/organisms/PickerSheet';
 import { ICON_SIZES } from '../design-system/tokens';
-import { holdsTyped } from '../listSearch';
+import { holdsTyped, namedFirst } from '../listSearch';
 import { useEscapeAlone } from '../useEscapeAlone';
 import { useFirstRows } from '../useFirstRows';
 import { useInSight } from '../useInSight';
@@ -18,6 +18,8 @@ const DRAWN = 50;
 
 /** One row: what is drawn of it, and what it is looked for by where that is more than its words. */
 export type PickRow = PickerChoice & {
+  /** Its code, looked for as its words are: a row found by it, or by its label, stands first. */
+  code?: string | undefined;
   words?: readonly string[] | undefined;
   phone?: string | undefined;
 };
@@ -75,7 +77,11 @@ export function PickSheet({
   const found =
     typed.trim() === ''
       ? rows
-      : rows.filter((row) => holdsTyped(typed, row.words ?? [row.label], row.phone ?? ''));
+      : namedFirst(
+          typed,
+          rows.filter((row) => holdsTyped(typed, row.words ?? [row.label], row.phone ?? '')),
+          (row) => [row.label, row.code ?? ''],
+        );
   const held = typeof chosen === 'string' ? [chosen] : chosen;
   const [least] = useState(() => rows.findIndex(({ value }) => held.includes(value)) + 1);
   const first = useFirstRows(found.length, { size: DRAWN, least });
