@@ -10,12 +10,7 @@ import { TAGS_PER_CALL } from './c-storage';
 import { dayIsValid, numbersGivenSchema, staffSwitchesSchema } from './fields';
 import { idSchema, ULID } from './ids';
 import { permissionLayerSchema } from './permissions';
-import {
-  boxNameSchema,
-  clientCodeSchema,
-  KEPT_CODES,
-  passkeyNameSchema,
-} from './records';
+import { boxNameSchema, clientCodeSchema, KEPT_CODES, passkeyNameSchema } from './records';
 import { typedNameSchema, typedPhoneSchema } from './signups';
 
 export const ROUTES = {
