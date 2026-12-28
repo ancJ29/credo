@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { byRoot, openApp } from '../../../tests/open';
+import { pickRow, pressBox, sheetOf } from '../../../tests/pickSheet';
 import { atWidth, hideByWidthNow } from '../../../tests/width';
 import type { OrderResult } from '../../api';
 import { DICTIONARIES } from '../../i18n';
@@ -368,6 +369,61 @@ describe('the order page’s "Giao ngoài"', () => {
     openApp(at(free), { as: 'EMP-0004', language: 'vi' });
     await pageTitled(free);
     expect(screen.queryByRole('button', { name: words.orders.changeCarrier })).toBeNull();
+  });
+
+  it('mends a carrier on a phone from a sheet of the names used before, or by another name typed, by the key or by its press', async () => {
+    atWidth('phone');
+    const drawn = openApp(at(free), { as: LAN, language: 'vi' });
+    await pageTitled(free);
+    await user.click(await press(words.orders.outside));
+    const dialog = await inWindow();
+    await user.click(dialog.getByRole('radio', { name: words.orders.outsideCarrier }));
+    // no name used yet: nothing to choose from, so it is typed on a phone too
+    await user.type(await carrierName(), 'Bưu điện');
+    await user.click(dialog.getByRole('button', { name: words.orders.outsideCarrierMain }));
+
+    const label = words.orders.outsideCarrierName;
+    const mend = async () => {
+      await user.click(await press(words.orders.changeCarrier));
+      return within(await screen.findByRole('dialog', { name: words.orders.changeCarrier }));
+    };
+    const otherName = async () => {
+      await user.click(await pressBox(label));
+      await user.click(
+        (await sheetOf(label)).getByRole('button', { name: words.orders.carrierOther }),
+      );
+      return (await sheetOf(label)).getByRole<HTMLInputElement>('textbox', { name: label });
+    };
+    const save = async (window: Awaited<ReturnType<typeof mend>>, carrier: string) => {
+      await user.click(window.getByRole('button', { name: words.parts.save }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: words.orders.changeCarrier })).toBeNull(),
+      );
+      expect(drawn.api.mendCarrier.mock.lastCall![1].outside).toEqual({ how: 'carrier', carrier });
+    };
+
+    // a phone folds the order's way out under its own name
+    await user.click(await screen.findByRole('button', { name: titled }));
+    let window = await mend();
+    let box = await otherName();
+    expect(document.activeElement).toBe(box);
+    expect(box.value).toBe('');
+    await user.type(box, ' Chành xe {Enter}');
+    expect((await pressBox(label)).textContent).toContain('Chành xe');
+    await save(window, 'Chành xe');
+
+    // the name it holds now is offered beside the older one, and another is finished by its press
+    window = await mend();
+    box = await otherName();
+    await user.type(box, 'Xe nhà');
+    await user.click((await sheetOf(label)).getByRole('button', { name: words.parts.done }));
+    // chosen from the sheet, the name used before is taken whole
+    await pickRow(user, label, 'Chành xe');
+    expect((await pressBox(label)).textContent).toContain('Chành xe');
+    box = await otherName();
+    expect(box.value).toBe('');
+    await user.type(box, 'Bưu điện{Enter}');
+    await save(window, 'Bưu điện');
   });
 
   it('sends nothing on a question or a window left by "Hủy", keeps what was typed when a save fails, and shows the newer order after a conflict', async () => {
