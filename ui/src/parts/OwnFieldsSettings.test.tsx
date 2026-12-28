@@ -87,6 +87,17 @@ describe('the own fields of orders in Settings', () => {
     expect(api.saveDocumentFields).not.toHaveBeenCalled();
   });
 
+  it('takes what was typed back by Undo, and sends nothing', SLOW, async () => {
+    const { api } = openApp('/settings/orders');
+    await typed('channel');
+
+    await user.click(screen.getByRole('button', { name: words.settings.undo }));
+
+    expect(screen.queryByRole('group', { name: edit(words.setup.newField) })).toBeNull();
+    expect(screen.queryByText('Kênh')).toBeNull();
+    expect(api.saveDocumentFields).not.toHaveBeenCalled();
+  });
+
   it('says a save over a newer one and reads it again', SLOW, async () => {
     openApp('/settings/orders', { cue: 'saveDocumentFields:409' });
     await typed('channel');
