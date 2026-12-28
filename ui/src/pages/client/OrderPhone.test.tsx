@@ -478,7 +478,8 @@ const pencil = async () => {
   await inMenu(vi.orders.correct);
   for (const title of [vi.orders.details, vi.orders.lines]) {
     const folds = await screen.findAllByRole('button', { name: named(title) });
-    await user.click(folds.find((one) => one.hasAttribute('aria-expanded'))!);
+    const fold = folds.find((one) => one.hasAttribute('aria-expanded'))!;
+    if (fold.getAttribute('aria-expanded') === 'false') await user.click(fold);
   }
 };
 
@@ -561,7 +562,9 @@ describe('a draft on a phone', () => {
     expect(await screen.findAllByText(priceMoved)).toHaveLength(1);
     const first = draftYesterday.lines[0];
     await user.click(
-      screen.getByRole('button', { name: vi.orders.removeLine.replace('{{name}}', first.name) }),
+      await screen.findByRole('button', {
+        name: vi.orders.removeLine.replace('{{name}}', first.name),
+      }),
     );
     expect(screen.queryAllByText(priceMoved)).toHaveLength(0);
 
