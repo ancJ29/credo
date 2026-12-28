@@ -79,6 +79,10 @@ const starting = (word: string) => new RegExp(`^${word.replace(/[.*+?^${}()|[\]\
 const sortButton = (name: string) => screen.getByRole('button', { name });
 const section = (title: string) =>
   within(screen.getByRole('heading', { level: 3, name: title }).closest('section')!);
+/** The one card of a record read from 768. */
+const card = () => within(document.querySelector<HTMLElement>('[data-part="record-facts"]')!);
+/** The product's delete, on the head's row from 768. */
+const remove = () => screen.queryByRole('button', { name: words.lists.products.delete });
 const edit = () => user.click(screen.getByRole('button', { name: words.person.edit }));
 const textboxes = () => screen.queryAllByRole('textbox');
 const codeBox = () =>
@@ -254,7 +258,7 @@ describe('the products’ list, drawn as the customers’ list is', () => {
 
 describe('a product’s page, read first', () => {
   it.each(WIDTHS)(
-    'at %s opens with no box, the head’s name and code not repeated and a missing note saying so',
+    'at %s opens with no box, the head’s name and code not repeated and a missing note left out from 768, said on a phone',
     async (width) => {
       atWidth(width);
       openApp(`/products/${first.id}`, { language: 'vi', override: noteOfFirst('') });
@@ -276,12 +280,9 @@ describe('a product’s page, read first', () => {
             .closest('section')!.textContent,
         ).toContain(words.person.nothingYet);
       } else {
-        expect(section(words.lists.products.note).getByText(words.person.nothingYet)).toBeTruthy();
-        expect(
-          section(words.lists.products.stock).getByText(
-            first.stocked ? words.lists.yes : words.lists.no,
-          ),
-        ).toBeTruthy();
+        // a field with no value is no cell of the card
+        expect(card().queryByText(words.lists.products.note)).toBeNull();
+        if (!first.stocked) expect(card().getByText(words.lists.no)).toBeTruthy();
         // the code stands in the head's line alone
         expect(screen.getAllByText(new RegExp(first.code))).toHaveLength(1);
       }
@@ -299,6 +300,7 @@ describe('a product’s page, read first', () => {
       await screen.findByRole('textbox', { name: starting(words.lists.columns.unit) }),
     ).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeNull();
+    expect(remove()).toBeNull();
     editing.unmount();
 
     openApp(
@@ -317,12 +319,12 @@ describe('a product’s page, read first', () => {
       atWidth(width);
       const drawn = openApp(`/products/${first.id}`, { language: 'vi' });
       await screen.findByRole('heading', { level: 2, name: first.name });
-      expect(screen.getByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeTruthy();
+      expect(remove()).toBeTruthy();
 
       await edit();
 
       expect(screen.queryByTestId('save-bar')).toBeNull();
-      expect(screen.queryByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeNull();
+      expect(remove()).toBeNull();
       expect(codeBox().value).toBe(first.code);
       await user.type(
         screen.getByRole('textbox', { name: starting(words.lists.columns.unit) }),
@@ -340,7 +342,7 @@ describe('a product’s page, read first', () => {
 
       expect(textboxes()).toHaveLength(0);
       expect(screen.queryByTestId('save-bar')).toBeNull();
-      expect(screen.getByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeTruthy();
+      expect(remove()).toBeTruthy();
       expect(drawn.api.saveProduct).not.toHaveBeenCalled();
     },
   );
@@ -465,16 +467,14 @@ describe('a product’s page, read first', () => {
     atWidth('wide');
     openApp(`/products/${first.id}`, { language: 'vi' });
     await screen.findByRole('heading', { level: 2, name: first.name });
-    // read: the card's title, and the value alone under it
-    expect(
-      section(words.lists.products.stock).getAllByText(words.lists.columns.stocked),
-    ).toHaveLength(1);
+    // read: the cell's label, and the figures or the value alone under it
+    expect(card().getAllByText(words.lists.products.stock)).toHaveLength(1);
 
     await edit();
     // edited: the title, and the switch with its own sentence beside it
-    const card = section(words.lists.products.stock);
-    expect(card.getAllByText(words.lists.columns.stocked)).toHaveLength(1);
-    expect(card.getByRole('switch', { name: words.lists.products.keepStock })).toBeTruthy();
+    const stockBox = section(words.lists.products.stock);
+    expect(stockBox.getAllByText(words.lists.columns.stocked)).toHaveLength(1);
+    expect(stockBox.getByRole('switch', { name: words.lists.products.keepStock })).toBeTruthy();
     expect(document.querySelector('.mantine-NumberInput-controls')).toBeNull();
   });
 
@@ -495,12 +495,12 @@ describe('a product’s page, read first', () => {
     expect(screen.queryByTestId('save-bar')).toBeNull();
     // a product now kept in stock draws its figures, which say that it is: no “Có” beside them
     if (first.stocked) {
-      expect(section(words.lists.products.stock).getByText(words.lists.no)).toBeTruthy();
+      expect(card().getByText(words.lists.no)).toBeTruthy();
     } else {
       expect(await screen.findAllByTestId('stock-figure')).toHaveLength(2);
-      expect(section(words.lists.products.stock).queryByText(words.lists.yes)).toBeNull();
+      expect(card().queryByText(words.lists.yes)).toBeNull();
     }
-    expect(screen.getByRole('heading', { level: 3, name: words.parts.dangerZone })).toBeTruthy();
+    expect(remove()).toBeTruthy();
   });
 
   it('words-details#28: the stock card says “Có” only where it draws no figures; a product without stock says “Không” as before', () => {
