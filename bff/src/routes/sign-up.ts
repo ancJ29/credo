@@ -93,7 +93,7 @@ export function registerSignUpRoutes(app: FastifyInstance, { storage, now }: Dep
           }
           continue;
         }
-        // The one line the stack's alarm counts: fixed words and nothing of the request.
+        // The one line the log keeps of it: fixed words and nothing of the request.
         request.log.info(SIGN_UP_LOG_MESSAGE);
         return reply.status(201).send(signUpReplySchema.parse({ code }));
       }
