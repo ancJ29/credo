@@ -86,7 +86,7 @@ jobs:
       - name: Install Bruno CLI
         if: ${{ !env.ACT }}
         timeout-minutes: 3
-        run: npm install -g --ignore-scripts @usebruno/cli@4.2.0
+        run: bash ops/bruno-install.sh
       # The app's builds and installs run third-party code, so they run before the role is taken,
       # and the scripts that run under the role (ops/lib.sh's clean) drop its credentials.
       - name: pnpm 12.10.1

@@ -2861,7 +2861,7 @@ check "no DEBUG timing step is left in the workflow" 0 "$(grep -c 'DEBUG' "$WORK
 want_pnpm=$(sed -n 's/^  "packageManager": "pnpm@\(.*\)",$/\1/p' "$REPO_DIR/package.json")
 [ -n "$want_pnpm" ] || die "no packageManager read from package.json"
 cache_guards() {
-  local f=$1 js j block missing='' tl sn sg ni st ws cred bk bi
+  local f=$1 js j block missing='' tl sn sg ni st ws cred
   js=$(awk '/^jobs:$/ {f = 1; next} f && /^  [A-Za-z0-9_-]+:$/ {sub(/:$/, "", $1); print $1}' "$f")
   for j in $js; do
     block=$(job_block "$f" "$j")
@@ -2885,10 +2885,8 @@ cache_guards() {
       [ -z "$sn" ] || grep -qF 'node-${{ steps.pins.outputs.node }}' <<<"$(grep -E '^          key: tools-' <<<"$block")" || missing="${missing}[$j: the toolchain key lacks the Node version] "
       # shellcheck disable=SC2016 # the workflow's literal text
       [ -z "$sg" ] || grep -qF 'go-${{ steps.pins.outputs.go }}' <<<"$(grep -E '^          key: tools-' <<<"$block")" || missing="${missing}[$j: the toolchain key lacks the Go version] "
-      # The Bruno CLI's version is in the key and on the install line: the key's copy is the install line's, or the entry names a version nobody installs.
-      bk=$(grep -E '^          key: tools-' <<<"$block" | sed -n 's/.*-bruno-\([0-9.]*\)$/\1/p')
-      bi=$(sed -n 's/.*npm install -g.* @usebruno\/cli@\([0-9.]*\)$/\1/p' <<<"$block")
-      [ "$bk" = "$bi" ] || missing="${missing}[$j: the toolchain key's Bruno version '$bk' is not the install line's '$bi'] "
+      # A job that installs Bruno keys the cache by its lock: under any other key an older tree's downloads are restored.
+      ! grep -qxF '        run: bash ops/bruno-install.sh' <<<"$block" || grep -E '^          key: tools-' <<<"$block" | grep -qF -- "-bruno-\${{ hashFiles('ops/bruno/package-lock.json') }}" || missing="${missing}[$j: the toolchain key lacks the Bruno lock's hash] "
     fi
     if grep -q 'npm install -g --ignore-scripts pnpm@' <<<"$block"; then
       grep -q "npm install -g --ignore-scripts pnpm@$want_pnpm\$" <<<"$block" || missing="${missing}[$j: pnpm other than package.json's $want_pnpm] "
@@ -3020,11 +3018,50 @@ sed -e '/^    environment: /d' -e '/^      id-token: write$/d' "$WORK/wf-depcach
 refuses "  and one holding only a secret is refused" "deploy: holds a credential" cache_guards "$WORK/wf-depcache-secret.yml"
 awk '$0 == "          cache: false" {next} 1' "$DEPLOY_WF" >"$WORK/wf-depgocache.yml"
 refuses "  a deploy's setup-go that keeps its own module and build cache is refused" "deploy: holds a credential, so setup-go needs cache: false" cache_guards "$WORK/wf-depgocache.yml"
-# The Bruno CLI's version sits in the e2e job's key and on its install line: a key that names another is refused.
-sed 's/-bruno-4\.2\.0$/-bruno-4.1.0/' "$WORKFLOW" >"$WORK/wf-brunokey.yml"
-refuses "  a toolchain key that names another Bruno than the install line is refused" "the toolchain key's Bruno version '4.1.0' is not the install line's '4.2.0'" cache_guards "$WORK/wf-brunokey.yml"
-sed 's/-bruno-4\.2\.0$//' "$WORKFLOW" >"$WORK/wf-nobrunokey.yml"
-refuses "  and one that leaves Bruno out of the key is refused" "the toolchain key's Bruno version '' is not the install line's '4.2.0'" cache_guards "$WORK/wf-nobrunokey.yml"
+# The key follows the Bruno lock: a key that names a version alone, or leaves Bruno out, is refused.
+sed "s/-bruno-\${{ hashFiles('ops\/bruno\/package-lock.json') }}\$/-bruno-4.2.0/" "$WORKFLOW" >"$WORK/wf-brunokey.yml"
+refuses "  a toolchain key that names a Bruno version and not the lock is refused" "the toolchain key lacks the Bruno lock's hash" cache_guards "$WORK/wf-brunokey.yml"
+sed "s/-bruno-\${{ hashFiles('ops\/bruno\/package-lock.json') }}\$//" "$WORKFLOW" >"$WORK/wf-nobrunokey.yml"
+refuses "  and one that leaves Bruno out of the key is refused" "the toolchain key lacks the Bruno lock's hash" cache_guards "$WORK/wf-nobrunokey.yml"
+
+# bruno_guards <workflow>: a job that runs bru installs it from the lock first, and no job installs it another way.
+bruno_guards() {
+  local f=$1 js j block missing='' inst use
+  js=$(awk '/^jobs:$/ {f = 1; next} f && /^  [A-Za-z0-9_-]+:$/ {sub(/:$/, "", $1); print $1}' "$f")
+  for j in $js; do
+    block=$(job_block "$f" "$j" | grep -v '^ *#' || true)
+    ! grep -qE 'usebruno|(npm|npx|pnpm|yarn) .*bruno' <<<"$block" || missing="${missing}[$j: Bruno installed outside the lock] "
+    use=$(grep -nE 'run: bash (scripts/e2e\.sh|ops/check\.sh)' <<<"$block" | head -n 1 | cut -d: -f1)
+    [ -n "$use" ] || continue
+    inst=$(grep -nxF '        run: bash ops/bruno-install.sh' <<<"$block" | head -n 1 | cut -d: -f1)
+    [ -n "$inst" ] && [ "$inst" -lt "$use" ] || missing="${missing}[$j: no Bruno install from the lock before bru runs] "
+  done
+  [ -z "$missing" ] || die "the Bruno install lacks: $missing"
+}
+# bruno_script_guard <ops/bruno-install.sh>: its one npm command is npm ci with no install script.
+bruno_script_guard() {
+  [ "$(grep -v '^ *#' "$1" | grep -E '(^|[^a-z])(npm|npx) ' || true)" = 'npm ci --ignore-scripts --no-audit --no-fund' ] || die "the Bruno install runs npm other than npm ci --ignore-scripts"
+}
+# bruno_lock_guard <folder>: package.json and the lock name WANT_BRUNO, and every package is the registry's, with its sum.
+bruno_lock_guard() {
+  jq -e --arg v "$WANT_BRUNO" '.dependencies == {"@usebruno/cli": $v}' "$1/package.json" >/dev/null || die "ops/bruno/package.json is not Bruno $WANT_BRUNO alone"
+  jq -e --arg v "$WANT_BRUNO" '.packages["node_modules/@usebruno/cli"].version == $v' "$1/package-lock.json" >/dev/null || die "the lock's Bruno is not $WANT_BRUNO"
+  jq -e '[.packages | to_entries[] | select(.key != "") | .value | (.integrity // "" | startswith("sha512-")) and (.resolved // "" | startswith("https://registry.npmjs.org/"))] | length > 0 and all' "$1/package-lock.json" >/dev/null || die "the lock holds a package without a sum, or from another place than the registry"
+}
+passes "a job that runs bru installs it from the lock, in ci.yml" bruno_guards "$WORKFLOW"
+passes "  and in deploy.yml" bruno_guards "$DEPLOY_WF"
+passes "  the install runs no install script" bruno_script_guard "$OPS_DIR/bruno-install.sh"
+passes "  the lock pins Bruno $WANT_BRUNO and every package under it" bruno_lock_guard "$OPS_DIR/bruno"
+refuses "  a job installing Bruno without the lock is refused" "e2e: Bruno installed outside the lock" bruno_guards "$(mutated wf-brunoglobal.yml 's#run: bash ops/bruno-install.sh$#run: npm install -g --ignore-scripts @usebruno/cli@4.2.0#' "$WORKFLOW")"
+refuses "  a deploy that runs bru with no install is refused" "deploy: no Bruno install from the lock" bruno_guards "$(mutated dp-nobruno.yml '/run: bash ops\/bruno-install.sh$/d' "$DEPLOY_WF")"
+refuses "  an install that runs install scripts is refused" "other than npm ci --ignore-scripts" bruno_script_guard "$(mutated bruno-scripts.sh 's/^npm ci --ignore-scripts /npm ci /' "$OPS_DIR/bruno-install.sh")"
+mkdir -p "$WORK/bruno-other" "$WORK/bruno-nosum"
+cp "$OPS_DIR/bruno/package.json" "$OPS_DIR/bruno/package-lock.json" "$WORK/bruno-nosum/"
+cp "$OPS_DIR/bruno/package.json" "$WORK/bruno-other/"
+jq '.packages["node_modules/@usebruno/cli"].version = "4.1.0"' "$OPS_DIR/bruno/package-lock.json" >"$WORK/bruno-other/package-lock.json"
+refuses "  a lock that holds another Bruno is refused" "the lock's Bruno is not" bruno_lock_guard "$WORK/bruno-other"
+jq 'del(.packages["node_modules/@usebruno/cli"].integrity)' "$OPS_DIR/bruno/package-lock.json" >"$WORK/bruno-nosum/package-lock.json"
+refuses "  and a package with no integrity sum" "without a sum" bruno_lock_guard "$WORK/bruno-nosum"
 
 echo "== the paths a push checks, read from ci.yml (every guarded script's tree check compares them through main_synced; a line it cannot read stops it, nothing written)"
 CI_YML=$REPO_DIR/.github/workflows/ci.yml

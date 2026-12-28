@@ -147,7 +147,7 @@ jobs:
             ${{ runner.tool_cache }}/node/${{ steps.pins.outputs.node }}
             ${{ runner.tool_cache }}/go/${{ steps.pins.outputs.go }}
             ~/.npm
-          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-go-${{ steps.pins.outputs.go }}-bruno-4.2.0
+          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-go-${{ steps.pins.outputs.go }}-bruno-${{ hashFiles('ops/bruno/package-lock.json') }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: services/c-storage/go.mod
@@ -155,10 +155,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      # --ignore-scripts: the CLI's hundreds of unpinned npm dependencies run no install script, in
-      # this job or in `deploy` (which holds the role), and e2e proves bru works without them.
+      # The CLI's hundreds of npm dependencies, pinned by ops/bruno's lock and run without their install
+      # scripts, here as in `deploy` (which holds the role); e2e proves bru works without them.
       - name: Install Bruno CLI
-        run: npm install -g --ignore-scripts @usebruno/cli@4.2.0
+        run: bash ops/bruno-install.sh
       - name: End-to-end
         working-directory: services/c-storage
         env:
