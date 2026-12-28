@@ -120,7 +120,43 @@ export async function pickFrom(
 ): Promise<void> {
   const phone = onPhone(page);
   await within.getByRole(phone ? 'button' : 'combobox', { name: label }).click();
-  await page.getByRole(phone ? 'radio' : 'option', { name: option }).click();
+  const choice = page.getByRole(phone ? 'radio' : 'option', { name: option });
+  await choice.click();
+  // the sheet is a second dialog until it has gone, which a lookup of the window under it would meet
+  if (phone) await expect(choice).toHaveCount(0);
+}
+
+/** A day set in a date box, `day` as the box writes it (dd/mm/yyyy): from 768 typed; on a phone the box is a press that
+ * opens the day wheels, each turned by the arrow keys to its value (the year first, so the day is never cut to a
+ * shorter month) and kept by the sheet's main press (`done`). `wheels` are the three wheels' names. */
+export async function fillDay(
+  page: Page,
+  box: Locator,
+  day: string,
+  { wheels, done }: { wheels: { day: string; month: string; year: string }; done: string },
+): Promise<void> {
+  if (!onPhone(page)) {
+    await box.fill(day);
+    return;
+  }
+  await box.click();
+  const [date, month, year] = day.split('/').map(Number) as [number, number, number];
+  for (const [name, value] of [
+    [wheels.year, year],
+    [wheels.month, month],
+    [wheels.day, date],
+  ] as const) {
+    const wheel = page.getByRole('spinbutton', { name, exact: true });
+    let held = Number(await wheel.getAttribute('aria-valuenow'));
+    for (let turns = 0; held !== value; turns++) {
+      if (turns > 150) throw new Error(`the wheel ${name} did not reach ${value}: ${held}`);
+      await wheel.press(held < value ? 'ArrowDown' : 'ArrowUp');
+      await expect(wheel).not.toHaveAttribute('aria-valuenow', String(held));
+      held = Number(await wheel.getAttribute('aria-valuenow'));
+    }
+  }
+  await page.getByRole('button', { name: done, exact: true }).click();
+  await expect(page.getByRole('spinbutton')).toHaveCount(0);
 }
 
 /** A section folded on a phone (a settings page's, its head a button named by its title, closed when the page opens), opened where it is closed; a tablet and a PC draw it open, and an open one is left as it is. The head is waited for, so a page still being drawn is not passed by, and a title with no fold on a phone is a red. */
