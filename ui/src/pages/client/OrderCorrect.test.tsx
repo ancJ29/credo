@@ -360,6 +360,137 @@ describe('order-correct: a confirmed order put right', () => {
   });
 });
 
+describe('a correction that meets a newer order', () => {
+  /** The note typed, then saved while the server has moved on as `meanwhile` leaves it. */
+  const saveOver = async (
+    meanwhile: (spied: Spied, original: Api) => void,
+    override: { confirmed?: true } = {},
+  ) => {
+    const drawn = openApp(`/orders/${order.id}`, {
+      as: OFFICE,
+      language: 'vi',
+      ...override,
+      override: meanwhile,
+    });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await screen.findByLabelText(words.orders.note), 'x');
+    await user.click(screen.getByRole('button', { name: words.orders.correctSave }));
+    return drawn;
+  };
+  /** A colleague marks it urgent, which moves the version and changes nothing of the form. */
+  const touch = async (original: Api) => {
+    const [doc] = (await orderDocsOn(original, order.day)).filter(
+      (one) => one.record.id === order.id,
+    );
+    await original.markOrderUrgent(order.id, {
+      version: doc.v,
+      urgent: doc.record.urgent !== true,
+    });
+  };
+  const typedNote = `${order.note ?? ''}x`;
+
+  it('goes again by itself over the newer version where nothing of the form changed', async () => {
+    const drawn = await saveOver((spied, original) =>
+      spied.correctOrder.mockImplementationOnce(async (id, request) => {
+        await touch(original);
+        return original.correctOrder(id, request);
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: words.orders.correct })).toBeNull(),
+    );
+    expect(drawn.api.correctOrder).toHaveBeenCalledTimes(2);
+    const [first, again] = drawn.api.correctOrder.mock.calls.map(([, request]) => request);
+    expect([again.note, again.lines]).toEqual([first.note, first.lines]);
+    expect(again.version).not.toBe(first.version);
+  });
+
+  it('that moves again as it goes again keeps what was typed and says nothing changed by line', async () => {
+    await saveOver((spied, original) =>
+      spied.correctOrder.mockImplementation(async (id, request) => {
+        await touch(original);
+        return original.correctOrder(id, request);
+      }),
+    );
+    expect(await screen.findByText(words.orders.conflict)).toBeTruthy();
+    expect(screen.queryByText(words.orders.moved)).toBeNull();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
+  });
+
+  it('cancelled meanwhile is not sent again, and what was typed stays with the save shut', async () => {
+    const drawn = await saveOver((spied, original) =>
+      spied.correctOrder.mockImplementationOnce(async (id, request) => {
+        const [doc] = (await orderDocsOn(original, order.day)).filter(
+          (one) => one.record.id === id,
+        );
+        await original.cancelOrder(id, { version: doc.v });
+        return original.correctOrder(id, request);
+      }),
+    );
+    expect(await screen.findByText(words.orders.locked)).toBeTruthy();
+    expect(drawn.api.correctOrder).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: words.orders.correctSave }).disabled,
+    ).toBe(true);
+  });
+
+  it('that changed the note while the typed correction was away says theirs', async () => {
+    const held = new Map<string, string>();
+    const heldStore = {
+      get: (key: string) => Promise.resolve(held.get(key)),
+      set: (key: string, value: string) => Promise.resolve(held.set(key, value)),
+      del: (key: string) => Promise.resolve(held.delete(key)),
+      keys: () => Promise.resolve([...held.keys()]),
+    };
+    const open = (override?: (spied: Spied, original: Api) => void) =>
+      openApp(`/orders/${order.id}`, {
+        as: OFFICE,
+        language: 'vi',
+        heldStore,
+        ...(override ? { override } : {}),
+      });
+    const first = open();
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    await user.type(await screen.findByLabelText(words.orders.note), 'x');
+    await waitFor(() => expect(held.size).toBe(1));
+    first.unmount();
+
+    open((spied, original) =>
+      changeOrders(spied, original, (doc) =>
+        doc.record.id === order.id
+          ? { v: `${doc.v}0`, record: { ...doc.record, note: 'Của người khác' } }
+          : doc,
+      ),
+    );
+    await user.click(await screen.findByRole('button', { name: words.orders.editGoOn }));
+    expect(await screen.findByText(words.orders.moved)).toBeTruthy();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
+  });
+
+  it('nothing to do with a press of Enter in a line’s box: the form is not saved by it', async () => {
+    const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });
+    await heading(order.number);
+    await pressMenuAct(user, words.orders.correct);
+    const box = (await screen.findAllByLabelText(words.orders.quantity))[0];
+    await user.clear(box);
+    await user.type(box, '7{Enter}');
+    expect(drawn.api.correctOrder).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: words.orders.correct })).toBeTruthy();
+  });
+
+  it('that carries no newer order keeps what was typed', async () => {
+    const drawn = await saveOver((spied) =>
+      spied.correctOrder.mockResolvedValueOnce({ kind: 'conflict' }),
+    );
+    expect(await screen.findByText(words.orders.conflict)).toBeTruthy();
+    expect(drawn.api.correctOrder).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText<HTMLTextAreaElement>(words.orders.note).value).toBe(typedNote);
+  });
+});
+
 describe('order-correct: the day moved from the order’s page', () => {
   it('moves the day by the pencil beside it, in a window, over the delivery’s version, the order reading the new day', async () => {
     const drawn = openApp(`/orders/${order.id}`, { as: OFFICE, language: 'vi' });

@@ -83,7 +83,7 @@ export function OrderMoved({
 }: {
   changes: readonly Moved[];
   /** The orders that name a line's product, the newest first. */
-  docs: readonly (OrderDoc | null)[];
+  docs: readonly OrderDoc[];
   products: readonly Product[];
   customers?: readonly Customer[];
   fields?: readonly CustomField[];
@@ -103,14 +103,14 @@ export function OrderMoved({
       ? [buyer.name, buyer.phone, buyer.address].filter(Boolean).join(' · ')
       : customers.find((one) => one.id === customerId)?.name) || none;
   const product = (id: string) =>
-    docs.flatMap((doc) => doc?.record.lines ?? []).find((line) => line.productId === id)?.name ??
+    docs.flatMap((doc) => doc.record.lines).find((line) => line.productId === id)?.name ??
     products.find((one) => one.id === id)?.name ??
     none;
   /** A line's value as it is said: its figures by their values where it was picked, else its quantity. */
   const lineShown = (id: string, value: LineValue | undefined) => {
     if (typeof value === 'object') {
       const held = docs
-        .flatMap((doc) => doc?.record.lines ?? [])
+        .flatMap((doc) => doc.record.lines)
         .find((line) => line.productId === id && line.picks)?.picks;
       const picks = picksOf(value.cells, productFields, held);
       if (picks) return picksShown(picks, language).join(' · ');

@@ -157,32 +157,31 @@ export function OrderCorrect({
   const waits =
     (edit.kept?.grid !== undefined || edit.kept?.boxes.lines.some((line) => line.cells) === true) &&
     !(ofProducts.answered && (products.status !== 'loading' || products.paused));
+  // The menu and the kept edit's press are drawn while the form is closed alone, so a press finds it closed.
   // A closed form is filled from the order as it opens: what was typed before a cancel, and the last failure, are gone.
   if (seen !== pressed && !waits) {
     setSeen(pressed);
-    if (!open) {
-      const back = edit.kept?.from ? restoredEdit(edit.kept, doc, [], language) : null;
-      // fields that could not be read say nothing against a cell
-      const lines = !back
-        ? linesOf(doc)
-        : ofProducts.version === ''
-          ? back.boxes.lines
-          : keptLines(back.boxes.lines, ofProducts.fields, doc);
-      setRows(rowsOf(lines, language));
-      setNote(back ? back.boxes.note : (doc.record.note ?? ''));
-      const grid = back ? edit.kept?.grid : undefined;
-      picking.set(grid && { ...grid, texts: rewritten(grid.texts, edit.kept!.language, language) });
-      const added = back ? restoredAddRow(edit.kept!.addRow, lines, grid) : undefined;
-      setProductId(added?.productId ?? '');
-      setProductText(added?.productText ?? '');
-      setQuantityText(added?.quantityText ?? '');
-      save.clear();
-      inHandRows.clear();
-      // a correction holds the lines and the note alone
-      followed.start(back?.changes.filter(({ part }) => part === 'line' || part === 'note'));
-      setDrawn(doc);
-      setOpen(true);
-    }
+    const back = edit.kept?.from ? restoredEdit(edit.kept, doc, [], language) : null;
+    // fields that could not be read say nothing against a cell
+    const lines = !back
+      ? linesOf(doc)
+      : ofProducts.version === ''
+        ? back.boxes.lines
+        : keptLines(back.boxes.lines, ofProducts.fields, doc);
+    setRows(rowsOf(lines, language));
+    setNote(back ? back.boxes.note : (doc.record.note ?? ''));
+    const grid = back ? edit.kept?.grid : undefined;
+    picking.set(grid && { ...grid, texts: rewritten(grid.texts, edit.kept!.language, language) });
+    const added = back ? restoredAddRow(edit.kept!.addRow, lines, grid) : undefined;
+    setProductId(added?.productId ?? '');
+    setProductText(added?.productText ?? '');
+    setQuantityText(added?.quantityText ?? '');
+    save.clear();
+    inHandRows.clear();
+    // a correction holds the lines and the note alone
+    followed.start(back?.changes.filter(({ part }) => part === 'line' || part === 'note'));
+    setDrawn(doc);
+    setOpen(true);
   }
   const { pickableProducts } = usePickables(NO_CUSTOMERS, list, prices);
   const productOf = (id: string) =>
