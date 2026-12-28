@@ -27,7 +27,7 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
     useLoad(['operatorBoxes'], () => api.operatorBoxes(), { onSignedOut }).data ?? [];
   /** The codes already held, to propose a free one. A list that does not come proposes the name's
    * own, and the server still refuses a held code. */
-  const clients = useLoad(['clients'], () => api.listClients(), { onSignedOut }).data ?? [];
+  const clients = useLoad(['clients'], () => api.listClients(), { onSignedOut });
   const waiting = useLoad(['signUps'], () => api.listSignUps(), { onSignedOut }).data ?? [];
   /** Asked once a typed number is whole; the answer is kept under its number, so one that is late
    * is never read as the number now in the box. */
@@ -67,6 +67,8 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
     setRefused([]);
     setPhone('');
     setRound((was) => was + 1);
+    // This page stays open, so it reads the codes again for the next company.
+    void clients.check();
   }
 
   return (
@@ -75,7 +77,7 @@ export function AddClientPage({ api, onSignedOut }: OperatorPageProps) {
         key={round}
         status={status}
         boxes={boxes}
-        held={[...clients, ...waiting].map((one) => one.code)}
+        held={[...(clients.data ?? []), ...waiting].map((one) => one.code)}
         refused={refused}
         found={asked.status === 'failed' ? 'failed' : asked.data}
         onPhone={setPhone}
