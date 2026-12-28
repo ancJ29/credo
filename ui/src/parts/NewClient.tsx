@@ -218,8 +218,7 @@ export function NewClient({
                 address={address}
                 box={codeBox}
                 passedOver={auto !== null && auto !== base ? base : null}
-                // drawn only beside an address, so with a code
-                onEdit={() => setTyped(code!)}
+                onEdit={() => setTyped(code)}
               />
               <Stack gap="xs">
                 <PhoneInput

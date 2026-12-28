@@ -331,10 +331,10 @@ describe('Settings › Products, the fields picked on orders', () => {
   /** A new field of many values, typed in and left open. */
   const many = async (code: string, label: string) => {
     const fresh = await typed(code, label, label);
-    await choose(user, fresh.getAllByLabelText(words.setup.ownKind)[0]!, words.setup.ownKindWords);
+    await choose(user, fresh.getAllByLabelText(words.setup.ownKind)[0], words.setup.ownKindWords);
     return fresh;
   };
-  const tick = (row: ReturnType<typeof within>) =>
+  const tick = (row: Awaited<ReturnType<typeof typed>>) =>
     row.getByRole<HTMLInputElement>('checkbox', { name: new RegExp(words.setup.ownPicked) });
 
   it('stores the tick on two fields of many values, and a third cannot take it', SLOW, async () => {
@@ -361,7 +361,11 @@ describe('Settings › Products, the fields picked on orders', () => {
     async () => {
       const { api } = await products();
       const fresh = await typed('1x', 'Màu', 'Colour');
-      await choose(user, fresh.getAllByLabelText(words.setup.ownKind)[0]!, words.setup.ownKindChoice);
+      await choose(
+        user,
+        fresh.getAllByLabelText(words.setup.ownKind)[0],
+        words.setup.ownKindChoice,
+      );
 
       await user.click(save());
 
@@ -376,5 +380,4 @@ describe('Settings › Products, the fields picked on orders', () => {
       expect(screen.queryByRole('textbox', { name: words.setup.ownOptionVi })).toBeNull();
     },
   );
-
 });

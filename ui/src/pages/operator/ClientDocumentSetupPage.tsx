@@ -1,5 +1,6 @@
 import {
   type ClientStaffSetupReply,
+  type ConfigDoc,
   type DocumentSetupDoc,
   type DocumentSetupKind,
   PREFIX_TAKEN,

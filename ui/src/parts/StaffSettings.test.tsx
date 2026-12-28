@@ -595,7 +595,7 @@ describe('Settings › Staff', () => {
     expect(screen.getByText(new RegExp(words.setup.base))).toBeTruthy();
     await user.click(save());
     await waitFor(() => expect(api.saveStaffSetup).toHaveBeenCalledOnce());
-    expect(vi.mocked(api.saveStaffSetup).mock.calls[0]![0].base).toEqual(
+    expect(vi.mocked(api.saveStaffSetup).mock.calls[0][0].base).toEqual(
       expect.objectContaining({ 'customers.canView': true, 'orders.canView': true }),
     );
   });
@@ -619,7 +619,7 @@ describe('Settings › Staff', () => {
           original.savePresses({
             presses: {
               'order/confirmed': {
-                departments: [DEMO_STAFF_SETUP.departments[0]!.id],
+                departments: [DEMO_STAFF_SETUP.departments[0].id],
                 people: [],
                 without: [],
               },

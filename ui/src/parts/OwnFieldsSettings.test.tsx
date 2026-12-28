@@ -87,17 +87,21 @@ describe('the own fields of orders in Settings', () => {
     expect(api.saveDocumentFields).not.toHaveBeenCalled();
   });
 
-  it('says why over the fields where no box is wrong on its own, a name past its length, and sends nothing', SLOW, async () => {
-    const { api } = openApp('/settings/orders');
-    await typed('channel');
-    await user.click(screen.getByRole('textbox', { name: /^English label/ }));
-    await user.paste('x'.repeat(200));
+  it(
+    'says why over the fields where no box is wrong on its own, a name past its length, and sends nothing',
+    SLOW,
+    async () => {
+      const { api } = openApp('/settings/orders');
+      await typed('channel');
+      await user.click(screen.getByRole('textbox', { name: /^English label/ }));
+      await user.paste('x'.repeat(200));
 
-    await user.click(save());
+      await user.click(save());
 
-    expect(await screen.findByText(words.setup.ownInvalid)).toBeTruthy();
-    expect(api.saveDocumentFields).not.toHaveBeenCalled();
-  });
+      expect(await screen.findByText(words.setup.ownInvalid)).toBeTruthy();
+      expect(api.saveDocumentFields).not.toHaveBeenCalled();
+    },
+  );
 
   it('takes what was typed back by Undo, and sends nothing', SLOW, async () => {
     const { api } = openApp('/settings/orders');

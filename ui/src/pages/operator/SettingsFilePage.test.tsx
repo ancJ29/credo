@@ -688,7 +688,7 @@ describe('a client’s settings as a file, for the operator', () => {
         kind: 'choices' as const,
         options: [{ value: 's', label: { vi: 'Nhỏ', en: 'Small' } }],
         inList: false,
-        pickedOnOrder: true,
+        pickedOnOrder: true as const,
       };
       const { api } = open({
         override: (spied, original) =>

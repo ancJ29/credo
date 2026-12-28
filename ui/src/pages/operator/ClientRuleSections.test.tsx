@@ -90,42 +90,53 @@ describe('a client’s rules of orders, saved by the operator in its root’s pl
     },
   );
 
-  it('says a save over newer settings in each section, and each reload reads again', SLOW, async () => {
-    const { api } = open('order');
-    await user.type(await picks(), '10');
-    await user.click(await owed());
-    api.setClientSettings.mockResolvedValue({ kind: 'conflict' });
+  it(
+    'says a save over newer settings in each section, and each reload reads again',
+    SLOW,
+    async () => {
+      const { api } = open('order');
+      await user.type(await picks(), '10');
+      await user.click(await owed());
+      api.setClientSettings.mockResolvedValue({
+        kind: 'conflict',
+        current: await api.getClientSettings(DEMO_CODE),
+      });
 
-    await user.click(save());
+      await user.click(save());
 
-    await waitFor(() => expect(reloads()).toHaveLength(2));
-    await user.click(reloads()[0]);
-    await waitFor(() => expect(reloads()).toHaveLength(1));
-    await user.click(reloads()[0]);
-    await waitFor(() => expect(reloads()).toHaveLength(0));
-  });
+      await waitFor(() => expect(reloads()).toHaveLength(2));
+      await user.click(reloads()[0]);
+      await waitFor(() => expect(reloads()).toHaveLength(1));
+      await user.click(reloads()[0]);
+      await waitFor(() => expect(reloads()).toHaveLength(0));
+    },
+  );
 });
 
 describe('a client’s rules of delivery notes, saved by the operator in its root’s place', () => {
-  it('saves the ticks of speaking and of changing the driver, the others as they were', SLOW, async () => {
-    const { api } = open('delivery');
-    const before = (await api.getConfig()).config;
-    await user.type(await address(), 'Kho');
-    await user.click(undo());
-    expect((await address()).value).toBe('');
-    await user.click(await speak());
-    await user.click(await driver());
+  it(
+    'saves the ticks of speaking and of changing the driver, the others as they were',
+    SLOW,
+    async () => {
+      const { api } = open('delivery');
+      const before = (await api.getConfig()).config;
+      await user.type(await address(), 'Kho');
+      await user.click(undo());
+      expect((await address()).value).toBe('');
+      await user.click(await speak());
+      await user.click(await driver());
 
-    await user.click(save());
+      await user.click(save());
 
-    await waitFor(async () =>
-      expect((await api.getConfig()).config).toEqual({
-        ...before,
-        speakToType: !before.speakToType,
-        changeDriver: !before.changeDriver,
-      }),
-    );
-  });
+      await waitFor(async () =>
+        expect((await api.getConfig()).config).toEqual({
+          ...before,
+          speakToType: !before.speakToType,
+          changeDriver: !before.changeDriver,
+        }),
+      );
+    },
+  );
 
   it(
     'holds a shop’s address that has no pin, and takes the place off once the address is emptied',
@@ -183,7 +194,10 @@ describe('a client’s rules of delivery notes, saved by the operator in its roo
       expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
 
       await change();
-      api.setClientSettings.mockResolvedValue({ kind: 'conflict' });
+      api.setClientSettings.mockResolvedValue({
+        kind: 'conflict',
+        current: await api.getClientSettings(DEMO_CODE),
+      });
       await user.click(save());
 
       await waitFor(() => expect(reloads()).toHaveLength(3));
