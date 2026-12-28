@@ -25,7 +25,7 @@ import {
 import { QuantitySays } from './QuantityBox';
 import { PickGrid } from './PickGrid';
 import { figuresOf, pickGrid, textsOf } from '../pickGrid';
-import { Box, Group, Input, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Group, Input, Portal, Radio, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { IconCalendar, IconMapPin, IconPencil, IconUser } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -785,7 +785,13 @@ export function SendForm({
           })}
         </Stack>
       )}
-      {picker && <PickGrid key={picker.productId} {...picker} adding={false} />}
+      {picker && (
+        // beside the give's window, not in it: inside, its width and its dark ground would be that window's. A node of
+        // its own, made as the grid opens, so that it stands after the window on the page
+        <Portal reuseTargetNode={false}>
+          <PickGrid key={picker.productId} {...picker} adding={false} />
+        </Portal>
+      )}
       {onDriverNote && (
         <Textarea
           label={t('orders.driverNote')}
