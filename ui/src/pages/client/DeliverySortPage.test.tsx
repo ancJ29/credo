@@ -272,6 +272,32 @@ describe('an order changed and not saved', () => {
     expect(drawnIds()).toEqual(ids);
   });
 
+  it('is also what “Arrange automatically” makes, stored only by “Save”', async () => {
+    const { api, ids, stored, open } = await arranged();
+    // each customer a pin, further from the shop the earlier it stands, so the shortest way is another order
+    const read = api.deliveriesCopy.bind(api);
+    vi.spyOn(api, 'deliveriesCopy').mockImplementation(async (day, version) => {
+      const reply = await read(day, version);
+      if (!reply.changed) return reply;
+      const records = reply.data.records.map((doc) => {
+        const { customer } = doc.record;
+        const far = ids.length - ids.indexOf(doc.record.id);
+        const extra = { ...customer.extra, lat: 10 + far / 100, lng: 106 };
+        return { ...doc, record: { ...doc.record, customer: { ...customer, extra } } };
+      });
+      return { ...reply, data: { ...reply.data, records } };
+    });
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: words.stops.auto }));
+
+    const made = drawnIds();
+    expect(made).toEqual([...ids].reverse());
+    expect((await stored()).stops).toEqual(ids);
+    await userEvent.click(save());
+    expect(await screen.findByText(words.settings.savedMark)).toBeTruthy();
+    expect((await stored()).stops).toEqual(made);
+  });
+
   it('is said on the day’s list, whose line leads back to it', async () => {
     const { ids, open } = await arranged();
     open();
