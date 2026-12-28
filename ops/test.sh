@@ -2931,6 +2931,7 @@ candidate_walk_guard() {
   must "$WORK/cand-walk.json" "walk.yml does not give its fetch and send steps the three pictures secrets alone" \
     '[.jobs.verdict.steps[] | select(.name == "Fetch the pictures from the store" or .name == "Send the pictures to the store") | .env] == ({"PICTURES_ENDPOINT":"${{ secrets.PICTURES_ENDPOINT }}","PICTURES_KEY_ID":"${{ secrets.PICTURES_KEY_ID }}","PICTURES_KEY_SECRET":"${{ secrets.PICTURES_KEY_SECRET }}"} | [., .])'
   [ "$(grep -v '^ *#' "$1" | grep -ow 'secrets' | wc -l | tr -d ' ')" = 6 ] || die "walk.yml names a secret outside its fetch and send steps' env"
+  # shellcheck disable=SC2016 # jq's own variables
   must "$WORK/cand-walk.json" "walk.yml does not fetch and check the pictures before the count, a red ending the job" \
     '.jobs.verdict.steps as $s | ($s | map(.name)) as $n | ($n | index("Fetch the pictures from the store")) as $f | $f != null and $f < ($n | index("The counts and the verdict")) and ($s[$f] | (has("if") or has("continue-on-error") | not) and (.run | contains("run pictures fetch ") and contains("run pictures check ")))'
 }
