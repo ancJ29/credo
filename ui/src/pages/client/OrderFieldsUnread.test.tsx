@@ -178,8 +178,9 @@ describe('the company’s fields could not be read', () => {
   });
 
   it('draws no copy of an order either', async () => {
-    open(`/orders/new?copy=${draft.id}`, memory(), unread().override);
+    const drawn = open(`/orders/new?copy=${draft.id}`, memory(), unread().override);
     expect(await retry()).toBeTruthy();
+    expect(drawn.api.listFieldsCopy).toHaveBeenCalledOnce();
     expect(customerBox()).toBeNull();
   });
 
@@ -196,5 +197,42 @@ describe('the company’s fields could not be read', () => {
     open(`/orders/${draft.id}`, kv, unread().override);
     expect(await retry()).toBeTruthy();
     expect(noteBox()).toBeNull();
+  });
+
+  /** Long enough for a read that asks itself again to have done so many times. */
+  const settled = () => new Promise((done) => window.setTimeout(done, 300));
+
+  it.each(['wide', 'phone'] as const)(
+    'asks for them once and draws a new, empty order without them, %s; opened again it asks again',
+    async (width) => {
+      atWidth(width);
+      const drawn = openApp('/orders/new', {
+        as: 'EMP-0001',
+        language: 'vi',
+        override: unread().override,
+        beside: ['/customers', '/orders/new'].map((to) => <Go key={to} to={to} />),
+      });
+      const reads = () => drawn.api.listFieldsCopy.mock.calls.length;
+      await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW);
+      await settled();
+      expect(reads()).toBe(1);
+      expect(screen.queryByText('Số PO')).toBeNull();
+
+      await go('/customers');
+      await screen.findByText(DEMO_CUSTOMERS[0].name, {}, SLOW);
+      await settled();
+      expect(reads()).toBe(2);
+      await go('/orders/new');
+      await screen.findByRole('switch', { name: words.orders.walkIn }, SLOW);
+      await settled();
+      expect(reads()).toBe(3);
+    },
+  );
+
+  it('asks for them once over a draft, whose form comes too', async () => {
+    const drawn = open(`/orders/${draft.id}`, memory(), unread().override);
+    await screen.findByRole('textbox', { name: words.orders.note }, SLOW);
+    await settled();
+    expect(drawn.api.listFieldsCopy).toHaveBeenCalledOnce();
   });
 });
