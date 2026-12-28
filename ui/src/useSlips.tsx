@@ -17,7 +17,7 @@ const WAIT_MS = 2000;
 
 /** What is hidden on the screen is not fetched by itself: the logo decoded and the typeface's two weights loaded with the paper's letters, or `WAIT_MS` passed. */
 async function ready(paper: HTMLElement) {
-  const letters = paper.textContent ?? '';
+  const letters = paper.textContent!;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
     Promise.allSettled([
@@ -98,7 +98,6 @@ export function useSlips(page: PageProps, codes: CodesNow) {
   }, [drawn]);
 
   function print(notes: readonly SlipNote[]) {
-    if (shop === undefined || busy) return;
     setBusy(true);
     setJob({
       at: here,
@@ -109,7 +108,8 @@ export function useSlips(page: PageProps, codes: CodesNow) {
             ({ record }) => record.id === customerIdOf(note.customer),
           )?.record,
           codeOf: (line) => codes('products', { id: line.productId, code: line.code }),
-          language: shop.language,
+          // a page draws no press to print where `may` says no
+          language: shop!.language,
           prices: seesPrices(user),
           collects: seesCollect(user),
         }),

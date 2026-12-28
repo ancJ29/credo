@@ -40,7 +40,7 @@ const memory = (): KeyValue => {
 
 /** A company with a shop's place and the driver's day already put in an order; `open` draws the sort page on the one
  * device and its store, so a second call is a reload. */
-async function arranged({ save: saved = true, today = () => DEMO_TODAY } = {}) {
+async function arranged({ save: saved = true } = {}) {
   const parts = sceneParts({ language: 'en' });
   const { api, device } = parts;
   const original: Api = { ...api };
@@ -51,7 +51,7 @@ async function arranged({ save: saved = true, today = () => DEMO_TODAY } = {}) {
   );
   const ids = STOPS.map((one) => one.id);
   if (saved) await original.orderRound(DAY, { driver: DRIVER, stops: ids, seen: null });
-  let now = today();
+  let now: string = DEMO_TODAY;
   const stored = async () => {
     const copy = await original.roundsCopy('');
     if (!copy.changed) throw new Error('no version');
@@ -554,7 +554,7 @@ describe('the sort page at its edges', () => {
           const days = doc.record.days.map((one) => ({
             ...one,
             stops: [...ahead, ...one.stops],
-            hand: false,
+            hand: undefined,
           }));
           return { ...doc, record: { ...doc.record, days } };
         });

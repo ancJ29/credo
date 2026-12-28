@@ -508,7 +508,7 @@ function DeliveryOf({ page, id }: { page: PageProps; id: string }) {
               {worded.map((act) => (
                 <div key={act.label} data-act="press">
                   <ActionButton
-                    meaning={act.danger ? 'quietDanger' : 'plain'}
+                    meaning="plain"
                     icon={act.icon}
                     disabled={act.disabled}
                     onClick={act.onClick}
