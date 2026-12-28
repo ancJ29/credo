@@ -18,3 +18,9 @@ export async function pickRow(user: UserEvent, label: string, row: string | RegE
   await user.click(await pressBox(label));
   await user.click(await (await sheetOf(label)).findByRole('radio', { name: row }));
 }
+
+/** Presses the box and then the row at its sheet's foot that adds, with nothing typed. */
+export async function addRow(user: UserEvent, label: string, words: string) {
+  await user.click(await pressBox(label));
+  await user.click((await sheetOf(label)).getByRole('button', { name: words }));
+}
