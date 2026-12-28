@@ -104,6 +104,21 @@ describe('a size and a colour picked on an order’s line', () => {
     expect(
       within(said.parentElement!).getByRole('button', { name: /^Chọn size, màu: / }),
     ).toBeTruthy();
+    // both lines open their grid again: the one that lacks a pick, and the one picked
+    for (const name of [/^Chọn size, màu: /, /^Sửa size, màu: /]) {
+      await user.click(screen.getByRole('button', { name }));
+      await press(words.parts.cancel);
+      await closed();
+    }
+    // in hand again with nothing picked, it is offered under the product's box
+    await chooseProduct(2);
+    await press(words.parts.cancel);
+    await closed();
+    await user.click(
+      screen.getByRole('button', { name: `Chọn size, màu: ${DEMO_PRODUCTS[2].name}` }),
+    );
+    await press(words.parts.cancel);
+    await closed();
 
     await user.click(screen.getByRole('button', { name: words.orders.saveDraft }));
     await waitFor(() => expect(drawn.api.createOrder).toHaveBeenCalledOnce());
@@ -117,6 +132,8 @@ describe('a size and a colour picked on an order’s line', () => {
         ],
       },
       { productId: DEMO_PRODUCTS[1].id, quantity: 1 },
+      // the one still in hand goes with the save
+      { productId: DEMO_PRODUCTS[2].id, quantity: 1 },
     ]);
   });
 
@@ -191,6 +208,14 @@ describe('a size and a colour picked on an order’s line', () => {
     await screen.findByRole('heading', { level: 2, name: new RegExp(order.number) });
     await user.click(await screen.findByRole('button', { name: words.orders.sendAgain }));
     await user.click(await screen.findByRole('button', { name: /^Sửa size, màu: / }));
+    // “Hủy” shuts the grid and leaves the give as it was
+    await user.click(
+      within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', {
+        name: words.parts.cancel,
+      }),
+    );
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: /^Sửa size, màu: / }));
     // the grid stands over the give's window
     const grid = () => screen.getAllByRole('dialog').at(-1)!;
     const box = () => within(grid()).getByLabelText<HTMLInputElement>('Đen, M');
@@ -499,6 +524,31 @@ describe('a confirmed order’s correction with sizes', () => {
     await closed();
   };
   const save = () => screen.getByRole('button', { name: words.orders.correctSave });
+
+  it('offers “Chọn” under a product added with nothing picked, which opens its grid again', async () => {
+    atWidth('wide');
+    openApp(`/orders/${order.id}`, {
+      as: 'EMP-0001',
+      language: 'vi',
+      heldStore: memory(),
+      override: ticked,
+    });
+    await start();
+    const free = DEMO_PRODUCTS.find(
+      (one) => !order.lines.some((line) => line.productId === one.id),
+    )!;
+    await choose(
+      user,
+      screen.getByRole('combobox', { name: words.orders.product }),
+      named(free.name),
+    );
+    await press(words.parts.cancel);
+    await closed();
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^Chọn size, màu: ${free.code} · `) }),
+    );
+    expect(await figure('Đen, M')).toBeTruthy();
+  });
 
   it('a field unticked under it: said at the refused save, and the next goes through with the figure', async () => {
     let unticked = false;

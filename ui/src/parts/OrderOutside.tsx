@@ -94,7 +94,6 @@ function PressedCarrier({
         picks
         boxRef={sheet.box}
         shown={value}
-        clearLabel={t('parts.unpick')}
         onOpen={sheet.show}
       />
       {sheet.open && (
