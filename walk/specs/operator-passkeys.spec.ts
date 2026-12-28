@@ -140,19 +140,24 @@ async function walk(page: Page, language: Language, width: number) {
     cue: 'makeClient:401',
   });
   await expect(title(words.operator.newTitle)).toBeVisible();
-  await field(words.operator.code).fill('minh-phat');
   await field(words.operator.companyName).fill('Minh Phát');
+  await field(words.operator.ownerPhone).fill('0909 123 456');
   await field(words.operator.ownerName).fill('Nguyễn Thị Hoa');
   await press(words.operator.make);
   await expect(page.getByRole('dialog', { name: words.passkey.endedTitle })).toBeVisible();
-  await expect(field(words.operator.code)).toHaveValue('minh-phat');
+  await expect(field(words.operator.companyName)).toHaveValue('Minh Phát');
+  // The sign-in address the form makes from the name: its port differs on every run, so the picture masks it.
+  // Held by ui/src/parts/NewClient.test.tsx ("asks for a code, the company’s name and its owner’s full name, and says
+  // what a code may be").
+  const address = page.getByText(/\/login\?client-code=minh-phat$/);
+  await expect(address).toBeVisible();
   // The form behind the dialog lists the boxes, whose free disk and companies are real on a stack and
   // invented on the fake: those figures alone are covered. A dialog hides the list from role queries, so
   // it is found by its role attribute. Held by ui/src/parts/NewClientBoxes.test.tsx ("C9: The form lists each box
   // with its free disk and its companies, the home box chosen").
   const boxes = page.locator('[role=radiogroup]');
   await expect(boxes).toBeVisible();
-  await at('pk-6-sign-in-ended', await boxFigures(boxes));
+  await at('pk-6-sign-in-ended', [...(await boxFigures(boxes)), address]);
 
   // 7. A passkey renamed: the first key's ⋯ menu, Rename, the box holding its name.
   await open(page, language, { path: '/operator/passkeys', operator: true });
@@ -290,8 +295,8 @@ async function walkFull(page: Page, language: Language, width: number) {
   // and the make is answered with a 401.
   await openFull(page, language, handle, '/operator/clients/new');
   await expect(title(words.operator.newTitle)).toBeVisible();
-  await field(words.operator.code).fill('minh-phat');
   await field(words.operator.companyName).fill('Minh Phát');
+  await field(words.operator.ownerPhone).fill('0909 123 456');
   await field(words.operator.ownerName).fill('Nguyễn Thị Hoa');
   // A failed call is rethrown without Playwright's call log, which prints every request header,
   // the handle among them.
@@ -305,14 +310,19 @@ async function walkFull(page: Page, language: Language, width: number) {
   expect(ended.status(), 'the sign-out ends the session').toBe(204);
   await press(words.operator.make);
   await expect(page.getByRole('dialog', { name: words.passkey.endedTitle })).toBeVisible();
-  await expect(field(words.operator.code)).toHaveValue('minh-phat');
+  await expect(field(words.operator.companyName)).toHaveValue('Minh Phát');
+  // The sign-in address the form makes from the name: its port differs on every run, so the picture masks it.
+  // Held by ui/src/parts/NewClient.test.tsx ("asks for a code, the company’s name and its owner’s full name, and says
+  // what a code may be").
+  const address = page.getByText(/\/login\?client-code=minh-phat$/);
+  await expect(address).toBeVisible();
   // The form behind the dialog lists the boxes, whose free disk and companies are real on a stack and
   // invented on the fake: those figures alone are covered. A dialog hides the list from role queries, so
   // it is found by its role attribute. Held by ui/src/parts/NewClientBoxes.test.tsx ("C9: The form lists each box
   // with its free disk and its companies, the home box chosen").
   const boxes = page.locator('[role=radiogroup]');
   await expect(boxes).toBeVisible();
-  await picture('pk-6-sign-in-ended', await boxFigures(boxes));
+  await picture('pk-6-sign-in-ended', [...(await boxFigures(boxes)), address]);
 }
 
 for (const [device, width] of Object.entries(WIDTHS)) {

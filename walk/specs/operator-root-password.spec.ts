@@ -142,7 +142,8 @@ async function walk(page: Page, language: Language, width: number) {
   await expect(form).toBeVisible();
   await typeAll(WEAK, WEAK);
   await press(words.operator.rootSet);
-  await expect(page.getByRole('alert')).toHaveText(words.person.passwordInvalid);
+  // said under the new password's box
+  await expect(page.getByText(words.person.passwordInvalid, { exact: true })).toBeVisible();
   await unfocus();
   await at('rp-2-rule');
 

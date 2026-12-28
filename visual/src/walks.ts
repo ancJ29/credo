@@ -205,9 +205,19 @@ const FILLED_ADD_BY_OFFICE: Step[] = FILLED_ADD.filter((step) => !('choose' in s
 
 /** The operator's add form, filled as the operator fills it: the same steps for the form and for what follows. */
 const FILLED_CLIENT: Step[] = [
-  { fill: 'operator.code', text: 'minh-phat' },
   { fill: 'operator.companyName', text: 'Minh Phát' },
+  { fill: 'operator.ownerPhone', text: '0909 123 456' },
   { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
+];
+
+/** The same form with the code typed by hand: its box opens by the pencil beside the sign-in address. */
+const CLIENT_CODED = (code: string, name: string): Step[] => [
+  { fill: 'operator.companyName', text: name },
+  { press: 'operator.codeEdit' },
+  { fill: 'operator.code', text: code },
+  { fill: 'operator.ownerPhone', text: '0909 123 456' },
+  { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
+  { press: 'operator.make' },
 ];
 
 /** A client's root password page: the data set's own client, whose root's first password the walk knows. */
@@ -866,8 +876,8 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: { path: '/operator/clients/new', operator: true, steps: FILLED_CLIENT },
         sentence: {
-          en: 'A new client: its code and the company’s name, in the frame',
-          vi: 'Công ty mới: mã và tên công ty, trong khung',
+          en: 'A new company: its name, the owner’s phone and full name, with the sign-in address made from the name',
+          vi: 'Công ty mới: tên công ty, số điện thoại và họ tên quản trị, đường dẫn đăng nhập tạo từ tên',
         },
         question: 'Is this all you need to start a client?',
       },
@@ -881,8 +891,8 @@ export const WALKS: Walk[] = [
           steps: [...FILLED_CLIENT, { press: 'operator.make' }],
         },
         sentence: {
-          en: 'Made: the link, the root’s name and its first password, once, to copy',
-          vi: 'Đã tạo: đường dẫn, tên đăng nhập của tài khoản quản trị và mật khẩu đầu tiên, chỉ một lần, để sao chép',
+          en: 'Made: one message for the owner with the link, the phone and the first password, once, to copy',
+          vi: 'Đã tạo: một tin nhắn cho quản trị công ty gồm đường dẫn, số điện thoại và mật khẩu đầu tiên, chỉ một lần, để sao chép',
         },
         question:
           'Would you know what to send the client, and that the password is not shown again?',
@@ -894,12 +904,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/new',
           operator: true,
-          steps: [
-            { fill: 'operator.code', text: 'hoa-sen' },
-            { fill: 'operator.companyName', text: 'Hoa Sen' },
-            { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
-            { press: 'operator.make' },
-          ],
+          steps: CLIENT_CODED('hoa-sen', 'Hoa Sen'),
         },
         sentence: { en: 'The code already taken', vi: 'Mã đã được dùng' },
         question: 'Does this say what to do?',
@@ -943,12 +948,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: '/operator/clients/new',
           operator: true,
-          steps: [
-            { fill: 'operator.code', text: 'minh phat' },
-            { fill: 'operator.companyName', text: 'Minh Phát' },
-            { fill: 'operator.ownerName', text: 'Nguyễn Thị Hoa' },
-            { press: 'operator.make' },
-          ],
+          steps: CLIENT_CODED('mp', 'Minh Phát'),
         },
         sentence: {
           en: 'A code not in the form, said before anything is sent',
@@ -1039,8 +1039,8 @@ export const WALKS: Walk[] = [
           ],
         },
         sentence: {
-          en: 'An approval: the sheet of what to send her (the sign-in link, her phone and the first password), each to copy',
-          vi: 'Đã duyệt: tờ thông tin để gửi cho chị ấy (đường dẫn đăng nhập, số điện thoại và mật khẩu khởi tạo), mỗi mục có nút sao chép',
+          en: 'An approval: the window with one message to send her (the sign-in link, her phone and the first password), to copy',
+          vi: 'Đã duyệt: một tin nhắn để gửi cho chị ấy (đường dẫn đăng nhập, số điện thoại và mật khẩu khởi tạo), sao chép được',
         },
         question:
           'Does it hold what you send her to sign in: the link, her phone and the password?',
@@ -1797,7 +1797,7 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0006'),
-          steps: [{ press: 'person.switchOff' }],
+          steps: [{ press: 'person.switchOff', via: 'person.moreActs' }],
         },
         sentence: {
           en: 'Lock the staff account from the danger zone, after a check: their sign-in stops at once, their record is kept',
@@ -2166,7 +2166,7 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0001'),
-          steps: [{ press: 'person.passkeysRemoveAll' }],
+          steps: [{ press: 'person.passkeysRemoveAll', via: 'person.moreActs' }],
         },
         sentence: {
           en: 'Removing a person’s passkeys asks first',
@@ -2181,7 +2181,7 @@ export const WALKS: Walk[] = [
         scene: {
           path: personAt('EMP-0001'),
           steps: [
-            { press: 'person.passkeysRemoveAll' },
+            { press: 'person.passkeysRemoveAll', via: 'person.moreActs' },
             { press: 'person.passkeysConfirm' },
             { see: 'person.passkeysRemoved', with: { name: 'Lan' } },
           ],
@@ -2376,7 +2376,10 @@ export const WALKS: Walk[] = [
         path: 'main',
         scene: {
           path: personAt('EMP-0007'),
-          steps: [{ press: 'person.delete' }, { fill: 'person.deleteCodeLabel', text: 'EMP-0007' }],
+          steps: [
+            { press: 'person.delete', via: 'person.moreActs' },
+            { fill: 'person.deleteCodeLabel', text: 'EMP-0007' },
+          ],
         },
         sentence: {
           en: 'Deleting a person: the question says what goes and what stays, and the red button waits for the staff code',
@@ -3090,7 +3093,8 @@ export const WALKS: Walk[] = [
             { press: 'orders.cancelRequest' },
             { press: 'orders.reasonAway' },
             { press: 'orders.cancelNoteConfirm' },
-            { press: 'orders.openOrder' },
+            // the cancelled note's way to its order is the order's number in its head
+            { press: WAITING_TODAY.order.number, text: true, link: true },
             // the order's page is read before its give again is drawn
             { wait: 'orders.sendAgain' },
           ],

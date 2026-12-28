@@ -59,13 +59,13 @@
 
 | # | What to do | What should show | Width | Done | Note: |
 | --- | --- | --- | --- | --- | --- |
-| 28 | In window A, on the person's profile tab, open the part "Khu vực nguy hiểm" (Danger zone) and press "Khóa tài khoản nhân viên" (Lock staff account) | The question "Khóa tài khoản?" with "… bị đăng xuất khỏi mọi thiết bị ngay và không đăng nhập được nữa." and "Hồ sơ và lịch sử vẫn giữ; mở khóa lúc nào cũng được." | Both | [ ] | Note: |
+| 28 | In window A, on the person's page: on a computer press "Thao tác khác" (More acts) and then "Khóa tài khoản nhân viên" (Lock staff account); on a phone open the part "Khu vực nguy hiểm" (Danger zone) at the foot and press it there | The question "Khóa tài khoản?" with "… bị đăng xuất khỏi mọi thiết bị ngay và không đăng nhập được nữa." and "Hồ sơ và lịch sử vẫn giữ; mở khóa lúc nào cũng được." | Both | [ ] | Note: |
 | 29 | Press "Khóa tài khoản" | "Tài khoản đã khóa, không đăng nhập được. Mở khóa lúc nào cũng được." and the person is marked "Đã khóa" (Locked) in the staff list. Window B is signed out on its next press | Both | [ ] | Note: |
 | 30 | In window B, try to sign in as the new person | The sign-in is refused: "Tên đăng nhập hoặc mật khẩu không chính xác." | Both | [ ] | Note: |
 | 31 | In window A, press "Mở khóa tài khoản" (Unlock account) and confirm with the same words | The person signs in again at once with the old code and password | Both | [ ] | Note: |
 | 32 | In the staff list, open the filter "Trạng thái" (Status) and choose "Đã khóa" | Only locked people are listed; locked people are last in the list otherwise | Both | [ ] | Note: |
 | 33 | Open the driver `Võ Thanh Tùng` (search `EMP-0005`), press "Đặt mật khẩu", choose "Tự nhập", type `Demo5678!` twice and press "Đặt mật khẩu" | The password is set. Scripts 05 and 06 sign the driver in with the code `EMP-0005` and this password | Both | [ ] | Note: |
-| 34 | Open the new person's page, press "Xóa nhân viên" (Delete staff member) in the danger zone | The question "Xóa nhân viên?" with "Không thể hoàn tác." (It cannot be undone) and a box "Nhập mã nhân viên để xác nhận xóa" (Type the staff code to confirm the deletion) | Both | [ ] | Note: |
+| 34 | Open the new person's page and press "Xóa nhân viên" (Delete staff member): on a computer under "Thao tác khác", on a phone in the danger zone | The question "Xóa nhân viên?" with "Không thể hoàn tác." (It cannot be undone) and a box "Nhập mã nhân viên để xác nhận xóa" (Type the staff code to confirm the deletion) | Both | [ ] | Note: |
 | 35 | Type the code and press "Xóa nhân viên" | "Đã xóa nhân viên Phan Thanh Thử." The person is no longer in the staff list | Both | [ ] | Note: |
 
 ## On a phone
