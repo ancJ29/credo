@@ -1,6 +1,7 @@
 import {
   configDocSchema,
   conflictReplySchema,
+  CStorageError,
   PICTURE_KINDS,
   settingsShownOf,
   type SettingsShown,
@@ -36,8 +37,8 @@ const company: TenantConfig = {
 const imageOf = (bytes: number) =>
   `data:image/png;base64,${'A'.repeat(Math.floor(bytes / 3) * 4)}${bytes % 3 === 0 ? '' : bytes % 3 === 1 ? 'AA==' : 'AAA='}`;
 
-async function rootSession() {
-  const t = await tenantWithRoot(cs);
+async function rootSession(options: Parameters<typeof tenantWithRoot>[1] = {}) {
+  const t = await tenantWithRoot(cs, options);
   const { body } = await signIn(t.app);
   const save = (config: unknown, version: string | null) =>
     t.app.inject({
@@ -123,6 +124,94 @@ describe('The root sets the company’s name, logo and brand colour; every scree
     const t = await rootSession();
     await t.save({ ...company, name: '  Công ty Đại Việt  ' }, null);
     expect(configDocSchema.parse((await t.read()).json()).config.name).toBe('Công ty Đại Việt');
+  });
+});
+
+describe('The phone of a paper slip that is off is told to whoever is signed in alone', () => {
+  const phone = '0907500001';
+  const off = { ...company, deliverySlip: { on: false, phone } };
+
+  /** The settings as a caller reads them: signed in by the handle given, or not at all. */
+  const slipAs = async (t: Awaited<ReturnType<typeof rootSession>>, authId?: string) =>
+    configDocSchema.parse(
+      (
+        await t.app.inject({
+          method: 'GET',
+          url: '/api/config',
+          headers: authId === undefined ? {} : withAuth(authId),
+        })
+      ).json(),
+    ).config.deliverySlip;
+
+  it('leaves it out for a caller with no session or a dead one, and tells it to one signed in', async () => {
+    const t = await rootSession();
+    expect((await t.save(off, null)).statusCode).toBe(200);
+
+    expect(await slipAs(t)).toEqual({ on: false });
+    expect(await slipAs(t, 'no.session')).toEqual({ on: false });
+    expect(await slipAs(t, t.authId)).toEqual({ on: false, phone });
+  });
+
+  it('answers 503, and no settings, where the session cannot be read: an outage is no sign-out', async () => {
+    let down = false;
+    const t = await rootSession({
+      wrap: (client) => ({
+        ...client,
+        getRecord: async (key) => {
+          if (down && key.includes('.session.')) throw new CStorageError(500, 'down');
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    await t.save(off, null);
+    down = true;
+
+    const read = await t.app.inject({
+      method: 'GET',
+      url: '/api/config',
+      headers: withAuth(t.authId),
+    });
+
+    expect(read.statusCode).toBe(503);
+    expect(read.body).not.toContain(phone);
+  });
+
+  it('tells it to everybody while the slip is printed', async () => {
+    const t = await rootSession();
+    await t.save({ ...company, deliverySlip: { on: true, phone } }, null);
+
+    expect(await slipAs(t)).toEqual({ on: true, phone });
+  });
+
+  it('keeps it through a save of the settings as they were read before the sign-in, the deliveries’ group hidden too', async () => {
+    const t = await rootSession();
+    const version = configDocSchema.parse((await t.save(off, null)).json()).version;
+    await putPart(t.client, t.id, 'settings-shown', {
+      ...settingsShownOf(),
+      deliveries: false,
+    });
+    const read = configDocSchema.parse((await t.read()).json()).config;
+
+    const saved = await t.save({ ...read, colour: '#112233' }, version);
+
+    expect(saved.statusCode).toBe(200);
+    expect(configDocSchema.parse(saved.json()).config.deliverySlip).toEqual({ on: false, phone });
+  });
+
+  it('takes another number, and none where the slip is printed with none', async () => {
+    const t = await rootSession();
+    let version = configDocSchema.parse((await t.save(off, null)).json()).version;
+    const slipSaved = async (deliverySlip: object) => {
+      const doc = configDocSchema.parse(
+        (await t.save({ ...company, deliverySlip }, version)).json(),
+      );
+      version = doc.version;
+      return doc.config.deliverySlip;
+    };
+
+    const other = { on: false, phone: '0907500002' };
+    expect(await slipSaved(other)).toEqual(other);
+    expect(await slipSaved({ on: true })).toEqual({ on: true });
   });
 });
 
