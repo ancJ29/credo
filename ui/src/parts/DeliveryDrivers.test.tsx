@@ -455,4 +455,17 @@ describe('Settings › Delivery requests, who may arrange', () => {
     expect(layer('Kho')).toEqual({ ...was('Kho'), [ARRANGE]: true });
     expect(layer('Văn phòng')).toEqual({ ...was('Văn phòng'), [RIGHT]: true });
   });
+
+  it('takes the ticks back by “Hoàn tác”, saving nothing', SLOW, async () => {
+    const { api } = openApp(PATH, company);
+    const saved = vi.spyOn(api, 'saveStaffSetup');
+    await ready();
+
+    await user.click(await box('Kho'));
+    await user.click(screen.getByRole('button', { name: words.settings.undo }));
+
+    expect((await box('Kho')).checked).toBe(false);
+    expect((await box('Giao hàng')).checked).toBe(true);
+    expect(saved).not.toHaveBeenCalled();
+  });
 });

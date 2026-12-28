@@ -334,6 +334,19 @@ describe('a stop’s place chosen from its number', () => {
     expect(drawnIds()).toEqual(turned(ids));
   });
 
+  it('or left as it was where the phone’s sheet is closed', async () => {
+    atWidth('phone');
+    const { ids, open } = await arranged();
+    open();
+    await downs();
+
+    await userEvent.click(numberOfRow(0));
+    await screen.findByRole('radiogroup');
+    await userEvent.click(screen.getByRole('button', { name: words.parts.close }));
+    await waitFor(() => expect(screen.queryByRole('radiogroup')).toBeNull());
+    expect(drawnIds()).toEqual(ids);
+  });
+
   it.each(['wide', 'phone'] as const)(
     'and the driver and the day are chosen, then changed from their boxes, %s',
     async (width) => {

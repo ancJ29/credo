@@ -40,6 +40,14 @@ describe('a driver’s whole day given to another', () => {
     await user.click(act);
     const item = screen.queryByRole('menuitem', { name: words.driverChange.day });
     if (item) await user.click(item);
+    // a window left moves nothing
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: words.parts.cancel }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(act);
+    const again = screen.queryByRole('menuitem', { name: words.driverChange.day });
+    if (again) await user.click(again);
     const dialog = within(await screen.findByRole('dialog'));
     // nothing is written at a pick
     await user.click(await dialog.findByRole('radio', { name: other.name }));
