@@ -43,6 +43,16 @@ const shutter = async () => {
   await waitFor(() => expect(press.hasAttribute('disabled')).toBe(false));
   return press;
 };
+/** The press that keeps the taken picture, ready once the picture is made. */
+const usePress = (words: typeof vi_ = vi_) =>
+  screen.findByRole('button', { name: words.camera.use });
+/** The taken picture kept: the view closes and the page holds it. */
+const use = async (words: typeof vi_ = vi_, timeout?: number) => {
+  const press = await usePress(words);
+  await waitFor(() => expect(press.hasAttribute('disabled')).toBe(false), { timeout });
+  await userEvent.click(press);
+  await screen.findByRole('img', { name: words.myDeliveries.photoAlt });
+};
 const file = () => {
   const bytes = Uint8Array.from(atob(DEMO_WALK_PROOF.split(',')[1]), (c) => c.charCodeAt(0));
   return new File([bytes], 'photo.png', { type: 'image/png' });
@@ -51,7 +61,7 @@ const file = () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Delivered on a phone opens the app’s own camera', () => {
-  it('opens the camera and not the file chooser, reads the place once as it opens, and the shutter gives the preview to send or take again', async () => {
+  it('opens the camera and not the file chooser, reads the place once as it opens, and the shutter holds the picture up to use or take again, kept only once used', async () => {
     atWidth('phone');
     const { camera, feeds } = stillCamera();
     const place = vi.fn<PlaceReader>(() => Promise.resolve(FIX));
@@ -65,19 +75,30 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     expect(screen.getByRole('button', { name: vi_.camera.close })).toBeTruthy();
 
     await userEvent.click(await shutter());
-    const preview = await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
-    expect(preview.getAttribute('src')).toBe(DEMO_WALK_PROOF);
-    // the camera is gone and its stream stopped
-    expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
+    const taken = await screen.findByRole('img', { name: vi_.camera.photo });
+    expect(taken.getAttribute('src')).toBe(DEMO_WALK_PROOF);
+    // the stream is stopped and nothing is held yet
     expect(feeds).toHaveLength(1);
     expect(vi.mocked(feeds[0].stop)).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: vi_.myDeliveries.photoAlt })).toBeNull();
 
     // take again opens the camera afresh and asks for the place afresh
-    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
-    expect(await screen.findByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: vi_.camera.retake }));
+    const again = await shutter();
     expect(place).toHaveBeenCalledTimes(2);
     expect(feeds).toHaveLength(2);
+    await userEvent.click(again);
+
+    await use();
+    expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();
+    const preview = screen.getByRole('img', { name: vi_.myDeliveries.photoAlt });
+    expect(preview.getAttribute('src')).toBe(DEMO_WALK_PROOF);
+
+    // one more opens the camera again, the same way
+    await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
+    expect(await screen.findByRole('dialog', { name: vi_.camera.title })).toBeTruthy();
+    expect(place).toHaveBeenCalledTimes(3);
+    expect(feeds).toHaveLength(3);
     expect(clicked).not.toHaveBeenCalled();
   });
 
@@ -92,12 +113,14 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     });
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await use();
 
     await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      // the page says afterwards that the picture arrived
+      confirm: true,
       id: expect.any(String) as string,
       takenAt: expect.any(Number) as number,
       source: 'camera',
@@ -126,7 +149,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     });
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await use();
     await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledWith(
@@ -162,11 +185,13 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     });
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await use();
     await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
       ...photoAddressRequestOf(DEMO_WALK_PROOF),
+      // the page says afterwards that the picture arrived
+      confirm: true,
       id: expect.any(String) as string,
       takenAt: expect.any(Number) as number,
       source: 'camera',
@@ -186,7 +211,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     });
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt }, { timeout: 10_000 });
+    await use(vi_, 10_000);
     await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
 
     expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(
@@ -260,7 +285,7 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     try {
       await userEvent.click(await deliverPress());
       await userEvent.click(await shutter());
-      await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+      await use();
 
       vi.setSystemTime(first + 60_000);
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
@@ -271,6 +296,8 @@ describe('Delivered on a phone opens the app’s own camera', () => {
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        // the page says afterwards that the picture arrived
+        confirm: true,
         id: expect.any(String) as string,
         takenAt: first,
         source: 'camera',
@@ -282,29 +309,34 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     }
   });
 
-  it('while the place of a retake is waited for, the first photo is still sent with its own time and place', async () => {
+  it('a second shot still waiting for its place when the camera is closed is dropped: the first photo alone is sent, with its own time and place', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const first = Date.UTC(2026, 11, 19, 3, 42);
     vi.setSystemTime(first);
     atWidth('phone');
     const { camera } = stillCamera();
     let reads = 0;
-    const place = vi.fn<PlaceReader>(() =>
-      ++reads === 1 ? Promise.resolve(FIX) : new Promise<PlaceReading>(() => undefined),
-    );
+    let found: (place: PlaceReading) => void = () => undefined;
+    const late = new Promise<PlaceReading>((resolve) => (found = resolve));
+    const place = vi.fn<PlaceReader>(() => (++reads === 1 ? Promise.resolve(FIX) : late));
     const drawn = openApp(at, { as: 'EMP-0005', language: 'vi', camera, place });
     try {
       await userEvent.click(await deliverPress());
       await userEvent.click(await shutter());
-      await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+      await use();
 
       vi.setSystemTime(first + 60_000);
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.addPhoto }));
       await userEvent.click(await shutter());
-      // the retake waits for its place; the first photo stays and is sent as it was made
+      // no press keeps a picture still being made; the camera closed, its late place changes nothing
+      expect((await usePress()).hasAttribute('disabled')).toBe(true);
+      await userEvent.click(screen.getByRole('button', { name: vi_.camera.close }));
+      found(FIX);
       await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
       expect(drawn.api.askPhotoAddress).toHaveBeenCalledExactlyOnceWith(waiting.id, {
         ...photoAddressRequestOf(DEMO_WALK_PROOF),
+        // the page says afterwards that the picture arrived
+        confirm: true,
         id: expect.any(String) as string,
         takenAt: first,
         source: 'camera',
@@ -369,7 +401,7 @@ describe('the stamp written on a delivery’s photo', () => {
     await userEvent.click(await deliverPress());
     await waitFor(() => expect(placeWords).toHaveBeenCalledExactlyOnceWith(FIX.place, 'vi'));
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await use();
 
     const stamp = await stamps[0];
     expect(stamp).toEqual({
@@ -395,7 +427,7 @@ describe('the stamp written on a delivery’s photo', () => {
     });
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt });
+    await use();
 
     expect(await stamps[0]).toMatchObject({ place: '10.77690, 106.70090 (±19 m)', credit: null });
     await userEvent.click(screen.getByRole('button', { name: vi_.myDeliveries.send }));
@@ -424,7 +456,7 @@ describe('the stamp written on a delivery’s photo', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: DICTIONARIES.en.camera.shutter }),
     );
-    await screen.findByRole('img', { name: DICTIONARIES.en.myDeliveries.photoAlt });
+    await use(DICTIONARIES.en);
     expect(await stamps[0]).toMatchObject({
       head: `Delivery note ${waiting.number} · ${waiting.driver.name} (${waiting.driver.code})`,
       place: 'No location: not allowed',
@@ -456,7 +488,7 @@ describe('the stamp written on a delivery’s photo', () => {
     });
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
-    await screen.findByRole('img', { name: vi_.myDeliveries.photoAlt }, { timeout: 10_000 });
+    await use(vi_, 10_000);
     expect(await stamps[0]).toMatchObject({
       place: '10.77690, 106.70090 (±19 m)',
       credit: null,

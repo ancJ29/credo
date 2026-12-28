@@ -102,7 +102,7 @@ describe('a photo added after the delivery', () => {
     await screen.findByRole('button', { name: words.myDeliveries.addPhoto });
     await take();
     expect((await screen.findByRole('alert')).textContent).toBe(
-      words.myDeliveries.unsent + words.myDeliveries.unsentText,
+      notSent(1) + words.myDeliveries.unsentText,
     );
     expect(await held()).toBeTruthy();
     expect(screen.getByText(notSent(1))).toBeTruthy();
@@ -125,7 +125,7 @@ describe('a photo added after the delivery', () => {
       });
       await screen.findByRole('button', { name: words.myDeliveries.addPhoto });
       await take();
-      expect((await screen.findByRole('alert')).textContent).toBe(said);
+      expect((await screen.findByRole('alert')).textContent).toBe(notSent(1) + said);
       expect(await held()).toBeTruthy();
       expect(heldStore.held.size).toBe(1);
       expect(resend() === null).toBe(detail === DAY_CLOSED);
