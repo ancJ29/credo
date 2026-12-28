@@ -81,6 +81,12 @@ describe('a new order typed and not saved', () => {
     await user.click(await nobody());
     await user.click(within(await asked()).getByRole('button', { name: words.parts.cancel }));
     expect(kv.held.size).toBe(2);
+    // Escape keeps it too
+    await user.click(await nobody());
+    await asked();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), SLOW);
+    expect(kv.held.size).toBe(2);
     await user.click(await nobody());
     await user.click(within(await asked()).getByRole('button', { name: words.orders.letGo }));
     await waitFor(() => expect(kv.held.size).toBe(1), SLOW);

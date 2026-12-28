@@ -115,7 +115,7 @@ export function PickSheet({
                   value={typed}
                   onChange={(event) => {
                     setTyped(event.currentTarget.value);
-                    if (body.current) body.current.scrollTop = 0;
+                    body.current!.scrollTop = 0;
                   }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') event.currentTarget.blur();

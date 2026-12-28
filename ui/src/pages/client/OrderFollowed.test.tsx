@@ -135,6 +135,23 @@ describe('a draft followed as it moves under its form', () => {
     );
   });
 
+  it('says the walk-in buyer another gave the order by name, phone and address', async () => {
+    const page = open();
+    await user.type(await noteBox(), 'của tôi');
+    const read = await page.real().ordersCopy(madeOn(draft.id)!, '');
+    const held = read.changed && read.data.records.find(({ record }) => record.id === draft.id);
+    if (!held) throw new Error('the draft is not on its day');
+    await page.real().saveOrder(draft.id, {
+      version: held.v,
+      walkIn: { name: 'Anh Ba', phone: '0901234567', address: '12 Lê Lợi' },
+      lines: held.record.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+      extra: held.record.extra,
+    });
+    await user.click(save());
+    await screen.findByText(words.orders.moved, {}, SLOW);
+    expect(screen.getByText(/Anh Ba · 0901234567 · 12 Lê Lợi/)).toBeTruthy();
+  });
+
   it('says the company’s own field another changed, keeps what was typed in it, and a phone’s folded draft says what it holds', async () => {
     const field = {
       key: 'po',

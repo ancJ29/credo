@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { draw } from '../../tests/render';
+import { atWidth } from '../../tests/width';
 import { DICTIONARIES } from '../i18n';
 import type { Grid } from '../pickGrid';
 import { PickGrid } from './PickGrid';
@@ -87,5 +88,38 @@ describe('the grid a line’s figures are typed in', () => {
     // a ready number over what is left is not offered
     expect(screen.queryByRole('button', { name: '5' })).toBeNull();
     expect(done).not.toHaveBeenCalled();
+  });
+});
+
+describe('the grid on a phone, with no ready numbers', () => {
+  it('opens no keyboard by itself, empties a box stepped down to nothing, and holds the sum over more figures than a line takes', async () => {
+    atWidth('phone');
+    function Plain() {
+      const [texts, setTexts] = useState<Record<string, string>>({});
+      return (
+        <PickGrid
+          grid={grid}
+          title="Áo"
+          code="SP-1"
+          unit="cái"
+          adding
+          picks={undefined}
+          texts={texts}
+          onTexts={setTexts}
+          onDone={() => undefined}
+          onCancel={() => undefined}
+        />
+      );
+    }
+    draw(<Plain />, 'vi');
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+    await user.type(input('M'), '1');
+    await user.click(
+      screen.getByRole('button', { name: words.orders.pickLess.replace('{{cell}}', cell('M')) }),
+    );
+    expect(input('M').value).toBe('');
+    await user.type(input('M'), '9999999999');
+    expect(screen.getByText(words.orders.quantityBad)).toBeTruthy();
+    expect(main().disabled).toBe(true);
   });
 });

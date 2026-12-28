@@ -89,7 +89,7 @@ export function UnsavedOrders({ page, open }: { page: PageProps; open: string })
           main: {
             label: t('orders.letGo'),
             onClick: () => {
-              if (gone) void store?.remove({ form: 'new', id: gone.id });
+              void store!.remove({ form: 'new', id: asked! });
               setFound(found.filter(({ id }) => id !== asked));
               setAsked(null);
             },

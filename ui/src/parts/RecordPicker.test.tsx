@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { optionsOf } from '../../tests/choose';
 import { pickRow, sheetOf } from '../../tests/pickSheet';
@@ -130,5 +131,55 @@ describe('where a picker draws its list', () => {
     // The library's own settings for them; jsdom lays nothing out, a browser shows the places.
     expect(dropdown.getAttribute('data-position')).toBe('bottom-start');
     expect(dropdown.style.width).toMatch(/^\d+px$/);
+  });
+});
+
+describe('a name typed and not chosen, as the window crosses 768', () => {
+  function Held({ onText }: { onText: (text: string) => void }) {
+    const [text, setText] = useState('');
+    return (
+      <RecordPicker
+        label="Sản phẩm"
+        placeholder="Chọn"
+        records={RECORDS}
+        value=""
+        onChange={vi.fn()}
+        text={text}
+        onText={(next) => {
+          setText(next);
+          onText(next);
+        }}
+        noMatch="Không có"
+      />
+    );
+  }
+
+  it('is what a phone’s search opens on, holding no act closed, and the box from 768 starts from the text held', async () => {
+    const onText = vi.fn();
+    draw(<Held onText={onText} />, 'vi');
+    await user.type(screen.getByRole('combobox', { name: 'Sản phẩm' }), 'vt-11');
+    act(() => atWidth('phone'));
+    await waitFor(() => expect(onText).toHaveBeenLastCalledWith(''));
+    await user.click(screen.getByRole('button', { name: /Sản phẩm/ }));
+    const sheet = await sheetOf('Sản phẩm');
+    expect(sheet.getByRole<HTMLInputElement>('searchbox').value).toBe('vt-11');
+
+    cleanup();
+    atWidth('wide');
+    draw(
+      <RecordPicker
+        label="Sản phẩm"
+        placeholder="Chọn"
+        records={RECORDS}
+        value=""
+        text="vt-11"
+        onChange={vi.fn()}
+        noMatch="Không có"
+      />,
+      'vi',
+    );
+    expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Sản phẩm' }).value).toBe(
+      'vt-11',
+    );
   });
 });

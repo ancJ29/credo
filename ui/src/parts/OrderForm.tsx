@@ -560,7 +560,7 @@ function FormFields({
       >
         {linesPart}
       </SectionCard>
-      <OrderFormMore phone={phone} existing={!!existing} own={own} note={note} noteBox={noteBox} />
+      <OrderFormMore phone={phone} own={own} note={note} noteBox={noteBox} />
     </>
   );
   // A new order may be saved and confirmed at once where the order page's own press on a draft is the plain confirm (a company that confirms first), by whoever may make it.

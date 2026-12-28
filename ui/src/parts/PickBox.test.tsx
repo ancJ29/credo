@@ -55,6 +55,11 @@ describe('a pick box on a phone', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('holds nothing while no tick was made', () => {
+    inForm(<PicksBox label="Nơi" data={PLACES} value={[]} onChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /^Nơi/ }).textContent).toBe('');
+  });
+
   it('sends several ticks at "Xong" alone', async () => {
     const onChange = vi.fn();
     const submitted = inForm(

@@ -212,3 +212,41 @@ describe('the words of a box said on a phone', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Ghi lý do' }).value).toBe('');
   });
 });
+
+describe('a microphone that does not work', () => {
+  const user = userEvent.setup({ delay: null });
+  const press = (name: string) => user.click(screen.getByRole('button', { name }));
+  const status = () => screen.getByRole('status').textContent;
+
+  it('puts the keyboard first once it failed twice, and an iPhone silent for long is told of its own keyboard', async () => {
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('webkitSpeechRecognition', Heard);
+    atWidth('phone');
+    draw(<Box first="" said={vi.fn()} />, 'en');
+    await user.click(screen.getByRole('button', { name: /^Ghi lý do/ }));
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone');
+    await press(DICTIONARIES.en.speak.mic);
+    expect(Heard.last.lang).toBe('en-US');
+    // the page is still shown: the microphone stays
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(Heard.last.aborted).toBeFalsy();
+    act(() => Heard.last.onerror?.({ error: 'network' }));
+    await press(DICTIONARIES.en.speak.again);
+    act(() => Heard.last.onerror?.({ error: 'network' }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await press(DICTIONARIES.en.speak.keyboard);
+    act(() => void vi.advanceTimersByTime(NO_WORDS_MS));
+    expect(status()).toBe(DICTIONARIES.en.speak.noMicIphone);
+  });
+});
+
+describe('an empty box where the page may not listen', () => {
+  const user = userEvent.setup({ delay: null });
+
+  it('opens on the keyboard, saying where its microphone is', async () => {
+    atWidth('phone');
+    draw(<Box first="" said={vi.fn()} />, 'vi');
+    await user.click(screen.getByRole('button', { name: /^Ghi lý do/ }));
+    expect(screen.getByRole('status').textContent).toBe(words.speak.board);
+  });
+});

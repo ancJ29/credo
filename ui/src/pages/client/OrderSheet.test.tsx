@@ -354,3 +354,79 @@ describe('the orders’ quick view, codes of today', () => {
     expect(read.api.staffCopy).not.toHaveBeenCalled();
   });
 });
+
+describe('the quick view of an order whose day said has passed, or that was cancelled', () => {
+  it('marks it late where the company counts what it owes, and says a cancelled one’s reason first, with no delivery it never had', async () => {
+    const owed = { ...draft, state: 'confirmed' as const, request: null, deliverOn: '2026-01-05' };
+    const late = openApp('/orders', {
+      as: LAN,
+      language: 'vi',
+      override: (spied, original) => {
+        listing(owed)(spied);
+        spied.getConfig.mockImplementation(async () => {
+          const doc = await original.getConfig();
+          return { ...doc, config: { ...doc.config, owedLate: true } };
+        });
+      },
+    });
+    await user.click(await numberOf(owed));
+    expect((await sheetOf(owed)).getByText(words.orders.late)).toBeTruthy();
+    late.unmount();
+
+    const stopped = {
+      ...draft,
+      state: 'cancelled' as const,
+      request: null,
+      cancelReason: 'Khách đổi ý',
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(stopped) });
+    await user.click(await numberOf(stopped));
+    const sheet = await sheetOf(stopped);
+    expect(sheet.getByText('Khách đổi ý')).toBeTruthy();
+    expect(sheet.queryByRole('heading', { name: words.orders.sentTitle })).toBeNull();
+  });
+});
+
+describe('the quick view of an order delivered in part', () => {
+  it('says under a picked line which of its figures are still to go', async () => {
+    const [line] = draft.lines;
+    const cell = (size: string, quantity: number) => ({ of: { size }, quantity });
+    const parted = {
+      ...draft,
+      state: 'confirmed' as const,
+      request: null,
+      lines: [
+        {
+          ...line,
+          quantity: 5,
+          picks: {
+            fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+            cells: [cell('M', 3), cell('L', 2)],
+          },
+        },
+      ],
+      delivered: [
+        {
+          id: sent.request!.id,
+          number: sent.request!.number,
+          day: sent.request!.day,
+          lines: [
+            {
+              ...line,
+              quantity: 3,
+              picks: {
+                fields: [{ key: 'size', label: { vi: 'Cỡ', en: 'Size' } }],
+                cells: [cell('M', 3)],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    openApp('/orders', { as: LAN, language: 'vi', override: listing(parted) });
+    await user.click(await numberOf(parted));
+
+    const [left] = words.orders.pickLeft.split('{{');
+    expect((await sheetOf(parted)).getByText((text) => text.includes(left.trim()))).toBeTruthy();
+  });
+});
