@@ -866,9 +866,9 @@ lock_release_mine() {
 # ---- The record of a green whole gate (the walk-speed campaign, piece 1). ops/gate.sh with no package appends
 # "<code tree id> <commit> <time>" to <credo root>/logs/gated-trees.txt (OPS_LOG_DIR names another folder);
 # ops/full-run.sh skips the walk and visual package checks when the tree it runs on is there. The code tree is the
-# commit's files without the walks' base pictures (walk/specs/**/*-snapshots/**): the bases branch differs from the
-# gated tree only there, and the gate does not read a picture.
-CODE_TREE_SKIP=$'\twalk/specs/([^\t]*/)?[^/\t]*-snapshots/'
+# commit's files without the walks' base pictures (walk/specs/**/*-snapshots/**) and their list (walk/pictures.sha256):
+# the bases branch differs from the gated tree only there, and the gate reads neither.
+CODE_TREE_SKIP=$'\twalk/specs/([^\t]*/)?[^/\t]*-snapshots/|\twalk/pictures\\.sha256$'
 
 # code_tree_id <worktree> [<commit>]: the id of the commit's (HEAD's) code tree (git's hash of the listing without the bases);
 # exit 1 when git cannot list it

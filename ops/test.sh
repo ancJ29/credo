@@ -2919,14 +2919,19 @@ passes "  and in the walk workflow" cache_guards "$REPO_DIR/.github/workflows/wa
 passes "  and in the deploy workflow" cache_guards "$DEPLOY_WF"
 passes ".node-version is one exact Node 26 release" node_pin_guard "$REPO_DIR/.node-version"
 echo "== the branch candidate: walk.yml starts on it alone, reads and nothing more; ci.yml and docs.yml ignore its pushes (ops/candidate.sh starts ci there) and deploy/**'s"
-# candidate_walk_guard <walk.yml>: its pushes and permissions, and no secret or environment, comment lines aside
+# candidate_walk_guard <walk.yml>: its pushes and permissions; one environment, `pictures`, on the last job (verdict) alone;
+# and the pictures' three secrets, in the env of that job's send step alone, comment lines aside
 candidate_walk_guard() {
   tojson "$1" >"$WORK/cand-walk.json"
   must "$WORK/cand-walk.json" "walk.yml does not start on a push of candidate alone" '.on == {"push":{"branches":["candidate"]}}'
   must "$WORK/cand-walk.json" "walk.yml asks more than contents: read" \
     '.permissions == {"contents":"read"} and ([.jobs[] | .permissions // {"contents":"read"}] | all(. == {"contents":"read"}))'
-  must "$WORK/cand-walk.json" "a walk.yml job names an environment" '[.jobs[] | has("environment")] | any | not'
-  [ "$(grep -v '^ *#' "$1" | grep -cw 'secrets' || true)" = 0 ] || die "walk.yml names a secret"
+  must "$WORK/cand-walk.json" "walk.yml names an environment other than pictures on its last job alone" \
+    '[.jobs | to_entries[] | select(.value | has("environment")) | [.key, .value.environment]] == [["verdict","pictures"]]'
+  # shellcheck disable=SC2016 # the workflow's literal text
+  must "$WORK/cand-walk.json" "walk.yml does not give its send step the three pictures secrets alone" \
+    '[.jobs.verdict.steps[] | select(.name == "Send the pictures to the store") | .env] == [{"PICTURES_ENDPOINT":"${{ secrets.PICTURES_ENDPOINT }}","PICTURES_KEY_ID":"${{ secrets.PICTURES_KEY_ID }}","PICTURES_KEY_SECRET":"${{ secrets.PICTURES_KEY_SECRET }}"}]'
+  [ "$(grep -v '^ *#' "$1" | grep -ow 'secrets' | wc -l | tr -d ' ')" = 3 ] || die "walk.yml names a secret outside the send step's env"
 }
 # candidate_ci_guard <ci.yml>: candidate's and deploy/**'s pushes are ignored, and the press stays
 candidate_ci_guard() {
@@ -2941,7 +2946,7 @@ candidate_docs_guard() { # <docs.yml>
 CAND_WALK=$REPO_DIR/.github/workflows/walk.yml
 CAND_CI=$REPO_DIR/.github/workflows/ci.yml
 CAND_DOCS=$REPO_DIR/.github/workflows/docs.yml
-passes "walk.yml starts on candidate alone, asks contents: read, names no secret or environment" candidate_walk_guard "$CAND_WALK"
+passes "walk.yml starts on candidate alone, asks contents: read, and gives the pictures' key to its send step alone" candidate_walk_guard "$CAND_WALK"
 passes "ci.yml ignores candidate and deploy/**, and keeps its press" candidate_ci_guard "$CAND_CI"
 passes "docs.yml ignores candidate and deploy/**" candidate_docs_guard "$CAND_DOCS"
 sed 's/^      - candidate$/      - candidate\n      - main/' "$CAND_WALK" >"$WORK/walk-twobranches.yml"
@@ -2951,9 +2956,19 @@ refuses "  and one with a press beside it" "a push of candidate alone" candidate
 sed 's/^  contents: read$/  contents: write/' "$CAND_WALK" >"$WORK/walk-write.yml"
 refuses "  a walk that writes the repository is refused" "more than contents: read" candidate_walk_guard "$WORK/walk-write.yml"
 awk '$0 == "  shard:" {print; print "    environment: walks"; next} 1' "$CAND_WALK" >"$WORK/walk-env.yml"
-refuses "  a walk job in an environment is refused" "names an environment" candidate_walk_guard "$WORK/walk-env.yml"
+refuses "  a second environment, on a shard, is refused" "an environment other than pictures on its last job alone" candidate_walk_guard "$WORK/walk-env.yml"
+sed 's/^    environment: pictures$/    environment: ridge/' "$CAND_WALK" >"$WORK/walk-otherenv.yml"
+refuses "  and another environment on the last job" "an environment other than pictures on its last job alone" candidate_walk_guard "$WORK/walk-otherenv.yml"
 awk '$0 == "  shard:" {print; print "    secrets: inherit"; next} 1' "$CAND_WALK" >"$WORK/walk-secret.yml"
-refuses "  a walk that names a secret is refused" "names a secret" candidate_walk_guard "$WORK/walk-secret.yml"
+refuses "  a walk that hands a job its secrets is refused" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-secret.yml"
+awk '/^      SHARD: / {print; print "      KEY: ${{ secrets.PICTURES_KEY_SECRET }}"; next} 1' "$CAND_WALK" >"$WORK/walk-otherjob.yml"
+refuses "  a secret in another job is refused" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-otherjob.yml"
+awk '$0 == "  verdict:" {f = 1} f && /^      - name: Install$/ {print; print "        env:"; print "          KEY: ${{ secrets.PICTURES_KEY_ID }}"; next} 1' "$CAND_WALK" >"$WORK/walk-otherstep.yml"
+refuses "  and one given to another step, the install" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-otherstep.yml"
+awk '$0 == "    environment: pictures" {print; print "    env:"; print "      KEY: ${{ secrets.PICTURES_KEY_SECRET }}"; next} 1' "$CAND_WALK" >"$WORK/walk-joblevel.yml"
+refuses "  and one at job level" "names a secret outside the send step's env" candidate_walk_guard "$WORK/walk-joblevel.yml"
+awk '/^          PICTURES_KEY_SECRET: / {print; print "          OTHER: ${{ secrets.AWS_ROLE_ARN }}"; next} 1' "$CAND_WALK" >"$WORK/walk-fourth.yml"
+refuses "  and a fourth secret in the send step" "the three pictures secrets alone" candidate_walk_guard "$WORK/walk-fourth.yml"
 sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["other", "deploy/**"]#' "$CAND_CI" >"$WORK/ci-nocand.yml"
 refuses "  a ci.yml that does not ignore candidate is refused" "does not ignore pushes of candidate" candidate_ci_guard "$WORK/ci-nocand.yml"
 sed 's#branches-ignore: \["candidate", "deploy/\*\*"\]#branches-ignore: ["candidate"]#' "$CAND_CI" >"$WORK/ci-nodeploy-ignore.yml"
@@ -7504,6 +7519,10 @@ printf 'new\n' >"$GR/walk/specs/a.spec.ts-snapshots/b.png"
 git -C "$GR" add -A
 grec_commit bases
 check "a change to a base picture alone keeps the code tree's id" "$GRID" "$(code_tree_id "$GR")"
+printf '%064d  walk/specs/a.spec.ts-snapshots/a.png\n' 0 >"$GR/walk/pictures.sha256"
+git -C "$GR" add -A
+grec_commit list
+check "  and so does a change to the pictures' list" "$GRID" "$(code_tree_id "$GR")"
 printf 'moved\n' >"$GR/walk/run.txt"
 grec_commit code
 check "a change to any other file moves it" 1 "$([ "$(code_tree_id "$GR")" != "$GRID" ] && echo 1 || echo 0)"
@@ -7968,7 +7987,7 @@ check "8: the destroy on a whole ridge: exit 0, its verdict, the log ending on i
   "$RC $(grep -c '^== verdict: ridge is destroyed, deploy.yml and second.yml are off$' "$OPS_LOG_DIR"/*.log || true) $(tail -n 1 "$OPS_LOG_DIR"/*.log)"
 check "  it deleted in the one-off's order: the box, its disk, the bucket's files, the stack" "wait instance-terminated,ec2 delete-volume,s3 rm,cloudformation delete-stack," \
   "$(grep -oE -e 'wait instance-terminated|ec2 delete-volume|s3 rm|cloudformation delete-stack' "$S/aws.calls" | tr '\n' ',')"
-check "  deploy.yml and second.yml are off, walks.yml stays on (so does walk.yml, which names no environment), no workflow file is deleted (the six: ci, deploy, docs, second, walk, walks)" "disabled_manually disabled_manually active 6" \
+check "  deploy.yml and second.yml are off, walks.yml stays on (so does walk.yml, whose one environment is not ridge's), no workflow file is deleted (the six: ci, deploy, docs, second, walk, walks)" "disabled_manually disabled_manually active 6" \
   "$(cat "$S/wf.deploy.yml") $(cat "$S/wf.second.yml") $(cat "$S/wf.walks.yml") $(find "$CYC/repo/.github/workflows" -type f | wc -l | tr -d ' ')"
 check "  ci.yml stays active: the checks go on while ridge is down" "active 0" "$(cat "$S/wf.ci.yml") $(grep -c 'workflow disable ci.yml' "$S/gh.calls" || true)"
 check "  the account id is in neither the log nor the terminal" 0 "$(cat "$OPS_LOG_DIR"/*.log "$S/out" | grep -cF "$ACCT" || true)"

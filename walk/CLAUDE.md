@@ -70,7 +70,7 @@ is [Before a new screen](../docs/conventions/code.md#before-a-new-screen).
   or the menu's gradient falls two ways from machine to machine ([the plan](../docs/plans/2026-10-31-walk-steady.md)).
 - **The bases are GitHub's runners':** their names end `-linux` (`BASES_OS` in `walk/run.sh`; `WALKS`' seventh column
   names the project only), and only a green run on GitHub writes them (`--gh-join --write`, committed by the
-  session from the `walk-bases` artifact). On the Mac the verdict and `--write` refuse; `--fake-look` and
+  session from the folder `walk-bases` that `ops/candidate.sh` saves: the sums from the artifact of that name, the pictures from `walk-pictures`). On the Mac the verdict and `--write` refuse; `--fake-look` and
   `--only` run and do not compare against the bases.
 - **A failed test keeps a light trace, a passed one none** (`trace` in the config: actions, console and the walk's own API
   calls; no DOM snapshots and no screenshots, so nothing runs in the page around an action; the lost driver choice at 1280

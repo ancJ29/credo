@@ -1,11 +1,13 @@
 # The day's final walk on GitHub's runners (worktrees/plans/walk-on-github.md in the orch worktree): the twelve walks, every
 # pass on a runner of its own, counted raw against each other and against the committed bases (Linux's, named -linux). It starts on
-# a push of candidate alone, made by the check queue's runner (ops/candidate.sh); nothing else starts it, and it deploys nothing. No
-# secret, no environment: its jobs read the repository and write artifacts. A newer push replaces a run still going. A red here is a defect to fix, never a run to
-# repeat; every red of the one run is in the verdict job's list.
+# a push of candidate alone, made by the check queue's runner (ops/candidate.sh); nothing else starts it, and it deploys nothing. Its
+# jobs read the repository and write artifacts; the last alone holds a credential: the environment `pictures` (open to candidate
+# alone), whose key to the pictures' private bucket one step of it is given. A newer push replaces a run still going. A red here is a
+# defect to fix, never a run to repeat; every red of the one run is in the verdict job's list.
 #   build    the stack, the services walk's stack and the fake, once; the passes packed into at most 12 shards
 #   shard    one runner a shard, one pass at a time
-#   verdict  the counts, the verdict, and on a green run the bases to commit (walk/run.sh --gh-build, --gh-shard, --gh-join)
+#   verdict  the counts, the verdict, and on a green whole run every base picture the bucket lacks sent to it and the bases to
+#            commit (walk/run.sh --gh-build, --gh-shard, --gh-join; scripts/src/pictures.ts)
 name: walk
 
 on:
@@ -321,39 +323,18 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    # the pictures' key: this job holds a credential, so it restores no cache (a cache entry is written by jobs that run no
+    # less than the repository's code and its packages', and what it restores would run beside the key)
+    environment: pictures
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The version the toolchain cache below is keyed on: .node-version.
-      - name: The pinned versions
-        id: pins
-        run: |
-          echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
-      # GitHub's cache is optional: a miss, or an unreachable service, leaves the setup actions to download as before.
-      - name: Restore the toolchains
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ runner.tool_cache }}/node/${{ steps.pins.outputs.node }}
-            ~/.npm
-          key: tools-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.pins.outputs.node }}-pnpm-12.10.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
       - name: pnpm 12.10.1
         run: npm install -g --ignore-scripts pnpm@12.10.1
-      - name: The pnpm store's path
-        id: store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      # A new lock file restores the nearest older store and adds what it lacks; the store is content-addressed.
-      - name: Restore the pnpm store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-${{ runner.arch }}-12.10.1-
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: The plan
@@ -395,12 +376,39 @@ jobs:
             ${{ runner.temp }}/walk/shard-*/out
           retention-days: 7
           if-no-files-found: warn
-      # Only a green whole run gives the bases: a part of the walk never does.
+      # Only a green whole run fills the store: every picture of the list the bucket lacks, confirmed there before the list
+      # is kept. The key is this step's alone.
+      - name: Send the pictures to the store
+        if: success() && steps.join.outputs.part != 'yes'
+        timeout-minutes: 8
+        env:
+          PICTURES_ENDPOINT: ${{ secrets.PICTURES_ENDPOINT }}
+          PICTURES_KEY_ID: ${{ secrets.PICTURES_KEY_ID }}
+          PICTURES_KEY_SECRET: ${{ secrets.PICTURES_KEY_SECRET }}
+        run: pnpm --filter @credo/scripts run pictures send --list "$RUNNER_TEMP/walk/bases/bases.sha256" --root "$GITHUB_WORKSPACE"
+      # Only a green whole run gives the bases: a part of the walk never does. walk-bases is what is judged, the sums alone.
       - name: Keep the bases
         if: success() && steps.join.outputs.part != 'yes'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: walk-bases
-          path: ${{ runner.temp }}/walk/bases
+          path: |
+            ${{ runner.temp }}/walk/bases/bases.sha256
+            ${{ runner.temp }}/walk/bases/removed.txt
+            ${{ runner.temp }}/walk/bases/run.txt
           retention-days: 3
           if-no-files-found: error
+      # The changed and new pictures, by their paths in the tree, fetched after the verdict and never judged.
+      - name: Keep the changed pictures
+        if: success() && steps.join.outputs.part != 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-pictures
+          path: |
+            ${{ runner.temp }}/walk/bases
+            !${{ runner.temp }}/walk/bases/bases.sha256
+            !${{ runner.temp }}/walk/bases/removed.txt
+            !${{ runner.temp }}/walk/bases/run.txt
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: ignore
