@@ -212,8 +212,18 @@ describe('the order reads delivered', () => {
         .replace('{{name}}', delivered.driver.name)
         .replace('{{time}}', minuteOf(at, 'vi'))
         .replace('{{day}}', dayOf(at, 'vi'));
-      if (width === 'phone') await openFold(words.orders.sentTitle);
-      expect(await screen.findByText(sentence(said))).toBeTruthy();
+      if (width === 'phone') {
+        await openFold(words.orders.sentTitle);
+        expect(await screen.findByText(sentence(said))).toBeTruthy();
+      } else {
+        // from 768 the driver is a fact of the head, the time its line, and the photo its own tab
+        const line = words.orders.deliveredAt
+          .replace('{{time}}', minuteOf(at, 'vi'))
+          .replace('{{day}}', dayOf(at, 'vi'));
+        expect(await screen.findByText(line)).toBeTruthy();
+        expect(screen.getByRole('link', { name: delivered.driver.name })).toBeTruthy();
+        await user.click(await screen.findByRole('tab', { name: words.orders.proofTitle }));
+      }
       expect(
         (await screen.findByRole('img', { name: words.orders.proofAlt })).getAttribute('src'),
       ).toBeTruthy();

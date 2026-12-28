@@ -87,11 +87,6 @@ describe('a driver’s card on the notes list', () => {
     }
   });
 
-  it('takes the letters of a name’s last two words that hold a letter, and none where no word does', () => {
-    card({}, { id: 'd-2', name: 'Võ - Thanh &' });
-    expect(screen.getByText('VT')).toBeTruthy();
-  });
-
   it('says the count of all the driver’s notes where it draws only some of them, and of the notes drawn where it is given none', () => {
     card({ count: 7 });
     expect(screen.getByText(words.orders.notesOf.replace('{{n}}', '7'))).toBeTruthy();

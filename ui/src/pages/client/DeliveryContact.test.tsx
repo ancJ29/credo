@@ -137,7 +137,6 @@ describe('a phone and an address added from the delivery', () => {
       (await screen.findByRole('link', { name: words.myDeliveries.call })).getAttribute('href'),
     ).toBe(`tel:${PHONE}`);
     expect(screen.getAllByText(ADDRESS)).toHaveLength(1);
-    expect(screen.queryByText(words.orders.address.replace('{{address}}', ADDRESS))).toBeNull();
     expect(screen.queryByRole('button', { name: words.person.edit })).toBeNull();
     await press(words.orders.requestActs);
     expect(

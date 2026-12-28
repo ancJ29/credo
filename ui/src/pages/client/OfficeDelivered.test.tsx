@@ -96,10 +96,10 @@ describe('the order page’s report of a delivery, in the driver’s place', () 
     openApp(`/orders/${order.id}`, {
       as: LAN,
       language: 'vi',
-      override: flowIs(on({ vi: 'Đã giao', en: 'Delivered' })),
+      override: flowIs(on({ vi: 'Giao xong', en: 'Handed over' })),
     });
 
-    expect(await plain('Đã giao')).toBeTruthy();
+    expect(await plain('Giao xong')).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.orders.outsideDone })).toBeNull();
   });
 

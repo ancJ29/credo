@@ -38,7 +38,8 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       expect((await box('Kho')).checked).toBe(false);
       expect((await box('Văn phòng')).checked).toBe(false);
       expect(screen.queryByText(words.drivers.everybody)).toBeNull();
-      expect(screen.queryByRole('button', { name: words.drivers.save })).toBeNull();
+      // nothing is changed, so the page's save bar is not drawn
+      expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
       expect(screen.getByText(named('Võ Thanh Tùng, Đặng Hoài Nam'))).toBeTruthy();
     },
   );
@@ -126,7 +127,8 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
         { permissions: { ...kept?.permissions, [RIGHT]: true } },
       );
       // the people of Kho are now among the names, and the form is drawn anew over the saved setup
-      expect(screen.queryByRole('button', { name: words.drivers.save })).toBeNull();
+      // nothing is changed, so the page's save bar is not drawn
+      expect(screen.queryByRole('button', { name: words.settings.save })).toBeNull();
       expect((await box('Kho')).checked).toBe(true);
     },
   );
@@ -287,7 +289,10 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       });
       await screen.findByRole('textbox', { name: words.setup.numberingPrefix });
       expect(screen.queryByRole('heading', { level: 3, name: words.drivers.title })).toBeNull();
-      expect(screen.queryByRole('checkbox')).toBeNull();
+      // no department is ticked or unticked (the slip's own tick is another section's)
+      for (const name of ['Giao hàng', 'Kho', 'Văn phòng']) {
+        expect(screen.queryByRole('checkbox', { name })).toBeNull();
+      }
     },
   );
 
@@ -307,7 +312,10 @@ describe('Settings › Delivery requests, who may be named a driver', () => {
       openApp(PATH, { ...company, empty: true, noStaff: true });
       expect(await screen.findByText(words.drivers.everybody)).toBeTruthy();
       expect(screen.getByText(words.setup.none)).toBeTruthy();
-      expect(screen.queryByRole('checkbox')).toBeNull();
+      const drivers = screen
+        .getByRole('heading', { level: 3, name: words.drivers.title })
+        .closest('section')!;
+      expect(within(drivers).queryByRole('checkbox')).toBeNull();
     },
   );
 

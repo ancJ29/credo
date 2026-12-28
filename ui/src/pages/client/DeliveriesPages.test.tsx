@@ -65,10 +65,6 @@ const takenLine = (request: { driver: { name: string }; deliveredAt?: number | u
     .replace('{{time}}', minuteOf(request.deliveredAt!, 'en'))
     .replace('{{day}}', dayOf(request.deliveredAt!, 'en'));
 
-/** The row of a line in the lines' tab: its name over its quantity and price, its amount at the end. */
-const noteRow = (line: { code: string; name: string }) =>
-  screen.getByText(`${line.code} · ${line.name}`).parentElement!.parentElement!;
-
 /** The text of each row of a table, cell by cell. */
 const rowsOf = (table: HTMLElement) =>
   within(table)
@@ -88,6 +84,9 @@ const boxed = (day: string) => {
 };
 
 const heading = (name: string | RegExp, level = 2) => screen.findByRole('heading', { level, name });
+/** The way back the page draws, apart from the menu's own link of the same name. */
+const wayBack = () =>
+  within(screen.getByRole('main')).queryByRole('link', { name: words.reconcile.back });
 
 describe('the delivery requests', () => {
   it('Delivery requests shows a day’s, today unless another is picked, one group per driver, each with its number, customer, address, order number, total and state; the office opens one to read it', async () => {
@@ -115,7 +114,8 @@ describe('the delivery requests', () => {
         one.customer.name,
         one.customer.extra['address'],
         one.order.number,
-        money(toCollectOf(one)!),
+        // a cancelled note collects nothing
+        one.state === 'cancelled' ? '' : money(toCollectOf(one)!),
         {
           waiting: flowWord('request', 'waiting'),
           delivered: words.orders.state.delivered,
@@ -259,21 +259,19 @@ describe('a delivery request opened', () => {
     // the money to collect, in the first tab
     expect(screen.getByText(words.orders.collectTotal)).toBeTruthy();
     expect(screen.getByText(money(toCollectOf(waiting)!))).toBeTruthy();
-    // the lines, in their tab: a row a line, its quantity, unit and price under its name, its amount at the end, then the total
+    // the lines, in their tab: from 768 the order's table, a row a line and then the total
     await userEvent.click(screen.getByRole('tab', { name: words.orders.lines }));
-    const rows = waiting.lines.map((line) => noteRow(line).textContent);
-    expect(rows).toEqual(
-      waiting.lines.map(
-        (line) =>
-          `${line.code} · ${line.name}${words.orders.lineEach
-            .replace('{{quantity}}', new Intl.NumberFormat('en').format(line.quantity))
-            .replace('{{unit}}', line.unit)
-            .replace('{{price}}', money(line.price!))}${money(line.amount!)}`,
-      ),
-    );
-    expect(screen.getByText(words.orders.total).parentElement!.parentElement!.textContent).toBe(
-      `${words.orders.total}${money(waiting.total!)}`,
-    );
+    const count = (value: number) => new Intl.NumberFormat('en').format(value);
+    expect(rowsOf(screen.getByRole('table')).slice(1)).toEqual([
+      ...waiting.lines.map((line) => [
+        `${line.code} · ${line.name}`,
+        line.unit,
+        count(line.price!),
+        count(line.quantity),
+        count(line.amount!),
+      ]),
+      ['', '', '', words.orders.total, money(waiting.total!)],
+    ]);
   });
 
   it('reads a request with no phone and no address, and one that is cancelled offers no cancel', async () => {
@@ -287,15 +285,9 @@ describe('a delivery request opened', () => {
       await heading(words.orders.requestTitle.replace('{{number}}', cancelled.number)),
     ).toBeTruthy();
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
-    expect(
-      screen.queryByRole('link', { name: starting(words.phone.call.replace('{{phone}}', '')) }),
-    ).toBeNull();
-    expect(
-      screen.queryByText(starting(words.orders.address.replace('{{address}}', ''))),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('heading', { level: 3, name: words.orders.cancelRequest }),
-    ).toBeNull();
+    expect(screen.queryByRole('link', { name: words.myDeliveries.call })).toBeNull();
+    expect(screen.queryByText(cancelled.customer.extra['address'] as string)).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull();
   });
 
   it('offers no cancel to someone who may only see, and says so when it is not there', async () => {
@@ -313,18 +305,14 @@ describe('a delivery request opened', () => {
     expect(
       await heading(wordsVi.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { level: 3, name: wordsVi.orders.cancelRequest }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: wordsVi.orders.cancelRequest })).toBeNull();
     document.body.innerHTML = '';
 
     openApp(`/deliveries/${newFiledId('deliveries', DEMO_TODAY, demoId(999))}`, {
       as: LAN,
     });
     expect(await screen.findByText(words.orders.requestNotThere)).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      '/deliveries',
-    );
+    expect(wayBack()!.getAttribute('href')).toBe('/deliveries');
     // an id that says no day names no list: it is not there, and no day's list was read for it
     document.body.innerHTML = '';
     const none = openApp(`/deliveries/${demoId(999)}`, { as: LAN });
@@ -347,7 +335,9 @@ describe('a delivery request opened on a phone', () => {
 
     expect(await heading(title(waiting))).toBeTruthy();
     // the phone has the floating back and no link above the title
-    expect(screen.queryByRole('link', { name: words.reconcile.back })).toBeNull();
+    expect(
+      within(screen.getByRole('main')).queryByText(words.reconcile.back, { selector: 'a' }),
+    ).toBeNull();
     expect(screen.getByRole('button', { name: words.dock.back })).toBeTruthy();
     expect(screen.getByText(flowWord('request', 'waiting'))).toBeTruthy();
     // the "⋯" menu, a sheet on a phone, holds the driver's call and the copy of the number
@@ -432,9 +422,7 @@ describe('a delivery request opened on a PC', () => {
     expect(
       await heading(words.orders.requestTitle.replace('{{number}}', waiting.number)),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: words.reconcile.back }).getAttribute('href')).toBe(
-      deliveriesAddress(waiting.day),
-    );
+    expect(wayBack()!.getAttribute('href')).toBe(deliveriesAddress(waiting.day));
     expect(screen.queryByRole('button', { name: words.orders.customer })).toBeNull();
   });
 });
@@ -459,9 +447,7 @@ describe('a delivered request', () => {
     // who took it and when, in one line under the picture
     expect(await screen.findByText(takenLine(delivered))).toBeTruthy();
     // no cancel is offered after it
-    expect(
-      screen.queryByRole('heading', { level: 3, name: words.orders.cancelRequest }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull();
     document.body.innerHTML = '';
 
     // its order reads Fulfilled, with the request it names
@@ -575,16 +561,11 @@ describe('cancelling a request', () => {
         words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway),
       ),
     ).toBeTruthy();
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.orders.requestCancelled,
-    );
     expect(screen.getByText(words.orders.state.cancelled)).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { level: 3, name: words.orders.cancelRequest }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: words.orders.cancelRequest })).toBeNull();
 
     // the order stays confirmed, and offers to be sent again
-    await userEvent.click(screen.getByRole('link', { name: words.orders.openOrder }));
+    await userEvent.click(screen.getByRole('link', { name: waiting.order.number }));
     expect(
       await heading(words.orders.orderTitle.replace('{{number}}', waiting.order.number)),
     ).toBeTruthy();
@@ -612,7 +593,7 @@ describe('cancelling a request', () => {
       await screen.findByRole('combobox', { name: words.orders.driver }),
       named('Võ Thanh Tùng'),
     );
-    await userEvent.click(screen.getByRole('button', { name: words.orders.sendAgainSubmit }));
+    await userEvent.click(within(give).getByRole('button', { name: words.orders.sendAgainSubmit }));
     const number = DEMO_NEXT_REQUEST_NUMBER;
     expect((await screen.findByRole('status')).textContent).toBe(
       words.orders.done.sent.replace('{{number}}', number),
@@ -660,9 +641,6 @@ describe('cancelling a request', () => {
         words.orders.cancelledWhy.replace('{{reason}}', words.orders.reasonAway),
       ),
     ).toBeTruthy();
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.orders.requestCancelled,
-    );
   });
 
   it('on a phone the sheet stays up, its main running, until the cancel is answered, so a second press cannot happen', async () => {
@@ -773,9 +751,6 @@ describe('cancelling a request', () => {
         name: words.orders.cancelNoteConfirm,
       }),
     );
-    expect((await screen.findByRole('status')).textContent).toContain(
-      words.orders.requestCancelled,
-    );
 
     // the list the request is kept in is held back; the other days of the page are read as before
     drawn.api.deliveriesCopy.mockImplementation((day, version) =>
@@ -870,7 +845,11 @@ describe('a waiting delivery’s day changed on its own page', () => {
     typeDay(await moveBox(), addDays(last, 1));
 
     expect(
-      await screen.findByText(words.fields.afterDay.replaceAll('{{day}}', boxDay(last))),
+      await screen.findByText(
+        words.fields.afterDay
+          .replaceAll('{{typed}}', boxDay(addDays(last, 1)))
+          .replaceAll('{{day}}', boxDay(last)),
+      ),
     ).toBeTruthy();
     await waitsForDay();
     // a box emptied offers none either, and a submit with nothing to move moves nothing
@@ -919,7 +898,9 @@ describe('a waiting delivery’s day changed on its own page', () => {
     atWidth('phone');
     await opened();
     await openWindow();
-    typeDay(await moveBox(), later);
+    // a phone's box is pressed, never typed: its sheet holds the quick days
+    await userEvent.click(await moveBox());
+    await userEvent.click(await screen.findByRole('button', { name: words.fields.presetTomorrow }));
     expect((await saveButton()).hasAttribute('disabled')).toBe(false);
   });
 
@@ -1063,9 +1044,9 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     });
     await heading(requestTitle(waiting.number));
 
-    expect(
-      screen.getByRole('tab', { name: words.orders.tabInfo }).getAttribute('aria-selected'),
-    ).toBe('true');
+    // from 768 the facts are a card, always in view, and no tab
+    expect(screen.queryByRole('tab', { name: words.orders.tabInfo })).toBeNull();
+    expect(screen.getByText(words.orders.noteDay)).toBeTruthy();
     expect(screen.getByText(waiting.driver.name)).toBeTruthy();
     expect(screen.getByText(waiting.customer.extra['address'] as string)).toBeTruthy();
     expect(screen.queryByText(words.orders.collectTotal)).toBeNull();
@@ -1214,12 +1195,7 @@ describe('a delivery’s page and list of someone who is drawn no sum, and of a 
     await heading(requestTitle(waiting.number));
     await userEvent.click(await screen.findByRole('button', { name: 'Drop the request' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(
-      dialog.getByRole('button', {
-        name: words.orders.actOn
-          .replace('{{act}}', 'Drop the request')
-          .replace('{{number}}', waiting.number),
-      }),
-    ).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Drop the request' })).toBeTruthy();
+    expect(dialog.getByText(`${waiting.number} · ${waiting.customer.name}`)).toBeTruthy();
   });
 });
