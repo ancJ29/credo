@@ -106,6 +106,7 @@ RIDGE="env=ridge region=ap-southeast-5"
 echo "== the gate passes a commit main holds with ci green"
 fresh
 passed "deploy/ridge with a green ci gives ridge and its Region" "$RIDGE" "$REF"
+passed "deploy/fjord with a green ci gives fjord and its Region" "env=fjord region=ap-southeast-7" refs/heads/deploy/fjord
 echo '{"status":"identical"}' >"$T/fake/compare.json"
 passed "  and main's own tip" "$RIDGE" "$REF"
 runs workflow_dispatch:completed:success >"$T/fake/runs.json"
@@ -214,7 +215,7 @@ fresh
   gate refs/heads/deploy/a/b
   check "the one plain name: the table is then what refuses" 1 "$(grep -c 'is not deployed from GitHub' <<<"$OUT")"
   without 'env_region_of "$name" >/dev/null || die' lib.sh
-  sed 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$T/copy/lib.sh" >"$T/lib.tmp" && mv "$T/lib.tmp" "$T/copy/lib.sh"
+  sed 's/^DEPLOY_ENVS="\(.*\)"$/DEPLOY_ENVS="\1 harbour"/' "$T/copy/lib.sh" >"$T/lib.tmp" && mv "$T/lib.tmp" "$T/copy/lib.sh"
   gate refs/heads/deploy/harbour
   check "the Region: with its line gone the gate's own read of the Region still stops, with no words" "1 0" "$RC $(grep -c 'no Region' <<<"$OUT")"
   echo '{"status":"ahead"}' >"$T/fake/compare.json"
@@ -256,11 +257,11 @@ echo "== a next environment is its name in the two lists (an invented one, on a 
 rm -rf "$T/copy"
 mkdir -p "$T/copy"
 cp "$OPS_DIR/lib.sh" "$OPS_DIR/deploy-gate.sh" "$OPS_DIR"/*.service "$T/copy/"
-sed -e 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' -e 's/^ENV_REGIONS="/ENV_REGIONS="harbour=eu-west-1 /' "$OPS_DIR/lib.sh" >"$T/copy/lib.sh"
+sed -e 's/^DEPLOY_ENVS="\(.*\)"$/DEPLOY_ENVS="\1 harbour"/' -e 's/^ENV_REGIONS="/ENV_REGIONS="harbour=eu-west-1 /' "$OPS_DIR/lib.sh" >"$T/copy/lib.sh"
 GATE_OPS=$T/copy
 fresh
 passed "deploy/harbour passes, with its Region" "env=harbour region=eu-west-1" refs/heads/deploy/harbour
-sed 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$OPS_DIR/lib.sh" >"$T/copy/lib.sh"
+sed 's/^DEPLOY_ENVS="\(.*\)"$/DEPLOY_ENVS="\1 harbour"/' "$OPS_DIR/lib.sh" >"$T/copy/lib.sh"
 refused "  a listed name with no Region is refused" "'harbour' has no Region" refs/heads/deploy/harbour
 GATE_OPS=$OPS_DIR
 # names_in <deploy.yml>: the lines, comments aside, that name an environment of either list: a next one is no edit there
@@ -273,7 +274,7 @@ sed 's/^    environment: .*$/    environment: ridge/' "$YML" >"$T/named.yml"
 check "  one named there is found" 1 "$(names_in "$T/named.yml")"
 mkdir -p "$T/next/ops" "$T/next/.github/workflows"
 cp "$T/copy/"*.service "$T/next/ops/"
-sed 's/^DEPLOY_ENVS="ridge"$/DEPLOY_ENVS="ridge harbour"/' "$OPS_DIR/lib.sh" >"$T/next/ops/lib.sh"
+sed 's/^DEPLOY_ENVS="\(.*\)"$/DEPLOY_ENVS="\1 harbour"/' "$OPS_DIR/lib.sh" >"$T/next/ops/lib.sh"
 cp "$YML" "$T/next/.github/workflows/"
 # shellcheck disable=SC2016 # expanded in the shell that sources lib.sh
 reached() { bash -c '. "$1"; workflows_of harbour' _ "$1/ops/lib.sh" 2>&1 | tr '\n' ' ' | sed 's/ $//'; }

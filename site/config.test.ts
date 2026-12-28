@@ -14,7 +14,7 @@ const plugins = () =>
 // box is gone still passes, so the config is read here: removing either leaves this red.
 describe('the password box in the docs site', () => {
   it('starts the box from a client module that exists, before the site’s own scripts', () => {
-    expect(config.clientModules).toEqual(['./gate-client.ts']);
+    expect(config.clientModules?.[0]).toBe('./gate-client.ts');
     expect(existsSync(resolve(__dirname, 'gate-client.ts'))).toBe(true);
   });
 
@@ -29,5 +29,12 @@ describe('the password box in the docs site', () => {
       { tagName: 'style', innerHTML: GATE_STYLE },
       { tagName: 'script', innerHTML: `window.SITE_GATE_HASH=${JSON.stringify(hash)};` },
     ]);
+  });
+});
+
+describe('the boxes that fill a page’s commands', () => {
+  it('are started by a client module that exists', () => {
+    expect(config.clientModules).toContain('./fill-client.ts');
+    expect(existsSync(resolve(__dirname, 'fill-client.ts'))).toBe(true);
   });
 });

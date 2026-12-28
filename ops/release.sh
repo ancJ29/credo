@@ -6,7 +6,7 @@
 #   By hand: builds <sha> (main's tip when none) in a throwaway worktree, after c-storage's whole
 #   gate; a sha main lacks is refused. Run from a worktree whose ops/ is origin/main's.
 #   In the job: RELEASE_BINARY names the binary `make box` built from the commit the job runs on.
-#   On an environment that may hold real data (production) it ships a commit ridge already runs, and a hand-made binary
+#   On an environment that may hold real data (production) it ships a commit a shared environment (INVENTED_ENVS) already runs, and a hand-made binary
 #   (RELEASE_BINARY, RELEASE_AUDIT_BINARY) is refused outside the GitHub job: lib.sh's real_release_guard.
 #   ridge never moves backwards: when <env> already runs a commit that has this one as a strict
 #   ancestor, the log ends "superseded: <env> runs <sha>", the exit is 0, and nothing changed. The

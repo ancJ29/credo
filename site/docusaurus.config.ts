@@ -43,8 +43,9 @@ const config: Config = {
   // 'detect' reads a .md file as plain Markdown, so a { or < in prose does not break the build.
   markdown: { format: 'detect', mermaid: true, hooks: { onBrokenMarkdownLinks: 'throw' } },
   themes: ['@docusaurus/theme-mermaid'],
-  // The password box (visual/site/gate.ts), started before the site's own scripts.
-  clientModules: ['./gate-client.ts'],
+  // The password box (visual/site/gate.ts), started before the site's own scripts, and the boxes that
+  // fill a page's commands (fill.ts).
+  clientModules: ['./gate-client.ts', './fill-client.ts'],
   plugins: [
     // The box's hiding rule and the hash it checks against, in every page's head.
     () => ({

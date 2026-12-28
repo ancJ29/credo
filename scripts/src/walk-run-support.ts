@@ -2,9 +2,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -90,16 +92,16 @@ export function useStandIns() {
       'node',
       `if [ "$1" = --version ]; then echo "\${SHIM_NODE:-v26.12.1}"; exit 0; fi
 if [ "$1" = --import ]; then case " $* " in *" compare "*" --bases "*) ;; *" compare "*) [ -z "$SHIM_COMPARE_SLEEP" ] || sleep "$SHIM_COMPARE_SLEEP"
-  # an order the stand-in forces: the comparison whose label holds SHIM_COMPARE_AFTER starts only once the one holding
-  # SHIM_COMPARE_FIRST has ended (it leaves the marker file when node returns); bounded, and it fails the run if it never comes
+  # an order the stand-in forces: the comparison whose label holds SHIM_COMPARE_AFTER starts only once the result line of
+  # the one labelled SHIM_COMPARE_FIRST stands in the run's own output (SHIM_RUN_OUT, set by run below). Its end is not
+  # enough: its lane prints later, through a prefixer of its own. Bounded, and it fails the run if the line never comes
   if [ -n "$SHIM_COMPARE_AFTER" ]; then
     case "$5" in
       *"$SHIM_COMPARE_AFTER"*)
-        i=0; while [ ! -f "$SHIM_COMPARE_MARK" ]; do
-          i=$((i + 1)); if [ "$i" -gt 600 ]; then echo "stand-in: the first comparison never ended"; exit 1; fi
+        i=0; while ! grep -qF "compare $SHIM_COMPARE_FIRST: " "$SHIM_RUN_OUT"; do
+          i=$((i + 1)); if [ "$i" -gt 600 ]; then echo "stand-in: the first comparison's lines never came"; exit 1; fi
           sleep 0.1
         done ;;
-      *"$SHIM_COMPARE_FIRST"*) cd "${SCRIPTS}" && "${process.execPath}" "$@"; rc=$?; : > "$SHIM_COMPARE_MARK"; exit $rc ;;
     esac
   fi ;; esac; cd "${SCRIPTS}" && exec "${process.execPath}" "$@"; fi
 echo "\${SHIM_CHROMIUM:-}"`,
@@ -253,8 +255,12 @@ export function offRunnerEnv() {
   );
 }
 export function run(l: ReturnType<typeof layout>, args: string[], env: Setup = {}) {
+  // where a case forces an order between two comparisons, the output goes to a file that the stand-in reads as it grows
+  const file = env['SHIM_COMPARE_AFTER'] ? join(mkdtempSync(join(temp, 'out-')), 'out') : '';
+  const fd = file ? openSync(file, 'a') : undefined;
   const done = spawnSync('/bin/bash', [join(l.tree, 'walk/run.sh'), ...args], {
     encoding: 'utf8',
+    stdio: ['pipe', fd ?? 'pipe', 'pipe'],
     env: {
       ...offRunnerEnv(),
       NVM_DIR: join(temp, 'no-nvm'),
@@ -267,10 +273,15 @@ export function run(l: ReturnType<typeof layout>, args: string[], env: Setup = {
       SHIM_MOVED_IN: 'none',
       // the stand-ins are the bases' platform unless a case says it is another machine
       WALK_OS: 'linux',
+      SHIM_RUN_OUT: file,
       ...env,
     },
   });
-  return { code: done.status, out: done.stdout + done.stderr };
+  if (fd !== undefined) closeSync(fd);
+  return {
+    code: done.status,
+    out: (file ? readFileSync(file, 'utf8') : done.stdout) + done.stderr,
+  };
 }
 export const refusedWith = (
   l: ReturnType<typeof layout>,
