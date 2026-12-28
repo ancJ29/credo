@@ -92,8 +92,8 @@ describe('Gallery', () => {
     const kept = person.getAllByRole('img', { name: SAMPLES.vi.person });
     expect(kept).toHaveLength(2);
     expect(kept[0].getAttribute('src')).toContain('data:image/svg+xml');
-    expect(person.getByText(words.person.photoLarge)).toBeDefined();
-    expect(person.getByText(words.person.photoSmall)).toBeDefined();
+    expect(person.getByRole('group', { name: words.person.photoLarge })).toBeDefined();
+    expect(person.getByRole('group', { name: words.person.photoSmall })).toBeDefined();
     expect(person.getByRole('button', { name: words.person.photoChoose })).toBeDefined();
     const proof = within(part().getByRole('figure', { name: 'A delivery’s proof' }));
     expect(proof.getByRole('heading', { level: 3, name: words.orders.proofTitle })).toBeDefined();
@@ -250,7 +250,9 @@ describe('Gallery', () => {
 
     it('a confirm lists what it asks and closes on Cancel', async () => {
       const confirm = await press('A confirm');
-      expect(confirm.getAllByRole('listitem')).toHaveLength(2);
+      expect(confirm.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        words.person.switchOffSignOut.replace('{{name}}', SAMPLES.vi.shortName),
+      ]);
       expect(confirm.getByRole('button', { name: words.person.switchOffConfirm })).toBeDefined();
       await user.click(confirm.getByRole('button', { name: words.parts.cancel }));
       await waitFor(() => expect(state('A confirm').queryByRole('dialog')).toBeNull());
@@ -307,6 +309,7 @@ describe('Gallery', () => {
       'Another open',
       'On a phone',
       'Four long tabs, on a phone',
+      'Tallies, on a phone',
     ]);
     const first = within(part().getByRole('figure', { name: 'First open' }));
     expect(first.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
@@ -472,9 +475,12 @@ describe('Gallery', () => {
     expect(stateNames()).toEqual(['Working', 'Left']);
     const working = within(part().getByRole('figure', { name: 'Working' }));
     expect(working.getByRole<HTMLInputElement>('switch').checked).toBe(true);
-    expect(working.getByText(words.staff.chipActive)).toBeDefined();
+    // working is the normal state and is not said; the locked one is
+    expect(working.queryByText(words.staff.chipActive)).toBeNull();
+    expect(working.queryByText(words.staff.chipInactive)).toBeNull();
     fireEvent.click(working.getByRole('switch'));
     expect(working.getByRole<HTMLInputElement>('switch').checked).toBe(false);
+    expect(working.getByText(words.staff.chipInactive)).toBeDefined();
     const left = within(part().getByRole('figure', { name: 'Left' }));
     expect(left.getByRole<HTMLInputElement>('switch').checked).toBe(false);
   });
@@ -1050,14 +1056,12 @@ describe('Gallery', () => {
         for (const name of [en.orders.tabInfo, en.orders.lines, en.history.title]) {
           expect(onPhone.getByRole('tab', { name })).toBeDefined();
         }
-        const rows = [
-          [en.orders.daysTitle, '23 Nov 2026'],
-          [en.orders.sentTitle, en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name)],
-        ];
-        for (const [title, line] of rows) {
-          const row = onPhone.getByRole('button', { name: title, expanded: false });
-          expect(row.textContent).toContain(line);
-        }
+        // the day is said once, in the head, and the delivery's own row is closed with its driver
+        expect(onPhone.getByText('23 Nov 2026 · 945,000 VND')).toBeDefined();
+        const row = onPhone.getByRole('button', { name: en.orders.sentTitle, expanded: false });
+        expect(row.textContent).toContain(
+          en.orders.byDriver.replace('{{name}}', SAMPLES.en.people[1].name),
+        );
         const buttons = onPhone.getAllByRole('button');
         expect(buttons.at(-1)!.textContent).toBe(en.orders.cancelOrder);
       });
@@ -1074,10 +1078,10 @@ describe('Gallery', () => {
         ).toBe(true);
 
         // the main goes once a driver is picked, and the dialog closes with it; the quick act asks again
-        fireEvent.click(dialog.getByRole('combobox', { name: new RegExp(`^${en.orders.driver}`) }));
-        fireEvent.click(
-          onPhone.getByRole('option', { name: new RegExp(SAMPLES.en.people[1].name) }),
-        );
+        // on a phone the box is a press that opens the pick's own sheet
+        fireEvent.click(dialog.getByRole('button', { name: new RegExp(`^${en.orders.driver}`) }));
+        // the sheet is put at the page's end, outside the frame
+        fireEvent.click(screen.getByRole('radio', { name: new RegExp(SAMPLES.en.people[1].name) }));
         fireEvent.click(dialog.getByRole('button', { name: en.orders.confirmSubmit }));
         expect(onPhone.queryByRole('dialog')).toBeNull();
         fireEvent.click(onPhone.getByRole('button', { name: en.orders.confirm }));
@@ -1266,7 +1270,7 @@ describe('Gallery', () => {
     const { spacing, widths, icons, corners, shadows, formats } = GUIDELINE.values;
     const tables = [
       [spacing, Object.keys(SPACING), 5],
-      [widths, Object.keys(WIDTHS), 17],
+      [widths, Object.keys(WIDTHS), 18],
       [icons, Object.keys(ICON_SIZES), 5],
       [corners, Object.keys(RADII), 5],
       [shadows, ['lg', 'xl'], 2],

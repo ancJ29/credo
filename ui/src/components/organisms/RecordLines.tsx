@@ -27,8 +27,7 @@ export function RecordLines({
   prices?: boolean;
   totalShown?: boolean;
   unitUnder?: boolean;
-  /** The phone's list stands under a tab's line and is read as a delivery note's goods are (`LineRows`): inside the page's
-   * edges, a line between rows alone, the amounts bold. */
+  /** The phone's list stands under a tab's line and is read as a delivery note's goods are (`LineRows`): inside the page's edges, a line between rows alone, the amounts bold. */
   underLine?: boolean;
   /** The names bold: an order's goods, read on a phone or being edited. */
   strong?: boolean;

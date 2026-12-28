@@ -379,6 +379,7 @@ type RawCounts = Record<string, number>;
  */
 const RAW_DRAWN: Record<string, RawCounts> = {
   'frame/Shell.tsx': { 'a Menu': 2, 'a Badge': 1, 'an ActionIcon': 1 }, // open item 704: no piece cut yet
+  'parts/PickBox.tsx': { 'a Pill': 1 }, // the phone's box draws the picks as the computer's MultiSelect does
   'parts/ExcelImport.tsx': { 'a Table': 1 }, // open item 704: no piece cut yet
   'parts/IconPreview.tsx': { 'a bordered Paper': 1 }, // open item 704: no piece cut yet
 };

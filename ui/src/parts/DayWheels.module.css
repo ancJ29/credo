@@ -53,7 +53,7 @@
   height: var(--credo-press);
   scroll-snap-align: center;
   color: var(--credo-text-muted);
-  font-size: 1rem;
+  font-size: var(--credo-fs-1rem);
   cursor: pointer;
   user-select: none;
 }
@@ -64,6 +64,6 @@
 
 .row[data-at] {
   color: var(--credo-text);
-  font-size: 1.25rem;
+  font-size: var(--credo-fs-1_25rem);
   font-weight: var(--credo-weight-emphasis);
 }
