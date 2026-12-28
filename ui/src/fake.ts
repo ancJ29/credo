@@ -4106,7 +4106,18 @@ export function createFakeApi({
           enter('order.save', id, null, { number: next.number, day });
           return { kind: 'done', doc: { ...saved, request: null } };
         },
-        () => metIn(ordersAt(dayOfOrder(id)), id),
+        // Someone else's save goes in first, each line's quantity 7, as the office's walk makes it on a stack: a
+        // refusal that changed nothing would be answered by the page's own second save, and no screen would show it.
+        () => {
+          const day = dayOfOrder(id);
+          const list = ordersAt(day);
+          const { record } = orderAt(day, id);
+          const lines = record.lines.map(({ productId }) => ({ productId, quantity: 7 }));
+          // Only the goods are theirs: the customer stays the order's, not the one typed here.
+          const { customer: _typed, ...goods } = priced({ ...request, lines }, record.lines);
+          putIn(list, { ...withoutTotal(record), ...goods });
+          return metIn(list, id);
+        },
       ),
 
     confirmOrder: (id, request) =>
