@@ -756,6 +756,8 @@ export const en = {
       '{{count}} other person can be named through a position or their own rights, edited in',
     names: 'Can be named now: {{names}}',
     nobody: 'Nobody can be named a driver yet.',
+    ownerAlways: 'The owner can always be named.',
+    ownerInDepartment: 'An owner in a department can always be named.',
     save: 'Save drivers',
     arrangeTitle: 'Who may sort deliveries',
     arrangeHint: 'The owner always may.',

@@ -5,6 +5,8 @@ import type { KeyboardEvent } from 'react';
 export const oneLineBox = (value: string, onText: (text: string) => void) => ({
   autosize: true,
   minRows: 1,
+  // its one line stands in the middle of the press (`theme.module.css`)
+  'data-one-line': true,
   value,
   onChange: (event: { currentTarget: { value: string } }) =>
     onText(event.currentTarget.value.replace(/[\r\n]+/g, ' ')),

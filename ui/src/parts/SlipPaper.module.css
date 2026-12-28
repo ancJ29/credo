@@ -38,6 +38,8 @@
   font-size: var(--credo-paper-text);
   line-height: 1.35;
   overflow-wrap: anywhere;
+  /* half of a collapsed table's outer border stands outside its box: kept inside what is printable */
+  padding: 0 0.5pt;
 }
 
 /* A rule that forces or holds a break is said by its old name too (`page-break-*`), for Safari. */
@@ -149,13 +151,12 @@
   font-weight: var(--credo-weight-title);
 }
 
-/* Held whole by both browsers (`break-inside`). Chrome also brings the last goods row along
-   (`break-before: avoid`); Safari does not, and there the number in the total says whose page it is. */
+/* Held whole by both browsers; where it starts a page alone, the number in the total says whose page it is. No
+   `break-before: avoid` beside it: Chrome cannot bring the table's last row along, keeps that rule and breaks
+   inside the block instead, leaving the places to sign on a page of their own. */
 .end {
   page-break-inside: avoid;
   break-inside: avoid;
-  page-break-before: avoid;
-  break-before: avoid;
 }
 
 /* the table's last row, drawn outside it so that it can stay with the signatures */

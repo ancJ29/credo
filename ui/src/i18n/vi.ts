@@ -755,6 +755,8 @@ export const vi: Dictionary = {
     besidesOne: '{{count}} người khác được chỉ định nhờ vị trí hoặc quyền riêng, sửa ở',
     names: 'Hiện có thể chỉ định: {{names}}',
     nobody: 'Chưa có ai để chỉ định làm tài xế.',
+    ownerAlways: 'Chủ cửa hàng luôn được chỉ định.',
+    ownerInDepartment: 'Chủ cửa hàng đã vào phòng ban thì luôn được chỉ định.',
     save: 'Lưu tài xế',
     arrangeTitle: 'Ai được xếp thứ tự giao',
     arrangeHint: 'Chủ cửa hàng luôn được xếp.',

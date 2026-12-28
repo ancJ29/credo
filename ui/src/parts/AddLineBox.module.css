@@ -16,6 +16,14 @@
   align-self: start;
 }
 
+/* Where the two share a column each, a wrong quantity's words stand under its box, and what the product lacks steps
+   below their line, so that the two are never read as one (the width is `QuantityBox`'s). */
+@container (min-width: 38rem) {
+  .unpicked[data-under-says] {
+    margin-top: var(--mantine-spacing-lg);
+  }
+}
+
 /* The product's box keeps its name for a screen reader; the box's title says it to the eye. */
 .product label {
   position: absolute;

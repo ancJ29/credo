@@ -2,7 +2,7 @@
 .pick {
   min-width: var(--credo-press);
   min-height: calc(var(--credo-px-36) * var(--credo-scale, 1));
-  padding: 0 calc(var(--credo-px-14) * var(--credo-scale, 1));
+  padding: 0 calc(var(--credo-px-8) * var(--credo-scale, 1));
   border: var(--credo-px-1) solid var(--credo-border);
   border-radius: calc(var(--credo-px-18) * var(--credo-scale, 1));
   background: var(--mantine-color-body);
@@ -42,9 +42,16 @@
     display: contents;
   }
 
+  /* at the top of its row, however tall what stands beside it is */
   .aside .line > :last-child:not(:first-child) {
     grid-column: 2;
+    align-self: start;
     width: 0;
     min-width: 100%;
+  }
+
+  /* a wrong quantity's words as near their box as any box's error */
+  .aside .line > .says:last-child {
+    margin-top: calc(-0.5 * var(--mantine-spacing-xs));
   }
 }

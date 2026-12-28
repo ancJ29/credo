@@ -447,7 +447,7 @@ export const BOTTOM_BAR = {
 /** The "Tạo phiếu giao" window (the delivery notes' memo, section 3): the ground of the saved address's card, and the type of its fields' titles, a part's name and its unit. */
 export const SEND_WINDOW = {
   fieldTitle: { size: 'sm', fw: WEIGHTS.emphasis },
-  partName: { size: '0.9375rem', fw: WEIGHTS.emphasis },
+  partName: { size: '0.9375rem', fw: WEIGHTS.emphasis, lh: 'md' },
   unit: { size: '0.9375rem' },
   address: { size: 'md' },
   /** The quantity box's width and the unit column's. */
