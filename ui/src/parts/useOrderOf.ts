@@ -129,15 +129,17 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
   const outside = useOutside(page, doc, (saved) => putOrder(client, saved), onTheirs);
   // The status rows are drawn again with each version, but never under an open window, whose words would go.
   const [rowsAt, setRowsAt] = useState(doc?.v ?? '');
-  if (asking === null && !outside.open && rowsAt !== (doc?.v ?? '')) setRowsAt(doc?.v ?? '');
+  const version = doc?.v ?? '';
+  if (asking === null && !outside.open && rowsAt !== version) setRowsAt(version);
   const ownFields = useListFields('orders', page).fields;
   const kept = useTypedEdit(page, id, editor);
   /** The draft's save. Refused because the order moved, it goes again by itself where nothing of the form changed;
    * else the copy takes theirs, and the form says what changed and waits for the press. */
   const save = (request: SaveOrderRequest, changed: string[]) => {
-    const drawn = doc?.v === request.version ? doc : null;
+    // the form follows every newer version as it lands (`useOrderFollow`), so what is sent is typed over this one
+    const drawn = doc!;
     const again = (theirs: OrderDoc) =>
-      drawn && theirs.record.state === 'draft'
+      theirs.record.state === 'draft'
         ? againOver(drawn, theirs, boxesOfRequest(request, drawn), (one) =>
             one.part === 'own' ? ownFields.some(({ key }) => key === one.id) : true,
           )
@@ -145,7 +147,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
     void record.save<Extract<OrderResult, { kind: 'done' }>>(
       async () => {
         const first = await page.api.saveOrder(id, request);
-        const over = first.kind === 'conflict' && first.current ? again(first.current) : null;
+        const over = first.kind === 'conflict' ? again(first.current) : null;
         return over ? await page.api.saveOrder(id, { ...request, ...over }) : first;
       },
       // `typed` goes false with the record the save took, so a phone draws the read at once, not one more form
@@ -161,7 +163,7 @@ export function useOrderOf(page: PageProps, id: string, day: string) {
           putDoc(client, dayCopy('orders', day), theirs);
           void copy.check();
           // said by the form, line by line, in place of the refusal
-          if (drawn && !again(theirs)) record.clear();
+          if (!again(theirs)) record.clear();
         },
       },
     );

@@ -78,6 +78,46 @@ describe('a draft followed as it moves under its form', () => {
     await waitFor(() => expect(said()).toBeNull(), SLOW);
   });
 
+  it('sends the save again by itself where another changed nothing of the form, and once only', async () => {
+    let touches = 1;
+    let real!: Api;
+    atWidth('wide');
+    const drawn = openApp(`/orders/${draft.id}`, {
+      as: LAN,
+      language: 'vi',
+      plain: true,
+      override: (spied, original) => {
+        real = original;
+        spied.saveOrder.mockImplementation(async (id, request) => {
+          if (touches > 0) {
+            touches -= 1;
+            // somebody marks it urgent: a newer version with nothing of the form in it
+            const read = await real.ordersCopy(madeOn(id)!, '');
+            const held = read.changed && read.data.records.find(({ record }) => record.id === id);
+            if (!held) throw new Error('the draft is not on its day');
+            await real.markOrderUrgent(id, { version: held.v, urgent: !held.record.urgent });
+          }
+          return original.saveOrder(id, request);
+        });
+      },
+    });
+    await user.type(await noteBox(), 'của tôi');
+    await user.click(save());
+    await saved();
+    expect(drawn.api.saveOrder).toHaveBeenCalledTimes(2);
+    expect(said()).toBeNull();
+
+    // moved again under the second try too: refused, with what was typed kept
+    touches = 2;
+    await user.type(await noteBox(), ' nữa');
+    await user.click(save());
+    expect(await screen.findByText(words.orders.conflict, {}, SLOW)).toBeTruthy();
+    expect((await noteBox()).value).toBe('của tôi nữa');
+    // their order shown, the form follows it and keeps what was typed
+    await user.click(screen.getByRole('button', { name: words.orders.showTheirs }));
+    expect((await noteBox()).value).toBe('của tôi nữa');
+  });
+
   it('says each part another changed as it was and as it is, with what the person typed, and that the order can no longer be changed once it is confirmed', async () => {
     const page = open();
     await user.type(await noteBox(), 'của tôi');
