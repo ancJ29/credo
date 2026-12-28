@@ -48,7 +48,7 @@ const valueOf = (customer: Pick<Customer, 'extra'>, place: Place) =>
     : textIn(customer.extra['address']).trim();
 
 /** Whether the person may fill and add a customer's contact on the screen: the right to see customers and to change them. */
-const mayFill = (user: PageProps['user']) =>
+export const mayFill = (user: PageProps['user']) =>
   can(user, 'customers.canView') && can(user, 'customers.canEdit');
 
 /**

@@ -409,7 +409,6 @@ export const GUIDELINE: {
       moneyCard: 'The money card of a day’s close, held in view from 768. `SIZES.moneyCard`.',
       driverPage:
         'The driver’s one delivery: its column and its head, at most. `SIZES.driverPage`.',
-      deliverySide: 'The office delivery page’s side column from 1200. `SIZES.deliverySide`.',
     },
     tones: {
       danger:

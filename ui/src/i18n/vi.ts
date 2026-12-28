@@ -2089,6 +2089,7 @@ export const vi: Dictionary = {
     requestNumber: 'Mã phiếu giao',
     orderNumber: 'Mã đơn hàng',
     addressHeading: 'Địa chỉ giao hàng',
+    noNote: 'Chưa có ghi chú',
     noRequestsDays: 'Không có phiếu giao trong những ngày này',
     noNotes: 'Không có phiếu giao nào ngày này',
     pickOtherDay: 'Chọn ngày khác',
@@ -2370,6 +2371,10 @@ export const vi: Dictionary = {
     add: 'Thêm',
     title: 'Liên hệ của {{name}}',
     theirs: 'Người khác vừa lưu “{{value}}”. Lưu lại sẽ thay bằng thông tin của bạn.',
+    samePhone: 'Số này đã có: {{name}}',
+    chooseSame: 'Chọn khách đã có',
+    pinKept: 'Đã lưu vị trí cho {{name}}.',
+    pinNotKept: 'Chưa lưu được vị trí cho {{name}}.',
   },
   reconcile: {
     dayOpen: 'Chưa chốt sổ',

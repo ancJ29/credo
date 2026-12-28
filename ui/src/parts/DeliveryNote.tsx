@@ -475,20 +475,22 @@ export function NoteLines({
   );
 }
 
-/** The last press of the page of a waiting note: "Hủy phiếu giao hàng", as wide as its column, a danger outline. */
+/** The take-away of a waiting note's page: "Hủy phiếu giao hàng", a danger outline, as wide as its column; `inRow`, as wide as its words, at the end of the acts' row from 768. */
 export function CancelPress({
   words,
   colour,
   onPress,
+  inRow,
 }: {
   words: string;
   colour: FlowColour | undefined;
   onPress: () => void;
+  inRow?: boolean;
 }) {
   return (
     <ActionButton
       meaning="other"
-      wide
+      wide={!inRow}
       actColour={colour ?? 'danger'}
       icon={<IconCircleX size={ICON_SIZES.button} />}
       onClick={onPress}

@@ -2105,6 +2105,7 @@ export const en = {
     requestNumber: 'Note #',
     orderNumber: 'Order #',
     addressHeading: 'Delivery address',
+    noNote: 'No note',
     noRequestsDays: 'No delivery notes on these dates',
     noNotes: 'No delivery notes on this day',
     pickOtherDay: 'Pick another day',
@@ -2388,6 +2389,10 @@ export const en = {
     add: 'Add',
     title: 'Contact details of {{name}}',
     theirs: 'Someone else has just saved “{{value}}”. Saving again replaces it with yours.',
+    samePhone: 'This number is already on file: {{name}}',
+    chooseSame: 'Choose that customer',
+    pinKept: 'Saved the location for {{name}}.',
+    pinNotKept: 'Could not save the location for {{name}}.',
   },
   reconcile: {
     dayOpen: 'Reconciliation open',

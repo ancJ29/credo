@@ -195,8 +195,6 @@ export const SIZES = {
   moneyCard: 400,
   /** The driver's one delivery: its column and its head, at most. */
   driverPage: 640,
-  /** The office delivery page's side column from 1200. */
-  deliverySide: 360,
 } as const;
 
 /**
@@ -498,7 +496,6 @@ const SIZE_VARS = [
   'flowSide',
   'moneyCard',
   'driverPage',
-  'deliverySide',
 ] as const;
 const SIZE_VALUES: Record<string, string> = Object.fromEntries(
   SIZE_VARS.map((name) => [

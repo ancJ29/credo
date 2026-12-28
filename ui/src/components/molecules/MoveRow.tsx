@@ -42,6 +42,7 @@ export function MoveRow({
   acts = [],
   take,
   arranged = false,
+  inline = false,
   onMove,
   says,
 }: {
@@ -55,6 +56,8 @@ export function MoveRow({
   take?: RowTake;
   /** The order page's row: the main step, the plain press ("Giao đơn này"), then the outlined ones and the take-away, in two rows below 1200 and in one line from it. */
   arranged?: boolean;
+  /** The row has no box of its own: its presses join the acts row it stands in, as wide as their words, and what it says goes under that row (`data-act`). */
+  inline?: boolean;
   onMove: (key: string) => void;
   says?: ReactNode;
 }) {
@@ -95,7 +98,7 @@ export function MoveRow({
       actIcon={icon}
       icon={symbol}
       busy={busy}
-      tall={arranged}
+      tall={arranged || inline}
       disabled={open === true ? undefined : disabled}
       onClick={onPress}
     >
@@ -108,6 +111,17 @@ export function MoveRow({
       {says}
     </>
   );
+  const joined = (presses: Press[]) => (
+    <div data-act="through" role="group" aria-label={label}>
+      {presses.map((press) => (
+        <div key={press.key} data-act="press">
+          {button(press, false)}
+        </div>
+      ))}
+      <div data-act="under">{under}</div>
+    </div>
+  );
+  if (!arranged && inline) return joined([...offered, ...taken]);
   if (!arranged)
     // The moves and the take-away, in one wrapped line.
     return (
@@ -138,6 +152,7 @@ export function MoveRow({
     ...rowed.filter((act) => act.aside === true).map((act) => own(act, 'plain')),
     ...taken,
   ];
+  if (inline) return joined(all);
   let buttons: ReactNode;
   if (stacked) {
     // Row 1: the main beside the plain press, each as wide as its words (never cut), the two sharing the line when they fit and one a line when they do not; the rest in rows of two (halves where the words allow), a lone one the whole width.
