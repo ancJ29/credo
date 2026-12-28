@@ -21,7 +21,11 @@ const theirs = DEMO_DELIVERIES.filter(
 /** A company with a shop's place, the driver's notes of today all waiting, the third of them with no
  * pin and the others with one; `numbered` the ones the day's order holds. */
 const round =
-  (numbered: string[], change: (note: DeliveryRequest) => DeliveryRequest = (note) => note) =>
+  (
+    numbered: string[],
+    change: (note: DeliveryRequest) => DeliveryRequest = (note) => note,
+    day = DEMO_TODAY,
+  ) =>
   (spied: Spied, original: Api) => {
     spied.getConfig.mockImplementation(async () => {
       const read = await original.getConfig();
@@ -52,7 +56,7 @@ const round =
               id: driver.id,
               days: [
                 {
-                  day: DEMO_TODAY,
+                  day,
                   stops: numbered,
                   by: { id: null, name: 'Root' },
                   at: Date.parse(`${DEMO_TODAY}T01:00:00Z`),
@@ -88,6 +92,24 @@ describe('a round’s marks', () => {
       await marked();
     },
   );
+
+  it('parts a note’s number from the day it is for and from its mark', async () => {
+    atWidth('phone');
+    openApp('/my-deliveries', {
+      as: TUNG,
+      override: round(
+        first,
+        (note) => ({ ...note, day: addDays(DEMO_TODAY, 1) }),
+        addDays(DEMO_TODAY, 1),
+      ),
+    });
+
+    await screen.findAllByText(words.stops.noPlace, {}, SLOW);
+    const unplaced = screen
+      .getAllByTestId('driver-card')
+      .find((card) => card.textContent.includes(theirs[2].number))!;
+    expect(unplaced.textContent).toContain(`${theirs[2].number} ·`);
+  });
 
   it('on the home says nothing is waiting, not that there was none, where today’s notes were stopped', async () => {
     openApp('/home', {

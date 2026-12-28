@@ -252,6 +252,35 @@ const givenAway = (heldStore: KeyValue) =>
   });
 
 describe('a note given to another driver', () => {
+  it('counts two photos left on the phone, and a page left before they are read says nothing', async () => {
+    const heldStore = memory();
+    const first = openApp(at(waiting), { as: 'EMP-0005', heldStore });
+    await take();
+    await held();
+    await take();
+    await waitFor(() =>
+      expect((JSON.parse([...heldStore.held.values()][0]) as unknown[]).length).toBe(2),
+    );
+    left(first);
+
+    const said = words.driverChange.photos.replace('{{count}}', '2');
+    const drawn = givenAway(heldStore);
+    expect(await screen.findByText(said)).toBeTruthy();
+    left(drawn);
+
+    let letGo = () => {};
+    const gate = new Promise<void>((done) => {
+      letGo = done;
+    });
+    const get: KeyValue['get'] = (key) => gate.then(() => heldStore.get(key));
+    const away = givenAway({ ...heldStore, get });
+    await screen.findByText(words.driverChange.otherDriver);
+    left(away);
+    letGo();
+    await gate;
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
   it('is not read by the driver it left: the page says whose it is, keeps count of the photos on this phone, and reports nothing', async () => {
     const heldStore = memory();
     const first = openApp(at(waiting), { as: 'EMP-0005', heldStore });
@@ -350,5 +379,73 @@ describe('a photo met by what happened meanwhile', () => {
 
     expect(await screen.findByText(words.orders.state.cancelled)).toBeTruthy();
     expect(drawn.api.putPhoto).not.toHaveBeenCalled();
+  });
+});
+
+/** “Could not deliver”, its first reason, pressed. */
+const report = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: words.myDeliveries.fail }));
+  await userEvent.click(screen.getAllByRole('radio')[0]);
+  await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.failMain }));
+};
+
+describe('a send that did not go, its photo then removed', () => {
+  it.each([
+    ['a closed day', new ApiError(400, true, null, DAY_CLOSED), words.myDeliveries.dayClosed],
+    ['a lost answer', new ApiError(null), words.myDeliveries.unsentText],
+  ])('still says why on the page, after %s', async (_name, refusal, said) => {
+    openApp(at(waiting), {
+      as: 'EMP-0005',
+      override: (spied) => spied.askPhotoAddress.mockRejectedValue(refusal),
+    });
+    await take();
+    await held();
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.send }));
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: words.myDeliveries.removePhoto }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(said);
+  });
+});
+
+describe('a report whose photo meets a delivery that takes none', () => {
+  it('reports nothing and shows the note as it stands now', async () => {
+    const drawn = openApp(at(waiting), {
+      as: 'EMP-0005',
+      override: (spied) =>
+        spied.askPhotoAddress.mockResolvedValue({
+          kind: 'conflict',
+          current: {
+            v: 'theirs',
+            record: { ...waiting, state: 'cancelled', cancelReason: 'Returned' },
+          },
+        }),
+    });
+    await take();
+    await held();
+    await report();
+
+    await waitFor(() => expect(drawn.api.askPhotoAddress).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: words.orders.showTheirs })).toBeTruthy();
+    expect(drawn.api.failDelivery).not.toHaveBeenCalled();
+  });
+});
+
+describe('the driver’s page of a note whose goods come in colours', () => {
+  it('names them under the good', async () => {
+    const colour = { key: 'colour', label: { vi: 'Màu', en: 'Colour' } };
+    openApp(at(waiting), {
+      as: 'EMP-0005',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) => ({
+          ...request,
+          lines: request.lines.map((line) => ({
+            ...line,
+            picks: { fields: [colour], cells: [{ of: { colour: 'Red' }, quantity: 1 }] },
+          })),
+        })),
+    });
+
+    expect((await screen.findAllByText(/Colour: Red/)).length).toBeGreaterThan(0);
   });
 });

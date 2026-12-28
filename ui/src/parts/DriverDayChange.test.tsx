@@ -253,3 +253,16 @@ describe('a note’s own page', () => {
     expect(await dialog.findByText(words.driverChange.closed)).toBeTruthy();
   }, 30_000);
 });
+
+describe('a note’s own page on a phone', () => {
+  it('offers the change of driver beside them', async () => {
+    atWidth('phone');
+    const note = today.find((one) => one.state === 'waiting')!;
+    openApp(`/deliveries/${note.id}`, { override: changing });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: words.driverChange.change }, SLOW),
+    );
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  }, 30_000);
+});

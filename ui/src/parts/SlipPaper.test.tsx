@@ -80,4 +80,25 @@ describe('the paper slip', () => {
     expect(drawn.container.querySelector('img')).toBeNull();
     expect(screen.getByText('Shop')).toBeTruthy();
   });
+
+  it('writes the company’s own fields under who it goes to, and leaves empty a price a line lacks', () => {
+    const slip = slipOf(note, {
+      fields: { order: [], note: [] },
+      codeOf: (line) => line.code,
+      language: 'vi',
+      prices: true,
+      collects: false,
+    });
+    const [{ price: _price, amount: _amount, ...line }] = slip.lines;
+    draw(
+      <SlipPaper
+        shop={{ name: 'Shop', logo: null, address: undefined, phone: undefined, language: 'vi' }}
+        slips={[{ ...slip, fields: [{ key: 'f', label: 'Cổng', value: 'B2' }], lines: [line] }]}
+      />,
+    );
+
+    expect(screen.getByText('Cổng: B2')).toBeTruthy();
+    const cells = screen.getAllByRole('cell').map((cell) => cell.textContent);
+    expect(cells.slice(-2)).toEqual(['', '']);
+  });
 });
