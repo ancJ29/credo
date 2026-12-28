@@ -126,11 +126,12 @@ describe('the delivery notes’ list of a company with a round and slips', () =>
         spied.staffCopy.mockImplementation(async (version) => {
           const read = await staff(version);
           if (!read.changed) return read;
-          const records = read.data.records.map((doc) => {
-            const { department: _department, ...record } = doc.record;
-            return { ...doc, record: record.id === driver.id ? record : doc.record };
-          });
-          return { ...read, data: { ...read.data, records } };
+          const people = read.data.people.map((doc) =>
+            doc.employee.id === driver.id
+              ? { ...doc, employee: { ...doc.employee, department: null } }
+              : doc,
+          );
+          return { ...read, data: { ...read.data, people } };
         });
         const make = device.listKeep.bind(device);
         device.listKeep = (scope) => {

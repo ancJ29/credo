@@ -154,6 +154,22 @@ describe('a note the office marked delivered', () => {
     expect(link.parentElement!.textContent).toBe(said);
   });
 
+  it('names a marker who holds no person’s record in words, with no link', async () => {
+    atWidth('wide');
+    openApp(`/orders/${delivered.order.id}`, {
+      language: 'vi',
+      override: (spied, original) =>
+        changeRequests(spied, original, (request) =>
+          request.id === delivered.id
+            ? { ...marked(request), markedBy: { id: null, name: MARKED.name } }
+            : request,
+        ),
+    });
+
+    expect(await screen.findByText(new RegExp(MARKED.name))).toBeTruthy();
+    expect(screen.queryByRole('link', { name: MARKED.name })).toBeNull();
+  });
+
   it('reads who marked it once on the note’s office page, which has no proof tab', async () => {
     atWidth('wide');
     openApp(`/deliveries/${delivered.id}`, {

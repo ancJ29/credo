@@ -30,6 +30,22 @@ describe('the deliveries an order was delivered in', () => {
     expect(screen.getByText('the rest')).toBeTruthy();
   });
 
+  it('names the colours of a part’s goods, in the order of the order’s own line', () => {
+    const fields = [{ key: 'colour', label: { vi: 'Màu', en: 'Colour' } }];
+    const cell = (colour: string) => ({ of: { colour }, quantity: 1 });
+    const picked = { ...line, quantity: 2, picks: { fields, cells: [cell('Đỏ'), cell('Xanh')] } };
+    draw(
+      <DeliveredParts
+        parts={[{ ...part, lines: [picked] }]}
+        lines={[picked]}
+        mayOpen={false}
+        rest={null}
+      />,
+      'vi',
+    );
+    expect(screen.getByText(/\(.*Đỏ.*Xanh/)).toBeTruthy();
+  });
+
   it('is plain words for one who may not open deliveries', () => {
     draw(<DeliveredParts parts={parted.delivered!} mayOpen={false} rest={null} />, 'vi');
     expect(screen.queryByRole('link')).toBeNull();
@@ -71,5 +87,16 @@ describe('the customer an order’s page draws', () => {
   it('draws the order’s customer on their card, by name', async () => {
     draw(<OrderCustomer page={pageOf()} order={cancelled} seesDeliveries />, 'vi');
     expect(await screen.findByText(name)).toBeTruthy();
+  });
+
+  it('offers no call and no map for a buyer at the counter who left neither phone nor address', async () => {
+    const buyer = { walkIn: true as const, name: 'Khách quầy', extra: {} };
+    draw(
+      <OrderCustomer page={pageOf()} order={{ ...cancelled, customer: buyer }} seesDeliveries />,
+      'vi',
+    );
+    expect(await screen.findByText(buyer.name)).toBeTruthy();
+    expect(screen.queryByText(vi.myDeliveries.call)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

@@ -56,4 +56,17 @@ describe('Settings › Delivery notes, the paper slip', () => {
     expect(reads).toHaveBeenCalled();
     expect((await tick()).checked).toBe(false);
   }, 30_000);
+
+  it('stores the tick alone where no phone was given, and takes it off again', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { api } = openApp(PATH);
+    const stored = async () => (await api.getConfig()).config.deliverySlip;
+    await user.click(await tick());
+    await user.click(save());
+    await waitFor(async () => expect(await stored()).toEqual({ on: true }));
+
+    await user.click(await tick());
+    await user.click(save());
+    await waitFor(async () => expect(await stored()).toEqual({ on: false }));
+  }, 30_000);
 });
