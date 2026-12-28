@@ -242,8 +242,9 @@ export function PersonProfile({
       ) : draft.note === '' ? (
         <NothingYet />
       ) : (
-        // the section's title says it is the note: its text stands under it with no label of its own
-        <Text {...(phone ? TYPE.fieldValuePhone : { size: 'sm' })}>{draft.note}</Text>
+        // the section's title says it is the note: its text stands under it with no label of its own; a phone's alone,
+        // since from 768 a person is read in `PersonFacts`
+        <Text {...TYPE.fieldValuePhone}>{draft.note}</Text>
       )}
     </SectionCard>
   );

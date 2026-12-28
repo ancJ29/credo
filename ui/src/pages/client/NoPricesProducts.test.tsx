@@ -179,6 +179,15 @@ describe('a product page of a company that typed no price', () => {
     expect(drawn.api.saveProduct.mock.calls[0][1].price).toBeUndefined();
   });
 
+  it('says "Chưa có giá" in a phone’s fold of unit and price, for a product with none while prices are required', async () => {
+    atWidth('phone');
+    openApp(`/products/${first.id}`, { language: 'vi', override: unpricedFirst });
+    await user.click(
+      await screen.findByRole('button', { name: starting(words.lists.products.unitPrice) }),
+    );
+    expect(screen.getByText(words.lists.products.noPrice)).toBeTruthy();
+  });
+
   it('says "Chưa có giá" for a product with none while prices are required, and asks one at its next save', async () => {
     atWidth('wide');
     const drawn = openApp(`/products/${first.id}`, { language: 'vi', override: unpricedFirst });
