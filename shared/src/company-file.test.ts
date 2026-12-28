@@ -20,9 +20,19 @@ const config = {
 };
 
 describe('a settings file read for a company yet to be made', () => {
-  it('takes the settings but the name, the texts and the mark’s letters, and no picture', () => {
+  it('takes the settings but the name, the texts, the mark’s letters, the shop’s place and the slip’s phone, and no picture', () => {
     const read = readCompanyFile(
-      settingsFileOf({ settings: config, pictures: { logo: null } }, 'mau'),
+      settingsFileOf(
+        {
+          settings: {
+            ...config,
+            shopPlace: { address: '12 Lê Lợi', lat: 10.77, lng: 106.7 },
+            deliverySlip: { on: true, phone: '0907500001' },
+          },
+          pictures: { logo: null },
+        },
+        'mau',
+      ),
     );
 
     expect(read).toEqual({
@@ -36,6 +46,7 @@ describe('a settings file read for a company yet to be made', () => {
           languages: ['vi'],
           defaultLanguage: 'vi',
           stock: true,
+          deliverySlip: { on: true },
         },
         shown: {},
         staff: { departments: [], positions: [], extra: {} },

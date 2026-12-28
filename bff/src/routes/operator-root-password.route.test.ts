@@ -109,6 +109,38 @@ describe('An operator sets a client’s root password anew, with a fresh touch o
     expect(lines.join('\n')).not.toContain('0901234567');
   });
 
+  it('takes an owner’s phone record that does not parse as none, says so in the log with no number, and sets the password', async () => {
+    const lines: string[] = [];
+    const t = await setup({
+      logger: { stream: { write: (line: string) => void lines.push(line) } },
+    });
+    await t.client.putRecord(t.keys.ownerPhone, { phone: 901234567 }, null);
+
+    const answer = await t.set(TYPED);
+
+    expect(answer.statusCode).toBe(200);
+    expect(rootPasswordReplySchema.parse(answer.json())).toEqual({ made: null });
+    expect(await verifyPassword(TYPED, (await t.root()).user.passwordHash!)).toBe(true);
+    expect(lines.join('\n')).toContain('the owner’s phone record does not parse');
+    expect(lines.join('\n')).not.toContain('901234567');
+  });
+
+  it('says 503 and writes nothing where the store cannot answer the owner’s phone record', async () => {
+    const t = await setup({
+      wrap: (client) => ({
+        ...client,
+        getRecord: async (key) => {
+          if (key.endsWith('.owner-phone')) throw new CStorageError(500, 'down');
+          return await client.getRecord(key);
+        },
+      }),
+    });
+    const before = await t.root();
+
+    expect((await t.set(TYPED)).statusCode).toBe(503);
+    expect((await t.root()).tag).toBe(before.tag);
+  });
+
   it('with none typed, makes one that passes the typed rule, answers it once, and the root signs in with it', async () => {
     const t = await setup();
     const answer = await t.set(null);

@@ -460,7 +460,7 @@ export function buildApp({
       : payload;
   });
 
-  registerConfigRoutes(app);
+  registerConfigRoutes(app, { signedIn });
   registerManifestRoute(app, { readConfig, tenantOfCode });
   registerPictureRoutes(app, { readConfig, tenantOfCode });
   const signIns = { now, serviceKey, viewOf, signInAs, renewed };

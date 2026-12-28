@@ -8,6 +8,7 @@ import {
   startingConfig,
 } from '@credo/shared';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { newId } from '../ids';
 import { type RunningCStorage, startCStorage } from '../../tests/c-storage';
 import { DAY, logTo, ordersTenant } from '../../tests/orders';
 import { putPart } from '../../tests/settings';
@@ -103,6 +104,21 @@ describe('A driver’s day put in an order', () => {
     );
     expect(d.written()).toHaveLength(2);
     expect(d.written()[0].targetId).toBe(DAY);
+  });
+
+  it('stores nothing for an id that is nobody’s, or a later day the driver has no note on', async () => {
+    const d = await roundTenant();
+    const nobody = await d.office.call.send('POST', roundRoutes.order(DAY), {
+      driver: newId(),
+      stops: [],
+      seen: null,
+    });
+    const later = await d.order([d.near], null, d.office.call, d.tung, '2999-01-01');
+
+    expect([nobody.statusCode, later.statusCode]).toEqual([200, 200]);
+    const held = await d.w.someone.call.get(copyRoute('rounds'));
+    expect(roundsCopySchema.parse(held.json())).toMatchObject({ data: { records: [] } });
+    expect(d.written()).toEqual([]);
   });
 
   it('is refused to a driver, their own day included, to the right without seeing every note, and without the right', async () => {

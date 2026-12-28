@@ -13,7 +13,12 @@ import { copyMovedSchema, copyReplyOf, recordDocOf, storedListOf, tagSchema } fr
 
 /** The forms a customer has had, oldest first (`schema-forms.ts`, `kinds.ts`). */
 export const CUSTOMER_KIND: RecordKind = {
-  forms: [{ version: '20261214-1432-7f3a', migrate: null }],
+  forms: [
+    { version: '20261214-1432-7f3a', migrate: null },
+    // A customer and each place of their book may hold a point, and the customer their usual place: a page of
+    // before skips such a place and would drop it on a save, or keep an old point beside a new address.
+    { version: '20261228-1505-2b90', migrate: null },
+  ],
 };
 /** The forms a product has had. A change of its `code`, `name`, `unit` or `price` is a change of the
  * orders' and the requests' forms too: a line holds the product's values as at the order. */

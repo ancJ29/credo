@@ -25,6 +25,7 @@ import {
   storedDeliveriesSchema,
   withClosePayments,
 } from './reconciliations';
+import { CUSTOMER_KIND } from './lists';
 import { stamped, upgraded } from './schema-forms';
 import { reconciliationRoutes } from './wire';
 
@@ -242,9 +243,13 @@ describe('a closed day', () => {
       '/api/reconciliations/2026-11-03/d1/close',
     );
     const list = {
+      // the customer's copy inside says its form too, as one written now does
       records: DEMO_DELIVERIES.map((record, n) => ({
         v: demoId(n),
-        record: stamped(REQUEST_KIND, record),
+        record: stamped(REQUEST_KIND, {
+          ...record,
+          customer: stamped(CUSTOMER_KIND, record.customer),
+        }),
       })),
     };
     expect(storedDeliveriesSchema.parse(list)).toEqual(list);

@@ -2,6 +2,7 @@ import {
   addDays,
   CALL_WAIT_MS,
   CLOSED_DAY_KIND,
+  CUSTOMER_KIND,
   customerIdOf,
   DEFAULT_LINE,
   newestOf,
@@ -21,11 +22,12 @@ import {
   filedKindOf,
   newFiledId,
   countedPresses,
+  stamped,
 } from '@credo/shared';
 import { newId } from './ids';
 import {
-  DEMO_DELIVERIES,
-  DEMO_ORDERS,
+  DEMO_DELIVERIES as DELIVERIES,
+  DEMO_ORDERS as ORDERS,
   DEMO_PRESSES,
   DEMO_RECONCILIATIONS,
   DEMO_WALK_PROOF,
@@ -35,6 +37,13 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { type Api, ApiError, createApi, hopOf } from './api';
 import { DEMO_OWN_LINE } from '@credo/shared/demo';
+
+/** The data set's records with the customer's copy saying its form, as one written now does: what an answer is read
+ * back as. */
+const written = <T extends { customer: object }>(records: readonly T[]): T[] =>
+  records.map((record) => ({ ...record, customer: stamped(CUSTOMER_KIND, record.customer) }));
+const DEMO_DELIVERIES = written(DELIVERIES);
+const DEMO_ORDERS = written(ORDERS);
 
 const config: TenantConfig = {
   name: 'Minh Phát',
@@ -1013,8 +1022,21 @@ describe('the API client', () => {
     const version = demoId(93);
     const next = demoId(94);
     const user = { name: 'lan', root: false, permissions: { 'customers.canView': true } };
-    const customer = { id: demoId(1), code: 'KH-1', name: 'Lan', extra: {} };
-    const product = { ...customer, code: 'SP-1', unit: 'bao', price: 1000, stocked: true };
+    const customer = stamped(CUSTOMER_KIND, {
+      id: demoId(1),
+      code: 'KH-1',
+      name: 'Lan',
+      extra: {},
+    });
+    const product = {
+      id: demoId(1),
+      name: 'Lan',
+      extra: {},
+      code: 'SP-1',
+      unit: 'bao',
+      price: 1000,
+      stocked: true,
+    };
     const customers = { version: next, data: { records: [{ v: tag, record: customer }] } };
     const products = { version: next, data: { records: [{ v: tag, record: product }] } };
     const none = { version: '', data: { records: [] } };
@@ -1025,7 +1047,13 @@ describe('the API client', () => {
       calls.map(({ init }) => JSON.parse(init.body as string) as { held: object });
 
     it('reads a newer answer whole: a field more in the reply, in a list and in a record, a right and a state it does not know', async () => {
-      const later = { id: demoId(2), code: 'KH-2', name: 'x'.repeat(300), extra: {}, nextField: 1 };
+      const later = stamped(CUSTOMER_KIND, {
+        id: demoId(2),
+        code: 'KH-2',
+        name: 'x'.repeat(300),
+        extra: {},
+        nextField: 1,
+      });
       const order = {
         ...DEMO_ORDERS[0],
         state: 'sent-on',
@@ -1627,7 +1655,7 @@ describe('the API client', () => {
     });
 
     it('sends each list’s import rows to its own route as JSON', async () => {
-      const customer = { id, code: 'KH-1', name: 'Một', extra: {} };
+      const customer = stamped(CUSTOMER_KIND, { id, code: 'KH-1', name: 'Một', extra: {} });
       const { calls, api } = fake(
         json({ results: [{ kind: 'added', record: customer }] }),
         json({ results: [{ kind: 'refused', reason: 'taken' }] }),
@@ -1723,7 +1751,7 @@ describe('the API client', () => {
         {
           kind: 'customer',
           route: '/api/customers',
-          record: { id, code: 'KH-1', name: 'Một', extra: {} },
+          record: stamped(CUSTOMER_KIND, { id, code: 'KH-1', name: 'Một', extra: {} }),
           add: (api: Api) => api.addCustomer({ code: 'KH-1', name: 'Một', extra: {} }),
           save: (api: Api) => api.saveCustomer(id, { version: tag, name: 'Một', extra: {} }),
           remove: (api: Api) => api.deleteCustomer(id, tag),

@@ -72,6 +72,12 @@ describe('a write of one driver’s day', () => {
     expect(handedRound(mine, shop, held(['a', 'b']), ['b', 'a'], 1)).toBe('moved');
   });
 
+  it('writes nothing for a driver with no note that day, whatever is asked or held', () => {
+    expect(handedRound([], shop, undefined, [], null)).toBeNull();
+    expect(handedRound([], shop, undefined, ['a'], 7)).toBeNull();
+    expect(handedRound([], shop, held(['a']), ['a'], DAY.at)).toBeNull();
+  });
+
   it('keeps the driver’s other days from the day given on', () => {
     const days = ['2026-12-25', '2026-12-27', '2026-12-29'].map((day) => ({ ...DAY, day }));
     expect(withRoundDay(days, DAY, '2026-12-26').map((one) => one.day)).toEqual([

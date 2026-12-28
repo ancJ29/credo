@@ -95,7 +95,7 @@ export type RoundWrite = null | 'moved' | Pick<RoundDay, 'stops' | 'hand'>;
 
 /** One driver's day put in the order `asked`, `mine` being every note of that driver and day: an id that no
  * longer waits is dropped, the delivered of the order held stay in front, and it is a hand's only where the automatic
- * order (`arranged`) would say otherwise. */
+ * order (`arranged`) would say otherwise. A driver with no note that day has nothing written. */
 export function handedRound(
   mine: readonly DeliveryRequest[],
   shop: Point,
@@ -103,6 +103,7 @@ export function handedRound(
   asked: readonly string[],
   seen: number | null,
 ): RoundWrite {
+  if (mine.length === 0) return null;
   const is = (id: string, state: DeliveryRequest['state']) =>
     mine.some((note) => note.id === id && note.state === state);
   const stops = [

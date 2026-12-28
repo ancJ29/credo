@@ -138,6 +138,25 @@ describe('A page that is behind is told so before its act is read', () => {
     expect((await save(one, behindOnCustomers(), nobody)).statusCode).toBe(403);
   });
 
+  it('refuses a page that knows only the customers’ form of before the pins, before a customer is written', async () => {
+    const [before] = KINDS.customer.forms;
+    const held = async () => JSON.stringify(await plain.storage.listRecords(`tenant.${plain.id}.`));
+    const stored = await held();
+    const add = await plain.app.inject({
+      method: 'POST',
+      url: ROUTES.customers,
+      headers: {
+        [CLIENT_HEADER]: CODE,
+        ...withAuth(authId),
+        [PAGE_FORMS_HEADER]: pageForms().replace(/customer=[^,]+/, `customer=${before.version}`),
+      },
+      payload: { code: 'KH-1', name: 'Mai', extra: {} },
+    });
+    expect(add.json()).toEqual({ error: 'Page behind', details: PAGE_BEHIND });
+    expect((await save(one, behindOnCustomers())).statusCode).toBe(412);
+    expect(await held()).toBe(stored);
+  });
+
   it('judges a kind alone: a page behind on customers still saves a product', async () => {
     secondForm();
     const reply = await save(productRoutes.one(newId()), behindOnCustomers());
