@@ -23,8 +23,8 @@ describe('the proof of a delivery', () => {
       onSignedOut: vi.fn(),
       onForbidden: vi.fn(),
     } as unknown as PageProps;
-    draw(<ProofPhotos page={page} id="d1" grid={grid} />);
-    return getDeliveryPhoto;
+    const { client } = draw(<ProofPhotos page={page} id="d1" grid={grid} />);
+    return Object.assign(getDeliveryPhoto, { client });
   };
   const URL = 'https://photos.example/a?sig=1';
 
@@ -98,5 +98,15 @@ describe('the proof of a delivery', () => {
     await user.click(await screen.findByRole('button', { name: DICTIONARIES.en.common.retry }));
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     expect(document.querySelector('img')).not.toBeNull();
+  });
+
+  it('is nothing at all for a delivery marked with no photo', async () => {
+    atWidth('wide');
+    const read = proof({ photos: [] }, true);
+
+    await waitFor(() => expect(read.client.getQueryData(['delivery-photo', 'd1'])).toBeDefined());
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText(words.proofMissing)).toBeNull();
   });
 });
