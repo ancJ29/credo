@@ -1,12 +1,15 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { openApp } from '../../tests/open';
 import { draw } from '../../tests/render';
 import { atWidth } from '../../tests/width';
+import { DICTIONARIES } from '../i18n';
 import { PickBox, PicksBox } from './PickBox';
 import { type Pickable, RecordPicker } from './RecordPicker';
 
 const user = userEvent.setup({ delay: null });
+const words = DICTIONARIES.vi;
 
 const PLACES = ['Đà Lạt', 'Huế', 'Vinh'].map((name) => ({ value: name, label: name }));
 /** Past the number of rows that stand with no search. */
@@ -120,5 +123,32 @@ describe('a record picker on a phone', () => {
     await press(/^Khách hàng/);
     expect((await screen.findByRole<HTMLInputElement>('searchbox')).value).toBe('Khách 2');
     expect(screen.getAllByRole('radio')).toHaveLength(1);
+  });
+});
+
+describe('the order form on a phone', () => {
+  it('leaves the quantity unfocused once a product is chosen: no keyboard by itself', async () => {
+    atWidth('phone');
+    openApp('/orders/new', { as: 'EMP-0001', language: 'vi' });
+    const next = () => user.click(screen.getByRole('button', { name: words.orders.stepNext }));
+    const chooseFirst = async (label: string) => {
+      await user.click(await screen.findByRole('button', { name: new RegExp(`^${label}`) }));
+      await user.click(within(await screen.findByRole('dialog')).getAllByRole('radio')[0]);
+    };
+    await chooseFirst(words.orders.customer);
+    await next();
+    await next();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await chooseFirst(words.orders.product);
+    // past the moment the form takes to move the focus on
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    vi.useRealTimers();
+
+    expect(screen.getByRole('textbox', { name: new RegExp(`^${words.orders.quantity}`) })).not.toBe(
+      document.activeElement,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: new RegExp(`^${words.orders.product}`) }),
+    );
   });
 });

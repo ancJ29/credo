@@ -354,7 +354,8 @@ function FormFields({
         checked={walkInOn}
         onChange={(on) => {
           setWalkInOn(on);
-          if (on) window.setTimeout(() => nameBox.current?.focus(), 60);
+          // a phone opens no keyboard by itself: the focus stays on the switch
+          if (on && !phone) window.setTimeout(() => nameBox.current?.focus(), 60);
         }}
       />
       {!walkInOn && (
@@ -433,8 +434,9 @@ function FormFields({
       productText={productText}
       onProduct={(id) => {
         setProductId(id);
-        // a product with something to choose opens its grid; any other goes on to the quantity
-        if (id !== '' && !picking.start(id)) focusSoon(quantityBox);
+        // a product with something to choose opens its grid; any other goes on to the quantity, on a phone at a press
+        // alone: there the focus stays on the product's press, and no keyboard opens by itself
+        if (id !== '' && !picking.start(id) && !phone) focusSoon(quantityBox);
       }}
       onProductText={setProductText}
       onNewProduct={(typed) => open('product', typed)}
@@ -741,7 +743,8 @@ function FormFields({
             setSavedBefore(already ? added.record.name : null);
             setProductId(added.record.id);
             close();
-            focusSoon(quantityBox);
+            // on a phone, back to the product's press: no keyboard by itself
+            focusSoon(phone ? productBox : quantityBox);
           }}
         />
       )}
