@@ -55,6 +55,12 @@ describe('a pick box on a phone', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('titles its sheet by its accessible name where it draws no label', async () => {
+    inForm(<PickBox aria-label="Nơi giao" data={PLACES} value="Huế" onChange={vi.fn()} />);
+    await press(/^Nơi giao/);
+    expect(await screen.findByRole('dialog', { name: 'Nơi giao' })).toBeTruthy();
+  });
+
   it('holds nothing while no tick was made', () => {
     inForm(<PicksBox label="Nơi" data={PLACES} value={[]} onChange={vi.fn()} />);
     expect(screen.getByRole('button', { name: /^Nơi/ }).textContent).toBe('');

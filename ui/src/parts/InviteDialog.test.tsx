@@ -268,4 +268,14 @@ describe('InviteDialog', () => {
       expect(issueInvite).toHaveBeenCalledTimes(2);
     },
   );
+
+  it('warns that the old way in is gone where the invitation replaced one', async () => {
+    setup(
+      vi.fn(() =>
+        Promise.resolve({ link: LINK, expiresAt: Date.now() + 1000, replaced: true as const }),
+      ),
+    );
+
+    expect(await screen.findByText(words.person.signInReplaced)).toBeTruthy();
+  });
 });

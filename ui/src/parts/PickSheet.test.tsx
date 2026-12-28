@@ -42,6 +42,16 @@ describe('the sheet of a phone’s pick box', () => {
     expect(content.style.height).toBe('');
   });
 
+  it('with a search keeps one height over an open keyboard, so that it holds still as rows narrow', async () => {
+    vi.stubGlobal(
+      'visualViewport',
+      Object.assign(new EventTarget(), { height: 400, offsetTop: 0 }),
+    );
+    const dialog = await sheet({ rows: rows(20) });
+    const content = dialog.closest<HTMLElement>('[style*="bottom"]')!;
+    expect(content.style.height).toBe('380px');
+  });
+
   it('looks through the rows’ own words where they give no others', async () => {
     const dialog = await sheet({ rows: rows(20) });
     await user.type(within(dialog).getByRole('searchbox', { name: words.parts.search }), 'kho 17');
