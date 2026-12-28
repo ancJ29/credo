@@ -84,10 +84,19 @@ const open = async () => {
     override: other.override,
   });
   await screen.findByText('KL1', {}, SLOW);
-  const first = await drawn.api.ordersCopy.mock.results[0]!.value;
-  const opened = first.data.records.find(({ record }: OrderDoc) => record.id === order.id)!.v;
-  return { ...drawn, ...other, opened };
+  const first = (await drawn.api.ordersCopy.mock.results[0].value) as {
+    data: { records: OrderDoc[] };
+  };
+  const doc = first.data.records.find(({ record }) => record.id === order.id)!;
+  return { ...drawn, ...other, doc, opened: doc.v };
 };
+/** The press that shows the colleague's record, after a save refused. */
+const showTheirs = async () =>
+  user.click(
+    await within(screen.getByRole('dialog')).findByRole('button', {
+      name: words.orders.showTheirs,
+    }),
+  );
 /** The window's "Lưu". */
 const save = () =>
   user.click(within(screen.getByRole('dialog')).getByRole('button', { name: words.parts.save }));
@@ -112,13 +121,27 @@ describe('the tracking code’s pencil, open while the order moves', () => {
     return drawn;
   };
 
-  it('saves over the version it opened on where a colleague wrote the code', async () => {
+  it('saves over the version it opened on where a colleague wrote the code, and over theirs once shown', async () => {
     const drawn = await typed();
+    drawn.api.mendCarrier.mockResolvedValue({
+      kind: 'conflict',
+      current: {
+        ...drawn.doc,
+        v: 'theirs',
+        record: {
+          ...drawn.doc.record,
+          outside: { how: 'carrier', carrier: 'Nhà xe Kim Long', code: 'THEIRS' },
+        },
+      },
+    });
     await drawn.moves((record) => {
       if (record.outside?.how === 'carrier') record.outside.code = 'THEIRS';
     }, said('THEIRS'));
     await save();
     expect(drawn.api.mendCarrier.mock.lastCall![1].version).toBe(drawn.opened);
+    await showTheirs();
+    await save();
+    expect(drawn.api.mendCarrier.mock.lastCall![1].version).toBe('theirs');
   });
 
   it('saves over the newer version where only something else moved', async () => {
@@ -144,11 +167,22 @@ describe('the window of the order’s own fields, open while the order moves', (
     return drawn;
   };
 
-  it('saves over the version it opened on where a colleague wrote the same field', async () => {
+  it('saves over the version it opened on where a colleague wrote the same field, and over theirs once shown', async () => {
     const drawn = await typed();
+    drawn.api.saveOrderFields.mockResolvedValue({
+      kind: 'conflict',
+      current: {
+        ...drawn.doc,
+        v: 'theirs',
+        record: { ...drawn.doc.record, extra: { po: 'THEIRS', wh: 'B1' } },
+      },
+    });
     await drawn.moves((record) => (record.extra = { po: 'THEIRS', wh: 'B1' }), said('THEIRS'));
     await save();
     expect(drawn.api.saveOrderFields.mock.lastCall![1].version).toBe(drawn.opened);
+    await showTheirs();
+    await save();
+    expect(drawn.api.saveOrderFields.mock.lastCall![1].version).toBe('theirs');
   });
 
   it('saves over the newer version where a colleague wrote another field', async () => {

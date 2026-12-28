@@ -170,7 +170,7 @@ describe('the company’s fields could not be read', () => {
     await screen.findByText(DEMO_CUSTOMERS[0].name, {}, SLOW);
     await go('/products');
     await screen.findByText(DEMO_PRODUCTS[0].name, {}, SLOW);
-    await online(false);
+    online(false);
     await go(way);
     expect(await retry()).toBeTruthy();
     expect(customerBox()).toBeNull();
