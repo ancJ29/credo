@@ -524,6 +524,8 @@ Use this when ridge is to be taken down for a while or brought back: two command
 **Ridge's stack is not updated from this code, and takes no deploy of it.** It was made with the alarms, and its
 schedule would hand the back end a `watch` event it no longer knows, every ten minutes. The destroy below takes it
 down whole.
+`ops/check.sh ridge` reads red from now on by its https rule, which this code's BFF group no longer has; that is
+awaited.
 
 Two commands, each from the worktree at `main` (its `ops/` must match `origin/main`), in a terminal signed
 in to AWS with `gh` logged in. Each takes the environment's name, refuses one not in `INVENTED_ENVS`, and

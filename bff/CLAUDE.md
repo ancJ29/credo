@@ -16,8 +16,8 @@ section per claim.
 - **A client's own difference is not coded here:** data a client owns goes in `extra`; what the BFF
   does and does not read of it is [the memo](../docs/memo/extra.md)'s.
 - **Storage is reached only through the client `bff/src/server.ts`'s `buildBff` makes;** the one
-  `fetch` in `bff/src` is `bff/src/deadline.ts`'s, which carries a call's budget, but for the watch's own in
-  `bff/src/lambda.ts`, which asks S3 and serves no call; a route never builds its own. A company's routes read and write only through `request.storage`, the company's client
+  `fetch` in `bff/src` is `bff/src/deadline.ts`'s, which carries a call's budget;
+  a route never builds its own. A company's routes read and write only through `request.storage`, the company's client
   `resolveTenant` makes with `bff/src/records/records.ts`'s `tenantStorage`; which route files hold the whole client is
   [the memo](../docs/memo/bff.md#the-tenant-prefix-is-this-packages-alone-and-the-store-does-not-enforce-it)'s.
 

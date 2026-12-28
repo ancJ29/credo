@@ -515,6 +515,8 @@ const ROOT: UserView = { name: DEMO_ROOT_NAME, root: true, permissions: {} };
 /** The owner of a company's first day: its first person, whom the root's record links. Her id is fixed so a scene reads the same each time. */
 const OWNER_ID = demoId(109);
 const OWNER_NAME = 'Nguyễn Thị Hoa';
+/** Her phone as digits, which the operator typed as the company was made: kept on her person, and her sign-in name. */
+const OWNER_PHONE = '0909123456';
 /** The root as the owner sees herself: a person's name, every right, and her id in the staff's list. */
 const OWNER_ROOT: UserView = { name: OWNER_NAME, root: true, permissions: {}, person: OWNER_ID };
 /** The password every fake sign-in hands out, since none is ever checked. */
@@ -921,7 +923,7 @@ export function createFakeApi({
     position: null,
     permissions: {},
     archived: false,
-    extra: {},
+    extra: { phone: OWNER_PHONE },
   });
   const company = ownerOn ? [ownerPerson()] : noStaff ? [] : DEMO_EMPLOYEES;
   /** The staff, kept whole as the BFF keeps them, the deleted too. */
@@ -2631,6 +2633,7 @@ export function createFakeApi({
   /** The owner's phone of each company made or approved with one, as digits, by its code: her
    * sign-in name. */
   const ownerPhones = new Map<string, string>();
+  if (ownerOn) ownerPhones.set(DEMO_CODE, OWNER_PHONE);
 
   const fake: Api = {
     getConfig: () =>

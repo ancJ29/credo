@@ -22,6 +22,7 @@ import { SectionCard } from '../components/organisms/SectionCard';
 import { ICON_SIZES, PHONE_QUERY, PRESS_QUERY, TYPE } from '../design-system/tokens';
 import { dayOf, minuteOf, nearDay } from '../day';
 import { useMatches } from '../useMatches';
+import { useWide } from '../useWide';
 import { type PageProps, refusal, useLoad } from '../page';
 import { FIELD, KIND, OWN } from './actWords';
 import { recordAddress } from './recordPages';
@@ -251,6 +252,7 @@ export function HistoryView({
 }) {
   const { t } = useTranslation();
   const rowsOf = useRows(page.today());
+  const wide = useWide();
   const to = useSource(['person-history', id, version], page, (...after) =>
     page.api.personHistory(id, ...after),
   );
@@ -309,7 +311,7 @@ export function HistoryView({
         ) : (
           <ActList
             acts={rowsOf(shown, nameOf, {
-              ref: (ref) => recordAddress(ref, (right) => mayOpen(page.user, right)),
+              ref: (ref) => recordAddress(ref, (right) => mayOpen(page.user, right), wide),
               person: mayOpen(page.user, 'staff'),
             })}
           />

@@ -3321,8 +3321,8 @@ export const WALKS: Walk[] = [
           steps: [{ see: 'nav.home' }],
         },
         sentence: {
-          en: 'The driver’s home: how many notes are left and their cash, the next note with its customer, address, money, call and map, and “Open the note”',
-          vi: 'Trang chủ của tài xế: còn bao nhiêu phiếu và tiền cần thu, phiếu tiếp theo kèm khách, địa chỉ, tiền, gọi và bản đồ, và “Mở phiếu giao”',
+          en: 'The driver’s home: how many notes are left and their cash, the next note with its customer, address, money, call and map; below a PC’s width also “Open the note”',
+          vi: 'Trang chủ của tài xế: còn bao nhiêu phiếu và tiền cần thu, phiếu tiếp theo kèm khách, địa chỉ, tiền, gọi và bản đồ; trên điện thoại và máy tính bảng còn có “Mở phiếu giao”',
         },
         question:
           'Does the driver’s home show first the next note to deliver, with its call and map, and nothing else?',
