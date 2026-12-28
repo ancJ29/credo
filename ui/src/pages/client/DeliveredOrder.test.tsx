@@ -90,7 +90,11 @@ describe('for you to deliver, first in the orders', () => {
             : original.deliveriesCopy(day, version),
         ),
     });
-    const retry = await screen.findByRole('button', { name: words.common.retry }, { timeout: 5000 });
+    const retry = await screen.findByRole(
+      'button',
+      { name: words.common.retry },
+      { timeout: 5000 },
+    );
     down = false;
     await user.click(retry);
 

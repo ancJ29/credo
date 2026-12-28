@@ -17,7 +17,7 @@ const WAIT_MS = 2000;
 
 /** What is hidden on the screen is not fetched by itself: the logo decoded and the typeface's two weights loaded with the paper's letters, or `WAIT_MS` passed. */
 async function ready(paper: HTMLElement) {
-  const letters = paper.textContent!;
+  const letters = paper.textContent;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
     Promise.allSettled([

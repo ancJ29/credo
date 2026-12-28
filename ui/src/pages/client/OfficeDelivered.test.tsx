@@ -210,9 +210,7 @@ describe('a note the office marked delivered', () => {
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.queryByRole('img', { name: words.orders.proofAlt })).toBeNull();
     // the first photo of it, so the press takes one rather than another
-    expect(
-      await screen.findByRole('button', { name: words.myDeliveries.takePhoto }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: words.myDeliveries.takePhoto })).toBeTruthy();
   });
 
   it('a note its driver delivered reads as before, with its photo', async () => {

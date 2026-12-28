@@ -14,9 +14,7 @@ const words = DICTIONARIES.en;
 const user = userEvent.setup({ delay: null });
 const TUNG = 'EMP-0005';
 const driver = person(TUNG);
-const theirs = DEMO_DELIVERIES.filter(
-  (one) => one.day === DEMO_TODAY && one.driver.code === TUNG,
-);
+const theirs = DEMO_DELIVERIES.filter((one) => one.day === DEMO_TODAY && one.driver.code === TUNG);
 
 /** A company with a shop's place, the driver's notes of today all waiting, the third of them with no
  * pin and the others with one; `numbered` the ones the day's order holds. */

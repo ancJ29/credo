@@ -179,15 +179,14 @@ describe('what a change of a driver’s day says it came to', () => {
     'counts the %i notes moved and those left out, with the sort press only where some moved',
     async (moved) => {
       const dialog = await open(3, (spied) =>
-        spied.changeDayDriver.mockResolvedValue({ moved: Array.from({ length: moved }, (_, at) => `${waiting[0]}-${at}`) } as never),
+        spied.changeDayDriver.mockResolvedValue({
+          moved: Array.from({ length: moved }, (_, at) => `${waiting[0]}-${at}`),
+        }),
       );
       await give(dialog);
 
       const { movedOne, moved: many, leftOutOne, leftOut } = words.driverChange;
-      const said = [
-        moved > 0 && line(movedOne, many, moved),
-        line(leftOutOne, leftOut, 3 - moved),
-      ]
+      const said = [moved > 0 && line(movedOne, many, moved), line(leftOutOne, leftOut, 3 - moved)]
         .filter(Boolean)
         .join(' ');
       expect(await screen.findByText(said, {}, SLOW)).toBeTruthy();
@@ -198,7 +197,7 @@ describe('what a change of a driver’s day says it came to', () => {
   );
 
   it('names the one note of a driver who has one', async () => {
-    const dialog = await open(1);
+    await open(1);
 
     const said = words.driverChange.lineOne
       .replace('{{name}}', driver.name)

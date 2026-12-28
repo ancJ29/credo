@@ -171,7 +171,10 @@ describe('Delivered on a phone opens the app’s own camera', () => {
     await userEvent.click(await deliverPress());
     await userEvent.click(await shutter());
     await userEvent.click(screen.getByRole('button', { name: vi_.camera.close }));
-    await act(async () => fail());
+    await act(async () => {
+      fail();
+      await Promise.resolve();
+    });
 
     expect(screen.queryByText(vi_.myDeliveries.unusable)).toBeNull();
     expect(screen.queryByRole('dialog', { name: vi_.camera.title })).toBeNull();

@@ -125,7 +125,10 @@ describe('a paper slip whose page is left before it is ready', () => {
     });
     await user.click(await screen.findByRole('button', { name: words.slip.print }));
     drawn.unmount();
-    await act(async () => load());
+    await act(async () => {
+      load();
+      await Promise.resolve();
+    });
 
     expect(print).not.toHaveBeenCalled();
     expect(document.body.hasAttribute('data-slips')).toBe(false);
