@@ -17,6 +17,9 @@
 #   the lines and messages added since GitHub's `main` hold no key shape (a line holding EXAMPLE is left out).
 # A commit GitHub's `candidate` already is: nothing is pushed, the runs that are there are read.
 # `Walk-only:` lines in the commit's message make it a part: the walk alone, `ci` not started, never a verdict to land.
+# THE PICTURES: after the verdict is written, a green whole walk's changed and new base pictures (the artifact walk-pictures)
+# are downloaded into <CAND_OUT>/walk-bases beside the sums: 15 minutes at most, a line every CAND_TICK seconds, never judged
+# (the verdict's exit stands whatever comes of it), and never past 65 minutes of the whole run, inside the runner's limit.
 # THE ENVIRONMENT (the runner's): CAND_ROOT CAND_WORKTREE CAND_COMMIT CAND_ADDRESS CAND_SSH CAND_GITHUB_TREE CAND_OUT (where
 # the results are saved) CAND_RESULT (a key=value file the runner reads). For the tests only: CAND_TICK (30), CAND_TRIES (6),
 # CAND_LIMIT_S (2700).
@@ -40,6 +43,9 @@ SHAPES='(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}|[Bb]earer +(?=[A-Za-z0-9._~+/=-
 TICK=${CAND_TICK:-30}
 FIND_TRIES=${CAND_TRIES:-6}
 LIMIT=${CAND_LIMIT_S:-2700}
+PICTURES_LIMIT_S=900
+PICTURES_END_S=3900
+WALK_GREEN=no
 TMPD=''
 
 # mask any 12-digit number (an account id); twice, so two close together are both caught
@@ -333,6 +339,7 @@ verdict() {
   local why='' walk_ok count n pat cancelled=no
   judge walk "$WALK_ID"
   walk_ok=$R_OK
+  WALK_GREEN=$R_OK
   [ "$R_CONC" != cancelled ] || cancelled=yes
   result walk "$R_TEXT${R_RED:+; red jobs: $R_RED}"
   [ "$R_OK" = yes ] || why="walk: $R_TEXT${R_RED:+; red jobs: $R_RED}"
@@ -376,6 +383,37 @@ verdict() {
   return 1
 }
 
+# fetch_pictures: the header's "THE PICTURES", after the verdict; it changes no result
+fetch_pictures() {
+  local limit pid start now said rc=0
+  [ "$PART" = no ] && [ "$WALK_GREEN" = yes ] || return 0
+  limit=$((PICTURES_END_S - SECONDS))
+  [ "$limit" -le "$PICTURES_LIMIT_S" ] || limit=$PICTURES_LIMIT_S
+  if [ "$limit" -lt 30 ]; then
+    say "== artifact walk-pictures: not downloaded, the run has no time left for it"
+    return 0
+  fi
+  start=$(date +%s)
+  said=$start
+  say "== artifact walk-pictures: downloading, not judged: at most $limit s, until $(clock $((start + limit))); a line every ${TICK}s"
+  bounded "$limit" gh run download -R "$SLUG" "$WALK_ID" -n walk-pictures -D "$CAND_OUT/walk-bases" >>"$TMPD/gh.err" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 0.2
+    now=$(date +%s)
+    if [ $((now - said)) -ge "$TICK" ] && kill -0 "$pid" 2>/dev/null; then
+      say "== $(date '+%H:%M:%S') artifact walk-pictures: still downloading, $((now - start)) s"
+      said=$now
+    fi
+  done
+  wait "$pid" || rc=$?
+  if [ "$rc" = 0 ]; then
+    say "== artifact walk-pictures: saved in $CAND_OUT/walk-bases ($(date '+%H:%M:%S'))"
+  else
+    say "== artifact walk-pictures: not saved (no picture changed or new, or the download failed or ran out of time)"
+  fi
+}
+
 main() {
   CAND_ROOT=${CAND_ROOT:-}
   values
@@ -413,6 +451,9 @@ main() {
   find_runs
   wait_runs
   save
-  verdict
+  local judged=0
+  verdict || judged=$?
+  fetch_pictures
+  return "$judged"
 }
 main "$@"; exit $?
