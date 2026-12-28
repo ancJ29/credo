@@ -11,6 +11,7 @@ import {
   type ClientStaffSetupReply,
   MAX_CUSTOM_FIELDS,
   mergeStaff,
+  phoneShown,
   settingsFileOf,
   staffPartsOf,
   type StaffSwitchesReply,
@@ -678,6 +679,124 @@ describe('a client’s settings as a file, for the operator', () => {
         'orders',
         'deliveries',
       ]);
+    });
+
+    it('the reasons, the ready numbers, the slip, the steps and a field’s options are each said, now beside the file’s', async () => {
+      const size = {
+        key: 'size',
+        label: { vi: 'Cỡ', en: 'Size' },
+        kind: 'choices' as const,
+        options: [{ value: 's', label: { vi: 'Nhỏ', en: 'Small' } }],
+        inList: false,
+        pickedOnOrder: true,
+      };
+      const { api } = open({
+        override: (spied, original) =>
+          spied.getClientProductSetup.mockImplementation(async (code) => {
+            const doc = await original.getClientProductSetup(code);
+            return { ...doc, setup: { ...doc.setup, customFields: [size] } };
+          }),
+      });
+      const renamed = { ...size, options: [{ value: 's', label: { vi: 'Bé', en: 'Little' } }] };
+      const slip = { on: true, phone: '0901234567' };
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: {
+                ...DEMO_CONFIG,
+                cancelReasons: ['Hết hàng', 'Đổi ý'],
+                quantityPicks: [10, 20],
+                deliverySlip: slip,
+              },
+              productFields: [renamed],
+              line: { ...DEFAULT_LINE, confirmed: { word: { vi: 'Đã nhận', en: 'Taken' } } },
+            },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain('Hết hàng, Đổi ý');
+      expect(table.textContent).toContain('10, 20');
+      expect(table.textContent).toContain(`${words.lists.yes}, ${phoneShown(slip.phone)}`);
+      expect(table.textContent).toContain('size › s');
+      // a step renamed alone is said by itself, with no line for the rest
+      expect(table.textContent).toContain('Taken');
+      expect(table.textContent).not.toContain(file.flowRest);
+      expect(api.setClientSettings).not.toHaveBeenCalled();
+    });
+
+    it('a step renamed, an option added and a slip turned off are said', async () => {
+      const size = {
+        key: 'size',
+        label: { vi: 'Cỡ', en: 'Size' },
+        kind: 'choice' as const,
+        options: [{ value: 's', label: { vi: 'Nhỏ', en: 'Small' } }],
+        inList: false,
+      };
+      open({
+        override: (spied, original) =>
+          spied.getClientProductSetup.mockImplementation(async (code) => {
+            const doc = await original.getClientProductSetup(code);
+            return { ...doc, setup: { ...doc.setup, customFields: [size] } };
+          }),
+      });
+      const more = {
+        ...size,
+        options: [...size.options, { value: 'xl', label: { vi: 'Rất lớn', en: 'Extra' } }],
+      };
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              settings: { ...DEMO_CONFIG, deliverySlip: { on: false } },
+              productFields: [more],
+              line: {
+                ...DEFAULT_LINE,
+                confirmed: { word: { vi: 'Đã nhận', en: 'Taken' } },
+                stock: { hold: 'confirmed', out: 'delivered' },
+              },
+            },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      const table = await screen.findByRole('table');
+      expect(table.textContent).toContain('Taken');
+      expect(table.textContent).toContain(file.flowRest);
+      expect(table.textContent).toContain(`size › xl${file.absent}`);
+      expect(within(table).getByRole('cell', { name: words.lists.no })).toBeTruthy();
+    });
+
+    it('an own field picked on orders is said so', async () => {
+      open();
+
+      await choose(
+        textFile(
+          settingsFileOf(
+            {
+              productFields: [
+                {
+                  key: 'shade',
+                  label: { vi: 'Màu', en: 'Shade' },
+                  kind: 'words',
+                  options: [],
+                  inList: false,
+                  pickedOnOrder: true,
+                },
+              ],
+            },
+            DEMO_CODE,
+          ),
+        ),
+      );
+
+      expect((await screen.findByRole('table')).textContent).toContain(words.setup.ownPicked);
     });
 
     it('departments listed in another order are no change', async () => {
