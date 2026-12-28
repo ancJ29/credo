@@ -1,9 +1,10 @@
+import { UNIT_HELD } from '@credo/shared';
 import { type ConfigDoc, NO_FIELDS, PERMISSIONS } from '@credo/shared';
 import { DEMO_EMPLOYEES, DEMO_STAFF_SETUP } from '@credo/shared/demo';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { changeSetup, openApp } from '../../tests/open';
+import { byRoot, changeSetup, openApp } from '../../tests/open';
 import { atWidth } from '../../tests/width';
 import { ApiError } from '../api';
 import { DICTIONARIES } from '../i18n';
@@ -576,6 +577,61 @@ describe('Settings › Staff', () => {
     await user.click(screen.getByRole('button', { name: words.setup.conflictReload }));
     expect(await screen.findByRole('button', { name: edit('Kho') })).toBeTruthy();
     expect(api.getStaffSetup).toHaveBeenCalledTimes(2);
+  });
+
+  it('A right given to everybody is named in the bar and stored as everybody’s', SLOW, async () => {
+    const { api } = openApp(PATH, {
+      override: (spied, original) =>
+        changeSetup(spied, original, (setup) => ({
+          ...setup,
+          base: { 'customers.canView': true },
+        })),
+    });
+    await title();
+    const all = await opened(words.setup.baseRow);
+
+    await user.click(all.getByRole('checkbox', { name: words.permissions.orders_canView }));
+
+    expect(screen.getByText(new RegExp(words.setup.base))).toBeTruthy();
+    await user.click(save());
+    await waitFor(() => expect(api.saveStaffSetup).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.saveStaffSetup).mock.calls[0]![0].base).toEqual(
+      expect.objectContaining({ 'customers.canView': true, 'orders.canView': true }),
+    );
+  });
+
+  it('A save the server refuses for a unit that still has people says so', SLOW, async () => {
+    const { api } = openApp(PATH);
+    await title();
+    await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), '!');
+    vi.mocked(api.saveStaffSetup).mockRejectedValueOnce(new ApiError(400, true, null, UNIT_HELD));
+
+    await user.click(save());
+
+    expect(await screen.findByText(words.setup.unitHeld)).toBeTruthy();
+    expect(screen.getByDisplayValue('Kho!')).toBeTruthy();
+  });
+
+  it('A company that said who presses a step tells a unit’s rights that such a step follows it', async () => {
+    openApp(PATH, {
+      override: (_spied, original, device) =>
+        void byRoot(device, () =>
+          original.savePresses({
+            presses: {
+              'order/confirmed': {
+                departments: [DEMO_STAFF_SETUP.departments[0]!.id],
+                people: [],
+                without: [],
+              },
+            },
+            version: null,
+          }),
+        ),
+    });
+    await title();
+    const row = await opened('Kho');
+
+    expect(await row.findByText(words.flow.who.byStep)).toBeTruthy();
   });
 
   it('A second save in the same visit goes out on the version the first one made, with no conflict between them', async () => {

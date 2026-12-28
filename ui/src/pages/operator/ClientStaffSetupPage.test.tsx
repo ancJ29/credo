@@ -1,4 +1,4 @@
-import { ALL_SHOWN } from '@credo/shared';
+import { ALL_SHOWN, UNIT_HELD } from '@credo/shared';
 import { DEMO_CODE, DEMO_EMPLOYEES } from '@credo/shared/demo';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -283,5 +283,17 @@ describe('a client’s departments and positions, set by the operator in its roo
 
     expect(await screen.findByText(words.operator.rootUnknown)).toBeTruthy();
     expect(wayBack(words.operator.back).getAttribute('href')).toBe('/operator/clients');
+  });
+
+  it('says why a save is refused for a unit that still has people, and keeps what was typed', async () => {
+    const { api } = open();
+    await loaded();
+    await user.type((await opened('Kho')).getByRole('textbox', { name: /^Name/ }), '!');
+    api.setClientStaffSetup.mockRejectedValueOnce(new ApiError(400, true, null, UNIT_HELD));
+
+    await user.click(save());
+
+    expect(await screen.findByText(words.setup.unitHeld)).toBeTruthy();
+    expect(screen.getByDisplayValue('Kho!')).toBeTruthy();
   });
 });
